@@ -44,7 +44,10 @@ import RunSettingsDrawer from '@/components/drawers/RunSettingsDrawer';
 import TabHeader from '@/components/TabHeader';
 import RunIdleHero from '@/components/run/RunIdleHero';
 import AdventChallengeCard, { useAdvent } from '@/components/AdventChallengeCard';
-import { WeeklyMileageCard, LastRunCard, RunTrendsCard } from '@/components/run/RunDashboardCards';
+import { AdventRunWrap, AdventDoorFinish } from '@/components/advent/AdventRunWrap';
+import { useAdventRunWrap } from '@/services/adventRunWrap';
+import { RunTrendsCard } from '@/components/run/RunDashboardCards';
+import RunGroupedList, { type RunListRow } from '@/components/run/RunGroupedList';
 import Button from '@/components/Button';
 import FrostReveal from '@/components/train/FrostReveal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -153,6 +156,11 @@ export default function RunScreen() {
   const { hasPro, openPaywall } = useSubscription();
   const seventyFiveHard = useSeventyFiveHard();
   const advent = useAdvent();
+  const wrapActive = useAdventRunWrap((w) => w.active);
+  const wrapTarget = useAdventRunWrap((w) => w.targetMiles);
+  const wrapArmed = useAdventRunWrap((w) => w.armedAt != null && Date.now() - w.armedAt < 30 * 60 * 1000);
+  // Christmas look only for runs started from the Advent banner/drawer.
+  const adventLook = wrapActive || wrapArmed;
 
   // Phase 11: when arrived from OutdoorWorkoutCard's "Track with GPS" button,
   // read the activity from the query string and set a flag so completion of
@@ -361,6 +369,7 @@ export default function RunScreen() {
       source: isTreadmill ? 'treadmill' : 'gps',
       treadmillInitialSpeedMps: isTreadmill ? TREADMILL_DEFAULT_SPEED_MPS : undefined,
     });
+    if (ok) useAdventRunWrap.getState().startIfArmed(advent.phase === 'active' && advent.targetDay ? advent.targetDay.miles : null);
     if (!ok) {
       // Treadmill failures are extremely rare (no permissions in play); only
       // show the location alert when we actually needed GPS.
@@ -427,6 +436,7 @@ export default function RunScreen() {
       setPendingRunLog(null);
       setPostRunRating(null);
       setPostRunNotes('');
+      useAdventRunWrap.getState().clear();
 
       // Health sync toast — only when the service actually attempted a write
       if (healthConnected) {
@@ -466,6 +476,7 @@ export default function RunScreen() {
             setPendingRunLog(null);
             setPostRunRating(null);
             setPostRunNotes('');
+            useAdventRunWrap.getState().clear();
           },
         },
       ],
@@ -544,7 +555,8 @@ export default function RunScreen() {
     !isPlanRunToday && advent.phase === 'active' && advent.targetDay
       ? (Number.isInteger(advent.targetDay.miles) ? String(advent.targetDay.miles) : advent.targetDay.miles.toFixed(1))
       : null;
-  const startLabel = isPlanRunToday && (!planRunToday?.run_type || planRunToday.run_type === selectedRunType) ? 'Start Plan Run' : 'Start Run';
+  const baseStartLabel = isPlanRunToday && (!planRunToday?.run_type || planRunToday.run_type === selectedRunType) ? 'Start Plan Run' : 'Start Run';
+  const startLabel = adventLook && adventTarget ? `${baseStartLabel} · ${adventTarget} mi` : baseStartLabel;
   const runTypeLabel = RUN_TYPE_OPTIONS.find((o) => o.value === selectedRunType)?.label ?? 'Free Run';
   const pickRunType = useCallback(() => {
     const labels = RUN_TYPE_OPTIONS.map((o) => o.label);
@@ -561,18 +573,68 @@ export default function RunScreen() {
     return { icon: 'compass', label: 'GPS Check' };
   }, [permissionStatus, run.isTreadmillMode]);
 
+  // One grouped list replaces the separate This Week, Run Plan and Last Run cards.
+  const groupedRows: RunListRow[] = (() => {
+    const rows: RunListRow[] = [];
+    const u = run.preferences.units;
+    const perUnit = u === 'metric' ? METERS_PER_KM : METERS_PER_MILE;
+    const unitLabel = u === 'metric' ? 'km' : 'mi';
+    const goalM = run.preferences.weeklyMileageGoalMeters ?? (u === 'metric' ? 25 * METERS_PER_KM : 15 * METERS_PER_MILE);
+    const monday = new Date();
+    monday.setHours(0, 0, 0, 0);
+    monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+    const mondayKey = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
+    const weekM = run.runHistory.filter((r) => r.date >= mondayKey).reduce((sum, r) => sum + r.distanceMeters, 0);
+    rows.push({
+      key: 'week',
+      icon: 'activity',
+      title: 'This week',
+      value: `${(weekM / perUnit).toFixed(1)} of ${(goalM / perUnit).toFixed(0)} ${unitLabel}`,
+      progress: weekM / Math.max(goalM, 1),
+      onPress: () => setHistoryDrawerVisible(true),
+    });
+    if (ctx.activeRunPlan) {
+      const rp = ctx.activeRunPlan;
+      const tp = ctx.getTodayRunPrescription();
+      const pd = planProgressData;
+      let today = '';
+      if (tp?.is_rest) today = `Rest day. ${tp.rest_suggestion || 'Take it easy today'}`;
+      else if (tp && tp.activity_type === 'run') today = `Today: ${tp.run_description ?? tp.session_type}${tp.target_duration > 0 ? ` · ~${tp.target_duration} min` : ''}`;
+      rows.push({
+        key: 'plan',
+        icon: 'calendar',
+        title: rp.name,
+        value: pd ? `Week ${pd.currentWeek} of ${pd.totalWeeks}` : `${rp.planLength}wk plan`,
+        subtitle: [today, pd ? `${pd.completedThisWeek}/${pd.runsPerWeek} runs this week` : ''].filter(Boolean).join('\n'),
+        onPress: () => setRunActivePlanVisible(true),
+      });
+    }
+    if (lastRun) {
+      rows.push({
+        key: 'last',
+        icon: 'figure-run',
+        title: 'Last run',
+        value: `${(lastRun.distanceMeters / perUnit).toFixed(2)} ${unitLabel} · ${relativeDate(lastRun.startTime)}`,
+        onPress: () => setLastRunLogVisible(true),
+      });
+    }
+    return rows;
+  })();
+
   // ─── Render: post-run summary ──────────────────────────────────────────
 
   if (showPostRun && pendingRunLog) {
     return (
       <View style={[styles.root, { backgroundColor: colors.background }]}>
         <AmbientGlow color={accent} />
+        {adventLook ? <AdventRunWrap /> : null}
         {isZeal && <ZealBackground />}
         <SafeAreaView edges={['top']} style={{ flex: 1 }}>
           <View style={styles.topBar}>
             <Text style={[styles.summaryTitle, { color: colors.text }]}>Run Complete</Text>
           </View>
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+            {wrapActive && wrapTarget != null ? <AdventDoorFinish meters={pendingRunLog.distanceMeters} targetMiles={wrapTarget} advent={advent} /> : null}
             <RunSummary
               log={pendingRunLog}
               mode="post_run"
@@ -605,6 +667,7 @@ export default function RunScreen() {
     return (
       <View style={[styles.root, { backgroundColor: colors.background }]}>
         <AmbientGlow color={accent} />
+        {adventLook ? <AdventRunWrap /> : null}
         {isZeal && <ZealBackground />}
         <SafeAreaView edges={['top']} style={{ flex: 1 }}>
           <View style={styles.topBar}>
@@ -647,6 +710,8 @@ export default function RunScreen() {
               elevationGainMeters={run.liveMetrics.elevationGainMeters}
               splitCount={run.liveMetrics.splits.length}
               isPaused={isPaused}
+              winter={wrapActive}
+              doorTargetMiles={wrapActive ? wrapTarget : null}
             />
 
             {/* Treadmill mode: show speed/incline controls in place of the map. */}
@@ -664,10 +729,12 @@ export default function RunScreen() {
                 )}
 
                 {gpsAcquired && (
-                  <RunMap
-                    route={runTrackingService.getRoute()}
-                    followRunner={!isPaused}
-                  />
+                  <View style={wrapActive ? styles.winterMapFrame : undefined}>
+                    <RunMap
+                      route={runTrackingService.getRoute()}
+                      followRunner={!isPaused}
+                    />
+                  </View>
                 )}
               </>
             )}
@@ -789,131 +856,7 @@ export default function RunScreen() {
 
           <AdventChallengeCard />
 
-          <WeeklyMileageCard
-            runs={run.runHistory}
-            units={run.preferences.units}
-            goalMeters={run.preferences.weeklyMileageGoalMeters}
-          />
-
-          {/* Active run or hybrid plan — Phase 5b: read from activeRunPlan
-              (the dedicated run-plan slot) rather than the workout-plan slot.
-              Hybrid plans live under activePlan (workout slot) since they're
-              fundamentally workout schedules with run segments mixed in. */}
-          {ctx.activeRunPlan ? (() => {
-            const runPlan = ctx.activeRunPlan;
-            const todayPrescription = ctx.getTodayRunPrescription();
-            const isRunToday = todayPrescription && !todayPrescription.is_rest && todayPrescription.activity_type === 'run';
-            const isStrengthToday = false;
-            const isHybrid = false;
-            const planLabel = 'Active Run Plan';
-            const pd = planProgressData;
-            const barWidth = planProgressAnim.interpolate({
-              inputRange: [0, 1],
-              outputRange: ['0%', '100%'],
-            });
-            const runTypeColor = (isRunToday && todayPrescription?.run_type)
-              ? (RUN_TYPE_COLORS[todayPrescription.run_type] ?? RUN_BLUE)
-              : RUN_BLUE;
-            const hrInfo = (isRunToday && todayPrescription?.run_type)
-              ? HR_ZONE_FOR_RUN_TYPE[todayPrescription.run_type]
-              : undefined;
-            return (
-              <TouchableOpacity
-                onPress={() => setRunActivePlanVisible(true)}
-                activeOpacity={0.86}
-                accessibilityRole="button"
-                accessibilityLabel="View active run plan"
-              >
-                <GlassCard style={styles.sectionCard}>
-                  <View style={styles.planCardHeader}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>{planLabel}</Text>
-                      <Text style={[styles.planCardTitle, { color: colors.text }]}>{runPlan.name}</Text>
-                    </View>
-                    <View style={[styles.planBadge, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
-                      <Text style={[styles.planBadgeText, { color: colors.textSecondary }]}>
-                        {runPlan.planLength}wk · {runPlan.daysPerWeek}/wk
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Animated plan progress bar */}
-                  {pd && (
-                    <View style={styles.planProgressContainer}>
-                      <View style={styles.planProgressRow}>
-                        <Text style={[styles.planProgressLabel, { color: colors.textSecondary }]}>
-                          Week {pd.currentWeek} of {pd.totalWeeks}
-                        </Text>
-                        <Text style={[styles.planProgressLabel, { color: colors.textMuted }]}>
-                          {pd.completedThisWeek}/{pd.runsPerWeek} runs this week
-                        </Text>
-                      </View>
-                      <View style={[styles.planProgressTrack, { backgroundColor: colors.cardSecondary }]}>
-                        <Animated.View style={[styles.planProgressFill, { width: barWidth, backgroundColor: accent }]} />
-                      </View>
-                    </View>
-                  )}
-
-                  {isRunToday && todayPrescription ? (
-                    <View style={[styles.todayRunRow, { borderTopColor: colors.border }]}>
-                      <View style={[styles.todayRunIconWrap, { backgroundColor: `${runTypeColor}18` }]}>
-                        <PlatformIcon name="figure-run" size={16} color={runTypeColor} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.todayRunLabel, { color: colors.textSecondary }]}>Today's Run</Text>
-                        <Text style={[styles.todayRunDescription, { color: colors.text }]} numberOfLines={2}>
-                          {todayPrescription.run_description ?? todayPrescription.session_type}
-                        </Text>
-                        {todayPrescription.target_duration > 0 && (
-                          <Text style={[styles.todayRunMeta, { color: colors.textMuted }]}>
-                            ~{todayPrescription.target_duration} min
-                          </Text>
-                        )}
-                        {hrInfo && (
-                          <View style={styles.hrZoneRow}>
-                            <PlatformIcon name="heart" size={10} color={hrInfo.color} />
-                            <Text style={[styles.hrZoneText, { color: hrInfo.color }]}>{hrInfo.label}</Text>
-                          </View>
-                        )}
-                      </View>
-                    </View>
-                  ) : isStrengthToday && todayPrescription ? (
-                    <TouchableOpacity
-                      style={[styles.todayRunRow, { borderTopColor: colors.border }]}
-                      onPress={() => router.push('/train?mode=workout')}
-                      activeOpacity={0.8}
-                    >
-                      <View style={[styles.todayRunIconWrap, { backgroundColor: colors.cardSecondary }]}>
-                        <PlatformIcon name="dumbbell" size={16} color={RUN_BLUE} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.todayRunLabel, { color: colors.textSecondary }]}>Today's Lift</Text>
-                        <Text style={[styles.todayRunDescription, { color: colors.text }]} numberOfLines={2}>
-                          {todayPrescription.session_type} — {todayPrescription.target_duration} min
-                        </Text>
-                        <Text style={[styles.todayRunMeta, { color: colors.textMuted }]}>
-                          Tap to open Workout tab
-                        </Text>
-                      </View>
-                      <PlatformIcon name="chevron-right" size={16} color={colors.textMuted} />
-                    </TouchableOpacity>
-                  ) : todayPrescription?.is_rest ? (
-                    <View style={[styles.todayRunRow, { borderTopColor: colors.border }]}>
-                      <View style={[styles.todayRunIconWrap, { backgroundColor: colors.cardSecondary }]}>
-                        <PlatformIcon name="moon" size={16} color={colors.textSecondary} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.todayRunLabel, { color: colors.textSecondary }]}>Rest Day</Text>
-                        <Text style={[styles.todayRunDescription, { color: colors.text }]}>
-                          {todayPrescription.rest_suggestion || 'Take it easy today'}
-                        </Text>
-                      </View>
-                    </View>
-                  ) : null}
-                </GlassCard>
-              </TouchableOpacity>
-            );
-          })() : null}
+          <RunGroupedList rows={groupedRows} />
 
           {/* Outdoor / Treadmill mode is now a persisted preference, editable
               from RunSettingsDrawer (tap the ⚙ gear icon). Keeps the pre-run
@@ -968,16 +911,6 @@ export default function RunScreen() {
           )}
           </View>
 
-          {/* Last run with a route thumbnail */}
-          {lastRun && (
-            <LastRunCard
-              run={lastRun}
-              units={run.preferences.units}
-              dateLabel={relativeDate(lastRun.startTime)}
-              onPress={() => setLastRunLogVisible(true)}
-            />
-          )}
-
           {/* PRs and pace trend */}
           {hasRunHistory && (
             <RunTrendsCard
@@ -1016,11 +949,6 @@ export default function RunScreen() {
               style={StyleSheet.absoluteFillObject}
               pointerEvents="none"
             />
-            {adventTarget ? (
-              <View style={styles.adventPill} testID="advent-target-pill">
-                <Text style={styles.adventPillText}>🎄 Advent Run target · {adventTarget} mi</Text>
-              </View>
-            ) : null}
             <View style={styles.idleButtonRow}>
               {Platform.OS === 'ios' && (
                 <Pressable
@@ -1526,6 +1454,7 @@ const styles = StyleSheet.create({
   },
   // GPS (secondary) + Start Run (primary) side-by-side row — mirrors the
   // Plan + Start Workout layout on the Workout tab.
+  winterMapFrame: { borderRadius: 22, borderCurve: 'continuous', borderWidth: 1, borderColor: 'rgba(200,225,255,0.30)', overflow: 'hidden' },
   adventPill: { alignSelf: 'center', marginBottom: 10, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, backgroundColor: '#7a1018', borderWidth: 1, borderColor: 'rgba(255,213,74,0.5)' },
   adventPillText: { color: '#ffd54a', fontSize: 13, ...FONT.semibold },
   idleButtonRow: {

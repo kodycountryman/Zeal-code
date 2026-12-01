@@ -1,0 +1,71 @@
+import React from 'react';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
+import GlassCard from '@/components/GlassCard';
+import { PlatformIcon } from '@/components/PlatformIcon';
+import type { AppIconName } from '@/constants/iconMap';
+import { useZealTheme } from '@/context/AppContext';
+import { FONT, IOS_TEXT } from '@/constants/typography';
+
+export interface RunListRow {
+  key: string;
+  icon: AppIconName;
+  title: string;
+  value?: string;
+  subtitle?: string;
+  /** 0 to 1; draws a thin progress line under the text. */
+  progress?: number;
+  onPress?: () => void;
+}
+
+/** One iOS-style grouped list (thin dividers, chevrons) instead of a stack of separate cards. */
+export default function RunGroupedList({ rows }: { rows: RunListRow[] }) {
+  const { colors, accent } = useZealTheme();
+  if (rows.length === 0) return null;
+  return (
+    <GlassCard style={styles.card}>
+      {rows.map((r, i) => (
+        <Pressable
+          key={r.key}
+          onPress={r.onPress}
+          disabled={!r.onPress}
+          accessibilityRole="button"
+          accessibilityLabel={`${r.title}. ${r.value ?? ''} ${r.subtitle ?? ''}`}
+          style={({ pressed }) => [
+            styles.row,
+            i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+            pressed && { opacity: 0.7 },
+          ]}
+        >
+          <View style={[styles.icon, { backgroundColor: colors.cardSecondary }]}>
+            <PlatformIcon name={r.icon} size={16} color={accent} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <View style={styles.top}>
+              <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{r.title}</Text>
+              {r.value ? <Text style={[styles.value, { color: colors.textSecondary }]} numberOfLines={1}>{r.value}</Text> : null}
+            </View>
+            {r.subtitle ? <Text style={[styles.sub, { color: colors.textMuted }]} numberOfLines={2}>{r.subtitle}</Text> : null}
+            {r.progress != null ? (
+              <View style={[styles.track, { backgroundColor: colors.cardSecondary }]}>
+                <View style={[styles.fill, { width: `${Math.min(1, Math.max(0, r.progress)) * 100}%`, backgroundColor: accent }]} />
+              </View>
+            ) : null}
+          </View>
+          {r.onPress ? <PlatformIcon name="chevron-right" size={16} color={colors.textMuted} /> : null}
+        </Pressable>
+      ))}
+    </GlassCard>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { marginBottom: 14, paddingVertical: 2, paddingHorizontal: 0 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 13 },
+  icon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  top: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
+  title: { ...IOS_TEXT.body, ...FONT.semibold, flexShrink: 1 },
+  value: { ...IOS_TEXT.subheadline, ...FONT.medium },
+  sub: { ...IOS_TEXT.footnote, marginTop: 2 },
+  track: { height: 4, borderRadius: 2, marginTop: 8, overflow: 'hidden' },
+  fill: { height: 4, borderRadius: 2 },
+});

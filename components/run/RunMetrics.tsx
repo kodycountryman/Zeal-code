@@ -19,6 +19,10 @@ interface Props {
   targetPaceSecondsPerMeter?: number | null;
   isPaused?: boolean;
   isCompact?: boolean;
+  /** Advent run: frosted winter-glass tiles. */
+  winter?: boolean;
+  /** Advent run: today's door distance in miles; shows progress inside the Distance tile. */
+  doorTargetMiles?: number | null;
 }
 
 function formatDuration(totalSeconds: number): string {
@@ -69,6 +73,8 @@ export default function RunMetrics({
   targetPaceSecondsPerMeter,
   isPaused = false,
   isCompact = false,
+  winter = false,
+  doorTargetMiles = null,
 }: Props) {
   const { colors, accent, isDark } = useZealTheme();
 
@@ -88,8 +94,12 @@ export default function RunMetrics({
     return '#ef4444';                        // behind pace
   }, [currentPaceSecondsPerMeter, targetPaceSecondsPerMeter, colors.text]);
 
-  const tileBg = isDark ? 'rgba(38,38,38,0.55)' : 'rgba(255,255,255,0.55)';
-  const tileBorder = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)';
+  const tileBg = winter ? 'rgba(170,205,255,0.10)' : isDark ? 'rgba(38,38,38,0.55)' : 'rgba(255,255,255,0.55)';
+  const tileBorder = winter ? 'rgba(200,225,255,0.28)' : isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)';
+  const doorMiles = distanceMeters / METERS_PER_MILE;
+  const doorFrac = doorTargetMiles ? Math.min(1, doorMiles / doorTargetMiles) : 0;
+  const doorDone = !!doorTargetMiles && doorMiles >= doorTargetMiles;
+  const doorLabel = doorTargetMiles ? (Number.isInteger(doorTargetMiles) ? String(doorTargetMiles) : doorTargetMiles.toFixed(1)) : '';
 
   if (isCompact) {
     return (
@@ -157,7 +167,18 @@ export default function RunMetrics({
             <Text style={[styles.tileValue, { color: colors.text }]}>{distance.value}</Text>
             <Text style={[styles.tileUnit, { color: colors.textMuted }]}>{distance.unit}</Text>
           </View>
-          <Text style={[styles.tileSubLabel, { color: colors.textMuted }]}>{splitCount} {splitCount === 1 ? 'split' : 'splits'}</Text>
+          {doorTargetMiles ? (
+            <>
+              <Text style={[styles.tileSubLabel, { color: doorDone ? '#22c55e' : colors.textMuted }]}>
+                {doorDone ? `🎁 Door opened · ${doorLabel} mi` : `of ${doorLabel} mi · today's door`}
+              </Text>
+              <View style={styles.doorTrack}>
+                <View style={[styles.doorFill, { width: `${doorFrac * 100}%`, backgroundColor: doorDone ? '#22c55e' : '#ffd54a' }]} />
+              </View>
+            </>
+          ) : (
+            <Text style={[styles.tileSubLabel, { color: colors.textMuted }]}>{splitCount} {splitCount === 1 ? 'split' : 'splits'}</Text>
+          )}
         </View>
       </View>
 
@@ -265,6 +286,8 @@ const styles = StyleSheet.create({
     ...FONT.regular,
     marginTop: 2,
   },
+  doorTrack: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden', marginTop: 6 },
+  doorFill: { height: 4, borderRadius: 2 },
   compactRow: {
     flexDirection: 'row',
     alignItems: 'center',

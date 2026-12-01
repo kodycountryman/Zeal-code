@@ -130,6 +130,20 @@ Done when: the owner approves the sampled how-to steps and Phase 6 is closed. No
 
 ---
 
+## Phase 9: Advent Run Christmas wrap
+Status: **DONE** (owner signed off 2026-12-01) (owner answers 2026-12-01)
+
+Rules from the owner: whole flow (start, live, Run Complete), shown **only when the run is started from the Advent banner or drawer** (other runs look normal and still count toward the challenge). Subtle effects.
+
+- [x] Start screen (revised after owner feedback "too messy"): calm. Festive only inside the Advent banner; no tint, lights, snow or pill; Start button stays orange and reads "Start Run · 3.1 mi" on Advent runs; This Week, Run Plan and Last Run merged into one iOS-style grouped list (seen)
+- [x] Live run (revised after owner feedback): frosted winter-glass stat cards over a navy night sky with gentle snow, frosted frame on the map, door progress inside the Distance card (no separate door card); controls unchanged (seen)
+- [x] Run Complete: festive card showing the door result and progress toward 100 mi (seen in the "not yet" state; the "Door opened!" state is code-only, a 0 mi test run can't open it)
+- [x] Normal runs unchanged (orange button, no pill, no tint; seen). The target pill now only shows on Advent-started runs
+
+Done when: starting from the Advent drawer gives the wrapped flow end to end, starting from the normal Start Run button looks exactly as before.
+
+---
+
 ## Parking lot (not scheduled; promote only when the owner says so)
 
 - **App-wide visual refresh to the new, cleaner iOS-native look** (owner note 2026-12-01; ideas first, no edits until promoted). Areas:

@@ -8,6 +8,7 @@ import AdventMedal from '@/components/advent/AdventMedal';
 import GiftIcon from '@/components/advent/GiftIcon';
 import { LightString, Snowfall } from '@/components/advent/ChristmasEffects';
 import { PlatformIcon } from '@/components/PlatformIcon';
+import { useAdventRunWrap } from '@/services/adventRunWrap';
 import { useRun } from '@/context/RunContext';
 import { METERS_PER_MILE } from '@/types/run';
 import { FONT, IOS_TEXT } from '@/constants/typography';
@@ -123,6 +124,7 @@ export default function AdventChallengeCard() {
         advent={advent}
         onStartRun={() => {
           setSheet(false);
+          useAdventRunWrap.getState().arm();
           setTimeout(() => router.push('/(tabs)/train?mode=run' as any), 350);
         }}
       />
