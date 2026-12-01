@@ -6,6 +6,7 @@ import {
   Animated,
   Pressable,
 } from 'react-native';
+import Svg, { Circle, Polyline } from 'react-native-svg';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
@@ -43,6 +44,8 @@ interface Props {
   onPress: () => void;
   /** Opens the "what moves it" breakdown from the small info button by the title. */
   onInfoPress?: () => void;
+  /** Score at evenly spaced days over the last 28 days, oldest first; draws the sparkline. */
+  trend?: number[];
   variant?: 'solid' | 'glass';
 }
 
@@ -60,6 +63,7 @@ function TrainingScoreCard({
   lastWorkout = null,
   onPress,
   onInfoPress,
+  trend,
   variant = 'solid',
 }: Props) {
   const { colors, accent, isDark } = useZealTheme();
@@ -251,24 +255,38 @@ function TrainingScoreCard({
           <PlatformIcon name="chevron-right" size={13} color={colors.textMuted} strokeWidth={1.8} />
         </View>
 
-        <View style={styles.scoreRow}>
-          {score === 0 ? (
-            <Text style={[styles.scoreNumber, { color: colors.textSecondary, letterSpacing: -1 }]}>—</Text>
-          ) : (
-            <Animated.Text style={[styles.scoreNumber, { color: colors.score, transform: [{ scale: scaleAnim }] }]}>{displayScore}</Animated.Text>
-          )}
-          <Text style={[styles.tierLabel, { color: mutedColor }]}>{tier}</Text>
-        </View>
-
-        <View style={[styles.progressTrack, { backgroundColor: colors.glass.controlStrong }]}>
-          {score > 0 && (
-            <View
-              style={[
-                styles.progressFill,
-                { width: `${progressPercent}%` as any, backgroundColor: colors.score },
-              ]}
-            />
-          )}
+        <View style={styles.ringRow}>
+          <View style={styles.ringWrap}>
+            <Svg width={84} height={84} viewBox="0 0 84 84">
+              <Circle cx={42} cy={42} r={36} fill="none" stroke={colors.glass.controlStrong} strokeWidth={8} />
+              {score > 0 ? (
+                <Circle
+                  cx={42} cy={42} r={36} fill="none" stroke={colors.score} strokeWidth={8} strokeLinecap="round"
+                  strokeDasharray={`${2 * Math.PI * 36 * (progressPercent / 100)} ${2 * Math.PI * 36}`}
+                  transform="rotate(-90 42 42)"
+                />
+              ) : null}
+            </Svg>
+            <Animated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[styles.ringNumber, { color: score === 0 ? colors.textSecondary : colors.score, transform: [{ scale: scaleAnim }] }]}>
+              {score === 0 ? '—' : displayScore}
+            </Animated.Text>
+          </View>
+          <View style={styles.ringSide}>
+            <Text style={[styles.tierLabel, { color: colors.text, fontSize: 17 }]}>{tier}</Text>
+            {trend && trend.length > 1 ? (
+              <>
+                <Text style={[styles.trendDelta, { color: mutedColor }]}>
+                  {(() => { const d = trend[trend.length - 1] - trend[Math.max(0, trend.length - 3)]; return d === 0 ? 'Steady this week' : `${d > 0 ? '+' : ''}${d} this week`; })()}
+                </Text>
+                <Svg width="100%" height={30} viewBox="0 0 120 30" preserveAspectRatio="none" style={{ marginTop: 6 }}>
+                  <Polyline
+                    fill="none" stroke={colors.score} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"
+                    points={(() => { const lo = Math.min(...trend), hi = Math.max(...trend), span = Math.max(1, hi - lo); return trend.map((v, i) => `${(i / (trend.length - 1)) * 120},${27 - ((v - lo) / span) * 24}`).join(' '); })()}
+                  />
+                </Svg>
+              </>
+            ) : null}
+          </View>
         </View>
 
         <View style={[styles.metricsDivider, { backgroundColor: dividerColor }]} />
@@ -327,6 +345,11 @@ function TrainingScoreCard({
 export default memo(TrainingScoreCard);
 
 const styles = StyleSheet.create({
+  ringRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 4, marginBottom: 12 },
+  ringWrap: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center' },
+  ringNumber: { position: 'absolute', width: 58, textAlign: 'center', fontSize: 23, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.5 },
+  ringSide: { flex: 1 },
+  trendDelta: { fontSize: 12, marginTop: 2 },
   titleWithInfo: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   card: {
     borderRadius: 26,

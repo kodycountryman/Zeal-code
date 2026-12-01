@@ -218,7 +218,7 @@ Built 2026-12-01: `components/medals/MedalShareCard.tsx` and `services/medalShar
 Done when: partner mode works end to end on the simulator, the medal card shares as an image, the checklist doc exists, and each item above is seen on screen or noted as not seen.
 
 ## Phase 12: Home redesign (iOS glass, one card shell, simpler Home)
-Status: **PLANNED (owner answers 2026-12-01), not started; waits for Phase 11 sign-off and an explicit go-ahead**
+Status: **BUILT 2026-12-01, awaiting owner sign-off**
 
 Principle: Home answers "what do I do now?" in two seconds. Few cards, one main card, as little resistance as possible.
 
@@ -233,16 +233,18 @@ Owner decisions:
 - Open to adding or removing cards later if they cut friction; each must save a tap or help a decision.
 
 Build list (proposed):
-- [ ] `HomeTodayCard` shell with Ready / In progress / Done / Rest day states, tinted to the style color; replaces the "Day 1", "For Today", Run Plan and logged-today rows on Home
-- [ ] Day-one / no-plan state uses a ready-made first workout
-- [ ] Two-row variant when workout and run plans are both due
-- [ ] Faint style-colored glow behind the cards; glass card treatment (continuous corners, thin edge, neutral tint)
-- [ ] Training Score card: ring + sparkline layout; keep the four metric slots with new stock picks and the empty + slot; make sure each metric updates live
-- [ ] Slim "Finish your profile" banner; hide "No insights yet" without data; one-line quote
-- [ ] Subtle motion and haptics
-- [ ] Seen on simulator in all states: new user, plan ready, in progress, done, rest day, two plans due
+- [x] `HomeTodayCard` shell with Ready / In progress / Done / Rest day states, tinted to the style color; replaces the "Day 1", "For Today", Run Plan and logged-today rows on Home
+- [x] Day-one / no-plan state uses a ready-made first workout
+- [x] Two-row variant when workout and run plans are both due
+- [x] Faint style-colored glow behind the cards; glass card treatment (continuous corners, thin edge, neutral tint)
+- [x] Training Score card: ring + sparkline layout; keep the four metric slots with new stock picks and the empty + slot; make sure each metric updates live
+- [x] Slim "Finish your profile" banner; hide "No insights yet" without data; one-line quote
+- [x] Subtle motion and haptics
+- [x] Seen on simulator: Ready, In progress, Done, Rest day (via the dev-only HOME_FORCE_MODE flag) and the two-row variant. Not seen: new user with no plan, the slim profile banner and its dismiss, hidden 'No insights yet'
 
 Done when: Home looks and behaves as above in every state, matches the glass language of the redesigned drawers, and each state has been seen on screen.
+
+Built: `components/home/HomeTodayCard.tsx` (one tinted glass card, four states, optional run row), ring plus sparkline in `TrainingScoreCard` (trend from `computeTrainingScore` at 8 past dates), live progress rings on the Readiness and Weekly Target slots, new default slots (Readiness, Weekly Target, Streak, empty +; an untouched old default is upgraded, custom choices are kept), slim dismissible "Finish your profile", "No insights yet" hidden, smaller quote, glow raised to 0.16 in the style color. Changed from the plan: the done-state tint stays the style color (green dot only); the 75 Hard Home stack is untouched.
 
 ## Parking lot (not scheduled; promote only when the owner says so)
 

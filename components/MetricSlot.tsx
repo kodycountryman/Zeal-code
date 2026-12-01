@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import type { MetricSlotDefinition, ResolvedMetricValue } from '@/constants/metricSlots';
 import { FONT } from '@/constants/typography';
@@ -48,26 +49,38 @@ export default function MetricSlot({
           </View>
           <Text style={[styles.emptyLabel, { color: mutedColor }]}>Add</Text>
         </View>
-      ) : (
-        // — Filled state —
+      ) : resolved.progress != null && !resolved.needsHealth ? (
+        // — Filled state with a live progress ring (weekly target, readiness) —
         <View style={styles.filledInner}>
-          <PlatformIcon
-            name={def.icon as any}
-            size={14}
-            color={resolved.needsHealth ? mutedColor : mutedColor}
-            strokeWidth={2}
-          />
-          <Text
-            style={[
-              styles.value,
-              { color: resolved.needsHealth ? mutedColor : textColor },
-            ]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.7}
-          >
-            {resolved.needsHealth ? '—' : resolved.value}
-          </Text>
+          <View style={styles.ringBox}>
+            <Svg width={38} height={38} viewBox="0 0 38 38">
+              <Circle cx={19} cy={19} r={16} fill="none" stroke={isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.10)'} strokeWidth={4} />
+              <Circle
+                cx={19} cy={19} r={16} fill="none" stroke={accent} strokeWidth={4} strokeLinecap="round"
+                strokeDasharray={`${2 * Math.PI * 16 * resolved.progress} ${2 * Math.PI * 16}`}
+                transform="rotate(-90 19 19)"
+              />
+            </Svg>
+            <Text style={[styles.ringValue, { color: textColor }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+              {resolved.value.replace('%', '')}
+            </Text>
+          </View>
+          <Text style={[styles.ringLabel, { color: mutedColor }]} numberOfLines={1}>{def.shortLabel}</Text>
+        </View>
+      ) : (
+        // — Filled state: value in the same box height as the ring slots, label below —
+        <View style={styles.filledInner}>
+          <View style={styles.ringBox}>
+            <Text
+              style={[styles.value, { color: resolved.needsHealth ? mutedColor : textColor }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
+            >
+              {resolved.needsHealth ? '—' : resolved.value}
+            </Text>
+          </View>
+          <Text style={[styles.ringLabel, { color: mutedColor }]} numberOfLines={1}>{def.shortLabel}</Text>
         </View>
       )}
     </TouchableOpacity>
@@ -75,6 +88,9 @@ export default function MetricSlot({
 }
 
 const styles = StyleSheet.create({
+  ringBox: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
+  ringValue: { position: 'absolute', fontSize: 12, ...FONT.semibold, maxWidth: 26, textAlign: 'center' },
+  ringLabel: { fontSize: 10, ...FONT.regular },
   col: {
     flex: 1,
     alignItems: 'center',
@@ -105,7 +121,8 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   value: {
-    fontSize: 14,
+    fontSize: 17,
+    maxWidth: 70,
     ...FONT.semibold,
     letterSpacing: -0.3,
     textAlign: 'center',

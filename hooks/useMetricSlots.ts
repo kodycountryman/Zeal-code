@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   type MetricSlotKey,
   DEFAULT_METRIC_SLOTS,
+  OLD_DEFAULT_METRIC_SLOTS,
   METRIC_SLOT_STORAGE_KEY,
 } from '@/constants/metricSlots';
 
@@ -10,7 +11,7 @@ import {
  * Persists the user's 4 metric slot configuration to AsyncStorage.
  * Slots can hold any MetricSlotKey or null (empty / showing "+").
  *
- * Default: ['streak', null, null, null]
+ * Default: ['readiness', 'target', 'streak', null]
  */
 export function useMetricSlots() {
   const [slots, setSlots] = useState<(MetricSlotKey | null)[]>(DEFAULT_METRIC_SLOTS);
@@ -25,7 +26,14 @@ export function useMetricSlots() {
             const parsed = JSON.parse(raw) as (MetricSlotKey | null)[];
             // Validate: must be array of exactly 4 items
             if (Array.isArray(parsed) && parsed.length === 4) {
-              setSlots(parsed);
+              // Untouched old defaults get the new third stock pick; any custom choice stays as the user set it.
+              const untouched = parsed.every((k, i) => k === OLD_DEFAULT_METRIC_SLOTS[i]);
+              if (untouched) {
+                setSlots(DEFAULT_METRIC_SLOTS);
+                AsyncStorage.setItem(METRIC_SLOT_STORAGE_KEY, JSON.stringify(DEFAULT_METRIC_SLOTS)).catch(console.warn);
+              } else {
+                setSlots(parsed);
+              }
             }
           } catch {
             // Corrupt data — fall back to defaults

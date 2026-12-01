@@ -26,6 +26,9 @@ import { FONT } from '@/constants/typography';
 // ─────────────────────────────────────────────────────────────────
 
 export const PROFILE_SETUP_KEY = '@zeal_profile_setup_v1';
+/** The slim banner can be dismissed; it returns the next day. */
+const BANNER_HIDDEN_KEY = '@zeal_profile_banner_hidden_v1';
+const todayKey = () => new Date().toISOString().slice(0, 10);
 /** Emit (DeviceEventEmitter) after writing PROFILE_SETUP_KEY elsewhere. */
 export const PROFILE_SETUP_CHANGED = 'zeal:profileSetupChanged';
 
@@ -55,10 +58,12 @@ export default function FinishProfileCard({ variant }: { variant: 'glass' | 'sol
   const { colors, accent } = useZealTheme();
   const [done, setDone] = useState<StepId[] | null>(null);
   const [open, setOpen] = useState(false);
+  const [hiddenToday, setHiddenToday] = useState(false);
 
   // Re-read on focus, and when another screen changes it (onboarding, guest
   // sign-up, the Test Panel) while Home stays focused underneath.
   const load = useCallback(() => {
+    AsyncStorage.getItem(BANNER_HIDDEN_KEY).then(v => setHiddenToday(v === todayKey())).catch(() => {});
     AsyncStorage.getItem(PROFILE_SETUP_KEY)
       .then(raw => setDone(raw ? (JSON.parse(raw).done ?? []) : null))
       .catch(() => setDone(null));
@@ -92,23 +97,25 @@ export default function FinishProfileCard({ variant }: { variant: 'glass' | 'sol
 
   return (
     <>
-      <GlassCard variant={variant} style={styles.card} onPress={() => setOpen(true)} testID="finish-profile-card">
-        <View style={styles.cardRow}>
-          <View style={[styles.cardIcon, { backgroundColor: `${accent}22` }]}>
-            <PlatformIcon name="sparkles" size={18} color={accent} />
-          </View>
-          <View style={styles.flex}>
-            <Text style={[styles.cardTitle, { color: colors.text }]}>Finish your profile</Text>
-            <Text style={[styles.cardSub, { color: colors.textSecondary }]}>
-              {remaining.length} quick question{remaining.length === 1 ? '' : 's'} for more accurate workouts
+      {hiddenToday ? null : (
+        <GlassCard variant={variant} style={styles.slim} onPress={() => setOpen(true)} testID="finish-profile-card">
+          <View style={styles.slimRow}>
+            <PlatformIcon name="sparkles" size={16} color={accent} />
+            <Text style={[styles.slimText, { color: colors.text }]} numberOfLines={1}>
+              Finish your profile
+              <Text style={{ color: colors.textSecondary, ...FONT.regular }}>{`  ${remaining.length} question${remaining.length === 1 ? '' : 's'} left`}</Text>
             </Text>
+            <TouchableOpacity
+              hitSlop={10}
+              accessibilityLabel="Dismiss for today"
+              testID="finish-profile-dismiss"
+              onPress={() => { setHiddenToday(true); AsyncStorage.setItem(BANNER_HIDDEN_KEY, todayKey()).catch(() => {}); }}
+            >
+              <PlatformIcon name="x" size={14} color={colors.textMuted} strokeWidth={2.4} />
+            </TouchableOpacity>
           </View>
-          <PlatformIcon name="chevron-right" size={18} color={colors.textMuted} />
-        </View>
-        <View style={[styles.track, { backgroundColor: colors.border }]}>
-          <View style={[styles.fill, { backgroundColor: accent, width: `${(answered / steps.length) * 100}%` }]} />
-        </View>
-      </GlassCard>
+        </GlassCard>
+      )}
 
       <FinishProfileSheet
         visible={open}
@@ -286,6 +293,9 @@ function FinishProfileSheet({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   card: { padding: 16, gap: 12 },
+  slim: { borderRadius: 20, borderCurve: 'continuous' },
+  slimRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 12 },
+  slimText: { flex: 1, fontSize: 14, ...FONT.semibold },
   cardRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   cardIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   cardTitle: { fontSize: 16, ...FONT.semibold },

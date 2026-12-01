@@ -213,9 +213,12 @@ export const METRIC_REGISTRY: MetricSlotDefinition[] = [
 export const DEFAULT_METRIC_SLOTS: (MetricSlotKey | null)[] = [
   'readiness',
   'target',
-  null,
+  'streak',
   null,
 ];
+
+/** The old defaults (third slot empty). A saved config that is still exactly this gets the new third stock pick. */
+export const OLD_DEFAULT_METRIC_SLOTS: (MetricSlotKey | null)[] = ['readiness', 'target', null, null];
 
 export const METRIC_SLOT_STORAGE_KEY = 'zeal_metric_slot_config_v2';
 
@@ -275,6 +278,8 @@ export interface ResolvedMetricValue {
   unit: string;
   /** true when the metric needs health but health isn't connected */
   needsHealth: boolean;
+  /** 0 to 1: when set, the slot draws a small progress ring around the value (weekly target, readiness). */
+  progress?: number;
 }
 
 export function resolveMetricValue(
@@ -309,6 +314,7 @@ export function resolveMetricValue(
         value: `${Math.min(data.targetDone, data.targetTotal)}`,
         unit: `of ${data.targetTotal}`,
         needsHealth: false,
+        progress: data.targetTotal > 0 ? Math.min(1, data.targetDone / data.targetTotal) : 0,
       };
 
     case 'readiness':
@@ -316,6 +322,7 @@ export function resolveMetricValue(
         value: `${data.readiness}%`,
         unit: 'readiness',
         needsHealth: false,
+        progress: Math.max(0, Math.min(1, data.readiness / 100)),
       };
 
     case 'prsThisMonth': {

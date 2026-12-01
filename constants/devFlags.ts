@@ -94,3 +94,9 @@ export const BREAKER_LABELS: Record<BreakerKey, { title: string; sub: string }> 
   nativeSheets: { title: 'Native sheets', sub: 'Off = bottom-sheet drawers' },
   nativeControls: { title: 'Native controls', sub: 'Buttons, chips, switches, sliders' },
 };
+
+/**
+ * Dev only: force Home's main card into a state ('ready' | 'progress' | 'done' | 'rest') with sample data so every
+ * state can be seen without playing out a day. null = the real state.
+ */
+export const HOME_FORCE_MODE: 'ready' | 'progress' | 'done' | 'rest' | null = null;

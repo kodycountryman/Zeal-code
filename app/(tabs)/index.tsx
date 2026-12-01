@@ -59,11 +59,14 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { PRO_GOLD } from '@/services/proGate';
 import StartAnotherWorkoutSheet from '@/components/StartAnotherWorkoutSheet';
 import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
+import { HOME_FORCE_MODE } from '@/constants/devFlags';
 import { PRO_STYLES_SET } from '@/services/proGate';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import { useRun } from '@/context/RunContext';
 import SeventyFiveHardBanner from '@/components/SeventyFiveHardBanner';
 import FinishProfileCard from '@/components/home/FinishProfileCard';
+import HomeTodayCard, { type TodayMode, type TodayRunRow } from '@/components/home/HomeTodayCard';
+import { nextPlannedSession } from '@/services/workoutSession';
 import OutdoorWorkoutCard from '@/components/OutdoorWorkoutCard';
 import RunOverviewCard from '@/components/run/RunOverviewCard';
 import RunPlanOverviewCard from '@/components/run/RunPlanOverviewCard';
@@ -324,6 +327,16 @@ export default function HomeScreen() {
   }, [ctx.targetDone, tracking.isWorkoutActive, tracking.liveTrainingScore]);
 
   const tier = scoreResult.tier;
+  // Score at 8 evenly spaced days over the last 28 (oldest first) for the card's sparkline.
+  const scoreTrend = useMemo(() => {
+    const out: number[] = [];
+    for (let back = 28; back >= 0; back -= 4) {
+      const d = new Date();
+      d.setDate(d.getDate() - back);
+      out.push(computeTrainingScore(tracking.workoutHistory, run.runHistory, run.runPRs, ctx.streak, d).score);
+    }
+    return out;
+  }, [tracking.workoutHistory, run.runHistory, run.runPRs, ctx.streak]);
 
   const readiness = useMemo(() => {
     if (tracking.isWorkoutActive && tracking.readinessPercent > 0) {
@@ -573,6 +586,67 @@ export default function HomeScreen() {
 
 
 
+  // ── Home's one main card: which state it is in and what it shows ──────────
+  const homeToday = useMemo(() => {
+    const forced: TodayMode | null = __DEV__ ? HOME_FORCE_MODE : null;
+    const mode: TodayMode = forced ?? (tracking.isWorkoutActive
+      ? 'progress'
+      : hasTodayWorkout
+        ? 'done'
+        : todayPrescription?.is_rest ? 'rest' : 'ready');
+    const styleName = tracking.currentGeneratedWorkout?.style ?? effectiveWorkout.style;
+    const formatMatch = workoutTitle.match(/\(([^)]+)\)/);
+
+    const nextDay = nextPlannedSession(ctx.planSchedule, todayDateStr);
+    let next: { when: string; what: string } | null = null;
+    if (nextDay) {
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      const isTomorrow = nextDay.date === getLocalDateStr(tomorrow);
+      const dow = new Date(`${nextDay.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long' });
+      next = { when: isTomorrow ? 'Tomorrow' : dow, what: `${nextDay.session_type}, ${nextDay.target_duration} min` };
+    }
+
+    let runRow: TodayRunRow | null = null;
+    if (ctx.activeRunPlan) {
+      const toTitle = (v: string) => v.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+      const miles = (m: number) => (run.preferences.units === 'metric' ? `${(m / 1000).toFixed(1)} km` : `${(m / 1609.344).toFixed(1)} mi`);
+      if (todayRunLog) {
+        runRow = { title: 'Run done', sub: miles(todayRunLog.distanceMeters), done: true, onPress: handleRunPlanCardPress };
+      } else if (todayRunPrescription && !todayRunPrescription.is_rest && todayRunPrescription.activity_type === 'run') {
+        runRow = {
+          title: toTitle(todayRunPrescription.run_type ?? 'run'),
+          sub: todayRunPrescription.target_distance_miles ? `${todayRunPrescription.target_distance_miles.toFixed(1)} mi` : undefined,
+          done: false,
+          onPress: handleRunPlanCardPress,
+        };
+      } else {
+        runRow = { title: 'Run plan: rest day', done: false, onPress: () => setRunActivePlanVisible(true) };
+      }
+    }
+
+    if (forced && !runRow) runRow = { title: 'Easy Run', sub: '3.0 mi', done: false, onPress: () => {} };
+    return {
+      mode,
+      styleName,
+      title: workoutTitle,
+      duration: workoutDuration,
+      formatLabel: formatMatch ? formatMatch[1] : null,
+      done: forced === 'done' && !latestTodayLog
+        ? { name: 'Push', minutes: 52, volume: 9400, prs: 1, score: 38 }
+        : latestTodayLog
+        ? { name: latestTodayLog.workoutName, minutes: latestTodayLog.duration, volume: latestTodayLog.totalVolume, prs: latestTodayLog.prsHit, score: latestTodayLog.trainingScore }
+        : null,
+      next: forced && !next ? { when: 'Tomorrow', what: 'Pull day, 60 min' } : next,
+      restNote: todayPrescription?.is_rest ? (todayPrescription.rest_suggestion || undefined) : undefined,
+      runRow,
+    };
+  }, [
+    tracking.isWorkoutActive, tracking.currentGeneratedWorkout?.style, hasTodayWorkout, todayPrescription, effectiveWorkout.style,
+    workoutTitle, workoutDuration, latestTodayLog, ctx.planSchedule, ctx.activeRunPlan, todayDateStr, todayRunLog,
+    todayRunPrescription, run.preferences.units, handleRunPlanCardPress,
+  ]);
+
   const handleLoadSavedWorkout = useCallback((workout: { id: string; name: string; exercises: { exerciseId: string; name: string }[]; defaultFocus: string; createdAt: string; lastUsed: string }) => {
     __DEV__ && console.log('[Home] Loading saved workout:', workout.name, 'with', workout.exercises.length, 'exercises');
     ctx.setLoadedWorkout(workout);
@@ -588,7 +662,7 @@ export default function HomeScreen() {
       onAvatarPress={() => setProfileVisible(true)}
     >
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <AmbientGlow color={glowColor} opacity={0.06} />
+      <AmbientGlow color={WORKOUT_STYLE_COLORS[effectiveWorkout.style] ?? glowColor} opacity={0.16} />
       {isZeal && <ZealBackground />}
 
       <SafeAreaView edges={['top']} style={{ backgroundColor: 'transparent' }}>
@@ -707,6 +781,7 @@ export default function HomeScreen() {
                 lastWorkout={{ split: tracking.workoutHistory[0].split, duration: tracking.workoutHistory[0].duration }}
                 onPress={() => setInsightsVisible(true)}
                 onInfoPress={() => setScoreSheetVisible(true)}
+                trend={scoreTrend}
                 variant={isDark ? 'glass' : 'solid'}
               />
             ) : (
@@ -752,88 +827,30 @@ export default function HomeScreen() {
 
           <AdventChallengeCard />
 
-          {tracking.workoutHistory.length === 0 && (
-            <Animated.View entering={cardAnims.d150}>
-              {(() => {
-                const ALL_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-                const todayDow = new Date().getDay();
-                // Build 7-day window starting from today
-                const DAY_LABELS = Array.from({ length: 7 }, (_, i) => ALL_LABELS[(todayDow + i) % 7]);
-                return (
-                  <GlassCard
-                    style={[styles.day1Card, { borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)', borderWidth: 1 }]}
-                    onPress={() => router.push('/train?mode=workout')}
-                    activeOpacity={0.8}
-                    variant={isDark ? 'glass' : 'solid'}
-                  >
-                    <View style={styles.day1Top}>
-                      <View>
-                        <Text style={[styles.day1Heading, { color: accent }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Day 1.</Text>
-                        <Text style={[styles.day1Sub, { color: colors.textSecondary }]} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.85}>
-                          {firstName ? `${firstName}, your` : 'Your'} {effectiveWorkout.style} workout is ready. Let&apos;s go.
-                        </Text>
-                      </View>
-                      <PlatformIcon name="flame" size={22} color={accent} strokeWidth={1.8} />
-                    </View>
-                    <View style={styles.streakRow}>
-                      {DAY_LABELS.map((d, i) => {
-                        const isToday = i === 0;
-                        return (
-                          <View key={i} style={styles.streakDayCol}>
-                            <View style={[
-                              styles.streakCircle,
-                              isToday
-                                ? { backgroundColor: accent, borderColor: accent }
-                                : { backgroundColor: 'transparent', borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)' },
-                            ]}>
-                              {isToday && <PlatformIcon name="zap" size={10} color="#fff" fill="#fff" />}
-                            </View>
-                            <Text style={[styles.streakDayLabel, { color: isToday ? accent : colors.textSecondary }]}>{d}</Text>
-                          </View>
-                        );
-                      })}
-                    </View>
-                    <Text style={[styles.day1Cta, { color: accent }]}>Go to workout →</Text>
-                  </GlassCard>
-                );
-              })()}
-            </Animated.View>
-          )}
-
-          {tracking.workoutHistory.length > 0 && (
-            <Animated.View entering={cardAnims.d210}>
-              <WorkoutOverviewCard
-                title={workoutTitle}
-                style={tracking.currentGeneratedWorkout?.style ?? effectiveWorkout.style}
-                duration={workoutDuration}
-                muscleGroups={muscleGroups}
-                exerciseCount={exerciseCount}
-                onPress={hasTodayWorkout ? handleViewTodayLog : (ctx.activePlan ? () => tracking.setActivePlanVisible(true) : handlePreviewPress)}
-                onOpenActivePlan={ctx.activePlan ? () => tracking.setActivePlanVisible(true) : undefined}
-                activePlan={ctx.activePlan}
-                variant={isDark ? 'glass' : 'solid'}
-                completedLog={hasTodayWorkout ? latestTodayLog : null}
-                adaptiveDeloadReason={
-                  hasTodayWorkout ? null : (tracking.adaptiveOverride.applied ? tracking.adaptiveOverride.reason : null)
-                }
-              />
-            </Animated.View>
-          )}
+          <Animated.View entering={cardAnims.d210}>
+            <HomeTodayCard
+              mode={homeToday.mode}
+              styleName={homeToday.styleName}
+              title={homeToday.title}
+              duration={homeToday.duration}
+              exerciseCount={exerciseCount}
+              formatLabel={homeToday.formatLabel}
+              done={homeToday.done}
+              next={homeToday.next}
+              readinessPct={readiness}
+              restNote={homeToday.restNote}
+              run={homeToday.runRow}
+              variant={isDark ? 'glass' : 'solid'}
+              onPressCard={
+                homeToday.mode === 'done'
+                  ? handleViewTodayLog
+                  : (ctx.activePlan ? () => tracking.setActivePlanVisible(true) : (homeToday.mode === 'rest' ? undefined : handlePreviewPress))
+              }
+              onStart={() => router.push('/train?mode=workout')}
+            />
+          </Animated.View>
           <LoggedTodayRows />
 
-          {ctx.activeRunPlan && (
-            <Animated.View entering={cardAnims.d240}>
-              <RunPlanOverviewCard
-                todayPrescription={todayRunPrescription}
-                activePlan={ctx.activeRunPlan}
-                completedRun={todayRunLog}
-                units={run.preferences.units}
-                onPress={handleRunPlanCardPress}
-                onOpenActivePlan={() => setRunActivePlanVisible(true)}
-                variant={isDark ? 'glass' : 'solid'}
-              />
-            </Animated.View>
-          )}
 
           <Animated.View entering={cardAnims.d270}>
             <View ref={tourScoreRef} collapsable={false}>
@@ -851,21 +868,10 @@ export default function HomeScreen() {
                 lastWorkout={{ split: tracking.workoutHistory[0].split, duration: tracking.workoutHistory[0].duration }}
                 onPress={() => setInsightsVisible(true)}
                 onInfoPress={() => setScoreSheetVisible(true)}
+                trend={scoreTrend}
                 variant={isDark ? 'glass' : 'solid'}
               />
-            ) : (
-              <GlassCard
-                onPress={() => setInsightsVisible(true)}
-                variant={isDark ? 'glass' : 'solid'}
-                style={{ padding: 22, alignItems: 'center' as const, opacity: 0.65 }}
-              >
-                <PlatformIcon name="bar-chart-3" size={28} color={colors.textMuted} />
-                <Text style={{ ...FONT.bold, fontSize: 16, color: colors.text, marginTop: 10 }}>No insights yet</Text>
-                <Text style={{ ...FONT.regular, fontSize: 13, color: colors.textSecondary, marginTop: 4, textAlign: 'center' as const, lineHeight: 18 }}>
-                  Log a workout to see your training score, analytics, and more.
-                </Text>
-              </GlassCard>
-            )}
+            ) : null}
             </View>
           </Animated.View>
 
@@ -1141,14 +1147,14 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   bibleContainer: {
-    marginTop: 8,
-    paddingVertical: 16,
+    marginTop: 4,
+    paddingVertical: 8,
     paddingHorizontal: 8,
     alignItems: 'center',
     gap: 4,
   },
   bibleText: {
-    fontSize: 12,
+    fontSize: 11,
     fontStyle: 'italic',
     textAlign: 'center',
     lineHeight: 18,
