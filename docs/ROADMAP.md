@@ -97,7 +97,7 @@ Status: **WAITING** (1.2.1 build submitted from commit e2384d6; device checklist
 Done when: the build is processed in TestFlight and the checklist is ticked on a real device.
 
 ## Phase 6: Content and media (v1.3)
-Status: **ACTIVE** (started while Phase 5 waits on the build)
+Status: **DONE** (owner approved how-to samples 2026-12-01; art production continues from the worksheet, no build yet)
 
 - [x] How-to steps for every exercise: 267 of 267 written (2026-12-01) in batches: chest 11 (owner approved with screenshot), quads 31, then glutes/hamstrings/calves/hips (47), back/core/obliques (47), arms/shoulders/traps (39). Chest approved; the rest await owner spot-check
 - [x] Add-to-workout from the exercise catalog (2026-12-01): the catalog's exercise page has an "Add to today's workout" button when today's workout exists and no session is live; seen working with a screenshot (Workout tab went from 6 to 7 exercises)
@@ -110,13 +110,23 @@ Done when: every exercise has hand-written steps; the media decision is made and
 ---
 
 ## Phase 7: Advent Start Run
-Status: **DONE, awaiting owner sign-off** (promoted by the owner 2026-12-01)
+Status: **DONE** (committed) (promoted by the owner 2026-12-01)
 
 - [x] The Advent card's "Today" box gets a **Start Run · N mi** button that opens the Run start screen (seen on simulator 2026-12-01)
 - [x] The Run start screen shows an "Advent Run target · N mi" pill (Christmas styled) and the run starts with that target (the target feeds the run's halfway/pace audio cues; the live run screen itself does not display it)
 - [x] Verified on the simulator with screenshots (card button, start screen with pill, a started run; test run discarded)
 
 Done when: tapping the Advent card, then Start Run, lands on the Run start screen with today's distance shown and set as the target, and a started run carries it.
+
+---
+
+## Phase 8: Close out Phase 6 (no build)
+Status: **DONE** (chosen by the owner 2026-12-01; TestFlight build deliberately skipped for now)
+
+- [x] Owner spot-check of the how-to steps: Olympic lifts and Pilates samples approved
+- [x] Phase 6 marked DONE in this file (media art itself is produced separately from the worksheet)
+
+Done when: the owner approves the sampled how-to steps and Phase 6 is closed. No new build is made in this phase.
 
 ---
 
