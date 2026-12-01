@@ -636,6 +636,7 @@ export default function RunScreen() {
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
             {wrapActive && wrapTarget != null ? <AdventDoorFinish meters={pendingRunLog.distanceMeters} targetMiles={wrapTarget} advent={advent} /> : null}
             <RunSummary
+              winter={wrapActive}
               log={pendingRunLog}
               mode="post_run"
               rating={postRunRating}

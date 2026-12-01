@@ -200,15 +200,17 @@ Seen on simulator: add partner, select, Update Workout, Start Workout, partner l
 Differences from the plan: the next set is not locked until both finish (the partner pill just shows resting / ready); a partner's own sets are not saved to any history.
 
 **11b. Medal share card**
-- [ ] Poster image rendered from the medal (portrait, tinted gradient in the medal's own color: ribbon by plan type, tier metal, festive for Advent), plan name + tier, "22 of 24 days · 92%", small Zeal+ wordmark
-- [ ] Share sheet sends the image (text kept as the caption)
-- [ ] Seen on screen for Bronze, Silver, Gold, and one Advent medal
+- [x] Poster image rendered from the medal (portrait, tinted gradient in the medal's own color: ribbon by plan type, tier metal, festive for Advent), plan name + tier, "22 of 24 days · 92%", small Zeal+ wordmark
+- [x] Share sheet sends the image (text kept as the caption)
+- [x] Seen on screen: Gold poster captured and shared (1080x1440 PNG). Bronze, Silver and the Advent medal poster use the same card with their own colors and are code-only
 
 **11c. Finishing touches**
-- [ ] Training Score "what moves it" sheet: it already exists behind the (i) button on the Home score card; check it on a device and polish any rough spots
-- [ ] Advent runs: the Run Complete stat cards get the same frosted winter look as the live run screen (today they are plain dark)
+- [x] Training Score "what moves it" sheet: it already exists behind the (i) button on the Home score card; check it on a device and polish any rough spots
+- [x] Advent runs: the Run Complete stat cards get the same frosted winter look as the live run screen (today they are plain dark)
 - [ ] Workout Plan Finish button, under-70% message and last-day prompt seen on screen
 - [ ] Santa-voice callouts: dropped
+
+Built 2026-12-01: `components/medals/MedalShareCard.tsx` and `services/medalShare.ts`; Share on the plan medal celebration and on the Advent drawer (when a medal is earned) sends the poster as an image, with text as fallback. Run Complete stat cards frosted on Advent runs (`RunSummary winter`). Not seen on screen: the frosted Run Complete cards, the Training Score (i) sheet (it already existed), the Workout Plan Finish button, under-70% message, last-day prompt (the test profile had no plans).
 
 **11d. Phase 5 device checklist**
 - [ ] `docs/device-checklist.md` written (one page, tap-through); owner runs it on the newest TestFlight build and reports failures

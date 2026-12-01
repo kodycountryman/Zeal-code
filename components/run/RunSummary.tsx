@@ -30,7 +30,19 @@ import { FONT } from '@/constants/typography';
 
 type Mode = 'post_run' | 'log_view';
 
+/** A summary card; frosted winter glass on Advent runs, the normal glass card otherwise. */
+function SummaryCard({ winter, style, children }: { winter: boolean; style?: React.ComponentProps<typeof GlassCard>['style']; children: React.ReactNode }) {
+  if (!winter) return <GlassCard style={style}>{children}</GlassCard>;
+  return (
+    <GlassCard variant="solid" style={[style, { backgroundColor: 'rgba(170,205,255,0.10)', borderColor: 'rgba(200,225,255,0.28)', borderWidth: 1 }]}>
+      {children}
+    </GlassCard>
+  );
+}
+
 interface Props {
+  /** Advent run: frosted winter-glass cards to match the live run. */
+  winter?: boolean;
   log: RunLog;
   mode: Mode;
   /** Current rating value — only used in post_run mode. */
@@ -88,6 +100,7 @@ export default function RunSummary({
   onDelete,
   editable = false,
   onSaveEdits,
+  winter = false,
 }: Props) {
   const { colors, accent, isDark } = useZealTheme();
   const run = useRun();
@@ -205,34 +218,34 @@ export default function RunSummary({
 
       {/* ─── Elevation ───────────────────────────────────────────────── */}
       {log.route.length >= 4 && log.elevationGainMeters > 0 && (
-        <GlassCard style={styles.sectionCard}>
+        <SummaryCard winter={winter} style={styles.sectionCard}>
           <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>ELEVATION</Text>
           <ElevationChart route={log.route} units={log.splitUnit} />
-        </GlassCard>
+        </SummaryCard>
       )}
 
       {/* ─── Pace over time ──────────────────────────────────────────── */}
       {log.route.length >= 10 && (
-        <GlassCard style={styles.sectionCard}>
+        <SummaryCard winter={winter} style={styles.sectionCard}>
           <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>PACE</Text>
           <PaceChart
             route={log.route}
             units={log.splitUnit}
             averagePaceSecondsPerMeter={log.averagePaceSecondsPerMeter}
           />
-        </GlassCard>
+        </SummaryCard>
       )}
 
       {/* ─── Heart rate ──────────────────────────────────────────────── */}
       {(log.averageHeartRate || log.splits.some(s => s.averageHeartRate)) && (
-        <GlassCard style={styles.sectionCard}>
+        <SummaryCard winter={winter} style={styles.sectionCard}>
           <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>HEART RATE</Text>
           <HeartRateChart
             splits={log.splits}
             averageHeartRate={log.averageHeartRate}
             maxHeartRate={log.maxHeartRate}
           />
-        </GlassCard>
+        </SummaryCard>
       )}
 
       {/* ─── HR Zones ─────────────────────────────────────────────────── */}
@@ -240,7 +253,7 @@ export default function RunSummary({
         const zones = computeHRZones(log.splits);
         if (zones.length === 0) return null;
         return (
-          <GlassCard style={styles.sectionCard}>
+          <SummaryCard winter={winter} style={styles.sectionCard}>
             <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>HEART RATE ZONES</Text>
             <View style={{ gap: 6 }}>
               {zones.map(zone => (
@@ -257,12 +270,12 @@ export default function RunSummary({
                 </View>
               ))}
             </View>
-          </GlassCard>
+          </SummaryCard>
         );
       })()}
 
       {/* ─── Stats grid ──────────────────────────────────────────────── */}
-      <GlassCard style={styles.statsCard}>
+      <SummaryCard winter={winter} style={styles.statsCard}>
         <View style={styles.statsGrid}>
           {[
             { label: 'TIME', value: timeDisplay },
@@ -284,18 +297,18 @@ export default function RunSummary({
             </React.Fragment>
           ))}
         </View>
-      </GlassCard>
+      </SummaryCard>
 
       {/* ─── Splits ──────────────────────────────────────────────────── */}
       {log.splits.length > 0 && (
-        <GlassCard style={styles.sectionCard}>
+        <SummaryCard winter={winter} style={styles.sectionCard}>
           <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>SPLITS</Text>
           <SplitTable splits={log.splits} units={log.splitUnit} />
-        </GlassCard>
+        </SummaryCard>
       )}
 
       {/* ─── Rating ──────────────────────────────────────────────────── */}
-      <GlassCard style={styles.sectionCard}>
+      <SummaryCard winter={winter} style={styles.sectionCard}>
         <View style={styles.cardHeaderRow}>
           <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>HOW DID IT FEEL?</Text>
           {mode === 'log_view' && editable && !isEditing && (
@@ -331,10 +344,10 @@ export default function RunSummary({
           <Text style={[styles.ratingLegendText, { color: colors.textMuted }]}>Easy</Text>
           <Text style={[styles.ratingLegendText, { color: colors.textMuted }]}>Brutal</Text>
         </View>
-      </GlassCard>
+      </SummaryCard>
 
       {/* ─── Notes ───────────────────────────────────────────────────── */}
-      <GlassCard style={styles.sectionCard}>
+      <SummaryCard winter={winter} style={styles.sectionCard}>
         <View style={styles.cardHeaderRow}>
           <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>NOTES</Text>
           {mode === 'log_view' && editable && !isEditing && log.notes && (
@@ -357,11 +370,11 @@ export default function RunSummary({
             {effectiveNotes || 'No notes for this run.'}
           </Text>
         )}
-      </GlassCard>
+      </SummaryCard>
 
       {/* ─── Heart rate (edit mode) — backfill wearable metrics ───────── */}
       {mode === 'log_view' && isEditing && (
-        <GlassCard style={styles.sectionCard}>
+        <SummaryCard winter={winter} style={styles.sectionCard}>
           <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>HEART RATE</Text>
           <View style={styles.hrEditRow}>
             <View style={styles.hrEditField}>
@@ -390,7 +403,7 @@ export default function RunSummary({
               />
             </View>
           </View>
-        </GlassCard>
+        </SummaryCard>
       )}
 
       {/* ─── Share buttons (both modes) ──────────────────────────────── */}

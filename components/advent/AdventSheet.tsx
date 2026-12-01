@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, Pressable, Share, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle } from 'react-native-svg';
@@ -6,6 +6,8 @@ import BaseDrawer from '@/components/drawers/BaseDrawer';
 import AdventMedal from '@/components/advent/AdventMedal';
 import { LightString, Snowfall } from '@/components/advent/ChristmasEffects';
 import { PlatformIcon } from '@/components/PlatformIcon';
+import MedalShareCard from '@/components/medals/MedalShareCard';
+import { captureAndShareCard } from '@/services/medalShare';
 import { FONT, IOS_TEXT } from '@/constants/typography';
 import {
   MEDAL_TIERS,
@@ -39,7 +41,11 @@ export default function AdventSheet({ visible, onClose, advent, onStartRun }: Pr
   const earned = earnedTiers(advent);
   const left = daysToChristmas(todayForAdvent());
 
-  const share = () => {
+  const cardRef = useRef<View>(null);
+  const bestTier = earned.length > 0 ? earned[earned.length - 1] : null;
+  const share = async () => {
+    // With a medal earned, share it as a poster image; otherwise (or if capture fails) share text.
+    if (bestTier && (await captureAndShareCard(cardRef, `zeal-advent-${advent.year}.png`, 'Share your Advent medal'))) return;
     Share.share({
       message: `Advent Run ${advent.year}: ${advent.totalMiles.toFixed(1)} of 100 miles, ${advent.daysDone} of 24 days done. Run with me on Zeal+!`,
     }).catch(() => {});
@@ -57,8 +63,23 @@ export default function AdventSheet({ visible, onClose, advent, onStartRun }: Pr
     </View>
   );
 
+  const tierName = MEDAL_TIERS.find((t) => t.tier === bestTier)?.label ?? '';
   return (
     <BaseDrawer visible={visible} onClose={onClose} expand header={header} backgroundColor="#7a1018">
+      {bestTier ? (
+        <View style={{ position: 'absolute', left: -2000, top: 0 }} pointerEvents="none">
+          <MedalShareCard
+            ref={cardRef}
+            art={<AdventMedal tier={bestTier} size={170} />}
+            gradient={['#5a0f16', '#1d3a2a', '#0a1a12']}
+            glow="#ffd54a"
+            eyebrow={`ADVENT RUN ${advent.year}`}
+            title={`${tierName} Medal`}
+            name="Christmas run challenge"
+            stat={`${advent.totalMiles.toFixed(1)} of 100 mi · ${advent.daysDone} of 24 days`}
+          />
+        </View>
+      ) : null}
       <View style={styles.root}>
         <LinearGradient colors={['#7a1018', '#143d27', '#0d2a1b', '#7a1018']} locations={[0, 0.4, 0.88, 1]} style={StyleSheet.absoluteFill} />
         <Snowfall height={900} count={26} />

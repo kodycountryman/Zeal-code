@@ -1,11 +1,13 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Modal, View, Text, Pressable, Share, StyleSheet } from 'react-native';
+import MedalShareCard from '@/components/medals/MedalShareCard';
+import { captureAndShareCard } from '@/services/medalShare';
 import { LinearGradient } from 'expo-linear-gradient';
 import PlanMedalArt from '@/components/medals/PlanMedalArt';
 import { Snowfall } from '@/components/advent/ChristmasEffects';
 import { useAppContext } from '@/context/AppContext';
 import { usePlanFinish, usePlanProgressFn } from '@/components/medals/usePlanFinish';
-import { tierLabel, usePlanMedalStore } from '@/services/planMedals';
+import { tierLabel, usePlanMedalStore, type PlanMedalTier } from '@/services/planMedals';
 import { FONT, IOS_TEXT } from '@/constants/typography';
 import { Alert } from 'react-native';
 
@@ -42,15 +44,33 @@ export default function PlanMedalHost() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, loaded]);
 
+  const cardRef = useRef<View>(null);
   if (!celebrate) return null;
   const label = tierLabel(celebrate.tier);
-  const share = () => {
+  const share = async () => {
+    // Preferred: the poster as an image. If capture fails, fall back to a text share.
+    const ok = await captureAndShareCard(cardRef, `zeal-medal-${celebrate.planId}.png`, 'Share your medal');
+    if (ok) return;
     Share.share({
       message: `I earned a ${label} medal for finishing ${celebrate.planName} on Zeal+! ${celebrate.daysDone} of ${celebrate.daysTotal} days (${celebrate.pct}%).`,
     }).catch(() => {});
   };
+  const g = SHARE_GRADIENTS[celebrate.tier];
   return (
     <Modal visible transparent animationType="fade" onRequestClose={clear}>
+      {/* Off-screen poster that the Share button captures as an image. */}
+      <View style={styles.offscreen} pointerEvents="none">
+        <MedalShareCard
+          ref={cardRef}
+          art={<PlanMedalArt tier={celebrate.tier} mode={celebrate.mode} size={170} />}
+          gradient={g.gradient}
+          glow={g.glow}
+          eyebrow="PLAN FINISHED"
+          title={`${label} Medal`}
+          name={celebrate.planName}
+          stat={`${celebrate.daysDone} of ${celebrate.daysTotal} days · ${celebrate.pct}%`}
+        />
+      </View>
       <View style={styles.root} testID="plan-medal-celebration">
         <LinearGradient colors={['#101826', '#0a0f1a', '#06080f']} style={StyleSheet.absoluteFill} />
         <Snowfall height={900} count={18} subtle />
@@ -73,7 +93,14 @@ export default function PlanMedalHost() {
   );
 }
 
+const SHARE_GRADIENTS: Record<PlanMedalTier, { gradient: [string, string, string]; glow: string }> = {
+  bronze: { gradient: ['#3a2216', '#1c110a', '#0b0705'], glow: '#e0a070' },
+  silver: { gradient: ['#2c333d', '#161a21', '#090b0f'], glow: '#c9d3df' },
+  gold: { gradient: ['#43330a', '#1d1604', '#0a0701'], glow: '#ffd54a' },
+};
+
 const styles = StyleSheet.create({
+  offscreen: { position: 'absolute', left: -2000, top: 0 },
   root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   card: { alignItems: 'center', gap: 8, width: '100%' },
   eyebrow: { color: '#ffd54a', ...IOS_TEXT.footnote, ...FONT.bold, letterSpacing: 1.4 },
