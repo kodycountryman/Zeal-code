@@ -1,0 +1,146 @@
+// Suggested-weight tests and the sample-user table. Run: node scripts/audit/load-tests.js
+const assert = require('assert');
+const { require: req } = require('./harness.js');
+const L = req('services/loadSuggestion.ts');
+
+const NOW = new Date(2026, 10, 30, 12);
+const day = (n) => { const d = new Date(NOW); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const set = (daysAgo, weight, reps) => ({ date: day(daysAgo), weight, reps });
+const BENCH = { bodyweightLbs: 180, sex: 'male', multiplier: 0.65, fallbackLbs: 135 };
+const base = { targetReps: 8, style: 'Bodybuilding', role: 'primary', step: 5, increment: 5, history: [], standards: BENCH, now: NOW };
+const run = (o) => L.suggestLoad({ ...base, ...o });
+
+let passed = 0;
+const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAIL', name, '\n  ', e.message); process.exitCode = 1; } };
+
+test('new user: bodyweight-scaled start, rounded', () => {
+  const r = run({});
+  assert.strictEqual(r.basis, 'standards');
+  assert.ok(r.weight >= 130 && r.weight <= 185, `bench start ${r.weight}`);
+  assert.strictEqual(r.weight % 5, 0);
+});
+test('real-world check: 160 lb intermediate man, bench, lands near the 165 x 5-7 he actually lifts', () => {
+  const inter = { bodyweightLbs: 160, multiplier: 0.65, fallbackLbs: 135 };
+  const strength = run({ style: 'Strength', targetReps: 5, standards: inter }).weight;
+  const bodybuilding = run({ style: 'Bodybuilding', targetReps: 8, standards: inter }).weight;
+  assert.ok(strength >= 150 && strength <= 170, `strength 5 reps ${strength}`);
+  assert.ok(bodybuilding >= 140 && bodybuilding <= 165, `bodybuilding 8 reps ${bodybuilding}`);
+});
+test('real-world check: advanced 160 lb man is clearly heavier than intermediate (friend did 225 x 10)', () => {
+  const inter = run({ standards: { bodyweightLbs: 160, multiplier: 0.65, fallbackLbs: 135 } }).weight;
+  const adv = run({ targetReps: 10, standards: { bodyweightLbs: 160, multiplier: 0.9, fallbackLbs: 185 } }).weight;
+  assert.ok(adv >= 185 && adv <= 235, `advanced 10 reps ${adv}`);
+  assert.ok(adv > inter);
+});
+test('new user: heavier person starts heavier, within the safe band', () => {
+  const light = run({ standards: { ...BENCH, bodyweightLbs: 130 } }).weight;
+  const heavy = run({ standards: { ...BENCH, bodyweightLbs: 240 } }).weight;
+  assert.ok(heavy > light);
+  assert.ok(heavy <= 135 * 1.5 * 1.6 && light >= 135 * 1.5 * 0.6 * 0.6);
+});
+test('new user: fewer target reps means a heavier weight', () => {
+  assert.ok(run({ targetReps: 5 }).weight > run({ targetReps: 12 }).weight);
+});
+test('Strength starts a bit lighter than Bodybuilding on a main lift (more reps in reserve)', () => {
+  assert.ok(run({ style: 'Strength' }).weight <= run({ style: 'Bodybuilding' }).weight);
+});
+test('bodyweight exercise (no table weight) stays at 0', () => {
+  const r = run({ standards: { bodyweightLbs: 180, multiplier: 0, fallbackLbs: 0 } });
+  assert.strictEqual(r.weight, 0);
+  assert.strictEqual(r.basis, 'none');
+});
+test('returning user: uses recent history, and lands within 0-2 reps of failure', () => {
+  const r = run({ history: [set(3, 185, 8), set(3, 185, 7), set(10, 180, 8)] });
+  assert.strictEqual(r.basis, 'history');
+  const rir = L.estimatedRirAt(r.weight, 8, r.e1rm);
+  assert.ok(rir >= -0.5 && rir <= 2.5, `rir ${rir}`);
+});
+test('hit the reps last time: never suggested below last weight', () => {
+  const r = run({ history: [set(4, 200, 8)] });
+  assert.ok(r.weight >= 200, `got ${r.weight}`);
+});
+test('missed the reps last time: weight comes down', () => {
+  const r = run({ history: [set(4, 200, 4)] });
+  assert.ok(r.weight < 200, `got ${r.weight}`);
+});
+test('jump is capped at two increments over last weight', () => {
+  const r = run({ history: [set(4, 135, 12)] });
+  assert.ok(r.weight <= 135 + 2 * 5, `got ${r.weight}`);
+});
+test('long layoff (10 weeks): discounted, labelled detrained', () => {
+  const fresh = run({ history: [set(5, 200, 8)] }).e1rm;
+  const old = run({ history: [set(70, 200, 8)] });
+  assert.strictEqual(old.basis, 'detrained');
+  assert.ok(old.e1rm < fresh);
+});
+test('very old history (a year): falls back to standards', () => {
+  assert.strictEqual(run({ history: [set(400, 300, 5)] }).basis, 'standards');
+});
+test('high-rep sets do not inflate the estimate', () => {
+  const light20 = run({ history: [set(3, 95, 20)], targetReps: 12 });
+  const light12 = run({ history: [set(3, 95, 12)], targetReps: 12 });
+  assert.strictEqual(light20.e1rm, light12.e1rm);
+});
+test('dumbbells round to 2.5, barbells to 5', () => {
+  const db = run({ step: 2.5, increment: 2.5, history: [set(3, 42.5, 10)], targetReps: 10, style: 'Bodybuilding', role: 'accessory' });
+  assert.strictEqual(db.weight % 2.5, 0);
+});
+test('barbell lifts never go below the empty bar', () => {
+  const r = run({ standards: { bodyweightLbs: 110, multiplier: 0.25, fallbackLbs: 40 }, step: 5, minWeight: L.minLoadFor(['barbell'], 5) });
+  assert.ok(r.weight >= 45, `got ${r.weight}`);
+  assert.strictEqual(L.minLoadFor(['dumbbell'], 2.5), 2.5);
+  assert.strictEqual(L.minLoadFor(['ez_curl_bar'], 5), 20);
+});
+test('heavier people lift more, but not in a straight line', () => {
+  const at = (bw) => run({ standards: { bodyweightLbs: bw, sex: 'male', multiplier: 0.65, fallbackLbs: 135 } });
+  const w160 = at(160).weight, w300 = at(300).weight;
+  assert.ok(w300 > w160, 'a 300 lb man should start heavier than a 160 lb man');
+  assert.ok(w300 < w160 * (300 / 160), `not proportional: ${w300} vs ${w160 * 300 / 160}`);
+  assert.ok(w300 / 300 < w160 / 160, 'relative strength drops as bodyweight rises');
+});
+test('the curve leaves the 160 lb anchor unchanged', () => {
+  const r = run({ standards: { bodyweightLbs: 160, sex: 'male', multiplier: 0.65, fallbackLbs: 135 } });
+  assert.strictEqual(r.weight, 150);
+});
+test('dumbbells round to real rack sizes (2.5 lb under 25, then 5 lb)', () => {
+  assert.strictEqual(L.roundLoad(47.5, 2.5, true) % 5, 0);
+  assert.strictEqual(L.roundLoad(22.4, 2.5, true), 22.5);
+  assert.strictEqual(L.roundLoad(26.2, 2.5, true), 25);
+  assert.strictEqual(L.roundLoad(47.5, 5, false), 50);
+});
+test('each style and role has a sensible reps-in-reserve target', () => {
+  assert.strictEqual(L.targetRir('Strength', 'primary'), 2);
+  assert.strictEqual(L.targetRir('Bodybuilding', 'accessory'), 0);
+  assert.ok(L.targetRir('HIIT', 'primary') >= L.targetRir('Strength', 'primary'));
+});
+test('ramp applies only to heavy main lifts with 4+ sets', () => {
+  assert.strictEqual(L.setLoadFactor(0, 5, 'Strength', 'primary'), 0.9);
+  assert.strictEqual(L.setLoadFactor(1, 5, 'Strength', 'primary'), 1);
+  assert.strictEqual(L.setLoadFactor(0, 3, 'Strength', 'primary'), 1);
+  assert.strictEqual(L.setLoadFactor(0, 5, 'Bodybuilding', 'primary'), 1);
+});
+test('feel check: light raises, heavy lowers, right keeps', () => {
+  assert.ok(L.feelFactor('light') > 1);
+  assert.ok(L.feelFactor('heavy') < 1);
+  assert.strictEqual(L.feelFactor('right'), 1);
+});
+
+console.log(`${passed} tests passed${process.exitCode ? ' (some failed)' : ''}`);
+
+// Sample users: weight, estimated reps in reserve at the target reps, and where it came from.
+const people = [
+  ['New man, 160 lb, intermediate, bench', { standards: { bodyweightLbs: 160, multiplier: 0.65, fallbackLbs: 135 } }],
+  ['New man, 160 lb, advanced, bench (10 reps)', { targetReps: 10, standards: { bodyweightLbs: 160, multiplier: 0.9, fallbackLbs: 185 } }],
+  ['New man, 180 lb, beginner, bench', { standards: { bodyweightLbs: 180, multiplier: 0.4, fallbackLbs: 95 } }],
+  ['New woman, 140 lb, beginner, bench', { standards: { bodyweightLbs: 140, multiplier: 0.2, fallbackLbs: 45 } }],
+  ['Intermediate, benched 185x8 three days ago', { history: [set(3, 185, 8), set(10, 180, 8), set(17, 175, 8)] }],
+  ['Intermediate, did 225x5 last week (target 8)', { history: [set(7, 225, 5)] }],
+  ['Returning after 10 weeks (was 200x8)', { history: [set(70, 200, 8)] }],
+  ['Struggling: only 4 reps at 200 (target 8)', { history: [set(4, 200, 4)] }],
+];
+console.log('\nSample users (Bodybuilding main lift, 8 reps)');
+for (const [label, o] of people) {
+  const r = run(o);
+  const rir = r.e1rm ? L.estimatedRirAt(r.weight, 8, r.e1rm) : null;
+  console.log(`  ${label.padEnd(48)} ${String(r.weight).padStart(4)} lb  basis ${r.basis.padEnd(9)} est. reps left ${rir === null ? '-' : rir}`);
+}

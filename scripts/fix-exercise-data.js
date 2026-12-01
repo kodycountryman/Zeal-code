@@ -74,6 +74,18 @@ for (const e of db.exercises) {
   }
 }
 
+// Dumbbell chest presses started about 20% lighter than the barbell bench implies; scale their load tables up once.
+for (const id of ['dumbbell_bench_press', 'incline_dumbbell_bench']) {
+  const e = byId[id];
+  if (!e || e.load_table_scale) continue;
+  for (const entry of Object.values(e.default_load_table)) {
+    entry.multiplier = Math.round(entry.multiplier * 1.2 * 1000) / 1000;
+    entry.absolute_fallback_lbs = Math.round(entry.absolute_fallback_lbs * 1.2);
+  }
+  e.load_table_scale = 1.2; // marker so this runs once
+  changes++;
+}
+
 const indent = (raw.match(/^\{\n( +)"/) || [])[1] || ' ';
 fs.writeFileSync(file, JSON.stringify(db, null, indent.length) + (raw.endsWith('\n') ? '\n' : ''));
 console.log(`applied ${changes} change(s)`);

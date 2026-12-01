@@ -595,28 +595,28 @@
    "rep_range_ceiling": 15,
    "default_load_table": {
     "male_beginner": {
-     "multiplier": 0.12,
-     "absolute_fallback_lbs": 25
+     "multiplier": 0.144,
+     "absolute_fallback_lbs": 30
     },
     "male_intermediate": {
-     "multiplier": 0.2,
-     "absolute_fallback_lbs": 40
+     "multiplier": 0.24,
+     "absolute_fallback_lbs": 48
     },
     "male_advanced": {
-     "multiplier": 0.3,
-     "absolute_fallback_lbs": 60
+     "multiplier": 0.36,
+     "absolute_fallback_lbs": 72
     },
     "female_beginner": {
-     "multiplier": 0.07,
-     "absolute_fallback_lbs": 10
+     "multiplier": 0.084,
+     "absolute_fallback_lbs": 12
     },
     "female_intermediate": {
-     "multiplier": 0.12,
-     "absolute_fallback_lbs": 20
+     "multiplier": 0.144,
+     "absolute_fallback_lbs": 24
     },
     "female_advanced": {
-     "multiplier": 0.2,
-     "absolute_fallback_lbs": 35
+     "multiplier": 0.24,
+     "absolute_fallback_lbs": 42
     }
    },
    "is_warmup_eligible": false,
@@ -644,7 +644,8 @@
    "execution_logic": "bilateral",
    "default_rest_sec": 90,
    "standard_rx_weight": null,
-   "media_url": "https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/dumbbell_bench_press.gif"
+   "media_url": "https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/dumbbell_bench_press.gif",
+   "load_table_scale": 1.2
   },
   {
    "id": "incline_dumbbell_bench",
@@ -696,28 +697,28 @@
    "rep_range_ceiling": 15,
    "default_load_table": {
     "male_beginner": {
-     "multiplier": 0.1,
-     "absolute_fallback_lbs": 20
+     "multiplier": 0.12,
+     "absolute_fallback_lbs": 24
     },
     "male_intermediate": {
-     "multiplier": 0.17,
-     "absolute_fallback_lbs": 35
+     "multiplier": 0.204,
+     "absolute_fallback_lbs": 42
     },
     "male_advanced": {
-     "multiplier": 0.25,
-     "absolute_fallback_lbs": 50
+     "multiplier": 0.3,
+     "absolute_fallback_lbs": 60
     },
     "female_beginner": {
-     "multiplier": 0.06,
-     "absolute_fallback_lbs": 8
+     "multiplier": 0.072,
+     "absolute_fallback_lbs": 10
     },
     "female_intermediate": {
-     "multiplier": 0.1,
-     "absolute_fallback_lbs": 15
+     "multiplier": 0.12,
+     "absolute_fallback_lbs": 18
     },
     "female_advanced": {
-     "multiplier": 0.17,
-     "absolute_fallback_lbs": 30
+     "multiplier": 0.204,
+     "absolute_fallback_lbs": 36
     }
    },
    "is_warmup_eligible": false,
@@ -743,7 +744,8 @@
    "execution_logic": "bilateral",
    "default_rest_sec": 90,
    "standard_rx_weight": null,
-   "media_url": "https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/incline_dumbbell_bench.gif"
+   "media_url": "https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/incline_dumbbell_bench.gif",
+   "load_table_scale": 1.2
   },
   {
    "id": "conventional_deadlift",

@@ -162,6 +162,7 @@ import {
 } from '@/services/engineConstants';
 
 import { recommendSplit } from '@/services/splitRecommender';
+import { suggestLoad, minLoadFor } from '@/services/loadSuggestion';
 
 import {
   getStyleRules,
@@ -267,6 +268,8 @@ export interface EngineParams {
    *  are <25% ready (Stage 3); soft-biases scoring for muscles <70%
    *  (Stage 4). Caller projects from AppContext.muscleReadiness. */
   muscleReadiness?: Record<string, number>;
+  /** The user's bodyweight, for starting weights when there's no history. */
+  bodyweightLbs?: number;
 }
 
 export interface EngineWarmupItem {
@@ -1079,6 +1082,7 @@ function stage5LoadAndReps(
   volumeModifier: number,
   intensityModifier: number,
   rng: () => number,
+  bodyweightLbs?: number,
 ): SelectedExercise[] {
   __DEV__ && console.log('[EngineV2] Stage 5: Load & Rep Assignment');
 
@@ -1151,20 +1155,25 @@ function stage5LoadAndReps(
     const loadTable = ex.default_load_table as DefaultLoadTable;
     const loadEntry: LoadEntry = (loadTable as unknown as Record<string, LoadEntry>)[diffKey] ?? loadTable.male_intermediate;
 
-    let loadLbs: number;
+    // One shared calculator (services/loadSuggestion.ts): estimates what you can lift from recent sets,
+    // then picks the weight that finishes the target reps with a few reps in reserve for this style and role.
     const lastLog = trainingLog.find(l => l.exerciseId === ex.id);
-    if (lastLog && lastLog.weightUsed > 0) {
-      const isUpper = ex.primary_muscles.some(m => UPPER_BODY_MUSCLES.has(m as never));
-      const increment = isUpper ? PROGRESSIVE_OVERLOAD.upper_body_increment_lbs : PROGRESSIVE_OVERLOAD.lower_body_increment_lbs;
-      if (lastLog.repsCompleted >= reps + PROGRESSIVE_OVERLOAD.reps_exceed_threshold) {
-        loadLbs = lastLog.weightUsed + increment;
-        __DEV__ && console.log('[EngineV2] Progressive overload for', ex.name, ':', lastLog.weightUsed, '->', loadLbs);
-      } else {
-        loadLbs = lastLog.weightUsed;
-      }
-    } else {
-      loadLbs = loadEntry.absolute_fallback_lbs;
-    }
+    const isUpper = ex.primary_muscles.some(m => UPPER_BODY_MUSCLES.has(m as never));
+    const increment = isUpper ? PROGRESSIVE_OVERLOAD.upper_body_increment_lbs : PROGRESSIVE_OVERLOAD.lower_body_increment_lbs;
+    const isRepBased = ((ex as any).tracking_metric?.primary ?? 'reps') === 'reps';
+    let loadLbs = suggestLoad({
+      targetReps: isRepBased ? reps : 8, // carries and holds use the table's typical working weight
+      style,
+      role: scored.role,
+      step: ex.weight_increment > 0 ? ex.weight_increment : 5,
+      minWeight: minLoadFor(ex.equipment_required as string[], ex.weight_increment > 0 ? ex.weight_increment : 5),
+      increment,
+      history: lastLog && lastLog.weightUsed > 0 && lastLog.repsCompleted > 0
+        ? [{ date: lastLog.date, weight: lastLog.weightUsed, reps: lastLog.repsCompleted }]
+        : [],
+      dumbbell: ex.equipment_required.includes('dumbbell' as never),
+      standards: { bodyweightLbs, sex, multiplier: loadEntry.multiplier, fallbackLbs: loadEntry.absolute_fallback_lbs },
+    }).weight;
 
     loadLbs = Math.round(loadLbs * intensityModifier);
     if (ex.weight_increment > 0) loadLbs = Math.round(loadLbs / ex.weight_increment) * ex.weight_increment;
@@ -2314,6 +2323,7 @@ export function runEngine(params: EngineParams): EngineResult {
     s1.volumeModifier,
     s1.intensityModifier,
     rng,
+    params.bodyweightLbs,
   );
 
   const timeValidated = stage6TimeValidation(
@@ -3076,6 +3086,7 @@ export function generateWorkout(params: GenerateWorkoutParams, prescription?: Da
     trainingLog: params.trainingLog,
     feedbackData: params.feedbackData,
     muscleReadiness: params.muscleReadiness,
+    bodyweightLbs: params.bodyweightLbs,
   };
 
   const result = runEngine(engineParams);

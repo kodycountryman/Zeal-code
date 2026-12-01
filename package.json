@@ -12,8 +12,9 @@
     "check:release": "node scripts/check-release-flags.js",
     "eas-build-pre-install": "node scripts/check-release-flags.js",
     "postinstall": "node scripts/patch-native-event-emitter.js && node scripts/patch-modal-presenter.js",
-    "audit:generation": "node scripts/audit/db-check.js && node scripts/audit/sweep.js",
-    "audit:db": "node scripts/audit/db-check.js"
+    "audit:generation": "node scripts/audit/db-check.js && node scripts/audit/load-tests.js && node scripts/audit/sweep.js",
+    "audit:db": "node scripts/audit/db-check.js",
+    "audit:load": "node scripts/audit/load-tests.js"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.55",

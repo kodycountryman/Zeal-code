@@ -18,7 +18,7 @@ Current audit baseline (deterministic since Phase 1: the sweep pins the date and
 ---
 
 ## Phase 1: Data and engine correctness
-Status: **DONE, awaiting sign-off**
+Status: **DONE** (signed off and committed 2026-12-01)
 
 Goal: the exercise database and generator are internally correct before anything is built on them.
 
@@ -34,26 +34,32 @@ Not in scope: new exercises, new content, UI redesigns.
 Done when: the integrity check passes with 0 errors; the sweep shows 0 crashes and fewer timing mismatches than the baseline; Sled and Wall Sit generate with correct units (shown in a sample workout).
 
 ## Phase 2: Suggested weight overhaul
-Status: **NEXT**
+Status: **DONE** (signed off and committed 2026-12-01)
 
 Goal: the weight suggested for each exercise is close to what the user can actually do for the target reps, finishing at or near failure.
 
 What the audit found (2026-11-30): two calculators (engine `stage5` and `getSuggestedWeight` in `WorkoutTrackingContext`); the user-facing one uses all-time best 1RM, adds +10/5/2.5 lb on top of the failure weight, has no reps-in-reserve target, ignores style, uses bodyweight almost never, gives every set the same weight, and ignores whether last session was easy or missed.
 
-- [ ] One shared calculator (pure functions, no UI) used by both the engine and the context
-- [ ] Inputs: recent history (last ~6 weeks, recent sessions weighted more), target reps, style, role (main lift vs accessory), equipment, sex, level, bodyweight
-- [ ] Target reps in reserve by style and role (for example main lifts 1-2, isolation 0-1; Strength heavier and lower-rep than Bodybuilding)
-- [ ] Progression from performance: add weight only if every rep was hit with reps left; hold if it was close; drop about 5% after a miss
-- [ ] Better first-time weights from bodyweight and strength standards (use the unused `multiplier` field in the load table) instead of a fixed table
-- [ ] Optional ramp-up or drop sets
-- [ ] Quick "too light / just right / too heavy" check after the first set that corrects the rest of the session
-- [ ] Unit tests covering: new user, returning user, long layoff, high-rep sets, missed reps, dumbbells vs barbells, each style
+- [x] One shared calculator (pure functions, no UI) used by both the engine and the context
+- [x] Inputs: recent history (last ~6 weeks, recent sessions weighted more), target reps, style, role (main lift vs accessory), equipment, sex, level, bodyweight
+- [x] Target reps in reserve by style and role (for example main lifts 1-2, isolation 0-1; Strength heavier and lower-rep than Bodybuilding)
+- [x] Progression from performance: add weight only if every rep was hit with reps left; hold if it was close; drop about 5% after a miss
+- [x] Better first-time weights from bodyweight and strength standards (use the unused `multiplier` field in the load table) instead of a fixed table
+- [x] Ramp: heavy main lifts (Strength, 4+ sets) open with a set at 90% of the working weight
+- [x] Quick "too light / just right / too heavy" check after the first set of a weighted exercise (once per exercise); light adds 5%, heavy takes off 7% on the remaining sets (not yet seen on screen: Phase 3)
+- [x] Unit tests covering: new user, returning user, long layoff, high-rep sets, missed reps, dumbbells vs barbells, each style
 
 Not in scope: changing rep targets, rest times, exercise selection.
 Done when: the unit tests pass; a table of sample users (new, intermediate, returning) shows suggested weights that land within about 1-3 reps of failure; the two old calculators are gone or call the shared one; audit baseline unchanged.
 
+Calibration 2 (2026-12-01, owner feedback): strength now follows bodyweight^0.7 (anchored at 160 lb men / 135 lb women) so heavier people aren't suggested straight-line heavier loads; dumbbell bench and incline dumbbell bench tables raised 20%; dumbbells round to real rack sizes (2.5 lb to 25 lb, then 5 lb). 22 load tests.
+
+Calibration (2026-12-01, owner feedback): first-time weights were about 1.5x too light, so `STANDARDS_SCALE = 1.5` now scales the load table. A 160 lb intermediate man starts at 155 lb for 6 Strength reps on the bench (he actually lifts 165 for 5-7); an advanced 160 lb man starts at 215.
+
+Notes: the context keeps one last-resort bodyweight guess (for custom exercises with no table weight); everything else calls `services/loadSuggestion.ts`. Barbell lifts never go below the empty bar (45 lb). The audit now runs `npm run audit:generation` = database check, 17 load tests, then the sweep (baseline unchanged at 33 timing mismatches).
+
 ## Phase 3: Verify what was never seen
-Status: **LATER**
+Status: **ACTIVE**
 
 Goal: everything built in v1.2 and after has been seen working, or fixed.
 
@@ -63,7 +69,7 @@ Goal: everything built in v1.2 and after has been seen working, or fixed.
 - [ ] Smart Auto "Recommended today" hint in the Modify drawer
 - [ ] Avatar and title no longer vanish after closing a sheet
 - [ ] Profile photo resize (needs the 1.2 build)
-- [ ] New suggested weights shown correctly on the workout screen (from Phase 2)
+- [ ] New suggested weights shown correctly on the workout screen, including the ramp set and the "How did that set feel?" check (from Phase 2)
 - [ ] Training Score screens that might still read the old lifetime score
 
 Not in scope: new features.

@@ -28,6 +28,7 @@ import { resolvePushPullLegs, isAutoPPL } from '@/utils/training';
 import { useAffinityStore } from '@/services/exerciseAffinity';
 import { registerWeeklyVolumeProvider } from '@/services/workoutEngine';
 import { weeklySetsByMuscle } from '@/utils/weeklyVolume';
+import { suggestLoad, setLoadFactor, minLoadFor, roundLoad, type LoadRole, type LoggedSet } from '@/services/loadSuggestion';
 import { nextPlannedSession } from '@/services/workoutSession';
 
 const HISTORY_KEY = '@zeal_workout_history_v1';
@@ -263,69 +264,46 @@ function getSuggestedWeight(
   fitnessLevel: string,
   sex: string,
   bodyweightLbs: number,
+  style: string = 'Strength',
 ): { suggestedWeight: number; lastWeight: number; lastReps: number; oneRepMax: number } {
   const targetReps = parseInt(exercise.reps, 10) || 8;
   const roundTo = getRoundingStep(exercise);
+  const isDumbbellLift = (exercise.equipment ?? '').toLowerCase().includes('dumbbell');
   const increment = getOverloadIncrement(exercise);
+  const role: LoadRole =
+    exercise.movementType === 'heavyCompound' ? 'primary' : exercise.movementType === 'moderateCompound' ? 'secondary' : 'accessory';
 
-  let best1RM = 0;
-  let lastWeight = 0;
-  let lastReps = 0;
-  let foundLast = false;
-
-  // Tier 1: Workout history — progressive overload from logged sessions
+  // Everything you've logged for this exercise (the calculator weighs recent sessions most).
+  const history: LoggedSet[] = [];
   for (const log of workoutHistory) {
     const exerciseLog = log.exercises.find(e => e.exerciseName === exercise.name);
     if (!exerciseLog) continue;
-    const doneSets = exerciseLog.sets.filter(s => s.done && s.weight > 0 && s.reps > 0);
-    if (doneSets.length === 0) continue;
-
-    if (!foundLast) {
-      const bestInSession = doneSets.reduce((best, s) =>
-        epley1RM(s.weight, s.reps) > epley1RM(best.weight, best.reps) ? s : best
-      , doneSets[0]);
-      lastWeight = bestInSession.weight;
-      lastReps = bestInSession.reps;
-      foundLast = true;
-    }
-
-    for (const s of doneSets) {
-      const rm = epley1RM(s.weight, s.reps);
-      if (rm > best1RM) best1RM = rm;
+    for (const st of exerciseLog.sets) {
+      if (st.done && st.weight > 0 && st.reps > 0) history.push({ date: log.date, weight: st.weight, reps: st.reps });
     }
   }
-
-  if (best1RM > 0) {
-    const targetWeight = weightAtReps(best1RM, targetReps);
-    let progressive = Math.round((targetWeight + increment) / roundTo) * roundTo;
-    // Progressive-overload floor: when today's rep target is comparable to
-    // the last session's (±2 reps), never suggest below the weight the user
-    // actually lifted +2.5% — their own logged loads lead the progression,
-    // not just the modeled 1RM curve.
-    if (lastWeight > 0 && Math.abs(lastReps - targetReps) <= 2) {
-      const overloadFloor = Math.round((lastWeight * 1.025) / roundTo) * roundTo;
-      if (overloadFloor > progressive) progressive = overloadFloor;
-    }
-    __DEV__ && console.log(`[Suggest] ${exercise.name}: 1RM=${Math.round(best1RM)}, @${targetReps}reps=${Math.round(targetWeight)}, +${increment}→${progressive}`);
-    return { suggestedWeight: progressive, lastWeight, lastReps, oneRepMax: Math.round(best1RM) };
+  // No logged sets? A personal record still tells us what you can do.
+  if (history.length === 0) {
+    const exercisePRs = prHistory.filter(pr => pr.exerciseName === exercise.name);
+    const weightPR = exercisePRs.find(pr => pr.type === 'weight');
+    const repsPR = exercisePRs.find(pr => pr.type === 'reps');
+    if (weightPR) history.push({ date: weightPR.date, weight: weightPR.value, reps: repsPR?.value ?? targetReps });
   }
 
-  // Tier 2: PR history fallback
-  const exercisePRs = prHistory.filter(pr => pr.exerciseName === exercise.name);
-  const lastWeightPR = exercisePRs.find(pr => pr.type === 'weight');
-  const lastRepsPR = exercisePRs.find(pr => pr.type === 'reps');
-
-  if (lastWeightPR) {
-    const prReps = lastRepsPR?.value ?? targetReps;
-    const oneRM = epley1RM(lastWeightPR.value, prReps);
-    const targetWeight = weightAtReps(oneRM, targetReps);
-    const progressive = Math.round((targetWeight + increment) / roundTo) * roundTo;
-    __DEV__ && console.log(`[Suggest] ${exercise.name} (PR fallback): 1RM=${Math.round(oneRM)}, +${increment}→${progressive}`);
-    return { suggestedWeight: progressive, lastWeight: lastWeightPR.value, lastReps: prReps, oneRepMax: Math.round(oneRM) };
-  }
-
-  // Tier 3: AI/engine suggested weight string
   const engineWeight = parseEngineSuggestedWeight(exercise.suggestedWeight);
+  if (history.length > 0) {
+    const r = suggestLoad({
+      targetReps, style, role, step: roundTo, increment, history, minWeight: minLoadFor(exercise.equipment ?? '', roundTo),
+      dumbbell: isDumbbellLift,
+      standards: { bodyweightLbs, sex, fallbackLbs: engineWeight || undefined },
+    });
+    if (r.basis === 'history' || r.basis === 'detrained') {
+      __DEV__ && console.log(`[Suggest] ${exercise.name}: e1RM=${r.e1rm}, RIR ${r.rir}, ${r.basis} → ${r.weight}`);
+      return { suggestedWeight: r.weight, lastWeight: r.lastWeight, lastReps: r.lastReps, oneRepMax: r.e1rm };
+    }
+  }
+
+  // No usable history: the generator's weight (same calculator, from bodyweight and standards).
   if (engineWeight > 0) {
     __DEV__ && console.log(`[Suggest] ${exercise.name} (no data, engine): engineLoad=${engineWeight}`);
     return { suggestedWeight: engineWeight, lastWeight: 0, lastReps: 0, oneRepMax: 0 };
@@ -406,6 +384,9 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
 
   const [activeWorkout, setActiveWorkout] = useState<GeneratedWorkout | null>(null);
   const [currentGeneratedWorkout, setCurrentGeneratedWorkoutState] = useState<GeneratedWorkout | null>(null);
+  // The style of the workout on screen, for the suggested-weight calculator (read via ref so callbacks don't re-create).
+  const workoutStyleRef = useRef<string>('Strength');
+  workoutStyleRef.current = currentGeneratedWorkout?.style ?? ctx.workoutStyle;
   const [isGeneratingWorkout, setIsGeneratingWorkout] = useState(false);
   const generatedForDateRef = useRef<string | null>(null);
   // Captures the most recent maybeAdaptiveDeload() result during generation
@@ -554,6 +535,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       exercisePreferences: ctx.exercisePreferences,
       // trainingLog drives Stage 4 recency penalty + Stage 5 progressive
       // overload (+5/+10 lb when reps beat target by 2). See feedbackProjection.
+      bodyweightLbs: ctx.weight,
       trainingLog: buildTrainingLog(workoutHistory),
       // feedbackData feeds Stage 8 — last 5 sessions' RPE drift adjusts
       // volume / intensity ±5–10% via FEEDBACK_ADJUSTMENT thresholds.
@@ -1104,14 +1086,18 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
   // target). The last session's rep count must not override the program, or the
   // wheels contradict the card's "sets × reps" metadata.
   const buildDefaultSets = useCallback((exercise: WorkoutExercise, fromIndex = 0): SetLog[] => {
-    const weightData = getSuggestedWeight(exercise, prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight);
+    const weightData = getSuggestedWeight(exercise, prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight, workoutStyleRef.current);
     const targetReps = parseInt(exercise.reps, 10) || 8;
     const repsRange = parseRepsRange(exercise.reps);
+    const step = getRoundingStep(exercise);
+    const role: LoadRole = exercise.movementType === 'heavyCompound' ? 'primary' : exercise.movementType === 'moderateCompound' ? 'secondary' : 'accessory';
     return Array.from({ length: Math.max(0, exercise.sets - fromIndex) }, (_, k) => {
       const i = fromIndex + k;
+      // Heavy main lifts with 4+ sets open with a lighter step toward the working weight.
+      const factor = setLoadFactor(i, exercise.sets, workoutStyleRef.current, role);
       return {
         setNumber: i + 1,
-        weight: Math.round(weightData.suggestedWeight / 5) * 5,
+        weight: roundLoad(weightData.suggestedWeight * factor, step, (exercise.equipment ?? '').toLowerCase().includes('dumbbell')),
         reps: repsRange ? rampedReps(repsRange, i, exercise.sets) : targetReps,
         done: false,
       };
@@ -1212,7 +1198,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     const syncList = (list?: WorkoutExercise[]) => list?.map(ex => {
       const sw = ex.suggestedWeight;
       if (!sw || sw === 'BW' || sw === '0 lb' || sw.includes('NaN') || !sw.includes('lb')) return ex;
-      const { suggestedWeight } = getSuggestedWeight(ex, prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight);
+      const { suggestedWeight } = getSuggestedWeight(ex, prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight, workoutStyleRef.current);
       if (!suggestedWeight || suggestedWeight <= 0) return ex;
       const next = `${Math.round(suggestedWeight / 5) * 5} lb`;
       return next === sw ? ex : { ...ex, suggestedWeight: next };
@@ -2053,7 +2039,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
   }, [workoutHistory]);
 
   const getExerciseSuggestion = useCallback((exercise: WorkoutExercise) => {
-    return getSuggestedWeight(exercise, prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight);
+    return getSuggestedWeight(exercise, prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight, workoutStyleRef.current);
   }, [prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight]);
 
   // Returns the set array from the most recent session containing this exercise

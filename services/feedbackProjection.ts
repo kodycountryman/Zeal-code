@@ -19,10 +19,9 @@ import type { TrainingLogEntry, FeedbackData } from '@/services/workoutEngine';
  *  FEEDBACK_ADJUSTMENT.trailing_window_sessions in services/engineConstants.ts. */
 const FEEDBACK_TRAILING_SESSIONS = 5;
 
-/** Don't surface a "last performance" reference older than this. Beyond it,
- *  progressive overload from a stale baseline becomes unreliable (the user
- *  may have detrained / rebuilt). */
-const TRAINING_LOG_LOOKBACK_DAYS = 21;
+/** Don't surface a "last performance" reference older than this. The weight calculator discounts anything older
+ *  than six weeks for time off (see services/loadSuggestion.ts), and ignores it past about 6 months. */
+const TRAINING_LOG_LOOKBACK_DAYS = 180;
 
 /**
  * Pick the heaviest completed set from an exercise log, scored by Epley 1RM

@@ -32,6 +32,7 @@ import { useFocusEffect, useLocalSearchParams, router } from 'expo-router';
 import { useZealTheme, useAppContext, type ExercisePreference } from '@/context/AppContext';
 import { resolvePushPullLegs, isAutoPPL } from '@/utils/training';
 import { useAffinityStore } from '@/services/exerciseAffinity';
+import { feelFactor } from '@/services/loadSuggestion';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useWorkoutTracking, useWorkoutElapsed, type ExerciseLog } from '@/context/WorkoutTrackingContext';
 import { WORKOUT_STYLE_COLORS, getContrastTextColor } from '@/constants/colors';
@@ -793,6 +794,12 @@ export default function WorkoutScreen() {
   const [swipeOpenId, setSwipeOpenId] = useState<string | null>(null);
   const [logEditMode, setLogEditMode] = useState(false);
   const [weightToast, setWeightToast] = useState<{ exId: string; weight: number; count: number } | null>(null);
+  // "How did that feel?" after the first set of a weighted exercise; asked once per exercise per workout.
+  const [feelPrompt, setFeelPrompt] = useState<{ exId: string; setIdx: number; weight: number; step: number } | null>(null);
+  const feelAskedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!tracking.isWorkoutActive) { feelAskedRef.current = new Set(); setFeelPrompt(null); }
+  }, [tracking.isWorkoutActive]);
   const [showWeightTip, setShowWeightTip] = useState(false);
   const weightTipCheckedRef = useRef(false);
   const [swipeOpenSetKey, setSwipeOpenSetKey] = useState<string | null>(null);
@@ -1611,6 +1618,16 @@ export default function WorkoutScreen() {
     if (exercise) {
       // Capture toggle direction before markSetDone mutates the log
       const isMarkingDone = !(tracking.exerciseLogs[exId]?.sets[setIdx]?.done ?? false);
+      if (isMarkingDone && !feelAskedRef.current.has(exId)) {
+        const sets = tracking.exerciseLogs[exId]?.sets ?? [];
+        const justDone = sets[setIdx];
+        const nothingDoneYet = !sets.some((st, i) => i !== setIdx && st.done);
+        const setsLeft = sets.some((st, i) => i > setIdx && !st.done);
+        if (justDone && justDone.weight > 0 && nothingDoneYet && setsLeft) {
+          feelAskedRef.current.add(exId);
+          setFeelPrompt({ exId, setIdx, weight: justDone.weight, step: exercise.equipment?.toLowerCase().includes('dumbbell') ? 2.5 : 5 });
+        }
+      }
       // Rest comes from the session engine so the list, walk-through and Live
       // Activity agree (no rest between the movements of a superset).
       const effectiveRestSec = workout
@@ -2855,6 +2872,53 @@ export default function WorkoutScreen() {
                   Apply {weightToast.weight} lb to remaining sets?
                 </Text>
               </TouchableOpacity>
+            )}
+
+            {/* "How did that feel?" after the first set: nudges the remaining sets toward failure-ish effort */}
+            {feelPrompt && feelPrompt.exId === ex.id && (
+              <View
+                style={{
+                  marginHorizontal: 4,
+                  marginBottom: 6,
+                  paddingVertical: 10,
+                  paddingHorizontal: 12,
+                  borderRadius: 12,
+                  backgroundColor: `${currentAccent}12`,
+                  borderWidth: 1,
+                  borderColor: `${currentAccent}30`,
+                  gap: 8,
+                }}
+                testID="feel-check"
+              >
+                <Text style={{ fontSize: 13, ...FONT.medium, color: colors.textSecondary, textAlign: 'center' }}>
+                  How did that set feel?
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {([['light', 'Too light'], ['right', 'Just right'], ['heavy', 'Too heavy']] as const).map(([key, label]) => (
+                    <TouchableOpacity
+                      key={key}
+                      activeOpacity={0.75}
+                      onPress={() => {
+                        const factor = feelFactor(key);
+                        if (factor !== 1) {
+                          const next = Math.max(feelPrompt.step, Math.round((feelPrompt.weight * factor) / feelPrompt.step) * feelPrompt.step);
+                          tracking.applyValueToRemainingSets(ex.id, feelPrompt.setIdx + 1, 'weight', next);
+                        }
+                        setFeelPrompt(null);
+                      }}
+                      style={{
+                        flex: 1,
+                        alignItems: 'center',
+                        paddingVertical: 9,
+                        borderRadius: 10,
+                        backgroundColor: colors.cardSecondary,
+                      }}
+                    >
+                      <Text style={{ fontSize: 13, ...FONT.semibold, color: colors.text }}>{label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
             )}
 
             <View style={[styles.trackActions, { justifyContent: 'center' }]}>
