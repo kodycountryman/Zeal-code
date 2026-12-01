@@ -1170,7 +1170,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 16,
     paddingTop: 4,
-    gap: 12,
+    gap: 14,
     flexGrow: 1,
   },
   bibleContainer: {

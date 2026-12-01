@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
   subSmall: { fontSize: 11.5 },
   sleighMini: { position: 'absolute', fontSize: 14 },
   starMini: { position: 'absolute', fontSize: 11 },
-  wrap: { marginBottom: 14 },
+  wrap: {},
   banner: { minHeight: 64, borderRadius: 20, borderCurve: 'continuous', overflow: 'hidden', justifyContent: 'center' },
   lights: { position: 'absolute', top: 0, left: 0, right: 0 },
   row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 8, paddingLeft: 44, paddingRight: 14 },
