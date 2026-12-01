@@ -102,9 +102,21 @@ Status: **ACTIVE** (started while Phase 5 waits on the build)
 - [x] How-to steps for every exercise: 267 of 267 written (2026-12-01) in batches: chest 11 (owner approved with screenshot), quads 31, then glutes/hamstrings/calves/hips (47), back/core/obliques (47), arms/shoulders/traps (39). Chest approved; the rest await owner spot-check
 - [x] Add-to-workout from the exercise catalog (2026-12-01): the catalog's exercise page has an "Add to today's workout" button when today's workout exists and no session is live; seen working with a screenshot (Workout tab went from 6 to 7 exercises)
 - [~] Media: MuscleWiki's API terms read in full 2026-12-01: no downloading or storing media, no re-encoding or altering, branding must stay, attribution line required in our Terms, no AI training; so it can only be streamed live through their API (paid plans). Decision still open with the owner
+  - **DECIDED 2026-12-01 (owner): Option A, original art.** ChatGPT draws 3 frames per exercise (start, middle, end) from our own how-to text, so we own the result. Applies to new art; never restyle ExerciseDB or MuscleWiki frames. Worksheet: `docs/gif-cleanup-worksheet.md`. Existing 168 ExerciseDB GIFs: KEEP FOR NOW (owner, 2026-12-01), swap exercise by exercise as new art is approved. Look: ask ChatGPT for 1-2 "3D model styles", lock one with an anchor image and style card so the figure never drifts (worksheet Step 0)
 - [~] Confirm where the current GIFs came from and that they can be used. FOUND 2026-12-01: they are ExerciseDB animations; ExerciseDB's terms forbid storing or re-hosting them and forbid derivatives, and we host them in our own Supabase bucket. Needs an owner decision (see `docs/gif-cleanup-worksheet.md`)
 
-Done when: every exercise has hand-written steps; the media decision is made and recorded here.
+Done when: every exercise has hand-written steps; the media decision is made and recorded here (decision made: original art; the art itself is produced from the worksheet).
+
+---
+
+## Phase 7: Advent Start Run
+Status: **DONE, awaiting owner sign-off** (promoted by the owner 2026-12-01)
+
+- [x] The Advent card's "Today" box gets a **Start Run · N mi** button that opens the Run start screen (seen on simulator 2026-12-01)
+- [x] The Run start screen shows an "Advent Run target · N mi" pill (Christmas styled) and the run starts with that target (the target feeds the run's halfway/pace audio cues; the live run screen itself does not display it)
+- [x] Verified on the simulator with screenshots (card button, start screen with pill, a started run; test run discarded)
+
+Done when: tapping the Advent card, then Start Run, lands on the Run start screen with today's distance shown and set as the target, and a started run carries it.
 
 ---
 

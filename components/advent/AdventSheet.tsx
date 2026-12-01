@@ -26,10 +26,12 @@ interface Props {
   visible: boolean;
   onClose: () => void;
   advent: AdventState;
+  /** Opens the Run start screen with today's distance preset. */
+  onStartRun?: () => void;
 }
 
 /** The full Christmas card: countdown, sleigh trail, 24 doors, medals. */
-export default function AdventSheet({ visible, onClose, advent }: Props) {
+export default function AdventSheet({ visible, onClose, advent, onStartRun }: Props) {
   const { width } = useWindowDimensions();
   const join = useAdventStore((s) => s.join);
   const leave = useAdventStore((s) => s.leave);
@@ -88,6 +90,12 @@ export default function AdventSheet({ visible, onClose, advent }: Props) {
               <Text style={styles.todaySub}>
                 {advent.today.done ? 'Done. Rest up, Santa.' : 'Start a run and it counts automatically.'}
               </Text>
+              {!advent.today.done && onStartRun ? (
+                <Pressable onPress={onStartRun} style={styles.startBtn} accessibilityRole="button" testID="advent-start-run">
+                  <PlatformIcon name="play" size={18} color="#fff" />
+                  <Text style={styles.startText}>Start Run · {fmtMiles(advent.today.miles)} mi</Text>
+                </Pressable>
+              ) : null}
             </View>
           ) : null}
 
@@ -213,6 +221,8 @@ const styles = StyleSheet.create({
   medalCell: { alignItems: 'center', width: '24%' },
   medalLabel: { color: '#fff', ...IOS_TEXT.footnote, ...FONT.semibold, marginTop: 4 },
   medalBlurb: { color: 'rgba(255,255,255,0.6)', fontSize: 11, textAlign: 'center' },
+  startBtn: { marginTop: 14, height: 50, borderRadius: 25, backgroundColor: RED, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
+  startText: { color: '#fff', ...IOS_TEXT.headline },
   joinBtn: { marginTop: 28, height: 52, borderRadius: 26, backgroundColor: RED, alignItems: 'center', justifyContent: 'center' },
   joinText: { color: '#fff', ...IOS_TEXT.headline },
   leaveBtn: { marginTop: 28, alignItems: 'center', paddingVertical: 10 },

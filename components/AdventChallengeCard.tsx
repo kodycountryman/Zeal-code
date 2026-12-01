@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'expo-router';
 import { View, Text, StyleSheet, Pressable, Modal, type LayoutChangeEvent } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -51,6 +52,7 @@ export function useAdvent() {
  */
 export default function AdventChallengeCard() {
   const advent = useAdvent();
+  const router = useRouter();
   const dismissed = useAdventBannerStore((s) => s.dismissed);
   const dismiss = useAdventBannerStore((s) => s.dismiss);
   const record = useMedalStore((s) => s.record);
@@ -115,7 +117,15 @@ export default function AdventChallengeCard() {
         </View>
       )}
 
-      <AdventSheet visible={sheet} onClose={() => setSheet(false)} advent={advent} />
+      <AdventSheet
+        visible={sheet}
+        onClose={() => setSheet(false)}
+        advent={advent}
+        onStartRun={() => {
+          setSheet(false);
+          setTimeout(() => router.push('/(tabs)/train?mode=run' as any), 350);
+        }}
+      />
       <MedalCelebration tier={celebrate} year={advent.year} onClose={() => setCelebrate(null)} />
     </>
   );

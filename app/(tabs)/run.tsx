@@ -539,6 +539,11 @@ export default function RunScreen() {
 
   const planRunToday = ctx.activeRunPlan ? ctx.getTodayRunPrescription?.() : null;
   const isPlanRunToday = !!planRunToday && !planRunToday.is_rest && planRunToday.activity_type === 'run';
+  // Advent Run: show today's challenge distance on the start screen when no plan run sets the target.
+  const adventTarget =
+    !isPlanRunToday && advent.phase === 'active' && advent.targetDay
+      ? (Number.isInteger(advent.targetDay.miles) ? String(advent.targetDay.miles) : advent.targetDay.miles.toFixed(1))
+      : null;
   const startLabel = isPlanRunToday && (!planRunToday?.run_type || planRunToday.run_type === selectedRunType) ? 'Start Plan Run' : 'Start Run';
   const runTypeLabel = RUN_TYPE_OPTIONS.find((o) => o.value === selectedRunType)?.label ?? 'Free Run';
   const pickRunType = useCallback(() => {
@@ -1011,6 +1016,11 @@ export default function RunScreen() {
               style={StyleSheet.absoluteFillObject}
               pointerEvents="none"
             />
+            {adventTarget ? (
+              <View style={styles.adventPill} testID="advent-target-pill">
+                <Text style={styles.adventPillText}>🎄 Advent Run target · {adventTarget} mi</Text>
+              </View>
+            ) : null}
             <View style={styles.idleButtonRow}>
               {Platform.OS === 'ios' && (
                 <Pressable
@@ -1516,6 +1526,8 @@ const styles = StyleSheet.create({
   },
   // GPS (secondary) + Start Run (primary) side-by-side row — mirrors the
   // Plan + Start Workout layout on the Workout tab.
+  adventPill: { alignSelf: 'center', marginBottom: 10, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, backgroundColor: '#7a1018', borderWidth: 1, borderColor: 'rgba(255,213,74,0.5)' },
+  adventPillText: { color: '#ffd54a', fontSize: 13, ...FONT.semibold },
   idleButtonRow: {
     flexDirection: 'row',
     gap: 8,

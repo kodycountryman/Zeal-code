@@ -30,6 +30,14 @@ A GIF is 20 to 40 still frames. A chat image tool restyles each frame a little d
 2. **ChatGPT key frames (chosen):** 3 frames per exercise (start, middle, end), drawn from our own description, to define the look. Then either (a) animate between them, or (b) use them as a reference and re-render the full sequence.
 3. Keep every output at the same size, background and framing so the whole library looks like one set.
 
+## Step 0: lock the look first (owner note 2026-12-01)
+Before any exercise, ask ChatGPT for **1 or 2 different "3D model styles"** that match Zeal+'s clean, high-aesthetic look (for example: A) soft matte clay mannequin, B) smooth glossy studio figure). Same neutral pose for both, plain background, Zeal orange `#f87116` on the working muscle.
+1. Pick ONE winner. Save it as the **anchor image** (`gif-work/_style/anchor.png`) plus a short **style card** (body shape, proportions, skin/material, lighting angle, camera angle, background, orange highlight rule), copied word for word from ChatGPT's own description of the winner.
+2. Every exercise prompt starts with the style card and attaches the anchor image, so the figure cannot drift.
+3. Drift check: after every 10 exercises, put 3 random exercises side by side with the anchor. Same body, same light, same camera, or redo those frames.
+4. Keep the same ChatGPT conversation per batch where possible; if a new chat is needed, re-paste the style card and re-attach the anchor first.
+5. The style is not changed mid-project. A new look means redoing the finished exercises, so decide at the pilot (20 exercises).
+
 ## Style target (edit this before starting)
 - Square, 1:1, about 1080 x 1080, then exported at 540 x 540 for the app.
 - Plain light background (we currently show them on a white card), or transparent if you want them to sit on the dark cards.
