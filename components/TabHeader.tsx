@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
+import { useHasNativeHeader } from '@/components/nativeHeaderContext';
 
 interface Props {
   /** Page title shown next to the avatar. e.g. "Home", "Workout", "Run" */
@@ -52,6 +53,10 @@ const TabHeader = forwardRef<View, Props>(function TabHeader(
   const { colors } = useZealTheme();
   const ctx = useAppContext();
   const userPhotoUri = ctx.userPhotoUri;
+  const hasNativeHeader = useHasNativeHeader();
+
+  // iOS 27+: the screen's title bar is a native navigation bar instead.
+  if (hasNativeHeader) return null;
 
   return (
     <View style={styles.row}>

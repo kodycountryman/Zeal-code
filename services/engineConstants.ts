@@ -131,16 +131,16 @@ export const MAX_EXERCISES_PER_STYLE: Record<string, number> = {
 // Maps (style, duration bucket) → { min, max } exercise count.
 // The engine uses the closest bucket ≤ target duration.
 export const EXERCISE_COUNT_BY_DURATION: Record<string, Record<number, { min: number; max: number }>> = {
-  strength:     { 30: { min: 3, max: 4 }, 45: { min: 4, max: 5 }, 60: { min: 5, max: 6 } },
-  bodybuilding: { 30: { min: 4, max: 5 }, 45: { min: 5, max: 7 }, 60: { min: 7, max: 9 } },
-  crossfit:     { 30: { min: 6, max: 7 }, 45: { min: 7, max: 8 }, 60: { min: 8, max: 10 } },
-  hiit:         { 30: { min: 4, max: 6 }, 45: { min: 6, max: 8 }, 60: { min: 8, max: 10 } },
-  hyrox:        { 30: { min: 2, max: 3 }, 45: { min: 3, max: 4 }, 60: { min: 4, max: 8 } },
+  strength:     { 20: { min: 3, max: 3 }, 30: { min: 3, max: 4 }, 45: { min: 4, max: 5 }, 60: { min: 5, max: 6 }, 75: { min: 6, max: 8 }, 90: { min: 7, max: 9 } },
+  bodybuilding: { 20: { min: 3, max: 4 }, 30: { min: 4, max: 5 }, 45: { min: 5, max: 7 }, 60: { min: 7, max: 9 }, 75: { min: 8, max: 10 }, 90: { min: 9, max: 11 } },
+  crossfit:     { 20: { min: 4, max: 5 }, 30: { min: 6, max: 7 }, 45: { min: 7, max: 8 }, 60: { min: 8, max: 10 }, 75: { min: 9, max: 11 }, 90: { min: 10, max: 12 } },
+  hiit:         { 20: { min: 3, max: 5 }, 30: { min: 4, max: 6 }, 45: { min: 6, max: 8 }, 60: { min: 8, max: 10 } },
+  hyrox:        { 20: { min: 2, max: 2 }, 30: { min: 2, max: 3 }, 45: { min: 3, max: 4 }, 60: { min: 4, max: 8 }, 75: { min: 6, max: 10 }, 90: { min: 7, max: 11 } },
 
-  pilates:      { 30: { min: 12, max: 15 }, 45: { min: 18, max: 22 }, 60: { min: 28, max: 34 } },
-  mobility:     { 30: { min: 12, max: 15 }, 45: { min: 15, max: 18 }, 60: { min: 20, max: 25 } },
-  low_impact:   { 30: { min: 3, max: 5 }, 45: { min: 5, max: 7 }, 60: { min: 6, max: 8 } },
-  hybrid:       { 30: { min: 4, max: 6 }, 45: { min: 5, max: 8 }, 60: { min: 6, max: 10 } },
+  pilates:      { 20: { min: 5, max: 7 }, 30: { min: 9, max: 12 }, 45: { min: 18, max: 22 }, 60: { min: 28, max: 34 }, 75: { min: 34, max: 40 }, 90: { min: 40, max: 46 } },
+  mobility:     { 20: { min: 5, max: 7 }, 30: { min: 12, max: 15 }, 45: { min: 15, max: 18 }, 60: { min: 20, max: 25 }, 75: { min: 24, max: 30 }, 90: { min: 28, max: 34 } },
+  low_impact:   { 20: { min: 3, max: 4 }, 30: { min: 3, max: 5 }, 45: { min: 5, max: 7 }, 60: { min: 6, max: 8 }, 75: { min: 7, max: 9 }, 90: { min: 8, max: 10 } },
+  hybrid:       { 20: { min: 2, max: 3 }, 30: { min: 4, max: 6 }, 45: { min: 5, max: 8 }, 60: { min: 6, max: 10 }, 75: { min: 9, max: 12 }, 90: { min: 11, max: 14 } },
 };
 
 /** Look up exercise count range for a style at a given target duration.

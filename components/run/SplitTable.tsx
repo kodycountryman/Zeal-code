@@ -4,6 +4,7 @@ import { useZealTheme } from '@/context/AppContext';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { Split, RunUnits } from '@/types/run';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   splits: Split[];
@@ -62,7 +63,7 @@ export default function SplitTable({ splits, units, emptyMessage = 'Splits will 
         const isFastest = idx === fastestIdx && splits.length > 1;
         const isSlowest = idx === slowestIdx && splits.length > 1;
         const paceColor = isFastest ? '#22c55e' : isSlowest ? '#ef4444' : colors.text;
-        const paceFont = isFastest || isSlowest ? 'Outfit_700Bold' : 'Outfit_500Medium';
+        const paceFont = isFastest || isSlowest ? FONT.bold : FONT.medium;
         return (
           <View key={split.index} style={[styles.row, { borderTopColor: idx > 0 ? dividerColor : 'transparent' }]}>
             <View style={[styles.cellSplit, styles.splitNumberCell]}>
@@ -73,7 +74,7 @@ export default function SplitTable({ splits, units, emptyMessage = 'Splits will 
                 </View>
               )}
             </View>
-            <Text style={[styles.dataCell, styles.cellPace, { color: paceColor, fontFamily: paceFont }]}>
+            <Text style={[styles.dataCell, styles.cellPace, { color: paceColor, ...paceFont }]}>
               {formatPaceForUnit(split.paceSecondsPerMeter, units)}
             </Text>
             <Text style={[styles.dataCell, styles.cellElev, { color: colors.textMuted }]}>
@@ -97,7 +98,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 13,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
   headerRow: {
     flexDirection: 'row',
@@ -107,7 +108,7 @@ const styles = StyleSheet.create({
   },
   headerCell: {
     fontSize: 10,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.8,
   },
   row: {
@@ -124,11 +125,11 @@ const styles = StyleSheet.create({
   },
   splitNumber: {
     fontSize: 14,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   dataCell: {
     fontSize: 14,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   cellSplit: {
     width: 60,

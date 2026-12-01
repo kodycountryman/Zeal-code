@@ -17,6 +17,7 @@ import { useNutrition } from '@/context/NutritionContext';
 import { MEAL_LABELS } from '@/types/nutrition';
 import type { FoodItem, ServingSize } from '@/types/nutrition';
 import { searchAll } from '@/services/foodSearch';
+import { FONT } from '@/constants/typography';
 
 // ─── Helpers ──────────────────────────────────────────
 
@@ -462,7 +463,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.2,
     marginBottom: 2,
   },
@@ -471,7 +472,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 13,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     marginLeft: 2,
   },
   input: {
@@ -480,7 +481,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   row: {
     flexDirection: 'row',
@@ -499,7 +500,7 @@ const styles = StyleSheet.create({
   submitText: {
     color: '#fff',
     fontSize: 17,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.2,
   },
   // ── Autocomplete ──
@@ -532,7 +533,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   suggestionName: {
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     fontSize: 14,
     lineHeight: 18,
     flexShrink: 1,
@@ -543,17 +544,17 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   sourceBadgeText: {
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     fontSize: 10,
     lineHeight: 14,
   },
   suggestionBrand: {
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     fontSize: 12,
     lineHeight: 14,
   },
   suggestionCal: {
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     fontSize: 13,
     lineHeight: 16,
   },

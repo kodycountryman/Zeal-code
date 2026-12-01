@@ -1,5 +1,5 @@
-import React, { memo, useEffect, useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, Platform, type LayoutChangeEvent } from 'react-native';
+import React, { memo, useEffect, useState, type ReactNode } from 'react';
+import { View, StyleSheet, TouchableOpacity, Platform, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -14,6 +14,10 @@ import { useZealTheme } from '@/context/AppContext';
 import { useTrain, type TrainMode } from '@/context/TrainContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useRun } from '@/context/RunContext';
+import { IS_IOS_27 } from '@/constants/platform';
+import { useNativeUI } from '@/services/breakers';
+import { SegmentedControl, isSegmentedControlAvailable } from '@/modules/zeal-native-sheet/src';
+import { GlassView } from '@/modules/zeal-glass-view/src';
 
 /**
  * The Train tab's mode-switcher. One pill containing two icons
@@ -40,9 +44,25 @@ import { useRun } from '@/context/RunContext';
 const BUBBLE_DURATION_MS = 300;
 const BUBBLE_EASING = Easing.out(Easing.cubic);
 
+// The dock-style bubble (inset 2 inside the pill) is slightly larger than the
+// 30pt slot, so it overhangs each side of the slot by this much.
+const BUBBLE_OVERHANG = 2;
+
 const MODES: TrainMode[] = ['workout', 'run'];
 
-function ModeToggleIcons() {
+interface ModeToggleIconsProps {
+  /**
+   * Optional content rendered inside the same glass container, after the two
+   * mode icons (the Train header uses it for the Run-mode settings gear). The
+   * wrapper's animated style drives its width/opacity, so the container grows
+   * and shrinks with it. JS (pre-iOS 27) path only.
+   */
+  trailing?: ReactNode;
+  trailingStyle?: StyleProp<ViewStyle>;
+}
+
+function ModeToggleIcons({ trailing, trailingStyle }: ModeToggleIconsProps = {}) {
+  const native27 = useNativeUI('controls');
   const { colors, accent, isDark } = useZealTheme();
   const { mode, setMode, isHybridToday } = useTrain();
   const tracking = useWorkoutTracking();
@@ -90,7 +110,7 @@ function ModeToggleIcons() {
   useEffect(() => {
     const targetIdx = MODES.indexOf(mode);
     const targetX = slotXOffsets[targetIdx] ?? 0;
-    bubbleX.value = withTiming(targetX, { duration: BUBBLE_DURATION_MS, easing: BUBBLE_EASING });
+    bubbleX.value = withTiming(targetX - BUBBLE_OVERHANG, { duration: BUBBLE_DURATION_MS, easing: BUBBLE_EASING });
   }, [mode, slotXOffsets, bubbleX]);
 
   const bubbleStyle = useAnimatedStyle(() => ({
@@ -99,13 +119,43 @@ function ModeToggleIcons() {
 
   if (isHybridToday) return null;
 
-  // Pill background tints — match the floating-dock palette so the header
-  // toggle reads as a miniature of the dock.
-  const pillBg = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)';
-  const bubbleBg = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.9)';
+  // iOS 27+: the system segmented control. No JS-animated bubble or onLayout
+  // measuring, which fought the native navigation bar and made taps unreliable.
+  if (native27 && isSegmentedControlAvailable) {
+    const dotFor = (target: TrainMode): StatusDotState => {
+      if (mode === target) return 'none'; // you're already looking at it
+      if (target === 'workout') return workoutActive ? 'active' : workoutDoneToday ? 'done' : 'none';
+      return runActive ? 'active' : runDoneToday ? 'done' : 'none';
+    };
+    return (
+      <View style={styles.nativeToggle}>
+        <SegmentedControl
+          items={[
+            { symbol: 'dumbbell.fill', label: `Workout mode${mode === 'workout' ? ', selected' : ''}` },
+            { symbol: 'figure.run', label: `Run mode${mode === 'run' ? ', selected' : ''}` },
+          ]}
+          selectedIndex={MODES.indexOf(mode)}
+          tint={accent}
+          onChange={(index) => {
+            const next = MODES[index];
+            if (next && next !== mode) setMode(next);
+          }}
+          style={styles.nativeToggle}
+        />
+        <StatusDotOverlay state={dotFor('workout')} accentColor={accent} style={styles.dotWorkout} />
+        <StatusDotOverlay state={dotFor('run')} accentColor={accent} style={styles.dotRun} />
+      </View>
+    );
+  }
 
+  // Same glass container + selected-bubble tokens as FloatingDock, so the
+  // header toggle reads as a miniature of the dock (no extra layers).
   return (
-    <View style={[styles.pill, { backgroundColor: pillBg }]}>
+    <GlassView
+      intensity={isDark ? 70 : 55}
+      tint={isDark ? 'dark' : 'light'}
+      style={[styles.pill, { borderColor: colors.glass.controlStrong, shadowColor: colors.shadow }]}
+    >
       {/* Sliding indicator — pointer-events off so taps pass through to the
           underlying slot buttons. Only renders once we've measured the
           slots to avoid flashing a bubble at x=0 on first paint. */}
@@ -114,7 +164,12 @@ function ModeToggleIcons() {
           pointerEvents="none"
           style={[
             styles.bubble,
-            { width: slotWidth, backgroundColor: bubbleBg },
+            {
+              width: slotWidth + BUBBLE_OVERHANG * 2,
+              backgroundColor: isDark ? 'rgba(255,255,255,0.20)' : 'rgba(255,255,255,0.70)',
+              borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.50)',
+              shadowColor: accent,
+            },
             bubbleStyle,
           ]}
         />
@@ -158,11 +213,65 @@ function ModeToggleIcons() {
         testID="train-toggle-run"
         accessibilityLabel={`Run mode${mode === 'run' ? ', selected' : ''}`}
       />
-    </View>
+      {trailing != null && (
+        <Animated.View style={[styles.trailing, trailingStyle]}>{trailing}</Animated.View>
+      )}
+    </GlassView>
   );
 }
 
 export default memo(ModeToggleIcons);
+
+// ─── StatusDotOverlay (iOS 27+: dot drawn over a native segment) ─────────────
+
+type StatusDotState = 'none' | 'active' | 'done';
+
+function StatusDotOverlay({
+  state,
+  accentColor,
+  style,
+}: {
+  state: StatusDotState;
+  accentColor: string;
+  style: object;
+}) {
+  const pulseScale = useSharedValue(1);
+  const pulseOpacity = useSharedValue(1);
+  useEffect(() => {
+    if (state !== 'active') return;
+    pulseScale.value = withRepeat(
+      withSequence(
+        withTiming(1.6, { duration: 600, easing: Easing.out(Easing.ease) }),
+        withTiming(1, { duration: 600, easing: Easing.in(Easing.ease) }),
+      ),
+      -1,
+      false,
+    );
+    pulseOpacity.value = withRepeat(
+      withSequence(
+        withTiming(0.35, { duration: 600, easing: Easing.out(Easing.ease) }),
+        withTiming(1, { duration: 600, easing: Easing.in(Easing.ease) }),
+      ),
+      -1,
+      false,
+    );
+  }, [state, pulseScale, pulseOpacity]);
+  const pulseStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pulseScale.value }],
+    opacity: pulseOpacity.value,
+  }));
+
+  if (state === 'none') return null;
+  if (state === 'done') {
+    return <View pointerEvents="none" style={[styles.dot, style, { backgroundColor: '#22c55e' }]} />;
+  }
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[styles.dot, style, { backgroundColor: accentColor }, pulseStyle]}
+    />
+  );
+}
 
 // ─── ModeSlot (single icon inside the pill with optional status dot + pulse)
 
@@ -230,7 +339,15 @@ function ModeSlot({
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected }}
     >
-      <PlatformIcon name={iconName} size={18} color={iconColor} strokeWidth={selected ? 2.25 : 2} />
+      {/* Bold, solid glyphs like the dock. SF Symbols has a `.fill` dumbbell; the run
+          figure has no fill variant because it is already a solid glyph. */}
+      <PlatformIcon
+        name={iconName}
+        size={19}
+        color={iconColor}
+        strokeWidth={selected ? 2.5 : 2.25}
+        fill={iconName === 'dumbbell' ? iconColor : undefined}
+      />
       {statusDot === 'active' && (
         <Animated.View style={[styles.dot, { backgroundColor: accentColor }, pulseStyle]} />
       )}
@@ -240,22 +357,56 @@ function ModeSlot({
 }
 
 const styles = StyleSheet.create({
+  // iOS 27+ native segmented control box, and where each segment's status dot sits.
+  nativeToggle: {
+    width: 96,
+    height: 34,
+  },
+  dotWorkout: {
+    top: 4,
+    left: 38,
+    right: undefined,
+  },
+  dotRun: {
+    top: 4,
+    left: undefined,
+    right: 6,
+  },
+  // Mirrors FloatingDock's `pill` (glass, border, radius, shadow).
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 3,
-    borderRadius: 18,
+    paddingHorizontal: 2,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
     position: 'relative',
     overflow: 'hidden',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.18,
+    shadowRadius: 12,
+    elevation: 10,
   },
-  // Sliding circle indicator. Height matches the slot so the pill-minus-padding
-  // gives a perfect circle when slotWidth ≈ (pill height - 2*padding).
+  // Mirrors FloatingDock's `activeBubble` (inset 2 top/bottom).
   bubble: {
     position: 'absolute',
-    top: 3,
-    bottom: 3,
+    top: 2,
+    bottom: 2,
     left: 0,
     borderRadius: 999,
+    borderWidth: 1,
+    overflow: 'hidden',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  // Wrapper for the optional trailing content (width/opacity animated by the caller).
+  trailing: {
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1,
   },
   slot: {
     width: 30,

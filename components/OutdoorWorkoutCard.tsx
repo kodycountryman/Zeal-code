@@ -11,6 +11,7 @@ import {
   OUTDOOR_DURATION_OPTIONS,
   type OutdoorActivity,
 } from '@/services/seventyFiveHardTypes';
+import { FONT } from '@/constants/typography';
 
 // Phase 11: activities that benefit from GPS tracking go through the Run engine.
 const GPS_ACTIVITIES = new Set<OutdoorActivity>(['Walk', 'Run', 'Hike', 'Bike']);
@@ -416,11 +417,11 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   subtitle: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     marginTop: 2,
   },
   chipWrap: {
@@ -439,7 +440,7 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontSize: 13,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   divider: {
     height: StyleSheet.hairlineWidth,
@@ -461,7 +462,7 @@ const styles = StyleSheet.create({
   },
   choiceBtnText: {
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   timerSection: {
     alignItems: 'center',
@@ -469,12 +470,12 @@ const styles = StyleSheet.create({
   },
   timerDisplay: {
     fontSize: 48,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -1,
   },
   timerLabel: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     marginBottom: 4,
   },
   durationRow: {
@@ -490,7 +491,7 @@ const styles = StyleSheet.create({
   },
   durationText: {
     fontSize: 13,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   actionBtn: {
     flexDirection: 'row',
@@ -504,14 +505,14 @@ const styles = StyleSheet.create({
   actionBtnText: {
     color: '#fff',
     fontSize: 14,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   logSummary: {
     alignItems: 'center',
   },
   logSummaryText: {
     fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   logInputRow: {
     flexDirection: 'row',
@@ -523,7 +524,7 @@ const styles = StyleSheet.create({
   },
   logInputLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.5,
   },
   logInput: {
@@ -532,12 +533,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     textAlign: 'center',
   },
   logOptionalHint: {
     fontSize: 11,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     textAlign: 'center',
     marginTop: -6,
   },

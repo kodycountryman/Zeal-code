@@ -4,8 +4,16 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
+  Pressable,
+  Share,
+  useWindowDimensions,
 } from 'react-native';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
+import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
+import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
+import MuscleMap from '@/components/exercise/MuscleMap';
+import { EXERCISE_HOW_TO } from '@/mocks/exerciseHowTo';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import ExerciseAnimationView from '@/components/ExerciseAnimationView';
 import Svg, { Polyline, Circle as SvgCircle } from 'react-native-svg';
@@ -16,6 +24,7 @@ import { useWorkoutTracking, type WorkoutLog } from '@/context/WorkoutTrackingCo
 import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
 import type { WorkoutExercise } from '@/services/workoutEngine';
 import { getZealExerciseDatabase } from '@/mocks/exerciseDatabase';
+import { FONT, IOS_TEXT } from '@/constants/typography';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -230,9 +239,9 @@ function getExerciseHistory(
       if (orm > bestOrm) bestOrm = orm;
     }
     results.push({ date: log.date, orm: Math.round(bestOrm) });
-    if (results.length >= 5) break;
   }
-  return results.reverse();
+  // Oldest to newest, last five sessions (history order isn't guaranteed).
+  return results.sort((a, b) => a.date.localeCompare(b.date)).slice(-5);
 }
 
 function calcNextTarget(best1RM: number): number {
@@ -349,18 +358,42 @@ interface Props {
   exercise: WorkoutExercise | null;
   workoutStyle: string;
   onClose: () => void;
+  /** Optional main action at the bottom, e.g. "Swap exercise" from inside a workout. */
+  primaryAction?: { label: string; onPress: () => void };
 }
 
-export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, onClose }: Props) {
-  const { colors, accent } = useZealTheme();
+/** The database entry behind a workout exercise (its id may carry a suffix). */
+function findDbExercise(exercise: WorkoutExercise) {
+  const db = getZealExerciseDatabase();
+  const refId = (exercise.exerciseRef as any)?.id as string | undefined;
+  if (refId) {
+    const exact = db.find((z) => z.id === refId);
+    if (exact) return exact;
+  }
+  let best: (typeof db)[number] | undefined;
+  for (const z of db) {
+    if (exercise.id.startsWith(z.id) && (!best || z.id.length > best.id.length)) best = z;
+  }
+  return best;
+}
+
+const titleCase = (m: string) => {
+  const t = m.replace(/_/g, ' ');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
+export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, onClose, primaryAction }: Props) {
+  const { colors, accent, isDark } = useZealTheme();
   const ctx = useAppContext();
   const { hasPro, openPaywall } = useSubscription();
   const { workoutHistory } = useWorkoutTracking();
+  const { width } = useWindowDimensions();
   const styleAccent = WORKOUT_STYLE_COLORS[workoutStyle] ?? accent;
 
   if (!exercise) return null;
 
   const ref = exercise.exerciseRef as any;
+  const dbEx = findDbExercise(exercise);
   const pref = ctx.exercisePreferences[exercise.id] ?? 'neutral';
   const isLiked = pref === 'liked';
   const isDisliked = pref === 'disliked';
@@ -375,12 +408,14 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
     ctx.saveExercisePreferences({ ...ctx.exercisePreferences, [exercise!.id]: next });
   }
 
-  const primaryMuscles: string[] = (ref?.primary_muscles ?? ref?.primaryMuscles ?? []);
+  const primaryMuscles: string[] = (ref?.primary_muscles ?? ref?.primaryMuscles ?? dbEx?.primary_muscles ?? []);
   const primarySet = new Set(primaryMuscles.map((m: string) => m.toLowerCase()));
-  const secondaryMuscles: string[] = (ref?.secondary_muscles ?? ref?.secondaryMuscles ?? [])
+  const secondaryMuscles: string[] = (ref?.secondary_muscles ?? ref?.secondaryMuscles ?? dbEx?.secondary_muscles ?? [])
     .filter((m: string) => !primarySet.has(m.toLowerCase()));
   const movementPattern: string = ref?.movement_pattern ?? ref?.movementPattern ?? '';
-  const steps = generateSteps(ref, exercise.name);
+
+  // Hand-written steps when we have them, the generated ones otherwise.
+  const steps = (dbEx && EXERCISE_HOW_TO[dbEx.id]) || generateSteps(ref, exercise.name);
   const equipDisplay = exercise.equipment === 'Bodyweight'
     ? 'Bodyweight'
     : exercise.equipment.replace(/_/g, ' ');
@@ -391,106 +426,98 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
     ? Math.max(...exerciseHistory.map(h => h.orm))
     : null;
   const nextTarget = bestOrm ? calcNextTarget(bestOrm) : null;
-  const tip = get1RMTip(movementPattern);
-
   const currentOrmStr = estimate1RM(exercise.suggestedWeight, exercise.reps);
 
+  const mediaUrl = exercise.mediaUrl || dbEx?.media_url || '';
+  const heroSize = Math.min(width - 32, 360);
+
+  const mapProps = {
+    primary: primaryMuscles,
+    secondary: secondaryMuscles,
+    accent: styleAccent,
+    base: isDark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.08)',
+    idle: isDark ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.035)',
+    labelColor: colors.textMuted,
+  };
+
+  const subtitle = [
+    primaryMuscles.slice(0, 3).map(titleCase).join(', '),
+    equipDisplay.charAt(0).toUpperCase() + equipDisplay.slice(1),
+  ].filter(Boolean).join('  ·  ');
+
+  const share = () => {
+    const how = steps.map((s: string, i: number) => `${i + 1}. ${s}`).join('\n');
+    Share.share({
+      message: `${exercise.name}\nWorks: ${primaryMuscles.map(titleCase).join(', ') || 'full body'}\n\n${how}\n\nFrom Zeal+`,
+    }).catch(() => {});
+  };
+
+  const headerActions = (
+    <View style={styles.headerActions}>
+      <DrawerHeaderButton symbol="square.and.arrow.up" onPress={share} testID="exercise-share">
+        <TouchableOpacity onPress={share} hitSlop={8} style={[styles.fallbackBtn, { width: 54 }]} accessibilityLabel="Share">
+          <Text style={{ color: colors.textSecondary, fontSize: 13, fontWeight: '600' }}>Share</Text>
+        </TouchableOpacity>
+      </DrawerHeaderButton>
+      <DrawerHeaderButton
+        symbol={isLiked ? 'hand.thumbsup.fill' : 'hand.thumbsup'}
+        kind={isLiked ? 'primary' : 'secondary'}
+        tint={isLiked ? '#22c55e' : undefined}
+        onPress={() => handlePrefToggle('liked')}
+        testID="exercise-like"
+      >
+        <TouchableOpacity onPress={() => handlePrefToggle('liked')} hitSlop={8} style={[styles.fallbackBtn, isLiked && { backgroundColor: '#22c55e20' }]} accessibilityLabel="Like">
+          <PlatformIcon name="thumbs-up" size={16} color={isLiked ? '#22c55e' : colors.textMuted} strokeWidth={2} />
+        </TouchableOpacity>
+      </DrawerHeaderButton>
+      <DrawerHeaderButton
+        symbol={isDisliked ? 'hand.thumbsdown.fill' : 'hand.thumbsdown'}
+        kind={isDisliked ? 'primary' : 'secondary'}
+        tint={isDisliked ? '#ef4444' : undefined}
+        onPress={() => handlePrefToggle('disliked')}
+        testID="exercise-dislike"
+      >
+        <TouchableOpacity onPress={() => handlePrefToggle('disliked')} hitSlop={8} style={[styles.fallbackBtn, isDisliked && { backgroundColor: '#ef444420' }]} accessibilityLabel="Dislike">
+          <PlatformIcon name="thumbs-down" size={16} color={isDisliked ? '#ef4444' : colors.textMuted} strokeWidth={2} />
+        </TouchableOpacity>
+      </DrawerHeaderButton>
+    </View>
+  );
+
   return (
-    <BaseDrawer visible={visible} onClose={onClose} stackBehavior="push">
+    <BaseDrawer
+      visible={visible}
+      onClose={onClose}
+      stackBehavior="push"
+      backgroundColor={colors.background}
+      header={<DrawerHeader title="Exercise" onClose={onClose} rightContent={headerActions} />}
+    >
       <View style={styles.content}>
-        {/* ── Animation ── */}
-        <ExerciseAnimationView
-          mediaUrl={exercise.mediaUrl || getZealExerciseDatabase().find(z => exercise.id.startsWith(z.id))?.media_url || ''}
-          exerciseName={exercise.name}
-          cardBg={colors.card}
-        />
-
-        {/* ── Header: name + muscles + like/dislike ── */}
-        <View style={styles.headerRow}>
-          <View style={styles.headerLeft}>
-            <Text
-              style={[styles.exerciseName, { color: colors.text }]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.6}
-            >{exercise.name}</Text>
-            {/* Muscle groups — single row with muted chips + secondary inline */}
-            {(primaryMuscles.length > 0 || secondaryMuscles.length > 0) && (
-              <View style={styles.muscleRow}>
-                <Text style={[styles.muscleGroupLabel, { color: colors.textMuted }]}>Targeted</Text>
-                {[...primaryMuscles, ...secondaryMuscles].map((m: string) => (
-                  <View key={m} style={[styles.muscleChip, { borderColor: colors.border, backgroundColor: colors.cardSecondary }]}>
-                    <Text style={[styles.muscleChipText, { color: colors.textSecondary }]}>{m.replace(/_/g, ' ')}</Text>
-                  </View>
-                ))}
+        {/* ── Media hero: looping demo, or a muscle map when there isn't one ── */}
+        <View style={{ width: heroSize, alignSelf: 'center' }}>
+          <ExerciseAnimationView
+            mediaUrl={mediaUrl}
+            exerciseName={exercise.name}
+            cardBg={colors.card}
+            radius={26}
+            marginBottom={0}
+            fade={false}
+            fallback={
+              <View style={[styles.heroFallback, { backgroundColor: colors.card }]}>
+                <MuscleMap {...mapProps} figureWidth={Math.min(110, heroSize * 0.3)} />
               </View>
-            )}
-          </View>
-          <View style={styles.prefButtons}>
-            <TouchableOpacity
-              style={[styles.prefBtn, isLiked && { backgroundColor: '#22c55e20' }]}
-              onPress={() => handlePrefToggle('liked')}
-              activeOpacity={0.7}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <PlatformIcon name="thumbs-up" size={15} color={isLiked ? '#22c55e' : colors.textMuted} strokeWidth={2} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.prefBtn, isDisliked && { backgroundColor: '#ef444420' }]}
-              onPress={() => handlePrefToggle('disliked')}
-              activeOpacity={0.7}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <PlatformIcon name="thumbs-down" size={15} color={isDisliked ? '#ef4444' : colors.textMuted} strokeWidth={2} />
-            </TouchableOpacity>
-          </View>
+            }
+          />
         </View>
 
-        {/* ── 1RM Trend ── */}
-        <View style={styles.sectionRow}>
-          <PlatformIcon name="trending-up" size={13} color={styleAccent} />
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>1RM TREND</Text>
-          {!hasHistory && (
-            <Text style={[styles.noHistoryInline, { color: colors.textMuted }]}>
-              {currentOrmStr ? `· No history yet  ·  Est. ${currentOrmStr}` : '· Complete this exercise to start tracking'}
-            </Text>
-          )}
+        {/* ── Title ── */}
+        <View style={styles.titleBlock}>
+          <Text style={[styles.exerciseName, { color: colors.text }]} numberOfLines={2}>{exercise.name}</Text>
+          {subtitle ? <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={1}>{subtitle}</Text> : null}
         </View>
-        {hasHistory && (
-          <View style={[styles.trendCard, { backgroundColor: colors.cardSecondary }]}>
-            {/* Est. 1RM shown here when we have real history */}
-            {currentOrmStr && (
-              <View style={styles.ormInTrendRow}>
-                <Text style={[styles.ormInTrendLabel, { color: colors.textMuted }]}>Est. 1RM</Text>
-                <Text style={[styles.ormInTrendValue, { color: styleAccent }]}>{currentOrmStr}</Text>
-              </View>
-            )}
-            <Sparkline
-              data={exerciseHistory}
-              accent={styleAccent}
-              textMuted={colors.textMuted}
-            />
-            {nextTarget !== null && (
-              <View style={[styles.nextTargetRow, { borderTopColor: colors.border }]}>
-                <Text style={[styles.nextTargetLabel, { color: colors.textMuted }]}>NEXT TARGET</Text>
-                <Text style={[styles.nextTargetValue, { color: styleAccent }]}>
-                  {nextTarget} lb × 5 reps
-                </Text>
-                <Text style={[styles.nextTargetSub, { color: colors.textMuted }]}>to beat your PR</Text>
-              </View>
-            )}
-          </View>
-        )}
 
-        {/* ── Execution — header inside the card ── */}
-        <View style={[styles.infoBox, { backgroundColor: colors.cardSecondary }]}>
-          {/* Header row inside the card */}
-          <View style={styles.executionHeaderRow}>
-            <PlatformIcon name="zap" size={13} color={styleAccent} />
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Execution</Text>
-            <Text style={[styles.equipmentLabel, { color: colors.textMuted }]}>· {equipDisplay}</Text>
-          </View>
-          <View style={[styles.executionDivider, { backgroundColor: colors.border }]} />
+        {/* ── How to ── */}
+        <GroupedSection title="How to">
           {steps.map((step: string, idx: number) => (
             <View key={idx} style={styles.stepRow}>
               <View style={[styles.stepNum, { backgroundColor: styleAccent }]}>
@@ -499,185 +526,87 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
               <Text style={[styles.stepText, { color: colors.text }]}>{step}</Text>
             </View>
           ))}
-        </View>
+        </GroupedSection>
 
-        {/* ── 1RM Tip ── */}
-        <View style={[styles.tipRow, { borderLeftColor: styleAccent }]}>
-          <Text style={[styles.tipText, { color: colors.textSecondary }]}>{tip}</Text>
-        </View>
+        {/* ── Muscles ── */}
+        <GroupedSection title="Muscles worked">
+          {mediaUrl ? (
+            <View style={styles.mapWrap}>
+              <MuscleMap {...mapProps} figureWidth={88} />
+            </View>
+          ) : null}
+          {primaryMuscles.length > 0 ? (
+            <LegendRow dot={styleAccent} label="Primary" value={primaryMuscles.map(titleCase).join(', ')} />
+          ) : null}
+          {secondaryMuscles.length > 0 ? (
+            <LegendRow dot={styleAccent} dim label="Secondary" value={secondaryMuscles.map(titleCase).join(', ')} />
+          ) : null}
+        </GroupedSection>
 
-        <View style={{ height: 36 }} />
+        {/* ── History ── */}
+        <GroupedSection
+          title="Your history"
+          footer={!hasHistory ? (currentOrmStr ? `No history yet. Est. 1RM ${currentOrmStr}.` : 'Complete this exercise to start tracking your 1RM.') : undefined}
+        >
+          {hasHistory ? (
+            <View style={styles.sparkWrap}>
+              <Sparkline data={exerciseHistory} accent={styleAccent} textMuted={colors.textMuted} />
+            </View>
+          ) : (
+            <ListRow label="Est. 1RM" value={currentOrmStr || '—'} />
+          )}
+          {hasHistory && currentOrmStr ? <ListRow label="Est. 1RM" value={currentOrmStr} /> : null}
+          {bestOrm ? <ListRow label="Best" value={`${bestOrm} lb`} /> : null}
+          {nextTarget !== null ? <ListRow label="Next target" value={`${nextTarget} lb × 5`} /> : null}
+        </GroupedSection>
+
+        {primaryAction ? (
+          <Pressable
+            onPress={primaryAction.onPress}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.primaryBtn, { backgroundColor: styleAccent }, pressed && { opacity: 0.88 }]}
+            testID="exercise-primary-action"
+          >
+            <Text style={styles.primaryBtnText}>{primaryAction.label}</Text>
+          </Pressable>
+        ) : null}
+
+        <View style={{ height: 24 }} />
       </View>
     </BaseDrawer>
   );
 }
 
+function LegendRow({ dot, label, value, dim }: { dot: string; label: string; value: string; dim?: boolean }) {
+  const { colors } = useZealTheme();
+  return (
+    <View style={styles.legendRow}>
+      <View style={[styles.legendDot, { backgroundColor: dot, opacity: dim ? 0.45 : 1 }]} />
+      <Text style={[styles.legendLabel, { color: colors.text }]}>{label}</Text>
+      <View style={{ flex: 1 }} />
+      <Text style={[styles.legendValue, { color: colors.textSecondary }]} numberOfLines={2}>{value}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  content: {
-    paddingHorizontal: 20,
-    gap: 10,
-    paddingBottom: 20,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 12,
-    marginBottom: 2,
-  },
-  headerLeft: {
-    flex: 1,
-    gap: 3,
-  },
-  exerciseName: {
-    fontSize: 22,
-    fontFamily: 'Outfit_700Bold',
-    letterSpacing: -0.5,
-  },
-  muscleRow: {
-    flexDirection: 'row' as const,
-    flexWrap: 'wrap' as const,
-    alignItems: 'center',
-    gap: 5,
-    marginTop: 5,
-  },
-  muscleGroupLabel: {
-    fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
-    marginRight: 2,
-  },
-  muscleChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  muscleChipText: {
-    fontSize: 11,
-    fontWeight: '600' as const,
-    textTransform: 'capitalize' as const,
-  },
-  ormInTrendRow: {
-    flexDirection: 'row' as const,
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 2,
-  },
-  ormInTrendLabel: {
-    fontSize: 10,
-    fontWeight: '600' as const,
-    letterSpacing: 0.5,
-  },
-  ormInTrendValue: {
-    fontSize: 13,
-    fontWeight: '700' as const,
-  },
-  executionHeaderRow: {
-    flexDirection: 'row' as const,
-    alignItems: 'center',
-    gap: 6,
-  },
-  noHistoryInline: {
-    fontSize: 10,
-    fontWeight: '500' as const,
-    flex: 1,
-  },
-  prefButtons: {
-    flexDirection: 'row',
-    gap: 7,
-    paddingTop: 4,
-  },
-  prefBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sectionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 2,
-  },
-  sectionTitle: {
-    fontSize: 10,
-    fontWeight: '700' as const,
-    letterSpacing: 1,
-  },
-  trendCard: {
-    borderRadius: 14,
-    padding: 14,
-    gap: 10,
-  },
-  nextTargetRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderTopWidth: 1,
-    paddingTop: 10,
-    flexWrap: 'wrap',
-  },
-  nextTargetLabel: {
-    fontSize: 9,
-    fontWeight: '700' as const,
-    letterSpacing: 0.8,
-  },
-  nextTargetValue: {
-    fontSize: 13,
-    fontWeight: '700' as const,
-  },
-  nextTargetSub: {
-    fontSize: 11,
-    fontWeight: '500' as const,
-  },
-  infoBox: {
-    borderRadius: 12,
-    padding: 12,
-    gap: 9,
-  },
-  equipmentLabel: {
-    fontSize: 10,
-    fontWeight: '500' as const,
-    letterSpacing: 0.3,
-    textTransform: 'capitalize' as const,
-  },
-  executionDivider: {
-    height: StyleSheet.hairlineWidth,
-    marginHorizontal: -12,
-  },
-  stepRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 9,
-  },
-  stepNum: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-    flexShrink: 0,
-  },
-  stepNumText: {
-    color: '#fff',
-    fontSize: 10,
-    fontWeight: '700' as const,
-  },
-  stepText: {
-    flex: 1,
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  tipRow: {
-    borderLeftWidth: 3,
-    paddingLeft: 12,
-    paddingVertical: 4,
-  },
-  tipText: {
-    fontSize: 12,
-    lineHeight: 18,
-    fontStyle: 'italic' as const,
-  },
+  content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  fallbackBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  heroFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  titleBlock: { marginTop: 16, marginBottom: 20, paddingHorizontal: 4 },
+  exerciseName: { fontSize: 28, lineHeight: 34, ...FONT.bold, letterSpacing: -0.4 },
+  subtitle: { ...IOS_TEXT.subheadline, ...FONT.regular, marginTop: 4 },
+  stepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  stepNum: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  stepNumText: { color: '#fff', fontSize: 13, ...FONT.bold },
+  stepText: { flex: 1, ...IOS_TEXT.body, ...FONT.regular },
+  mapWrap: { paddingVertical: 16, alignItems: 'center' },
+  legendRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 13, minHeight: 50 },
+  legendDot: { width: 10, height: 10, borderRadius: 5 },
+  legendLabel: { ...IOS_TEXT.body, ...FONT.regular },
+  legendValue: { ...IOS_TEXT.body, ...FONT.regular, textAlign: 'right', maxWidth: '62%' },
+  sparkWrap: { paddingHorizontal: 16, paddingVertical: 14 },
+  primaryBtn: { height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  primaryBtnText: { color: '#fff', ...IOS_TEXT.headline },
 });

@@ -30,6 +30,7 @@ import {
 import { computeAllRunBadges, type RunBadge, type RunBadgeCategory } from '@/services/runBadges';
 import AchievementModal, { getAchievementIcon, type Achievement } from '@/components/drawers/AchievementModal';
 import MileageTracker from '@/components/run/MileageTracker';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   onOpenRun?: (runId: string) => void;
@@ -116,7 +117,7 @@ function WeeklyMileageChart({ buckets, units }: { buckets: WeeklyTrendBucket[]; 
               <Text
                 style={[
                   styles.barLabel,
-                  { color: isCurrent ? accent : colors.textMuted, fontFamily: isCurrent ? 'Outfit_700Bold' : 'Outfit_500Medium' },
+                  { color: isCurrent ? accent : colors.textMuted, ...(isCurrent ? FONT.bold : FONT.medium) },
                 ]}
                 numberOfLines={1}
               >
@@ -415,7 +416,7 @@ function HRZonesCard({ history, age }: { history: RunLog[]; age: number | null }
   return (
     <View style={{ gap: 10 }}>
       <Text style={[styles.zonesSubtitle, { color: colors.textMuted }]}>
-        Max HR estimate: <Text style={{ color: colors.text, fontFamily: 'Outfit_700Bold' }}>{maxHR} bpm</Text>
+        Max HR estimate: <Text style={{ color: colors.text, ...FONT.bold }}>{maxHR} bpm</Text>
       </Text>
       {zones.map((z, i) => {
         const tiz = timeInZone[i];
@@ -590,7 +591,7 @@ function BadgesCard({ history }: { history: RunLog[] }) {
                     styles.badgeLabel,
                     {
                       color: b.unlocked ? colors.text : colors.textMuted,
-                      fontFamily: b.unlocked ? 'Outfit_700Bold' : 'Outfit_500Medium',
+                      ...(b.unlocked ? FONT.bold : FONT.medium),
                     },
                   ]}
                 >
@@ -779,12 +780,12 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.2,
   },
   cardSub: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     marginTop: -2,
     marginBottom: 4,
   },
@@ -796,11 +797,11 @@ const styles = StyleSheet.create({
   },
   rootEmptyTitle: {
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   rootEmptySub: {
     fontSize: 13,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     textAlign: 'center',
     lineHeight: 19,
   },
@@ -811,11 +812,11 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 13,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   emptySub: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     textAlign: 'center',
   },
   chartEmpty: {
@@ -824,7 +825,7 @@ const styles = StyleSheet.create({
   },
   chartEmptyText: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     textAlign: 'center',
   },
   // Aggregate strip
@@ -844,7 +845,7 @@ const styles = StyleSheet.create({
   },
   aggregateLabel: {
     fontSize: 10,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.8,
   },
   aggregateDivider: {
@@ -884,7 +885,7 @@ const styles = StyleSheet.create({
   },
   barChartFooter: {
     fontSize: 10,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     textAlign: 'right',
   },
   // Pace chart
@@ -898,7 +899,7 @@ const styles = StyleSheet.create({
   paceAxisLabel: {
     position: 'absolute',
     fontSize: 9,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     paddingHorizontal: 4,
     paddingVertical: 2,
   },
@@ -919,7 +920,7 @@ const styles = StyleSheet.create({
   paceTypeLabel: {
     width: 80,
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   paceTypeBarTrack: {
     flex: 1,
@@ -934,13 +935,13 @@ const styles = StyleSheet.create({
   paceTypeValue: {
     width: 50,
     fontSize: 12,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     textAlign: 'right',
   },
   paceTypeCount: {
     width: 24,
     fontSize: 10,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     textAlign: 'right',
   },
   // Histogram
@@ -952,7 +953,7 @@ const styles = StyleSheet.create({
   histLabel: {
     width: 40,
     fontSize: 11,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   histBarTrack: {
     flex: 1,
@@ -967,13 +968,13 @@ const styles = StyleSheet.create({
   histCount: {
     width: 24,
     fontSize: 11,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     textAlign: 'right',
   },
   histFooter: {
     marginTop: 4,
     fontSize: 10,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   // Training load
   loadStatusRow: {
@@ -988,16 +989,16 @@ const styles = StyleSheet.create({
   },
   loadStatusLabel: {
     fontSize: 14,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   loadRatio: {
     marginLeft: 'auto',
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   loadMessage: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     lineHeight: 17,
   },
   loadStatsRow: {
@@ -1013,7 +1014,7 @@ const styles = StyleSheet.create({
   },
   loadStatLabel: {
     fontSize: 9,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.5,
   },
   loadWarning: {
@@ -1028,7 +1029,7 @@ const styles = StyleSheet.create({
   loadWarningText: {
     flex: 1,
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     lineHeight: 16,
   },
   // Race predictions
@@ -1043,7 +1044,7 @@ const styles = StyleSheet.create({
   },
   raceDistance: {
     fontSize: 14,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   raceConfidenceRow: {
     flexDirection: 'row',
@@ -1057,7 +1058,7 @@ const styles = StyleSheet.create({
   },
   raceConfidenceText: {
     fontSize: 10,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   raceTime: {
     fontSize: 18,
@@ -1067,12 +1068,12 @@ const styles = StyleSheet.create({
   raceFooter: {
     marginTop: 6,
     fontSize: 10,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   // HR Zones
   zonesSubtitle: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   zoneRow: {
     flexDirection: 'row',
@@ -1094,11 +1095,11 @@ const styles = StyleSheet.create({
   },
   zoneName: {
     fontSize: 13,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   zoneDescription: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   zoneTimeBlock: {
     alignItems: 'flex-end',
@@ -1106,16 +1107,16 @@ const styles = StyleSheet.create({
   },
   zoneTime: {
     fontSize: 13,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   zonePct: {
     fontSize: 10,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   zonesFooter: {
     marginTop: 4,
     fontSize: 10,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     fontStyle: 'italic',
   },
   // Fastest splits
@@ -1133,15 +1134,15 @@ const styles = StyleSheet.create({
   },
   fastestPace: {
     fontSize: 14,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   fastestUnit: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   fastestMeta: {
     fontSize: 11,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     marginTop: 1,
   },
   // Badges
@@ -1156,17 +1157,17 @@ const styles = StyleSheet.create({
   },
   badgeProgressTotal: {
     fontSize: 18,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   badgeProgressLabel: {
     fontSize: 10,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.8,
     marginTop: 2,
   },
   badgeCategoryLabel: {
     fontSize: 10,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.8,
     marginBottom: 6,
   },
@@ -1200,7 +1201,7 @@ const styles = StyleSheet.create({
   },
   badgeProgress: {
     fontSize: 9,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.3,
   },
 });

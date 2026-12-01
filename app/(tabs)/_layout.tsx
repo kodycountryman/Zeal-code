@@ -2,15 +2,20 @@ import React, { useEffect, useRef } from 'react';
 import { LogBox } from 'react-native';
 import { Tabs } from 'expo-router';
 import FloatingDock from '@/components/FloatingDock';
+import ZealTabBar from '@/components/dock/ZealTabBar';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { ConnectedPaywallModal } from '@/components/PaywallModal';
 import ZealTipBanner from '@/components/ZealTipBanner';
+import LoggedWorkoutToast from '@/components/LoggedWorkoutToast';
 import { AppTourProvider } from '@/context/AppTourContext';
+import { IS_IOS_27 } from '@/constants/platform';
+import { useNativeUI } from '@/services/breakers';
 
 // WheelPicker uses FlatList inside the workout tab's ScrollView — known RN limitation, works correctly
 LogBox.ignoreLogs(['VirtualizedLists should never be nested']);
 
 function TabsWithPaywall() {
+  const native27 = useNativeUI('tabBar');
   const { loaded, triggerAppOpen } = useSubscription();
   const triggered = useRef(false);
 
@@ -30,7 +35,9 @@ function TabsWithPaywall() {
     <>
       <Tabs
         screenOptions={{ headerShown: false }}
-        tabBar={() => <FloatingDock />}
+        // iOS 27+: the native Photos-style bar (tab pill leading, "+" menu
+        // trailing). Older iOS keeps the custom floating dock.
+        tabBar={() => (native27 ? <ZealTabBar /> : <FloatingDock />)}
       >
         <Tabs.Screen name="index" />
         <Tabs.Screen name="train" />
@@ -44,6 +51,7 @@ function TabsWithPaywall() {
       </Tabs>
       <ConnectedPaywallModal />
       <ZealTipBanner />
+      <LoggedWorkoutToast />
     </>
   );
 }

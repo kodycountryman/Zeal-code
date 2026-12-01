@@ -398,17 +398,26 @@ export const [RunProvider, useRun] = createContextHook(() => {
       CloudSync.pullRunPRs(userId),
       CloudSync.pullRunPreferences(userId),
     ]).then(([cloudHistory, cloudPRs, cloudPrefs]) => {
-      if (cloudHistory && cloudHistory.length > 0) {
-        setRunHistory(cloudHistory);
-        AsyncStorage.setItem(RUN_HISTORY_KEY, JSON.stringify(cloudHistory)).catch(() => {});
-      } else if (runHistoryRef.current.length > 0) {
-        void CloudSync.pushRunHistory(userId, runHistoryRef.current);
+      // Merge, never replace: runs logged on this device before signing in
+      // (e.g. as a guest) are kept alongside the account's cloud runs, and the
+      // union is pushed back up (upserts are idempotent per client id).
+      if (cloudHistory) {
+        const local = runHistoryRef.current;
+        const cloudIds = new Set(cloudHistory.map(r => r.id));
+        const merged = [...cloudHistory, ...local.filter(r => !cloudIds.has(r.id))]
+          .sort((a, b) => (a.startTime < b.startTime ? 1 : a.startTime > b.startTime ? -1 : 0));
+        setRunHistory(merged);
+        AsyncStorage.setItem(RUN_HISTORY_KEY, JSON.stringify(merged)).catch(() => {});
+        if (local.some(r => !cloudIds.has(r.id))) void CloudSync.pushRunHistory(userId, merged);
       }
-      if (cloudPRs && cloudPRs.length > 0) {
-        setRunPRs(cloudPRs);
-        AsyncStorage.setItem(RUN_PR_HISTORY_KEY, JSON.stringify(cloudPRs)).catch(() => {});
-      } else if (runPRsRef.current.length > 0) {
-        void CloudSync.pushRunPRs(userId, runPRsRef.current);
+      if (cloudPRs) {
+        const local = runPRsRef.current;
+        const prKey = (pr: { type: string; runId: string; value: number }) => `${pr.type}|${pr.runId}|${pr.value}`;
+        const cloudKeys = new Set(cloudPRs.map(prKey));
+        const merged = [...cloudPRs, ...local.filter(pr => !cloudKeys.has(prKey(pr)))];
+        setRunPRs(merged);
+        AsyncStorage.setItem(RUN_PR_HISTORY_KEY, JSON.stringify(merged)).catch(() => {});
+        if (local.some(pr => !cloudKeys.has(prKey(pr)))) void CloudSync.pushRunPRs(userId, merged);
       }
       if (cloudPrefs) {
         setPreferences({ ...DEFAULT_RUN_PREFERENCES, ...cloudPrefs });

@@ -6,7 +6,7 @@ import {
   ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, ClipboardList,
   Clock, Compass, Copy, Crown, Download, Dumbbell, FileText, Flag, Flame, Footprints,
   GripVertical, Hammer, Heart, HeartPulse, HelpCircle, Home, Info, Layers,
-  Leaf, Lightbulb, Link2, ListChecks, Lock, LogOut, Medal, MessageCircle, Minus, MoreHorizontal,
+  Leaf, Lightbulb, Link2, ListChecks, Lock, LogIn, LogOut, Medal, MessageCircle, Minus, MoreHorizontal,
   Moon, Mountain, MousePointerClick, Move, Palette, Pause, Pencil, PersonStanding,
   PartyPopper, Play, PlayCircle, Plus, RefreshCw, Repeat2, RotateCcw, Save, Scale, Search,
   Settings, Settings2, Shield, Shuffle, Skull, SlidersHorizontal, Snowflake, Sparkles,
@@ -26,7 +26,7 @@ export type AppIconName =
   | 'clock' | 'compass' | 'copy' | 'crown' | 'download' | 'dumbbell' | 'file-text' | 'flag' | 'flame'
   | 'figure-run' | 'footprints' | 'grip-vertical' | 'hammer' | 'heart' | 'heart-pulse' | 'help-circle'
   | 'home' | 'info' | 'layers' | 'leaf' | 'lightbulb' | 'link' | 'list-checks' | 'lock'
-  | 'log-out' | 'medal' | 'message-circle' | 'minus' | 'more-horizontal' | 'moon' | 'mountain' | 'mouse-pointer-click'
+  | 'log-in' | 'log-out' | 'medal' | 'message-circle' | 'minus' | 'more-horizontal' | 'moon' | 'mountain' | 'mouse-pointer-click'
   | 'move' | 'palette' | 'pause' | 'pencil' | 'person-standing' | 'play' | 'play-circle'
   | 'plus' | 'refresh' | 'repeat' | 'rotate-ccw' | 'save' | 'scale' | 'search' | 'settings'
   | 'settings-2' | 'shield' | 'skull' | 'sliders-horizontal' | 'snowflake' | 'sparkles'
@@ -99,6 +99,7 @@ export const SF_SYMBOL_MAP: Record<AppIconName, string> = {
   'link':                   'link',
   'list-checks':            'checklist',
   'lock':                   'lock',
+  'log-in':                 'rectangle.portrait.and.arrow.forward',
   'log-out':                'rectangle.portrait.and.arrow.right',
   'medal':                  'medal',
   'message-circle':         'message.circle',
@@ -211,6 +212,7 @@ export const LUCIDE_MAP: Record<AppIconName, LucideIcon> = {
   'link':               Link2,
   'list-checks':        ListChecks,
   'lock':               Lock,
+  'log-in':             LogIn,
   'log-out':            LogOut,
   'medal':              Medal,
   'message-circle':     MessageCircle,

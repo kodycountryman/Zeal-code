@@ -1,5 +1,13 @@
-import React, { useRef, useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Dimensions, StyleSheet, View } from 'react-native';
+import React, { useRef, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  Dimensions,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import {
   BottomSheetModal,
   BottomSheetBackdrop,
@@ -7,8 +15,21 @@ import {
 } from '@gorhom/bottom-sheet';
 import { useZealTheme } from '@/context/AppContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { IS_IOS_27 } from '@/constants/platform';
+import { useNativeUI } from '@/services/breakers';
+import { SheetConfigurator, type SheetDetent } from '@/modules/zeal-native-sheet/src';
+
+/** Emit (DeviceEventEmitter) to close drawers that stay open under a navigation (e.g. sign in/out). */
+export const CLOSE_DRAWERS_EVENT = 'zeal:closeDrawers';
 
 const SCREEN_HEIGHT = Dimensions.get('window').height;
+
+// Native sheet sizing (iOS 27+).
+const UNMEASURED_FRACTION = 0.6;
+// Space between the system grabber and the drawer header.
+const SHEET_TOP_PADDING = 18;
+// Gap kept between the top of the screen safe area and a fully open sheet.
+const FULL_TOP_MARGIN = 10;
 
 interface BaseDrawerProps {
   visible: boolean;
@@ -22,9 +43,129 @@ interface BaseDrawerProps {
   stackBehavior?: 'push' | 'replace';
   snapPoints?: string[];
   backgroundColor?: string;
+  /** iOS 27+: always open at the full-height detent (for content that changes height, e.g. forms with expanding rows). */
+  expand?: boolean;
 }
 
-export default function BaseDrawer({
+/**
+ * Bottom-sheet drawer used across the app.
+ *
+ * iOS 27+: a native page sheet (UISheetPresentationController) with system
+ * detents, grabber, corner radius, Liquid Glass sheet chrome, and swipe-to-
+ * dismiss. Sibling drawers stack natively (see scripts/patch-modal-presenter.js).
+ * Older iOS and Android: the original gorhom bottom sheet, unchanged.
+ */
+export default function BaseDrawer(props: BaseDrawerProps) {
+  const native27 = useNativeUI('sheets');
+  return native27 ? <NativeSheetDrawer {...props} /> : <GorhomDrawer {...props} />;
+}
+
+// ─────────────────────────────────────────────────────────────────
+// iOS 27+: native sheet
+// ─────────────────────────────────────────────────────────────────
+
+function NativeSheetDrawer({
+  visible,
+  onClose,
+  header,
+  children,
+  footer,
+  hasTextInput = false,
+  backgroundColor,
+  expand = false,
+}: BaseDrawerProps) {
+  const { colors } = useZealTheme();
+  const insets = useSafeAreaInsets();
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const [contentHeight, setContentHeight] = useState(0);
+
+  // One sizing language for every drawer (callers' maxHeight / snapPoints no
+  // longer apply on iOS 27+): a drawer opens straight to its own full size,
+  // which is exactly its content height when the content fits on screen,
+  // otherwise the full viewport with the content scrolling.
+  const detents = useMemo<SheetDetent[]>(() => {
+    if (expand) return ['large'];
+    // Until the content has been measured (a frame or two, while the sheet is
+    // still sliding in), use a neutral mid height.
+    if (contentHeight <= 0) return [SCREEN_HEIGHT * UNMEASURED_FRACTION];
+
+    const fit = SHEET_TOP_PADDING + headerHeight + contentHeight;
+    const fullViewport = SCREEN_HEIGHT - Math.max(insets.top, 0) - FULL_TOP_MARGIN;
+    return fit < fullViewport ? [fit] : ['large'];
+  }, [expand, headerHeight, contentHeight, insets.top]);
+
+  // Reset measurements so the drawer re-fits on the next open. This runs from the
+  // Modal's onDismiss (after the close animation has finished), not when `visible`
+  // flips: resetting at the start of the close re-rendered the content and changed
+  // the detents under a sheet that was mid-dismiss, which made the close stutter.
+  const resetMeasurements = useCallback(() => {
+    setHeaderHeight(0);
+    setContentHeight(0);
+  }, []);
+
+  // A swipe-down dismisses natively and only then reports onRequestClose, so the
+  // sheet is already off screen here; onDismiss doesn't fire on that path.
+  const handleSwipeClose = useCallback(() => {
+    resetMeasurements();
+    onClose();
+  }, [resetMeasurements, onClose]);
+
+  const body = (
+    <View
+      style={[
+        styles.nativeSheet,
+        { backgroundColor: backgroundColor ?? colors.card, paddingTop: SHEET_TOP_PADDING },
+      ]}
+    >
+      {header ? (
+        <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>{header}</View>
+      ) : null}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+        keyboardShouldPersistTaps="handled"
+        contentInsetAdjustmentBehavior="never"
+        onContentSizeChange={(_w, h) => setContentHeight(h)}
+        contentContainerStyle={{ paddingBottom: insets.bottom }}
+      >
+        {children}
+        {footer}
+      </ScrollView>
+    </View>
+  );
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      // Let the swipe dismiss natively. Without this, React Native marks the sheet
+      // modalInPresentation: a grabber drag springs back up, then JS closes it with a
+      // second slide down (the "bounce").
+      allowSwipeDismissal
+      onRequestClose={handleSwipeClose}
+      onDismiss={resetMeasurements}
+    >
+      <SheetConfigurator detents={detents} grabberVisible />
+      {hasTextInput ? (
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          {body}
+        </KeyboardAvoidingView>
+      ) : (
+        body
+      )}
+    </Modal>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────
+// iOS < 27 and Android: the original gorhom bottom sheet
+// ─────────────────────────────────────────────────────────────────
+
+function GorhomDrawer({
   visible,
   onClose,
   maxHeight,
@@ -127,6 +268,12 @@ export { BaseDrawer };
 export type { BaseDrawerProps };
 
 const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
+  nativeSheet: {
+    flex: 1,
+  },
   sheetBg: {
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,

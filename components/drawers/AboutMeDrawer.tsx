@@ -24,6 +24,8 @@ import * as Haptics from 'expo-haptics';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext, SpecialLifeCase, FitnessLevel, Sex, ActivityLevel } from '@/context/AppContext';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
+import { FONT } from '@/constants/typography';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -265,7 +267,7 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
   // Tinted selection — border + light bg + accent text (not solid fill)
   const selBorder = (on: boolean) => ({ borderColor: on ? accent : chipBorder });
   const selBg     = (on: boolean) => ({ backgroundColor: on ? `${accent}15` : colors.cardSecondary });
-  const selText   = (on: boolean) => ({ color: on ? accent : colors.text, fontFamily: on ? 'Outfit_600SemiBold' : 'Outfit_500Medium' });
+  const selText   = (on: boolean) => ({ color: on ? accent : colors.text, ...(on ? FONT.semibold : FONT.medium) });
 
   // ── ExpandablePicker ──────────────────────────────────────────────────────
   function ExpandablePicker({
@@ -299,13 +301,17 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
 
   const headerContent = (
     <View style={styles.header}>
-      <TouchableOpacity onPress={handleCancel} activeOpacity={0.7} hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }} style={styles.headerCancelBtn}>
-        <Text style={[styles.headerCancelText, { color: colors.textSecondary }]}>Cancel</Text>
-      </TouchableOpacity>
+      <DrawerHeaderButton title="Cancel" kind="secondary" onPress={handleCancel} testID="about-cancel">
+        <TouchableOpacity onPress={handleCancel} activeOpacity={0.7} hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }} style={styles.headerCancelBtn}>
+          <Text style={[styles.headerCancelText, { color: colors.textSecondary }]}>Cancel</Text>
+        </TouchableOpacity>
+      </DrawerHeaderButton>
       <Text style={[styles.title, { color: colors.text }]}>About Me</Text>
-      <TouchableOpacity style={[styles.headerDoneBtn, { backgroundColor: accent }]} onPress={handleDone} activeOpacity={0.85}>
-        <Text style={styles.headerDoneText}>Done</Text>
-      </TouchableOpacity>
+      <DrawerHeaderButton title="Done" tint={accent} onPress={handleDone} testID="about-done">
+        <TouchableOpacity style={[styles.headerDoneBtn, { backgroundColor: accent }]} onPress={handleDone} activeOpacity={0.85}>
+          <Text style={styles.headerDoneText}>Done</Text>
+        </TouchableOpacity>
+      </DrawerHeaderButton>
     </View>
   );
 
@@ -646,7 +652,7 @@ const styles = StyleSheet.create({
   },
   headerCancelText: {
     fontSize: 15,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   headerDoneBtn: {
     borderRadius: 19,
@@ -656,7 +662,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minWidth: 64,
   },
-  headerDoneText: { fontSize: 15, fontFamily: 'Outfit_600SemiBold', color: '#ffffff' },
+  headerDoneText: { fontSize: 15, ...FONT.semibold, color: '#ffffff' },
   title: { fontSize: 18, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.3 },
 
   content: { paddingHorizontal: 16, paddingBottom: 12 },
@@ -664,7 +670,7 @@ const styles = StyleSheet.create({
   // ── Section structure ────────────────────────────────────────────────────
   sectionLabel: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0,
     marginBottom: 8,
     marginTop: 16,
@@ -686,12 +692,12 @@ const styles = StyleSheet.create({
   },
   fieldLabel: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.2,
   },
   fieldCaption: {
     fontSize: 11,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     marginTop: -2,
   },
 
@@ -703,13 +709,13 @@ const styles = StyleSheet.create({
   },
   disclosureValue: {
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.2,
     marginTop: 4,
   },
   disclosureSub: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     marginTop: 2,
   },
 
@@ -733,8 +739,8 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 4,
   },
-  calTitle: { fontSize: 16, fontFamily: 'Outfit_700Bold' },
-  calDone:  { fontSize: 16, fontFamily: 'Outfit_600SemiBold' },
+  calTitle: { fontSize: 16, ...FONT.bold },
+  calDone:  { fontSize: 16, ...FONT.semibold },
 
   // ── Name input ───────────────────────────────────────────────────────────
   nameInput: {
@@ -743,14 +749,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
 
   // ── ExpandablePicker ─────────────────────────────────────────────────────
   dualPickerRow: { flexDirection: 'row', alignItems: 'flex-start' },
   pickerSep: { width: 1, height: CHIP_H, marginHorizontal: 10, marginTop: 20, opacity: 0.4 },
   expandableWrap: { alignItems: 'flex-start', gap: 6 },
-  pickerColLabel: { fontSize: 9, fontFamily: 'Outfit_700Bold', letterSpacing: 1.2 },
+  pickerColLabel: { fontSize: 9, ...FONT.bold, letterSpacing: 1.2 },
   pickerChip: {
     borderRadius: 12,
     borderWidth: 1,
@@ -761,7 +767,7 @@ const styles = StyleSheet.create({
   },
   pickerChipText: {
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.2,
     textAlign: 'center',
   },
@@ -769,14 +775,14 @@ const styles = StyleSheet.create({
   // ── Body fat ─────────────────────────────────────────────────────────────
   bfPickerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   bfResetBtn: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
-  bfResetText: { fontSize: 12, fontFamily: 'Outfit_500Medium' },
-  bfInline: { fontSize: 13, fontFamily: 'Outfit_500Medium' },
+  bfResetText: { fontSize: 12, ...FONT.medium },
+  bfInline: { fontSize: 13, ...FONT.medium },
 
   // ── BMI ──────────────────────────────────────────────────────────────────
   bmiValueRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   bmiValue: { fontSize: 32, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -1 },
   bmiCatBadge: { borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4 },
-  bmiCatText: { fontSize: 13, fontFamily: 'Outfit_700Bold' },
+  bmiCatText: { fontSize: 13, ...FONT.bold },
   bmiBarWrap: { position: 'relative', marginTop: 4, paddingBottom: 2 },
   bmiTrack: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 2 },
   bmiSegment: { height: '100%' },
@@ -786,7 +792,7 @@ const styles = StyleSheet.create({
     shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.3, shadowRadius: 2, elevation: 3,
   },
   bmiLabels: { flexDirection: 'row', marginTop: 6 },
-  bmiLabel: { fontSize: 11, fontFamily: 'Outfit_500Medium', textAlign: 'center' },
+  bmiLabel: { fontSize: 11, ...FONT.medium, textAlign: 'center' },
 
   // ── Chips (fitness level) ─────────────────────────────────────────────────
   chipRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
@@ -797,7 +803,7 @@ const styles = StyleSheet.create({
   activityGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   activityBtn: { width: '47%', paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, gap: 2 },
   activityBtnLabel: { fontSize: 13 },
-  activityBtnSub: { fontSize: 10, fontFamily: 'Outfit_400Regular' },
+  activityBtnSub: { fontSize: 10, ...FONT.regular },
 
   // ── Training Goals — 3-column uniform grid ────────────────────────────────
   goalsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -828,11 +834,11 @@ const styles = StyleSheet.create({
   slcRadioDot: {
     width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff',
   },
-  slcLabel: { fontSize: 14, fontFamily: 'Outfit_600SemiBold' },
-  slcSub: { fontSize: 11, fontFamily: 'Outfit_400Regular', marginTop: 1 },
+  slcLabel: { fontSize: 14, ...FONT.semibold },
+  slcSub: { fontSize: 11, ...FONT.regular, marginTop: 1 },
   detailInput: {
     borderWidth: 1, borderRadius: 12,
     paddingHorizontal: 12, paddingVertical: 10,
-    fontSize: 14, fontFamily: 'Outfit_400Regular',
+    fontSize: 14, ...FONT.regular,
   },
 });

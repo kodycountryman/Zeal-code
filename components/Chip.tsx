@@ -3,6 +3,9 @@ import { Text, StyleSheet, TouchableOpacity, View, type ViewStyle } from 'react-
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import type { AppIconName } from '@/constants/iconMap';
+import { FONT } from '@/constants/typography';
+import { IS_IOS_27 } from '@/constants/platform';
+import { useNativeUI } from '@/services/breakers';
 
 type ChipVariant = 'neutral' | 'selectable';
 
@@ -47,6 +50,7 @@ function Chip({
   testID,
   accessibilityLabel,
 }: Props) {
+  const native27 = useNativeUI('controls');
   const { colors, accent } = useZealTheme();
 
   // ── Neutral (display-only) ────────────────────────────────────────────
@@ -75,9 +79,14 @@ function Chip({
   }
 
   // ── Selectable ────────────────────────────────────────────────────────
-  const bg = selected ? `${accent}20` : 'transparent';
-  const border = selected ? accent : colors.border;
-  const textColor = selected ? accent : colors.text;
+  // iOS 27+: the system filled-chip look — a solid accent fill with white text
+  // when selected, a plain tinted fill (no border) when not.
+  const native = native27;
+  const bg = native
+    ? (selected ? accent : colors.cardSecondary)
+    : (selected ? `${accent}20` : 'transparent');
+  const border = native ? 'transparent' : (selected ? accent : colors.border);
+  const textColor = native ? (selected ? '#ffffff' : colors.text) : (selected ? accent : colors.text);
 
   return (
     <TouchableOpacity
@@ -89,6 +98,7 @@ function Chip({
       accessibilityState={{ selected }}
       style={[
         styles.selectableChip,
+        native && styles.selectableChipNative,
         { backgroundColor: bg, borderColor: border },
         style,
       ]}
@@ -115,7 +125,7 @@ const styles = StyleSheet.create({
   },
   neutralText: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
 
   // Selectable — pill, bordered, accent-tinted when selected.
@@ -129,8 +139,14 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
   },
+  selectableChipNative: {
+    borderWidth: 0,
+    borderCurve: 'continuous',
+    minHeight: 36,
+    paddingVertical: 7,
+  },
   selectableText: {
     fontSize: 13,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
 });

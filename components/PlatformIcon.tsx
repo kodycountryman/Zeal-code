@@ -8,9 +8,9 @@ type PlatformIconProps = {
   name: AppIconName;
   size?: number;
   color?: string;
-  /** SF Symbol weight — only applies on iOS */
+  /** Accepted for compatibility; iOS symbols use bold weight. */
   weight?: SymbolViewProps['weight'];
-  /** Lucide strokeWidth — mapped to SF Symbol weight on iOS */
+  /** Lucide stroke width on Android. */
   strokeWidth?: number;
   /** Fill color — appends .fill to SF Symbol name on iOS if set */
   fill?: string;
@@ -18,25 +18,15 @@ type PlatformIconProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-function strokeWidthToWeight(sw: number): SymbolViewProps['weight'] {
-  if (sw <= 1.5) return 'bold';
-  if (sw < 2.5) return 'bold';
-  return 'black';
-}
-
 export function PlatformIcon({
   name,
   size = 24,
   color = '#ffffff',
-  weight,
   strokeWidth,
   fill,
   style,
 }: PlatformIconProps) {
   if (Platform.OS === 'ios') {
-    const resolvedWeight: SymbolViewProps['weight'] =
-      weight ?? (strokeWidth !== undefined ? strokeWidthToWeight(strokeWidth) : 'black');
-
     const hasFill = fill !== undefined && fill !== 'transparent' && fill !== 'none' && fill !== '';
     const baseName = SF_SYMBOL_MAP[name];
     const symbolName = hasFill ? `${baseName}.fill` : baseName;
@@ -46,7 +36,7 @@ export function PlatformIcon({
         name={symbolName as SFSymbol}
         size={size}
         tintColor={color}
-        weight={resolvedWeight}
+        weight="bold"
         resizeMode="scaleAspectFit"
         style={[{ width: size, height: size }, style]}
       />

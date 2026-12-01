@@ -11,10 +11,12 @@ import {
   Dimensions,
   Animated,
 } from 'react-native';
-import { useSheetAnimation } from '@/hooks/useSheetAnimation';
+import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext, type SavedWorkout } from '@/context/AppContext';
 import { useWorkoutTracking, useWorkoutElapsed } from '@/context/WorkoutTrackingContext';
+import { FONT } from '@/constants/typography';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const SLIDER_WIDTH = SCREEN_WIDTH - 88;
@@ -163,7 +165,6 @@ function PostWorkoutFlow() {
 
   const step = tracking.postWorkoutStep;
 
-  const { backdropStyle, sheetStyle, onClose: animClose, panHandlers } = useSheetAnimation(!!step, () => tracking.setPostWorkoutStep(null));
 
   const totalSets = useMemo(() => Object.values(tracking.exerciseLogs).reduce(
     (acc, log) => acc + log.sets.filter(s => s.done).length, 0
@@ -178,8 +179,8 @@ function PostWorkoutFlow() {
   }, []);
 
   const handleClose = useCallback(() => {
-    animClose();
-  }, [animClose]);
+    tracking.setPostWorkoutStep(null);
+  }, [tracking]);
 
   const handlePRsNext = useCallback(() => {
     tracking.setPostWorkoutStep('feedback');
@@ -222,29 +223,19 @@ function PostWorkoutFlow() {
     tracking.dismissPostWorkout();
   }, [tracking]);
 
-  if (!step) return null;
+  const stepTitles: Record<string, string> = { prs: 'Personal Records', feedback: 'How was it?' };
 
   return (
-    <Modal
+    <BaseDrawer
       visible={!!step}
-      transparent
-      animationType="none"
-      onRequestClose={handleClose}
-      statusBarTranslucent
+      onClose={handleClose}
+      header={<DrawerHeader title={stepTitles[step ?? ''] ?? 'Workout Complete'} onClose={handleClose} />}
+      expand
+      backgroundColor={colors.background}
     >
-      <Animated.View style={[styles.backdrop, backdropStyle]}>
-        <TouchableOpacity style={StyleSheet.absoluteFill} onPress={animClose} activeOpacity={1} />
-      </Animated.View>
-      <Animated.View style={[styles.sheetWrap, sheetStyle]}>
-        <View style={[styles.sheet, { backgroundColor: colors.card }]}>
-          <View style={[styles.handle, { backgroundColor: colors.border }]} {...panHandlers} />
-
-          <TouchableOpacity style={styles.closeBtn} onPress={handleClose} activeOpacity={0.7}>
-            <PlatformIcon name="x" size={20} color={colors.textSecondary} />
-          </TouchableOpacity>
-
+      <View style={styles.nativeBody}>
           {step === 'prs' && (
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <View>
               <View style={styles.prSummaryHeader}>
                 <View style={styles.prIconCircle}>
                   <PlatformIcon name="trophy" size={32} color="#f87116" />
@@ -275,11 +266,11 @@ function PostWorkoutFlow() {
               <TouchableOpacity style={styles.nextBtn} onPress={handlePRsNext} activeOpacity={0.85}>
                 <Text style={styles.nextBtnText}>Continue</Text>
               </TouchableOpacity>
-            </ScrollView>
+            </View>
           )}
 
           {step === 'feedback' && (
-            <ScrollView showsVerticalScrollIndicator={false} scrollEnabled={scrollEnabled}>
+            <View>
               <Text style={[styles.stepTitle, { color: colors.text }]}>How did it feel?</Text>
               <Text style={[styles.stepSubtitle, { color: colors.textSecondary }]}>
                 Rate your workout
@@ -320,11 +311,11 @@ function PostWorkoutFlow() {
               <TouchableOpacity style={styles.nextBtn} onPress={handleFeedbackNext} activeOpacity={0.85}>
                 <Text style={styles.nextBtnText}>Continue</Text>
               </TouchableOpacity>
-            </ScrollView>
+            </View>
           )}
 
           {step === 'save' && (
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <View>
               <View style={styles.saveHeader}>
                 <PlatformIcon name="check-circle" size={24} color="#22c55e" />
                 <Text style={[styles.stepTitle, { color: colors.text }]}>Workout Saved</Text>
@@ -408,17 +399,17 @@ function PostWorkoutFlow() {
               <TouchableOpacity style={styles.discardBtn} onPress={handleSaveAsCustom} activeOpacity={0.7}>
                 <Text style={[styles.discardBtnText, { color: colors.textSecondary }]}>Save as Custom Workout</Text>
               </TouchableOpacity>
-            </ScrollView>
+            </View>
           )}
-        </View>
-      </Animated.View>
-    </Modal>
+      </View>
+    </BaseDrawer>
   );
 }
 
 export default memo(PostWorkoutFlow);
 
 const styles = StyleSheet.create({
+  nativeBody: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 24 },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.65)',
@@ -449,7 +440,7 @@ const styles = StyleSheet.create({
   },
   stepTitle: {
     fontSize: 24,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.5,
     marginBottom: 4,
   },
@@ -493,7 +484,7 @@ const styles = StyleSheet.create({
   nextBtnText: {
     color: '#fff',
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   prSummaryHeader: {
     alignItems: 'center',
@@ -532,11 +523,11 @@ const styles = StyleSheet.create({
   },
   prExName: {
     fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   prRecordValue: {
     fontSize: 20,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.5,
   },
   prRecordType: {
@@ -551,7 +542,7 @@ const styles = StyleSheet.create({
   },
   saveName: {
     fontSize: 20,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     marginBottom: 16,
   },
   saveStatsGrid: {
@@ -569,7 +560,7 @@ const styles = StyleSheet.create({
   },
   saveStatValue: {
     fontSize: 20,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   saveStatLabel: {
     fontSize: 10,
@@ -629,7 +620,7 @@ const styles = StyleSheet.create({
   saveBtnText: {
     color: '#fff',
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   discardBtn: {
     alignItems: 'center',

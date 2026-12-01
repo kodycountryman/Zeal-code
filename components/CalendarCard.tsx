@@ -12,6 +12,7 @@ import { useZealTheme } from '@/context/AppContext';
 import { getContrastTextColor, WORKOUT_STYLE_COLORS } from '@/constants/colors';
 import type { PlannedWorkout } from '@/context/AppContext';
 import GlassCard from '@/components/GlassCard';
+import { FONT } from '@/constants/typography';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CELL_WIDTH = 50;
@@ -164,7 +165,7 @@ export default function CalendarCard({
                             ? colors.textMuted
                             : colors.textSecondary,
                         },
-                        day.isToday && { fontFamily: 'Outfit_700Bold' },
+                        day.isToday && { ...FONT.bold },
                       ]}
                     >
                       {day.abbr}
@@ -316,7 +317,7 @@ const styles = StyleSheet.create({
   },
   dayAbbr: {
     fontSize: 10,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0.4,
   },
   dayNumContainer: {
@@ -328,7 +329,7 @@ const styles = StyleSheet.create({
   },
   dayNum: {
     fontSize: 19,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: -0.3,
   },
   dotRow: {
@@ -358,7 +359,7 @@ const styles = StyleSheet.create({
   },
   streakCount: {
     fontSize: 18,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.3,
   },
 });

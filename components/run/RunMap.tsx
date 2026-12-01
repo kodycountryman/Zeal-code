@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Platform, type StyleProp, type ViewStyle } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { RoutePoint } from '@/types/run';
+import { FONT } from '@/constants/typography';
 
 // Lazy-load react-native-maps so the screen doesn't crash in Expo Go
 function loadMaps(): any {
@@ -38,9 +39,15 @@ interface Props {
   followRunner?: boolean;
   /** Tap handler to expand the map to fullscreen. */
   onExpand?: () => void;
+  /** Override the container's size and shape (e.g. the idle hero map). */
+  style?: StyleProp<ViewStyle>;
+  /** Idle hero: show your own location and follow it. */
+  idle?: boolean;
+  /** Draw the whole route fitted into view (last-run thumbnail). */
+  fitRoute?: boolean;
 }
 
-export default function RunMap({ route, compact = false, followRunner = true, onExpand }: Props) {
+export default function RunMap({ route, compact = false, followRunner = true, onExpand, style, idle = false, fitRoute = false }: Props) {
   const { colors, accent, isDark } = useZealTheme();
   const Maps = useMemo(() => loadMaps(), []);
   const mapRef = useRef<any>(null);
@@ -88,7 +95,20 @@ export default function RunMap({ route, compact = false, followRunner = true, on
 
   const { default: MapView, Polyline, Marker, PROVIDER_GOOGLE } = Maps;
 
-  const initialRegion = firstPoint
+  const initialRegion = fitRoute && route.length > 1
+    ? (() => {
+        const lats = route.map(p => p.latitude);
+        const lngs = route.map(p => p.longitude);
+        const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+        const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
+        return {
+          latitude: (minLat + maxLat) / 2,
+          longitude: (minLng + maxLng) / 2,
+          latitudeDelta: Math.max((maxLat - minLat) * 1.5, 0.004),
+          longitudeDelta: Math.max((maxLng - minLng) * 1.5, 0.004),
+        };
+      })()
+    : firstPoint
     ? {
         latitude: firstPoint.latitude,
         longitude: firstPoint.longitude,
@@ -100,15 +120,16 @@ export default function RunMap({ route, compact = false, followRunner = true, on
   const polylineCoords = route.map(p => ({ latitude: p.latitude, longitude: p.longitude }));
 
   return (
-    <View style={[compact ? styles.compactContainer : styles.container, { borderColor: colors.border }]}>
+    <View style={[compact ? styles.compactContainer : styles.container, { borderColor: colors.border }, style]}>
       <MapView
         ref={mapRef}
         style={StyleSheet.absoluteFill}
         // Use Apple Maps on iOS (no API key), Google Maps on Android
         provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
         initialRegion={initialRegion}
-        showsUserLocation={!firstPoint}
-        showsCompass={!compact}
+        showsUserLocation={idle || !firstPoint}
+        followsUserLocation={idle}
+        showsCompass={!compact && !idle}
         showsScale={false}
         showsMyLocationButton={false}
         toolbarEnabled={false}
@@ -116,10 +137,10 @@ export default function RunMap({ route, compact = false, followRunner = true, on
         loadingBackgroundColor={isDark ? '#1a1a1a' : '#f5f5f5'}
         customMapStyle={isDark && Platform.OS === 'android' ? DARK_MAP_STYLE : undefined}
         onPanDrag={() => setUserOverrodeFollow(true)}
-        scrollEnabled={!compact}
-        zoomEnabled={!compact}
-        pitchEnabled={!compact}
-        rotateEnabled={!compact}
+        scrollEnabled={!compact && !idle}
+        zoomEnabled={!compact && !idle}
+        pitchEnabled={!compact && !idle}
+        rotateEnabled={!compact && !idle}
       >
         {polylineCoords.length >= 2 && (
           <Polyline
@@ -206,11 +227,11 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   fallbackText: {
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     textAlign: 'center',
   },
   fallbackPointCount: {
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
   startMarker: {
     width: 14,

@@ -17,6 +17,8 @@ interface WheelPickerProps<T extends WheelPickerValue = number> {
   suffix?: string;
   formatValue?: (v: T) => string;
   itemHeight?: number;
+  /** Font size of the selected value (others scale with it). Default 22. */
+  selectedFontSize?: number;
   scrollEnabled?: boolean;
 }
 
@@ -48,57 +50,60 @@ export default function WheelPicker<T extends WheelPickerValue = number>({
   formatValue,
   textColor = '#fff',
   bgColor,
+  itemHeight = ITEM_H,
+  selectedFontSize = 22,
   scrollEnabled = true,
 }: WheelPickerProps<T>) {
+  const itemH = itemHeight;
   const listRef = useRef<FlatList<T>>(null);
   const initIndex = findClosestIndex(values, selectedValue);
   const [selIdx, setSelIdx] = useState<number>(initIndex);
   const lastEmitted = useRef<number>(-1);
 
-  const padding = ITEM_H * Math.floor(visibleItems / 2);
-  const containerH = ITEM_H * visibleItems;
+  const padding = itemH * Math.floor(visibleItems / 2);
+  const containerH = itemH * visibleItems;
 
   // O(1) layout — required for accurate scrollToOffset and virtualization
   const getItemLayout = useCallback((_: any, index: number) => ({
-    length: ITEM_H,
-    offset: ITEM_H * index,
+    length: itemH,
+    offset: itemH * index,
     index,
-  }), []);
+  }), [itemH]);
 
 
   // Re-snap when selectedValue changes externally — always instant, no animation
   useEffect(() => {
     const idx = findClosestIndex(values, selectedValue);
     setSelIdx(idx);
-    listRef.current?.scrollToOffset({ offset: idx * ITEM_H, animated: false });
-  }, [selectedValue, values]);
+    listRef.current?.scrollToOffset({ offset: idx * itemH, animated: false });
+  }, [selectedValue, values, itemH]);
 
   const onScroll = useCallback((e: { nativeEvent: { contentOffset: { y: number } } }) => {
     const y = e.nativeEvent?.contentOffset?.y ?? 0;
-    const idx = Math.round(y / ITEM_H);
+    const idx = Math.round(y / itemH);
     const clamped = Math.max(0, Math.min(idx, values.length - 1));
     if (clamped !== lastEmitted.current) {
       lastEmitted.current = clamped;
       setSelIdx(clamped);
     }
-  }, [values.length]);
+  }, [values.length, itemH]);
 
   const onEnd = useCallback((e: { nativeEvent: { contentOffset: { y: number } } }) => {
     const y = e.nativeEvent?.contentOffset?.y ?? 0;
-    const idx = Math.round(y / ITEM_H);
+    const idx = Math.round(y / itemH);
     const clamped = Math.max(0, Math.min(idx, values.length - 1));
     setSelIdx(clamped);
     onValueChange(values[clamped]);
-  }, [values, onValueChange]);
+  }, [values, onValueChange, itemH]);
 
   const renderItem = useCallback(({ item: val, index: i }: { item: T; index: number }) => {
     const dist = Math.abs(i - selIdx);
     const opacity = dist === 0 ? 1 : dist === 1 ? 0.35 : 0;
-    const fontSize = dist === 0 ? 22 : 16;
+    const fontSize = dist === 0 ? selectedFontSize : Math.round(selectedFontSize * 0.72);
     const fontWeight = dist === 0 ? ('800' as const) : ('400' as const);
     const displayText = formatValue ? formatValue(val) : `${val}${suffix}`;
     return (
-      <View style={{ height: ITEM_H, justifyContent: 'center', alignItems: 'center' }}>
+      <View style={{ height: itemH, justifyContent: 'center', alignItems: 'center' }}>
         <Text
           style={{
             fontSize,
@@ -113,7 +118,7 @@ export default function WheelPicker<T extends WheelPickerValue = number>({
         </Text>
       </View>
     );
-  }, [selIdx, formatValue, suffix, textColor]);
+  }, [selIdx, formatValue, suffix, textColor, itemH, selectedFontSize]);
 
   const Spacer = useCallback(() => <View style={{ height: padding }} />, [padding]);
 
@@ -133,7 +138,7 @@ export default function WheelPicker<T extends WheelPickerValue = number>({
         getItemLayout={getItemLayout}
         initialScrollIndex={initIndex}
         showsVerticalScrollIndicator={false}
-        snapToInterval={ITEM_H}
+        snapToInterval={itemH}
         decelerationRate={0.993}
         onScroll={onScroll}
         onMomentumScrollEnd={onEnd}
@@ -155,12 +160,12 @@ export default function WheelPicker<T extends WheelPickerValue = number>({
         <>
           <LinearGradient
             colors={[fadeColor, 'transparent']}
-            style={{ position: 'absolute', top: 0, left: 0, right: 0, height: ITEM_H, zIndex: 3 }}
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, height: itemH, zIndex: 3 }}
             pointerEvents="none"
           />
           <LinearGradient
             colors={['transparent', fadeColor]}
-            style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: ITEM_H, zIndex: 3 }}
+            style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: itemH, zIndex: 3 }}
             pointerEvents="none"
           />
         </>

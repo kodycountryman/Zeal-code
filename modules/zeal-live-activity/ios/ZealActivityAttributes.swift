@@ -3,49 +3,33 @@ import Foundation
 import ActivityKit
 
 // ─────────────────────────────────────────────────────────────────
-// Shared data model used by both the main app target (ActivityKit
-// calls) and the Widget Extension target (SwiftUI rendering).
-// The Widget Extension compiles its own copy from widget/.
+// The Expo module's copy of the Live Activity data model.
+//
+// KEEP IN SYNC with targets/widget/_shared/ZealActivityAttributes.swift (the
+// widget extension's and app's copy). ActivityKit matches the copies by type
+// name and the content state is Codable, so field names and types must be
+// identical. Internal so it never clashes with the app target's copy.
 // ─────────────────────────────────────────────────────────────────
 
-/// Static metadata set once when the activity starts.
 @available(iOS 16.1, *)
-public struct ZealActivityAttributes: ActivityAttributes {
-    public typealias ContentState = ZealActivityState
+struct ZealActivityAttributes: ActivityAttributes {
+    typealias ContentState = ZealActivityState
 
     /// "workout" or "run"
-    public var activityType: String
-
-    public init(activityType: String) {
-        self.activityType = activityType
-    }
+    var activityType: String
 }
 
 #endif
 
-/// Dynamic content that updates throughout the activity.
-public struct ZealActivityState: Codable, Hashable {
-    /// Primary label — exercise name ("Bench Press") or "Active Run"
-    public var title: String
-
-    /// Secondary label — "Set 3 of 4" or "2.4 mi"
-    public var subtitle: String
-
-    /// Tertiary value — "225 lbs" or "8:32 / mi"
-    public var detail: String
-
-    /// When set, the UI renders a live countdown timer to this date.
-    public var restTimerEnd: Date?
-
-    public init(
-        title: String,
-        subtitle: String,
-        detail: String,
-        restTimerEnd: Date? = nil
-    ) {
-        self.title = title
-        self.subtitle = subtitle
-        self.detail = detail
-        self.restTimerEnd = restTimerEnd
-    }
+struct ZealActivityState: Codable, Hashable {
+    var title: String
+    var subtitle: String
+    var detail: String
+    var restTimerEnd: Date?
+    var restTimerStart: Date?
+    var workoutName: String?
+    var setsDone: Int?
+    var setsTotal: Int?
+    var canLog: Bool?
+    var accentHex: String?
 }

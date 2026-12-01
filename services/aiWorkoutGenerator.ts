@@ -35,7 +35,12 @@ export function generateWorkoutAsync(
 export function enforceStyleGrouping<T extends { groupType: string | null; groupId: string | null }>(exercises: T[], style: string): T[] {
   switch (style) {
     case 'Strength': {
-      return exercises.map(ex => ({ ...ex, groupType: null, groupId: null }));
+      // Supersets only exist when the engine paired accessories to save time; keep those, drop anything else.
+      const counts = new Map<string, number>();
+      for (const ex of exercises) if (ex.groupType === 'superset' && ex.groupId) counts.set(ex.groupId, (counts.get(ex.groupId) ?? 0) + 1);
+      return exercises.map(ex =>
+        ex.groupType === 'superset' && ex.groupId && counts.get(ex.groupId) === 2 ? ex : { ...ex, groupType: null, groupId: null },
+      );
     }
     case 'Bodybuilding': {
       const allowedGroups = new Set<string>();

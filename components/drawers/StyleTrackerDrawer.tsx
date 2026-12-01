@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
 import GlassCard from '@/components/GlassCard';
 import Svg, { Polyline, Line, Circle as SvgCircle } from 'react-native-svg';
 import { PlatformIcon } from '@/components/PlatformIcon';
@@ -483,17 +484,7 @@ export default function StyleTrackerDrawer({ visible, onClose }: Props) {
     );
   }, [style, tracking.workoutHistory, tracking.prHistory, ctx.sex, ctx.weight]);
 
-  const headerContent = (
-    <View style={styles.header}>
-      <View>
-        <Text style={[styles.headerLabel, { color: styleColor }]}>{style.toUpperCase()} TRACKER</Text>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>Deep Dive</Text>
-      </View>
-      <TouchableOpacity onPress={onClose} activeOpacity={0.7} style={styles.closeBtn}>
-        <PlatformIcon name="x" size={22} color={colors.textSecondary} />
-      </TouchableOpacity>
-    </View>
-  );
+  const headerContent = <DrawerHeader title={`${style} Tracker`} onClose={onClose} />;
 
   return (
     <BaseDrawer visible={visible} onClose={onClose} header={headerContent} stackBehavior="push">

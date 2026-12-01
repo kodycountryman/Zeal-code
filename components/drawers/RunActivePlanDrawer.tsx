@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useAppContext, useZealTheme } from '@/context/AppContext';
 import { useRun } from '@/context/RunContext';
@@ -9,6 +10,7 @@ import { PHASE_DISPLAY_NAMES } from '@/services/planConstants';
 import type { PlanPhase } from '@/services/planConstants';
 import { formatPace } from '@/services/runTrackingService';
 import { METERS_PER_KM, METERS_PER_MILE } from '@/types/run';
+import { FONT } from '@/constants/typography';
 
 const RUN_BLUE = '#3b82f6';
 
@@ -67,16 +69,11 @@ export default function RunActivePlanDrawer({ visible, onClose, onSelectDay }: P
   const nextRun = runDays.find(day => day.date >= today && !completedRunDates.has(day.date)) ?? runDays[0] ?? null;
 
   const header = (
-    <View style={styles.header}>
-      <View style={styles.headerTitleWrap}>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>Run Plan</Text>
-        <Text style={[styles.headerSubtitle, { color: colors.textSecondary }]} numberOfLines={1}>
-          {plan?.name ?? 'Active running schedule'}
-        </Text>
-      </View>
-      <TouchableOpacity onPress={onClose} activeOpacity={0.7} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-        <PlatformIcon name="x" size={16} color={colors.textSecondary} />
-      </TouchableOpacity>
+    <View>
+      <DrawerHeader title="Run Plan" onClose={onClose} />
+      <Text style={[styles.headerSubtitle, { color: colors.textSecondary, textAlign: 'center', marginTop: -6, marginBottom: 6 }]} numberOfLines={1}>
+        {plan?.name ?? 'Active running schedule'}
+      </Text>
     </View>
   );
 
@@ -189,7 +186,7 @@ const styles = StyleSheet.create({
   },
   headerSubtitle: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
   content: {
     paddingHorizontal: 20,
@@ -214,7 +211,7 @@ const styles = StyleSheet.create({
   },
   summaryLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   summaryDivider: {
     width: 1,
@@ -232,11 +229,11 @@ const styles = StyleSheet.create({
   },
   weekTitle: {
     fontSize: 14,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   weekPhase: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   dayRow: {
     borderWidth: 1,
@@ -259,15 +256,15 @@ const styles = StyleSheet.create({
   },
   dayTitle: {
     fontSize: 14,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   daySubtitle: {
     fontSize: 11,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
   emptyText: {
     fontSize: 13,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     textAlign: 'center',
     paddingVertical: 28,
   },

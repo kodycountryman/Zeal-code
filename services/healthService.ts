@@ -45,6 +45,12 @@ export interface HealthData {
   steps: number;
   activeCalories: number;
   restingHeartRate: number | null;
+  /** Heart-rate variability (SDNN, ms), average of the last ~2 days. iOS only. */
+  hrvMs: number | null;
+  /** Hours asleep last night. iOS only. */
+  sleepHours: number | null;
+  /** Latest body weight in pounds. iOS only. */
+  bodyWeightLbs: number | null;
 }
 
 export interface HealthWorkoutSession {
@@ -173,6 +179,10 @@ class HealthService {
             // Read workouts recorded by watches (Garmin/Fitbit/Amazfit → Apple Health)
             AHK.Constants.Permissions.Workout,
             AHK.Constants.Permissions.DistanceWalkingRunning,
+            // Recovery signals for readiness, and body weight for the profile.
+            AHK.Constants.Permissions.HeartRateVariability,
+            AHK.Constants.Permissions.SleepAnalysis,
+            AHK.Constants.Permissions.Weight,
           ],
           write: [
             AHK.Constants.Permissions.Workout,
@@ -344,14 +354,88 @@ class HealthService {
     return null;
   }
 
+  /** Run an Apple Health query with a callback API; resolves null on error or off iOS. */
+  private async _ahk<T>(call: (ahk: any, done: (err: any, res: any) => void) => void, map: (res: any) => T | null): Promise<T | null> {
+    await this._waitForPendingInit();
+    if (!this._initialized || !this._permissionsGranted) return null;
+    this._ensureLoaded();
+    if (Platform.OS !== 'ios' || !this._appleHealthKit) return null;
+    return new Promise((resolve) => {
+      try {
+        call(this._appleHealthKit, (err, res) => {
+          if (err || res == null) { resolve(null); return; }
+          try { resolve(map(res)); } catch { resolve(null); }
+        });
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  /** The latest resting heart rate (bpm) from the last 7 days. iOS only. */
+  async getRestingHeartRateBpm(): Promise<number | null> {
+    const end = new Date();
+    const start = new Date(end.getTime() - 7 * 86400000);
+    return this._ahk(
+      (ahk, done) => ahk.getRestingHeartRateSamples({ startDate: start.toISOString(), endDate: end.toISOString(), ascending: false, limit: 1 }, done),
+      (res: any[]) => (res.length ? Math.round(res[0].value) || null : null),
+    );
+  }
+
+  /** Heart-rate variability (SDNN, ms), averaged over the last 2 days. iOS only. */
+  async getHrvMs(): Promise<number | null> {
+    const end = new Date();
+    const start = new Date(end.getTime() - 2 * 86400000);
+    return this._ahk(
+      (ahk, done) => ahk.getHeartRateVariabilitySamples({ startDate: start.toISOString(), endDate: end.toISOString(), ascending: false, limit: 20 }, done),
+      (res: any[]) => {
+        if (!res.length) return null;
+        const avg = res.reduce((sum, r) => sum + (r.value ?? 0), 0) / res.length;
+        // HealthKit reports SDNN in seconds through this library; show milliseconds.
+        const ms = avg < 1 ? avg * 1000 : avg;
+        return Math.round(ms) || null;
+      },
+    );
+  }
+
+  /** Hours asleep since 6 pm yesterday (asleep stages only, not time in bed). iOS only. */
+  async getLastNightSleepHours(): Promise<number | null> {
+    const end = new Date();
+    const start = new Date(end);
+    start.setDate(start.getDate() - 1);
+    start.setHours(18, 0, 0, 0);
+    return this._ahk(
+      (ahk, done) => ahk.getSleepSamples({ startDate: start.toISOString(), endDate: end.toISOString(), limit: 200 }, done),
+      (res: any[]) => {
+        const asleepMs = res
+          .filter(r => typeof r.value === 'string' && r.value.toUpperCase().includes('ASLEEP') || ['CORE', 'DEEP', 'REM'].includes(String(r.value).toUpperCase()))
+          .reduce((sum, r) => sum + Math.max(0, new Date(r.endDate).getTime() - new Date(r.startDate).getTime()), 0);
+        return asleepMs > 0 ? Math.round((asleepMs / 3600000) * 10) / 10 : null;
+      },
+    );
+  }
+
+  /** The latest body weight in pounds. iOS only. */
+  async getLatestWeightLbs(): Promise<number | null> {
+    return this._ahk(
+      (ahk, done) => ahk.getLatestWeight({ unit: 'pound' }, done),
+      (res: any) => (res?.value ? Math.round(res.value) : null),
+    );
+  }
+
   async getAllHealthData(): Promise<HealthData> {
     const now = new Date();
-    const [steps, activeCalories, restingHeartRate] = await Promise.all([
+    const [steps, activeCalories, recentHeartRate, restingBpm, hrvMs, sleepHours, bodyWeightLbs] = await Promise.all([
       this.getSteps(now),
       this.getActiveEnergy(now),
       this.getHeartRate(now),
+      this.getRestingHeartRateBpm(),
+      this.getHrvMs(),
+      this.getLastNightSleepHours(),
+      this.getLatestWeightLbs(),
     ]);
-    return { steps, activeCalories, restingHeartRate };
+    // Prefer the true resting heart rate; fall back to recent heart-rate samples.
+    return { steps, activeCalories, restingHeartRate: restingBpm ?? recentHeartRate, hrvMs, sleepHours, bodyWeightLbs };
   }
 
   async getRecentWorkouts(days: number = 7): Promise<HealthWorkoutSession[]> {

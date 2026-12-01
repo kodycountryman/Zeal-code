@@ -22,6 +22,8 @@ export interface WorkoutExercise {
   trackingMetric?: string;    // "reps" | "distance_meters" | "calories" | "time_seconds"
   executionLogic?: string;    // "bilateral" | "alternating" | "per_side"
   mediaUrl?: string;
+  /** Rest after each set, in seconds, when the user has set it in edit mode. Overrides the automatic rest. */
+  restSec?: number;
 }
 
 export interface CardioItem {
@@ -159,6 +161,8 @@ import {
   type StyleEngineConfig,
 } from '@/services/engineConstants';
 
+import { recommendSplit } from '@/services/splitRecommender';
+
 import {
   getStyleRules,
   calculateStyleRestSeconds,
@@ -213,6 +217,8 @@ export interface SelectedExercise {
   restSeconds: number;
   setDurationSeconds: number;
   exerciseTotalSeconds: number;
+  /** Set by Stage 6 when this exercise was paired into a time-saving superset. */
+  supersetPartnerId?: string;
 }
 
 export interface PlanPrescription {
@@ -303,6 +309,8 @@ export interface EngineResult {
   metconRounds: number | null;
   feedbackApplied: boolean;
   planApplied: boolean;
+  /** The split actually used (Auto resolves to Push, Pull or Legs). */
+  resolvedSplit?: string;
   selectedFormat: string | null;
   sessionArchitectureUsed: string | null;
 }
@@ -373,12 +381,25 @@ function calculateStyleAwareRest(style: string, restTier: RestTier, sliderMultip
   return Math.round(clamped / 5) * 5;
 }
 
-function calculateSetDuration(exercise: ZealExercise, reps: number): number {
-  let dur = reps * exercise.default_tempo_seconds_per_rep;
+/** Seconds one set takes. `amount` is reps, seconds, calories or meters depending on the exercise's tracking metric. */
+function calculateSetDuration(exercise: ZealExercise, amount: number): number {
+  const metric = (exercise as any).tracking_metric?.primary ?? 'reps';
+  let dur: number;
+  if (metric === 'time_seconds') {
+    dur = amount; // the amount IS the hold time
+  } else if (metric === 'calories') {
+    dur = amount * 5; // ~12 kcal/min on an erg at working pace
+  } else if (metric === 'distance_meters') {
+    const isSled = exercise.equipment_required.includes('sled' as never);
+    const metersPerSec = isSled ? 0.8 : exercise.movement_pattern === 'carry' ? 1.0 : 2.5; // heavy sled vs loaded walk vs jog/row
+    dur = amount / metersPerSec;
+  } else {
+    dur = amount * exercise.default_tempo_seconds_per_rep;
+  }
   if (exercise.is_unilateral) {
     dur *= 2;
   }
-  return dur;
+  return Math.round(dur);
 }
 
 function calculateExerciseTime(setDuration: number, restSeconds: number, sets: number, setupTime: number, styleTransitionBuffer?: number): number {
@@ -403,7 +424,7 @@ function resolveAutoStyle(params: EngineParams): string {
   return 'Strength';
 }
 
-function resolveAutoSplitForStyle(style: string, split: string, duration: number, level: FitnessLevel): string {
+function resolveAutoSplitForStyle(style: string, split: string, duration: number, level: FitnessLevel, muscleReadiness?: Record<string, number>): string {
   const rawSplit = (split ?? '').trim();
   if (rawSplit.toLowerCase() !== 'auto') return rawSplit;
 
@@ -422,6 +443,10 @@ function resolveAutoSplitForStyle(style: string, split: string, duration: number
       return duration <= 20 ? 'Recovery Day' : 'Full-Body Flow';
     case 'pilates':
       return duration >= 45 ? 'Classical Mat Flow' : 'Pilates Circuit';
+    case 'strength':
+    case 'bodybuilding':
+      // Smart Auto: the most recovered of Push / Pull / Legs.
+      return recommendSplit(muscleReadiness).split;
     default:
       return rawSplit;
   }
@@ -475,7 +500,7 @@ function stage1PlanCheck(params: EngineParams): {
 
   __DEV__ && console.log('[EngineV2] No plan active. style=', engineStyle, 'duration=', effectiveDuration);
   const level = (params.fitnessLevel as FitnessLevel) || 'intermediate';
-  const resolvedSplit = resolveAutoSplitForStyle(engineStyle, params.split, effectiveDuration, level);
+  const resolvedSplit = resolveAutoSplitForStyle(engineStyle, params.split, effectiveDuration, level, params.muscleReadiness);
   if (resolvedSplit !== params.split) {
     __DEV__ && console.log('[EngineV2] Auto split resolved:', params.split, '→', resolvedSplit, 'for style', engineStyle);
   }
@@ -631,8 +656,9 @@ function stage3PoolFiltering(
   }
 
   const normalizedEquipment = normalizeEquipmentIds(availableEquipment);
-  const hasEquipment = Object.keys(normalizedEquipment).length > 0 &&
-    Object.values(normalizedEquipment).some(v => v > 0);
+  // An explicit map (even with every item at 0) is a deliberate choice: all zeros means "No Equipment",
+  // so only bodyweight movements pass. Only a truly empty map means "not configured, use everything".
+  const hasEquipment = Object.keys(normalizedEquipment).length > 0;
 
   if (hasEquipment) {
     const availIds = new Set(Object.keys(normalizedEquipment).filter(k => normalizedEquipment[k] > 0));
@@ -851,6 +877,22 @@ function applyArchitecturePhaseSelection(
   return selected;
 }
 
+/**
+ * Weekly volume awareness: hard sets already done per broad muscle in the last 7 days. Registered by the
+ * app (WorkoutTrackingContext). Evidence-based range is roughly 10 to 20 hard sets per muscle per week,
+ * so today's sets are nudged up for under-trained muscles and down for ones already well covered.
+ */
+let weeklyVolumeProvider: (() => Record<string, number>) | null = null;
+export function registerWeeklyVolumeProvider(fn: (() => Record<string, number>) | null): void {
+  weeklyVolumeProvider = fn;
+}
+
+/** Optional learned-preference nudge per exercise id (registered by services/exerciseAffinity). */
+let affinityScorer: ((exerciseId: string) => number) | null = null;
+export function registerAffinityScorer(fn: ((exerciseId: string) => number) | null): void {
+  affinityScorer = fn;
+}
+
 function stage4Scoring(
   pool: ZealExercise[],
   targetMuscles: string[],
@@ -888,6 +930,9 @@ function stage4Scoring(
     } else {
       score += SCORING_WEIGHTS.equipment_match;
     }
+
+    // Learned preference (completed / swapped out over time): small, capped, fades with age.
+    if (affinityScorer) score += affinityScorer(ex.id);
 
     const pref = exercisePreferences[ex.id];
     if (pref === 'liked') score += SCORING_WEIGHTS.preference_liked;
@@ -1076,16 +1121,17 @@ function stage5LoadAndReps(
       reps = ex.default_tempo_seconds_per_rep;
     } else if (trackingMetric === 'calories') {
       // Calorie-based (erg machines): generate calorie target within range
-      const calFloor = Math.max(minReps, 8);
-      const calCeil = Math.min(maxReps, 30);
+      const calFloor = 8;
+      const calCeil = 25;
       reps = calFloor + Math.floor(rng() * (Math.max(calCeil - calFloor + 1, 1)));
     } else if (trackingMetric === 'distance_meters') {
       // Distance-based (running, carries): generate meter target, snap to 50m
-      const distFloor = Math.max(minReps, 100);
-      const distCeil = Math.min(maxReps, 1000);
-      reps = distFloor + Math.floor(rng() * (Math.max(distCeil - distFloor + 1, 1)));
-      reps = Math.round(reps / 50) * 50;
-      if (reps < 50) reps = 50;
+      // Carries are short and heavy; runs/sleds/rows are longer. (rep_range_* is in reps, not meters.)
+      const isSled = ex.equipment_required.includes('sled' as never);
+      const isCarry = ex.movement_pattern === 'carry';
+      const [distFloor, distCeil, snap] = isSled ? [20, 60, 10] : isCarry ? [40, 200, 10] : [200, 1000, 50];
+      reps = distFloor + Math.floor(rng() * (distCeil - distFloor + 1));
+      reps = Math.round(reps / snap) * snap;
     } else {
       // Standard reps
       reps = minReps + Math.floor(rng() * (maxReps - minReps + 1));
@@ -1144,6 +1190,41 @@ function stage5LoadAndReps(
   });
 }
 
+/**
+ * Weekly volume targets (lifting styles). After the time budget is settled, move sets toward muscles that are
+ * under-trained this week and away from ones already well covered, without growing the session past its budget.
+ * Targets are hard sets per muscle per week: about 10 for Strength and 14 for Bodybuilding (evidence range 10 to 20).
+ */
+function applyWeeklyVolumeBias(selected: SelectedExercise[], style: string, targetMinutes: number): SelectedExercise[] {
+  if (!weeklyVolumeProvider || (style !== 'strength' && style !== 'bodybuilding')) return selected;
+  const weekly = weeklyVolumeProvider();
+  if (!weekly || Object.keys(weekly).length === 0) return selected;
+  const target = style === 'bodybuilding' ? 14 : 10;
+  const usable = targetMinutes * 60 * (DISTRACTION_FACTOR_BY_STYLE[style] ?? DISTRACTION_BUFFER_FACTOR);
+
+  const retime = (e: SelectedExercise, sets: number): SelectedExercise => ({
+    ...e,
+    sets,
+    exerciseTotalSeconds: calculateExerciseTime(e.setDurationSeconds, e.restSeconds, sets, e.exercise.setup_time_seconds, TRANSITION_BUFFER_BY_STYLE[style]),
+  });
+  const doneFor = (e: SelectedExercise) => weekly[normalizeMuscleGroup(e.exercise.primary_muscles[0] ?? '')] ?? 0;
+
+  const out = selected.map((e) => (doneFor(e) >= target + 6 && e.sets > 2 ? retime(e, e.sets - 1) : e));
+  let total = out.reduce((sum, e) => sum + e.exerciseTotalSeconds, 0);
+  for (let i = 0; i < out.length; i++) {
+    const e = out[i];
+    if (doneFor(e) < target / 2 && e.role !== 'accessory' && e.sets < 5) {
+      const bumped = retime(e, e.sets + 1);
+      const delta = bumped.exerciseTotalSeconds - e.exerciseTotalSeconds;
+      if (total + delta <= usable * 1.02) {
+        out[i] = bumped;
+        total += delta;
+      }
+    }
+  }
+  return out;
+}
+
 function stage6TimeValidation(
   selected: SelectedExercise[],
   targetMinutes: number,
@@ -1188,6 +1269,8 @@ function stage6TimeValidation(
       const b = current[i + 1];
       if (usedSupersetIndices.has(i + 1)) continue;
       if (a.role === 'primary' && b.role === 'primary') continue;
+      // Strength: supersets are a time tool, and only for accessory work (never the main lifts).
+      if (style === 'strength' && (a.role !== 'accessory' || b.role !== 'accessory')) continue;
       const aHeavy = a.exercise.is_compound && (a.exercise.spinal_load as string) === 'heavy';
       const bHeavy = b.exercise.is_compound && (b.exercise.spinal_load as string) === 'heavy';
       if (aHeavy && bHeavy) continue;
@@ -1203,10 +1286,13 @@ function stage6TimeValidation(
     }
     if (pairedFirstIndices.size > 0) {
       const withSupersets = current.map((ex, i) => {
+        if (pairedFirstIndices.has(i - 1)) {
+          return { ...ex, supersetPartnerId: current[i - 1].exercise.id };
+        }
         if (pairedFirstIndices.has(i)) {
           const newTime = ex.setDurationSeconds * ex.sets + ex.exercise.setup_time_seconds + 30;
           __DEV__ && console.log('[EngineV2] Superset time-save:', ex.exercise.name, Math.round(ex.exerciseTotalSeconds), 's ->', Math.round(newTime), 's');
-          return { ...ex, restSeconds: 0, exerciseTotalSeconds: newTime };
+          return { ...ex, restSeconds: 0, exerciseTotalSeconds: newTime, supersetPartnerId: current[i + 1].exercise.id };
         }
         return ex;
       });
@@ -1263,8 +1349,9 @@ function stage6TimeValidation(
     }
   }
 
-  // PHASE 6: Boost sets if still under budget
-  if (totalTime < usableTarget * 0.8) {
+  // PHASE 6: Boost sets if still under budget (variation padding when the pool ran dry, e.g. bodyweight only).
+  // Up to three passes, one extra set per exercise per pass, capped at 5 sets.
+  for (let pass = 0; pass < 3 && totalTime < usableTarget * 0.8; pass++) {
     for (let i = 0; i < current.length && totalTime < usableTarget * 0.9; i++) {
       if (current[i].sets < 5) {
         current[i] = { ...current[i], sets: current[i].sets + 1 };
@@ -1550,6 +1637,45 @@ function normalizeGroupSets(exercises: EngineWorkoutExercise[]): void {
       );
       __DEV__ && console.log('[EngineV2] Group-normalize', gid, ex.exerciseRef.name, ':', oldSets, '->', minSets, 'sets');
     }
+  }
+}
+
+/**
+ * Circuits run every member for the same number of rounds, so normalizeGroupSets floors them to the
+ * smallest set count, which can leave long sessions half empty. After normalizing, add rounds to whole
+ * circuit groups while the session is still under its time budget.
+ */
+function fillCircuitRounds(exercises: EngineWorkoutExercise[], style: string, targetMinutes: number | undefined): void {
+  if (!targetMinutes || !['hyrox', 'hiit', 'hybrid'].includes(style)) return;
+  // Respect the style's own working-time cap (HIIT tops out at 30 minutes however long the slider says).
+  const cap = STYLE_DURATION_OVERRIDES[style]?.max_working_minutes;
+  const minutes = cap ? Math.min(targetMinutes, cap) : targetMinutes;
+  const usable = minutes * 60 * (DISTRACTION_FACTOR_BY_STYLE[style] ?? DISTRACTION_BUFFER_FACTOR);
+  const groups = new Map<string, EngineWorkoutExercise[]>();
+  for (const ex of exercises) {
+    if (ex.groupType !== 'circuit' || !ex.groupId) continue;
+    const arr = groups.get(ex.groupId);
+    if (arr) arr.push(ex);
+    else groups.set(ex.groupId, [ex]);
+  }
+  if (groups.size === 0) return;
+  const total = () => exercises.reduce((sum, e) => sum + e.exerciseTotalSeconds, 0);
+  const retime = (e: EngineWorkoutExercise, sets: number) =>
+    calculateExerciseTime(e.setDurationSeconds, e.restSeconds, sets, e.exerciseRef.setup_time_seconds, TRANSITION_BUFFER_BY_STYLE[style]);
+
+  for (let pass = 0; pass < 4 && total() < usable * 0.9; pass++) {
+    let grew = false;
+    for (const members of groups.values()) {
+      if (members.length < 2 || members.some((m) => m.sets >= 5)) continue;
+      const delta = members.reduce((d, m) => d + (retime(m, m.sets + 1) - m.exerciseTotalSeconds), 0);
+      if (total() + delta > usable * 1.05) continue;
+      for (const m of members) {
+        m.sets += 1;
+        m.exerciseTotalSeconds = retime(m, m.sets);
+      }
+      grew = true;
+    }
+    if (!grew) break;
   }
 }
 
@@ -1972,10 +2098,11 @@ function applyStyleAwareGrouping(
 
     applyCircuitGrouping(exercises);
     normalizeGroupSets(exercises);
+    fillCircuitRounds(exercises, style, targetDuration);
     return { format: selectedFormat, timeCap: null, rounds: null };
   }
 
-  if (styleRules.superset_rules.enabled) {
+  if (styleRules.superset_rules.enabled && style !== 'strength') {
     applyStyleAwareSupersets(exercises, style, config, rng);
     normalizeGroupSets(exercises);
   }
@@ -2195,11 +2322,15 @@ export function runEngine(params: EngineParams): EngineResult {
     s1.effectiveStyle,
   );
 
+  const volumeBiased = applyWeeklyVolumeBias(timeValidated, s1.effectiveStyle, s1.effectiveDuration);
+
   const { adjusted, applied: feedbackApplied } = stage8FeedbackAdjustment(
-    timeValidated,
+    volumeBiased,
     params.feedbackData,
     s1.planApplied,
   );
+
+  const timeSaverPairs = adjusted.filter(sel => sel.supersetPartnerId).map(sel => [sel.exercise.id, sel.supersetPartnerId as string] as const);
 
   const workoutExercises: EngineWorkoutExercise[] = adjusted.map(sel => ({
     exerciseRef: sel.exercise,
@@ -2241,6 +2372,29 @@ export function runEngine(params: EngineParams): EngineResult {
       ce.groupId = null;
     }
     __DEV__ && console.log('[EngineV2] Core finisher: moved', keepCore.length, 'core exercise(s) to end as individual movement');
+  }
+
+  // Time-saving supersets chosen in Stage 6 (Strength: only when time is short, accessories only).
+  // Group each pair so the UI shows what the time estimate assumed; keep partners adjacent.
+  if (s1.effectiveStyle === 'strength' || s1.effectiveStyle === 'bodybuilding') {
+    let pairNo = 0;
+    for (const [firstId, secondId] of timeSaverPairs) {
+      if (pairNo >= 2) break;
+      const fi = workoutExercises.findIndex(e => e.exerciseRef.id === firstId);
+      const si = workoutExercises.findIndex(e => e.exerciseRef.id === secondId);
+      if (fi < 0 || si < 0 || workoutExercises[fi].groupType || workoutExercises[si].groupType) continue;
+      const [partner] = workoutExercises.splice(si, 1);
+      const at = workoutExercises.findIndex(e => e.exerciseRef.id === firstId);
+      workoutExercises.splice(at + 1, 0, partner);
+      pairNo += 1;
+      workoutExercises[at].groupType = 'superset';
+      workoutExercises[at].groupId = `superset_t${pairNo}`;
+      partner.groupType = 'superset';
+      partner.groupId = `superset_t${pairNo}`;
+      const sets = Math.min(workoutExercises[at].sets, partner.sets);
+      workoutExercises[at].sets = sets;
+      partner.sets = sets;
+    }
   }
 
   const styleConfig = STYLE_ENGINE_CONFIGS[s1.effectiveStyle];
@@ -2322,6 +2476,7 @@ export function runEngine(params: EngineParams): EngineResult {
     metconRounds,
     feedbackApplied,
     planApplied: s1.planApplied,
+    resolvedSplit: s1.effectiveSplit,
     selectedFormat,
     sessionArchitectureUsed: s1.effectiveStyle,
   };
@@ -2926,9 +3081,18 @@ export function generateWorkout(params: GenerateWorkoutParams, prescription?: Da
   const result = runEngine(engineParams);
   const displayStyle = mapEngineStyleToDisplay(result.engineStyle);
 
-  const workoutExercises = result.exercises.map((ex, i) =>
+  const convertedExercises = result.exercises.map((ex, i) =>
     convertEngineExerciseToLegacy(ex, i, displayStyle, result.metconFormat)
   );
+  // Different exercises can share a display name (e.g. two rowing machines both shown as "Rowing Machine").
+  // Keep the first so a workout never lists the same movement twice.
+  const seenDisplayNames = new Set<string>();
+  const workoutExercises = convertedExercises.filter((ex) => {
+    const key = ex.name.trim().toLowerCase();
+    if (seenDisplayNames.has(key)) return false;
+    seenDisplayNames.add(key);
+    return true;
+  });
 
   const warmupItems: WarmupItem[] = result.warmup.map(w => ({
     name: w.name,
@@ -2956,7 +3120,7 @@ export function generateWorkout(params: GenerateWorkoutParams, prescription?: Da
     recovery: result.recovery,
     estimatedDuration: estimatedMin,
     style: params.style || displayStyle,
-    split: params.split,
+    split: (params.split ?? '').trim().toLowerCase() === 'auto' && result.resolvedSplit ? result.resolvedSplit : params.split,
     metconFormat: result.metconFormat,
     metconTimeCap: result.metconTimeCap,
     metconRounds: result.metconRounds,

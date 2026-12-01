@@ -5,8 +5,9 @@ import {
   StyleSheet,
   TouchableOpacity,
 } from 'react-native';
-import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
+import SheetTextInput from '@/components/drawers/SheetTextInput';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { getZealExerciseDatabase, type ZealExercise } from '@/mocks/exerciseDatabase';
@@ -335,7 +336,7 @@ export default function AddToWorkoutSheet({ visible, mode, workoutStyle, muscleG
   const searchBar = (
     <View style={[styles.searchContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
       <PlatformIcon name="search" size={14} color={colors.textSecondary} />
-      <BottomSheetTextInput
+      <SheetTextInput
         style={[styles.searchInput, { color: colors.text }]}
         placeholder={
           isSwapMode
@@ -359,24 +360,12 @@ export default function AddToWorkoutSheet({ visible, mode, workoutStyle, muscleG
 
   const headerContent = (
     <>
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <Text style={[styles.title, { color: colors.text }]}>
-            {isSwapMode ? 'Swap Exercise' : 'Add to Workout'}
-          </Text>
-          {isSwapMode && (
-            <View style={[styles.replacingBadge, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
-              <PlatformIcon name="arrow-left-right" size={10} color={colors.textSecondary} strokeWidth={2.5} />
-              <Text style={[styles.replacingText, { color: colors.text }]} numberOfLines={1}>
-                {swapSourceExercise?.name ?? ''}
-              </Text>
-            </View>
-          )}
-        </View>
-        <TouchableOpacity style={styles.closeBtn} onPress={onClose} activeOpacity={0.7}>
-          <PlatformIcon name="x" size={18} color={colors.textSecondary} strokeWidth={2} />
-        </TouchableOpacity>
-      </View>
+      <DrawerHeader title={isSwapMode ? 'Swap Exercise' : 'Add to Workout'} onClose={onClose} />
+      {isSwapMode && (
+        <Text style={[styles.replacingText, { color: colors.textSecondary, textAlign: 'center', marginTop: -6, marginBottom: 10 }]} numberOfLines={1}>
+          Replacing {swapSourceExercise?.name ?? ''}
+        </Text>
+      )}
 
       {!isSwapMode && (
         <View style={styles.modePills}>

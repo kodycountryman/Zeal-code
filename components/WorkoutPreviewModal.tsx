@@ -13,9 +13,12 @@ import {
   Platform,
 } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
+import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import type { WorkoutExercise } from '@/services/workoutEngine';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   visible: boolean;
@@ -176,27 +179,14 @@ function WorkoutPreviewModal({ visible, onClose, onGoToWorkout }: Props) {
   };
 
   return (
-    <Modal
+    <BaseDrawer
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-      statusBarTranslucent
+      onClose={onClose}
+      header={<DrawerHeader title="Today's Workout" onClose={onClose} />}
+      expand
+      backgroundColor={colors.background}
     >
-      <Pressable style={styles.backdrop} onPress={onClose} />
-      <Animated.View
-        style={[styles.sheet, { backgroundColor: colors.card, transform: [{ translateY: sheetY }] }]}
-        {...panResponder.panHandlers}
-      >
-        {/* Visual pill handle */}
-        <View style={styles.handleWrap}>
-          <View style={[styles.pill, { backgroundColor: colors.border }]} />
-        </View>
-
-        <TouchableOpacity style={styles.closeBtn} onPress={onClose} activeOpacity={0.7} testID="preview-close-button">
-          <PlatformIcon name="x" size={20} color={colors.textSecondary} />
-        </TouchableOpacity>
-
+      <View style={styles.nativeBody}>
         {!workout ? (
           <View style={styles.emptyState}>
             <View style={[styles.emptyIcon, { backgroundColor: `${accent}14` }]}>
@@ -231,17 +221,7 @@ function WorkoutPreviewModal({ visible, onClose, onGoToWorkout }: Props) {
           </View>
         ) : (
           <>
-            <ScrollView
-              ref={scrollRef}
-              showsVerticalScrollIndicator={false}
-              scrollEventThrottle={16}
-              bounces={false}
-              alwaysBounceVertical={false}
-              {...(Platform.OS === 'android' ? { overScrollMode: 'never' as const } : {})}
-              onScroll={(e) => {
-                scrollY.current = Math.max(0, e.nativeEvent.contentOffset.y);
-              }}
-            >
+            <View>
               <View style={styles.eyebrowRow}>
                 <View style={[styles.styleDot, { backgroundColor: accent }]} />
                 <Text style={[styles.eyebrowText, { color: colors.textSecondary }]}>{workout.style.toUpperCase()}</Text>
@@ -287,7 +267,7 @@ function WorkoutPreviewModal({ visible, onClose, onGoToWorkout }: Props) {
               )}
 
               <View style={{ height: 16 }} />
-            </ScrollView>
+            </View>
 
             <View style={[styles.footer, { borderTopColor: `${colors.border}60` }]}> 
               <TouchableOpacity
@@ -302,14 +282,15 @@ function WorkoutPreviewModal({ visible, onClose, onGoToWorkout }: Props) {
             </View>
           </>
         )}
-      </Animated.View>
-    </Modal>
+      </View>
+    </BaseDrawer>
   );
 }
 
 export default memo(WorkoutPreviewModal);
 
 const styles = StyleSheet.create({
+  nativeBody: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 24 },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.65)',
@@ -357,7 +338,7 @@ const styles = StyleSheet.create({
   },
   workoutName: {
     fontSize: 24,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.6,
     marginBottom: 4,
   },
@@ -426,7 +407,7 @@ const styles = StyleSheet.create({
   },
   exerciseName: {
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   exerciseMetaText: {
     fontSize: 12,

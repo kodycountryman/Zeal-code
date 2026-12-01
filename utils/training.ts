@@ -1,24 +1,30 @@
 import type { MuscleReadinessItem } from '@/context/AppContext';
+import { recommendSplit, type SplitRecommendation } from '@/services/splitRecommender';
+
+function toMap(muscleReadiness: MuscleReadinessItem[]): Record<string, number> {
+  const map: Record<string, number> = {};
+  for (const m of muscleReadiness) map[m.name] = m.value;
+  return map;
+}
 
 /**
- * Given current muscle readiness, returns which Push/Pull/Legs focus has the
- * highest average readiness (i.e. least fatigue) so the day's workout targets
- * the freshest muscle group.
+ * Given current muscle readiness, returns which Push/Pull/Legs focus is the most
+ * recovered, so the day's workout targets the freshest muscle group.
  */
 export function resolvePushPullLegs(muscleReadiness: MuscleReadinessItem[]): 'Push' | 'Pull' | 'Legs' {
-  const readinessMap: Record<string, number> = {};
-  for (const m of muscleReadiness) readinessMap[m.name] = m.value;
+  return recommendSplit(toMap(muscleReadiness)).split;
+}
 
-  const avg = (muscles: string[]) => {
-    const vals = muscles.map(m => readinessMap[m] ?? 80);
-    return vals.reduce((a, b) => a + b, 0) / vals.length;
-  };
+/** The recommendation with its reason, for "Recommended today" hints. */
+export function recommendTodaysSplit(muscleReadiness: MuscleReadinessItem[]): SplitRecommendation {
+  return recommendSplit(toMap(muscleReadiness));
+}
 
-  const pushScore = avg(['Chest', 'Shoulders', 'Triceps']);
-  const pullScore = avg(['Back', 'Biceps']);
-  const legsScore = avg(['Quads', 'Hamstrings', 'Glutes', 'Calves']);
-
-  if (pushScore >= pullScore && pushScore >= legsScore) return 'Push';
-  if (pullScore > pushScore && pullScore >= legsScore) return 'Pull';
-  return 'Legs';
+/**
+ * True when the chosen split should be resolved from recovery: the combined
+ * "Push, Pull, Legs" option, or "Auto" on the lifting styles.
+ */
+export function isAutoPPL(split: string | undefined | null, style: string | undefined | null): boolean {
+  if (split === 'Push, Pull, Legs') return true;
+  return split === 'Auto' && /^(strength|bodybuilding)$/i.test((style ?? '').trim());
 }

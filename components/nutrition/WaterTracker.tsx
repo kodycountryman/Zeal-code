@@ -13,6 +13,7 @@ import * as Haptics from 'expo-haptics';
 import { useZealTheme } from '@/context/AppContext';
 import GlassCard from '@/components/GlassCard';
 import { PlatformIcon } from '@/components/PlatformIcon';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   currentMl: number;
@@ -181,12 +182,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   title: {
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     fontSize: 16,
     lineHeight: 20,
   },
   amount: {
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     fontSize: 14,
     lineHeight: 18,
   },
@@ -218,12 +219,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   addBtnText: {
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     fontSize: 13,
     lineHeight: 16,
   },
   undoText: {
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     fontSize: 13,
     lineHeight: 16,
   },
@@ -239,7 +240,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 15,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   customAddBtn: {
     width: 40,

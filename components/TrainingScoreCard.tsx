@@ -4,6 +4,7 @@ import {
   Text,
   StyleSheet,
   Animated,
+  Pressable,
 } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
@@ -21,6 +22,7 @@ import {
   type MetricSlotKey,
   type MetricSlotInput,
 } from '@/constants/metricSlots';
+import { FONT } from '@/constants/typography';
 
 interface LastWorkout {
   split: string;
@@ -39,6 +41,8 @@ interface Props {
   weeklyHoursMin?: number;
   lastWorkout?: LastWorkout | null;
   onPress: () => void;
+  /** Opens the "what moves it" breakdown from the small info button by the title. */
+  onInfoPress?: () => void;
   variant?: 'solid' | 'glass';
 }
 
@@ -55,10 +59,11 @@ function TrainingScoreCard({
   weeklyHoursMin = 0,
   lastWorkout = null,
   onPress,
+  onInfoPress,
   variant = 'solid',
 }: Props) {
   const { colors, accent, isDark } = useZealTheme();
-  const progressPercent = Math.min((score / 100) * 100, 100);
+  const progressPercent = Math.min((score / 1000) * 100, 100);
 
   const ctx = useAppContext();
   const tracking = useWorkoutTracking();
@@ -233,9 +238,16 @@ function TrainingScoreCard({
         variant={variant}
       >
         <View style={styles.headerRow}>
-          <Text style={[styles.label, { color: colors.text }]}>
-            Training Score
-          </Text>
+          <View style={styles.titleWithInfo}>
+            <Text style={[styles.label, { color: colors.text }]}>
+              Training Score
+            </Text>
+            {onInfoPress ? (
+              <Pressable onPress={onInfoPress} hitSlop={10} accessibilityRole="button" accessibilityLabel="What moves your Training Score" testID="score-info">
+                <PlatformIcon name="info" size={15} color={colors.textMuted} />
+              </Pressable>
+            ) : null}
+          </View>
           <PlatformIcon name="chevron-right" size={13} color={colors.textMuted} strokeWidth={1.8} />
         </View>
 
@@ -315,6 +327,7 @@ function TrainingScoreCard({
 export default memo(TrainingScoreCard);
 
 const styles = StyleSheet.create({
+  titleWithInfo: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   card: {
     borderRadius: 26,
     paddingHorizontal: 20,
@@ -330,7 +343,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: -0.2,
   },
   scoreRow: {
@@ -341,7 +354,7 @@ const styles = StyleSheet.create({
   },
   tierLabel: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     letterSpacing: 0,
   },
   emptyScoreState: {
@@ -349,7 +362,7 @@ const styles = StyleSheet.create({
   },
   emptyHint: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     lineHeight: 17,
     letterSpacing: 0.1,
   },
@@ -372,7 +385,7 @@ const styles = StyleSheet.create({
   },
   lastWorkoutLine: {
     fontSize: 11,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     letterSpacing: 0.1,
     marginTop: -4,
   },

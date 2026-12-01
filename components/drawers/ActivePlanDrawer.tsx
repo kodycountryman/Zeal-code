@@ -25,6 +25,7 @@ import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import PlanDayPreviewDrawer from '@/components/drawers/PlanDayPreviewDrawer';
 import PlanScheduleDrawer from '@/components/drawers/PlanScheduleDrawer';
@@ -41,6 +42,7 @@ import type { PlanGenerationInput } from '@/services/planEngine';
 import type { GenerateWorkoutParams } from '@/services/workoutEngine';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import { isDayFullyComplete } from '@/services/seventyFiveHardTypes';
+import { FONT } from '@/constants/typography';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
@@ -516,17 +518,7 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
     : 0;
   const adherencePct = daysElapsedTraining > 0 ? Math.round((completedCount / daysElapsedTraining) * 100) : 0;
 
-  const headerContent = (
-    <View style={styles.header}>
-      <View style={styles.headerLeft}>
-        <PlatformIcon name="sparkles" size={15} color={accent} />
-        <Text style={[styles.headerLabel, { color: accent }]}>ACTIVE PLAN</Text>
-      </View>
-      <TouchableOpacity style={styles.closeBtn} onPress={onClose} activeOpacity={0.7}>
-        <PlatformIcon name="x" size={14} color="#888" />
-      </TouchableOpacity>
-    </View>
-  );
+  const headerContent = <DrawerHeader title="Active Plan" onClose={onClose} />;
 
   return (
     <>
@@ -573,7 +565,7 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
                 styles.planTabLabel,
                 {
                   color: activeTab === 0 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.3)',
-                  fontFamily: activeTab === 0 ? 'Outfit_600SemiBold' : 'Outfit_500Medium',
+                  ...(activeTab === 0 ? FONT.semibold : FONT.medium),
                 },
               ]}>
                 Upcoming
@@ -597,7 +589,7 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
                 styles.planTabLabel,
                 {
                   color: activeTab === 1 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.3)',
-                  fontFamily: activeTab === 1 ? 'Outfit_600SemiBold' : 'Outfit_500Medium',
+                  ...(activeTab === 1 ? FONT.semibold : FONT.medium),
                 },
               ]}>
                 Details
@@ -622,7 +614,7 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
                   styles.planTabLabel,
                   {
                     color: activeTab === 2 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.3)',
-                    fontFamily: activeTab === 2 ? 'Outfit_600SemiBold' : 'Outfit_500Medium',
+                    ...(activeTab === 2 ? FONT.semibold : FONT.medium),
                   },
                 ]}>
                   Progress
@@ -1503,7 +1495,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 6,
   },
   recoveryInlineText: {
-    flex: 1, fontSize: 11, fontFamily: 'Outfit_400Regular', lineHeight: 15,
+    flex: 1, fontSize: 11, ...FONT.regular, lineHeight: 15,
   },
 
   // Phase timeline
@@ -1656,16 +1648,16 @@ const styles = StyleSheet.create({
   sfOverviewRow: { flexDirection: 'row', gap: 8 },
   sfStatBox: { flex: 1, alignItems: 'center', borderRadius: 14, paddingVertical: 14, gap: 2 },
   sfStatValue: { fontSize: 24, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -1 },
-  sfStatLabel: { fontSize: 11, fontFamily: 'Outfit_500Medium' },
+  sfStatLabel: { fontSize: 11, ...FONT.medium },
   sfSection: { gap: 8 },
-  sfSectionLabel: { fontSize: 11, fontFamily: 'Outfit_600SemiBold', letterSpacing: 0.5, textTransform: 'uppercase' },
+  sfSectionLabel: { fontSize: 11, ...FONT.semibold, letterSpacing: 0.5, textTransform: 'uppercase' },
   sfProgressTrack: { height: 10, borderRadius: 999, overflow: 'hidden' },
   sfProgressFill: { height: 10, borderRadius: 999 },
-  sfProgressText: { fontSize: 11, fontFamily: 'Outfit_400Regular' },
+  sfProgressText: { fontSize: 11, ...FONT.regular },
   sfBarRow: { gap: 4 },
   sfBarLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  sfBarLabel: { flex: 1, fontSize: 13, fontFamily: 'Outfit_500Medium' },
-  sfBarPct: { fontSize: 12, fontFamily: 'Outfit_600SemiBold' },
+  sfBarLabel: { flex: 1, fontSize: 13, ...FONT.medium },
+  sfBarPct: { fontSize: 12, ...FONT.semibold },
   sfBarTrack: { height: 8, borderRadius: 999, overflow: 'hidden' },
   sfBarFill: { height: 8, borderRadius: 999 },
   sfHeatmapGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 3 },
@@ -1673,26 +1665,26 @@ const styles = StyleSheet.create({
   sfLegendRow: { flexDirection: 'row', gap: 14, marginTop: 4 },
   sfLegendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   sfLegendDot: { width: 8, height: 8, borderRadius: 2 },
-  sfLegendText: { fontSize: 10, fontFamily: 'Outfit_400Regular' },
+  sfLegendText: { fontSize: 10, ...FONT.regular },
   sfPhotoThumbWrap: { alignItems: 'center', gap: 5, marginRight: 10 },
   sfPhotoThumb: { width: 80, height: 106, borderRadius: 12, borderWidth: 1 },
-  sfPhotoDate: { fontSize: 10, fontFamily: 'Outfit_500Medium' },
-  sfResetText: { fontSize: 12, fontFamily: 'Outfit_400Regular' },
+  sfPhotoDate: { fontSize: 10, ...FONT.medium },
+  sfResetText: { fontSize: 12, ...FONT.regular },
   sfActionsSection: { flexDirection: 'row', gap: 8, marginTop: 4 },
   sfResetBtn: {
     flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     gap: 6, borderWidth: 1, borderRadius: 12, paddingVertical: 10,
   },
-  sfResetBtnText: { fontSize: 12, fontFamily: 'Outfit_500Medium' },
+  sfResetBtnText: { fontSize: 12, ...FONT.medium },
   sfEndBtn: {
     flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     gap: 6, borderWidth: 1, borderRadius: 12, paddingVertical: 10,
   },
-  sfEndBtnText: { fontSize: 12, fontFamily: 'Outfit_500Medium' },
+  sfEndBtnText: { fontSize: 12, ...FONT.medium },
   sfOverlayBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center', alignItems: 'center' },
   sfOverlayContent: { width: SCREEN_W, alignItems: 'center', gap: 14 },
   sfOverlayImage: { width: SCREEN_W, height: SCREEN_H * 0.72 },
-  sfOverlayDate: { color: 'rgba(255,255,255,0.7)', fontSize: 14, fontFamily: 'Outfit_500Medium' },
+  sfOverlayDate: { color: 'rgba(255,255,255,0.7)', fontSize: 14, ...FONT.medium },
   sfOverlayClose: {
     position: 'absolute', top: -SCREEN_H * 0.38, right: 20,
     width: 36, height: 36, borderRadius: 18,

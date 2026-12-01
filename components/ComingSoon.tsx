@@ -34,6 +34,7 @@ import { useZealTheme } from '@/context/AppContext';
 import AmbientGlow from '@/components/AmbientGlow';
 import ZealBackground from '@/components/ZealBackground';
 import type { LucideIcon } from 'lucide-react-native';
+import { FONT } from '@/constants/typography';
 
 export interface ComingSoonFeature {
   Icon: LucideIcon;
@@ -297,7 +298,7 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     fontSize: 11,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 1.2,
   },
 
@@ -311,14 +312,14 @@ const styles = StyleSheet.create({
   },
   tagline: {
     fontSize: 15,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     textAlign: 'center',
     marginBottom: 18,
     letterSpacing: 0.1,
   },
   description: {
     fontSize: 14,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     textAlign: 'center',
     lineHeight: 21,
     maxWidth: 320,
@@ -355,12 +356,12 @@ const styles = StyleSheet.create({
   },
   featureTitle: {
     fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.1,
   },
   featureDescription: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     lineHeight: 17,
   },
 
@@ -371,7 +372,7 @@ const styles = StyleSheet.create({
   },
   footerText: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     textAlign: 'center',
     letterSpacing: 0.2,
   },

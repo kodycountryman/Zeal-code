@@ -4,6 +4,9 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
+import { IS_IOS_27 } from '@/constants/platform';
+import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
+import { FONT, IOS_TEXT } from '@/constants/typography';
 
 interface DrawerHeaderProps {
   title: string;
@@ -58,22 +61,29 @@ export default function DrawerHeader({ title, onBack, onClose, rightContent }: D
           <PlatformIcon name="chevron-left" size={24} color={colors.text} strokeWidth={2.2} />
         </TouchableOpacity>
       ) : onClose ? (
-        <TouchableOpacity
-          style={styles.leftBtn}
-          onPress={onClose}
-          activeOpacity={0.7}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <View style={[styles.circleBtn, { backgroundColor: 'rgba(128,128,128,0.15)' }]}>
-            <PlatformIcon name="x" size={16} color="#888" strokeWidth={2.5} />
-          </View>
-        </TouchableOpacity>
+        <View style={styles.leftBtn}>
+          <DrawerHeaderButton symbol="xmark" onPress={onClose} testID="drawer-close">
+            <TouchableOpacity
+              onPress={onClose}
+              activeOpacity={0.7}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <View style={[styles.circleBtn, { backgroundColor: 'rgba(128,128,128,0.15)' }]}>
+                <PlatformIcon name="x" size={16} color="#888" strokeWidth={2.5} />
+              </View>
+            </TouchableOpacity>
+          </DrawerHeaderButton>
+        </View>
       ) : (
         <View style={styles.leftBtn} />
       )}
 
       {/* Title */}
-      <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+      <Text
+        style={[styles.title, IS_IOS_27 && styles.titleIOS, { color: colors.text }]}
+        numberOfLines={1}
+        accessibilityRole="header"
+      >
         {title}
       </Text>
 
@@ -116,6 +126,12 @@ const styles = StyleSheet.create({
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -0.3,
     textAlign: 'center',
+  },
+  // iOS 27+: the system navigation-title style (headline: 17pt semibold).
+  titleIOS: {
+    ...IOS_TEXT.headline,
+    ...FONT.semibold,
+    letterSpacing: 0,
   },
   rightSlot: {
     width: 80,

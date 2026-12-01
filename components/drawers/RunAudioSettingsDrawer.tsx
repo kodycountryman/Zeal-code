@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import * as Speech from 'expo-speech';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
 import DrawerHeader from '@/components/drawers/DrawerHeader';
@@ -7,6 +7,8 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { useRun } from '@/context/RunContext';
 import { runAudioService } from '@/services/runAudioService';
+import { FONT } from '@/constants/typography';
+import ZealSwitch from '@/components/ZealSwitch';
 
 interface Props {
   visible: boolean;
@@ -82,7 +84,7 @@ export default function RunAudioSettingsDrawer({ visible, onClose }: Props) {
                 Spoken coaching while you run
               </Text>
             </View>
-            <Switch
+            <ZealSwitch
               value={prefs.audioCuesEnabled}
               onValueChange={(v) => handleToggle('audioCuesEnabled', v)}
               trackColor={{ false: colors.border, true: accent }}
@@ -204,7 +206,7 @@ function ToggleRow({
         <Text style={[styles.rowTitle, { color: colors.text }]}>{label}</Text>
         <Text style={[styles.rowSub, { color: colors.textMuted }]}>{description}</Text>
       </View>
-      <Switch
+      <ZealSwitch
         value={value}
         onValueChange={onValueChange}
         disabled={disabled}
@@ -235,7 +237,7 @@ const styles = StyleSheet.create({
   },
   cardLabel: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0,
   },
   row: {
@@ -256,11 +258,11 @@ const styles = StyleSheet.create({
   },
   rowTitle: {
     fontSize: 14,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   rowSub: {
     fontSize: 11,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     lineHeight: 15,
   },
   toggleRow: {
@@ -284,11 +286,11 @@ const styles = StyleSheet.create({
   },
   voiceName: {
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   voiceLang: {
     fontSize: 11,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     marginTop: 1,
   },
   testButton: {
@@ -301,7 +303,7 @@ const styles = StyleSheet.create({
   },
   testButtonText: {
     fontSize: 14,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: '#fff',
   },
   infoBox: {
@@ -315,7 +317,7 @@ const styles = StyleSheet.create({
   infoBoxText: {
     flex: 1,
     fontSize: 11,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     lineHeight: 16,
   },
 });

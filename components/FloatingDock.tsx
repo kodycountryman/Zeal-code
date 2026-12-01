@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { FONT } from '@/constants/typography';
 
 function fmtElapsed(sec: number): string {
   const h = Math.floor(sec / 3600);
@@ -11,7 +12,6 @@ import * as Haptics from 'expo-haptics';
 import {
   View,
   TouchableOpacity,
-  Alert,
   Text,
   StyleSheet,
   Modal,
@@ -28,13 +28,12 @@ import Animated, {
   withTiming,
   withRepeat,
   interpolate,
-  interpolateColor,
   runOnJS,
   Extrapolation,
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { LinearGradient } from 'expo-linear-gradient';
-import { GlassView } from '@/modules/zeal-glass-view/src';
+import { BreakerGlass } from '@/components/BreakerGlass';
 import { BlurView } from 'expo-blur';
 import { useRouter, usePathname } from 'expo-router';
 import { PlatformIcon } from '@/components/PlatformIcon';
@@ -44,6 +43,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useZealTheme } from '@/context/AppContext';
 import { useTourTarget } from '@/context/AppTourContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
+import { useDockQuickActions } from '@/components/dock/useDockQuickActions';
 import { SWIFT_SPRING, SWIFT_REANIMATED_SPRING } from '@/constants/animation';
 
 type TabDef = {
@@ -289,55 +289,10 @@ export default function FloatingDock() {
   // Close animation takes 180ms — delay all drawer opens to 220ms so menu is fully gone
   const MENU_CLOSE_DELAY = 220;
 
-  const menuItems = [
-    {
-      icon: <PlatformIcon name="dumbbell" size={20} color={accent} />,
-      label: isLiveSession ? 'Resume Workout' : 'Track Live',
-      onPress: () => {
-        closeMenu();
-        // Guard: a planned (non-Freestyle) workout is already active —
-        // don't clobber it. Prompt the user instead.
-        if (tracking.isWorkoutActive && !isLiveSession) {
-          setTimeout(() => Alert.alert(
-            'Workout in Progress',
-            'Finish your current workout before starting a new Live Track session.',
-            [{ text: 'OK' }],
-          ), MENU_CLOSE_DELAY);
-          return;
-        }
-        setTimeout(() => router.push('/live-track' as any), MENU_CLOSE_DELAY);
-      },
-      locked: false,
-    },
-    { icon: <PlatformIcon name="hammer" size={20} color={accent} />, label: 'Build Workout', onPress: () => { closeMenu(); setTimeout(() => tracking.setBuildWorkoutVisible(true), MENU_CLOSE_DELAY); }, locked: false },
-    {
-      icon: <PlatformIcon name="figure-run" size={20} color={accent} />,
-      label: 'Start a Run',
-      onPress: () => { closeMenu(); setTimeout(() => router.push('/train?mode=run' as any), MENU_CLOSE_DELAY); },
-      locked: false,
-    },
-    {
-      icon: <PlatformIcon name="sparkles" size={20} color={accent} />,
-      label: 'Start a Plan',
-      onPress: () => {
-        closeMenu();
-        // Opens the unified PlanTypeChooserSheet (mounted on the Home tab).
-        // User picks Strength / Run / Hybrid from the sheet, which routes
-        // to the appropriate builder drawer.
-        setTimeout(() => tracking.setPlanChooserVisible(true), MENU_CLOSE_DELAY);
-      },
-      locked: false,
-    },
-    {
-      icon: <PlatformIcon name="clipboard-list" size={20} color={accent} />,
-      label: 'Log Previous',
-      onPress: () => {
-        closeMenu();
-        setTimeout(() => tracking.setLogPreviousVisible(true), MENU_CLOSE_DELAY);
-      },
-      locked: false,
-    },
-  ];
+  const menuItems = useDockQuickActions(closeMenu, MENU_CLOSE_DELAY).map((action) => ({
+    ...action,
+    icon: <PlatformIcon name={action.iconName} size={20} color={accent} />,
+  }));
 
   const dockBottom = insets.bottom > 0 ? insets.bottom : 16;
   const menuBaseBottom = dockBottom + 100;
@@ -382,7 +337,7 @@ export default function FloatingDock() {
           {/* ───── Left: Glass pill with 4 tabs + draggable bubble ───── */}
           <View style={styles.pillContainer}>
             <GestureDetector gesture={panGesture}>
-              <GlassView
+              <BreakerGlass breaker="tabBarGlass"
                 intensity={isDark ? 70 : 55}
                 tint={dockBlurTint}
                 style={[styles.pill, { borderColor: dockBorderColor, shadowColor: colors.shadow }]}
@@ -430,7 +385,7 @@ export default function FloatingDock() {
                     />
                   );
                 })}
-              </GlassView>
+              </BreakerGlass>
             </GestureDetector>
           </View>
 
@@ -442,7 +397,7 @@ export default function FloatingDock() {
             activeOpacity={0.85}
             style={styles.plusTouchable}
           >
-            <GlassView
+            <BreakerGlass breaker="floatingGlass"
               intensity={isDark ? 70 : 55}
               tint={dockBlurTint}
               interactive
@@ -456,7 +411,7 @@ export default function FloatingDock() {
               ) : (
                 <PlatformIcon name="plus" size={26} color={accent} strokeWidth={2.8} />
               )}
-            </GlassView>
+            </BreakerGlass>
           </TouchableOpacity>
         </View>
       </View>
@@ -526,7 +481,7 @@ export default function FloatingDock() {
 }
 
 // ══════════════════════════════════════════════════════════
-// DockTab — individual tab whose icon/label interpolate
+// DockTab — individual tab whose icon colors interpolate
 // based on how close the shared bubble is to its slot.
 // ══════════════════════════════════════════════════════════
 type DockTabProps = {
@@ -565,21 +520,14 @@ const DockTab = React.forwardRef<any, DockTabProps>(function DockTab(
     opacity: closeness.value,
   }));
 
-  const labelStyle = useAnimatedStyle(() => {
-    const color = interpolateColor(
-      closeness.value,
-      [0, 1],
-      [inactiveIconColor, accent],
-    );
-    return { color };
-  });
-
   return (
     <AnimatedTouchable
       ref={ref as any}
       style={styles.tab}
       onPress={onPress}
       testID={tab.testID}
+      accessibilityRole="tab"
+      accessibilityLabel={tab.label}
       activeOpacity={0.75}
       onLayout={(e: LayoutChangeEvent) => {
         const { x, width } = e.nativeEvent.layout;
@@ -595,9 +543,6 @@ const DockTab = React.forwardRef<any, DockTabProps>(function DockTab(
             <PlatformIcon name={tab.iconName} size={22} color={accent} strokeWidth={2} fill={accent} />
           </Animated.View>
         </Animated.View>
-        <Animated.Text style={[styles.tabLabel, labelStyle]} numberOfLines={1}>
-          {tab.label}
-        </Animated.Text>
       </View>
     </AnimatedTouchable>
   );
@@ -645,6 +590,7 @@ const styles = StyleSheet.create({
   },
   tab: {
     width: 90,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 4,
@@ -677,11 +623,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.15,
     shadowRadius: 8,
     elevation: 4,
-  },
-  tabLabel: {
-    fontSize: 10,
-    fontFamily: 'Outfit_700Bold',
-    letterSpacing: 0.2,
   },
 
   // ───── Standalone + button (iOS-style glass FAB) ─────
@@ -743,7 +684,7 @@ const styles = StyleSheet.create({
   },
   menuPillLabel: {
     fontSize: 16,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     flex: 1,
   },
 
@@ -773,13 +714,13 @@ const styles = StyleSheet.create({
   },
   resumePillText: {
     fontSize: 13,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     flex: 1,
     maxWidth: 160,
   },
   resumePillTimer: {
     fontSize: 13,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.5,
   },
 });

@@ -10,12 +10,14 @@ import {
 } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
 import { useZealTheme, useAppContext, type PlannedWorkout, type MuscleReadinessItem } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { WORKOUT_STYLE_COLORS, TRAINING_SPLITS } from '@/constants/colors';
 import { type WorkoutExercise } from '@/services/workoutEngine';
 import { generateWorkoutAsync } from '@/services/aiWorkoutGenerator';
 import { getZealExerciseDatabase, type ZealExercise } from '@/mocks/exerciseDatabase';
+import { FONT } from '@/constants/typography';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -539,23 +541,8 @@ export default function PlanWorkoutSheet({ visible, targetDate, onClose }: Props
 
   const headerContent = (
     <>
-      <View style={[styles.header, { paddingHorizontal: 20 }]}>
-        <View style={styles.headerLeft}>
-          <View style={[styles.headerIcon, { backgroundColor: `${accent}18` }]}>
-            <PlatformIcon name="calendar-plus" size={20} color={accent} strokeWidth={1.8} />
-          </View>
-          <View>
-            <Text style={[styles.headerTitle, { color: colors.text }]}>
-              {existingPlan && step === 'existing' ? 'Planned Workout' : 'Plan Workout'}
-            </Text>
-            <Text style={[styles.headerDate, { color: colors.textSecondary }]}>{dateLabel}</Text>
-          </View>
-        </View>
-        <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.7}>
-          <PlatformIcon name="x" size={20} color={colors.textSecondary} />
-        </TouchableOpacity>
-      </View>
-      <View style={[styles.divider, { backgroundColor: colors.border, marginHorizontal: 20 }]} />
+      <DrawerHeader title={existingPlan && step === 'existing' ? 'Planned Workout' : 'Plan Workout'} onClose={onClose} />
+      <Text style={[styles.headerDate, { color: colors.textSecondary, textAlign: 'center', marginTop: -6, marginBottom: 10 }]}>{dateLabel}</Text>
     </>
   );
 
@@ -644,7 +631,7 @@ export default function PlanWorkoutSheet({ visible, targetDate, onClose }: Props
                 <View style={[styles.suggestBanner, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)', borderColor: colors.border }]}>
                   <PlatformIcon name="alert-circle" size={13} color={colors.textSecondary} strokeWidth={2} />
                   <Text style={[styles.suggestText, { color: colors.textSecondary }]}>
-                    Freshest muscles: <Text style={{ color: colors.text, fontFamily: 'Outfit_600SemiBold' }}>{topMuscles.join(', ')}</Text>
+                    Freshest muscles: <Text style={{ color: colors.text, ...FONT.semibold }}>{topMuscles.join(', ')}</Text>
                   </Text>
                 </View>
               )}
@@ -697,7 +684,7 @@ export default function PlanWorkoutSheet({ visible, targetDate, onClose }: Props
                 <View style={[styles.conflictBanner, { backgroundColor: 'rgba(239,68,68,0.08)', borderColor: 'rgba(239,68,68,0.25)' }]}>
                   <PlatformIcon name="alert-circle" size={13} color="#ef4444" strokeWidth={2} />
                   <Text style={[styles.conflictText, { color: '#ef4444' }]}>
-                    Adjacent day has: <Text style={{ fontFamily: 'Outfit_600SemiBold' }}>{conflictingSplits.join(', ')}</Text> — similar splits highlighted
+                    Adjacent day has: <Text style={{ ...FONT.semibold }}>{conflictingSplits.join(', ')}</Text> — similar splits highlighted
                   </Text>
                 </View>
               )}
@@ -873,8 +860,8 @@ export default function PlanWorkoutSheet({ visible, targetDate, onClose }: Props
               ) : isGenError ? (
                 <View style={{ alignItems: 'center', paddingVertical: 24, gap: 12 }}>
                   <Text style={{ fontSize: 28 }}>⚠️</Text>
-                  <Text style={{ fontSize: 14, fontFamily: 'Outfit_600SemiBold', color: colors.text }}>Generation failed</Text>
-                  <Text style={{ fontSize: 13, fontFamily: 'Outfit_400Regular', color: colors.textSecondary, textAlign: 'center' }}>
+                  <Text style={{ fontSize: 14, ...FONT.semibold, color: colors.text }}>Generation failed</Text>
+                  <Text style={{ fontSize: 13, ...FONT.regular, color: colors.textSecondary, textAlign: 'center' }}>
                     Couldn't reach the AI. Check your connection and try again.
                   </Text>
                   <TouchableOpacity
@@ -882,7 +869,7 @@ export default function PlanWorkoutSheet({ visible, targetDate, onClose }: Props
                     onPress={() => doGenerate(genSeedOffset + 1)}
                     activeOpacity={0.8}
                   >
-                    <Text style={{ fontSize: 14, fontFamily: 'Outfit_700Bold', color: '#fff' }}>Try Again</Text>
+                    <Text style={{ fontSize: 14, ...FONT.bold, color: '#fff' }}>Try Again</Text>
                   </TouchableOpacity>
                 </View>
               ) : showAddPanel ? (
@@ -1006,13 +993,13 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 17,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.3,
   },
   headerDate: {
     fontSize: 13,
     marginTop: 1,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
   closeBtn: {
     width: 32,
@@ -1032,12 +1019,12 @@ const styles = StyleSheet.create({
   },
   stepLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 1,
   },
   stepTitle: {
     fontSize: 22,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.5,
     marginTop: -6,
   },
@@ -1090,7 +1077,7 @@ const styles = StyleSheet.create({
   },
   styleChipText: {
     fontSize: 14,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: -0.1,
   },
   recBadge: {
@@ -1100,7 +1087,7 @@ const styles = StyleSheet.create({
   },
   recBadgeText: {
     fontSize: 9,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.5,
   },
   splitGrid: {
@@ -1119,7 +1106,7 @@ const styles = StyleSheet.create({
   },
   splitChipText: {
     fontSize: 14,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   nextBtn: {
     borderRadius: 14,
@@ -1138,7 +1125,7 @@ const styles = StyleSheet.create({
   },
   nextBtnText: {
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: '#fff',
     letterSpacing: -0.2,
   },
@@ -1156,7 +1143,7 @@ const styles = StyleSheet.create({
   },
   backBtnText: {
     fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   confirmCard: {
     borderRadius: 16,
@@ -1182,12 +1169,12 @@ const styles = StyleSheet.create({
   },
   confirmLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.8,
   },
   confirmValue: {
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: -0.1,
   },
   confirmStyleRow: {
@@ -1202,7 +1189,7 @@ const styles = StyleSheet.create({
   },
   muscleRowLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.8,
   },
   muscleChips: {
@@ -1218,7 +1205,7 @@ const styles = StyleSheet.create({
   },
   muscleChipText: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   nextWorkoutHint: {
     borderRadius: 10,
@@ -1229,7 +1216,7 @@ const styles = StyleSheet.create({
   nextWorkoutHintText: {
     fontSize: 13,
     lineHeight: 18,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     textAlign: 'center' as const,
   },
   planItBtn: {
@@ -1243,7 +1230,7 @@ const styles = StyleSheet.create({
   },
   planItBtnText: {
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: '#fff',
     letterSpacing: -0.2,
   },
@@ -1272,7 +1259,7 @@ const styles = StyleSheet.create({
   },
   existingSplitText: {
     fontSize: 24,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.5,
     marginTop: 2,
   },
@@ -1308,7 +1295,7 @@ const styles = StyleSheet.create({
   },
   existingExLabel: {
     fontSize: 10,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.8,
     marginBottom: 8,
   },
@@ -1326,7 +1313,7 @@ const styles = StyleSheet.create({
   },
   existingExName: {
     fontSize: 14,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     flex: 1,
   },
   existingExSets: {
@@ -1351,7 +1338,7 @@ const styles = StyleSheet.create({
   },
   modifyBtnText: {
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   deleteBtn: {
     flexDirection: 'row',
@@ -1364,7 +1351,7 @@ const styles = StyleSheet.create({
   },
   deleteBtnText: {
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     color: '#ef4444',
   },
   workoutStepHeader: {
@@ -1384,7 +1371,7 @@ const styles = StyleSheet.create({
   },
   regenBtnText: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   durationPill: {
     flexDirection: 'row',
@@ -1398,7 +1385,7 @@ const styles = StyleSheet.create({
   },
   durationPillText: {
     fontSize: 14,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.2,
   },
   durationDivider: {
@@ -1408,7 +1395,7 @@ const styles = StyleSheet.create({
   },
   durationCountText: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   loadingContainer: {
     gap: 10,
@@ -1422,7 +1409,7 @@ const styles = StyleSheet.create({
   loadingText: {
     fontSize: 13,
     marginTop: 4,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
   emptyExState: {
     alignItems: 'center' as const,
@@ -1467,7 +1454,7 @@ const styles = StyleSheet.create({
   },
   exName: {
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     flex: 1,
     letterSpacing: -0.2,
   },
@@ -1497,7 +1484,7 @@ const styles = StyleSheet.create({
   },
   exMeta: {
     fontSize: 11,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     textTransform: 'capitalize' as const,
   },
   editRow: {
@@ -1511,7 +1498,7 @@ const styles = StyleSheet.create({
   },
   editLabel: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.3,
   },
   editInput: {
@@ -1554,7 +1541,7 @@ const styles = StyleSheet.create({
   },
   moveBtnText: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   moveDoneBtn: {
     borderRadius: 8,
@@ -1564,7 +1551,7 @@ const styles = StyleSheet.create({
   },
   moveDoneText: {
     fontSize: 12,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   swapPanel: {
     marginTop: 8,
@@ -1574,7 +1561,7 @@ const styles = StyleSheet.create({
   },
   swapPanelTitle: {
     fontSize: 10,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.8,
     marginBottom: 4,
   },
@@ -1598,7 +1585,7 @@ const styles = StyleSheet.create({
   },
   swapAltName: {
     fontSize: 14,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   swapAltMuscle: {
     fontSize: 11,
@@ -1612,7 +1599,7 @@ const styles = StyleSheet.create({
   },
   swapCancelText: {
     fontSize: 13,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   addExBtn: {
     flexDirection: 'row',
@@ -1627,7 +1614,7 @@ const styles = StyleSheet.create({
   },
   addExBtnText: {
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   addPanel: {
     borderRadius: 16,
@@ -1644,7 +1631,7 @@ const styles = StyleSheet.create({
   },
   addPanelTitle: {
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.2,
   },
   searchRow: {
@@ -1661,7 +1648,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 14,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     padding: 0,
   },
   searchHint: {
@@ -1680,7 +1667,7 @@ const styles = StyleSheet.create({
   },
   addResultName: {
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: -0.1,
   },
   addResultMeta: {

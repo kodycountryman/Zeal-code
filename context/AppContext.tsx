@@ -145,6 +145,8 @@ const NOTIF_PREFS_KEY = '@zeal_notif_prefs_v1';
 const LAST_MODIFY_KEY = '@zeal_last_modify_v1';
 const PLANNED_WORKOUTS_KEY = '@zeal_planned_workouts_v1';
 const IS_LOGGED_IN_KEY = '@zeal_is_logged_in_v1';
+// Guest mode: the user skipped sign-in. Everything stays on this device until they link an account.
+const IS_GUEST_KEY = '@zeal_is_guest_v1';
 /** Same key as WorkoutTrackingContext — today’s generated workout + creative title. */
 const DAILY_GENERATED_SNAPSHOT_KEY = '@zeal_daily_generated_workout_v1';
 
@@ -302,7 +304,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
   const [targetDuration, setTargetDuration] = useState<number>(60);
   const [restBetweenSets, setRestBetweenSets] = useState<number>(0.5);
   const [warmUp, setWarmUp] = useState<boolean>(true);
-  const [coolDown, setCoolDown] = useState<boolean>(true);
+  const [coolDown, setCoolDown] = useState<boolean>(false);
   const [recovery, setRecovery] = useState<boolean>(false);
   const [addCardio, setAddCardio] = useState<boolean>(false);
   const [coreFinisher, setCoreFinisher] = useState<boolean>(false);
@@ -371,6 +373,12 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
   const [loaded, setLoaded] = useState<boolean>(false);
   const [onboardingComplete, setOnboardingCompleteState] = useState<boolean>(false);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
+  const [isGuest, setIsGuest] = useState<boolean>(false);
+  useEffect(() => {
+    AsyncStorage.getItem(IS_GUEST_KEY)
+      .then((raw) => { if (raw === 'true') setIsGuest(true); })
+      .catch(() => {});
+  }, []);
   const [googlePrefill, setGooglePrefill] = useState<{ name: string; photoUri: string | null } | null>(null);
   const [newUserResetToken, setNewUserResetToken] = useState<number>(0);
 
@@ -688,22 +696,41 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       getPlannedWorkouts: () => stateRefs.current.plannedWorkouts,
     })
       .then((snapshot) => {
+        // Merge, never replace: gyms and saved workouts created on this device
+        // before signing in (e.g. as a guest) are kept and pushed up.
         if (snapshot.savedGyms && snapshot.savedGyms.length > 0) {
-          setSavedGyms(snapshot.savedGyms);
-          // Mirror to local cache so cold-start without internet still
-          // sees the cross-device data.
-          AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({
-            ...stateRefs.current,
-            savedGyms: snapshot.savedGyms,
-          })).catch(() => {});
+          const localGyms = stateRefs.current.savedGyms;
+          const cloudIds = new Set(snapshot.savedGyms.map(g => g.id));
+          const localOnly = localGyms.filter(g => !cloudIds.has(g.id));
+          const mergedGyms = [...snapshot.savedGyms, ...localOnly];
+          setSavedGyms(mergedGyms);
+          if (localOnly.length > 0) void CloudSync.pushSavedGyms(currentUserId, mergedGyms);
+          // Mirror to the local cache so a cold start offline still sees them.
+          // Read-modify-write: this key holds the whole profile, so writing only
+          // some fields would wipe the rest (name, equipment, settings).
+          AsyncStorage.getItem(STORAGE_KEY).then(raw => {
+            const stored = raw ? JSON.parse(raw) : {};
+            return AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...stored, savedGyms: mergedGyms }));
+          }).catch(() => {});
         }
         if (snapshot.savedWorkouts && snapshot.savedWorkouts.length > 0) {
-          setSavedWorkouts(snapshot.savedWorkouts);
-          AsyncStorage.setItem(SAVED_WORKOUTS_KEY, JSON.stringify(snapshot.savedWorkouts)).catch(() => {});
+          const localWorkouts = stateRefs.current.savedWorkouts;
+          const cloudIds = new Set(snapshot.savedWorkouts.map(w => w.id));
+          const localOnly = localWorkouts.filter(w => !cloudIds.has(w.id));
+          const mergedWorkouts = [...snapshot.savedWorkouts, ...localOnly];
+          setSavedWorkouts(mergedWorkouts);
+          AsyncStorage.setItem(SAVED_WORKOUTS_KEY, JSON.stringify(mergedWorkouts)).catch(() => {});
+          if (localOnly.length > 0) void CloudSync.pushSavedWorkouts(currentUserId, mergedWorkouts);
         }
         if (snapshot.exercisePreferences && Object.keys(snapshot.exercisePreferences).length > 0) {
-          setExercisePreferences(snapshot.exercisePreferences);
-          AsyncStorage.setItem(EXERCISE_PREFS_KEY, JSON.stringify(snapshot.exercisePreferences)).catch(() => {});
+          // Cloud wins per exercise; likes/dislikes only set on this device are kept.
+          const localPrefs = stateRefs.current.exercisePreferences;
+          const mergedPrefs = { ...localPrefs, ...snapshot.exercisePreferences };
+          setExercisePreferences(mergedPrefs);
+          AsyncStorage.setItem(EXERCISE_PREFS_KEY, JSON.stringify(mergedPrefs)).catch(() => {});
+          if (Object.keys(localPrefs).some(k => !(k in snapshot.exercisePreferences!))) {
+            void CloudSync.pushExercisePreferences(currentUserId, mergedPrefs);
+          }
         }
         if (snapshot.plans && snapshot.plans.length > 0) {
           const sp = snapshot.plans.find((p) => (p.plan.mode ?? 'strength') !== 'run');
@@ -872,6 +899,13 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     addCardio: boolean;
     coreFinisher?: boolean;
   }) => {
+    // Never write before the stored profile has loaded: a save fired that early
+    // (e.g. WorkoutTrackingContext's cold-start readiness recompute) would
+    // overwrite the user's saved profile with the in-memory defaults.
+    if (!loaded) {
+      __DEV__ && console.log('[AppContext] save skipped: profile not loaded yet');
+      return;
+    }
     const data = {
       userName,
       userPhotoUri,
@@ -916,7 +950,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     fitnessLevel, trainingGoals, specialLifeCase, specialLifeCaseDetail, muscleReadiness,
     appTheme, reflectWorkoutColor, selectedEquipment, savedGyms,
     streak, lastStreakDate, trainingScore, hoursTrainedToday, targetDone, currentWorkoutTitle,
-    healthSyncEnabled, healthConnected,
+    healthSyncEnabled, healthConnected, loaded,
   ]);
 
   const saveSavedWorkouts = useCallback((workouts: SavedWorkout[]) => {
@@ -1271,6 +1305,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       zealTipsEnabled: true,
     });
     setIsLoggedIn(false);
+    setIsGuest(false);
     setOnboardingCompleteState(false);
     setGooglePrefill(null);
     setNewUserResetToken(t => t + 1);
@@ -1412,6 +1447,33 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     );
   }, []);
 
+  // Skip sign-in: straight to Home with a local-only profile. Onboarding is
+  // marked complete so the app doesn't gate on it; the profile is filled in later.
+  const continueAsGuest = useCallback(() => {
+    __DEV__ && console.log('[AppContext] Continuing as guest');
+    setIsGuest(true);
+    setOnboardingCompleteState(true);
+    setIsLoggedIn(true);
+    AsyncStorage.multiSet([
+      [IS_GUEST_KEY, 'true'],
+      [ONBOARDING_KEY, 'true'],
+      [IS_LOGGED_IN_KEY, 'true'],
+      // Ask the profile questions later from a Home card (same key as
+      // components/home/FinishProfileCard PROFILE_SETUP_KEY).
+      ['@zeal_profile_setup_v1', JSON.stringify({ done: [] })],
+    ]).catch((e) => __DEV__ && console.log('[AppContext] guest save error:', e));
+  }, []);
+
+  // Called after a guest signs in with Apple/Google. Nothing local is cleared: the
+  // existing first-sync (see hydrateFromCloud) pushes the on-device data to the
+  // account and merges it with anything already there.
+  const finishGuestLink = useCallback(() => {
+    __DEV__ && console.log('[AppContext] Guest linked an account');
+    setIsGuest(false);
+    AsyncStorage.removeItem(IS_GUEST_KEY).catch(() => {});
+    completeOnboarding();
+  }, [completeOnboarding]);
+
   const markDayMissed = useCallback((dateStr: string) => {
     setActivePlan(prev => {
       if (!prev) return prev;
@@ -1494,6 +1556,13 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
   }, [runPlanSchedule]);
 
   const saveState = useCallback(() => {
+    // Never write before the stored profile has loaded: a save fired that early
+    // (e.g. WorkoutTrackingContext's cold-start readiness recompute) would
+    // overwrite the user's saved profile with the in-memory defaults.
+    if (!loaded) {
+      __DEV__ && console.log('[AppContext] save skipped: profile not loaded yet');
+      return;
+    }
     const data = {
       userName,
       userPhotoUri,
@@ -1535,6 +1604,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       __DEV__ && console.log('[AppContext] save error:', e)
     );
   }, [
+    loaded,
     userName,
     userPhotoUri,
     heightFt,
@@ -1702,6 +1772,9 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       isLoggedIn,
       login,
       logout,
+      isGuest,
+      continueAsGuest,
+      finishGuestLink,
       markDayMissed,
       markDayCompleted,
       getTodayPrescription,
@@ -1749,7 +1822,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       savedWorkouts, saveSavedWorkouts,
       exercisePreferences, saveExercisePreferences,
       onboardingComplete, completeOnboarding,
-      isLoggedIn, login, logout,
+      isLoggedIn, login, logout, isGuest, continueAsGuest, finishGuestLink,
       activePlan, planSchedule, saveActivePlan,
       activeRunPlan, runPlanSchedule, saveActiveRunPlan, getTodayRunPrescription,
       markDayMissed, markDayCompleted, getTodayPrescription,

@@ -9,6 +9,7 @@ import {
   type IntervalSegment,
   type SegmentType,
 } from '@/services/intervalEngine';
+import { FONT } from '@/constants/typography';
 
 const SEGMENT_COLORS: Record<SegmentType, string> = {
   warmup: '#60a5fa',
@@ -302,7 +303,7 @@ const styles = StyleSheet.create({
   },
   repLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.6,
   },
   ringWrap: {
@@ -325,19 +326,19 @@ const styles = StyleSheet.create({
   },
   countdownSub: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0.5,
     marginTop: 2,
   },
   segmentLabel: {
     fontSize: 18,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.3,
     textAlign: 'center',
   },
   targetPace: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     marginTop: -6,
   },
   nextRow: {
@@ -355,12 +356,12 @@ const styles = StyleSheet.create({
   },
   nextLabel: {
     fontSize: 9,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.8,
   },
   nextSegmentLabel: {
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   nextDot: {
     width: 10,
@@ -378,7 +379,7 @@ const styles = StyleSheet.create({
   },
   skipButtonText: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   // Workout-wide progress
   workoutProgressTrack: {
@@ -398,12 +399,12 @@ const styles = StyleSheet.create({
   },
   workoutProgressLabel: {
     fontSize: 10,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.8,
   },
   workoutProgressLink: {
     fontSize: 11,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.3,
   },
   // Complete state
@@ -414,11 +415,11 @@ const styles = StyleSheet.create({
   },
   completeTitle: {
     fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   completeSub: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
   // Modal
   modalBackdrop: {
@@ -442,7 +443,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 17,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.2,
   },
   segmentListRow: {
@@ -462,11 +463,11 @@ const styles = StyleSheet.create({
   },
   segmentListLabel: {
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   segmentListType: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     marginTop: 1,
   },
 });

@@ -9,6 +9,7 @@ import MealEntryRow from '@/components/nutrition/MealEntryRow';
 import { mealCalories } from '@/services/nutritionUtils';
 import { MEAL_LABELS } from '@/types/nutrition';
 import type { MealEntry, MealType } from '@/types/nutrition';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   visible: boolean;
@@ -107,7 +108,7 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
   totalCal: {
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     fontSize: 15,
   },
   emptyWrap: {
@@ -115,7 +116,7 @@ const styles = StyleSheet.create({
     paddingVertical: 32,
   },
   emptyText: {
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     fontSize: 15,
   },
   addBtn: {
@@ -129,7 +130,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   addBtnText: {
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     fontSize: 15,
   },
 });

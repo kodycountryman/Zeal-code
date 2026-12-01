@@ -5,15 +5,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import PurchasesWrapper from '@/services/purchases';
 import { useAppContext } from '@/context/AppContext';
+import { TEST_ACCOUNT_ENABLED } from '@/constants/testAccount';
 
 export type SubscriptionState = 'never_seen' | 'active' | 'lapsed';
 export type PaywallVersion = 'trial' | 'no_trial';
 
 const STORAGE_KEY = '@zeal_subscription_v2';
 
-// MUST be null for TestFlight / App Store submission.
-// Set to true only for local development to bypass the paywall.
-const DEV_FORCE_PRO: boolean | null = null;
+import { DEV_FORCE_PRO } from '@/constants/devFlags'; // must be null for TestFlight / App Store
+import { useProOverride } from '@/services/breakers';
 
 interface PersistedState {
   hasEverStarted: boolean;
@@ -132,9 +132,15 @@ export const [SubscriptionProvider, useSubscription] = createContextHook(() => {
 
   const proStatusReady = persistedLoaded && (customerInfoQuery.isSuccess || customerInfoQuery.isError);
 
-  const hasPro = __DEV__ && DEV_FORCE_PRO !== null
-    ? DEV_FORCE_PRO
-    : customerInfoQuery.isSuccess && Boolean(customerInfoQuery.data?.entitlements.active['pro']);
+  // The test account (dev only, see constants/testAccount.ts) is always Pro so every feature shows populated.
+  const proOverride = useProOverride(); // live dev switch (Breaker Panel); null in release builds
+  const hasPro = proOverride !== null
+    ? proOverride
+    : TEST_ACCOUNT_ENABLED
+    ? true
+    : __DEV__ && DEV_FORCE_PRO !== null
+      ? DEV_FORCE_PRO
+      : customerInfoQuery.isSuccess && Boolean(customerInfoQuery.data?.entitlements.active['pro']);
 
   const hasPro_ref = useRef(hasPro);
   hasPro_ref.current = hasPro;

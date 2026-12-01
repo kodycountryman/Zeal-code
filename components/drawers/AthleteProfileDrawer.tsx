@@ -9,18 +9,24 @@ import {
   Alert,
   Platform,
   Animated,
+  DeviceEventEmitter,
 } from 'react-native';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
-import BaseDrawer from '@/components/drawers/BaseDrawer';
+import BaseDrawer, { CLOSE_DRAWERS_EVENT } from '@/components/drawers/BaseDrawer';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { showProGate, PRO_GOLD, PRO_LOCKED_OPACITY } from '@/services/proGate';
 import * as ImagePicker from 'expo-image-picker';
+import { saveAvatarPhoto } from '@/services/avatarPhoto';
+import AdventMedal from '@/components/advent/AdventMedal';
+import { MEDAL_TIERS, useMedalStore } from '@/services/adventChallenge';
 
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import AchievementModal, { Achievement, getAchievementIcon } from '@/components/drawers/AchievementModal';
 import { MILESTONES, computeMilestoneProgress, calcCurrentStreak } from '@/services/milestonesData';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
+import { FONT } from '@/constants/typography';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
 
 interface Props {
   visible: boolean;
@@ -39,8 +45,16 @@ export default function AthleteProfileDrawer({
 }: Props) {
   const { colors, accent, isDark } = useZealTheme();
   const { userName, setUserName, userPhotoUri, setUserPhotoUri, saveState } = useAppContext();
+  const christmasMedals = useMedalStore((st) => st.medals);
   const { hasPro, subscriptionState, openPaywall } = useSubscription();
   const { workoutHistory, prHistory } = useWorkoutTracking();
+
+  // Leaving the app's main screens (sign in / sign out from Settings) closes this
+  // sheet too, so the destination isn't hidden behind it.
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener(CLOSE_DRAWERS_EVENT, onClose);
+    return () => sub.remove();
+  }, [onClose]);
 
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(userName);
@@ -89,7 +103,7 @@ export default function AthleteProfileDrawer({
       quality: 0.8,
     });
     if (!result.canceled && result.assets[0]) {
-      setUserPhotoUri(result.assets[0].uri);
+      setUserPhotoUri(await saveAvatarPhoto(result.assets[0].uri));
       saveState();
     }
   };
@@ -99,18 +113,7 @@ export default function AthleteProfileDrawer({
     setAchievementModalVisible(true);
   };
 
-  const headerContent = (
-    <View style={styles.header}>
-      <Text style={[styles.title, { color: colors.text }]}>Athlete Profile</Text>
-      <TouchableOpacity
-        onPress={onClose}
-        activeOpacity={0.7}
-        style={styles.closeIconBtn}
-      >
-        <PlatformIcon name="x" size={20} color={colors.textSecondary} />
-      </TouchableOpacity>
-    </View>
-  );
+  const headerContent = <DrawerHeader title="Athlete Profile" onClose={onClose} />;
 
   return (
     <>
@@ -255,6 +258,25 @@ export default function AthleteProfileDrawer({
               </TouchableOpacity>
             )}
           </View>
+
+          {christmasMedals.length > 0 && (
+            <>
+              <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Christmas medals</Text>
+              <View style={[styles.achievementsGrid, { backgroundColor: colors.card, marginBottom: 16, flexWrap: 'wrap', gap: 8, padding: 14 }]}>
+                {[...christmasMedals]
+                  .sort((a, b) => b.year - a.year || MEDAL_TIERS.findIndex((m) => m.tier === b.tier) - MEDAL_TIERS.findIndex((m) => m.tier === a.tier))
+                  .map((m) => (
+                    <View key={`${m.year}-${m.tier}`} style={{ alignItems: 'center', width: 78 }}>
+                      <AdventMedal tier={m.tier} size={54} />
+                      <Text style={{ color: colors.text, fontSize: 11, fontWeight: '600', marginTop: 2 }}>
+                        {MEDAL_TIERS.find((t) => t.tier === m.tier)?.label}
+                      </Text>
+                      <Text style={{ color: colors.textMuted, fontSize: 10 }}>Advent {m.year}</Text>
+                    </View>
+                  ))}
+              </View>
+            </>
+          )}
 
           <View style={[styles.menuCard, { backgroundColor: colors.card }]}>
             <TouchableOpacity
@@ -427,7 +449,7 @@ const styles = StyleSheet.create({
   },
   statsSubtitle: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
   memberBadge: {
     borderWidth: 1.5,
@@ -453,7 +475,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     letterSpacing: 0.2,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     marginLeft: 4,
   },
   achievementsWrapper: {

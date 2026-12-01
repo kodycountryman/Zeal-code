@@ -24,7 +24,11 @@ import {
   normalizeSetCounts,
   broadMuscleNamesFromRawCounts,
 } from '@/utils/muscleReadiness';
-import { resolvePushPullLegs } from '@/utils/training';
+import { resolvePushPullLegs, isAutoPPL } from '@/utils/training';
+import { useAffinityStore } from '@/services/exerciseAffinity';
+import { registerWeeklyVolumeProvider } from '@/services/workoutEngine';
+import { weeklySetsByMuscle } from '@/utils/weeklyVolume';
+import { nextPlannedSession } from '@/services/workoutSession';
 
 const HISTORY_KEY = '@zeal_workout_history_v1';
 
@@ -37,6 +41,12 @@ function parseRepsRange(reps: string): { min: number; max: number } | null {
   const b = parseInt(m[2], 10);
   if (!a || !b || a === b) return null;
   return { min: Math.min(a, b), max: Math.max(a, b) };
+}
+
+/** Items of `a`, then the items of `b` whose key isn't already present. */
+function mergeUnique<T>(a: T[], b: T[], key: (item: T) => string): T[] {
+  const seen = new Set(a.map(key));
+  return [...a, ...b.filter(item => !seen.has(key(item)))];
 }
 
 function rampedReps(range: { min: number; max: number }, setIndex: number, totalSets: number): number {
@@ -132,6 +142,9 @@ export interface WorkoutLog {
   /** 1-tap subjective state captured post-workout. Display-only — does not
    *  affect training score. */
   mood?: 'rough' | 'low' | 'neutral' | 'good' | 'great';
+  /** Trained on a plan rest day (revealed from behind the rest-day frost). The
+   *  plan's rest day stays a rest day; the session still counts for history. */
+  isBonus?: boolean;
   /** Muscles the user flagged as currently sore. Lowercase canonical ids
    *  matching MUSCLE_GROUPS. Feeds Muscle Readiness on save. */
   soreMuscles?: string[];
@@ -381,6 +394,13 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
   const [lastSavedLogId, setLastSavedLogId] = useState<string | null>(null);
 
   const [workoutHistory, setWorkoutHistory] = useState<WorkoutLog[]>([]);
+  // The engine reads this week's per-muscle sets to steer volume toward weekly targets.
+  const workoutHistoryForVolumeRef = useRef<WorkoutLog[]>([]);
+  workoutHistoryForVolumeRef.current = workoutHistory;
+  useEffect(() => {
+    registerWeeklyVolumeProvider(() => weeklySetsByMuscle(workoutHistoryForVolumeRef.current));
+    return () => registerWeeklyVolumeProvider(null);
+  }, []);
   const [prHistory, setPrHistory] = useState<PersonalRecord[]>([]);
   const [weeklyHoursMin, setWeeklyHoursMin] = useState<number>(0);
 
@@ -452,7 +472,14 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       }
     }
 
-    const todayPrescription = ctx.getTodayPrescription();
+    // Rest day: never build from the rest prescription. It has no style or split,
+    // and the engine takes those from the prescription, so the workout came out
+    // empty. Pull the next planned session forward instead (the Train tab shows
+    // it behind the rest-day frost); with none left, use the user's settings.
+    const scheduledRx = ctx.getTodayPrescription();
+    const todayPrescription = hasPlan && scheduledRx?.is_rest
+      ? nextPlannedSession(ctx.planSchedule, todayStr)
+      : scheduledRx;
     const lm = ctx.lastModifyState;
 
     // Mimic the effective-params logic from the Workout tab.
@@ -466,7 +493,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
         ? todayPrescription.session_type
         : (lm?.split ?? ctx.trainingSplit)
     );
-    const effectiveSplit = rawSplit === 'Push, Pull, Legs'
+    const effectiveSplit = isAutoPPL(rawSplit, effectiveStyle)
       ? resolvePushPullLegs(ctx.muscleReadiness)
       : rawSplit;
     const effectiveDuration = ov?.duration ?? (
@@ -617,6 +644,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
   // Visibility for the Log Previous Workout drawer (FAB menu entry). Lives
   // in context so the FAB in FloatingDock can trigger a drawer mounted on Home.
   const [logPreviousVisible, setLogPreviousVisible] = useState<boolean>(false);
+  // The most recent manual "Log a Workout" save, so a toast can offer Undo.
+  const [lastLoggedWorkout, setLastLoggedWorkout] = useState<{ id: string; summary: string } | null>(null);
   const [calendarModalVisible, setCalendarModalVisible] = useState<boolean>(false);
   const [workoutLogDetailVisible, setWorkoutLogDetailVisible] = useState<boolean>(false);
   const [buildWorkoutVisible, setBuildWorkoutVisible] = useState<boolean>(false);
@@ -682,7 +711,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       if (dailyRaw) {
         try {
           const data = JSON.parse(dailyRaw) as DailyGeneratedSnapshot;
-          if (data?.date === todayStr && data?.workout) {
+          // An empty cached workout (no exercises) is ignored and regenerated.
+          if (data?.date === todayStr && data?.workout && (data.workout.workout?.length ?? 0) > 0) {
             setCurrentGeneratedWorkout(data.workout);
             generatedForDateRef.current = todayStr;
             if (typeof data.title === 'string' && data.title.trim()) {
@@ -742,17 +772,27 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       CloudSync.pullWorkoutHistory(userId),
       CloudSync.pullPersonalRecords(userId),
     ]).then(([cloudHistory, cloudPRs]) => {
-      if (cloudHistory && cloudHistory.length > 0) {
-        setWorkoutHistory(cloudHistory.slice(0, 100));
-        AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(cloudHistory.slice(0, 100))).catch(() => {});
-      } else if (historyRef.current.length > 0) {
-        void CloudSync.pushWorkoutHistory(userId, historyRef.current);
+      // Merge, never replace: sessions logged on this device before signing in
+      // (e.g. as a guest) are kept alongside the account's cloud history, and
+      // the union is pushed back up (upserts are idempotent per client id).
+      if (cloudHistory) {
+        const local = historyRef.current;
+        const merged = mergeUnique(cloudHistory, local, l => l.id)
+          .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+          .slice(0, 100);
+        setWorkoutHistory(merged);
+        AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(merged)).catch(() => {});
+        const cloudIds = new Set(cloudHistory.map(l => l.id));
+        if (local.some(l => !cloudIds.has(l.id))) void CloudSync.pushWorkoutHistory(userId, merged);
       }
-      if (cloudPRs && cloudPRs.length > 0) {
-        setPrHistory(cloudPRs);
-        AsyncStorage.setItem(PR_KEY, JSON.stringify(cloudPRs)).catch(() => {});
-      } else if (prsRef.current.length > 0) {
-        void CloudSync.pushPersonalRecords(userId, prsRef.current);
+      if (cloudPRs) {
+        const local = prsRef.current;
+        const prKey = (pr: PersonalRecord) => `${pr.exerciseName}|${pr.type}|${pr.value}|${pr.date}`;
+        const merged = mergeUnique(cloudPRs, local, prKey);
+        setPrHistory(merged);
+        AsyncStorage.setItem(PR_KEY, JSON.stringify(merged)).catch(() => {});
+        const cloudKeys = new Set(cloudPRs.map(prKey));
+        if (local.some(pr => !cloudKeys.has(prKey(pr)))) void CloudSync.pushPersonalRecords(userId, merged);
       }
     }).catch((e) => __DEV__ && console.warn('[Tracking] cloud hydrate error:', e));
   }, [historyLoaded, ctx.currentUserId]);
@@ -1059,59 +1099,110 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     }
   }, []);
 
+  // Default set rows for an exercise, from set `fromIndex` up to its prescription:
+  // suggested weight, and reps following today's prescription (range ramp or
+  // target). The last session's rep count must not override the program, or the
+  // wheels contradict the card's "sets × reps" metadata.
+  const buildDefaultSets = useCallback((exercise: WorkoutExercise, fromIndex = 0): SetLog[] => {
+    const weightData = getSuggestedWeight(exercise, prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight);
+    const targetReps = parseInt(exercise.reps, 10) || 8;
+    const repsRange = parseRepsRange(exercise.reps);
+    return Array.from({ length: Math.max(0, exercise.sets - fromIndex) }, (_, k) => {
+      const i = fromIndex + k;
+      return {
+        setNumber: i + 1,
+        weight: Math.round(weightData.suggestedWeight / 5) * 5,
+        reps: repsRange ? rampedReps(repsRange, i, exercise.sets) : targetReps,
+        done: false,
+      };
+    });
+  }, [prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight]);
+
+  /** A log is only reusable if it still describes this exercise (a swap keeps the id). */
+  const reusableLog = (log: ExerciseLog | undefined, exercise: WorkoutExercise): log is ExerciseLog =>
+    !!log && log.exerciseName === exercise.name;
+
+  /**
+   * The set rows an exercise has, or will have once its log is created, without
+   * changing any state. Lets the session engine plan sets the user hasn't opened yet.
+   */
+  const previewSets = useCallback((exercise: WorkoutExercise): SetLog[] => {
+    const existing = exerciseLogs[exercise.id];
+    if (!reusableLog(existing, exercise)) return buildDefaultSets(exercise);
+    if (existing.sets.length >= exercise.sets) return existing.sets;
+    return [...existing.sets, ...buildDefaultSets(exercise, existing.sets.length)];
+  }, [exerciseLogs, buildDefaultSets]);
+
   const initExerciseLog = useCallback((exercise: WorkoutExercise) => {
     const existing = exerciseLogs[exercise.id];
-    // A log is only reusable if it still describes this exercise. After a
-    // swap the id is preserved but the movement changes, and a modify can
+    // After a swap the id is preserved but the movement changes, and a modify can
     // change the prescription — stale logs desync the wheels from the card
     // metadata, so reconcile instead of blindly returning.
-    if (existing && existing.exerciseName === exercise.name) {
+    if (reusableLog(existing, exercise)) {
       if (existing.sets.length >= exercise.sets) return;
       // Prescription grew (e.g. modify raised the set count) — pad with
       // fresh default rows, never trim rows the user may have logged.
-      const weightData = getSuggestedWeight(exercise, prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight);
-      const targetReps = parseInt(exercise.reps, 10) || 8;
-      const padRange = parseRepsRange(exercise.reps);
-      const padded: SetLog[] = [
-        ...existing.sets,
-        ...Array.from({ length: exercise.sets - existing.sets.length }, (_, i) => ({
-          setNumber: existing.sets.length + i + 1,
-          weight: Math.round(weightData.suggestedWeight / 5) * 5,
-          reps: padRange ? rampedReps(padRange, existing.sets.length + i, exercise.sets) : targetReps,
-          done: false,
-        })),
-      ];
+      const padded: SetLog[] = [...existing.sets, ...buildDefaultSets(exercise, existing.sets.length)];
       setExerciseLogs(prev => ({ ...prev, [exercise.id]: { ...existing, sets: padded } }));
       __DEV__ && console.log('[Tracking] Padded exercise log to match prescription:', exercise.name, existing.sets.length, '→', exercise.sets);
       return;
     }
 
-    const weightData = getSuggestedWeight(exercise, prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight);
-    const targetReps = parseInt(exercise.reps, 10) || 8;
-    const repsRange = parseRepsRange(exercise.reps);
-
-    const sets: SetLog[] = Array.from({ length: exercise.sets }, (_, i) => ({
-      setNumber: i + 1,
-      weight: Math.round(weightData.suggestedWeight / 5) * 5,
-      // Reps follow today's prescription (range ramp or target) — the last
-      // session's rep count must not override the program, or the wheels
-      // contradict the card's "sets × reps" metadata.
-      reps: repsRange ? rampedReps(repsRange, i, exercise.sets) : targetReps,
-      done: false,
-    }));
-
     const log: ExerciseLog = {
       exerciseId: exercise.id,
       exerciseName: exercise.name,
       muscleGroup: exercise.muscleGroup,
-      sets,
+      sets: buildDefaultSets(exercise),
       completed: false,
       prHit: false,
     };
 
     setExerciseLogs(prev => ({ ...prev, [exercise.id]: log }));
-    __DEV__ && console.log('[Tracking] Initialized exercise log:', exercise.name, 'suggested:', weightData.suggestedWeight, 'last:', weightData.lastWeight);
-  }, [exerciseLogs, prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight]);
+    __DEV__ && console.log('[Tracking] Initialized exercise log:', exercise.name);
+  }, [exerciseLogs, buildDefaultSets]);
+
+  /**
+   * Apply sets that were logged outside the app (the Live Activity / Control
+   * Center quick-log button). Creates any missing logs and marks each set done
+   * (never toggles one back off), in a single state update, then resumes the rest
+   * countdown that started on the Lock Screen if it's still running.
+   */
+  const applyExternalSetLogs = useCallback((
+    entries: { exercise: WorkoutExercise; setIndex: number; weight?: number; reps?: number }[],
+    rest: { endsAt: number; totalSeconds: number } | null,
+  ) => {
+    if (entries.length > 0) {
+      setExerciseLogs(prev => {
+        const next = { ...prev };
+        for (const { exercise, setIndex, weight, reps } of entries) {
+          const current = next[exercise.id];
+          const log: ExerciseLog = reusableLog(current, exercise)
+            ? current
+            : { exerciseId: exercise.id, exerciseName: exercise.name, muscleGroup: exercise.muscleGroup, sets: [], completed: false, prHit: false };
+          const sets = [...log.sets];
+          if (sets.length <= setIndex) sets.push(...buildDefaultSets(exercise, sets.length));
+          const set = sets[setIndex];
+          if (!set || set.done) continue;
+          sets[setIndex] = {
+            ...set,
+            done: true,
+            weight: weight ?? set.weight,
+            reps: reps ?? set.reps,
+          };
+          next[exercise.id] = { ...log, sets };
+        }
+        return next;
+      });
+    }
+    if (rest && rest.endsAt > Date.now()) {
+      restTotalRef.current = rest.totalSeconds;
+      restEndWallRef.current = rest.endsAt;
+      restRemainingRef.current = Math.ceil((rest.endsAt - Date.now()) / 1000);
+      setRestTimeTotal(rest.totalSeconds);
+      setIsRestActive(true);
+      setShowRestTimer(true);
+    }
+  }, [buildDefaultSets]);
 
   // Keep each exercise's header weight string in lockstep with the live
   // suggestion engine — the same source the log wheels prefill from — so the
@@ -1362,9 +1453,11 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     const sessionId = generateId();
     const sessionStartISO = new Date(Date.now() - workoutElapsedRef.current * 1000).toISOString();
     saveTimeRef.current = Date.now();
+    const restDayPlan = ctx.getTodayPrescription();
     const logEntry: WorkoutLog = {
       id: sessionId,
       date: getTodayStr(),
+      isBonus: !!(ctx.activePlan && restDayPlan?.is_rest) || undefined,
       workoutName: activeWorkout?.split ?? 'Workout',
       workoutStyle: activeWorkout?.style ?? 'Strength',
       split: activeWorkout?.split ?? '',
@@ -1389,6 +1482,10 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     };
     lastAdaptiveOverrideRef.current = { applied: false, reason: null };
     setAdaptiveOverride({ applied: false, reason: null });
+    // Learn from what you actually did: exercises with at least one completed set.
+    useAffinityStore.getState().recordCompleted(
+      logEntry.exercises.filter((e) => e.sets.some((st) => st.done)).map((e) => e.exerciseName),
+    );
 
     const newHistory = [logEntry, ...workoutHistory];
     setWorkoutHistory(newHistory);
@@ -1649,8 +1746,13 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     date: string;
     style: string;
     duration: number;
-    muscleGroups: string[];
-    rpe: number;
+    /** How it felt. Optional — maps to RPE/difficulty when given. */
+    effort?: 'easy' | 'good' | 'hard';
+    /** Legacy numeric effort (health imports etc.). Overrides `effort`'s RPE. */
+    rpe?: number;
+    muscleGroups?: string[];
+    /** Optional exercise detail; makes the log count toward volume and PRs. */
+    exercises?: { name: string; muscleGroup: string; sets: { weight: number; reps: number }[] }[];
     calories?: number;
     startTime?: string;
     endTime?: string;
@@ -1658,31 +1760,58 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     maxHeartRate?: number;
     distanceMeters?: number;
     notes?: string;
-  }) => {
-    let difficulty: DifficultyLevel;
-    if (input.rpe <= 3) difficulty = 'easy';
-    else if (input.rpe <= 6) difficulty = 'moderate';
-    else if (input.rpe <= 8) difficulty = 'hard';
-    else difficulty = 'brutal';
+  }): string => {
+    const effort = input.effort ?? 'good';
+    const rpe = input.rpe ?? (effort === 'easy' ? 3 : effort === 'hard' ? 8 : 6);
+    const difficulty: DifficultyLevel =
+      rpe <= 3 ? 'easy' : rpe <= 6 ? 'moderate' : rpe <= 8 ? 'hard' : 'brutal';
+
+    const id = generateId();
+    const exerciseLogs: ExerciseLog[] = (input.exercises ?? [])
+      .filter((e) => e.sets.length > 0)
+      .map((e) => ({
+        exerciseId: e.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        exerciseName: e.name,
+        muscleGroup: e.muscleGroup,
+        sets: e.sets.map((st, i) => ({ setNumber: i + 1, weight: st.weight, reps: st.reps, done: true })),
+        completed: true,
+        prHit: false,
+      }));
+    const totalSets = exerciseLogs.reduce((n, e) => n + e.sets.length, 0);
+    const totalVolume = exerciseLogs.reduce(
+      (n, e) => n + e.sets.reduce((v, st) => v + st.weight * st.reps, 0), 0,
+    );
+
+    // Score: time scaled by how hard it felt, plus volume when exercises are
+    // given. Capped like a live session so a long log can't dwarf real work.
+    const effortMult = effort === 'easy' ? 0.8 : effort === 'hard' ? 1.25 : 1;
+    const score = Math.min(
+      50,
+      Math.max(1, Math.round((input.duration / 6) * effortMult + Math.floor(totalVolume / 1000))),
+    );
+
+    const muscleGroups = input.muscleGroups && input.muscleGroups.length > 0
+      ? input.muscleGroups
+      : Array.from(new Set(exerciseLogs.map((e) => e.muscleGroup).filter(Boolean)));
 
     const logEntry: WorkoutLog = {
-      id: generateId(),
+      id,
       date: input.date,
       workoutName: `${input.style} Session`,
       workoutStyle: input.style,
       split: '',
       duration: input.duration,
-      exercises: [],
-      totalSets: 0,
-      totalVolume: 0,
+      exercises: exerciseLogs,
+      totalSets,
+      totalVolume,
       prsHit: 0,
-      trainingScore: 0,
+      trainingScore: score,
       difficulty,
       starRating: 3,
-      rpe: input.rpe,
+      rpe,
       whatWentWell: [],
       isManualLog: true,
-      muscleGroups: input.muscleGroups,
+      muscleGroups,
       calories: input.calories,
       startTime: input.startTime,
       endTime: input.endTime,
@@ -1690,8 +1819,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       maxHeartRate: input.maxHeartRate ?? null,
       distanceMeters: input.distanceMeters ?? null,
       notes: input.notes,
-      // Manual logs are inherently "complete feedback" — the user picked
-      // every value when filling the form. No Add Feedback CTA for these.
+      // Manual logs are complete as entered; no feedback prompt, no star rating.
       feedbackComplete: true,
     };
 
@@ -1699,8 +1827,28 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     setWorkoutHistory(newHistory);
     AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(newHistory.slice(0, 100))).catch(console.warn);
 
-    // Streak is login-based (rolled in AppContext on app open/foreground);
-    // workout completion no longer overwrites it.
+    // Baseline PRs for any exercise we haven't seen before.
+    if (exerciseLogs.length > 0) {
+      const updatedPRs = [...prHistory];
+      for (const log of exerciseLogs) {
+        const maxW = Math.max(...log.sets.map((st) => st.weight));
+        const maxR = Math.max(...log.sets.map((st) => st.reps));
+        if (maxW > 0 && !updatedPRs.some((p) => p.exerciseName === log.exerciseName && p.type === 'weight')) {
+          updatedPRs.push({ exerciseName: log.exerciseName, type: 'weight', value: maxW, date: input.date, sessionId: id });
+        }
+        if (maxR > 0 && !updatedPRs.some((p) => p.exerciseName === log.exerciseName && p.type === 'reps')) {
+          updatedPRs.push({ exerciseName: log.exerciseName, type: 'reps', value: maxR, date: input.date, sessionId: id });
+        }
+      }
+      setPrHistory(updatedPRs);
+      AsyncStorage.setItem(PR_KEY, JSON.stringify(updatedPRs)).catch(console.warn);
+    }
+
+    ctx.setTrainingScore(ctx.trainingScore + score);
+    ctx.setTargetDone(ctx.targetDone + score);
+    if (muscleGroups.length > 0) {
+      ctx.setMuscleReadiness(recalculateReadinessFromHistory(newHistory, new Date()));
+    }
 
     // Only bump weekly-hours when the logged date falls in the current week;
     // older logs are valid history but don't change "this week".
@@ -1711,9 +1859,12 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       AsyncStorage.setItem(WEEKLY_HOURS_KEY, JSON.stringify({ weekStart, minutes: newMinutes })).catch(console.warn);
       const hoursVal = Math.round(newMinutes / 60 * 10) / 10;
       ctx.setHoursTrainedToday(hoursVal >= 1 ? `${hoursVal}h` : `${newMinutes}m`);
-      ctx.saveState();
     }
-  }, [workoutHistory, weeklyHoursMin, ctx]);
+    ctx.saveState();
+
+    setLastLoggedWorkout({ id, summary: `${input.style} · ${input.duration} min` });
+    return id;
+  }, [workoutHistory, prHistory, weeklyHoursMin, ctx]);
 
   const markImportSeen = useCallback((importId: string) => {
     void AsyncStorage.getItem(SEEN_HEALTH_IMPORTS_KEY).then(raw => {
@@ -1943,9 +2094,15 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     return Math.round(relevant.reduce((sum, m) => sum + m.value, 0) / relevant.length);
   }, [activeWorkout, ctx.muscleReadiness]);
 
+  // Today's real workouts (live or planned). Manual "Log a Workout" entries are
+  // extra sessions and don't mark the planned workout as done.
   const todayLogs = useMemo(() => {
     const today = getTodayStr();
-    return workoutHistory.filter(l => l.date === today);
+    return workoutHistory.filter(l => l.date === today && !l.isManualLog);
+  }, [workoutHistory]);
+  const todayManualLogs = useMemo(() => {
+    const today = getTodayStr();
+    return workoutHistory.filter(l => l.date === today && l.isManualLog);
   }, [workoutHistory]);
 
   return useMemo(() => ({
@@ -1954,6 +2111,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     isPaused,
     isRestActive,
     restTimeRemainingRef: restRemainingRef,
+    /** Date.now() at which the running rest countdown reaches zero. */
+    restEndsAtRef: restEndWallRef,
     restTimeTotal,
     showRestTimer,
     isTimerMinimized,
@@ -1985,6 +2144,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     ensureTodayWorkoutGenerated,
     logPreviousVisible,
     setLogPreviousVisible,
+    lastLoggedWorkout,
+    setLastLoggedWorkout,
     calendarModalVisible,
     setCalendarModalVisible,
     workoutLogDetailVisible,
@@ -2007,6 +2168,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     readinessPercent,
     weeklyHoursMin,
     todayLogs,
+    todayManualLogs,
 
     startWorkout,
     pauseWorkout,
@@ -2044,6 +2206,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     getLogsForDate,
     getExerciseSuggestion,
     getLastSetsForExercise,
+    previewSets,
+    applyExternalSetLogs,
     pendingHealthImports,
     duplicateCandidates,
     healthImportReviewVisible,
@@ -2059,7 +2223,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     restTimeTotal, showRestTimer, isTimerMinimized, setIsTimerMinimized, autoRestTimer, handleSetAutoRestTimer, exerciseLogs, expandedExercise,
     postWorkoutStep, selectedDifficulty, selectedStarRating, selectedRpe, whatWentWell,
     sessionScoreBreakdown, sessionPRs, confirmedPRs, workoutHistory, prHistory, activeWorkout,
-    logPreviousVisible, calendarModalVisible, workoutLogDetailVisible,
+    logPreviousVisible, lastLoggedWorkout, todayManualLogs, calendarModalVisible, workoutLogDetailVisible,
     buildWorkoutVisible, workoutPlanVisible, planChooserVisible, exerciseCatalogVisible, activePlanVisible,
     selectedLogId, selectedLog, completedExerciseCount, liveTrainingScore,
     readinessPercent, weeklyHoursMin, todayLogs,
@@ -2072,7 +2236,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     applyFeedbackPatch, openFeedbackForLog, lastSavedLogId, adaptiveOverride, recordAdaptiveOverride,
     dismissPostWorkout, completeWorkout,
     logPreviousWorkout, removeWorkoutLog, getLogForDate, getLogsForDate,
-    getExerciseSuggestion, getLastSetsForExercise,
+    getExerciseSuggestion, getLastSetsForExercise, previewSets, applyExternalSetLogs,
     pendingHealthImports, duplicateCandidates, healthImportReviewVisible, setHealthImportReviewVisible,
     acceptHealthImport, dismissHealthImport, mergeDuplicate, keepBothDuplicate, dismissDuplicate,
     resetTrackingData,

@@ -8,6 +8,7 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { MEAL_LABELS } from '@/types/nutrition';
 import type { AIFoodResult } from '@/services/aiFoodScanner';
 import { generateId } from '@/services/nutritionUtils';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   result: AIFoodResult | null;
@@ -167,7 +168,7 @@ const styles = StyleSheet.create({
     paddingVertical: 40,
   },
   emptyText: {
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     fontSize: 15,
     textAlign: 'center',
     paddingHorizontal: 32,
@@ -183,7 +184,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   foodName: {
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     fontSize: 16,
     flex: 1,
   },
@@ -193,12 +194,12 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   badgeText: {
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     fontSize: 11,
     textTransform: 'capitalize',
   },
   servingText: {
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     fontSize: 13,
   },
   macroRow: {
@@ -214,11 +215,11 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   macroValue: {
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     fontSize: 15,
   },
   macroLabel: {
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     fontSize: 11,
     textTransform: 'uppercase',
   },
@@ -236,7 +237,7 @@ const styles = StyleSheet.create({
   logBtnText: {
     color: '#fff',
     fontSize: 17,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.2,
   },
 });

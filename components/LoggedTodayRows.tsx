@@ -1,0 +1,57 @@
+import React from 'react';
+import { View, Text, StyleSheet } from 'react-native';
+import { PlatformIcon } from '@/components/PlatformIcon';
+import GlassCard from '@/components/GlassCard';
+import { useZealTheme } from '@/context/AppContext';
+import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
+import { FONT, IOS_TEXT } from '@/constants/typography';
+
+/**
+ * Workouts logged by hand today ("Log a Workout"). They're extra sessions: they
+ * show here beside the planned workout instead of marking it complete.
+ */
+export default function LoggedTodayRows() {
+  const { colors, isDark } = useZealTheme();
+  const tracking = useWorkoutTracking();
+  const logs = tracking.todayManualLogs;
+  if (logs.length === 0) return null;
+
+  return (
+    <View style={styles.wrap}>
+      {logs.map((log) => (
+        <GlassCard
+          key={log.id}
+          variant={isDark ? 'glass' : 'solid'}
+          onPress={() => {
+            tracking.setSelectedLogId(log.id);
+            tracking.setWorkoutLogDetailVisible(true);
+          }}
+          style={styles.card}
+        >
+          <View style={styles.row}>
+            <View style={styles.dot} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+                Logged today · {log.workoutStyle}
+              </Text>
+              <Text style={[styles.sub, { color: colors.textSecondary }]} numberOfLines={1}>
+                {log.duration} min{log.exercises.length > 0 ? ` · ${log.exercises.length} ${log.exercises.length === 1 ? 'exercise' : 'exercises'}` : ''}
+                {log.trainingScore > 0 ? ` · +${log.trainingScore} score` : ''}
+              </Text>
+            </View>
+            <PlatformIcon name="chevron-right" size={14} color={colors.textMuted} strokeWidth={2.6} />
+          </View>
+        </GlassCard>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { gap: 10, marginBottom: 12 },
+  card: { borderRadius: 22 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 14, gap: 12 },
+  dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#22c55e' },
+  title: { ...IOS_TEXT.callout, ...FONT.semibold },
+  sub: { ...IOS_TEXT.footnote, ...FONT.regular, marginTop: 2 },
+});

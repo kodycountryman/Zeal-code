@@ -1,0 +1,7 @@
+{
+  "platforms": ["apple"],
+  "apple": {
+    "modules": ["ZealNativeSheetModule"],
+    "podspecPath": "ZealNativeSheet.podspec"
+  }
+}

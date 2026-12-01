@@ -19,7 +19,7 @@ export interface StyleControlConfig {
 export const WORKOUT_SESSION_CONFIG: Record<string, StyleControlConfig> = {
   Strength: {
     slot_label: 'TRAINING SPLIT',
-    slot_options: ['Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Full Body'],
+    slot_options: ['Auto', 'Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Full Body'],
     show_specific_muscles: true,
     muscles_label: 'SPECIFIC MUSCLES',
     show_rest_slider: true,
@@ -29,7 +29,7 @@ export const WORKOUT_SESSION_CONFIG: Record<string, StyleControlConfig> = {
   },
   Bodybuilding: {
     slot_label: 'TRAINING SPLIT',
-    slot_options: ['Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Full Body', 'Bro Split', 'Arnold Split'],
+    slot_options: ['Auto', 'Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Full Body', 'Bro Split', 'Arnold Split'],
     show_specific_muscles: true,
     muscles_label: 'SPECIFIC MUSCLES',
     show_rest_slider: true,

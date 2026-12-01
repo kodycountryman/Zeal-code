@@ -21,6 +21,7 @@ import { getWorkoutComparison } from '@/services/workoutComparison';
 import { captureAndShareWorkout } from '@/services/workoutShareService';
 import PostWorkoutShareCard from '@/components/PostWorkoutShareCard';
 import type { View as RNView } from 'react-native';
+import { FONT } from '@/constants/typography';
 
 type Mood = 'rough' | 'low' | 'neutral' | 'good' | 'great';
 
@@ -429,13 +430,13 @@ const styles = StyleSheet.create({
   },
   styleBadgeText: {
     fontSize: 10,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 1.0,
     color: '#fff',
   },
   workoutName: {
     fontSize: 22,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.4,
   },
   statRow: {
@@ -450,12 +451,12 @@ const styles = StyleSheet.create({
   },
   statValue: {
     fontSize: 18,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.3,
   },
   statLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0.2,
   },
   comparisonRow: {
@@ -467,7 +468,7 @@ const styles = StyleSheet.create({
   comparisonText: {
     flex: 1,
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   prCard: {
     padding: 16,
@@ -481,7 +482,7 @@ const styles = StyleSheet.create({
   },
   prTitle: {
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.2,
   },
   prRow: {
@@ -493,18 +494,18 @@ const styles = StyleSheet.create({
   prExerciseName: {
     flex: 1,
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   prValue: {
     fontSize: 14,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   section: {
     gap: 10,
   },
   sectionLabel: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0,
   },
   moodRow: {
@@ -550,7 +551,7 @@ const styles = StyleSheet.create({
   },
   shareButtonText: {
     fontSize: 14,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.2,
   },
   footer: {

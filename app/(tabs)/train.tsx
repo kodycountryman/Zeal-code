@@ -44,9 +44,13 @@ import { useAppContext, useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking, useWorkoutElapsed } from '@/context/WorkoutTrackingContext';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import ModeToggleIcons from '@/components/train/ModeToggleIcons';
+import NativeHeaderScreen from '@/components/NativeHeaderScreen';
+import { GlassButton } from '@/modules/zeal-native-sheet/src';
+import { IS_IOS_27 } from '@/constants/platform';
 import MiniSessionBar from '@/components/train/MiniSessionBar';
-import WorkoutScreen, { openWorkoutProfileDrawer } from './workout';
+import WorkoutScreen, { openWorkoutProfileDrawer, openWorkoutFocus } from './workout';
 import RunScreen, { openRunSettingsDrawer } from './run';
+import { FONT } from '@/constants/typography';
 
 // Shared timing for the content slide, gear entrance, and title crossfade.
 // `withTiming` (not `withSpring`) because a spring's tail-end overshoot was
@@ -60,7 +64,7 @@ const SLIDE_EASING = Easing.out(Easing.cubic);
 // Small white elapsed clock shown in the header while a workout is active.
 // Isolated component so the per-second tick re-renders only this text.
 function HeaderElapsedClock() {
-  const { colors, isDark } = useZealTheme();
+  const { colors } = useZealTheme();
   const elapsed = useWorkoutElapsed();
   const m = Math.floor(elapsed / 60);
   const s = elapsed % 60;
@@ -69,14 +73,46 @@ function HeaderElapsedClock() {
     ? `${h}:${(m % 60).toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
     : `${m}:${s.toString().padStart(2, '0')}`;
   return (
-    <View style={[styles.headerClock, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }]}>
-      <Text style={[styles.headerClockText, { color: colors.text }]}>{label}</Text>
-    </View>
+    <Text style={[styles.headerClockText, { color: colors.textSecondary }]}>{label}</Text>
+  );
+}
+
+// The mode switch for an active workout: one capsule that opens Focus mode (the
+// one-set-at-a-time view). Replaces the Workout/Run toggle while a workout runs.
+function FocusPill() {
+  const { colors, accent } = useZealTheme();
+  const onPress = useCallback(() => openWorkoutFocus(), []);
+  if (IS_IOS_27) {
+    // A native glass button: React touch handling is unreliable inside a bar item.
+    return (
+      <GlassButton
+        title="Focus"
+        symbol="scope"
+        kind="secondary"
+        size="small"
+        onPress={onPress}
+        testID="train-focus-pill"
+        accessibilityLabel="Open Focus mode"
+      />
+    );
+  }
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.7}
+      style={[styles.focusPill, { backgroundColor: colors.card }]}
+      accessibilityRole="button"
+      accessibilityLabel="Open Focus mode"
+      testID="train-focus-pill"
+    >
+      <PlatformIcon name="compass" size={14} color={accent} />
+      <Text style={[styles.focusPillText, { color: colors.text }]}>Focus</Text>
+    </TouchableOpacity>
   );
 }
 
 export default function TrainScreen() {
-  const { mode, loaded, syncFromQueryParam } = useTrain();
+  const { mode, setMode, loaded, syncFromQueryParam } = useTrain();
   const { colors } = useZealTheme();
   const { userPhotoUri, activePlan, activeRunPlan } = useAppContext();
   const tracking = useWorkoutTracking();
@@ -146,8 +182,8 @@ export default function TrainScreen() {
   }, [mode, gearProgress]);
   const gearStyle = useAnimatedStyle(() => ({
     opacity: gearProgress.value,
-    width: interpolate(gearProgress.value, [0, 1], [0, 40]),
-    transform: [{ translateX: interpolate(gearProgress.value, [0, 1], [20, 0]) }],
+    width: interpolate(gearProgress.value, [0, 1], [0, 32]),
+    transform: [{ translateX: interpolate(gearProgress.value, [0, 1], [16, 0]) }],
   }));
 
   // ── Title crossfade ────────────────────────────────────────────────────
@@ -176,9 +212,38 @@ export default function TrainScreen() {
     openRunSettingsDrawer();
   }, []);
 
+  // While a workout is running there's no Workout/Run switch (a run isn't started
+  // mid-workout); the header shows the clock in the middle and a Focus pill instead.
+  const workoutRunning = tracking.isWorkoutActive;
+  useEffect(() => {
+    if (workoutRunning && mode !== 'workout') setMode('workout');
+  }, [workoutRunning, mode, setMode]);
+  const inWorkout = workoutRunning && mode === 'workout';
+
   if (!loaded) return null;
 
   return (
+    <NativeHeaderScreen
+      title={mode === 'run' ? 'Run' : 'Workout'}
+      leftTitle={mode === 'run' ? 'Run' : 'Workout'}
+      onAvatarPress={handleAvatarPress}
+      right={
+        <View style={styles.rightCluster}>
+          {inWorkout ? <><HeaderElapsedClock /><FocusPill /></> : <ModeToggleIcons />}
+          {mode === 'run' && (
+            // A native glass button: React touch handling is unreliable inside a bar item.
+            <GlassButton
+              symbol="gearshape"
+              kind="secondary"
+              diameter={34}
+              onPress={handleGearPress}
+              testID="train-overlay-settings"
+              accessibilityLabel="Run settings"
+            />
+          )}
+        </View>
+      }
+    >
     <View style={[styles.root, { backgroundColor: colors.background }]} collapsable={false}>
       {/* Sliding content — both screens mounted side-by-side. Their own
           TabHeaders still render but are fully occluded by the overlay. */}
@@ -198,7 +263,9 @@ export default function TrainScreen() {
       </Animated.View>
 
       {/* Static overlay header — anchored at the top, never slides. Custom
-          (not TabHeader) so we can cross-fade the title text in place. */}
+          (not TabHeader) so we can cross-fade the title text in place.
+          iOS 27+: replaced by the native navigation bar (NativeHeaderScreen). */}
+      {!IS_IOS_27 && (
       <View
         style={[
           styles.overlay,
@@ -241,32 +308,38 @@ export default function TrainScreen() {
                   Run
                 </Animated.Text>
               </View>
-              {tracking.isWorkoutActive && <HeaderElapsedClock />}
             </View>
 
-            {/* Right cluster — mode toggle + animated settings gear */}
+            {/* Right cluster — one glass container: mode toggle + settings gear
+                (gear animates in/out with Run mode, no pill of its own). During a
+                workout it's the Focus pill instead. */}
             <View style={styles.rightCluster}>
-              <ModeToggleIcons />
-              <Animated.View style={[styles.gearWrap, gearStyle]}>
-                <TouchableOpacity
-                  onPress={handleGearPress}
-                  activeOpacity={0.7}
-                  style={[styles.gearBtn, { borderColor: colors.border }]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Run settings"
-                  testID="train-overlay-settings"
-                >
-                  <PlatformIcon name="settings" size={15} color={colors.textSecondary} />
-                </TouchableOpacity>
-              </Animated.View>
+              {inWorkout ? <><HeaderElapsedClock /><FocusPill /></> : <ModeToggleIcons
+                trailingStyle={gearStyle}
+                trailing={
+                  <TouchableOpacity
+                    onPress={handleGearPress}
+                    activeOpacity={0.7}
+                    style={styles.gearBtn}
+                    hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Run settings"
+                    testID="train-overlay-settings"
+                  >
+                    <PlatformIcon name="settings" size={15} color={colors.textSecondary} />
+                  </TouchableOpacity>
+                }
+              />}
             </View>
           </View>
         </SafeAreaView>
       </View>
+      )}
 
       {/* MiniSessionBar stays above the dock, below the overlay — unchanged. */}
       <MiniSessionBar />
     </View>
+    </NativeHeaderScreen>
   );
 }
 
@@ -341,14 +414,34 @@ const styles = StyleSheet.create({
     top: 0,
   },
   headerClock: {
-    borderRadius: 10,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    marginLeft: 2,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  headerCenter: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 4,
+    bottom: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  focusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 34,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+  },
+  focusPillText: {
+    fontSize: 14,
+    ...FONT.semibold,
   },
   headerClockText: {
-    fontSize: 13,
-    fontFamily: 'Outfit_700Bold',
+    fontSize: 17,
+    ...FONT.bold,
     letterSpacing: 0.2,
     fontVariant: ['tabular-nums'],
   },
@@ -357,19 +450,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  gearWrap: {
-    // Width is driven by the animated style; overflow:hidden clips the gear
-    // during the collapse so it doesn't bleed beyond its wrapper.
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  // No background/border of its own — it lives inside the toggle's glass container.
   gearBtn: {
     width: 32,
-    height: 32,
-    borderRadius: 16,
+    height: 30,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
   },
 });

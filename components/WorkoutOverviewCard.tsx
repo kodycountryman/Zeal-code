@@ -20,6 +20,7 @@ import type { WorkoutPlan } from '@/context/AppContext';
 import type { WorkoutLog } from '@/context/WorkoutTrackingContext';
 import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
 import GlassCard from '@/components/GlassCard';
+import { FONT } from '@/constants/typography';
 
 const DYNAMIC_LABELS = [
   "Today's Focus",
@@ -138,12 +139,12 @@ function WorkoutOverviewCard({
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: activePlan ? 0 : 26 }}
         >
           <View style={[styles.pulseDot, { backgroundColor: '#22c55e' }]} />
-          <Text style={{ fontFamily: 'Outfit_500Medium', fontSize: 13, color: colors.textSecondary }}>Completed Today —</Text>
-          <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 15, color: colors.text, flex: 1 }} numberOfLines={1}>
+          <Text style={{ ...FONT.medium, fontSize: 13, color: colors.textSecondary }}>Completed Today —</Text>
+          <Text style={{ ...FONT.bold, fontSize: 15, color: colors.text, flex: 1 }} numberOfLines={1}>
             {completedLog.workoutName}
           </Text>
           {completedLog.trainingScore > 0 && (
-            <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 13, color: accent }}>+{completedLog.trainingScore} pts</Text>
+            <Text style={{ ...FONT.bold, fontSize: 13, color: accent }}>+{completedLog.trainingScore} pts</Text>
           )}
           <PlatformIcon name="chevron-right" size={12} color={colors.textMuted} strokeWidth={1.8} />
         </TouchableOpacity>
@@ -158,9 +159,9 @@ function WorkoutOverviewCard({
               style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 11 }}
             >
               <PlatformIcon name="sparkles" size={12} color={accent} />
-              <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 13, color: colors.text }}>View Active Plan</Text>
+              <Text style={{ ...FONT.semibold, fontSize: 13, color: colors.text }}>View Active Plan</Text>
               <View style={{ flex: 1 }} />
-              <Text style={{ fontFamily: 'Outfit_400Regular', fontSize: 11, color: colors.textMuted }}>
+              <Text style={{ ...FONT.regular, fontSize: 11, color: colors.textMuted }}>
                 Week {Math.max(1, Math.ceil((Date.now() - new Date(activePlan.startDate + 'T00:00:00').getTime()) / (7 * 24 * 60 * 60 * 1000)))} of {activePlan.planLength}
               </Text>
               <PlatformIcon name="chevron-right" size={10} color={colors.textMuted} strokeWidth={1.8} />
@@ -267,7 +268,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0,
   },
   pulseDot: {
@@ -284,7 +285,7 @@ const styles = StyleSheet.create({
   },
   muscleGroups: {
     fontSize: 13,
-    fontFamily: 'Outfit_300Light',
+    ...FONT.light,
     letterSpacing: 0.1,
     marginTop: -2,
   },
@@ -296,7 +297,7 @@ const styles = StyleSheet.create({
   },
   restSubline: {
     fontSize: 13,
-    fontFamily: 'Outfit_300Light',
+    ...FONT.light,
     marginTop: -2,
   },
   adaptiveBadge: {
@@ -308,7 +309,7 @@ const styles = StyleSheet.create({
   },
   adaptiveBadgeText: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.1,
     lineHeight: 16,
   },

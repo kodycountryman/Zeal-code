@@ -10,6 +10,7 @@ import {
   BottomSheetBackdrop,
   BottomSheetScrollView,
 } from '@gorhom/bottom-sheet';
+import { SheetModal, SheetView, SheetScrollView } from '@/components/drawers/SheetCompat';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWindowDimensions } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
@@ -20,6 +21,7 @@ import {
   type MetricSlotKey,
   type MetricGroup,
 } from '@/constants/metricSlots';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   visible: boolean;
@@ -102,7 +104,7 @@ export default function MetricPickerSheet({
   const activeBg = isDark ? `${accent}22` : `${accent}18`;
 
   return (
-    <BottomSheetModal
+    <SheetModal
       ref={bottomSheetRef}
       snapPoints={snapPoints}
       onDismiss={handleDismiss}
@@ -119,7 +121,7 @@ export default function MetricPickerSheet({
         onClose={onClose}
       />
 
-      <BottomSheetScrollView
+      <SheetScrollView
         contentContainerStyle={[
           styles.scrollContent,
           { paddingBottom: insets.bottom + 24 },
@@ -245,8 +247,8 @@ export default function MetricPickerSheet({
             <Text style={[styles.clearText, { color: colors.textSecondary }]}>Remove from slot</Text>
           </TouchableOpacity>
         )}
-      </BottomSheetScrollView>
-    </BottomSheetModal>
+      </SheetScrollView>
+    </SheetModal>
   );
 }
 
@@ -265,7 +267,7 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     fontSize: 10,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.9,
   },
   groupCard: {
@@ -304,12 +306,12 @@ const styles = StyleSheet.create({
   },
   metricLabel: {
     fontSize: 14,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: -0.1,
   },
   metricDesc: {
     fontSize: 11,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     letterSpacing: 0.1,
   },
   healthBadge: {
@@ -322,12 +324,12 @@ const styles = StyleSheet.create({
   },
   healthBadgeText: {
     fontSize: 9,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0.2,
   },
   healthNote: {
     fontSize: 11,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     letterSpacing: 0.1,
     lineHeight: 16,
     paddingHorizontal: 4,
@@ -344,7 +346,7 @@ const styles = StyleSheet.create({
   },
   clearText: {
     fontSize: 13,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0,
   },
 });

@@ -6,6 +6,7 @@ import { useZealTheme } from '@/context/AppContext';
 import { useRun } from '@/context/RunContext';
 import RunSummary from '@/components/run/RunSummary';
 import { RunLog } from '@/types/run';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   visible: boolean;
@@ -70,7 +71,7 @@ export default function RunLogDrawer({ visible, onClose, runId }: Props) {
           <>
             {log.isTentative && (
               <View style={{ backgroundColor: '#f59e0b20', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#f59e0b40', marginBottom: 12 }}>
-                <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 12, color: '#f59e0b' }}>
+                <Text style={{ ...FONT.semibold, fontSize: 12, color: '#f59e0b' }}>
                   Unsaved draft — this run was auto-saved. Tap ··· to complete or delete it.
                 </Text>
               </View>

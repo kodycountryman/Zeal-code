@@ -1,6 +1,9 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet, LayoutChangeEvent, Animated } from 'react-native';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
+import { IS_IOS_27 } from '@/constants/platform';
+import { useNativeUI } from '@/services/breakers';
+import { Slider, isSliderAvailable } from '@/modules/zeal-native-sheet/src';
 
 const THUMB_W = 28;
 const THUMB_H = 22;
@@ -20,7 +23,7 @@ interface Props {
   style?: object;
 }
 
-export default function CustomSlider({
+function LegacyCustomSlider({
   value,
   minimumValue,
   maximumValue,
@@ -206,3 +209,27 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
 });
+
+/**
+ * iOS 27+: the system slider (UISlider), stepped when `step` is set; the thumb
+ * is the system thumb, so `thumbColor` doesn't apply there. Older iOS and
+ * Android keep the custom slider above.
+ */
+export default function CustomSlider(props: Props) {
+  const native27 = useNativeUI('controls');
+  if (native27 && isSliderAvailable) {
+    return (
+      <Slider
+        value={props.value}
+        min={props.minimumValue}
+        max={props.maximumValue}
+        step={props.step}
+        onValueChange={props.onValueChange}
+        minTrackColor={props.minimumTrackColor}
+        maxTrackColor={props.maximumTrackColor}
+        style={props.style}
+      />
+    );
+  }
+  return <LegacyCustomSlider {...props} />;
+}

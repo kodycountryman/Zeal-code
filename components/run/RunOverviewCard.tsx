@@ -17,6 +17,7 @@ import { useRouter } from 'expo-router';
 import { formatPace } from '@/services/runTrackingService';
 import { METERS_PER_MILE, METERS_PER_KM, RunUnits } from '@/types/run';
 import type { DayPrescription } from '@/services/planEngine';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   /** Today's run prescription (when on a hybrid/run plan) */
@@ -213,7 +214,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   pulseDot: {
     width: 6,
@@ -247,6 +248,6 @@ const styles = StyleSheet.create({
   },
   weeklyText: {
     fontSize: 11,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
 });

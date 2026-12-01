@@ -1,19 +1,15 @@
-import React, { useState, useMemo } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  Modal,
-  ScrollView,
-  Animated,
-} from 'react-native';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, PanResponder } from 'react-native';
 import { useSheetAnimation } from '@/hooks/useSheetAnimation';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
-import PanDownHandle from '@/components/PanDownHandle';
+import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
+import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
+import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { WORKOUT_STYLE_COLORS, getContrastTextColor } from '@/constants/colors';
+import { FONT } from '@/constants/typography';
 
 const DAY_NAMES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 
@@ -42,6 +38,15 @@ export default function FullCalendarModal() {
     }
   );
 
+  // Each time the calendar opens, start on the current month with today selected.
+  useEffect(() => {
+    if (!tracking.calendarModalVisible) return;
+    const t = new Date();
+    setViewYear(t.getFullYear());
+    setViewMonth(t.getMonth());
+    setSelectedDate(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`);
+  }, [tracking.calendarModalVisible]);
+
   const logsByDate = useMemo(() => {
     const map: Record<string, string[]> = {};
     try {
@@ -67,8 +72,6 @@ export default function FullCalendarModal() {
     }
     return Array.from(s);
   }, [logsByDate]);
-
-  if (!tracking.calendarModalVisible) return null;
 
   let daysInMonth = 30;
   let firstDay = 0;
@@ -127,415 +130,146 @@ export default function FullCalendarModal() {
   };
 
   const contrastOnAccent = getContrastTextColor(accent);
-  const dividerColor = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)';
+
+  const goToday = () => {
+    setViewYear(today.getFullYear());
+    setViewMonth(today.getMonth());
+    setSelectedDate(todayStr);
+  };
+
+  // Swipe left/right on the grid to change month.
+  const swipe = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 1.6,
+      onPanResponderRelease: (_, g) => {
+        if (g.dx < -50) nextMonthRef.current();
+        else if (g.dx > 50) prevMonthRef.current();
+      },
+    }),
+  ).current;
+  const nextMonthRef = useRef(nextMonth);
+  const prevMonthRef = useRef(prevMonth);
+  nextMonthRef.current = nextMonth;
+  prevMonthRef.current = prevMonth;
+
+  // Only as many week rows as the month needs (5 or 6).
+  const weekRows = Math.ceil((firstDay + daysInMonth) / 7);
+  const cells = weekRows * 7;
+
+  const monthNav = (
+    <View style={styles.monthNav}>
+      <DrawerHeaderButton symbol="chevron.left" onPress={prevMonth} testID="calendar-prev">
+        <TouchableOpacity onPress={prevMonth} hitSlop={10}><PlatformIcon name="chevron-left" size={20} color={colors.text} /></TouchableOpacity>
+      </DrawerHeaderButton>
+      <DrawerHeaderButton symbol="chevron.right" onPress={nextMonth} testID="calendar-next">
+        <TouchableOpacity onPress={nextMonth} hitSlop={10}><PlatformIcon name="chevron-right" size={20} color={colors.text} /></TouchableOpacity>
+      </DrawerHeaderButton>
+    </View>
+  );
+
+  const selectedLabel = selectedDate
+    ? new Date(selectedDate + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+    : '';
 
   return (
-    <Modal
+    <BaseDrawer
       visible={tracking.calendarModalVisible}
-      transparent
-      animationType="none"
-      onRequestClose={handleClose}
-      statusBarTranslucent
+      onClose={handleClose}
+      header={<DrawerHeader title={`${monthName} ${yearLabel}`} onClose={handleClose} rightContent={monthNav} />}
+      expand
+      backgroundColor={colors.background}
     >
-      <Animated.View style={[styles.backdrop, backdropStyle]}>
-        <TouchableOpacity style={StyleSheet.absoluteFill} onPress={animClose} activeOpacity={1} />
-      </Animated.View>
-      <Animated.View style={[styles.sheetWrap, sheetStyle]}>
-        <View style={[styles.sheet, { backgroundColor: colors.card }]}>
-          <PanDownHandle onDismiss={handleClose} indicatorColor={colors.border} />
-
-          {/* ── Header ── */}
-          <View style={styles.header}>
-            <View>
-              <Text style={[styles.monthName, { color: colors.text }]}>{monthName}</Text>
-              <Text style={[styles.yearLabel, { color: colors.textMuted }]}>{yearLabel}</Text>
-            </View>
-            <TouchableOpacity style={styles.closeBtn} onPress={handleClose} activeOpacity={0.7}>
-              <PlatformIcon name="x" size={16} color={colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
-
-          {/* ── Divider ── */}
-          <View style={[styles.divider, { backgroundColor: dividerColor }]} />
-
-          {/* ── Day name headers ── */}
+      <View style={styles.nativeBody}>
+        <View style={[styles.nativeCard, { backgroundColor: colors.card }]} {...swipe.panHandlers}>
           <View style={styles.dayNamesRow}>
             {DAY_NAMES.map(d => (
               <Text key={d} style={[styles.dayNameCell, { color: colors.textMuted }]}>{d}</Text>
             ))}
           </View>
 
-          {/* ── Days grid — always 6 rows (42 cells) for consistent height ── */}
           <View style={styles.daysGrid}>
-            {Array.from({ length: firstDay }).map((_, i) => (
-              <View key={`empty-${i}`} style={styles.dayCell} />
-            ))}
-            {Array.from({ length: daysInMonth }, (_, i) => i + 1).map(day => {
-              let dateStr = '';
-              let isToday = false;
-              let logsForDay: string[] = [];
-              let isSelected = false;
-              try {
-                dateStr = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-                isToday = dateStr === todayStr;
-                logsForDay = logsByDate[dateStr] ?? [];
-                isSelected = dateStr === selectedDate;
-              } catch (e) {
-                __DEV__ && console.log('[Calendar] Day cell error:', e);
-              }
-
-              const hasWorkout = logsForDay.length > 0;
-              const dotColor = hasWorkout ? (WORKOUT_STYLE_COLORS[logsForDay[0]] ?? accent) : null;
-
+            {Array.from({ length: cells }).map((_, i) => {
+              const day = i - firstDay + 1;
+              if (day < 1 || day > daysInMonth) return <View key={i} style={styles.dayCell} />;
+              const dateStr = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+              const isToday = dateStr === todayStr;
+              const isSelected = dateStr === selectedDate;
+              const logsForDay = logsByDate[dateStr] ?? [];
+              const dotColor = logsForDay.length > 0 ? (WORKOUT_STYLE_COLORS[logsForDay[0]] ?? accent) : null;
               return (
-                <TouchableOpacity
-                  key={day}
-                  style={[
-                    styles.dayCell,
-                    isToday && [styles.todayCell, { backgroundColor: accent }],
-                    !isToday && isSelected && {
-                      backgroundColor: isDark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.07)',
-                      borderRadius: 14,
-                    },
-                  ]}
-                  onPress={() => handleDayPress(day)}
-                  activeOpacity={0.65}
-                >
-                  <Text style={[
-                    styles.dayText,
-                    { color: isToday ? contrastOnAccent : isSelected ? colors.text : colors.text },
-                    isToday && styles.dayTextToday,
-                    !isToday && !hasWorkout && { color: colors.textSecondary },
-                  ]}>
-                    {day}
-                  </Text>
-                  {dotColor ? (
-                    <View style={[styles.dot, { backgroundColor: isToday ? contrastOnAccent + '99' : dotColor }]} />
-                  ) : (
-                    <View style={styles.dotPlaceholder} />
-                  )}
+                <TouchableOpacity key={i} style={styles.dayCell} onPress={() => handleDayPress(day)} activeOpacity={0.65}>
+                  <View
+                    style={[
+                      styles.dayCircle,
+                      isToday && { backgroundColor: accent },
+                      !isToday && isSelected && { backgroundColor: colors.cardSecondary },
+                    ]}
+                  >
+                    <Text style={[styles.dayText, { color: isToday ? contrastOnAccent : colors.text }, isToday && styles.dayTextToday]}>
+                      {day}
+                    </Text>
+                  </View>
+                  <View style={[styles.dot, { backgroundColor: dotColor ?? 'transparent' }]} />
                 </TouchableOpacity>
               );
             })}
-            {/* Pad trailing empty cells to always fill 6 rows (42 total cells) */}
-            {Array.from({ length: Math.max(0, 42 - firstDay - daysInMonth) }).map((_, i) => (
-              <View key={`trail-${i}`} style={styles.dayCell} />
-            ))}
-          </View>
-
-          {/* ── Legend ── */}
-          {usedStyles.length > 0 && (
-            <>
-              <View style={[styles.divider, { backgroundColor: dividerColor, marginBottom: 12 }]} />
-              <View style={styles.legendRow}>
-                {usedStyles.map(st => (
-                  <View key={st} style={[styles.legendPill, { backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.05)' }]}>
-                    <View style={[styles.legendDot, { backgroundColor: WORKOUT_STYLE_COLORS[st] ?? accent }]} />
-                    <Text style={[styles.legendText, { color: colors.textSecondary }]}>{st}</Text>
-                  </View>
-                ))}
-              </View>
-            </>
-          )}
-
-          {/* ── Selected day preview ── */}
-          {selectedDate && selectedLogs.length > 0 && (
-            <ScrollView style={styles.previewSection} showsVerticalScrollIndicator={false}>
-              {selectedLogs.map(log => {
-                if (!log?.id) return null;
-                try {
-                  const styleColor = WORKOUT_STYLE_COLORS[log.workoutStyle ?? ''] ?? accent;
-                  let dateLabel = '';
-                  try {
-                    dateLabel = new Date(log.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
-                  } catch { dateLabel = log.date ?? ''; }
-                  const exercises = log.exercises ?? [];
-                  return (
-                    <View
-                      key={log.id}
-                      style={[styles.previewCard, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)', borderColor: dividerColor }]}
-                    >
-                      <View style={styles.previewCardHeader}>
-                        <View>
-                          <Text style={[styles.previewDate, { color: colors.text }]}>{dateLabel}</Text>
-                          <Text style={[styles.previewName, { color: colors.textSecondary }]}>{log.workoutName ?? 'Workout'}</Text>
-                        </View>
-                        <View style={[styles.previewBadge, { backgroundColor: styleColor + '22', borderColor: styleColor + '55' }]}>
-                          <Text style={[styles.previewBadgeText, { color: styleColor }]}>{log.workoutStyle ?? 'Workout'}</Text>
-                        </View>
-                      </View>
-
-                      <View style={styles.previewMeta}>
-                        <PlatformIcon name="clock" size={13} color={colors.textMuted} />
-                        <Text style={[styles.previewMetaText, { color: colors.textMuted }]}>{log.duration ?? 0} min</Text>
-                      </View>
-
-                      {exercises.length > 0 && (
-                        <View style={[styles.previewExList, { borderTopColor: dividerColor }]}>
-                          {exercises.slice(0, 4).map((ex, i) => (
-                            <Text key={i} style={[styles.previewExItem, { color: colors.textSecondary }]}>
-                              {ex?.exerciseName ?? 'Exercise'}
-                              <Text style={{ color: colors.textMuted }}>  {ex?.sets?.length ?? 0} sets</Text>
-                            </Text>
-                          ))}
-                          {exercises.length > 4 && (
-                            <Text style={[styles.previewExItem, { color: colors.textMuted }]}>
-                              +{exercises.length - 4} more exercises
-                            </Text>
-                          )}
-                        </View>
-                      )}
-
-                      <TouchableOpacity
-                        style={[styles.viewFullBtn, { backgroundColor: accent }]}
-                        onPress={() => handleViewFull(log.id)}
-                        activeOpacity={0.85}
-                      >
-                        <Text style={[styles.viewFullText, { color: contrastOnAccent }]}>View Full Workout</Text>
-                      </TouchableOpacity>
-                    </View>
-                  );
-                } catch (e) {
-                  __DEV__ && console.log('[Calendar] Error rendering log preview:', e);
-                  return null;
-                }
-              })}
-            </ScrollView>
-          )}
-
-          {selectedDate && selectedLogs.length === 0 && (
-            <View style={styles.noWorkoutMsg}>
-              <PlatformIcon name="calendar" size={22} color={colors.textMuted} strokeWidth={1.5} />
-              <Text style={[styles.noWorkoutText, { color: colors.textMuted }]}>No workouts logged this day</Text>
-            </View>
-          )}
-
-          {/* ── Nav footer ── */}
-          <View style={[styles.navFooter, { borderTopColor: dividerColor }]}>
-            <View style={styles.navFooterBtns}>
-              <TouchableOpacity
-                style={[styles.navFooterBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)' }]}
-                onPress={prevMonth}
-                activeOpacity={0.7}
-              >
-                <PlatformIcon name="chevron-left" size={18} color={colors.text} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.navFooterBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)' }]}
-                onPress={nextMonth}
-                activeOpacity={0.7}
-              >
-                <PlatformIcon name="chevron-right" size={18} color={colors.text} />
-              </TouchableOpacity>
-            </View>
           </View>
         </View>
-      </Animated.View>
-    </Modal>
+
+        {usedStyles.length > 0 && (
+          <View style={styles.legendRow}>
+            {usedStyles.map(st => (
+              <View key={st} style={styles.legendItem}>
+                <View style={[styles.legendDot, { backgroundColor: WORKOUT_STYLE_COLORS[st] ?? accent }]} />
+                <Text style={[styles.legendText, { color: colors.textSecondary }]}>{st}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {selectedDate && selectedLogs.length > 0 && selectedLogs.map(log => {
+          if (!log?.id) return null;
+          const exCount = (log.exercises ?? []).length;
+          return (
+            <GroupedSection key={log.id} title={selectedLabel}>
+              <ListRow label={log.workoutName ?? 'Workout'} value={log.workoutStyle ?? ''} />
+              <ListRow label="Duration" value={`${log.duration ?? 0} min`} />
+              {exCount > 0 && <ListRow label="Exercises" value={String(exCount)} />}
+              <ListRow label="View workout" chevron onPress={() => handleViewFull(log.id)} />
+            </GroupedSection>
+          );
+        })}
+
+        {selectedDate && selectedLogs.length === 0 && (
+          <GroupedSection title={selectedLabel} footer="Nothing logged this day.">
+            <ListRow label="Log a workout" icon="plus" onPress={() => { handleClose(); setTimeout(() => tracking.setLogPreviousVisible(true), 350); }} />
+          </GroupedSection>
+        )}
+
+        {viewYear !== today.getFullYear() || viewMonth !== today.getMonth() ? (
+          <GroupedSection>
+            <ListRow label="Go to today" icon="calendar" onPress={goToday} />
+          </GroupedSection>
+        ) : null}
+      </View>
+    </BaseDrawer>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-  },
-  sheetWrap: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    paddingHorizontal: 22,
-    paddingBottom: 40,
-    maxHeight: '92%',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 8,
-    marginBottom: 18,
-  },
-  closeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  navFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    paddingTop: 14,
-    marginTop: 4,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  navFooterBtns: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  navFooterBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  monthName: {
-    fontSize: 26,
-    fontFamily: 'Outfit_700Bold',
-    lineHeight: 30,
-  },
-  yearLabel: {
-    fontSize: 13,
-    fontFamily: 'Outfit_500Medium',
-    marginTop: 1,
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    marginBottom: 16,
-  },
-  dayNamesRow: {
-    flexDirection: 'row',
-    marginBottom: 6,
-  },
-  dayNameCell: {
-    flex: 1,
-    textAlign: 'center',
-    fontSize: 11,
-    fontFamily: 'Outfit_600SemiBold',
-    letterSpacing: 0.8,
-  },
-  daysGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginBottom: 16,
-  },
-  dayCell: {
-    width: '14.28%' as any,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    borderRadius: 14,
-  },
-  todayCell: {
-    borderRadius: 14,
-  },
-  dayText: {
-    fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
-    letterSpacing: -0.2,
-  },
-  dayTextToday: {
-    fontFamily: 'Outfit_700Bold',
-  },
-  dot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-  },
-  dotPlaceholder: {
-    width: 5,
-    height: 5,
-  },
-  legendRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 16,
-  },
-  legendPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
-  },
-  legendDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-  },
-  legendText: {
-    fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
-  },
-  previewSection: {
-    maxHeight: 280,
-  },
-  previewCard: {
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    gap: 10,
-  },
-  previewCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  previewDate: {
-    fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
-    letterSpacing: -0.3,
-  },
-  previewName: {
-    fontSize: 13,
-    fontFamily: 'Outfit_400Regular',
-    marginTop: 2,
-  },
-  previewBadge: {
-    borderRadius: 8,
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  previewBadgeText: {
-    fontSize: 11,
-    fontFamily: 'Outfit_600SemiBold',
-  },
-  previewMeta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  previewMetaText: {
-    fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
-  },
-  previewExList: {
-    gap: 5,
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  previewExItem: {
-    fontSize: 13,
-    fontFamily: 'Outfit_500Medium',
-  },
-  viewFullBtn: {
-    borderRadius: 12,
-    paddingVertical: 13,
-    alignItems: 'center',
-    marginTop: 2,
-  },
-  viewFullText: {
-    fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
-  },
-  noWorkoutMsg: {
-    paddingVertical: 28,
-    alignItems: 'center',
-    gap: 8,
-  },
-  noWorkoutText: {
-    fontSize: 13,
-    fontFamily: 'Outfit_500Medium',
-  },
+  nativeBody: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 24 },
+  nativeCard: { borderRadius: 22, borderCurve: 'continuous', overflow: 'hidden', paddingVertical: 12, paddingHorizontal: 6, marginBottom: 14 },
+  monthNav: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dayNamesRow: { flexDirection: 'row', paddingBottom: 6 },
+  dayNameCell: { flex: 1, textAlign: 'center', fontSize: 12, ...FONT.medium, letterSpacing: 0.4 },
+  daysGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  dayCell: { width: `${100 / 7}%`, height: 52, alignItems: 'center', justifyContent: 'center' },
+  dayCircle: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  dayText: { fontSize: 17, ...FONT.regular },
+  dayTextToday: { ...FONT.semibold },
+  dot: { width: 5, height: 5, borderRadius: 3, marginTop: 2 },
+  legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginHorizontal: 16, marginBottom: 20 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendDot: { width: 8, height: 8, borderRadius: 4 },
+  legendText: { fontSize: 13, ...FONT.regular },
 });

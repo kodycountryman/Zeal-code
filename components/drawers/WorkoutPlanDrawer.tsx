@@ -11,6 +11,7 @@ import * as Haptics from 'expo-haptics';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
 import EquipmentDrawer from '@/components/drawers/EquipmentDrawer';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext, type WorkoutPlan } from '@/context/AppContext';
@@ -20,7 +21,7 @@ import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { PRO_STYLES_SET, showProGate } from '@/services/proGate';
 import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
 import { generatePlanSchedule, generateHybridPlanSchedule, generate75HardSchedule, type PlanGenerationInput, type GenerateHybridPlanInput, type DayPrescription } from '@/services/planEngine';
-import { COMMERCIAL_EQUIPMENT_PRESET, HOME_EQUIPMENT_PRESET } from '@/mocks/equipmentData';
+import { COMMERCIAL_EQUIPMENT_PRESET, HOME_EQUIPMENT_PRESET, ALL_EQUIPMENT_IDS } from '@/mocks/equipmentData';
 import type { GenerateWorkoutParams } from '@/services/workoutEngine';
 import {
   PLAN_GOALS,
@@ -37,6 +38,7 @@ import {
   type PlanPhase,
   type ExperienceLevel,
 } from '@/services/planConstants';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   visible: boolean;
@@ -245,14 +247,14 @@ const tlStyles = StyleSheet.create({
   labelRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 10 },
   labelItem: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 5 },
   dot: { width: 6, height: 6, borderRadius: 3 },
-  labelText: { fontSize: 11, fontFamily: 'Outfit_600SemiBold' },
-  labelWeeks: { fontSize: 11, fontFamily: 'Outfit_400Regular', color: '#888' },
+  labelText: { fontSize: 11, ...FONT.semibold },
+  labelWeeks: { fontSize: 11, ...FONT.regular, color: '#888' },
   phaseInfo: {
     borderRadius: 12, borderWidth: 1,
     paddingHorizontal: 14, paddingVertical: 12, gap: 5,
   },
-  phaseInfoName: { fontSize: 12, fontFamily: 'Outfit_700Bold', letterSpacing: 0.2 },
-  phaseInfoDesc: { fontSize: 12, fontFamily: 'Outfit_400Regular', color: 'rgba(255,255,255,0.55)', lineHeight: 17 },
+  phaseInfoName: { fontSize: 12, ...FONT.bold, letterSpacing: 0.2 },
+  phaseInfoDesc: { fontSize: 12, ...FONT.regular, color: 'rgba(255,255,255,0.55)', lineHeight: 17 },
 });
 
 // ── Main Component ────────────────────────────────────────────────────────────
@@ -605,15 +607,7 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
 
   const headerContent = (
     <View>
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <PlatformIcon name="sparkles" size={14} color={goalAccent} />
-          <Text style={[styles.headerLabel, { color: goalAccent }]}>{editPlan ? 'EDIT PLAN' : 'WORKOUT PLAN'}</Text>
-        </View>
-        <TouchableOpacity style={styles.closeBtn} onPress={onClose} activeOpacity={0.7}>
-          <PlatformIcon name="x" size={15} color={colors.textSecondary} strokeWidth={2.5} />
-        </TouchableOpacity>
-      </View>
+      <DrawerHeader title={editPlan ? 'Edit Plan' : 'Workout Plan'} onClose={onClose} />
       <View style={[styles.progressBar, { backgroundColor: colors.border }]}>
         <View style={[styles.progressFill, { width: progressWidth, backgroundColor: goalAccent }]} />
       </View>
@@ -800,7 +794,7 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
                 </View>
                 {!hasPro ? (
                   <View style={[styles.checkCircle, { backgroundColor: 'rgba(212,169,62,0.25)' }]}>
-                    <Text style={{ fontSize: 8, fontFamily: 'Outfit_700Bold', color: '#d4a93e', letterSpacing: 0.5 }}>PRO</Text>
+                    <Text style={{ fontSize: 8, ...FONT.bold, color: '#d4a93e', letterSpacing: 0.5 }}>PRO</Text>
                   </View>
                 ) : is75Hard ? (
                   <View style={[styles.checkCircle, { backgroundColor: '#eab308' }]}>
@@ -1053,7 +1047,7 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
             {/* Quick presets */}
             {([
               { id: 'commercial', label: 'Commercial Gym', desc: 'Full gym access', icon: 'dumbbell', preset: COMMERCIAL_EQUIPMENT_PRESET },
-              { id: 'no_equipment', label: 'No Equipment', desc: 'Bodyweight only', icon: 'user', preset: {} as Record<string, number> },
+              { id: 'no_equipment', label: 'No Equipment', desc: 'Bodyweight only', icon: 'user', preset: Object.fromEntries(ALL_EQUIPMENT_IDS.map((id: string) => [id, 0])) as Record<string, number> }, // explicit zeros = bodyweight only (an empty map means unconfigured)
             ] as { id: string; label: string; desc: string; icon: any; preset: Record<string, number> }[]).map(opt => {
               const isSelected = planEquipPresetId === opt.id;
               return (
@@ -1294,7 +1288,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8,
   },
   headerLeft: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6 },
-  headerLabel: { fontSize: 11, fontFamily: 'Outfit_700Bold', letterSpacing: 1 },
+  headerLabel: { fontSize: 11, ...FONT.bold, letterSpacing: 1 },
   closeBtn: {
     width: 32, height: 32, borderRadius: 16,
     backgroundColor: 'rgba(128,128,128,0.15)',
@@ -1305,7 +1299,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
   stepContent: { gap: 14 },
   stepTitle: { fontSize: 22, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.5 },
-  stepSub: { fontSize: 13, fontFamily: 'Outfit_400Regular', marginBottom: 4 },
+  stepSub: { fontSize: 13, ...FONT.regular, marginBottom: 4 },
   goalList: { gap: 8 },
   goalRow: {
     flexDirection: 'row' as const, alignItems: 'center' as const, gap: 14,
@@ -1316,63 +1310,63 @@ const styles = StyleSheet.create({
     alignItems: 'center' as const, justifyContent: 'center' as const,
   },
   goalRowText: { flex: 1, gap: 2 },
-  goalLabel: { fontSize: 15, fontFamily: 'Outfit_700Bold' },
-  goalDesc: { fontSize: 12, fontFamily: 'Outfit_400Regular' },
+  goalLabel: { fontSize: 15, ...FONT.bold },
+  goalDesc: { fontSize: 12, ...FONT.regular },
   checkCircle: {
     width: 24, height: 24, borderRadius: 12,
     alignItems: 'center' as const, justifyContent: 'center' as const,
   },
   chipWrap: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8 },
   eventChip: { borderWidth: 1.5, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 },
-  eventChipText: { fontSize: 13, fontFamily: 'Outfit_500Medium' },
+  eventChipText: { fontSize: 13, ...FONT.medium },
   daysRow: { flexDirection: 'row' as const, gap: 8 },
   dayPill: {
     width: 46, height: 46, borderRadius: 23, borderWidth: 1.5,
     alignItems: 'center' as const, justifyContent: 'center' as const,
   },
-  dayPillText: { fontSize: 17, fontFamily: 'Outfit_700Bold' },
+  dayPillText: { fontSize: 17, ...FONT.bold },
   splitPreview: { borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
   splitPreviewHeader: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6 },
-  splitPreviewLabel: { fontSize: 11, fontFamily: 'Outfit_600SemiBold', letterSpacing: 0.3 },
+  splitPreviewLabel: { fontSize: 11, ...FONT.semibold, letterSpacing: 0.3 },
   splitChipRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8 },
   splitChipItem: {
     borderWidth: 1.5, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8,
     flexDirection: 'row' as const, alignItems: 'center' as const, gap: 7,
   },
-  splitChipItemText: { fontSize: 13, fontFamily: 'Outfit_600SemiBold' },
+  splitChipItemText: { fontSize: 13, ...FONT.semibold },
   recommendedBadge: {
     borderRadius: 8, borderWidth: 1, paddingHorizontal: 6, paddingVertical: 2,
   },
-  recommendedBadgeText: { fontSize: 10, fontFamily: 'Outfit_600SemiBold', letterSpacing: 0.2 },
+  recommendedBadgeText: { fontSize: 10, ...FONT.semibold, letterSpacing: 0.2 },
   durationRow: { flexDirection: 'row' as const, gap: 10, flexWrap: 'wrap' as const },
   durationChip: {
     flex: 1, minWidth: 60, alignItems: 'center' as const,
     borderWidth: 1.5, borderRadius: 14, paddingVertical: 16, gap: 2,
   },
   durationValue: { fontSize: 22, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -1 },
-  durationUnit: { fontSize: 11, fontFamily: 'Outfit_500Medium', letterSpacing: 0.3 },
+  durationUnit: { fontSize: 11, ...FONT.medium, letterSpacing: 0.3 },
   expCard: {
     borderWidth: 1.5, borderRadius: 16, padding: 16,
     flexDirection: 'row' as const, alignItems: 'center' as const,
     justifyContent: 'space-between' as const,
   },
   expCardContent: { flex: 1, gap: 3 },
-  expLabel: { fontSize: 16, fontFamily: 'Outfit_700Bold' },
-  expDesc: { fontSize: 12, fontFamily: 'Outfit_400Regular' },
-  expMeta: { fontSize: 11, fontFamily: 'Outfit_400Regular', marginTop: 2 },
+  expLabel: { fontSize: 16, ...FONT.bold },
+  expDesc: { fontSize: 12, ...FONT.regular },
+  expMeta: { fontSize: 11, ...FONT.regular, marginTop: 2 },
   lengthRow: { flexDirection: 'row' as const, gap: 10 },
   lengthCard: {
     flex: 1, borderWidth: 1.5, borderRadius: 16,
     paddingVertical: 18, alignItems: 'center' as const, gap: 2,
   },
   lengthValue: { fontSize: 26, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -1 },
-  lengthUnit: { fontSize: 12, fontFamily: 'Outfit_600SemiBold' },
-  lengthBlocks: { fontSize: 10, fontFamily: 'Outfit_400Regular' },
+  lengthUnit: { fontSize: 12, ...FONT.semibold },
+  lengthBlocks: { fontSize: 10, ...FONT.regular },
   datePreview: {
     flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8,
     borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 10,
   },
-  datePreviewText: { fontSize: 13, fontFamily: 'Outfit_500Medium' },
+  datePreviewText: { fontSize: 13, ...FONT.medium },
   summaryCard: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' as const },
   summaryRow: {
     flexDirection: 'row' as const, alignItems: 'center' as const,
@@ -1380,31 +1374,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16, paddingVertical: 13,
   },
   summaryRowLeft: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8 },
-  summaryLabel: { fontSize: 12, fontFamily: 'Outfit_500Medium' },
+  summaryLabel: { fontSize: 12, ...FONT.medium },
   summaryValue: {
-    fontSize: 13, fontFamily: 'Outfit_600SemiBold',
+    fontSize: 13, ...FONT.semibold,
     textAlign: 'right' as const, flexShrink: 1, maxWidth: '55%' as any,
   },
   timelineSection: { gap: 8 },
-  timelineSectionLabel: { fontSize: 10, fontFamily: 'Outfit_600SemiBold', letterSpacing: 0.8, paddingLeft: 2 },
+  timelineSectionLabel: { fontSize: 10, ...FONT.semibold, letterSpacing: 0.8, paddingLeft: 2 },
   generateBtn: {
     flexDirection: 'row' as const, alignItems: 'center' as const,
     justifyContent: 'center' as const, gap: 8,
     borderRadius: 16, paddingVertical: 17, marginTop: 4,
   },
-  generateBtnText: { color: '#fff', fontSize: 16, fontFamily: 'Outfit_700Bold', letterSpacing: -0.2 },
+  generateBtnText: { color: '#fff', fontSize: 16, ...FONT.bold, letterSpacing: -0.2 },
   navRow: {
     flexDirection: 'row' as const, alignItems: 'center' as const,
     justifyContent: 'space-between' as const,
     paddingTop: 16, borderTopWidth: 0.5, marginTop: 8,
   },
   navBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4, minWidth: 70 },
-  navBtnText: { fontSize: 14, fontFamily: 'Outfit_600SemiBold' },
+  navBtnText: { fontSize: 14, ...FONT.semibold },
   nextBtn: {
     flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4,
     borderRadius: 12, paddingHorizontal: 22, paddingVertical: 13,
   },
-  nextBtnText: { fontSize: 14, fontFamily: 'Outfit_700Bold' },
+  nextBtnText: { fontSize: 14, ...FONT.bold },
   preGenView: {
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
@@ -1412,8 +1406,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     gap: 10,
   },
-  preGenTitle: { fontSize: 20, fontFamily: 'Outfit_700Bold', letterSpacing: -0.3 },
-  preGenSub: { fontSize: 14, fontFamily: 'Outfit_400Regular' },
+  preGenTitle: { fontSize: 20, ...FONT.bold, letterSpacing: -0.3 },
+  preGenSub: { fontSize: 14, ...FONT.regular },
   preGenTrack: {
     width: '100%' as any,
     height: 4,

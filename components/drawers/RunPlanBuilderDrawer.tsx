@@ -24,6 +24,7 @@ import {
   type ExperienceLevel,
 } from '@/services/planConstants';
 import { generateRunPlanSchedule, type GenerateRunPlanInput } from '@/services/planEngine';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   visible: boolean;
@@ -512,7 +513,7 @@ const styles = StyleSheet.create({
   },
   progressLabel: {
     fontSize: 10,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 1,
   },
   content: {
@@ -529,7 +530,7 @@ const styles = StyleSheet.create({
   },
   stepSub: {
     fontSize: 14,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     lineHeight: 20,
     marginBottom: 4,
   },
@@ -559,16 +560,16 @@ const styles = StyleSheet.create({
   },
   optionLabel: {
     fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   optionDescription: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     lineHeight: 17,
   },
   optionMeta: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     marginTop: 3,
   },
   pillRow: {
@@ -593,7 +594,7 @@ const styles = StyleSheet.create({
   },
   dayPillLabel: {
     fontSize: 10,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.5,
   },
   textInput: {
@@ -602,12 +603,12 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 16,
     fontSize: 18,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.5,
   },
   helperText: {
     fontSize: 11,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
   paceBadge: {
     flexDirection: 'row',
@@ -621,7 +622,7 @@ const styles = StyleSheet.create({
   },
   paceBadgeText: {
     fontSize: 13,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   infoBox: {
     flexDirection: 'row',
@@ -634,7 +635,7 @@ const styles = StyleSheet.create({
   infoBoxText: {
     flex: 1,
     fontSize: 13,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     lineHeight: 19,
   },
   reviewCard: {
@@ -662,7 +663,7 @@ const styles = StyleSheet.create({
   },
   reviewSub: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     lineHeight: 17,
     marginTop: 2,
   },
@@ -685,7 +686,7 @@ const styles = StyleSheet.create({
   },
   reviewStatLabel: {
     fontSize: 10,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.8,
   },
   reviewStatDivider: {
@@ -699,11 +700,11 @@ const styles = StyleSheet.create({
   },
   reviewMetaLabel: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   reviewMetaValue: {
     fontSize: 13,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   footer: {
     paddingHorizontal: 18,
@@ -719,7 +720,7 @@ const styles = StyleSheet.create({
   },
   primaryButtonText: {
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: '#fff',
   },
 });

@@ -8,6 +8,7 @@ import { formatPace } from '@/services/runTrackingService';
 import type { DayPrescription } from '@/services/planEngine';
 import type { RunLog, RunUnits } from '@/types/run';
 import { METERS_PER_KM, METERS_PER_MILE } from '@/types/run';
+import { FONT } from '@/constants/typography';
 
 const RUN_BLUE = '#3b82f6';
 
@@ -201,7 +202,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0,
   },
   pulseDot: {
@@ -217,7 +218,7 @@ const styles = StyleSheet.create({
   },
   restTitle: {
     fontSize: 19,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0,
     lineHeight: 25,
   },
@@ -234,16 +235,16 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   completedLabel: {
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     fontSize: 13,
   },
   completedTitle: {
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     fontSize: 15,
     flex: 1,
   },
   completedPace: {
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     fontSize: 13,
   },
 });

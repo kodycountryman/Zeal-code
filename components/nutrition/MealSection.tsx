@@ -7,6 +7,7 @@ import { mealCalories } from '@/services/nutritionUtils';
 import type { AppIconName } from '@/constants/iconMap';
 import type { MealEntry, MealType } from '@/types/nutrition';
 import { MEAL_LABELS } from '@/types/nutrition';
+import { FONT } from '@/constants/typography';
 
 // ─── Meal icon mapping ──────────────────────────────────
 
@@ -87,7 +88,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   mealLabel: {
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     fontSize: 15,
     lineHeight: 18,
   },
@@ -95,12 +96,12 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   calText: {
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     fontSize: 13,
     lineHeight: 16,
   },
   countText: {
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     fontSize: 12,
     lineHeight: 14,
   },

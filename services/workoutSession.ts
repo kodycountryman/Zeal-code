@@ -1,0 +1,174 @@
+import type { GeneratedWorkout, WorkoutExercise } from '@/services/workoutEngine';
+import { calculateRest } from '@/services/workoutEngine';
+import type { MovementType } from '@/mocks/exerciseDatabase';
+import { getExerciseTrackingType } from '@/services/exerciseTracking';
+import type { SetLog } from '@/context/WorkoutTrackingContext';
+import type { DayPrescription } from '@/services/planEngine';
+
+// ─────────────────────────────────────────────────────────────────
+// Workout session engine — the single answer to "what's next?".
+//
+// Turns a workout plus its set logs into the ordered list of sets still to do,
+// each with its target weight/reps and the rest that follows it. The workout
+// list, the walk-through and the Live Activity (Dynamic Island, Lock Screen and
+// Control Center quick-log) all read from here, so they always agree on the
+// next set and on how long to rest after it.
+//
+// Ordering: groups (a single exercise, or a superset/circuit sharing a groupId)
+// run in workout order; inside a group the sets go round-robin (A1, B1, A2,
+// B2…) so supersets alternate movements.
+// ─────────────────────────────────────────────────────────────────
+
+export type StepMetric = 'reps' | 'hold' | 'cals' | 'dist';
+
+export interface SessionGroup {
+  key: string;
+  groupType: WorkoutExercise['groupType'];
+  exercises: WorkoutExercise[];
+}
+
+export interface SessionStep {
+  /** `${exerciseId}:${setIndex}` — stable while the workout doesn't change. */
+  key: string;
+  exercise: WorkoutExercise;
+  setIndex: number;
+  setCount: number;
+  weight: number;
+  reps: number;
+  showWeight: boolean;
+  metric: StepMetric;
+  /** Rest started once this set is logged (0 between movements of a superset). */
+  restAfterSec: number;
+  group: SessionGroup;
+  /** 0-based round within the group (equals setIndex for a single exercise). */
+  round: number;
+}
+
+/** Group consecutive exercises that share a groupId. Includes the core finisher. */
+export function groupWorkout(workout: GeneratedWorkout): SessionGroup[] {
+  const groups: SessionGroup[] = [];
+  for (const ex of [...workout.workout, ...(workout.coreFinisher ?? [])]) {
+    const last = groups[groups.length - 1];
+    if (ex.groupId && last && last.key === `g-${ex.groupId}`) {
+      last.exercises.push(ex);
+    } else if (ex.groupId) {
+      groups.push({ key: `g-${ex.groupId}`, groupType: ex.groupType, exercises: [ex] });
+    } else {
+      groups.push({ key: ex.id, groupType: null, exercises: [ex] });
+    }
+  }
+  return groups;
+}
+
+/**
+ * Rest after logging a set of `exercise`. Mid-superset movements get no rest so
+ * the partner movement follows straight away; the superset's last movement rests.
+ */
+export function restAfterSet(exercise: WorkoutExercise, workout: GeneratedWorkout, restBetweenSets: number): number {
+  const rest = exercise.restSec ?? calculateRest(exercise.movementType as MovementType, Math.round(restBetweenSets * 100));
+  if (exercise.groupType === 'superset' && exercise.groupId) {
+    const members = workout.workout.filter(ex => ex.groupId === exercise.groupId);
+    if (members[members.length - 1]?.id !== exercise.id) return 0;
+  }
+  return rest;
+}
+
+export function stepMetric(exercise: WorkoutExercise): { showWeight: boolean; metric: StepMetric } {
+  const t = getExerciseTrackingType(exercise);
+  return {
+    showWeight: !t.isRepsOnly && !t.isHoldForTime && !t.isCaloriesMovement && !t.isDistanceOnly,
+    metric: t.isHoldForTime ? 'hold' : t.isCaloriesMovement ? 'cals' : (t.isDistanceOnly || t.isWeightDistance) ? 'dist' : 'reps',
+  };
+}
+
+function formatHold(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return m > 0 ? `${m}:${String(s).padStart(2, '0')}` : `${s}s`;
+}
+
+/** "200 lb × 6", "12 reps", "45s hold", "20 cal", "400 m". */
+export function formatStepTarget(step: Pick<SessionStep, 'weight' | 'reps' | 'showWeight' | 'metric'>): string {
+  switch (step.metric) {
+    case 'hold': return `${formatHold(step.reps)} hold`;
+    case 'cals': return `${step.reps} cal`;
+    case 'dist': return step.showWeight && step.weight > 0 ? `${step.weight} lb · ${step.reps} m` : `${step.reps} m`;
+    default:
+      return step.showWeight && step.weight > 0 ? `${step.weight} lb × ${step.reps}` : `${step.reps} reps`;
+  }
+}
+
+export interface SessionPlan {
+  groups: SessionGroup[];
+  /** Every set of the workout in order, done or not. */
+  allSteps: (SessionStep & { done: boolean })[];
+  /** Sets still to do, in order. `remaining[0]` is the next set. */
+  remaining: SessionStep[];
+  doneCount: number;
+  totalCount: number;
+}
+
+/**
+ * Plan the session. `setsFor` returns an exercise's set rows — the live log when
+ * it exists, otherwise the defaults it will get (see tracking.previewSets).
+ */
+export function planSession(
+  workout: GeneratedWorkout,
+  setsFor: (exercise: WorkoutExercise) => SetLog[],
+  restBetweenSets: number,
+): SessionPlan {
+  const groups = groupWorkout(workout);
+  const allSteps: SessionPlan['allSteps'] = [];
+
+  for (const group of groups) {
+    const setsByEx = group.exercises.map(ex => setsFor(ex));
+    const rounds = Math.max(0, ...setsByEx.map(sets => sets.length));
+    for (let r = 0; r < rounds; r++) {
+      group.exercises.forEach((exercise, i) => {
+        const set = setsByEx[i][r];
+        if (!set) return;
+        const { showWeight, metric } = stepMetric(exercise);
+        allSteps.push({
+          key: `${exercise.id}:${r}`,
+          exercise,
+          setIndex: r,
+          setCount: setsByEx[i].length,
+          weight: set.weight,
+          reps: set.reps,
+          showWeight,
+          metric,
+          restAfterSec: restAfterSet(exercise, workout, restBetweenSets),
+          group,
+          round: r,
+          done: set.done,
+        });
+      });
+    }
+  }
+
+  const remaining = allSteps.filter(s => !s.done);
+  return {
+    groups,
+    allSteps,
+    remaining,
+    doneCount: allSteps.length - remaining.length,
+    totalCount: allSteps.length,
+  };
+}
+
+/**
+ * The next training (non-rest) day in a plan after `todayStr` (YYYY-MM-DD).
+ * On a rest day this session is pulled forward so Train always has a workout.
+ */
+export function nextPlannedSession(
+  schedule: { weeks: { days: DayPrescription[] }[] } | null | undefined,
+  todayStr: string,
+): DayPrescription | null {
+  if (!schedule) return null;
+  for (const week of schedule.weeks) {
+    for (const day of week.days) {
+      if (day.date > todayStr && !day.is_rest && day.style) return day;
+    }
+  }
+  return null;
+}

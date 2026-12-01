@@ -12,6 +12,7 @@ import {
   BottomSheetBackdrop,
   BottomSheetView,
 } from '@gorhom/bottom-sheet';
+import { SheetModal, SheetView, SheetScrollView } from '@/components/drawers/SheetCompat';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWindowDimensions } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
@@ -23,6 +24,7 @@ import {
   type MetricSlotKey,
   type MetricSlotInput,
 } from '@/constants/metricSlots';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   visible: boolean;
@@ -231,7 +233,7 @@ export default function MetricDetailSheet({
   if (!def || !resolved) return null;
 
   return (
-    <BottomSheetModal
+    <SheetModal
       ref={bottomSheetRef}
       snapPoints={snapPoints}
       onDismiss={handleDismiss}
@@ -243,7 +245,7 @@ export default function MetricDetailSheet({
       topInset={topOffset}
       stackBehavior="push"
     >
-      <BottomSheetView style={[styles.container, { paddingBottom: insets.bottom + 20 }]}>
+      <SheetView style={[styles.container, { paddingBottom: insets.bottom + 20 }]}>
         <DrawerHeader
           title={def.label}
           onClose={onClose}
@@ -359,8 +361,8 @@ export default function MetricDetailSheet({
             <Text style={[styles.explainerBody, { color: colors.textSecondary }]}>{explainer}</Text>
           </View>
         )}
-      </BottomSheetView>
-    </BottomSheetModal>
+      </SheetView>
+    </SheetModal>
   );
 }
 
@@ -381,7 +383,7 @@ const styles = StyleSheet.create({
   },
   changeBtnText: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0,
   },
   valueCard: {
@@ -413,7 +415,7 @@ const styles = StyleSheet.create({
   },
   bigUnit: {
     fontSize: 13,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     letterSpacing: 0.1,
   },
   connectBtn: {
@@ -427,7 +429,7 @@ const styles = StyleSheet.create({
   },
   connectBtnText: {
     fontSize: 13,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     color: '#fff',
     letterSpacing: 0,
   },
@@ -443,7 +445,7 @@ const styles = StyleSheet.create({
   contextText: {
     flex: 1,
     fontSize: 13,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     lineHeight: 19,
     letterSpacing: 0.1,
   },
@@ -459,12 +461,12 @@ const styles = StyleSheet.create({
   },
   explainerLabel: {
     fontSize: 9,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.9,
   },
   explainerBody: {
     fontSize: 13,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     lineHeight: 19,
     letterSpacing: 0.1,
   },
@@ -480,7 +482,7 @@ const styles = StyleSheet.create({
   weightInput: {
     flex: 1,
     fontSize: 32,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -1,
     borderWidth: 1.5,
     borderRadius: 12,
@@ -496,7 +498,7 @@ const styles = StyleSheet.create({
   },
   saveWeightBtnText: {
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     color: '#fff',
     letterSpacing: 0,
   },
@@ -512,7 +514,7 @@ const styles = StyleSheet.create({
   },
   updateWeightBtnText: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0,
   },
 });

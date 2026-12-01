@@ -10,11 +10,13 @@ import {
 } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
-import PanDownHandle from '@/components/PanDownHandle';
+import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import type { HealthImportItem, DuplicateCandidate } from '@/context/WorkoutTrackingContext';
 
 import { WORKOUT_STYLE_KEYS as WORKOUT_STYLES, MUSCLE_GROUPS } from '@/constants/workoutStyles';
+import { FONT } from '@/constants/typography';
 
 function formatTime(iso: string): string {
   const d = new Date(iso);
@@ -268,8 +270,6 @@ export default function HealthImportSheet() {
   const activeDup = duplicates[0] ?? null;
   const activeImport = pendingImports[0] ?? null;
 
-  if (!tracking.healthImportReviewVisible) return null;
-
   const handleClose = () => tracking.setHealthImportReviewVisible(false);
 
   const headerSubtitle = hasDups
@@ -278,79 +278,56 @@ export default function HealthImportSheet() {
       ? `${pendingImports.length} workout${pendingImports.length > 1 ? 's' : ''} to review`
       : 'All caught up';
 
-  return (
-    <Modal
-      visible={tracking.healthImportReviewVisible}
-      transparent
-      animationType="slide"
-      onRequestClose={handleClose}
-      statusBarTranslucent
-    >
-      <View style={styles.backdrop}>
-        <View style={[styles.sheet, { backgroundColor: colors.card }]}>
-          <PanDownHandle onDismiss={handleClose} indicatorColor={colors.border} />
+  const header = (
+    <View>
+      <DrawerHeader title="Health Sync" onClose={handleClose} />
+      <Text style={[styles.sheetSub, { color: colors.textSecondary, textAlign: 'center', marginTop: -8, marginBottom: 6 }]}>
+        {headerSubtitle}
+      </Text>
+    </View>
+  );
 
-          <View style={styles.headerRow}>
-            <View style={styles.headerLeft}>
-              <View style={[styles.headerIcon, { backgroundColor: `${accent}15` }]}>
-                <PlatformIcon name="arrow-down-to-line" size={16} color={accent} />
-              </View>
-              <View>
-                <Text style={[styles.sheetTitle, { color: colors.text }]}>Health Sync</Text>
-                <Text style={[styles.sheetSub, { color: colors.textSecondary }]}>{headerSubtitle}</Text>
-              </View>
+  return (
+    <BaseDrawer visible={tracking.healthImportReviewVisible} onClose={handleClose} header={header} expand backgroundColor={colors.background}>
+      <View style={styles.nativeBody}>
+        {hasDups && activeDup ? (
+          <DuplicateCard
+            key={activeDup.id}
+            dup={activeDup}
+            colors={colors}
+            isDark={isDark}
+            onSame={() => tracking.mergeDuplicate(activeDup.id)}
+            onKeepBoth={() => tracking.keepBothDuplicate(activeDup.id)}
+            onDismiss={() => tracking.dismissDuplicate(activeDup.id)}
+          />
+        ) : hasImports && activeImport ? (
+          <ImportReviewCard
+            key={activeImport.id}
+            item={activeImport}
+            index={0}
+            total={pendingImports.length}
+            colors={colors}
+            accent={accent}
+            isDark={isDark}
+            onAccept={(style, muscles) => tracking.acceptHealthImport(activeImport, style, muscles)}
+            onSkip={() => tracking.dismissHealthImport(activeImport.id)}
+          />
+        ) : (
+          <View style={styles.allDoneWrap}>
+            <View style={[styles.allDoneIcon, { backgroundColor: `${accent}15` }]}>
+              <PlatformIcon name="check-circle" size={32} color={accent} />
             </View>
-            <TouchableOpacity onPress={handleClose} activeOpacity={0.7}>
-              <PlatformIcon name="x" size={20} color={colors.textSecondary} />
+            <Text style={[styles.allDoneTitle, { color: colors.text }]}>All caught up!</Text>
+            <Text style={[styles.allDoneSub, { color: colors.textSecondary }]}>
+              All Health workouts have been reviewed.
+            </Text>
+            <TouchableOpacity style={[styles.doneBtn, { backgroundColor: accent }]} onPress={handleClose} activeOpacity={0.85}>
+              <Text style={styles.doneBtnText}>Done</Text>
             </TouchableOpacity>
           </View>
-
-          <ScrollView
-            style={styles.scroll}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: 24 }}
-            keyboardShouldPersistTaps="handled"
-          >
-            {hasDups && activeDup ? (
-              <DuplicateCard
-                key={activeDup.id}
-                dup={activeDup}
-                colors={colors}
-                isDark={isDark}
-                onSame={() => tracking.mergeDuplicate(activeDup.id)}
-                onKeepBoth={() => tracking.keepBothDuplicate(activeDup.id)}
-                onDismiss={() => tracking.dismissDuplicate(activeDup.id)}
-              />
-            ) : hasImports && activeImport ? (
-              <ImportReviewCard
-                key={activeImport.id}
-                item={activeImport}
-                index={0}
-                total={pendingImports.length}
-                colors={colors}
-                accent={accent}
-                isDark={isDark}
-                onAccept={(style, muscles) => tracking.acceptHealthImport(activeImport, style, muscles)}
-                onSkip={() => tracking.dismissHealthImport(activeImport.id)}
-              />
-            ) : (
-              <View style={styles.allDoneWrap}>
-                <View style={[styles.allDoneIcon, { backgroundColor: `${accent}15` }]}>
-                  <PlatformIcon name="check-circle" size={32} color={accent} />
-                </View>
-                <Text style={[styles.allDoneTitle, { color: colors.text }]}>All caught up!</Text>
-                <Text style={[styles.allDoneSub, { color: colors.textSecondary }]}>
-                  All Health workouts have been reviewed.
-                </Text>
-                <TouchableOpacity style={[styles.doneBtn, { backgroundColor: accent }]} onPress={handleClose} activeOpacity={0.85}>
-                  <Text style={styles.doneBtnText}>Done</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </ScrollView>
-        </View>
+        )}
       </View>
-    </Modal>
+    </BaseDrawer>
   );
 }
 
@@ -394,7 +371,7 @@ const styles = StyleSheet.create({
   },
   sheetTitle: {
     fontSize: 18,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.3,
   },
   sheetSub: {
@@ -404,6 +381,11 @@ const styles = StyleSheet.create({
   },
   scroll: {
     flex: 1,
+  },
+  nativeBody: {
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 24,
   },
 
   reviewCard: {
@@ -532,7 +514,7 @@ const styles = StyleSheet.create({
   addBtnText: {
     color: '#fff',
     fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
 
   dupCard: {
@@ -644,7 +626,7 @@ const styles = StyleSheet.create({
   },
   allDoneTitle: {
     fontSize: 22,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.4,
   },
   allDoneSub: {
@@ -663,6 +645,6 @@ const styles = StyleSheet.create({
   doneBtnText: {
     color: '#fff',
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
 });

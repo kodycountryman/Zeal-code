@@ -4,6 +4,7 @@ import { useZealTheme } from '@/context/AppContext';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import type { AppIconName } from '@/constants/iconMap';
 import { macroPercentage, isOverGoal } from '@/services/nutritionUtils';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   label: string;
@@ -105,12 +106,12 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   pctLabel: {
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     fontSize: 13,
     lineHeight: 16,
   },
   label: {
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     fontSize: 10,
     lineHeight: 12,
     marginTop: 2,

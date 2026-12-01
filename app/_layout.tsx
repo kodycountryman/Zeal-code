@@ -1,4 +1,5 @@
 import "@/lib/errorHandlerInit"; // must be first — patches ErrorUtils before lazy imports
+import "@/services/testAccount/boot"; // test account (dev only, off by default): isolates storage before anything reads it
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -14,6 +15,7 @@ import { WorkoutTrackingProvider, useWorkoutTracking } from "@/context/WorkoutTr
 import { SeventyFiveHardProvider } from "@/context/SeventyFiveHardContext";
 import { NutritionProvider } from "@/context/NutritionContext";
 import { RunProvider } from "@/context/RunContext";
+import LiveActivitySync from "@/components/LiveActivitySync";
 import { TrainProvider } from "@/context/TrainContext";
 // Register the background run-tracking task at module-scope before any call
 // to Location.startLocationUpdatesAsync. This side-effect import is REQUIRED —
@@ -99,7 +101,7 @@ function NotificationHandler() {
 }
 
 function RootLayoutNav() {
-  const { loaded, isLoggedIn } = useAppContext();
+  const { loaded, isLoggedIn, isGuest } = useAppContext();
   const router = useRouter();
   const segments = useSegments();
 
@@ -112,11 +114,12 @@ function RootLayoutNav() {
     if (!isLoggedIn && !inAuthGroup) {
       // Redirect to login if NOT logged in and NOT already in auth
       router.replace("/login");
-    } else if (isLoggedIn && inAuthGroup) {
-      // Redirect to home if logged in and trying to go to auth
+    } else if (isLoggedIn && inAuthGroup && !(isGuest && segments[0] === "login")) {
+      // Redirect to home if logged in and trying to go to auth. A guest may open
+      // the login screen on purpose, to link an account.
       router.replace("/(tabs)");
     }
-  }, [loaded, isLoggedIn, segments, router]);
+  }, [loaded, isLoggedIn, isGuest, segments, router]);
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
@@ -271,6 +274,7 @@ export default function RootLayout() {
                           <NotificationHandler />
                           <AutoGenerateTodayWorkout />
                           <WalkthroughPromptHandler />
+                          <LiveActivitySync />
                           <RootLayoutNav />
                         </BottomSheetModalProvider>
                       </TrainProvider>

@@ -8,6 +8,7 @@ import {
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
 
 interface Props {
   visible: boolean;
@@ -19,21 +20,11 @@ export default function StreakBottomSheet({ visible, streak, onClose }: Props) {
   const { colors, accent } = useZealTheme();
 
   const header = (
-    <View style={styles.header}>
-      <View style={styles.headerLeft}>
-        <PlatformIcon name="flame" size={28} color={accent} fill={accent} />
-        <View>
-          <Text style={[styles.streakTitle, { color: colors.text }]}>
-            {streak}-Day Streak
-          </Text>
-          <Text style={[styles.streakSubtitle, { color: colors.textSecondary }]}>
-            Keep it going
-          </Text>
-        </View>
-      </View>
-      <TouchableOpacity onPress={onClose} testID="streak-close" style={styles.closeBtn}>
-        <PlatformIcon name="x" size={20} color={colors.textSecondary} />
-      </TouchableOpacity>
+    <View>
+      <DrawerHeader title={`${streak}-Day Streak`} onClose={onClose} />
+      <Text style={[styles.streakSubtitle, { color: colors.textSecondary, textAlign: 'center', marginTop: -6, marginBottom: 6 }]}>
+        Keep it going
+      </Text>
     </View>
   );
 

@@ -13,6 +13,7 @@ import { useZealTheme } from '@/context/AppContext';
 import { useNutrition } from '@/context/NutritionContext';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { generateId } from '@/services/nutritionUtils';
+import { FONT } from '@/constants/typography';
 
 // ─── Open Food Facts lookup ──────────────────────────────
 
@@ -225,7 +226,7 @@ const styles = StyleSheet.create({
   },
   topTitle: {
     color: '#fff',
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     fontSize: 18,
   },
   reticle: {
@@ -276,7 +277,7 @@ const styles = StyleSheet.create({
   },
   hint: {
     color: 'rgba(255,255,255,0.7)',
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     fontSize: 16,
   },
   permissionWrap: {
@@ -287,11 +288,11 @@ const styles = StyleSheet.create({
     padding: 32,
   },
   permissionTitle: {
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     fontSize: 20,
   },
   permissionText: {
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     fontSize: 15,
     textAlign: 'center',
   },
@@ -303,11 +304,11 @@ const styles = StyleSheet.create({
   },
   permissionBtnText: {
     color: '#fff',
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     fontSize: 16,
   },
   cancelText: {
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     fontSize: 15,
     marginTop: 12,
   },

@@ -6,6 +6,8 @@ import {
   StyleSheet,
 } from 'react-native';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
+import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
 import CustomSlider from '@/components/CustomSlider';
 import { useAppContext, useZealTheme } from '@/context/AppContext';
 import { PlatformIcon } from '@/components/PlatformIcon';
@@ -75,29 +77,17 @@ export default function MuscleReadinessDrawer({ visible, onClose }: Props) {
   }, []);
 
   // ── header ──
+  const editAction = editing ? (
+    <DrawerHeaderButton title="Done" kind="primary" onPress={saveEdit}>
+      <TouchableOpacity onPress={saveEdit} activeOpacity={0.7}><Text style={[styles.editBtnText, { color: '#22c55e' }]}>Done</Text></TouchableOpacity>
+    </DrawerHeaderButton>
+  ) : (
+    <DrawerHeaderButton title="Edit" kind="secondary" onPress={startEdit}>
+      <TouchableOpacity onPress={startEdit} activeOpacity={0.7}><Text style={[styles.editBtnText, { color: colors.textMuted }]}>Edit</Text></TouchableOpacity>
+    </DrawerHeaderButton>
+  );
   const header = (
-    <View style={styles.header}>
-      <Text style={[styles.title, { color: colors.text }]}>MUSCLE READINESS</Text>
-      {editing ? (
-        <TouchableOpacity
-          style={[styles.editBtn, { backgroundColor: '#22c55e22', borderColor: '#22c55e44' }]}
-          onPress={saveEdit}
-          activeOpacity={0.7}
-        >
-          <PlatformIcon name="check" size={13} color="#22c55e" strokeWidth={2.5} />
-          <Text style={[styles.editBtnText, { color: '#22c55e' }]}>Done</Text>
-        </TouchableOpacity>
-      ) : (
-        <TouchableOpacity
-          style={[styles.editBtn, { backgroundColor: `${colors.textMuted}18`, borderColor: `${colors.textMuted}30` }]}
-          onPress={startEdit}
-          activeOpacity={0.7}
-        >
-          <PlatformIcon name="pencil" size={12} color={colors.textMuted} strokeWidth={2} />
-          <Text style={[styles.editBtnText, { color: colors.textMuted }]}>Edit</Text>
-        </TouchableOpacity>
-      )}
-    </View>
+    <DrawerHeader title="Muscle Readiness" onClose={() => { setEditing(false); onClose(); }} rightContent={editAction} />
   );
 
   return (

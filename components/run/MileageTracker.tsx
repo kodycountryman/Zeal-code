@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, TextInput, Modal, Pressable }
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { RunLog, RunUnits, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   runHistory: RunLog[];
@@ -234,7 +235,7 @@ export default function MileageTracker({ runHistory, units, weeklyGoalMeters, on
                 <Text
                   style={[
                     styles.barLabel,
-                    { color: bar.isCurrent ? accent : colors.textMuted, fontFamily: bar.isCurrent ? 'Outfit_700Bold' : 'Outfit_500Medium' },
+                    { color: bar.isCurrent ? accent : colors.textMuted, ...(bar.isCurrent ? FONT.bold : FONT.medium) },
                   ]}
                   numberOfLines={1}
                 >
@@ -366,7 +367,7 @@ const styles = StyleSheet.create({
   },
   goalLabel: {
     fontSize: 10,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.8,
   },
   goalProgress: {
@@ -376,7 +377,7 @@ const styles = StyleSheet.create({
   },
   goalEditLink: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     marginTop: 2,
   },
   setGoalCard: {
@@ -396,11 +397,11 @@ const styles = StyleSheet.create({
   },
   setGoalTitle: {
     fontSize: 14,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   setGoalSub: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     marginTop: 2,
   },
   chartCard: {
@@ -416,12 +417,12 @@ const styles = StyleSheet.create({
   },
   chartLabel: {
     fontSize: 10,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.8,
   },
   chartMax: {
     fontSize: 10,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   barsRow: {
     flexDirection: 'row',
@@ -478,7 +479,7 @@ const styles = StyleSheet.create({
   },
   totalLabel: {
     fontSize: 10,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.8,
   },
   totalValue: {
@@ -488,7 +489,7 @@ const styles = StyleSheet.create({
   },
   totalUnit: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   // Modal
   modalBackdrop: {
@@ -512,7 +513,7 @@ const styles = StyleSheet.create({
   },
   modalSub: {
     fontSize: 13,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     lineHeight: 18,
   },
   inputRow: {
@@ -528,12 +529,12 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 14,
     fontSize: 20,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.3,
   },
   inputSuffix: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   modalActions: {
     flexDirection: 'row',
@@ -558,6 +559,6 @@ const styles = StyleSheet.create({
   },
   modalButtonText: {
     fontSize: 13,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
 });

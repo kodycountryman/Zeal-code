@@ -13,6 +13,7 @@ import {
   METERS_PER_KM,
 } from '@/types/run';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   visible: boolean;
@@ -426,7 +427,7 @@ export default function RunHistoryDrawer({ visible, onClose }: Props) {
                                 : colors.text
                               : colors.textMuted,
                             opacity: cell.inCurrentMonth ? 1 : 0.35,
-                            fontFamily: cell.isToday ? 'Outfit_800ExtraBold' : 'Outfit_500Medium',
+                            ...(cell.isToday ? { fontFamily: 'Outfit_800ExtraBold' } : FONT.medium),
                           },
                         ]}
                       >
@@ -492,7 +493,7 @@ const styles = StyleSheet.create({
   },
   tabButtonText: {
     fontSize: 13,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.2,
   },
   filterRow: {
@@ -508,7 +509,7 @@ const styles = StyleSheet.create({
   },
   filterPillText: {
     fontSize: 12,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.3,
   },
   totalsRow: {
@@ -532,7 +533,7 @@ const styles = StyleSheet.create({
   },
   totalLabel: {
     fontSize: 10,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.8,
   },
   totalsDivider: {
@@ -551,11 +552,11 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   emptySub: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     textAlign: 'center',
   },
   runRow: {
@@ -572,7 +573,7 @@ const styles = StyleSheet.create({
   },
   runDate: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0.3,
   },
   runDistance: {
@@ -593,7 +594,7 @@ const styles = StyleSheet.create({
   },
   runTypeText: {
     fontSize: 11,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.2,
   },
   runRowRight: {
@@ -607,11 +608,11 @@ const styles = StyleSheet.create({
   },
   runMiniStatValue: {
     fontSize: 13,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   runMiniStatLabel: {
     fontSize: 9,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0.3,
   },
   // Calendar
@@ -641,7 +642,7 @@ const styles = StyleSheet.create({
   },
   monthSub: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   weekdayHeaderRow: {
     flexDirection: 'row',
@@ -652,7 +653,7 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'center',
     fontSize: 11,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.8,
   },
   calendarGrid: {
@@ -704,6 +705,6 @@ const styles = StyleSheet.create({
   },
   legendText: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
 });

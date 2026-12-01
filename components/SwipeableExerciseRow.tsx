@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, memo } from 'react';
 import { View, StyleSheet, Pressable, Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { GlassView } from '@/modules/zeal-glass-view/src';
+import { useZealTheme } from '@/context/AppContext';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import ReanimatedSwipeable, {
   type SwipeableMethods,
@@ -13,6 +15,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 const BTN_SIZE = 52;
+const BTN_DISC = 44; // the glass disc inside each action's touch area
 const BTN_GAP = 7;
 const BTN_PAD = 10;
 const REVEAL_W = BTN_SIZE * 3 + BTN_GAP * 2 + BTN_PAD * 2;
@@ -34,12 +37,16 @@ interface Props {
 function ActionButton({
   progress,
   icon,
+  tint,
   onPress,
 }: {
   progress: SharedValue<number>;
   icon: React.ReactNode;
+  /** Color the glass disc is washed with. */
+  tint: string;
   onPress: () => void;
 }) {
+  const { isDark } = useZealTheme();
   const animStyle = useAnimatedStyle(() => {
     const scale = interpolate(
       progress.value,
@@ -62,7 +69,17 @@ function ActionButton({
       onPress={onPress}
       hitSlop={0}
     >
-      <Animated.View style={animStyle}>{icon}</Animated.View>
+      {/* A floating glass disc, tinted by the action, instead of a bare icon. */}
+      <Animated.View style={animStyle}>
+        <GlassView
+          intensity={isDark ? 60 : 45}
+          tint={isDark ? 'dark' : 'light'}
+          style={styles.disc}
+        >
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />
+          {icon}
+        </GlassView>
+      </Animated.View>
     </Pressable>
   );
 }
@@ -127,17 +144,20 @@ function SwipeableExerciseRow({
       return (<View style={styles.actionsContainer}>
         <ActionButton
           progress={progress}
-          icon={<PlatformIcon name="info" size={22} color="rgba(10,132,255,0.9)" strokeWidth={2} />}
+          tint="rgba(10,132,255,0.16)"
+          icon={<PlatformIcon name="info" size={20} color="rgba(10,132,255,1)" strokeWidth={2} />}
           onPress={handleInfo}
         />
         <ActionButton
           progress={progress}
-          icon={<PlatformIcon name="arrow-left-right" size={22} color="rgba(255,159,10,0.9)" strokeWidth={2} />}
+          tint="rgba(255,159,10,0.16)"
+          icon={<PlatformIcon name="arrow-left-right" size={20} color="rgba(255,159,10,1)" strokeWidth={2} />}
           onPress={handleSwap}
         />
         <ActionButton
           progress={progress}
-          icon={<PlatformIcon name="trash" size={22} color="rgba(255,69,58,0.9)" strokeWidth={2} />}
+          tint="rgba(255,69,58,0.20)"
+          icon={<PlatformIcon name="trash" size={20} color="rgba(255,69,58,1)" strokeWidth={2} />}
           onPress={handleDelete}
         />
       </View>);
@@ -189,6 +209,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: BTN_GAP,
     paddingHorizontal: BTN_PAD,
+  },
+  disc: {
+    width: BTN_DISC,
+    height: BTN_DISC,
+    borderRadius: BTN_DISC / 2,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   actionBtn: {
     width: BTN_SIZE,

@@ -54,6 +54,7 @@ import ExercisePicker from '@/components/live-track/ExercisePicker';
 import type { WorkoutExercise, GeneratedWorkout } from '@/services/workoutEngine';
 import { saveTemplate } from '@/services/workoutTemplateService';
 import { SWIFT_REANIMATED_SPRING } from '@/constants/animation';
+import { FONT } from '@/constants/typography';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -214,7 +215,7 @@ function SetCheckmarkCircle({ done, accent, borderColor, onPress, isNextUp }: Se
       style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', width: 76, height: 48, gap: 2 }}
     >
       {isNextUp && !done ? (
-        <Text style={{ fontSize: 12, fontFamily: 'Outfit_600SemiBold', color: accent, letterSpacing: 0.2, marginRight: 2 }}>Log</Text>
+        <Text style={{ fontSize: 12, ...FONT.semibold, color: accent, letterSpacing: 0.2, marginRight: 2 }}>Log</Text>
       ) : (
         <View style={{ width: 1 }} />
       )}
@@ -644,7 +645,7 @@ export default function LiveTrackScreen() {
                         ]}
                       >
                         <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 8, opacity: set.done ? 0.5 : 1 }}>
-                          <Text style={[styles.setNumber, { color: colors.textMuted, width: 32, textAlign: 'center', fontSize: 16, fontFamily: 'Outfit_700Bold' }]}>
+                          <Text style={[styles.setNumber, { color: colors.textMuted, width: 32, textAlign: 'center', fontSize: 16, ...FONT.bold }]}>
                             {set.setNumber}
                           </Text>
 
@@ -799,20 +800,20 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.2,
     textAlign: 'center',
   },
   headerElapsed: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     textAlign: 'center',
     marginTop: 1,
     letterSpacing: 0.5,
   },
   titleInput: {
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.2,
     textAlign: 'center',
     borderBottomWidth: 1.5,
@@ -826,7 +827,7 @@ const styles = StyleSheet.create({
   },
   finishBtnText: {
     fontSize: 14,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: '#fff',
     letterSpacing: 0.2,
   },
@@ -854,12 +855,12 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 17,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.2,
   },
   emptySubtitle: {
     fontSize: 13,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     textAlign: 'center',
     lineHeight: 18,
   },
@@ -874,12 +875,12 @@ const styles = StyleSheet.create({
   },
   exerciseName: {
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.2,
   },
   exerciseMuscle: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     marginTop: 1,
   },
   // Log card (matches workout tab logSetsCard)
@@ -899,7 +900,7 @@ const styles = StyleSheet.create({
   },
   setColLabel: {
     fontSize: 13,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.4,
     textAlign: 'center' as const,
   },
@@ -929,7 +930,7 @@ const styles = StyleSheet.create({
   },
   addSetText: {
     fontSize: 13,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   // FAB
   fabContainer: {
@@ -954,7 +955,7 @@ const styles = StyleSheet.create({
   },
   fabText: {
     fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: '#fff',
   },
 });

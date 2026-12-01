@@ -14,6 +14,7 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useZealTheme } from '@/context/AppContext';
 import { getContrastTextColor } from '@/constants/colors';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   visible: boolean;
@@ -205,7 +206,7 @@ export default function PlusSpotlight({ visible, onStartPlan, onDismiss }: Props
             </Text>
             <Text style={[styles.tooltipBody, { color: isDark ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.5)' }]}>
               Tap the{' '}
-              <Text style={{ color: accent, fontFamily: 'Outfit_700Bold' }}>+</Text>
+              <Text style={{ color: accent, ...FONT.bold }}>+</Text>
               {' '}button anytime to build a structured plan around your goals.
             </Text>
 
@@ -315,12 +316,12 @@ const styles = StyleSheet.create({
   },
   tooltipTitle: {
     fontSize: 22,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.4,
   },
   tooltipBody: {
     fontSize: 15,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     lineHeight: 22,
   },
   tooltipActions: {
@@ -341,7 +342,7 @@ const styles = StyleSheet.create({
   },
   startBtnText: {
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.2,
   },
   startBtnTextCentered: {
@@ -364,6 +365,6 @@ const styles = StyleSheet.create({
   },
   laterBtnText: {
     fontSize: 14,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
 });

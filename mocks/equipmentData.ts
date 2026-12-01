@@ -280,3 +280,37 @@ export const CROSSFIT_EQUIPMENT_PRESET: Record<string, number> = {
   farmer_carry_handles: 1, prowler: 1,
   foam_roller: 1, yoga_mat: 1,
 };
+
+/**
+ * Setup options shown in onboarding ("Where do you train?").
+ *
+ * One list drives the whole screen, so adding, renaming or re-tuning a setup
+ * later is a one-place change. `equipment: null` marks the Custom option, which
+ * opens the equipment picker instead of applying a preset.
+ */
+export type EquipmentSetupKey = 'commercial' | 'home_essentials' | 'home_loaded' | 'bodyweight' | 'custom';
+
+export interface EquipmentSetupOption {
+  key: EquipmentSetupKey;
+  label: string;
+  desc: string;
+  /** App icon name (see constants/iconMap). */
+  icon: 'building' | 'home' | 'dumbbell' | 'person-standing' | 'settings';
+  equipment: Record<string, number> | null;
+}
+
+export const HOME_ESSENTIALS_EQUIPMENT_PRESET: Record<string, number> = {
+  db_5: 1, db_10: 1, db_15: 1, db_20: 1, db_25: 1, db_30: 1,
+  adjustable_bench: 1,
+  resistance_bands: 1, mobility_bands: 1,
+  pullup_bar: 1,
+  yoga_mat: 1, foam_roller: 1,
+};
+
+export const EQUIPMENT_SETUP_OPTIONS: EquipmentSetupOption[] = [
+  { key: 'commercial', label: 'Commercial Gym', desc: 'Machines, cables, barbells, the works', icon: 'building', equipment: COMMERCIAL_EQUIPMENT_PRESET },
+  { key: 'home_loaded', label: 'The Iron Den', desc: 'A serious home gym: barbell, rack, plates, dumbbells', icon: 'dumbbell', equipment: HOME_EQUIPMENT_PRESET },
+  { key: 'home_essentials', label: 'Home Essentials', desc: 'Dumbbells, a bench, bands and a pull-up bar', icon: 'home', equipment: HOME_ESSENTIALS_EQUIPMENT_PRESET },
+  { key: 'bodyweight', label: 'No Equipment', desc: 'Bodyweight only, train anywhere', icon: 'person-standing', equipment: {} },
+  { key: 'custom', label: 'Custom', desc: 'Pick exactly what you have', icon: 'settings', equipment: null },
+];

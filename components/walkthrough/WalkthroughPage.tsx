@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Dimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import type { AppIconName } from '@/constants/iconMap';
+import { FONT } from '@/constants/typography';
 
 const { width: SW } = Dimensions.get('window');
 
@@ -79,7 +80,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 30,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: '#ffffff',
     textAlign: 'center',
     lineHeight: 38,
@@ -87,7 +88,7 @@ const styles = StyleSheet.create({
   },
   body: {
     fontSize: 16,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     color: 'rgba(255,255,255,0.65)',
     textAlign: 'center',
     lineHeight: 24,

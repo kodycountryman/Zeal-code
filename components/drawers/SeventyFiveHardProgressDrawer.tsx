@@ -6,6 +6,7 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import { isDayFullyComplete } from '@/services/seventyFiveHardTypes';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   visible: boolean;
@@ -330,14 +331,14 @@ const styles = StyleSheet.create({
   },
   statLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   section: {
     gap: 8,
   },
   sectionLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.5,
     textTransform: 'uppercase',
   },
@@ -352,7 +353,7 @@ const styles = StyleSheet.create({
   },
   progressText: {
     fontSize: 11,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
   barRow: {
     gap: 4,
@@ -365,11 +366,11 @@ const styles = StyleSheet.create({
   barLabel: {
     flex: 1,
     fontSize: 13,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   barPct: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   barTrack: {
     height: 8,
@@ -407,7 +408,7 @@ const styles = StyleSheet.create({
   },
   legendText: {
     fontSize: 10,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
   photoScroll: {
     flexDirection: 'row',
@@ -425,11 +426,11 @@ const styles = StyleSheet.create({
   },
   photoDate: {
     fontSize: 10,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   resetText: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
   actionsSection: {
     flexDirection: 'row',
@@ -448,7 +449,7 @@ const styles = StyleSheet.create({
   },
   resetBtnText: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   endBtn: {
     flex: 1,
@@ -462,7 +463,7 @@ const styles = StyleSheet.create({
   },
   endBtnText: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   overlayBackdrop: {
     flex: 1,
@@ -482,7 +483,7 @@ const styles = StyleSheet.create({
   overlayDate: {
     color: 'rgba(255,255,255,0.7)',
     fontSize: 14,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   overlayClose: {
     position: 'absolute',

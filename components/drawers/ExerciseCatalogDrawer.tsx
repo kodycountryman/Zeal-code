@@ -10,6 +10,7 @@ import {
   UIManager,
 } from 'react-native';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
@@ -17,6 +18,7 @@ import { showProGate } from '@/services/proGate';
 import { getZealExerciseDatabase, type ZealExercise, type MuscleGroup, type EquipmentId } from '@/mocks/exerciseDatabase';
 import ExerciseDetailDrawer from '@/components/drawers/ExerciseDetailDrawer';
 import type { WorkoutExercise } from '@/services/workoutEngine';
+import { FONT } from '@/constants/typography';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -400,26 +402,11 @@ export default function ExerciseCatalogDrawer({ visible, onClose }: Props) {
 
   // ── Header ─────────────────────────────────────────────────────────────────
   const headerContent = (
-    <View style={styles.header}>
-      <TouchableOpacity
-        style={styles.headerCircleBtn}
-        onPress={onClose}
-        activeOpacity={0.7}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      >
-        <PlatformIcon name="x" size={16} color="#888" strokeWidth={2.5} />
-      </TouchableOpacity>
-      <View style={styles.headerTitleWrap}>
-        <Text style={[styles.title, { color: colors.text }]}>Exercise Catalog</Text>
-        <View style={styles.subtitleRow}>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{totalCount} exercises · tap </Text>
-          <PlatformIcon name="thumbs-up" size={11} color="#22c55e" strokeWidth={2.5} />
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}> / </Text>
-          <PlatformIcon name="thumbs-down" size={11} color="#ef4444" strokeWidth={2.5} />
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}> to tune workouts</Text>
-        </View>
-      </View>
-      <View style={styles.headerSpacer} />
+    <View>
+      <DrawerHeader title="Exercise Catalog" onClose={onClose} />
+      <Text style={[styles.subtitle, { color: colors.textSecondary, textAlign: 'center', marginTop: -6, marginBottom: 6 }]}>
+        {totalCount} exercises
+      </Text>
     </View>
   );
 
@@ -665,7 +652,7 @@ const styles = StyleSheet.create({
   headerSpacer: { width: 32 },
   title: { fontSize: 18, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.3 },
   subtitleRow: { flexDirection: 'row', alignItems: 'center', marginTop: 3 },
-  subtitle: { fontSize: 12, fontFamily: 'Outfit_400Regular', lineHeight: 16 },
+  subtitle: { fontSize: 12, ...FONT.regular, lineHeight: 16 },
 
   // ── Content ──────────────────────────────────────────────────────────────────
   content: { paddingHorizontal: 14, gap: 12, paddingBottom: 8 },
@@ -693,7 +680,7 @@ const styles = StyleSheet.create({
   },
   tabBtnText: {
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: -0.1,
   },
 
@@ -707,17 +694,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 11,
   },
-  searchInput: { flex: 1, fontSize: 14, fontFamily: 'Outfit_400Regular', padding: 0 },
+  searchInput: { flex: 1, fontSize: 14, ...FONT.regular, padding: 0 },
 
   // ── Legend ────────────────────────────────────────────────────────────────────
   legendRow: { flexDirection: 'row', gap: 16, paddingHorizontal: 4 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  legendText: { fontSize: 11, fontFamily: 'Outfit_400Regular' },
+  legendText: { fontSize: 11, ...FONT.regular },
 
   // ── Empty state ───────────────────────────────────────────────────────────────
   emptyState: { alignItems: 'center', paddingVertical: 48, gap: 10 },
-  emptyTitle: { fontSize: 17, fontFamily: 'Outfit_700Bold', letterSpacing: -0.2 },
-  emptySubtitle: { fontSize: 13, fontFamily: 'Outfit_400Regular', textAlign: 'center', paddingHorizontal: 24, lineHeight: 18 },
+  emptyTitle: { fontSize: 17, ...FONT.bold, letterSpacing: -0.2 },
+  emptySubtitle: { fontSize: 13, ...FONT.regular, textAlign: 'center', paddingHorizontal: 24, lineHeight: 18 },
 
   // ── Group card (shared by both tabs) ──────────────────────────────────────────
   groupCard: { borderRadius: 20, borderWidth: 1, overflow: 'hidden' },
@@ -733,11 +720,11 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', flexShrink: 0,
   },
   catTextBlock: { flex: 1 },
-  catLabel: { fontSize: 16, fontFamily: 'Outfit_700Bold', letterSpacing: -0.2 },
+  catLabel: { fontSize: 16, ...FONT.bold, letterSpacing: -0.2 },
   catMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 },
-  catCount: { fontSize: 12, fontFamily: 'Outfit_400Regular' },
+  catCount: { fontSize: 12, ...FONT.regular },
   miniPill: { borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2, flexDirection: 'row', alignItems: 'center', gap: 3 },
-  miniPillText: { fontSize: 10, fontFamily: 'Outfit_600SemiBold' },
+  miniPillText: { fontSize: 10, ...FONT.semibold },
   chevronRotated: { transform: [{ rotate: '90deg' }] },
   chevronUp: { transform: [{ rotate: '180deg' }] },
 
@@ -752,8 +739,8 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   bucketIconWrap: { width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  bucketLabel: { flex: 1, fontSize: 13, fontFamily: 'Outfit_600SemiBold', letterSpacing: -0.1 },
-  bucketCount: { fontSize: 12, fontFamily: 'Outfit_400Regular' },
+  bucketLabel: { flex: 1, fontSize: 13, ...FONT.semibold, letterSpacing: -0.1 },
+  bucketCount: { fontSize: 12, ...FONT.regular },
 
   // ── Exercise rows ──────────────────────────────────────────────────────────────
   exRow: {
@@ -770,10 +757,10 @@ const styles = StyleSheet.create({
   exRowDisliked: { borderLeftWidth: 3, borderLeftColor: '#ef4444', paddingLeft: 33, opacity: 0.6 },
   exInfo: { flex: 1, gap: 3 },
   exNameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  exName: { flex: 1, fontSize: 15, fontFamily: 'Outfit_600SemiBold', letterSpacing: -0.1 },
+  exName: { flex: 1, fontSize: 15, ...FONT.semibold, letterSpacing: -0.1 },
   exMetaRow: { flexDirection: 'row', alignItems: 'center' },
-  exMuscle: { fontSize: 12, fontFamily: 'Outfit_400Regular' },
-  exMovLabel: { fontSize: 11, fontFamily: 'Outfit_400Regular' },
+  exMuscle: { fontSize: 12, ...FONT.regular },
+  exMovLabel: { fontSize: 11, ...FONT.regular },
   prefRow: { flexDirection: 'row', gap: 6, flexShrink: 0 },
   prefBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   prefBtnLiked: { backgroundColor: '#22c55e' },

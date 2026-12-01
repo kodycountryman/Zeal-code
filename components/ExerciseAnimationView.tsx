@@ -7,14 +7,26 @@ interface Props {
   mediaUrl?: string;
   exerciseName: string;
   cardBg: string;
+  /** Shown instead of the small gradient when there's no media or it fails to load. */
+  fallback?: React.ReactNode;
+  /** Corner radius of the media box (default 16). */
+  radius?: number;
+  /** Space under the box (default 12). */
+  marginBottom?: number;
+  /** Fade the bottom edge into the card color (default true). */
+  fade?: boolean;
 }
 
-export default function ExerciseAnimationView({ mediaUrl, exerciseName, cardBg }: Props) {
+export default function ExerciseAnimationView({ mediaUrl, exerciseName, cardBg, fallback, radius = 16, marginBottom = 12, fade = true }: Props) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
 
   const hasMedia = !!mediaUrl;
   const gradientColors: [string, string] = [`${cardBg}00`, cardBg];
+
+  if ((!hasMedia || failed) && fallback) {
+    return <View style={{ width: '100%', aspectRatio: 1, borderRadius: radius, overflow: 'hidden', marginBottom }}>{fallback}</View>;
+  }
 
   if (!hasMedia || failed) {
     return (
@@ -33,7 +45,7 @@ export default function ExerciseAnimationView({ mediaUrl, exerciseName, cardBg }
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { borderRadius: radius, marginBottom }]}>
       {!loaded && <SkeletonPulse />}
       <Image
         source={{ uri: mediaUrl }}
@@ -46,11 +58,13 @@ export default function ExerciseAnimationView({ mediaUrl, exerciseName, cardBg }
         accessibilityLabel={exerciseName}
         autoplay={true}
       />
-      <LinearGradient
-        colors={gradientColors}
-        style={styles.bottomGradient}
-        pointerEvents="none"
-      />
+      {fade ? (
+        <LinearGradient
+          colors={gradientColors}
+          style={styles.bottomGradient}
+          pointerEvents="none"
+        />
+      ) : null}
     </View>
   );
 }

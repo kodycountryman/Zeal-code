@@ -11,6 +11,7 @@ import {
   Modal,
   Pressable,
   Animated,
+  ActionSheetIOS,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
@@ -41,11 +42,17 @@ import { type RunBadge } from '@/services/runBadges';
 import RunAudioSettingsDrawer from '@/components/drawers/RunAudioSettingsDrawer';
 import RunSettingsDrawer from '@/components/drawers/RunSettingsDrawer';
 import TabHeader from '@/components/TabHeader';
+import RunIdleHero from '@/components/run/RunIdleHero';
+import AdventChallengeCard, { useAdvent } from '@/components/AdventChallengeCard';
+import { WeeklyMileageCard, LastRunCard, RunTrendsCard } from '@/components/run/RunDashboardCards';
 import Button from '@/components/Button';
+import FrostReveal from '@/components/train/FrostReveal';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { nextPlannedSession } from '@/services/workoutSession';
 import { LinearGradient } from 'expo-linear-gradient';
 import ModeToggleIcons from '@/components/train/ModeToggleIcons';
 import IntervalRunner from '@/components/run/IntervalRunner';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import { healthService } from '@/services/healthService';
 import type { AppIconName } from '@/constants/iconMap';
@@ -55,6 +62,7 @@ import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services
 import { openWorkoutProfileDrawer } from './workout';
 import { runTrackingService } from '@/services/runTrackingService';
 import { prTypeLabel } from '@/services/runPRService';
+import { FONT } from '@/constants/typography';
 
 const RUN_TYPE_OPTIONS: { value: RunType; label: string }[] = [
   { value: 'free', label: 'Free Run' },
@@ -66,6 +74,8 @@ const RUN_TYPE_OPTIONS: { value: RunType; label: string }[] = [
 ];
 
 const RUN_BLUE = '#3b82f6';
+/** Date (YYYY-MM-DD) the rest-day run setup was revealed; it stays revealed for that day. */
+const RUN_REST_REVEAL_KEY = '@zeal_run_rest_reveal_v1';
 
 /** Accent color per run type — used for pill highlights and HR zone labels. */
 const RUN_TYPE_COLORS: Record<string, string> = {
@@ -142,6 +152,7 @@ export default function RunScreen() {
   const run = useRun();
   const { hasPro, openPaywall } = useSubscription();
   const seventyFiveHard = useSeventyFiveHard();
+  const advent = useAdvent();
 
   // Phase 11: when arrived from OutdoorWorkoutCard's "Track with GPS" button,
   // read the activity from the query string and set a flag so completion of
@@ -156,6 +167,27 @@ export default function RunScreen() {
   }, [params]);
 
   const [selectedRunType, setSelectedRunType] = useState<RunType>('free');
+
+  // Run-plan rest day: the run setup sits behind a frost until revealed; the
+  // reveal preselects the next planned run and lasts until local midnight.
+  const todayDateStr = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
+  const isRunRestDay = !!ctx.activeRunPlan && !!ctx.getTodayRunPrescription()?.is_rest;
+  const [runRestRevealDate, setRunRestRevealDate] = useState<string | null>(null);
+  // Read on focus so a reset elsewhere (Test Panel) brings the frost back.
+  useFocusEffect(useCallback(() => {
+    AsyncStorage.getItem(RUN_REST_REVEAL_KEY).then(setRunRestRevealDate).catch(() => {});
+  }, []));
+  const revealRestDayRun = useCallback(() => {
+    const next = nextPlannedSession(ctx.runPlanSchedule, todayDateStr);
+    if (next?.run_type && RUN_TYPE_OPTIONS.some(o => o.value === next.run_type)) {
+      setSelectedRunType(next.run_type as RunType);
+    }
+    setRunRestRevealDate(todayDateStr);
+    AsyncStorage.setItem(RUN_REST_REVEAL_KEY, todayDateStr).catch(() => {});
+  }, [ctx.runPlanSchedule, todayDateStr]);
   /** Treadmill starting speed in m/s — defaults to ~6 mph (jogging) */
   const TREADMILL_DEFAULT_SPEED_MPS = 2.7; // ~6.04 mph / 9.7 km/h
   const [permissionStatus, setPermissionStatus] = useState<'unknown' | 'granted' | 'denied'>('unknown');
@@ -239,8 +271,10 @@ export default function RunScreen() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const granted = await runTrackingService.hasForegroundPermission();
-      if (!cancelled) setPermissionStatus(granted ? 'granted' : 'unknown');
+      let granted = await runTrackingService.hasForegroundPermission();
+      // Ask up front so the idle map can center on you and the GPS chip is accurate.
+      if (!granted) granted = await runTrackingService.requestForegroundPermission();
+      if (!cancelled) setPermissionStatus(granted ? 'granted' : 'denied');
     })();
     return () => { cancelled = true; };
   }, []);
@@ -286,9 +320,9 @@ export default function RunScreen() {
       ? runPlan
       : hybridWorkoutPlan;
     const isTodayRunDay = !!(todayPrescription && !todayPrescription.is_rest && todayPrescription.activity_type === 'run');
-    const planLinkedRunType = (isTodayRunDay && todayPrescription!.run_type)
-      ? (todayPrescription!.run_type as RunType)
-      : selectedRunType;
+    // The menu starts on the plan's run type (see the auto-select effect), so honoring it
+    // lets you override the plan's type while the run still links to the plan day.
+    const planLinkedRunType = selectedRunType;
     const planDayId = (isTodayRunDay && linkedPlan)
       ? `${linkedPlan.id}_${todayPrescription!.date}`
       : undefined;
@@ -310,6 +344,11 @@ export default function RunScreen() {
         const middlePaceSecPerMile = (paceMin + paceMax) / 2;
         targetPaceSecondsPerMeter = middlePaceSecPerMile / METERS_PER_MILE;
       }
+    }
+
+    // Advent Run: with no plan target, aim for today's challenge distance.
+    if (targetDistanceMeters === undefined && advent.phase === 'active' && advent.targetDay) {
+      targetDistanceMeters = advent.targetDay.miles * METERS_PER_MILE;
     }
 
     const ok = await run.startRun({
@@ -338,7 +377,7 @@ export default function RunScreen() {
     } else if (!isTreadmill) {
       setPermissionStatus('granted');
     }
-  }, [run, selectedRunType, ctx]);
+  }, [run, selectedRunType, ctx, advent]);
 
   const handleStop = useCallback(async () => {
     Alert.alert(
@@ -477,6 +516,7 @@ export default function RunScreen() {
 
   const isActive = run.status === 'running' || run.status === 'paused';
   const isPaused = run.status === 'paused';
+  const runFrosted = isRunRestDay && run.status === 'idle' && runRestRevealDate !== todayDateStr;
   const showPostRun = pendingRunLog !== null;
   const lastRun = run.runHistory[0] ?? null;
   const hasRunHistory = run.runHistory.length > 0;
@@ -501,6 +541,18 @@ export default function RunScreen() {
       bestPace: fastestMile ? formatPace(fastestMile.value) : '—:—',
     };
   }, [hasRunHistory, run.runPRs, run.stats.totalRuns, run.stats.weeklyDistanceMeters, run.preferences.units]);
+
+  const planRunToday = ctx.activeRunPlan ? ctx.getTodayRunPrescription?.() : null;
+  const isPlanRunToday = !!planRunToday && !planRunToday.is_rest && planRunToday.activity_type === 'run';
+  const startLabel = isPlanRunToday && (!planRunToday?.run_type || planRunToday.run_type === selectedRunType) ? 'Start Plan Run' : 'Start Run';
+  const runTypeLabel = RUN_TYPE_OPTIONS.find((o) => o.value === selectedRunType)?.label ?? 'Free Run';
+  const pickRunType = useCallback(() => {
+    const labels = RUN_TYPE_OPTIONS.map((o) => o.label);
+    ActionSheetIOS.showActionSheetWithOptions(
+      { title: 'Run type', options: [...labels, 'Cancel'], cancelButtonIndex: labels.length },
+      (i) => { if (i < labels.length) setSelectedRunType(RUN_TYPE_OPTIONS[i].value); },
+    );
+  }, []);
 
   const gpsStatus = useMemo<{ icon: AppIconName; label: string }>(() => {
     if (run.isTreadmillMode) return { icon: 'activity', label: 'Treadmill Ready' };
@@ -575,7 +627,7 @@ export default function RunScreen() {
                   <PlatformIcon name="sun" size={18} color={accent} />
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.sectionLabel, { color: accent }]}>75 HARD · OUTDOOR WORKOUT</Text>
-                    <Text style={{ color: colors.text, fontSize: 13, fontFamily: 'Outfit_500Medium' }}>
+                    <Text style={{ color: colors.text, fontSize: 13, ...FONT.medium }}>
                       {pending75HardActivity} · auto-marks complete when you finish
                     </Text>
                   </View>
@@ -726,31 +778,22 @@ export default function RunScreen() {
             </TouchableOpacity>
           )}
 
-          {/* Stats overview */}
-          <GlassCard style={styles.statsCard}>
-            <View style={styles.statsRow}>
-              <View style={styles.statBox}>
-                <Text style={[styles.statLabel, { color: colors.textSecondary }]}>This Week</Text>
-                <Text style={[styles.statValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
-                  {recentStats.thisWeek}
-                </Text>
-              </View>
-              <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
-              <View style={styles.statBox}>
-                <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Total Runs</Text>
-                <Text style={[styles.statValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
-                  {recentStats.totalRuns}
-                </Text>
-              </View>
-              <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
-              <View style={styles.statBox}>
-                <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Best Pace</Text>
-                <Text style={[styles.statValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
-                  {recentStats.bestPace}
-                </Text>
-              </View>
-            </View>
-          </GlassCard>
+          {/* Map-first hero: your location + GPS status chip */}
+          <RunIdleHero
+            gpsIcon={gpsStatus.icon}
+            gpsLabel={gpsStatus.label}
+            gpsTone={run.isTreadmillMode ? 'neutral' : permissionStatus === 'granted' ? 'ready' : permissionStatus === 'denied' ? 'warn' : 'neutral'}
+            treadmill={run.isTreadmillMode}
+            onGpsPress={() => setRunSettingsVisible(true)}
+          />
+
+          <AdventChallengeCard />
+
+          <WeeklyMileageCard
+            runs={run.runHistory}
+            units={run.preferences.units}
+            goalMeters={run.preferences.weeklyMileageGoalMeters}
+          />
 
           {/* Active run or hybrid plan — Phase 5b: read from activeRunPlan
               (the dedicated run-plan slot) rather than the workout-plan slot.
@@ -877,6 +920,8 @@ export default function RunScreen() {
               UI focused on per-session choices (run type, start button). */}
 
           {/* Run type selector — the floating Start pill is the single idle CTA. */}
+          <View style={runFrosted ? styles.frostedSetup : undefined}>
+          {Platform.OS !== 'ios' && (
           <GlassCard style={styles.runTypeCard}>
             <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Run Type</Text>
             <ScrollView
@@ -911,40 +956,36 @@ export default function RunScreen() {
               })}
             </ScrollView>
           </GlassCard>
+          )}
+          {runFrosted && (
+            <FrostReveal
+              compact
+              eyebrow="Run plan says rest today"
+              title="Still feeling like a run?"
+              onReveal={revealRestDayRun}
+              testID="run-rest-day-frost"
+            />
+          )}
+          </View>
 
-          {/* Last run summary — tappable to open log drawer */}
+          {/* Last run with a route thumbnail */}
           {lastRun && (
-            <TouchableOpacity
-              activeOpacity={0.85}
+            <LastRunCard
+              run={lastRun}
+              units={run.preferences.units}
+              dateLabel={relativeDate(lastRun.startTime)}
               onPress={() => setLastRunLogVisible(true)}
-            >
-              <GlassCard style={styles.sectionCard}>
-                <View style={styles.cardHeaderRow}>
-                  <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Last Run</Text>
-                  <PlatformIcon name="chevron-right" size={14} color={colors.textMuted} />
-                </View>
-                <View style={styles.lastRunRow}>
-                  <View style={styles.lastRunMain}>
-                    <Text style={[styles.lastRunDate, { color: colors.textSecondary }]}>{relativeDate(lastRun.startTime)}</Text>
-                    <Text style={[styles.lastRunDistance, { color: colors.text }]}>
-                      {formatDistance(lastRun.distanceMeters, lastRun.splitUnit)}
-                    </Text>
-                  </View>
-                  <View style={styles.lastRunMeta}>
-                    <View style={styles.lastRunMetaItem}>
-                      <Text style={[styles.lastRunMetaLabel, { color: colors.textMuted }]}>Time</Text>
-                      <Text style={[styles.lastRunMetaValue, { color: colors.text }]}>{formatDuration(lastRun.durationSeconds)}</Text>
-                    </View>
-                    <View style={styles.lastRunMetaItem}>
-                      <Text style={[styles.lastRunMetaLabel, { color: colors.textMuted }]}>Pace</Text>
-                      <Text style={[styles.lastRunMetaValue, { color: colors.text }]}>
-                        {formatPaceForUnit(lastRun.averagePaceSecondsPerMeter, lastRun.splitUnit)}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-              </GlassCard>
-            </TouchableOpacity>
+            />
+          )}
+
+          {/* PRs and pace trend */}
+          {hasRunHistory && (
+            <RunTrendsCard
+              runs={run.runHistory}
+              prs={run.runPRs}
+              units={run.preferences.units}
+              onPressPRs={() => setHistoryDrawerVisible(true)}
+            />
           )}
 
           {/* Mileage tracker has moved — it now lives in Insights ▸ Running so
@@ -966,7 +1007,7 @@ export default function RunScreen() {
 
         {/* Bottom controls — idle: GPS + Start Run side-by-side row (mirrors Plan + Start Workout layout).
             Active/paused: full-width RunControls with pause/resume/stop. */}
-        {run.status === 'idle' ? (
+        {run.status === 'idle' && runFrosted ? null : run.status === 'idle' ? (
           <View style={styles.idleControlsContainer} pointerEvents="box-none">
             {/* Scrim fades the background out so buttons read cleanly */}
             <LinearGradient
@@ -976,25 +1017,28 @@ export default function RunScreen() {
               pointerEvents="none"
             />
             <View style={styles.idleButtonRow}>
-              <View style={{ flex: 1 }}>
-                <Button
-                  variant="secondary"
-                  icon={gpsStatus.icon}
-                  label={gpsStatus.label}
-                  fullWidth
-                  onPress={() => setRunSettingsVisible(true)}
-                  style={{ backgroundColor: colors.cardSecondary }}
-                />
-              </View>
-              <View style={{ flex: 2 }}>
-                <Button
-                  variant="primary"
-                  icon="play"
-                  label="Start Run"
-                  fullWidth
-                  onPress={handleStart}
-                />
-              </View>
+              {Platform.OS === 'ios' && (
+                <Pressable
+                  onPress={pickRunType}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Run type: ${runTypeLabel}`}
+                  style={[styles.runTypeBtn, { backgroundColor: colors.cardSecondary }]}
+                >
+                  <View style={[styles.runTypeDot, { backgroundColor: RUN_TYPE_COLORS[selectedRunType] ?? colors.textMuted }]} />
+                  <Text style={[styles.runTypeBtnText, { color: colors.text }]} numberOfLines={1}>{runTypeLabel}</Text>
+                  <PlatformIcon name="chevron-down" size={13} color={colors.textMuted} />
+                </Pressable>
+              )}
+              <Pressable
+                onPress={handleStart}
+                testID="run-start-button"
+                accessibilityRole="button"
+                accessibilityLabel={startLabel}
+                style={({ pressed }) => [styles.startRunBtn, pressed && { opacity: 0.88, transform: [{ scale: 0.985 }] }]}
+              >
+                <PlatformIcon name="play" size={20} color="#fff" />
+                <Text style={styles.startRunText}>{startLabel}</Text>
+              </Pressable>
             </View>
           </View>
         ) : (
@@ -1137,6 +1181,11 @@ function runBadgeToAchievement(b: RunBadge): Achievement {
 }
 
 const styles = StyleSheet.create({
+  runTypeBtn: { flex: 1, height: 56, borderRadius: 28, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  runTypeDot: { width: 9, height: 9, borderRadius: 5 },
+  runTypeBtnText: { flex: 1, fontSize: 15, ...FONT.semibold },
+  startRunBtn: { flex: 2, height: 56, borderRadius: 28, backgroundColor: '#f87116', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  startRunText: { color: '#fff', fontSize: 18, ...FONT.bold },
   root: {
     flex: 1,
     position: 'relative',
@@ -1194,12 +1243,12 @@ const styles = StyleSheet.create({
   },
   activeStatusLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 1.2,
   },
   runTypeLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.8,
   },
   scrollContent: {
@@ -1215,7 +1264,7 @@ const styles = StyleSheet.create({
   },
   recoveryText: {
     fontSize: 13,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     flex: 1,
   },
   statsCard: {
@@ -1239,12 +1288,12 @@ const styles = StyleSheet.create({
   // Canonical section label (see STYLE.md § 6). Title Case, no dot prefix.
   statLabel: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0,
   },
   statValue: {
     fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.3,
     maxWidth: '94%',
   },
@@ -1254,7 +1303,7 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0,
   },
   cardHeaderRow: {
@@ -1264,9 +1313,11 @@ const styles = StyleSheet.create({
   },
   viewAllLink: {
     fontSize: 12,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.2,
   },
+  // Rest day: room for the frost's copy over the run setup card.
+  frostedSetup: { minHeight: 170, borderRadius: 26, overflow: 'hidden' },
   runTypeCard: {
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -1287,7 +1338,7 @@ const styles = StyleSheet.create({
   },
   runTypeChipText: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0,
   },
   planCardHeader: {
@@ -1297,7 +1348,7 @@ const styles = StyleSheet.create({
   },
   planCardTitle: {
     fontSize: 17,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.2,
     marginTop: 3,
   },
@@ -1309,7 +1360,7 @@ const styles = StyleSheet.create({
   },
   planBadgeText: {
     fontSize: 11,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.3,
   },
   todayRunRow: {
@@ -1329,17 +1380,17 @@ const styles = StyleSheet.create({
   },
   todayRunLabel: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0,
   },
   todayRunDescription: {
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     marginTop: 2,
   },
   todayRunMeta: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     marginTop: 2,
   },
   newPlanCard: {
@@ -1364,11 +1415,11 @@ const styles = StyleSheet.create({
   },
   newPlanTitle: {
     fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   newPlanSub: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     marginTop: 2,
   },
   lastRunRow: {
@@ -1382,7 +1433,7 @@ const styles = StyleSheet.create({
   },
   lastRunDate: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0.3,
   },
   lastRunDistance: {
@@ -1400,12 +1451,12 @@ const styles = StyleSheet.create({
   },
   lastRunMetaLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0,
   },
   lastRunMetaValue: {
     fontSize: 13,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   permissionCard: {
     flexDirection: 'row',
@@ -1415,7 +1466,7 @@ const styles = StyleSheet.create({
   permissionText: {
     flex: 1,
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     lineHeight: 17,
   },
   gpsBanner: {
@@ -1432,7 +1483,7 @@ const styles = StyleSheet.create({
   gpsBannerText: {
     flex: 1,
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   controlsContainer: {
     position: 'absolute',
@@ -1456,7 +1507,7 @@ const styles = StyleSheet.create({
   },
   sleepBtnText: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.2,
   },
   // Bottom controls area — sits above gradient layers (zIndex: 10) so buttons
@@ -1489,7 +1540,7 @@ const styles = StyleSheet.create({
   },
   gpsStatusText: {
     fontSize: 11,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0,
   },
   // Post-run summary
@@ -1513,7 +1564,7 @@ const styles = StyleSheet.create({
   },
   healthToastText: {
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   heroSummary: {
     alignItems: 'center',
@@ -1525,7 +1576,7 @@ const styles = StyleSheet.create({
   },
   heroSummaryLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 1.2,
   },
   heroSummaryValue: {
@@ -1548,7 +1599,7 @@ const styles = StyleSheet.create({
   },
   ratingValue: {
     fontSize: 18,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   ratingLegendRow: {
     flexDirection: 'row',
@@ -1557,7 +1608,7 @@ const styles = StyleSheet.create({
   },
   ratingLegendText: {
     fontSize: 10,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0.3,
   },
   notesInput: {
@@ -1566,7 +1617,7 @@ const styles = StyleSheet.create({
     padding: 12,
     minHeight: 80,
     fontSize: 14,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     textAlignVertical: 'top',
   },
   actionRow: {
@@ -1589,7 +1640,7 @@ const styles = StyleSheet.create({
   },
   actionButtonText: {
     fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   // PR modal
   prOverlay: {
@@ -1629,7 +1680,7 @@ const styles = StyleSheet.create({
   },
   prRowText: {
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   prCloseButton: {
     width: '100%',
@@ -1640,7 +1691,7 @@ const styles = StyleSheet.create({
   },
   prCloseText: {
     fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: '#fff',
   },
   // Plan progress bar
@@ -1655,7 +1706,7 @@ const styles = StyleSheet.create({
   },
   planProgressLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0,
   },
   planProgressTrack: {
@@ -1676,7 +1727,7 @@ const styles = StyleSheet.create({
   },
   hrZoneText: {
     fontSize: 11,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.2,
   },
 });

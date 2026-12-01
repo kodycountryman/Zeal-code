@@ -12,6 +12,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useZealTheme, useAppContext, SavedGym } from '@/context/AppContext';
 import { EQUIPMENT_CATEGORIES, ALL_EQUIPMENT_IDS } from '@/mocks/equipmentData';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
+import { FONT } from '@/constants/typography';
 
 const ACTIVE_GYM_KEY = '@zeal_active_gym_id';
 
@@ -214,26 +216,30 @@ export default function EquipmentDrawer({ visible, onClose }: Props) {
 
   const headerContent = (
     <View style={styles.header}>
-      <TouchableOpacity
-        onPress={commitAndClose}
-        activeOpacity={0.7}
-        hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }}
-      >
-        <PlatformIcon name="x" size={18} color={colors.textSecondary} strokeWidth={2} />
-      </TouchableOpacity>
+      <DrawerHeaderButton symbol="xmark" onPress={commitAndClose} testID="drawer-close">
+        <TouchableOpacity
+          onPress={commitAndClose}
+          activeOpacity={0.7}
+          hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }}
+        >
+          <PlatformIcon name="x" size={18} color={colors.textSecondary} strokeWidth={2} />
+        </TouchableOpacity>
+      </DrawerHeaderButton>
       <View style={styles.headerCenter}>
         <Text style={[styles.title, { color: colors.text }]}>Equipment</Text>
         <Text style={[styles.headerCount, { color: colors.textMuted }]}>
           {totalSelected} / {totalItems}
         </Text>
       </View>
-      <TouchableOpacity
-        style={[styles.doneBtn, { backgroundColor: accent }]}
-        onPress={commitAndClose}
-        activeOpacity={0.85}
-      >
-        <Text style={styles.doneBtnText}>Done</Text>
-      </TouchableOpacity>
+      <DrawerHeaderButton title="Done" tint={accent} onPress={commitAndClose} testID="equipment-done">
+        <TouchableOpacity
+          style={[styles.doneBtn, { backgroundColor: accent }]}
+          onPress={commitAndClose}
+          activeOpacity={0.85}
+        >
+          <Text style={styles.doneBtnText}>Done</Text>
+        </TouchableOpacity>
+      </DrawerHeaderButton>
     </View>
   );
 
@@ -471,12 +477,12 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 18,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.3,
   },
   headerCount: {
     fontSize: 13,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
   doneBtn: {
     borderRadius: 20,
@@ -488,7 +494,7 @@ const styles = StyleSheet.create({
   doneBtnText: {
     color: '#fff',
     fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
 
   content: { paddingHorizontal: 16, gap: 10, paddingBottom: 12 },
@@ -505,8 +511,8 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
     gap: 10,
   },
-  presetTitle: { fontSize: 13, fontFamily: 'Outfit_600SemiBold' },
-  presetSub: { fontSize: 11, fontFamily: 'Outfit_400Regular', marginTop: 1 },
+  presetTitle: { fontSize: 13, ...FONT.semibold },
+  presetSub: { fontSize: 11, ...FONT.regular, marginTop: 1 },
 
   // ── Gyms Section ────────────────────────────────────────
   gymsSection: {
@@ -517,14 +523,14 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     fontSize: 10,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.8,
     paddingHorizontal: 14,
     paddingBottom: 10,
   },
   emptyGymsText: {
     fontSize: 13,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     lineHeight: 19,
     paddingHorizontal: 14,
     paddingBottom: 12,
@@ -546,8 +552,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   gymInfo: { flex: 1 },
-  gymName: { fontSize: 15, fontFamily: 'Outfit_600SemiBold' },
-  gymCount: { fontSize: 12, fontFamily: 'Outfit_400Regular', marginTop: 1 },
+  gymName: { fontSize: 15, ...FONT.semibold },
+  gymCount: { fontSize: 12, ...FONT.regular, marginTop: 1 },
   gymInputRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -558,7 +564,7 @@ const styles = StyleSheet.create({
   gymInput: {
     flex: 1,
     fontSize: 15,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 9,
@@ -573,7 +579,7 @@ const styles = StyleSheet.create({
   gymInputSaveBtnText: {
     color: '#fff',
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   saveGymBtn: {
     flexDirection: 'row',
@@ -585,7 +591,7 @@ const styles = StyleSheet.create({
   },
   saveGymBtnText: {
     fontSize: 13,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
 
   // ── Count / Clear ────────────────────────────────────────
@@ -596,8 +602,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     paddingVertical: 2,
   },
-  countText: { fontSize: 12, fontFamily: 'Outfit_400Regular' },
-  clearText: { fontSize: 12, fontFamily: 'Outfit_500Medium' },
+  countText: { fontSize: 12, ...FONT.regular },
+  clearText: { fontSize: 12, ...FONT.medium },
 
   // ── Equipment Categories ─────────────────────────────────
   catSection: {
@@ -614,7 +620,7 @@ const styles = StyleSheet.create({
   },
   catName: {
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     flex: 1,
   },
   catHeaderRight: {
@@ -624,7 +630,7 @@ const styles = StyleSheet.create({
   },
   catSelectedCount: {
     fontSize: 13,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   catItems: {
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -639,7 +645,7 @@ const styles = StyleSheet.create({
   itemName: {
     flex: 1,
     fontSize: 15,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
   checkbox: {
     width: 24,
@@ -657,6 +663,6 @@ const styles = StyleSheet.create({
   },
   catSelectAllText: {
     fontSize: 13,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
 });

@@ -18,6 +18,7 @@ import {
   analyzeVoiceFood,
 } from '@/services/voiceFoodScanner';
 import type { AIFoodResult } from '@/services/aiFoodScanner';
+import { FONT } from '@/constants/typography';
 
 type RecordingState = 'idle' | 'recording' | 'analyzing';
 
@@ -193,7 +194,7 @@ const styles = StyleSheet.create({
     gap: 20,
   },
   hint: {
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     fontSize: 15,
     textAlign: 'center',
     lineHeight: 22,
@@ -218,12 +219,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stateLabel: {
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     fontSize: 15,
     textAlign: 'center',
   },
   example: {
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     fontSize: 13,
     textAlign: 'center',
     lineHeight: 18,

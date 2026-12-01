@@ -6,6 +6,7 @@ import { useZealTheme } from '@/context/AppContext';
 import { useRun } from '@/context/RunContext';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import GlassCard from '@/components/GlassCard';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   variant?: 'solid' | 'glass';
@@ -171,7 +172,7 @@ const styles = StyleSheet.create({
   },
   headerText: {
     fontSize: 11,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 1.2,
   },
   row: {
@@ -188,7 +189,7 @@ const styles = StyleSheet.create({
   },
   stepperLabel: {
     fontSize: 10,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.8,
   },
   stepperValueRow: {
@@ -204,7 +205,7 @@ const styles = StyleSheet.create({
   },
   stepperUnit: {
     fontSize: 13,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   stepperBtnRow: {
     flexDirection: 'row',
@@ -230,6 +231,6 @@ const styles = StyleSheet.create({
   },
   stepperBtnSmallText: {
     fontSize: 12,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
 });

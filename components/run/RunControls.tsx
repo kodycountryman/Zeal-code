@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import type { RunStatus } from '@/types/run';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   status: RunStatus;
@@ -152,7 +153,7 @@ const styles = StyleSheet.create({
   },
   startPillLabel: {
     fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.2,
     color: '#fff',
   },

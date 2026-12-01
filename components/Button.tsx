@@ -9,7 +9,11 @@ import {
 } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
-import type { AppIconName } from '@/constants/iconMap';
+import { SF_SYMBOL_MAP, type AppIconName } from '@/constants/iconMap';
+import { IS_IOS_27 } from '@/constants/platform';
+import { useNativeUI } from '@/services/breakers';
+import { GlassButton, isGlassButtonAvailable, type GlassButtonSize } from '@/modules/zeal-native-sheet/src';
+import { FONT } from '@/constants/typography';
 
 type ButtonVariant = 'primary' | 'secondary' | 'tertiary';
 type ButtonSize = 'sm' | 'md' | 'lg';
@@ -46,6 +50,20 @@ interface Props {
   /** Optional style override for the touchable container */
   style?: ViewStyle;
 }
+
+/** Drops visual properties from a style, keeping layout (flex, margin, width, ...). */
+function stripVisualStyle(style: ViewStyle): ViewStyle {
+  const {
+    backgroundColor, borderColor, borderWidth, borderRadius, borderTopWidth, borderBottomWidth,
+    borderLeftWidth, borderRightWidth, shadowColor, shadowOffset, shadowOpacity, shadowRadius,
+    elevation, opacity, ...layout
+  } = style as Record<string, unknown>;
+  void [backgroundColor, borderColor, borderWidth, borderRadius, borderTopWidth, borderBottomWidth,
+    borderLeftWidth, borderRightWidth, shadowColor, shadowOffset, shadowOpacity, shadowRadius, elevation, opacity];
+  return layout as ViewStyle;
+}
+
+const NATIVE_SIZE: Record<ButtonSize, GlassButtonSize> = { sm: 'small', md: 'medium', lg: 'large' };
 
 const SIZE_SPECS: Record<ButtonSize, { paddingVertical: number; paddingHorizontal: number; fontSize: number; iconSize: number; gap: number }> = {
   sm: { paddingVertical: 5,  paddingHorizontal: 9,  fontSize: 11, iconSize: 11, gap: 4 },
@@ -87,10 +105,36 @@ function Button({
   accessibilityHint,
   style,
 }: Props) {
+  const native27 = useNativeUI('controls');
   const { colors, accent, isDark } = useZealTheme();
   const sizeSpec = SIZE_SPECS[size];
   const radius = RADIUS_BY_VARIANT[variant];
   const destructiveColor = colors.status.danger;
+
+  // iOS 27+: the native button (UIButton, Liquid Glass). It has its own press
+  // effect, so onPressIn/onPressOut (parent-driven spring animations) don't fire.
+  // The system draws the whole surface, so callers' visual style overrides
+  // (background, border, radius, shadow) are dropped and only layout is kept.
+  if (native27 && isGlassButtonAvailable) {
+    const layoutStyle = style ? StyleSheet.flatten(stripVisualStyle(style)) : undefined;
+    return (
+      <GlassButton
+        title={label}
+        symbol={icon ? SF_SYMBOL_MAP[icon] : undefined}
+        kind={variant}
+        tint={accent}
+        destructive={destructive}
+        size={NATIVE_SIZE[size]}
+        loading={loading}
+        disabled={disabled}
+        fullWidth={fullWidth}
+        onPress={onPress}
+        style={layoutStyle}
+        testID={testID}
+        accessibilityLabel={accessibilityLabel ?? label}
+      />
+    );
+  }
 
   // ── Resolve colors per variant + destructive ──────────────────────────
   let backgroundColor: string = 'transparent';
@@ -142,7 +186,7 @@ function Button({
 
   const textStyle: TextStyle = {
     fontSize: sizeSpec.fontSize,
-    fontFamily: variant === 'primary' ? 'Outfit_700Bold' : 'Outfit_600SemiBold',
+    ...FONT.bold,
     color: textColor,
     letterSpacing: variant === 'tertiary' ? 0.2 : 0,
   };

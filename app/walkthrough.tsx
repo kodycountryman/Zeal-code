@@ -16,6 +16,7 @@ import * as Haptics from 'expo-haptics';
 import WalkthroughPage from '@/components/walkthrough/WalkthroughPage';
 import type { AppIconName } from '@/constants/iconMap';
 import { setWalkthroughPromptState } from '@/services/walkthroughPrompt';
+import { FONT } from '@/constants/typography';
 
 const { width: SW } = Dimensions.get('window');
 const ACCENT = '#f87116';
@@ -199,7 +200,7 @@ const styles = StyleSheet.create({
   },
   skipText: {
     fontSize: 15,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     color: 'rgba(255,255,255,0.55)',
   },
   pager: {
@@ -236,7 +237,7 @@ const styles = StyleSheet.create({
   },
   ctaText: {
     fontSize: 17,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: '#ffffff',
     letterSpacing: 0.3,
   },

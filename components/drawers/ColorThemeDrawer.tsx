@@ -4,13 +4,14 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Switch,
 } from 'react-native';
+import ZealSwitch from '@/components/ZealSwitch';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext, AppTheme } from '@/context/AppContext';
 import { getContrastTextColor } from '@/constants/colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
 
 interface Props {
   visible: boolean;
@@ -82,27 +83,31 @@ export default function ColorThemeDrawer({ visible, onClose }: Props) {
 
   const headerContent = (
     <View style={styles.header}>
-      <TouchableOpacity
-        style={styles.headerCircleBtn}
-        onPress={onClose}
-        activeOpacity={0.7}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      >
-        <PlatformIcon name="x" size={16} color="#888" strokeWidth={2.5} />
-      </TouchableOpacity>
+      <DrawerHeaderButton symbol="xmark" onPress={onClose} testID="drawer-close">
+        <TouchableOpacity
+          style={styles.headerCircleBtn}
+          onPress={onClose}
+          activeOpacity={0.7}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <PlatformIcon name="x" size={16} color="#888" strokeWidth={2.5} />
+        </TouchableOpacity>
+      </DrawerHeaderButton>
       <View style={styles.headerLeft}>
         <View style={[styles.headerIcon, { backgroundColor: `${accent}22` }]}>
           <PlatformIcon name="palette" size={16} color={accent} />
         </View>
         <Text style={[styles.title, { color: colors.text }]}>Color Theme</Text>
       </View>
-      <TouchableOpacity
-        style={[styles.headerApplyBtn, { backgroundColor: accent }]}
-        onPress={handleApply}
-        activeOpacity={0.85}
-      >
-        <Text style={[styles.headerApplyText, { color: getContrastTextColor(accent) }]}>Apply</Text>
-      </TouchableOpacity>
+      <DrawerHeaderButton title="Apply" tint={accent} onPress={handleApply} testID="theme-apply">
+        <TouchableOpacity
+          style={[styles.headerApplyBtn, { backgroundColor: accent }]}
+          onPress={handleApply}
+          activeOpacity={0.85}
+        >
+          <Text style={[styles.headerApplyText, { color: getContrastTextColor(accent) }]}>Apply</Text>
+        </TouchableOpacity>
+      </DrawerHeaderButton>
     </View>
   );
 
@@ -196,7 +201,7 @@ export default function ColorThemeDrawer({ visible, onClose }: Props) {
                   Auto-matches accent color to your current workout style
                 </Text>
               </View>
-              <Switch
+              <ZealSwitch
                 value={localReflect}
                 onValueChange={handleReflectToggle}
                 trackColor={{ false: colors.border, true: `${accent}88` }}

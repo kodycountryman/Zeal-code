@@ -2,7 +2,6 @@ import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming, withRepeat, withSequence, cancelAnimation, runOnJS } from 'react-native-reanimated';
 import ExpandingPanel from '@/components/ExpandingPanel';
 import * as Haptics from 'expo-haptics';
-import { startActivity, updateActivity, startRestTimer, endActivity } from '@/modules/zeal-live-activity/src';
 
 import {
   View,
@@ -29,9 +28,10 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
-import { useFocusEffect, router } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, router } from 'expo-router';
 import { useZealTheme, useAppContext, type ExercisePreference } from '@/context/AppContext';
-import { resolvePushPullLegs } from '@/utils/training';
+import { resolvePushPullLegs, isAutoPPL } from '@/utils/training';
+import { useAffinityStore } from '@/services/exerciseAffinity';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useWorkoutTracking, useWorkoutElapsed, type ExerciseLog } from '@/context/WorkoutTrackingContext';
 import { WORKOUT_STYLE_COLORS, getContrastTextColor } from '@/constants/colors';
@@ -54,6 +54,10 @@ import { maybeAdaptiveDeload } from '@/services/adaptivePlanOverride';
 import ModifyWorkoutDrawer from '@/components/drawers/ModifyWorkoutDrawer';
 import AddToWorkoutSheet, { type AddMode } from '@/components/AddToWorkoutSheet';
 import SwipeableExerciseRow from '@/components/SwipeableExerciseRow';
+import { GlassView } from '@/modules/zeal-glass-view/src';
+import { GlassButton, isGlassButtonAvailable } from '@/modules/zeal-native-sheet/src';
+import LoggedTodayRows from '@/components/LoggedTodayRows';
+import RestEditorSheet, { formatRest } from '@/components/RestEditorSheet';
 import SwipeableSetRow from '@/components/SwipeableSetRow';
 import ExerciseDetailDrawer from '@/components/drawers/ExerciseDetailDrawer';
 import AthleteProfileDrawer from '@/components/drawers/AthleteProfileDrawer';
@@ -66,6 +70,9 @@ import AmbientGlow from '@/components/AmbientGlow';
 import ZealBackground from '@/components/ZealBackground';
 import WorkoutTimerCard from '@/components/WorkoutTimerCard';
 import WalkthroughMode from '@/components/WalkthroughMode';
+import { getExerciseTrackingType, type ExerciseTrackingType } from '@/services/exerciseTracking';
+import { restAfterSet, nextPlannedSession as nextPlannedSessionFor } from '@/services/workoutSession';
+import FrostReveal from '@/components/train/FrostReveal';
 import PostWorkoutSheet from '@/components/drawers/PostWorkoutSheet';
 import HealthImportBanner from '@/components/HealthImportBanner';
 import HealthImportSheet from '@/components/HealthImportSheet';
@@ -85,8 +92,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import GlassCard from '@/components/GlassCard';
 import { SWIFT_REANIMATED_SPRING } from '@/constants/animation';
 import { useTourTarget, useAppTour } from '@/context/AppTourContext';
+import { FONT } from '@/constants/typography';
 
 const WEIGHT_TIP_KEY = '@zeal_weight_chip_tip_seen_v1';
+/** Date (YYYY-MM-DD) the rest-day workout was revealed; it stays revealed for that day. */
+const REST_REVEAL_KEY = '@zeal_rest_reveal_v1';
 const ZEAL_ORANGE = '#f87116';
 
 
@@ -158,150 +168,6 @@ function formatDate(): string {
   return today.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 }
 
-interface ExerciseTrackingType {
-  isRepsOnly: boolean;
-  isHoldForTime: boolean;
-  isCaloriesMovement: boolean;
-  isDistanceOnly: boolean;
-  isWeightDistance: boolean;
-}
-
-// All equipment IDs in the exercise DB that require a numeric weight to be logged.
-// Checked against exerciseRef.equipment_required for reliable detection regardless
-// of how the display string gets formatted.
-const WEIGHTED_EQUIPMENT_IDS = new Set([
-  // Bars
-  'barbell', 'ez_curl_bar', 'trap_bar',
-  // Handheld
-  'dumbbell', 'kettlebell', 'medicine_ball', 'slam_ball', 'weight_plates',
-  // Cable / smith
-  'cable_machine', 'smith_machine',
-  // Plate-loaded & selectorized machines
-  'lat_pulldown_machine', 'leg_press_machine', 'leg_curl_machine',
-  'leg_extension_machine', 'pec_deck_machine', 'chest_press_machine',
-  'hack_squat_machine', 'lateral_raise_machine', 'seated_row_machine',
-  'shoulder_press_machine',
-  // Loadable stations (hold plate/DB or built-in loading)
-  'roman_chair', 'belt_squat',
-]);
-
-function getExerciseTrackingType(ex: WorkoutExercise): ExerciseTrackingType {
-  const name = (ex.name ?? '').toLowerCase();
-  const equipment = (ex.equipment ?? '').toLowerCase();
-  const repsStr = (ex.reps ?? '').trim();
-  const ref = ex.exerciseRef;
-  const pattern = (ref?.movement_pattern ?? '').toLowerCase();
-  const req = (ref?.equipment_required ?? []).map(r => r.toLowerCase());
-
-  // v1.5: Use trackingMetric as primary source when available
-  const metric = (ex as any).trackingMetric as string | undefined;
-  if (metric === 'time_seconds') {
-    return { isRepsOnly: false, isHoldForTime: true, isCaloriesMovement: false, isDistanceOnly: false, isWeightDistance: false };
-  }
-  if (metric === 'calories') {
-    return { isRepsOnly: false, isHoldForTime: false, isCaloriesMovement: true, isDistanceOnly: false, isWeightDistance: false };
-  }
-  if (metric === 'distance_meters') {
-    // Sleds and loaded carries show weight + distance
-    const hasLoad = equipment.includes('barbell') || equipment.includes('dumbbell') ||
-      equipment.includes('kettlebell') || name.includes('sled') || req.includes('sled');
-    if (hasLoad) {
-      return { isRepsOnly: false, isHoldForTime: false, isCaloriesMovement: false, isDistanceOnly: false, isWeightDistance: true };
-    }
-    return { isRepsOnly: false, isHoldForTime: false, isCaloriesMovement: false, isDistanceOnly: true, isWeightDistance: false };
-  }
-
-  // Fallback: regex-based detection for exercises without trackingMetric (e.g. AI core finisher)
-  const prescribedTime = /s$|sec|min/i.test(repsStr) || repsStr.includes(':');
-  const prescribedCals = /\bcal\b/i.test(repsStr);
-  const prescribedDistance = /\bm$/.test(repsStr.toLowerCase());
-
-  // Equipment presence — primary check via exact equipment_required IDs, with
-  // display-string patterns as fallback for exercises where exerciseRef is absent.
-  const hasExternalLoad =
-    req.some(r => WEIGHTED_EQUIPMENT_IDS.has(r)) ||
-    equipment.includes('barbell') || equipment.includes('dumbbell') ||
-    equipment.includes('kettlebell') || equipment.includes('machine') ||
-    equipment.includes('cable') || equipment.includes('ez') ||
-    equipment.includes('trap bar') || equipment.includes('smith') ||
-    equipment.includes('slam') || equipment.includes('medicine') ||
-    name.includes('barbell') || name.includes('dumbbell') ||
-    name.includes('kettlebell') || name.includes('cable') ||
-    name.includes('ez bar') || name.includes('ez curl') ||
-    name.includes('pulldown') || name.includes('pull-down') ||
-    name.includes('machine') || name.includes('medicine ball') ||
-    name.includes('slam') || name.includes('ball slam') ||
-    name.includes('leg press') || name.includes('hack squat') ||
-    name.includes('leg curl') || name.includes('leg extension') ||
-    name.includes('pec deck') || name.includes('chest press') ||
-    name.includes('shoulder press') || name.includes('seated row') ||
-    name.includes('lat pull');
-
-  const isBodyweightEquipment =
-    equipment === 'bodyweight' || equipment.includes('body weight') ||
-    req.length === 0 || (req.length === 1 && req[0] === 'bodyweight');
-
-  // Movement pattern from exercise DB
-  const isCardioPattern = pattern === 'cardio';
-  const isMobilityPattern = pattern === 'mobility' || pattern === 'pilates';
-  const isPlyoPattern = pattern === 'plyometric';
-  const isCarryPattern = pattern === 'carry' || name.includes('carry');
-  const isSledPattern = name.includes('sled push') || name.includes('sled pull') || req.includes('sled');
-
-  // Named exercise overrides
-  const isHoldByName =
-    name.includes('plank') || name.includes(' hold') || name.includes('hollow') ||
-    name.includes('dead hang') || name.includes('wall sit') || name.includes('l-sit') ||
-    name.includes('isometric');
-
-  const isCardioByName =
-    name.includes('row') || name.includes('assault bike') || name.includes('echo bike') ||
-    name.includes('bike erg') || name.includes('ski erg') || name.includes('run') ||
-    name.includes('sprint') || name.includes('jog');
-
-  const isWeightedVariant = name.includes('weighted');
-
-  // --- Sled / weighted carry: weight + distance ---
-  if (isSledPattern || (isCarryPattern && hasExternalLoad)) {
-    return { isRepsOnly: false, isHoldForTime: false, isCaloriesMovement: false, isDistanceOnly: false, isWeightDistance: true };
-  }
-
-  // --- Cardio machines: read prescribed metric ---
-  if (isCardioPattern || (isCardioByName && !hasExternalLoad)) {
-    if (prescribedCals) {
-      return { isRepsOnly: false, isHoldForTime: false, isCaloriesMovement: true, isDistanceOnly: false, isWeightDistance: false };
-    }
-    return { isRepsOnly: false, isHoldForTime: false, isCaloriesMovement: false, isDistanceOnly: true, isWeightDistance: false };
-  }
-
-  // --- Timed holds / mobility ---
-  if (prescribedTime || isMobilityPattern || isHoldByName) {
-    return { isRepsOnly: false, isHoldForTime: true, isCaloriesMovement: false, isDistanceOnly: false, isWeightDistance: false };
-  }
-
-  // --- Distance prescribed but not cardio (e.g. farmer carry without sled) ---
-  if (prescribedDistance) {
-    return { isRepsOnly: false, isHoldForTime: false, isCaloriesMovement: false, isDistanceOnly: true, isWeightDistance: false };
-  }
-
-  // Loadable-by-default signals: explicit weight_increment, or a weighted
-  // equipment_optional (e.g. glute bridge with optional DB, standing calf
-  // raise with weight_increment=5). Without this check these exercises get
-  // locked to reps-only even though users commonly load them.
-  const opt = ((ref as any)?.equipment_optional ?? []).map((r: string) => r.toLowerCase());
-  const hasWeightedOptional = opt.some((r: string) => WEIGHTED_EQUIPMENT_IDS.has(r));
-  const hasWeightIncrement = ((ref as any)?.weight_increment ?? 0) > 0;
-  const isLoadable = hasWeightedOptional || hasWeightIncrement;
-
-  // --- Bodyweight / plyometric: reps only ---
-  const isBodyweight = (isBodyweightEquipment || isPlyoPattern) && !hasExternalLoad && !isWeightedVariant && !isLoadable;
-  if (isBodyweight) {
-    return { isRepsOnly: true, isHoldForTime: false, isCaloriesMovement: false, isDistanceOnly: false, isWeightDistance: false };
-  }
-
-  // --- Default: weight + reps ---
-  return { isRepsOnly: false, isHoldForTime: false, isCaloriesMovement: false, isDistanceOnly: false, isWeightDistance: false };
-}
 
 /** Returns a suffix like " /side" or " alt" based on execution_logic, or empty string for bilateral. */
 function getExecutionSuffix(ex: WorkoutExercise): string {
@@ -322,7 +188,7 @@ const TopBarElapsedTimer = React.memo(function TopBarElapsedTimer({ elapsed, isP
   const s = elapsed % 60;
   const label = isPaused ? 'PAUSED' : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   return (
-    <Text style={{ fontSize: isPaused ? 13 : 22, fontFamily: isPaused ? 'Outfit_600SemiBold' : 'Outfit_800ExtraBold', letterSpacing: isPaused ? 2 : -1.2, color: isPaused ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.72)' }}>
+    <Text style={{ fontSize: isPaused ? 13 : 22, ...(isPaused ? FONT.semibold : { fontFamily: 'Outfit_800ExtraBold' }), letterSpacing: isPaused ? 2 : -1.2, color: isPaused ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.72)' }}>
       {label}
     </Text>
   );
@@ -350,27 +216,44 @@ function SetCheckmarkCircle({ done, accent, borderColor, onPress, isNextUp }: Se
   const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
     <TouchableOpacity
-      onPress={onPress}
+      onPress={() => {
+        // A light tap when a set is checked off (not when it's un-checked).
+        if (!done && Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onPress();
+      }}
       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       activeOpacity={0.8}
       style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', width: 76, height: 48, gap: 2 }}
     >
       {isNextUp && !done ? (
-        <Text style={{ fontSize: 12, fontFamily: 'Outfit_600SemiBold', color: accent, letterSpacing: 0.2, marginRight: 2 }}>Log</Text>
+        <Text style={{ fontSize: 12, ...FONT.semibold, color: accent, letterSpacing: 0.2, marginRight: 2 }}>Log</Text>
       ) : (
         <View style={{ width: 1 }} />
       )}
-      <View style={{
-        width: 32, height: 32, borderRadius: 16,
-        borderWidth: done ? 0 : 2,
-        borderColor: isNextUp && !done ? accent : borderColor,
-        backgroundColor: done ? accent : 'transparent',
-        alignItems: 'center', justifyContent: 'center',
-      }}>
-        <Animated.View style={iconStyle}>
-          <PlatformIcon name="check" size={18} color="#fff" strokeWidth={3} />
-        </Animated.View>
-      </View>
+      {/* Quiet column: finished sets are solid accent discs, the live set is an accent
+          ring with a soft wash and an accent check, and the rest are faint hairline rings. */}
+      {(() => {
+        const live = isNextUp && !done;
+        return (
+          <View style={{
+            width: 32, height: 32, borderRadius: 16,
+            borderWidth: done ? 0 : live ? 2 : 1.5,
+            borderColor: live ? accent : borderColor,
+            // Finished sets are muted (the row's text is already dimmed); the live set stays bright.
+            opacity: done ? 0.4 : live ? 1 : 0.55,
+            backgroundColor: done ? accent : live ? `${accent}26` : 'transparent',
+            alignItems: 'center', justifyContent: 'center',
+          }}>
+            {live ? (
+              <PlatformIcon name="check" size={16} color={accent} strokeWidth={3} />
+            ) : (
+              <Animated.View style={iconStyle}>
+                <PlatformIcon name="check" size={18} color="#fff" strokeWidth={3} />
+              </Animated.View>
+            )}
+          </View>
+        );
+      })()}
     </TouchableOpacity>
   );
 }
@@ -445,7 +328,7 @@ function SetProgressDots({ setsData, accent, borderColor }: { setsData: Array<{ 
   const total = setsData.length;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-      <Text style={{ fontSize: 12, fontFamily: 'Outfit_600SemiBold', color: 'rgba(128,128,128,0.8)', minWidth: 24 }}>
+      <Text style={{ fontSize: 12, ...FONT.semibold, color: 'rgba(128,128,128,0.8)', minWidth: 24 }}>
         {done}/{total}
       </Text>
       <View style={{ flexDirection: 'row', gap: 4 }}>
@@ -498,14 +381,9 @@ function constrainInsertIdx(
   const movingGroupId = movingEx?.groupId ?? null;
   const isGroupMove = movingIds.length > 1;
 
-  if (!isGroupMove && movingGroupId) {
-    // Single item within a group — clamp to group bounds
-    const groupIndices = allEx
-      .map((e, i) => (e.groupId === movingGroupId ? i : -1))
-      .filter(i => i >= 0);
-    if (groupIndices.length === 0) return rawIdx;
-    return Math.max(groupIndices[0], Math.min(groupIndices[groupIndices.length - 1] + 1, rawIdx));
-  }
+  // A single member may be dragged anywhere: out of its superset (leaving it)
+  // or into another one (joining it). handleDropToIndex resolves membership.
+  if (!isGroupMove && movingGroupId) return rawIdx;
 
   // Full group move — skip positions inside other groups. A single
   // standalone exercise MAY land inside a group: releasing there opens the
@@ -827,6 +705,12 @@ export function openWorkoutProfileDrawer() {
   _openWorkoutProfileDrawer?.();
 }
 
+/** Opens Focus mode (the one-set-at-a-time view) on the workout in progress. Used by the Train header's pill. */
+let _openWorkoutFocus: (() => void) | null = null;
+export function openWorkoutFocus() {
+  _openWorkoutFocus?.();
+}
+
 export default function WorkoutScreen() {
   const { colors, accent, isZeal, isDark } = useZealTheme();
   const ctx = useAppContext();
@@ -882,6 +766,16 @@ export default function WorkoutScreen() {
   const [infoLabel, setInfoLabel] = useState<string | null>(null);
   const [regenCounter, setRegenCounter] = useState<number>(() => Math.floor(Math.random() * 9999) + 1);
   const [walkthroughVisible, setWalkthroughVisible] = useState(false);
+  // Edit mode: drag handles, delete minus and rest chips are only shown while editing.
+  const [editMode, setEditMode] = useState(false);
+  const [restEditor, setRestEditor] = useState<{ title: string; ids: string[]; seconds: number } | null>(null);
+  useEffect(() => {
+    const handler = () => setWalkthroughVisible(true);
+    _openWorkoutFocus = handler;
+    return () => {
+      if (_openWorkoutFocus === handler) _openWorkoutFocus = null;
+    };
+  }, []);
   // In-app prompt for superset membership edits. System Alert buttons are a
   // no-op on react-native-web, so these flows use a real modal sheet.
   const [supersetPrompt, setSupersetPrompt] = useState<
@@ -975,6 +869,14 @@ export default function WorkoutScreen() {
   const activeDragIdRef = useRef<string | null>(null);
   const [dragInsertIdx, setDragInsertIdx] = useState<number | null>(null);
   const [dragGhostItems, setDragGhostItems] = useState<WorkoutExercise[]>([]);
+  // Drag measurement: where every row sat on screen when the drag began, and where the
+  // screen's coordinate origin is, so the floating card lines up with the finger.
+  const rowWrapRefs = useRef<Map<string, any>>(new Map());
+  const dragRectsRef = useRef<Map<string, { top: number; height: number }> | null>(null);
+  const dragRootRef = useRef<View>(null);
+  const dragRootOffsetRef = useRef(0);
+  const prevJoinRef = useRef<string | null | undefined>(undefined);
+  const [dragJoinGroupId, setDragJoinGroupId] = useState<string | null>(null);
   const [itemDetail, setItemDetail] = useState<{ name: string; description: string; color: string; benefit?: string; type?: 'warmup' | 'cooldown' | 'recovery' } | null>(null);
   const [showWheelGuide, setShowWheelGuide] = useState(false);
   const wheelGuideSeen = useRef(false);
@@ -1002,7 +904,7 @@ export default function WorkoutScreen() {
   const gripPanResponderMap = useRef<Map<string, ReturnType<typeof PanResponder.create>>>(new Map());
   const groupGripPanResponderMap = useRef<Map<string, ReturnType<typeof PanResponder.create>>>(new Map());
   const dragStartPageY = useRef(0);
-  const handleDropToIndexRef = useRef<(ids: string[], insertIdx: number) => void>(() => {});
+  const handleDropToIndexRef = useRef<(ids: string[], insertIdx: number, joinGroupId?: string | null) => void>(() => {});
 
   const lastResetToken = useRef(ctx.newUserResetToken);
   const preTabRef = useRef<View | null>(null);
@@ -1102,6 +1004,41 @@ export default function WorkoutScreen() {
   const isPlanRestDay = !!pwPlan && !!todayPrescription && todayPrescription.is_rest;
   const isPlanPaused = !!pwPlan && !!pwPlan.pausedAt;
 
+  // Rest day: the screen is never empty. The next planned training session is
+  // pulled forward (else a fresh workout) and sits behind a frost the user can
+  // tap away; once revealed it stays revealed until local midnight.
+  const todayDateStr = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
+  const nextPlannedSession = useMemo(
+    () => (isPlanRestDay ? nextPlannedSessionFor(ctx.planSchedule, todayDateStr) : null),
+    [isPlanRestDay, ctx.planSchedule, todayDateStr],
+  );
+  const [restRevealDate, setRestRevealDate] = useState<string | null>(null);
+  useEffect(() => {
+    AsyncStorage.getItem(REST_REVEAL_KEY).then(setRestRevealDate).catch(() => {});
+  }, []);
+  const revealRestDayWorkout = useCallback(() => {
+    setRestRevealDate(todayDateStr);
+    AsyncStorage.setItem(REST_REVEAL_KEY, todayDateStr).catch(() => {});
+  }, [todayDateStr]);
+  // Re-read on focus so a reset elsewhere (Test Panel) brings the frost back.
+  useFocusEffect(useCallback(() => {
+    AsyncStorage.getItem(REST_REVEAL_KEY).then(setRestRevealDate).catch(() => {});
+  }, []));
+
+  // `/train?walkthrough=1` opens the walk-through on the workout in progress
+  // (e.g. a session started elsewhere, like the Test Panel demos).
+  const routeParams = useLocalSearchParams<{ walkthrough?: string }>();
+  useEffect(() => {
+    if (routeParams.walkthrough !== '1' || !tracking.isWorkoutActive || !tracking.activeWorkout) return;
+    setWorkout(tracking.activeWorkout);
+    setWalkthroughVisible(true);
+    router.setParams({ walkthrough: undefined });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeParams.walkthrough, tracking.isWorkoutActive, tracking.activeWorkout]);
+
   const rotateLoopRef = useRef<RNAnimated.CompositeAnimation | null>(null);
   const pulseLoopRef = useRef<RNAnimated.CompositeAnimation | null>(null);
 
@@ -1188,7 +1125,7 @@ export default function WorkoutScreen() {
         ? todayPrescription.session_type
         : ctx.trainingSplit
     );
-    const effectiveSplit = rawSplit === 'Push, Pull, Legs'
+    const effectiveSplit = isAutoPPL(rawSplit, effectiveStyle)
       ? resolvePushPullLegs(ctx.muscleReadiness)
       : rawSplit;
     const effectiveDuration = duration ?? ov?.duration ?? lm?.duration ?? (
@@ -1324,7 +1261,9 @@ export default function WorkoutScreen() {
       }
 
       if (!workout && !tracking.isWorkoutActive) {
-        if (tracking.currentGeneratedWorkout) {
+        // A pre-generated workout with no exercises (e.g. built from a rest-day
+        // prescription) is never shown: fall through and generate a real one.
+        if (tracking.currentGeneratedWorkout && tracking.currentGeneratedWorkout.workout.length > 0) {
           __DEV__ && console.log('[WorkoutScreen] Using pre-generated workout (from preview trigger)');
           setIsGenerating(false);
           setGeneratingIsAI(false);
@@ -1349,16 +1288,24 @@ export default function WorkoutScreen() {
           setGeneratingIsAI(false);
           setGeneratingElapsed(0);
           setIsGenerating(true);
-        } else if (!isPlanRestDay && !isPlanPaused) {
+        } else if (isPlanRestDay) {
+          // Rest day: pull the next planned session forward, else a fresh workout.
+          // It's shown behind the rest-day frost.
+          if (nextPlannedSession) {
+            doGenerate(nextPlannedSession.style, nextPlannedSession.session_type, nextPlannedSession.target_duration);
+          } else {
+            doGenerate(ctx.workoutStyle);
+          }
+        } else if (!isPlanPaused) {
           // Use the synchronous doGenerate path — it produces the enabled
           // workout sections instantly via the rule engine. The async ensureTodayWorkoutGenerated path could
           // leave workout null while waiting for the promise chain, causing
           // every supplementary section to disappear.
           doGenerate();
         }
-        // On plan rest days or paused plans: skip generation entirely
+        // Paused plans: skip generation entirely
       }
-    }, [workout, tracking.isWorkoutActive, tracking.activeWorkout, tracking.currentGeneratedWorkout, tracking.isGeneratingWorkout, doGenerate, ctx, isPlanRestDay, isPlanPaused])
+    }, [workout, tracking.isWorkoutActive, tracking.activeWorkout, tracking.currentGeneratedWorkout, tracking.isGeneratingWorkout, doGenerate, ctx, isPlanRestDay, isPlanPaused, nextPlannedSession])
   );
 
   // Sync local workout state when context workout changes (e.g. PlanDayPreviewDrawer
@@ -1664,41 +1611,18 @@ export default function WorkoutScreen() {
     if (exercise) {
       // Capture toggle direction before markSetDone mutates the log
       const isMarkingDone = !(tracking.exerciseLogs[exId]?.sets[setIdx]?.done ?? false);
-      const restSec = calculateRest(exercise.movementType as MovementType, Math.round(ctx.restBetweenSets * 100));
-      let effectiveRestSec = restSec;
+      // Rest comes from the session engine so the list, walk-through and Live
+      // Activity agree (no rest between the movements of a superset).
+      const effectiveRestSec = workout
+        ? restAfterSet(exercise, workout, ctx.restBetweenSets)
+        : calculateRest(exercise.movementType as MovementType, Math.round(ctx.restBetweenSets * 100));
       let isLastInGroup = false;
       if (exercise.groupType === 'superset' && exercise.groupId && workout) {
         const groupExercises = workout.workout.filter(ex => ex.groupId === exercise.groupId);
         isLastInGroup = groupExercises[groupExercises.length - 1]?.id === exId;
-        if (!isLastInGroup) {
-          effectiveRestSec = 0;
-          __DEV__ && console.log('[WorkoutScreen] Superset mid-exercise, skipping rest timer for:', exercise.name);
-        } else {
-          __DEV__ && console.log('[WorkoutScreen] Superset final exercise, rest timer will start for:', exercise.name);
-        }
       }
       requestAnimationFrame(() => {
         tracking.markSetDone(exId, setIdx, effectiveRestSec);
-
-        // Update Live Activity with current exercise + set progress
-        if (isMarkingDone && exercise) {
-          const sets = tracking.exerciseLogs[exId]?.sets ?? [];
-          const doneSets = sets.filter(s => s.done).length + 1;
-          const totalSetsForEx = sets.length;
-          const loggedSet = tracking.exerciseLogs[exId]?.sets[setIdx];
-          const weight = loggedSet?.weight;
-          const reps = loggedSet?.reps;
-          const detail = weight && reps ? `${weight} lbs × ${reps}` : reps ? `${reps} reps` : 'Done';
-          void updateActivity('workout', {
-            title: exercise.name,
-            subtitle: `Set ${doneSets} of ${totalSetsForEx}`,
-            detail,
-          });
-          // Fire rest timer on Dynamic Island if rest is needed
-          if (effectiveRestSec > 0) {
-            void startRestTimer('workout', effectiveRestSec);
-          }
-        }
 
         // Auto-complete: if this was the last undone set, collapse the card
         // Guard updatedSets.length > 0 to avoid vacuous allDone=true on uninitialized logs
@@ -1769,7 +1693,7 @@ export default function WorkoutScreen() {
     const isLastExercise = newTracked.size >= exerciseCount && exerciseCount > 0;
     setTrackedExercises(newTracked);
     const restSec = exercise
-      ? calculateRest(exercise.movementType as MovementType, Math.round(ctx.restBetweenSets * 100))
+      ? (exercise.restSec ?? calculateRest(exercise.movementType as MovementType, Math.round(ctx.restBetweenSets * 100)))
       : 90;
     requestAnimationFrame(() => {
       tracking.markExerciseComplete(exId, isLastExercise ? 0 : restSec);
@@ -1834,6 +1758,7 @@ export default function WorkoutScreen() {
     if (!workout) return;
     if (swapTargetExercise !== null && exercises.length === 1) {
       __DEV__ && console.log('[WorkoutScreen] Swapping exercise:', swapTargetExercise.name, '->', exercises[0].name);
+      useAffinityStore.getState().recordSwapped(swapTargetExercise.name); // swapped out = a small step down
       const inCoreFinisher = workout.coreFinisher?.some(ex => ex.id === swapTargetExercise.id);
       const inCardio = swapTargetExercise.id.startsWith('cardio-');
       let updated: GeneratedWorkout;
@@ -2063,7 +1988,7 @@ export default function WorkoutScreen() {
     setSupersetPrompt(null);
   }, [commitWorkoutList]);
 
-  const handleDropToIndex = useCallback((movingIds: string[], insertIdx: number) => {
+  const handleDropToIndex = useCallback((movingIds: string[], insertIdx: number, joinGroupId?: string | null) => {
     const w = workoutRef.current;
     if (!w) return;
     const exercises = [...w.workout];
@@ -2083,23 +2008,41 @@ export default function WorkoutScreen() {
       remaining.push(...movingExercises);
     }
 
-    // Dropping a standalone exercise into a superset offers to replace one of
-    // its movements (via an in-app sheet — system alerts don't render buttons
-    // on web). Strictly-inside drops prompt directly; a drop on the group's
-    // top edge also offers "place above" since the intent is ambiguous.
+    // Membership follows where it lands. Dropped between two members of a
+    // superset/circuit, it joins that group. Dropped anywhere else, it stands
+    // alone (a member dragged out leaves its group). A group left with a single
+    // movement dissolves.
     if (movingExercises.length === 1) {
       const moving = movingExercises[0];
       const newIdx = remaining.findIndex(e => e.id === moving.id);
       const prevEx = remaining[newIdx - 1];
       const nextEx = remaining[newIdx + 1];
-      const strictlyInside = !!prevEx?.groupId && prevEx.groupId === nextEx?.groupId && moving.groupId !== prevEx.groupId;
-      const topBoundary = !strictlyInside && !!nextEx?.groupId && prevEx?.groupId !== nextEx.groupId && moving.groupId !== nextEx.groupId;
-      if (strictlyInside || topBoundary) {
-        const gid = (strictlyInside ? prevEx!.groupId : nextEx!.groupId)!;
-        const members = w.workout.filter(e => e.groupId === gid && e.id !== moving.id);
-        setSupersetPrompt({ kind: 'replace', moving, members, allowPlaceAbove: topBoundary });
-        return;
+      if (joinGroupId !== undefined) {
+        // The drag already decided: join that group, or stand alone.
+        if (joinGroupId) {
+          const member = remaining.find(e => e.id !== moving.id && e.groupId === joinGroupId);
+          remaining[newIdx] = member
+            ? { ...moving, groupId: joinGroupId, groupType: member.groupType }
+            : { ...moving, groupId: null, groupType: null };
+        } else if (moving.groupId) {
+          remaining[newIdx] = { ...moving, groupId: null, groupType: null };
+        }
+      } else {
+        const inside = !!prevEx?.groupId && prevEx.groupId === nextEx?.groupId;
+        if (inside) {
+          if (moving.groupId !== prevEx.groupId) {
+            remaining[newIdx] = { ...moving, groupId: prevEx.groupId, groupType: prevEx.groupType };
+          }
+        } else if (moving.groupId) {
+          remaining[newIdx] = { ...moving, groupId: null, groupType: null };
+        }
       }
+      // Dissolve any group that now has a lone member.
+      const counts = new Map<string, number>();
+      remaining.forEach(e => { if (e.groupId) counts.set(e.groupId, (counts.get(e.groupId) ?? 0) + 1); });
+      remaining.forEach((e, i) => {
+        if (e.groupId && (counts.get(e.groupId) ?? 0) < 2) remaining[i] = { ...e, groupId: null, groupType: null };
+      });
     }
 
     const updated = { ...w, workout: remaining };
@@ -2201,19 +2144,32 @@ export default function WorkoutScreen() {
   const handleStartWorkout = useCallback(() => {
     if (!workout) return;
     tracking.startWorkout(workout);
-    // Start Live Activity showing first exercise
-    const firstEx = workout.workout[0];
-    void startActivity({
-      type: 'workout',
-      title: firstEx?.name ?? 'Workout',
-      subtitle: 'Set 1',
-      detail: 'In progress',
-    });
+    // Starting goes straight into the guided walk-through; the list is one tap away.
+    // The Live Activity follows the session automatically (LiveActivitySync).
+    setWalkthroughVisible(true);
   }, [workout, tracking]);
 
   const handleCompleteWorkout = useCallback(() => {
-    tracking.beginPostWorkout();
-    void endActivity('workout');
+    Alert.alert(
+      'Finish Workout?',
+      'Save this session, or discard it without logging anything.',
+      [
+        { text: 'Keep Going', style: 'cancel' },
+        {
+          text: 'Discard Workout',
+          style: 'destructive',
+          onPress: () => {
+            tracking.resetWorkout();
+          },
+        },
+        {
+          text: 'Finish & Save',
+          onPress: () => {
+            tracking.beginPostWorkout();
+          },
+        },
+      ],
+    );
   }, [tracking]);
 
   const trackedCount = trackedExercises.size;
@@ -2238,12 +2194,97 @@ export default function WorkoutScreen() {
 
   const sessions75Hard = workout?.sessions75Hard ?? null;
 
-  const createDragPanResponder = useCallback((exId: string, moveGroup: boolean) => {
+  /**
+   * Where a dragged exercise would land for a finger at `pageY`, using the rows' on-screen
+   * rects measured when the drag started. For a single exercise it also says whether the
+   * drop joins a superset/circuit (`join` = its group id) or stands alone (`join` = null):
+   *  - over the block (below its top edge, down to the last member's bottom) → joins, in the
+   *    gap under the finger;
+   *  - on the block's top edge, or past its bottom edge → stands alone, just outside it.
+   * A whole group being moved never joins another.
+   */
+  const resolveDragTarget = (pageY: number): { insertIdx: number; join: string | null } => {
+    const all = workoutRef.current?.workout ?? [];
+    const rects = dragRectsRef.current;
+    const moving = dragMovingIds.current;
+    const rest = all.filter(e => !moving.includes(e.id));
+    let insertIdx = all.length;
+    for (const e of rest) {
+      const r = rects?.get(e.id);
+      if (!r) continue;
+      if (pageY < r.top + r.height / 2) { insertIdx = all.findIndex(x => x.id === e.id); break; }
+    }
+    let join: string | null = null;
+    if (moving.length === 1 && rects) {
+      const groups = new Map<string, WorkoutExercise[]>();
+      rest.forEach(e => { if (e.groupId) groups.set(e.groupId, [...(groups.get(e.groupId) ?? []), e]); });
+      groups.forEach((members, gid) => {
+        if (members.length < 2) return;
+        const first = rects.get(members[0].id);
+        const last = rects.get(members[members.length - 1].id);
+        if (!first || !last) return;
+        const EDGE = 14;
+        if (pageY > first.top + EDGE && pageY <= last.top + last.height) {
+          join = gid;
+          // The gap under the finger, among this block's members only.
+          let at = all.findIndex(x => x.id === members[members.length - 1].id) + 1;
+          for (const m of members) {
+            const r = rects.get(m.id);
+            if (r && pageY < r.top + r.height / 2) { at = all.findIndex(x => x.id === m.id); break; }
+          }
+          insertIdx = at;
+        }
+      });
+    }
+    return { insertIdx: moving.length > 1 ? constrainInsertIdx(insertIdx, all, moving) : insertIdx, join };
+  };
+
+  const createDragPanResponder = useCallback((exId: string, moveGroup: boolean, lift = false) => {
+    // `lift` mode: the whole row (or a superset header) is the handle after a short
+    // press-and-hold. The responder only claims the touch once armed, so taps and
+    // scrolling behave as before. Handles (edit mode) grab immediately.
+    let armed = false;
+    let armTimer: ReturnType<typeof setTimeout> | null = null;
+    let lockedScroll = false;
+    const disarm = () => {
+      armed = false;
+      if (armTimer) { clearTimeout(armTimer); armTimer = null; }
+      if (lockedScroll) { lockedScroll = false; if (activeDragIdRef.current === null) setScrollEnabled(true); }
+    };
+
+    const moveGhost = (pageY: number) => {
+      dragGhostAnim.setValue(pageY - dragRootOffsetRef.current - 30);
+    };
+    const resetDrag = () => {
+      workoutRef.current?.workout?.forEach(ex => { rowTranslateAnims.current.get(ex.id)?.setValue(0); });
+      prevInsertIdxRef.current = null;
+      prevJoinRef.current = undefined;
+      dragRectsRef.current = null;
+      dragMovingIds.current = [];
+      setActiveDragId(null);
+      activeDragIdRef.current = null;
+      setScrollEnabled(true);
+      setDragInsertIdx(null);
+      setDragJoinGroupId(null);
+      setDragGhostItems([]);
+    };
+
     return PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onStartShouldSetPanResponderCapture: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponderCapture: () => true,
+      onStartShouldSetPanResponder: () => !lift,
+      onStartShouldSetPanResponderCapture: () => {
+        if (!lift) return true;
+        disarm();
+        armTimer = setTimeout(() => {
+          armed = true;
+          // Lock the list now (the finger is still), so the native scroll can't steal the drag.
+          lockedScroll = true; setScrollEnabled(false);
+          if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        }, 320);
+        return false;
+      },
+      onMoveShouldSetPanResponder: () => !lift || armed,
+      onMoveShouldSetPanResponderCapture: () => !lift || armed,
+      onPanResponderTerminationRequest: () => !lift,
       onPanResponderGrant: (evt) => {
         const allExNow = workoutRef.current?.workout ?? [];
         const ex = allExNow.find(e => e.id === exId);
@@ -2256,97 +2297,102 @@ export default function WorkoutScreen() {
         dragStartPageY.current = evt.nativeEvent.pageY;
         dragOriginIdxRef.current = allExNow.findIndex(e => e.id === exId);
         prevInsertIdxRef.current = null;
-        dragGhostAnim.setValue(evt.nativeEvent.pageY - 28);
+        prevJoinRef.current = undefined;
+
+        // Measure every row (and the screen origin) once, at grab, before any row has been
+        // slid aside (measuring mid-slide would bake the offsets into the rects). The list
+        // is already locked from the moment the hold armed, so it can't shift under us.
+        const measureAll = () => {
+          const rects = new Map<string, { top: number; height: number }>();
+          let pending = allExNow.length + 1;
+          const settle = () => {
+            if (--pending > 0) return;
+            const sectionPgY = baseSectionPageY.current - scrollOffsetRef.current;
+            allExNow.forEach(e => {
+              if (rects.has(e.id)) return;
+              const l = rowLayoutsRef.current.get(e.id);
+              if (l) rects.set(e.id, { top: sectionPgY + l.y, height: l.height });
+            });
+            dragRectsRef.current = rects;
+          };
+          allExNow.forEach(e => {
+            const node = rowWrapRefs.current.get(e.id);
+            if (node?.measureInWindow) node.measureInWindow((_x: number, y: number, _w: number, h: number) => { rects.set(e.id, { top: y, height: h }); settle(); });
+            else settle();
+          });
+          if (dragRootRef.current?.measureInWindow) dragRootRef.current.measureInWindow((_x, y) => { dragRootOffsetRef.current = y; settle(); });
+          else settle();
+        };
+        dragRectsRef.current = null;
+        measureAll();
+
+        moveGhost(evt.nativeEvent.pageY);
         setActiveDragId(exId);
         activeDragIdRef.current = exId;
         setScrollEnabled(false);
-        if (Platform.OS !== 'web') {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        }
+        if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       },
       onPanResponderMove: (evt) => {
         const pageY = evt.nativeEvent.pageY;
-        dragGhostAnim.setValue(pageY - 28);
+        moveGhost(pageY);
+        if (!dragRectsRef.current) return;
         const allExNow = workoutRef.current?.workout ?? [];
-        const rowPageYPositions: { id: string; midPageY: number }[] = [];
-        const sectionPgY = baseSectionPageY.current - scrollOffsetRef.current;
-        for (let i = 0; i < allExNow.length; i++) {
-          if (dragMovingIds.current.includes(allExNow[i].id)) continue;
-          const layout = rowLayoutsRef.current.get(allExNow[i].id);
-          if (!layout) continue;
-          const midPageY = sectionPgY + layout.y + layout.height / 2;
-          rowPageYPositions.push({ id: allExNow[i].id, midPageY });
-        }
-        let insertIdx = allExNow.length;
-        for (let i = 0; i < rowPageYPositions.length; i++) {
-          if (pageY < rowPageYPositions[i].midPageY) {
-            insertIdx = allExNow.findIndex(e => e.id === rowPageYPositions[i].id);
-            break;
-          }
-        }
-        insertIdx = constrainInsertIdx(insertIdx, allExNow, dragMovingIds.current);
-        if (insertIdx !== prevInsertIdxRef.current) {
-          prevInsertIdxRef.current = insertIdx;
-          setDragInsertIdx(insertIdx);
-          const originIdx = dragOriginIdxRef.current;
-          const draggedHeight = rowLayoutsRef.current.get(exId)?.height ?? 60;
-          allExNow.forEach((ex, i) => {
-            if (dragMovingIds.current.includes(ex.id)) return;
-            let shift = 0;
-            if (originIdx < insertIdx && i > originIdx && i < insertIdx) shift = -draggedHeight;
-            else if (originIdx >= insertIdx && i >= insertIdx && i < originIdx) shift = draggedHeight;
-            RNAnimated.spring(getRowTranslateAnim(ex.id, rowTranslateAnims.current), {
-              toValue: shift, tension: 280, friction: 26, useNativeDriver: true,
-            }).start();
-          });
-        }
+        const { insertIdx, join } = resolveDragTarget(pageY);
+        if (insertIdx === prevInsertIdxRef.current && join === prevJoinRef.current) return;
+        if (join !== prevJoinRef.current && Platform.OS !== 'web') Haptics.selectionAsync();
+        prevInsertIdxRef.current = insertIdx;
+        prevJoinRef.current = join;
+        setDragInsertIdx(insertIdx);
+        setDragJoinGroupId(join);
+        // Open a gap where it will land: rows between the origin and the target slide aside.
+        const rects = dragRectsRef.current;
+        const originIdx = dragOriginIdxRef.current;
+        const draggedHeight = dragMovingIds.current.reduce((sum, id) => sum + (rects.get(id)?.height ?? 0), 0) || 60;
+        allExNow.forEach((ex, i) => {
+          if (dragMovingIds.current.includes(ex.id)) return;
+          let shift = 0;
+          if (originIdx < insertIdx && i > originIdx && i < insertIdx) shift = -draggedHeight;
+          else if (originIdx >= insertIdx && i >= insertIdx && i < originIdx) shift = draggedHeight;
+          RNAnimated.spring(getRowTranslateAnim(ex.id, rowTranslateAnims.current), {
+            toValue: shift, tension: 260, friction: 24, useNativeDriver: true,
+          }).start();
+        });
       },
       onPanResponderRelease: (evt) => {
-        const pageY = evt.nativeEvent.pageY;
-        const allExNow = workoutRef.current?.workout ?? [];
-        const sectionPgY = baseSectionPageY.current - scrollOffsetRef.current;
-        const rowPageYPositions: { id: string; midPageY: number }[] = [];
-        for (let i = 0; i < allExNow.length; i++) {
-          if (dragMovingIds.current.includes(allExNow[i].id)) continue;
-          const layout = rowLayoutsRef.current.get(allExNow[i].id);
-          if (!layout) continue;
-          const midPageY = sectionPgY + layout.y + layout.height / 2;
-          rowPageYPositions.push({ id: allExNow[i].id, midPageY });
+        disarm();
+        const moving = dragMovingIds.current;
+        if (moving.length > 0 && dragRectsRef.current) {
+          const { insertIdx, join } = resolveDragTarget(evt.nativeEvent.pageY);
+          (workoutRef.current?.workout ?? []).forEach(ex => { rowTranslateAnims.current.get(ex.id)?.setValue(0); });
+          handleDropToIndexRef.current(moving, insertIdx, moving.length === 1 ? join : undefined);
         }
-        let insertIdx = allExNow.length;
-        for (let i = 0; i < rowPageYPositions.length; i++) {
-          if (pageY < rowPageYPositions[i].midPageY) {
-            insertIdx = allExNow.findIndex(e => e.id === rowPageYPositions[i].id);
-            break;
-          }
-        }
-        insertIdx = constrainInsertIdx(insertIdx, allExNow, dragMovingIds.current);
-        allExNow.forEach(ex => { rowTranslateAnims.current.get(ex.id)?.setValue(0); });
-        prevInsertIdxRef.current = null;
-        if (dragMovingIds.current.length > 0) {
-          handleDropToIndexRef.current(dragMovingIds.current, insertIdx);
-        }
-        dragMovingIds.current = [];
-        setActiveDragId(null);
-        activeDragIdRef.current = null;
-        setScrollEnabled(true);
-        setDragInsertIdx(null);
-        setDragGhostItems([]);
+        resetDrag();
       },
       onPanResponderTerminate: () => {
-        workoutRef.current?.workout?.forEach(ex => { rowTranslateAnims.current.get(ex.id)?.setValue(0); });
-        prevInsertIdxRef.current = null;
-        dragMovingIds.current = [];
-        setActiveDragId(null);
-        activeDragIdRef.current = null;
-        setScrollEnabled(true);
-        setDragInsertIdx(null);
-        setDragGhostItems([]);
+        disarm();
+        resetDrag();
       },
     });
   }, [dragGhostAnim]);
 
+  // Press-and-hold anywhere on a row to lift it (see createDragPanResponder).
+  const liftResponderMap = useRef<Map<string, ReturnType<typeof PanResponder.create>>>(new Map());
+  const groupLiftMap = useRef<Map<string, ReturnType<typeof PanResponder.create>>>(new Map());
+  const getGroupLiftHandlers = useCallback((exId: string) => {
+    if (!groupLiftMap.current.has(exId)) {
+      groupLiftMap.current.set(exId, createDragPanResponder(exId, true, true));
+    }
+    return groupLiftMap.current.get(exId)!.panHandlers;
+  }, [createDragPanResponder]);
+  const getLiftHandlers = useCallback((exId: string) => {
+    if (!liftResponderMap.current.has(exId)) {
+      liftResponderMap.current.set(exId, createDragPanResponder(exId, false, true));
+    }
+    return liftResponderMap.current.get(exId)!.panHandlers;
+  }, [createDragPanResponder]);
+
   const renderGripDots = useCallback((ex: WorkoutExercise) => {
+    if (!editMode) return null;
     if (!gripPanResponderMap.current.has(ex.id)) {
       gripPanResponderMap.current.set(ex.id, createDragPanResponder(ex.id, false));
     }
@@ -2364,9 +2410,10 @@ export default function WorkoutScreen() {
         </View>
       </View>
     );
-  }, [colors.textMuted, createDragPanResponder]);
+  }, [colors.textMuted, createDragPanResponder, editMode]);
 
   const renderGroupGripDots = useCallback((ex: WorkoutExercise) => {
+    if (!editMode) return null;
     if (!groupGripPanResponderMap.current.has(ex.id)) {
       groupGripPanResponderMap.current.set(ex.id, createDragPanResponder(ex.id, true));
     }
@@ -2384,7 +2431,7 @@ export default function WorkoutScreen() {
         </View>
       </View>
     );
-  }, [currentAccent, createDragPanResponder]);
+  }, [currentAccent, createDragPanResponder, editMode]);
 
   const cfData = useMemo(() => {
     if (!workout || currentStyle !== 'CrossFit') return null;
@@ -2411,9 +2458,15 @@ export default function WorkoutScreen() {
     return Math.round((total * hiitRounds) / 60);
   }, [workout, currentStyle, hiitRounds]);
 
+  const restFor = useCallback((ex: WorkoutExercise) => (
+    ex.restSec ?? calculateRest(ex.movementType as MovementType, Math.round(ctx.restBetweenSets * 100))
+  ), [ctx.restBetweenSets]);
+
   const renderTrackButton = useCallback((ex: WorkoutExercise) => {
     const isExpanded = expandedTrack === ex.id;
     const isCompleted = tracking.exerciseLogs[ex.id]?.completed === true;
+    // Edit mode: no chevron; the minus sits on the left and the handle on the right.
+    if (editMode) return null;
     return (
       <Pressable
         onPress={() => handleToggleTrackPanel(ex.id, ex)}
@@ -2433,7 +2486,7 @@ export default function WorkoutScreen() {
         />
       </Pressable>
     );
-  }, [expandedTrack, tracking.exerciseLogs, colors.textMuted, handleToggleTrackPanel]);
+  }, [expandedTrack, tracking.exerciseLogs, colors.textMuted, handleToggleTrackPanel, editMode]);
 
   const renderTrackingPanel = useCallback((ex: WorkoutExercise) => {
     if (expandedTrack !== ex.id) return null;
@@ -2512,11 +2565,11 @@ export default function WorkoutScreen() {
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
                 >
                   <PlatformIcon name="info" size={14} color={colors.textMuted} strokeWidth={2} />
-                  <Text style={{ fontSize: 11, fontFamily: 'Outfit_500Medium', color: colors.textMuted }}>Details</Text>
+                  <Text style={{ fontSize: 11, ...FONT.medium, color: colors.textMuted }}>Details</Text>
                 </TouchableOpacity>
                 {isRepsOnly && (
                   <View style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, marginLeft: 6 }}>
-                    <Text style={{ fontSize: 10, color: colors.textMuted, fontFamily: 'Outfit_500Medium' }}>Bodyweight</Text>
+                    <Text style={{ fontSize: 10, color: colors.textMuted, ...FONT.medium }}>Bodyweight</Text>
                   </View>
                 )}
                 <View style={{ flex: 1 }} />
@@ -2567,7 +2620,7 @@ export default function WorkoutScreen() {
                 borderRadius: 10,
                 backgroundColor: `${currentAccent}18`,
               }}>
-                <Text style={{ fontSize: 12, fontFamily: 'Outfit_500Medium', color: currentAccent }}>
+                <Text style={{ fontSize: 12, ...FONT.medium, color: currentAccent }}>
                   Tap any weight or reps to adjust
                 </Text>
               </View>
@@ -2596,7 +2649,8 @@ export default function WorkoutScreen() {
                   isOpen={swipeOpenSetKey === setKey}
                   onOpen={setSwipeOpenSetKey}
                   onDelete={() => tracking.removeSet(ex.id, setIdx)}
-
+                  onLog={set.done || logEditMode ? undefined : () => handleToggleSet(ex.id, setIdx, ex)}
+                  logColor={currentAccent}
                 >
                   <SetRowPressable
                     done={set.done}
@@ -2797,7 +2851,7 @@ export default function WorkoutScreen() {
                   borderColor: `${currentAccent}30`,
                 }}
               >
-                <Text style={{ fontSize: 13, fontFamily: 'Outfit_500Medium', color: currentAccent }}>
+                <Text style={{ fontSize: 13, ...FONT.medium, color: currentAccent }}>
                   Apply {weightToast.weight} lb to remaining sets?
                 </Text>
               </TouchableOpacity>
@@ -3034,13 +3088,29 @@ export default function WorkoutScreen() {
           accessibilityRole="button"
           accessibilityLabel={`${label} — tap for explanation`}
           style={[styles.groupHeader, { backgroundColor: colors.card }]}
+          {...getGroupLiftHandlers(ex.id)}
         >
           {renderGroupGripDots(ex)}
           {icon}
           <Text style={[styles.groupLabel, { color: colors.textSecondary }]}>{label}</Text>
           <PlatformIcon name="help-circle" size={12} color={`${colors.textMuted}B3`} style={{ marginLeft: 4 }} />
           <View style={{ flex: 1 }} />
-          <Text style={[styles.groupRest, { color: colors.textSecondary }]}>{ex.rest}</Text>
+          {editMode ? (
+            <TouchableOpacity
+              onPress={() => {
+                const ids = (workoutRef.current?.workout ?? []).filter(e => e.groupId === ex.groupId).map(e => e.id);
+                setRestEditor({ title: `${label} rest`, ids, seconds: restFor(ex) });
+              }}
+              activeOpacity={0.75}
+              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 28, borderRadius: 999, backgroundColor: `${currentAccent}1f` }}
+            >
+              <PlatformIcon name="clock" size={12} color={currentAccent} strokeWidth={2.4} />
+              <Text style={{ fontSize: 13, ...FONT.semibold, color: currentAccent }}>{formatRest(restFor(ex))}</Text>
+            </TouchableOpacity>
+          ) : (
+            <Text style={[styles.groupRest, { color: colors.textSecondary }]}>{ex.rest}</Text>
+          )}
         </TouchableOpacity>
       );
     }
@@ -3065,7 +3135,7 @@ export default function WorkoutScreen() {
     }
 
     return null;
-  }, [currentAccent, colors, renderGroupGripDots]);
+  }, [currentAccent, colors, renderGroupGripDots, editMode, restFor]);
 
   const renderStrengthRow = useCallback((ex: WorkoutExercise, idx: number, isExpanded: boolean, hideRest?: boolean) => {
     const isCompleted = tracking.exerciseLogs[ex.id]?.completed === true;
@@ -3077,17 +3147,31 @@ export default function WorkoutScreen() {
         <View style={[styles.exerciseInfo, isCompleted && { opacity: 0.5 }]}>
           <TouchableOpacity activeOpacity={0.7} onPress={() => handleExerciseTap(ex)} hitSlop={{ top: 4, bottom: 4, left: 0, right: 16 }} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             {isCompleted && <PlatformIcon name="check" size={14} color="#22c55e" strokeWidth={2.5} />}
-            <Text style={[styles.exerciseName, { color: isCompleted ? colors.textMuted : colors.text, fontFamily: isCompleted ? 'Outfit_500Medium' : (isExpanded ? 'Outfit_700Bold' : 'Outfit_600SemiBold') }]}>{ex.name}</Text>
+            <Text style={[styles.exerciseName, { color: isCompleted ? colors.textMuted : colors.text, ...(isCompleted ? FONT.medium : (isExpanded ? FONT.bold : FONT.semibold)) }]}>{ex.name}</Text>
           </TouchableOpacity>
           {!isCompleted && (
             <Text style={[styles.exerciseMeta, { color: colors.textSecondary }]}>
               {weight ? `${weight} · ` : ''}{ex.sets}×{reps}{exSuffix}
             </Text>
           )}
+          {/* Edit mode: this exercise's rest, as a quiet tappable line. Group members have none (the group has one). */}
+          {editMode && !ex.groupId && (
+            <TouchableOpacity
+              onPress={() => setRestEditor({ title: ex.name, ids: [ex.id], seconds: restFor(ex) })}
+              activeOpacity={0.7}
+              hitSlop={{ top: 6, bottom: 6, left: 0, right: 16 }}
+              style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}
+              accessibilityLabel={`Rest ${formatRest(restFor(ex))}. Tap to change.`}
+            >
+              <PlatformIcon name="clock" size={12} color={currentAccent} strokeWidth={2.4} />
+              <Text style={{ fontSize: 13, ...FONT.medium, color: currentAccent }}>Rest {formatRest(restFor(ex))}</Text>
+              <PlatformIcon name="chevron-right" size={11} color={currentAccent} strokeWidth={2.6} />
+            </TouchableOpacity>
+          )}
         </View>
       </>
     );
-  }, [colors, tracking.exerciseLogs, handleExerciseTap]);
+  }, [colors, tracking.exerciseLogs, handleExerciseTap, editMode, restFor, currentAccent]);
 
   const renderBodybuildingRow = useCallback((ex: WorkoutExercise, idx: number, isExpanded: boolean, hideRest?: boolean) => {
     const isCompleted = tracking.exerciseLogs[ex.id]?.completed === true;
@@ -3100,17 +3184,31 @@ export default function WorkoutScreen() {
         <View style={[styles.exerciseInfo, isCompleted && { opacity: 0.5 }]}>
           <TouchableOpacity activeOpacity={0.7} onPress={() => handleExerciseTap(ex)} hitSlop={{ top: 4, bottom: 4, left: 0, right: 16 }} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             {isCompleted && <PlatformIcon name="check" size={14} color="#22c55e" strokeWidth={2.5} />}
-            <Text style={[styles.exerciseName, { color: isCompleted ? colors.textMuted : colors.text, fontFamily: isCompleted ? 'Outfit_500Medium' : (isExpanded ? 'Outfit_700Bold' : 'Outfit_600SemiBold') }]}>{ex.name}</Text>
+            <Text style={[styles.exerciseName, { color: isCompleted ? colors.textMuted : colors.text, ...(isCompleted ? FONT.medium : (isExpanded ? FONT.bold : FONT.semibold)) }]}>{ex.name}</Text>
           </TouchableOpacity>
           {!isCompleted && (
             <Text style={[styles.exerciseMeta, { color: colors.textSecondary }]}>
               {weight ? `${weight} · ` : ''}{ex.sets}×{repRange}{exSuffix}
             </Text>
           )}
+          {/* Edit mode: this exercise's rest, as a quiet tappable line. Group members have none (the group has one). */}
+          {editMode && !ex.groupId && (
+            <TouchableOpacity
+              onPress={() => setRestEditor({ title: ex.name, ids: [ex.id], seconds: restFor(ex) })}
+              activeOpacity={0.7}
+              hitSlop={{ top: 6, bottom: 6, left: 0, right: 16 }}
+              style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}
+              accessibilityLabel={`Rest ${formatRest(restFor(ex))}. Tap to change.`}
+            >
+              <PlatformIcon name="clock" size={12} color={currentAccent} strokeWidth={2.4} />
+              <Text style={{ fontSize: 13, ...FONT.medium, color: currentAccent }}>Rest {formatRest(restFor(ex))}</Text>
+              <PlatformIcon name="chevron-right" size={11} color={currentAccent} strokeWidth={2.6} />
+            </TouchableOpacity>
+          )}
         </View>
       </>
     );
-  }, [colors, tracking.exerciseLogs, handleExerciseTap]);
+  }, [colors, tracking.exerciseLogs, handleExerciseTap, editMode, restFor, currentAccent]);
 
   const renderDefaultRow = useCallback((ex: WorkoutExercise, idx: number, isExpanded: boolean, hideRest?: boolean) => {
     const isCompleted = tracking.exerciseLogs[ex.id]?.completed === true;
@@ -3122,17 +3220,31 @@ export default function WorkoutScreen() {
         <View style={[styles.exerciseInfo, isCompleted && { opacity: 0.5 }]}>
           <TouchableOpacity activeOpacity={0.7} onPress={() => handleExerciseTap(ex)} hitSlop={{ top: 4, bottom: 4, left: 0, right: 16 }} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             {isCompleted && <PlatformIcon name="check" size={14} color="#22c55e" strokeWidth={2.5} />}
-            <Text style={[styles.exerciseName, { color: isCompleted ? colors.textMuted : colors.text, fontFamily: isCompleted ? 'Outfit_500Medium' : (isExpanded ? 'Outfit_700Bold' : 'Outfit_600SemiBold') }]}>{ex.name}</Text>
+            <Text style={[styles.exerciseName, { color: isCompleted ? colors.textMuted : colors.text, ...(isCompleted ? FONT.medium : (isExpanded ? FONT.bold : FONT.semibold)) }]}>{ex.name}</Text>
           </TouchableOpacity>
           {!isCompleted && (
             <Text style={[styles.exerciseMeta, { color: colors.textSecondary }]}>
               {weight ? `${weight} · ` : ''}{ex.sets}×{reps}{exSuffix}
             </Text>
           )}
+          {/* Edit mode: this exercise's rest, as a quiet tappable line. Group members have none (the group has one). */}
+          {editMode && !ex.groupId && (
+            <TouchableOpacity
+              onPress={() => setRestEditor({ title: ex.name, ids: [ex.id], seconds: restFor(ex) })}
+              activeOpacity={0.7}
+              hitSlop={{ top: 6, bottom: 6, left: 0, right: 16 }}
+              style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}
+              accessibilityLabel={`Rest ${formatRest(restFor(ex))}. Tap to change.`}
+            >
+              <PlatformIcon name="clock" size={12} color={currentAccent} strokeWidth={2.4} />
+              <Text style={{ fontSize: 13, ...FONT.medium, color: currentAccent }}>Rest {formatRest(restFor(ex))}</Text>
+              <PlatformIcon name="chevron-right" size={11} color={currentAccent} strokeWidth={2.6} />
+            </TouchableOpacity>
+          )}
         </View>
       </>
     );
-  }, [colors, tracking.exerciseLogs, handleExerciseTap]);
+  }, [colors, tracking.exerciseLogs, handleExerciseTap, editMode, restFor, currentAccent]);
 
   const renderExerciseRow = useCallback((ex: WorkoutExercise, idx: number, allExercises: WorkoutExercise[]) => {
     const prevEx = idx > 0 ? allExercises[idx - 1] : null;
@@ -3156,14 +3268,23 @@ export default function WorkoutScreen() {
         break;
     }
 
-    const isDropTarget = dragInsertIdx === idx && activeDragId !== null;
-    const isDropTargetAfterLast = dragInsertIdx === allExercises.length && idx === allExercises.length - 1 && activeDragId !== null;
+    const dragging = activeDragId !== null;
+    const joining = dragging && dragJoinGroupId != null;
+    const inJoinedBlock = joining && ex.groupId === dragJoinGroupId;
+    const isDropTarget = dragInsertIdx === idx && dragging && (!joining || inJoinedBlock);
+    const isDropAfterJoined = inJoinedBlock && dragInsertIdx === idx + 1 && allExercises[idx + 1]?.groupId !== dragJoinGroupId;
+    const isDropTargetAfterLast = !joining && dragInsertIdx === allExercises.length && idx === allExercises.length - 1 && dragging;
+    const joinLine = joining ? { marginLeft: 34, marginRight: 14 } : null;
     const isRowBeingDragged = activeDragId !== null && dragMovingIds.current.includes(ex.id);
     const isFirstExercise = idx === 0;
     return (
       <RNAnimated.View
         key={ex.id}
-        ref={isFirstExercise ? firstExRowRef : undefined}
+        {...getLiftHandlers(ex.id)}
+        ref={(n: any) => {
+          if (n) rowWrapRefs.current.set(ex.id, n); else rowWrapRefs.current.delete(ex.id);
+          if (isFirstExercise) (firstExRowRef as any).current = n;
+        }}
         collapsable={false}
         style={{ transform: [{ translateY: getRowTranslateAnim(ex.id, rowTranslateAnims.current) }] }}
         onLayout={(e) => {
@@ -3173,7 +3294,8 @@ export default function WorkoutScreen() {
           });
         }}
       >
-        {isDropTarget && <View style={[styles.dropIndicator, { backgroundColor: currentAccent }]} />}
+        {inJoinedBlock && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `${currentAccent}2e`, borderLeftWidth: 3, borderLeftColor: currentAccent }]} />}
+        {isDropTarget && <View style={[styles.dropIndicator, joinLine, { backgroundColor: currentAccent }]} />}
         {groupSep}
         <SwipeableExerciseRow
           id={ex.id}
@@ -3194,9 +3316,17 @@ export default function WorkoutScreen() {
               pressed && { backgroundColor: `${colors.border}22` },
             ]}
             onPress={() => handleToggleTrackPanel(ex.id, ex)}
-            onLongPress={() => handleExerciseLongPress(ex)}
-            delayLongPress={350}
           >
+            {editMode && (
+              <TouchableOpacity
+                onPress={() => handleDeleteExercise(ex.id)}
+                hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+                style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: '#ef4444', alignItems: 'center', justifyContent: 'center', marginRight: 12 }}
+                accessibilityLabel={`Delete ${ex.name}`}
+              >
+                <PlatformIcon name="minus" size={13} color="#fff" strokeWidth={3} />
+              </TouchableOpacity>
+            )}
             {infoContent}
             {renderTrackButton(ex)}
             {renderGripDots(ex)}
@@ -3208,10 +3338,11 @@ export default function WorkoutScreen() {
             {renderTrackingPanel(ex)}
           </ExpandingPanel>
         </View>
+        {isDropAfterJoined && <View style={[styles.dropIndicator, joinLine, { backgroundColor: currentAccent }]} />}
         {isDropTargetAfterLast && <View style={[styles.dropIndicator, { backgroundColor: currentAccent }]} />}
       </RNAnimated.View>
     );
-  }, [currentStyle, colors, currentAccent, renderGroupSeparator, renderStrengthRow, renderBodybuildingRow, renderDefaultRow, renderTrackButton, renderTrackingPanel, renderGripDots, handleToggleTrackPanel, dragInsertIdx, activeDragId, swipeOpenId, handleDeleteExercise, handleSwapExercise, handleExerciseTap, handleExerciseLongPress, expandedTrack]);
+  }, [currentStyle, colors, currentAccent, renderGroupSeparator, renderStrengthRow, renderBodybuildingRow, renderDefaultRow, renderTrackButton, renderTrackingPanel, renderGripDots, handleToggleTrackPanel, dragInsertIdx, dragJoinGroupId, activeDragId, swipeOpenId, handleDeleteExercise, handleSwapExercise, handleExerciseTap, handleExerciseLongPress, expandedTrack]);
 
   const renderCrossFitContent = useCallback(() => {
     if (!cfData || !workout) return null;
@@ -3233,7 +3364,7 @@ export default function WorkoutScreen() {
             {cfData.strength.map((ex, exIdx) => {
               const isCFExpanded = expandedTrack === ex.id;
               return (
-                <RNAnimated.View key={ex.id} style={{ transform: [{ translateY: getRowTranslateAnim(ex.id, rowTranslateAnims.current) }] }} onLayout={(e) => { rowLayoutsRef.current.set(ex.id, { y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height }); }}>
+                <RNAnimated.View key={ex.id} {...getLiftHandlers(ex.id)} ref={(n: any) => { if (n) rowWrapRefs.current.set(ex.id, n); else rowWrapRefs.current.delete(ex.id); }} collapsable={false} style={{ transform: [{ translateY: getRowTranslateAnim(ex.id, rowTranslateAnims.current) }] }} onLayout={(e) => { rowLayoutsRef.current.set(ex.id, { y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height }); }}>
                   <SwipeableExerciseRow
                     id={ex.id}
                     isOpen={swipeOpenId === ex.id}
@@ -3248,12 +3379,10 @@ export default function WorkoutScreen() {
                     <TouchableOpacity
                       style={styles.exerciseRow}
                       onPress={() => handleToggleTrackPanel(ex.id, ex)}
-                      onLongPress={() => handleExerciseLongPress(ex)}
-                      delayLongPress={350}
                       activeOpacity={1}
                     >
                       <View style={styles.exerciseInfo}>
-                        <Text style={[styles.exerciseName, { color: colors.text, fontFamily: isCFExpanded ? 'Outfit_700Bold' : 'Outfit_600SemiBold' }]}>{ex.name}</Text>
+                        <Text style={[styles.exerciseName, { color: colors.text, ...(isCFExpanded ? FONT.bold : FONT.semibold) }]}>{ex.name}</Text>
                         <Text style={[styles.exerciseMeta, { color: colors.textSecondary }]}>
                           {ex.suggestedWeight && !ex.suggestedWeight.includes('NaN') && ex.suggestedWeight !== 'BW' && ex.suggestedWeight !== '0 lb' ? `${ex.suggestedWeight} · ` : ''}{ex.sets}×{ex.reps && ex.reps !== 'NaN' ? ex.reps : '—'}{getExecutionSuffix(ex)}
                         </Text>
@@ -3329,7 +3458,7 @@ export default function WorkoutScreen() {
                 repsMeta = `${repsStr} reps · ${ex.muscleGroup}`;
               }
               return (
-                <RNAnimated.View key={ex.id} style={{ transform: [{ translateY: getRowTranslateAnim(ex.id, rowTranslateAnims.current) }] }} onLayout={(e) => { rowLayoutsRef.current.set(ex.id, { y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height }); }}>
+                <RNAnimated.View key={ex.id} {...getLiftHandlers(ex.id)} ref={(n: any) => { if (n) rowWrapRefs.current.set(ex.id, n); else rowWrapRefs.current.delete(ex.id); }} collapsable={false} style={{ transform: [{ translateY: getRowTranslateAnim(ex.id, rowTranslateAnims.current) }] }} onLayout={(e) => { rowLayoutsRef.current.set(ex.id, { y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height }); }}>
                   <SwipeableExerciseRow
                     id={ex.id}
                     isOpen={swipeOpenId === ex.id}
@@ -3344,12 +3473,10 @@ export default function WorkoutScreen() {
                     <TouchableOpacity
                       style={styles.exerciseRow}
                       onPress={() => handleToggleTrackPanel(ex.id, ex)}
-                      onLongPress={() => handleExerciseLongPress(ex)}
-                      delayLongPress={350}
                       activeOpacity={1}
                     >
                       <View style={styles.exerciseInfo}>
-                        <Text style={[styles.exerciseName, { color: colors.text, fontFamily: isCFMetconExpanded ? 'Outfit_700Bold' : 'Outfit_600SemiBold' }]}>{ex.name}</Text>
+                        <Text style={[styles.exerciseName, { color: colors.text, ...(isCFMetconExpanded ? FONT.bold : FONT.semibold) }]}>{ex.name}</Text>
                         <Text style={[styles.exerciseMeta, { color: colors.textSecondary }]}>{repsMeta}</Text>
                       </View>
                       {renderTrackButton(ex)}
@@ -3417,7 +3544,7 @@ export default function WorkoutScreen() {
             ? ex.reps
             : `${ex.reps} reps · ${ex.muscleGroup}`;
           return (
-            <RNAnimated.View key={ex.id} style={{ transform: [{ translateY: getRowTranslateAnim(ex.id, rowTranslateAnims.current) }] }} onLayout={(e) => { rowLayoutsRef.current.set(ex.id, { y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height }); }}>
+            <RNAnimated.View key={ex.id} {...getLiftHandlers(ex.id)} ref={(n: any) => { if (n) rowWrapRefs.current.set(ex.id, n); else rowWrapRefs.current.delete(ex.id); }} collapsable={false} style={{ transform: [{ translateY: getRowTranslateAnim(ex.id, rowTranslateAnims.current) }] }} onLayout={(e) => { rowLayoutsRef.current.set(ex.id, { y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height }); }}>
               <SwipeableExerciseRow
                 id={ex.id}
                 isOpen={swipeOpenId === ex.id}
@@ -3432,12 +3559,10 @@ export default function WorkoutScreen() {
                 <TouchableOpacity
                   style={[styles.exerciseRow, { borderBottomColor: `${colors.border}40` }]}
                   onPress={() => handleToggleTrackPanel(ex.id, ex)}
-                  onLongPress={() => handleExerciseLongPress(ex)}
-                  delayLongPress={350}
                   activeOpacity={1}
                 >
                   <View style={styles.exerciseInfo}>
-                    <Text style={[styles.exerciseName, { color: colors.text, fontFamily: isHyroxExpanded ? 'Outfit_700Bold' : 'Outfit_600SemiBold' }]}>{ex.name}</Text>
+                    <Text style={[styles.exerciseName, { color: colors.text, ...(isHyroxExpanded ? FONT.bold : FONT.semibold) }]}>{ex.name}</Text>
                     <Text style={[styles.exerciseMeta, { color: colors.textSecondary }]}>{metaLine}</Text>
                   </View>
                   {renderTrackButton(ex)}
@@ -3477,7 +3602,7 @@ export default function WorkoutScreen() {
           </Text>
         </TouchableOpacity>
         {workout.workout.map((ex) => (
-          <RNAnimated.View key={ex.id} style={{ transform: [{ translateY: getRowTranslateAnim(ex.id, rowTranslateAnims.current) }] }} onLayout={(e) => { rowLayoutsRef.current.set(ex.id, { y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height }); }}>
+          <RNAnimated.View key={ex.id} {...getLiftHandlers(ex.id)} ref={(n: any) => { if (n) rowWrapRefs.current.set(ex.id, n); else rowWrapRefs.current.delete(ex.id); }} collapsable={false} style={{ transform: [{ translateY: getRowTranslateAnim(ex.id, rowTranslateAnims.current) }] }} onLayout={(e) => { rowLayoutsRef.current.set(ex.id, { y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height }); }}>
             <SwipeableExerciseRow
               id={ex.id}
               isOpen={swipeOpenId === ex.id}
@@ -3530,7 +3655,7 @@ export default function WorkoutScreen() {
             {exercises.map((ex, exIdx) => {
               const isCardioExpanded = expandedTrack === ex.id;
               return (
-                <RNAnimated.View key={ex.id} style={{ transform: [{ translateY: getRowTranslateAnim(ex.id, rowTranslateAnims.current) }] }} onLayout={(e) => { rowLayoutsRef.current.set(ex.id, { y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height }); }}>
+                <RNAnimated.View key={ex.id} {...getLiftHandlers(ex.id)} ref={(n: any) => { if (n) rowWrapRefs.current.set(ex.id, n); else rowWrapRefs.current.delete(ex.id); }} collapsable={false} style={{ transform: [{ translateY: getRowTranslateAnim(ex.id, rowTranslateAnims.current) }] }} onLayout={(e) => { rowLayoutsRef.current.set(ex.id, { y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height }); }}>
                   <SwipeableExerciseRow
                     id={ex.id}
                     isOpen={swipeOpenId === ex.id}
@@ -3545,12 +3670,10 @@ export default function WorkoutScreen() {
                     <TouchableOpacity
                       style={styles.exerciseRow}
                       onPress={() => handleToggleTrackPanel(ex.id, ex)}
-                      onLongPress={() => handleExerciseLongPress(ex)}
-                      delayLongPress={350}
                       activeOpacity={1}
                     >
                       <View style={styles.exerciseInfo}>
-                        <Text style={[styles.exerciseName, { color: colors.text, fontFamily: isCardioExpanded ? 'Outfit_700Bold' : 'Outfit_600SemiBold' }]}>{ex.name}</Text>
+                        <Text style={[styles.exerciseName, { color: colors.text, ...(isCardioExpanded ? FONT.bold : FONT.semibold) }]}>{ex.name}</Text>
                         <Text style={[styles.exerciseMeta, { color: colors.textSecondary }]}>
                           {ex.reps} · {ex.muscleGroup}
                         </Text>
@@ -3607,7 +3730,7 @@ export default function WorkoutScreen() {
               >
                 <View style={styles.exerciseRow}>
                   <View style={styles.exerciseInfo}>
-                    <Text style={[styles.exerciseName, { color: isDone ? colors.textMuted : colors.text, fontFamily: isDone ? 'Outfit_500Medium' : 'Outfit_600SemiBold' }]}>
+                    <Text style={[styles.exerciseName, { color: isDone ? colors.textMuted : colors.text, ...(isDone ? FONT.medium : FONT.semibold) }]}>
                       {ex.name}
                     </Text>
                     <Text style={[styles.exerciseMeta, { color: colors.textSecondary }]}>
@@ -3669,12 +3792,10 @@ export default function WorkoutScreen() {
                 <TouchableOpacity
                   style={[styles.exerciseRow, { borderBottomColor: `${colors.border}40` }]}
                   onPress={() => handleToggleTrackPanel(ex.id, ex)}
-                  onLongPress={() => handleExerciseLongPress(ex)}
-                  delayLongPress={350}
                   activeOpacity={1}
                 >
                   <View style={styles.exerciseInfo}>
-                    <Text style={[styles.exerciseName, { color: colors.text, fontFamily: expandedTrack === ex.id ? 'Outfit_700Bold' : 'Outfit_600SemiBold' }]}>{ex.name}</Text>
+                    <Text style={[styles.exerciseName, { color: colors.text, ...(expandedTrack === ex.id ? FONT.bold : FONT.semibold) }]}>{ex.name}</Text>
                     <Text style={[styles.exerciseMeta, { color: colors.textSecondary }]}>
                       {repsDisplay}
                     </Text>
@@ -3721,7 +3842,7 @@ export default function WorkoutScreen() {
               const isCompleted = tracking.exerciseLogs[ex.id]?.completed === true;
               const is75HardExpanded = expandedTrack === ex.id;
               return (
-                <RNAnimated.View key={ex.id} style={{ transform: [{ translateY: getRowTranslateAnim(ex.id, rowTranslateAnims.current) }] }} onLayout={(e) => { rowLayoutsRef.current.set(ex.id, { y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height }); }}>
+                <RNAnimated.View key={ex.id} {...getLiftHandlers(ex.id)} ref={(n: any) => { if (n) rowWrapRefs.current.set(ex.id, n); else rowWrapRefs.current.delete(ex.id); }} collapsable={false} style={{ transform: [{ translateY: getRowTranslateAnim(ex.id, rowTranslateAnims.current) }] }} onLayout={(e) => { rowLayoutsRef.current.set(ex.id, { y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height }); }}>
                   <SwipeableExerciseRow
                     id={ex.id}
                     isOpen={swipeOpenId === ex.id}
@@ -3736,12 +3857,10 @@ export default function WorkoutScreen() {
                     <TouchableOpacity
                       style={styles.exerciseRow}
                       onPress={() => handleToggleTrackPanel(ex.id, ex)}
-                      onLongPress={() => handleExerciseLongPress(ex)}
-                      delayLongPress={350}
                       activeOpacity={1}
                     >
                       <View style={styles.exerciseInfo}>
-                        <Text style={[styles.exerciseName, { color: isCompleted ? colors.textMuted : colors.text, fontFamily: isCompleted ? 'Outfit_500Medium' : (is75HardExpanded ? 'Outfit_700Bold' : 'Outfit_600SemiBold') }]}>
+                        <Text style={[styles.exerciseName, { color: isCompleted ? colors.textMuted : colors.text, ...(isCompleted ? FONT.medium : (is75HardExpanded ? FONT.bold : FONT.semibold)) }]}>
                           {ex.name}
                         </Text>
                         {!isCompleted && (
@@ -3813,6 +3932,18 @@ export default function WorkoutScreen() {
            (ctx.recovery && (workout?.recovery?.length ?? 0) > 0);
   }, [ctx.coolDown, ctx.recovery, workout?.cooldown?.length, workout?.recovery?.length]);
 
+  // Only offer the panels that have something in them: Warm-Up and Cool-Down tabs
+  // appear when the workout actually has that content; a workout alone shows no tab bar.
+  const hasWarmupTab = !!ctx.warmUp && !warmupHidden && (workout?.warmup?.length ?? 0) > 0;
+  const visibleTabs = useMemo<(0 | 1 | 2)[]>(
+    () => [...(hasWarmupTab ? [0 as const] : []), 1 as const, ...(hasPostContent ? [2 as const] : [])],
+    [hasWarmupTab, hasPostContent],
+  );
+  useEffect(() => {
+    // If the panel on screen just lost its content, fall back to the workout.
+    if (!visibleTabs.includes(activePanelRef.current)) switchPanelTab(1);
+  }, [visibleTabs, switchPanelTab]);
+
   // Overall exercise progress — count only what's actually rendered on screen
   const exerciseProgress = useMemo(() => {
     if (!workout) return { done: 0, total: 0 };
@@ -3842,7 +3973,7 @@ export default function WorkoutScreen() {
   });
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
+    <View ref={dragRootRef} collapsable={false} style={[styles.root, { backgroundColor: colors.background }]}>
       <AmbientGlow color={currentAccent} opacity={0.06} />
       {isZeal && <ZealBackground />}
 
@@ -3908,7 +4039,18 @@ export default function WorkoutScreen() {
           />
         }
       >
+        {/* Rest day: the pulled-forward workout sits behind a frost covering the
+            whole Train content until the user taps to reveal it. */}
+        {isPlanRestDay && !!workout && !tracking.isWorkoutActive && !hasCompletedToday && restRevealDate !== todayDateStr && (
+          <FrostReveal
+            eyebrow="Plan says rest today"
+            onReveal={revealRestDayWorkout}
+            testID="rest-day-frost"
+          />
+        )}
         <View style={{ paddingHorizontal: 16, paddingTop: 4 }}>
+
+        <LoggedTodayRows />
 
         {/* ── POST-WORKOUT COMPLETED STATE ── */}
         {hasCompletedToday && !tracking.isWorkoutActive && !postWorkoutDismissed && (
@@ -4053,8 +4195,8 @@ export default function WorkoutScreen() {
               >
                 <View style={{ alignItems: 'center', paddingHorizontal: 16, paddingTop: 20, paddingBottom: 4 }}>
                   <Text style={{ fontSize: 36, marginBottom: 10 }}>⏸️</Text>
-                  <Text style={{ fontSize: 22, fontFamily: 'Outfit_700Bold', color: colors.text, marginBottom: 4 }}>Plan Paused</Text>
-                  <Text style={{ fontSize: 14, fontFamily: 'Outfit_400Regular', color: colors.textSecondary, textAlign: 'center', lineHeight: 20, marginBottom: 4 }}>
+                  <Text style={{ fontSize: 22, ...FONT.bold, color: colors.text, marginBottom: 4 }}>Plan Paused</Text>
+                  <Text style={{ fontSize: 14, ...FONT.regular, color: colors.textSecondary, textAlign: 'center', lineHeight: 20, marginBottom: 4 }}>
                     {'Your training plan is on hold. Resume it in the Plan drawer when you\'re ready.'}
                   </Text>
                 </View>
@@ -4092,14 +4234,14 @@ export default function WorkoutScreen() {
               >
                 <View style={{ alignItems: 'center', paddingHorizontal: 16, paddingTop: 20, paddingBottom: 4 }}>
                   <Text style={{ fontSize: 36, marginBottom: 10 }}>🌙</Text>
-                  <Text style={{ fontSize: 22, fontFamily: 'Outfit_700Bold', color: colors.text, marginBottom: 4 }}>Recovery Day</Text>
+                  <Text style={{ fontSize: 22, ...FONT.bold, color: colors.text, marginBottom: 4 }}>Recovery Day</Text>
                   {ctx.activePlan && todayPrescription && (
-                    <Text style={{ fontSize: 13, fontFamily: 'Outfit_500Medium', color: colors.textMuted, marginBottom: 12 }}>
+                    <Text style={{ fontSize: 13, ...FONT.medium, color: colors.textMuted, marginBottom: 12 }}>
                       {`Week ${pwApWeek} · ${PHASE_DISPLAY_NAMES[todayPrescription.phase as PlanPhase] ?? todayPrescription.phase}`}
                     </Text>
                   )}
                   {!!todayPrescription?.rest_suggestion && (
-                    <Text style={{ fontSize: 14, fontFamily: 'Outfit_400Regular', color: colors.textSecondary, textAlign: 'center', lineHeight: 20, marginBottom: 4 }}>
+                    <Text style={{ fontSize: 14, ...FONT.regular, color: colors.textSecondary, textAlign: 'center', lineHeight: 20, marginBottom: 4 }}>
                       {todayPrescription.rest_suggestion}
                     </Text>
                   )}
@@ -4144,6 +4286,19 @@ export default function WorkoutScreen() {
                     </View>
                     <View style={{ flex: 1 }} />
                     <View ref={tourShuffleRef as any} collapsable={false}>
+                      {isGlassButtonAvailable ? (
+                        // A real system glass capsule: orange icon, primary-color label.
+                        <GlassButton
+                          title="Shuffle"
+                          symbol="arrow.triangle.2.circlepath"
+                          iconTint={ZEAL_ORANGE}
+                          kind="secondary"
+                          size="small"
+                          onPress={handleRegenerate}
+                          testID="shuffle-workout"
+                          accessibilityLabel="Shuffle workout"
+                        />
+                      ) : (
                       <TouchableOpacity
                         style={[
                           styles.shufflePill,
@@ -4161,6 +4316,7 @@ export default function WorkoutScreen() {
                         <PlatformIcon name="refresh" size={12} color={ZEAL_ORANGE} strokeWidth={2.4} />
                         <Text style={[styles.shufflePillText, { color: colors.textSecondary }]}>Shuffle</Text>
                       </TouchableOpacity>
+                      )}
                     </View>
                   </View>
 
@@ -4264,7 +4420,7 @@ export default function WorkoutScreen() {
           width: screenWidth - 32,
         }]}>
           {/* Tab Bar — three equal segments, glass active pill */}
-          <View style={styles.tabBarOuter}>
+          {visibleTabs.length > 1 && <View style={styles.tabBarOuter}>
             {/* Glass pill — position measured directly from each tab's onLayout */}
             {tabItemWidth > 0 && (() => {
               const pillLeft = pillAnim.interpolate({
@@ -4283,7 +4439,7 @@ export default function WorkoutScreen() {
             })()}
 
             {/* Pre-Workout */}
-            <View ref={preTabRef} collapsable={false} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} onLayout={(e) => { const { x, width } = e.nativeEvent.layout; setTabXOffsets(prev => [x, prev[1], prev[2]]); setTabItemWidth(width); }}>
+            {visibleTabs.includes(0) && <View ref={preTabRef} collapsable={false} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} onLayout={(e) => { const { x, width } = e.nativeEvent.layout; setTabXOffsets(prev => [x, prev[1], prev[2]]); setTabItemWidth(width); }}>
               <TouchableOpacity
                 style={styles.tabBtn}
                 onPress={() => switchPanelTab(0)}
@@ -4293,15 +4449,15 @@ export default function WorkoutScreen() {
                 <PlatformIcon name="flame" size={15} color={activePanel === 0 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.3)'} />
                 <Text style={[styles.tabLabel, {
                   color: activePanel === 0 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.3)',
-                  fontFamily: activePanel === 0 ? 'Outfit_600SemiBold' : 'Outfit_500Medium',
+                  ...(activePanel === 0 ? FONT.semibold : FONT.medium),
                 }]}>
                   Warm-Up
                 </Text>
               </TouchableOpacity>
-            </View>
+            </View>}
 
             {/* Workout */}
-            <View ref={workoutTabRef} collapsable={false} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} onLayout={(e) => { const { x } = e.nativeEvent.layout; setTabXOffsets(prev => [prev[0], x, prev[2]]); }}>
+            <View ref={workoutTabRef} collapsable={false} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} onLayout={(e) => { const { x, width } = e.nativeEvent.layout; setTabXOffsets(prev => [prev[0], x, prev[2]]); setTabItemWidth(width); }}>
               <TouchableOpacity
                 style={styles.tabBtn}
                 onPress={() => switchPanelTab(1)}
@@ -4311,7 +4467,7 @@ export default function WorkoutScreen() {
                 <PlatformIcon name="dumbbell" size={15} color={activePanel === 1 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.3)'} />
                 <Text style={[styles.tabLabel, {
                   color: activePanel === 1 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.3)',
-                  fontFamily: activePanel === 1 ? 'Outfit_600SemiBold' : 'Outfit_500Medium',
+                  ...(activePanel === 1 ? FONT.semibold : FONT.medium),
                 }]}>
                   Workout
                 </Text>
@@ -4319,7 +4475,7 @@ export default function WorkoutScreen() {
             </View>
 
             {/* Post-Workout */}
-            <View ref={postTabRef} collapsable={false} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} onLayout={(e) => { const { x } = e.nativeEvent.layout; setTabXOffsets(prev => [prev[0], prev[1], x]); }}>
+            {visibleTabs.includes(2) && <View ref={postTabRef} collapsable={false} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} onLayout={(e) => { const { x, width } = e.nativeEvent.layout; setTabXOffsets(prev => [prev[0], prev[1], x]); setTabItemWidth(width); }}>
               <TouchableOpacity
                 style={styles.tabBtn}
                 onPress={() => switchPanelTab(2)}
@@ -4329,46 +4485,54 @@ export default function WorkoutScreen() {
                 <PlatformIcon name="heart" size={15} color={activePanel === 2 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.3)'} />
                 <Text style={[styles.tabLabel, {
                   color: activePanel === 2 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.3)',
-                  fontFamily: activePanel === 2 ? 'Outfit_600SemiBold' : 'Outfit_500Medium',
+                  ...(activePanel === 2 ? FONT.semibold : FONT.medium),
                 }]}>
                   Cool-Down
                 </Text>
               </TouchableOpacity>
-            </View>
-          </View>
+            </View>}
+          </View>}
 
-          {/* Exercise progress — visible when workout is active */}
-          {tracking.isWorkoutActive && activePanel === 1 && exerciseProgress.total > 0 && (
-            <View style={styles.progressRow}>
-              <View style={styles.progressDots}>
-                {Array.from({ length: exerciseProgress.total }, (_, i) => (
-                  <View
-                    key={i}
-                    style={[
-                      styles.progressDot,
-                      { backgroundColor: i < exerciseProgress.done ? currentAccent : `${colors.textMuted}40` },
-                    ]}
-                  />
-                ))}
+          {/* One quiet line: summary / progress on the left, plain Edit / Done on the right. */}
+          {activePanel === 1 && !!workout && (
+            <View style={styles.editRow}>
+              <View style={styles.editRowProgress}>
+                {tracking.isWorkoutActive && exerciseProgress.total > 0 && !editMode && (
+                  <View style={styles.progressDots}>
+                    {Array.from({ length: exerciseProgress.total }, (_, i) => (
+                      <View
+                        key={i}
+                        style={[
+                          styles.progressDot,
+                          { backgroundColor: i < exerciseProgress.done ? currentAccent : `${colors.textMuted}40` },
+                        ]}
+                      />
+                    ))}
+                  </View>
+                )}
+                <Text style={[styles.progressHint, { color: colors.textMuted }]} numberOfLines={1}>
+                  {editMode
+                    ? 'Drag to reorder · tap a rest to change it'
+                    : tracking.isWorkoutActive && exerciseProgress.total > 0
+                      ? `${exerciseProgress.done} of ${exerciseProgress.total} exercises`
+                      : `${workout.workout.length} exercises`}
+                </Text>
               </View>
-              <Text style={[styles.progressHint, { color: colors.textMuted }]}>
-                {exerciseProgress.done} of {exerciseProgress.total} exercises
-              </Text>
               <TouchableOpacity
-                onPress={() => setWalkthroughVisible(true)}
-                style={{
-                  flexDirection: 'row', alignItems: 'center', gap: 4,
-                  paddingHorizontal: 9, paddingVertical: 5, borderRadius: 12,
-                  borderWidth: 1, borderColor: `${currentAccent}38`,
-                  backgroundColor: `${currentAccent}10`,
+                onPress={() => {
+                  if (Platform.OS !== 'web') Haptics.selectionAsync();
+                  setEditMode(v => !v);
+                  setAddMenuVisible(false);
                 }}
-                activeOpacity={0.7}
-                hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
-                testID="walkthrough-mode-btn"
+                activeOpacity={0.6}
+                hitSlop={{ top: 12, bottom: 12, left: 16, right: 8 }}
+                style={styles.editTextBtn}
+                testID="edit-workout"
+                accessibilityRole="button"
+                accessibilityLabel={editMode ? 'Finish editing' : 'Edit workout'}
               >
-                <PlatformIcon name="footprints" size={11} color={`${currentAccent}cc`} />
-                <Text style={{ color: `${currentAccent}cc`, fontSize: 11, fontFamily: 'Outfit_600SemiBold', letterSpacing: 0.1 }}>
-                  Walk-through
+                <Text style={{ fontSize: 16, color: currentAccent, ...(editMode ? FONT.bold : FONT.medium) }}>
+                  {editMode ? 'Done' : 'Edit'}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -4400,6 +4564,40 @@ export default function WorkoutScreen() {
                   }}
                 >
                   {renderWorkoutExercises()}
+                </View>
+                {/* The empty row at the end of the list: add an exercise, superset or circuit. */}
+                <View style={styles.addRowWrap}>
+                  <TouchableOpacity
+                    onPress={() => { LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); setAddMenuVisible(v => !v); }}
+                    activeOpacity={0.75}
+                    style={[styles.addRow, { borderColor: `${colors.textMuted}55` }]}
+                    testID="add-to-workout"
+                    accessibilityLabel="Add to workout"
+                  >
+                    <PlatformIcon name="plus" size={16} color={colors.textMuted} strokeWidth={2.4} />
+                    <Text style={{ fontSize: 15, ...FONT.semibold, color: colors.textMuted }}>Add to workout</Text>
+                  </TouchableOpacity>
+                  {/* Tapping the row expands it in place into matching dotted rows. */}
+                  {addMenuVisible && (
+                    <View style={{ gap: 8, marginTop: 8 }}>
+                      {([
+                        { label: 'Add Exercise', icon: 'plus' as const, mode: 'exercise' as AddMode },
+                        { label: 'Add Superset', icon: 'link' as const, mode: 'superset' as AddMode },
+                        { label: 'Add Circuit', icon: 'refresh' as const, mode: 'circuit' as AddMode },
+                      ]).map((item) => (
+                        <TouchableOpacity
+                          key={item.mode}
+                          onPress={() => handleOpenAddSheet(item.mode)}
+                          activeOpacity={0.75}
+                          style={[styles.addRow, { borderColor: `${colors.textMuted}55` }]}
+                          testID={`add-${item.mode}`}
+                        >
+                          <PlatformIcon name={item.icon} size={15} color={colors.textMuted} strokeWidth={2.2} />
+                          <Text style={{ fontSize: 15, ...FONT.semibold, color: colors.textMuted }}>{item.label}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  )}
                 </View>
               </View>
 
@@ -4486,7 +4684,7 @@ export default function WorkoutScreen() {
         )}
 
         {/* ── Core Finisher — standalone card below unified tab card ── */}
-        {activePanel === 1 && (!hasCompletedToday || postWorkoutDismissed) && !isPlanRestDay && ctx.coreFinisher && workout?.coreFinisher && workout.coreFinisher.length > 0 && (
+        {activePanel === 1 && (!hasCompletedToday || postWorkoutDismissed) && (!isPlanRestDay || !!workout) && ctx.coreFinisher && workout?.coreFinisher && workout.coreFinisher.length > 0 && (
           <View style={[
             styles.coreFinisherCard,
             {
@@ -4533,13 +4731,11 @@ export default function WorkoutScreen() {
                     <TouchableOpacity
                       style={[styles.exerciseRow, { borderBottomColor: isLast ? 'transparent' : `${colors.border}40` }]}
                       onPress={() => handleToggleTrackPanel(ex.id, ex)}
-                      onLongPress={() => handleExerciseLongPress(ex)}
-                      delayLongPress={350}
                       activeOpacity={1}
                     >
                       <View style={styles.exerciseInfo}>
                         <TouchableOpacity activeOpacity={0.7} onPress={() => handleExerciseTap(ex)} hitSlop={{ top: 4, bottom: 4, left: 0, right: 16 }} style={{ alignSelf: 'flex-start' }}>
-                          <Text style={[styles.exerciseName, { color: isCompleted ? colors.textMuted : colors.text, fontFamily: isCompleted ? 'Outfit_500Medium' : (isExpanded ? 'Outfit_700Bold' : 'Outfit_600SemiBold') }]}>
+                          <Text style={[styles.exerciseName, { color: isCompleted ? colors.textMuted : colors.text, ...(isCompleted ? FONT.medium : (isExpanded ? FONT.bold : FONT.semibold)) }]}>
                             {ex.name}
                           </Text>
                         </TouchableOpacity>
@@ -4563,7 +4759,7 @@ export default function WorkoutScreen() {
         )}
 
         {/* ── Cardio — standalone card below unified tab card ── */}
-        {activePanel === 1 && (!hasCompletedToday || postWorkoutDismissed) && !isPlanRestDay && hasCardio && (
+        {activePanel === 1 && (!hasCompletedToday || postWorkoutDismissed) && (!isPlanRestDay || !!workout) && hasCardio && (
           <View style={[
             styles.cardioStandaloneCard,
             {
@@ -4628,7 +4824,7 @@ export default function WorkoutScreen() {
                     >
                       <View style={styles.exerciseInfo}>
                         <TouchableOpacity activeOpacity={0.7} onPress={() => handleExerciseTap(cardioEx)} hitSlop={{ top: 4, bottom: 4, left: 0, right: 16 }} style={{ alignSelf: 'flex-start' }}>
-                          <Text style={[styles.exerciseName, { color: isCompleted ? colors.textMuted : colors.text, fontFamily: isCompleted ? 'Outfit_500Medium' : (isExpanded ? 'Outfit_700Bold' : 'Outfit_600SemiBold') }]}>{c.name}</Text>
+                          <Text style={[styles.exerciseName, { color: isCompleted ? colors.textMuted : colors.text, ...(isCompleted ? FONT.medium : (isExpanded ? FONT.bold : FONT.semibold)) }]}>{c.name}</Text>
                         </TouchableOpacity>
                         {!isCompleted && (
                           <Text style={[styles.exerciseMeta, { color: colors.textSecondary }]}>
@@ -4656,7 +4852,7 @@ export default function WorkoutScreen() {
         )}
 
         {/* ── Cool-Down — standalone card below unified tab card ── */}
-        {activePanel === 2 && (!hasCompletedToday || postWorkoutDismissed) && !isPlanRestDay && ctx.coolDown && workout && workout.cooldown.length > 0 && (
+        {activePanel === 2 && (!hasCompletedToday || postWorkoutDismissed) && (!isPlanRestDay || !!workout) && ctx.coolDown && workout && workout.cooldown.length > 0 && (
           <View style={[styles.checklistCard, {
             marginHorizontal: 16,
             marginTop: 10,
@@ -4731,7 +4927,7 @@ export default function WorkoutScreen() {
         )}
 
         {/* ── Recovery — standalone card below unified tab card ── */}
-        {activePanel === 2 && (!hasCompletedToday || postWorkoutDismissed) && !isPlanRestDay && ctx.recovery && workout && workout.recovery.length > 0 && (
+        {activePanel === 2 && (!hasCompletedToday || postWorkoutDismissed) && (!isPlanRestDay || !!workout) && ctx.recovery && workout && workout.recovery.length > 0 && (
           <View style={[styles.checklistCard, {
             marginHorizontal: 16,
             marginTop: 10,
@@ -4844,6 +5040,7 @@ export default function WorkoutScreen() {
                       </View>
                     )}
                   </View>
+                  {/* Focus mode now opens from the pill in the Train header. */}
                   <View ref={finishBtnRef} collapsable={false} style={{ flex: 1 }}>
                     <Animated.View style={completeWorkoutAnimStyle}>
                       <TouchableOpacity
@@ -4873,14 +5070,13 @@ export default function WorkoutScreen() {
                         gap: 8,
                         paddingVertical: 14,
                         paddingHorizontal: 18,
-                        borderRadius: 16,
-                        borderWidth: 1,
-                        borderColor: colors.border,
-                        backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)',
+                        borderRadius: 999,
+                        overflow: 'hidden',
                       }}
                     >
+                      <GlassView intensity={isDark ? 50 : 40} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
                       <PlatformIcon name="plus" size={16} color={colors.textSecondary} strokeWidth={2} />
-                      <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 15, color: colors.textSecondary }}>Add Exercise</Text>
+                      <Text style={{ ...FONT.semibold, fontSize: 15, color: colors.textSecondary }}>Add Exercise</Text>
                     </TouchableOpacity>
                   </View>
                   {addMenuVisible && (
@@ -4918,40 +5114,7 @@ export default function WorkoutScreen() {
             <View style={styles.tabCompleteWrap}>
               {tracking.isWorkoutActive ? (
                 <View style={styles.completeRow}>
-                  <View style={styles.addBtnWrap}>
-                    <View ref={addBtnRef} collapsable={false}>
-                      <TouchableOpacity
-                        style={[styles.addBtnSquare, { borderColor: `${currentAccent}50`, backgroundColor: 'transparent', borderWidth: 1.5 }]}
-                        onPress={() => setAddMenuVisible(!addMenuVisible)}
-                        activeOpacity={0.7}
-                      >
-                        <PlatformIcon name="plus" size={20} color={currentAccent} />
-                      </TouchableOpacity>
-                    </View>
-                    {addMenuVisible && (
-                      <View style={[styles.addMenuUp, { borderColor: isDark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.10)' }]}>
-                        {Platform.OS !== 'web' ? (
-                          <BlurView intensity={65} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
-                        ) : null}
-                        <View style={[styles.addMenuSurface, { backgroundColor: isDark ? 'rgba(20,20,20,0.70)' : 'rgba(255,255,255,0.92)' }]} />
-                        {([
-                          { label: 'Add Exercise', icon: <PlatformIcon name="plus" size={14} color={colors.textMuted} />, mode: 'exercise' as AddMode },
-                          { label: 'Create Superset', icon: <PlatformIcon name="link" size={14} color={colors.textMuted} />, mode: 'superset' as AddMode },
-                          { label: 'Create Circuit', icon: <PlatformIcon name="refresh" size={14} color={colors.textMuted} />, mode: 'circuit' as AddMode },
-                        ]).map((item, idx) => (
-                          <TouchableOpacity
-                            key={idx}
-                            style={[styles.addMenuItem, idx < 2 && { borderBottomWidth: 1, borderBottomColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)' }]}
-                            onPress={() => handleOpenAddSheet(item.mode)}
-                            activeOpacity={0.7}
-                          >
-                            {item.icon}
-                            <Text style={[styles.addMenuText, { color: colors.text }]}>{item.label}</Text>
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    )}
-                  </View>
+                  {/* Focus mode now opens from the pill in the Train header. */}
                   <View ref={finishBtnRef} collapsable={false} style={{ flex: 1 }}>
                     <Animated.View style={completeWorkoutAnimStyle}>
                       <TouchableOpacity
@@ -4968,60 +5131,27 @@ export default function WorkoutScreen() {
                     </Animated.View>
                   </View>
                 </View>
-              ) : (
-                <View style={styles.addBtnWrap}>
-                  <View ref={addBtnRef} collapsable={false}>
-                    <TouchableOpacity
-                      onPress={() => setAddMenuVisible(!addMenuVisible)}
-                      activeOpacity={0.7}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 8,
-                        paddingVertical: 14,
-                        paddingHorizontal: 18,
-                        borderRadius: 16,
-                        borderWidth: 1,
-                        borderColor: colors.border,
-                        backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)',
-                      }}
-                    >
-                      <PlatformIcon name="plus" size={16} color={colors.textSecondary} strokeWidth={2} />
-                      <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 15, color: colors.textSecondary }}>Add Exercise</Text>
-                    </TouchableOpacity>
-                  </View>
-                  {addMenuVisible && (
-                    <View style={[styles.addMenuUp, { borderColor: isDark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.10)' }]}>
-                      {Platform.OS !== 'web' ? (
-                        <BlurView intensity={65} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
-                      ) : null}
-                      <View style={[styles.addMenuSurface, { backgroundColor: isDark ? 'rgba(20,20,20,0.70)' : 'rgba(255,255,255,0.92)' }]} />
-                      {([
-                        { label: 'Add Exercise', icon: <PlatformIcon name="plus" size={14} color={colors.textMuted} />, mode: 'exercise' as AddMode },
-                        { label: 'Create Superset', icon: <PlatformIcon name="link" size={14} color={colors.textMuted} />, mode: 'superset' as AddMode },
-                        { label: 'Create Circuit', icon: <PlatformIcon name="refresh" size={14} color={colors.textMuted} />, mode: 'circuit' as AddMode },
-                      ]).map((item, idx) => (
-                        <TouchableOpacity
-                          key={idx}
-                          style={[styles.addMenuItem, idx < 2 && { borderBottomWidth: 1, borderBottomColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)' }]}
-                          onPress={() => handleOpenAddSheet(item.mode)}
-                          activeOpacity={0.7}
-                        >
-                          {item.icon}
-                          <Text style={[styles.addMenuText, { color: colors.text }]}>{item.label}</Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
-                  )}
-                </View>
-              )}
+              ) : null}
             </View>
           </View>
         )}
 
       </ScrollView>
       </GestureDetector>
+
+      <RestEditorSheet
+        visible={restEditor !== null}
+        title={restEditor?.title ?? ''}
+        seconds={restEditor?.seconds ?? 90}
+        accent={currentAccent}
+        onClose={() => setRestEditor(null)}
+        onChange={(seconds, applyToAll) => {
+          const cur = workoutRef.current;
+          if (!cur || !restEditor) return;
+          const ids = applyToAll ? cur.workout.map(e => e.id) : restEditor.ids;
+          commitWorkoutList(cur.workout.map(e => (ids.includes(e.id) ? { ...e, restSec: seconds } : e)));
+        }}
+      />
 
       <ModifyWorkoutDrawer
         visible={modifyVisible}
@@ -5044,6 +5174,7 @@ export default function WorkoutScreen() {
         exercise={detailExercise}
         workoutStyle={currentStyle}
         onClose={() => setDetailVisible(false)}
+        primaryAction={detailExercise ? { label: 'Swap exercise', onPress: () => { setDetailVisible(false); handleSwapExercise(detailExercise); } } : undefined}
       />
 
       <AthleteProfileDrawer
@@ -5147,7 +5278,6 @@ export default function WorkoutScreen() {
           accent={currentAccent}
           onClose={() => setWalkthroughVisible(false)}
           onToggleSet={handleToggleSet}
-          getTrackingType={getExerciseTrackingType}
         />
       )}
 
@@ -5621,31 +5751,16 @@ export default function WorkoutScreen() {
           </View>
         </TouchableOpacity>
       </Modal>
-      {activeDragId !== null && (
-        <RNAnimated.View
-          pointerEvents="none"
-          style={[
-            styles.dragGhost,
-            {
-              top: dragGhostAnim,
-              backgroundColor: colors.card,
-              borderColor: `${currentAccent}50`,
-              shadowColor: currentAccent,
-            },
-          ]}
-        >
-          {dragGhostItems.map((item) => (
-            <View key={item.id} style={styles.dragGhostRow}>
-              <View style={{ gap: 2.5 }}>
-                <View style={{ width: 12, height: 1.5, borderRadius: 1, backgroundColor: colors.textMuted }} />
-                <View style={{ width: 12, height: 1.5, borderRadius: 1, backgroundColor: colors.textMuted }} />
-                <View style={{ width: 12, height: 1.5, borderRadius: 1, backgroundColor: colors.textMuted }} />
+            {activeDragId !== null && (
+        <RNAnimated.View pointerEvents="none" style={[styles.dragGhost, { top: dragGhostAnim, shadowColor: '#000' }]}>
+          <GlassView intensity={isDark ? 70 : 60} tint={isDark ? 'dark' : 'light'} style={styles.dragGhostGlass}>
+            {dragGhostItems.map((item) => (
+              <View key={item.id} style={styles.dragGhostRow}>
+                <Text style={[styles.dragGhostName, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: currentAccent }} />
               </View>
-              <Text style={[styles.dragGhostName, { color: colors.text }]} numberOfLines={1}>
-                {item.name}
-              </Text>
-            </View>
-          ))}
+            ))}
+          </GlassView>
         </RNAnimated.View>
       )}
 
@@ -5736,7 +5851,7 @@ const generatingStyles = StyleSheet.create({
   },
   title: {
     fontSize: 22,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.3,
     textAlign: 'center',
   },
@@ -5752,7 +5867,7 @@ const generatingStyles = StyleSheet.create({
   },
   cancelText: {
     fontSize: 16,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0.1,
   },
   etaRow: {
@@ -5768,7 +5883,7 @@ const generatingStyles = StyleSheet.create({
   },
   etaText: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     letterSpacing: 0.2,
   },
 });
@@ -5809,7 +5924,7 @@ const styles = StyleSheet.create({
   },
   modifyTitle: {
     fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   modifyRight: {
     flexDirection: 'row',
@@ -5858,7 +5973,7 @@ const styles = StyleSheet.create({
   },
   startTitle: {
     fontSize: 18,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   startSub: {
     fontSize: 13,
@@ -5890,12 +6005,12 @@ const styles = StyleSheet.create({
   },
   workoutInfoLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     letterSpacing: 0,
   },
   workoutPlanContext: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0.1,
     marginTop: -2,
   },
@@ -5915,7 +6030,7 @@ const styles = StyleSheet.create({
   workoutInfoSubtitle: {
     flex: 1,
     fontSize: 13,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     letterSpacing: 0.1,
     marginTop: -2,
   },
@@ -5940,7 +6055,7 @@ const styles = StyleSheet.create({
   },
   workoutInfoChipText: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   shufflePill: {
     flexDirection: 'row' as const,
@@ -5953,7 +6068,7 @@ const styles = StyleSheet.create({
   },
   shufflePillText: {
     fontSize: 11,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.1,
   },
 
@@ -5982,7 +6097,7 @@ const styles = StyleSheet.create({
   },
   muscleTagText: {
     fontSize: 11,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.2,
   },
   workoutStatsRow: {
@@ -5999,12 +6114,12 @@ const styles = StyleSheet.create({
   },
   workoutStatValue: {
     fontSize: 20,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.5,
   },
   workoutStatLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0.2,
   },
   workoutStatDivider: {
@@ -6060,7 +6175,7 @@ const styles = StyleSheet.create({
   },
   warmupName: {
     fontSize: 18,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   warmupDesc: {
     fontSize: 11,
@@ -6140,11 +6255,11 @@ const styles = StyleSheet.create({
   },
   exerciseName: {
     fontSize: 17,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   exerciseMeta: {
     fontSize: 13,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
   exerciseLast: {
     fontSize: 10,
@@ -6201,16 +6316,19 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     zIndex: 1000,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
+    borderRadius: 20,
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.28,
+    shadowRadius: 20,
     elevation: 16,
-    opacity: 0.95,
-    transform: [{ scale: 1.03 as number }],
+    transform: [{ scale: 1.04 as number }],
+  },
+  dragGhostGlass: {
+    borderRadius: 20,
+    borderCurve: 'continuous' as const,
+    overflow: 'hidden' as const,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
   },
   dragGhostRow: {
     flexDirection: 'row' as const,
@@ -6220,7 +6338,7 @@ const styles = StyleSheet.create({
   },
   dragGhostName: {
     fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     flex: 1,
   },
   dropIndicator: {
@@ -6280,7 +6398,7 @@ const styles = StyleSheet.create({
   },
   cfSectionLabel: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0,
     flexShrink: 1,
   },
@@ -6291,7 +6409,7 @@ const styles = StyleSheet.create({
   },
   wodChipText: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   hyroxRunDivider: {
     flexDirection: 'row',
@@ -6304,16 +6422,16 @@ const styles = StyleSheet.create({
   },
   hyroxRunText: {
     fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.5,
   },
   hyroxRunTarget: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
   hyroxRunLeg: {
     fontSize: 11,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.3,
     opacity: 0.55,
   },
@@ -6326,7 +6444,7 @@ const styles = StyleSheet.create({
   },
   hiitCircuitLabel: {
     fontSize: 13,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.3,
   },
   hiitTimeEst: {
@@ -6341,7 +6459,7 @@ const styles = StyleSheet.create({
   },
   cardioBlockLabel: {
     fontSize: 13,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.5,
   },
   cardioFormatBadge: {
@@ -6354,7 +6472,7 @@ const styles = StyleSheet.create({
   },
   phaseLabel: {
     fontSize: 12,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.8,
   },
   addMenu: {
@@ -6371,6 +6489,11 @@ const styles = StyleSheet.create({
     elevation: 10,
     zIndex: 100,
   },
+  editRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, marginTop: 6, minHeight: 30 },
+  editRowProgress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  editTextBtn: { height: 30, justifyContent: 'center', paddingLeft: 12 },
+  addRowWrap: { position: 'relative', marginHorizontal: 16, marginTop: 6, marginBottom: 16 },
+  addRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 54, borderRadius: 18, borderCurve: 'continuous', borderWidth: 1.5, borderStyle: 'dashed' },
   addMenuUp: {
     position: 'absolute',
     bottom: 54,
@@ -6395,7 +6518,7 @@ const styles = StyleSheet.create({
   addBtnSquare: {
     width: 50,
     height: 50,
-    borderRadius: 14,
+    borderRadius: 25,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
@@ -6414,7 +6537,7 @@ const styles = StyleSheet.create({
   },
   addMenuText: {
     fontSize: 13,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0.1,
   },
   cardioSection: {
@@ -6450,7 +6573,7 @@ const styles = StyleSheet.create({
   },
   cardioStandaloneLabel: {
     fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   cardioFormat: {
     fontSize: 12,
@@ -6469,7 +6592,7 @@ const styles = StyleSheet.create({
   },
   cardioName: {
     fontSize: 18,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   cardioMeta: {
     fontSize: 11,
@@ -6477,7 +6600,7 @@ const styles = StyleSheet.create({
   },
   cardioProtocol: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     marginTop: 2,
     lineHeight: 15,
   },
@@ -6505,7 +6628,7 @@ const styles = StyleSheet.create({
   },
   recoveryName: {
     fontSize: 18,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   recoveryDesc: {
     fontSize: 11,
@@ -6563,7 +6686,7 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     fontSize: 13,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0.1,
     includeFontPadding: false,
   },
@@ -6586,7 +6709,7 @@ const styles = StyleSheet.create({
   },
   progressHint: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0.1,
   },
   tabContent: {
@@ -6614,7 +6737,7 @@ const styles = StyleSheet.create({
   },
   emptyPanelTitle: {
     fontSize: 16,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: -0.2,
   },
   emptyPanelSub: {
@@ -6628,14 +6751,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderRadius: 14,
+    borderRadius: 999,
     paddingVertical: 16,
     flex: 1,
   },
   completeBtnText: {
     color: '#fff',
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   regenBtn: {
     flexDirection: 'row',
@@ -6676,7 +6799,7 @@ const styles = StyleSheet.create({
   },
   checklistSectionLabel: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0,
   },
   checklistProgressPill: {
@@ -6686,7 +6809,7 @@ const styles = StyleSheet.create({
   },
   checklistProgressText: {
     fontSize: 11,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   checklistProgressPillDone: {
     width: 20,
@@ -6734,7 +6857,7 @@ const styles = StyleSheet.create({
   },
   checklistRowName: {
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   checklistRowDesc: {
     fontSize: 12,
@@ -6791,7 +6914,7 @@ const styles = StyleSheet.create({
   },
   infoTitle: {
     fontSize: 19,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.3,
   },
   infoBody: {
@@ -6807,7 +6930,7 @@ const styles = StyleSheet.create({
   infoDismissText: {
     color: '#fff',
     fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   trackPanelHeader: {
     flexDirection: 'row',
@@ -6875,7 +6998,7 @@ const styles = StyleSheet.create({
   },
   trackInputText: {
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   trackDoneLink: {
     flexDirection: 'row',
@@ -6938,7 +7061,7 @@ const styles = StyleSheet.create({
   },
   trackInputTextLg: {
     fontSize: 16,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   trackSaveBtn: {
     flexDirection: 'row',
@@ -6981,7 +7104,7 @@ const styles = StyleSheet.create({
   },
   trackValueChipText: {
     fontSize: 24,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   trackSetDoneBtn: {
     alignItems: 'center' as const,
@@ -7047,7 +7170,7 @@ const styles = StyleSheet.create({
   },
   warmupPillText: {
     fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   warmupPillCount: {
     fontSize: 12,
@@ -7097,7 +7220,7 @@ const styles = StyleSheet.create({
   },
   warmupModalItemName: {
     fontSize: 16,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   warmupModalItemDesc: {
     fontSize: 12,
@@ -7114,7 +7237,7 @@ const styles = StyleSheet.create({
   warmupModalDoneBtnText: {
     color: '#fff',
     fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   compactMovementRow: {
     flexDirection: 'row',
@@ -7127,7 +7250,7 @@ const styles = StyleSheet.create({
   compactMovementText: {
     flex: 1,
     fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   richDetailSheet: {
     borderTopLeftRadius: 26,
@@ -7159,7 +7282,7 @@ const styles = StyleSheet.create({
   },
   richDetailTitleText: {
     fontSize: 18,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.3,
   },
   richDetailXBtn: {
@@ -7188,7 +7311,7 @@ const styles = StyleSheet.create({
   },
   richDetailSectionLabel: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold' as const,
+    ...FONT.semibold,
     letterSpacing: 0,
   },
   richDetailBox: {
@@ -7252,7 +7375,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700' as const,
     letterSpacing: 1,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     textTransform: 'uppercase' as const,
   },
   coreFinisherAIBadge: {
@@ -7271,7 +7394,7 @@ const styles = StyleSheet.create({
     fontWeight: '700' as const,
     letterSpacing: 0.6,
     color: 'rgba(34,197,94,0.9)',
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   coreStyleBanner: {
     flexDirection: 'row',
@@ -7321,12 +7444,12 @@ const styles = StyleSheet.create({
   },
   proPlanBannerTitle: {
     fontSize: 13,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   proPlanBannerSubtitle: {
     fontSize: 12,
     lineHeight: 16,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
   proPlanBannerCta: {
     borderWidth: 1,
@@ -7337,7 +7460,7 @@ const styles = StyleSheet.create({
   proPlanBannerCtaText: {
     color: '#f59e0b',
     fontSize: 12,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   proPlanBannerClose: {
     width: 26,
@@ -7376,13 +7499,13 @@ const styles = StyleSheet.create({
   },
   postWorkoutHeroSub: {
     fontSize: 15,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     letterSpacing: 0.1,
     textAlign: 'center' as const,
   },
   postWorkoutHeroExtra: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
   postWorkoutHeroHint: {
     flexDirection: 'row' as const,
@@ -7392,7 +7515,7 @@ const styles = StyleSheet.create({
   },
   postWorkoutHeroHintText: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0.1,
   },
   // Big square start-another card — title + stacked actions
@@ -7423,7 +7546,7 @@ const styles = StyleSheet.create({
   },
   postWorkoutStartBtnText: {
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: '#fff',
     letterSpacing: -0.2,
   },
@@ -7438,7 +7561,7 @@ const styles = StyleSheet.create({
   },
   postWorkoutStartBtnOutlineText: {
     fontSize: 16,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: -0.2,
   },
 
@@ -7462,7 +7585,7 @@ const styles = StyleSheet.create({
   },
   ssPromptSub: {
     fontSize: 13,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     lineHeight: 18,
     marginBottom: 4,
   },
@@ -7478,7 +7601,7 @@ const styles = StyleSheet.create({
   },
   ssPromptOptionText: {
     fontSize: 14,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.1,
   },
   ssPromptCancel: {
@@ -7487,7 +7610,7 @@ const styles = StyleSheet.create({
   },
   ssPromptCancelText: {
     fontSize: 13,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
 
   /* ── Plan Choice Modal ── */
@@ -7538,12 +7661,12 @@ const styles = StyleSheet.create({
   },
   planChoiceOptionTitle: {
     fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: -0.1,
   },
   planChoiceOptionSub: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     letterSpacing: 0.1,
   },
   planChoiceCancel: {
@@ -7553,7 +7676,7 @@ const styles = StyleSheet.create({
   },
   planChoiceCancelText: {
     fontSize: 15,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0,
   },
 });

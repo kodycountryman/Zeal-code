@@ -7,6 +7,7 @@ import GlassCard from '@/components/GlassCard';
 import { useZealTheme } from '@/context/AppContext';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import type { ChecklistItem } from '@/services/seventyFiveHardTypes';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   variant: 'glass' | 'solid';
@@ -264,11 +265,11 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   counter: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   row: {
     flexDirection: 'row',
@@ -292,7 +293,7 @@ const styles = StyleSheet.create({
   },
   rowLabel: {
     fontSize: 14,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   rowLabelDone: {
     textDecorationLine: 'line-through',

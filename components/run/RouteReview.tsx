@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Platform } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { RoutePoint, Split, RunUnits, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
+import { FONT } from '@/constants/typography';
 
 function loadMaps(): any {
   try {
@@ -293,12 +294,12 @@ const styles = StyleSheet.create({
   },
   fallbackText: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     textAlign: 'center',
   },
   fallbackSub: {
     fontSize: 11,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
   endpointMarker: {
     width: 14,
@@ -317,7 +318,7 @@ const styles = StyleSheet.create({
   },
   mileMarkerText: {
     fontSize: 10,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   legend: {
     position: 'absolute',
@@ -338,7 +339,7 @@ const styles = StyleSheet.create({
   },
   legendText: {
     fontSize: 9,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.3,
     marginRight: 4,
   },

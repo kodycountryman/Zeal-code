@@ -95,8 +95,7 @@ function HealthImportBanner() {
         style={[
           styles.banner,
           {
-            backgroundColor: bannerBg,
-            borderColor,
+            backgroundColor: colors.card,
           },
         ]}
         onPress={() => tracking.setHealthImportReviewVisible(true)}
@@ -137,10 +136,10 @@ const styles = StyleSheet.create({
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
+    borderRadius: 22,
+    borderCurve: 'continuous',
+    paddingHorizontal: 16,
+    paddingVertical: 13,
     gap: 10,
   },
   iconWrap: {

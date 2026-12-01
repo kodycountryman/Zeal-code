@@ -14,11 +14,21 @@ try {
   return;
 }
 
+// The template runs `"$NODE_BINARY" --print "...react-native-xcode.sh"` unquoted,
+// so a project path containing a space is split into words. Wrap the command
+// substitution in quotes instead. In the raw pbxproj string every quote may be
+// escaped (\"), so match either form and emit the replacement the same way.
+const XCODE_SCRIPT_PATTERN =
+  /`(\\?)"\$NODE_BINARY\\?" --print \\?"require\('path'\)\.dirname\(require\.resolve\('react-native\/package\.json'\)\) \+ '\/scripts\/react-native-xcode\.sh'\\?"`/;
+
 function patchShellScript(script) {
-  return script.replace(
-    /`\\?"\$NODE_BINARY\\?" --print "require\('path'\)\.dirname\(require\.resolve\('react-native\/package\.json'\)\) \+ '\/scripts\/react-native-xcode\.sh'"`/,
-    '"$(\\"$NODE_BINARY\\" --print "require(\'path\').dirname(require.resolve(\'react-native/package.json\')) + \'/scripts/react-native-xcode.sh\'")"'
-  );
+  return script.replace(XCODE_SCRIPT_PATTERN, (_match, escape) => {
+    const q = `${escape}"`;
+    return (
+      `${q}$(${q}$NODE_BINARY${q} --print ${q}require('path').dirname(require.resolve('react-native/package.json'))` +
+      ` + '/scripts/react-native-xcode.sh'${q})${q}`
+    );
+  });
 }
 
 module.exports = function withXcodePathSpaces(config) {

@@ -6,6 +6,7 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { showProGate, PRO_GOLD, PRO_LOCKED_OPACITY } from '@/services/proGate';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   visible: boolean;
@@ -142,7 +143,7 @@ const styles = StyleSheet.create({
   },
   intro: {
     fontSize: 13,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     lineHeight: 19,
     marginBottom: 4,
   },
@@ -172,7 +173,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.2,
   },
   proBadge: {
@@ -183,12 +184,12 @@ const styles = StyleSheet.create({
   },
   proBadgeText: {
     fontSize: 10,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.5,
   },
   cardSub: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     lineHeight: 17,
   },
 });

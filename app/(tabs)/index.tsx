@@ -13,17 +13,21 @@ import { Platform } from 'react-native';
 import { healthService } from '@/services/healthService';
 import { useRouter } from 'expo-router';
 import { useZealTheme, useAppContext, type WorkoutPlan } from '@/context/AppContext';
-import { resolvePushPullLegs } from '@/utils/training';
+import { resolvePushPullLegs, isAutoPPL } from '@/utils/training';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import CalendarCard from '@/components/CalendarCard';
+import AdventChallengeCard from '@/components/AdventChallengeCard';
 import WorkoutOverviewCard from '@/components/WorkoutOverviewCard';
 import TrainingScoreCard from '@/components/TrainingScoreCard';
+import { computeTrainingScore } from '@/services/trainingScore';
+import TrainingScoreSheet from '@/components/drawers/TrainingScoreSheet';
 import StreakBottomSheet from '@/components/StreakBottomSheet';
 import ZealBackground from '@/components/ZealBackground';
 import AmbientGlow from '@/components/AmbientGlow';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import GlassCard from '@/components/GlassCard';
+import LoggedTodayRows from '@/components/LoggedTodayRows';
 import AthleteProfileDrawer from '@/components/drawers/AthleteProfileDrawer';
 import AboutMeDrawer from '@/components/drawers/AboutMeDrawer';
 import SettingsDrawer from '@/components/drawers/SettingsDrawer';
@@ -31,7 +35,7 @@ import ColorThemeDrawer from '@/components/drawers/ColorThemeDrawer';
 import EquipmentDrawer from '@/components/drawers/EquipmentDrawer';
 import FullCalendarModal from '@/components/FullCalendarModal';
 import WorkoutLogDetail from '@/components/WorkoutLogDetail';
-import LogPreviousWorkoutDrawer from '@/components/drawers/LogPreviousWorkoutDrawer';
+import LogWorkoutDrawer from '@/components/drawers/LogWorkoutDrawer';
 import InsightsDrawer from '@/components/drawers/InsightsDrawer';
 import BuildWorkoutDrawer from '@/components/drawers/BuildWorkoutDrawer';
 import WorkoutPlanDrawer from '@/components/drawers/WorkoutPlanDrawer';
@@ -59,12 +63,15 @@ import { PRO_STYLES_SET } from '@/services/proGate';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import { useRun } from '@/context/RunContext';
 import SeventyFiveHardBanner from '@/components/SeventyFiveHardBanner';
+import FinishProfileCard from '@/components/home/FinishProfileCard';
 import OutdoorWorkoutCard from '@/components/OutdoorWorkoutCard';
 import RunOverviewCard from '@/components/run/RunOverviewCard';
 import RunPlanOverviewCard from '@/components/run/RunPlanOverviewCard';
 import TabHeader from '@/components/TabHeader';
+import NativeHeaderScreen from '@/components/NativeHeaderScreen';
 import SeventyFiveHardChecklist from '@/components/SeventyFiveHardChecklist';
 import { useTourTarget, useAppTour } from '@/context/AppTourContext';
+import { FONT } from '@/constants/typography';
 
 function getLocalDateStr(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -184,7 +191,7 @@ export default function HomeScreen() {
         ? todayPrescription.session_type
         : (lm?.split ?? ctx.trainingSplit)
     );
-    const effectiveSplit = rawSplit === 'Push, Pull, Legs'
+    const effectiveSplit = isAutoPPL(rawSplit, effectiveStyle)
       ? resolvePushPullLegs(ctx.muscleReadiness)
       : rawSplit;
 
@@ -228,6 +235,7 @@ export default function HomeScreen() {
   const [healthCalories, setHealthCalories] = useState<number | null>(null);
   const [healthSteps, setHealthSteps] = useState<number | null>(null);
   const [healthHeartRate, setHealthHeartRate] = useState<number | null>(null);
+  const [healthSleepHours, setHealthSleepHours] = useState<number | null>(null);
 
   useEffect(() => {
     if (!ctx.healthConnected || !ctx.healthSyncEnabled || Platform.OS === 'web') return;
@@ -237,6 +245,7 @@ export default function HomeScreen() {
       setHealthCalories(data.activeCalories);
       setHealthSteps(data.steps);
       setHealthHeartRate(data.restingHeartRate);
+      setHealthSleepHours(data.sleepHours);
       __DEV__ && console.log('[Home] Health metrics loaded:', data);
     }).catch((e) => {
       if (!cancelled) __DEV__ && console.log('[Home] Health metrics error:', e);
@@ -271,6 +280,7 @@ export default function HomeScreen() {
   const [colorThemeVisible, setColorThemeVisible] = useState(false);
   const [equipmentVisible, setEquipmentVisible] = useState(false);
   const [insightsVisible, setInsightsVisible] = useState(false);
+  const [scoreSheetVisible, setScoreSheetVisible] = useState(false);
   const [helpFaqVisible, setHelpFaqVisible] = useState(false);
   const [previewVisible, setPreviewVisible] = useState(false);
   const [runActivePlanVisible, setRunActivePlanVisible] = useState(false);
@@ -299,12 +309,12 @@ export default function HomeScreen() {
     elevation: 3,
   } : {};
 
-  const liveScore = useMemo(() => {
-    if (tracking.isWorkoutActive) {
-      return ctx.trainingScore + tracking.liveTrainingScore;
-    }
-    return ctx.trainingScore;
-  }, [ctx.trainingScore, tracking.isWorkoutActive, tracking.liveTrainingScore]);
+  // Training Score: rolling 0-1000 fitness score over the last 28 days (see services/trainingScore.ts).
+  const scoreResult = useMemo(
+    () => computeTrainingScore(tracking.workoutHistory, run.runHistory, run.runPRs, ctx.streak),
+    [tracking.workoutHistory, run.runHistory, run.runPRs, ctx.streak],
+  );
+  const liveScore = scoreResult.score;
 
   const liveDailyTarget = useMemo(() => {
     if (tracking.isWorkoutActive) {
@@ -313,22 +323,24 @@ export default function HomeScreen() {
     return ctx.targetDone;
   }, [ctx.targetDone, tracking.isWorkoutActive, tracking.liveTrainingScore]);
 
-  const tier = useMemo(() => {
-    if (liveScore === 0) return 'Getting Started';
-    if (liveScore < 30) return 'Building Momentum';
-    if (liveScore < 60) return 'On Fire';
-    return 'Elite';
-  }, [liveScore]);
+  const tier = scoreResult.tier;
 
   const readiness = useMemo(() => {
     if (tracking.isWorkoutActive && tracking.readinessPercent > 0) {
       return tracking.readinessPercent;
     }
     // No workout history = all muscles are fresh, always 100
-    if (tracking.workoutHistory.length === 0) return 100;
+    // Short sleep last night (Apple Health) takes the edge off: muscles can be fresh
+    // while the body isn't. HRV is read too but needs a personal baseline first.
+    const sleepPenalty = healthSleepHours == null ? 0
+      : healthSleepHours < 5 ? 15
+      : healthSleepHours < 6 ? 10
+      : healthSleepHours < 7 ? 5
+      : 0;
+    if (tracking.workoutHistory.length === 0) return 100 - sleepPenalty;
     const avg = ctx.muscleReadiness.reduce((sum, m) => sum + m.value, 0) / (ctx.muscleReadiness.length || 1);
-    return Math.round(avg);
-  }, [tracking.isWorkoutActive, tracking.readinessPercent, tracking.workoutHistory.length, ctx.muscleReadiness]);
+    return Math.max(0, Math.round(avg) - sleepPenalty);
+  }, [tracking.isWorkoutActive, tracking.readinessPercent, tracking.workoutHistory.length, ctx.muscleReadiness, healthSleepHours]);
 
   const weeklyHours = useMemo(() => {
     const min = tracking.weeklyHoursMin;
@@ -571,6 +583,10 @@ export default function HomeScreen() {
 
 
   return (
+    <NativeHeaderScreen
+      title={firstName || 'Home'}
+      onAvatarPress={() => setProfileVisible(true)}
+    >
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <AmbientGlow color={glowColor} opacity={0.06} />
       {isZeal && <ZealBackground />}
@@ -627,6 +643,8 @@ export default function HomeScreen() {
             />
           </Animated.View>
 
+          <FinishProfileCard variant={isDark ? 'glass' : 'solid'} />
+
           <Animated.View key="75h-banner" entering={cardAnims.d150}>
             <SeventyFiveHardBanner
               onPress={() => { setActivePlanInitialTab(2); tracking.setActivePlanVisible(true); }}
@@ -654,6 +672,7 @@ export default function HomeScreen() {
               />
             </Animated.View>
           )}
+          <LoggedTodayRows />
 
           {/* Workout 2 — Outdoor workout */}
           <Animated.View key="75h-outdoor" entering={cardAnims.d270}>
@@ -687,6 +706,7 @@ export default function HomeScreen() {
                 weeklyHoursMin={tracking.weeklyHoursMin}
                 lastWorkout={{ split: tracking.workoutHistory[0].split, duration: tracking.workoutHistory[0].duration }}
                 onPress={() => setInsightsVisible(true)}
+                onInfoPress={() => setScoreSheetVisible(true)}
                 variant={isDark ? 'glass' : 'solid'}
               />
             ) : (
@@ -696,8 +716,8 @@ export default function HomeScreen() {
                 style={{ padding: 22, alignItems: 'center' as const, opacity: 0.65 }}
               >
                 <PlatformIcon name="bar-chart-3" size={28} color={colors.textMuted} />
-                <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 16, color: colors.text, marginTop: 10 }}>No insights yet</Text>
-                <Text style={{ fontFamily: 'Outfit_400Regular', fontSize: 13, color: colors.textSecondary, marginTop: 4, textAlign: 'center' as const, lineHeight: 18 }}>
+                <Text style={{ ...FONT.bold, fontSize: 16, color: colors.text, marginTop: 10 }}>No insights yet</Text>
+                <Text style={{ ...FONT.regular, fontSize: 13, color: colors.textSecondary, marginTop: 4, textAlign: 'center' as const, lineHeight: 18 }}>
                   Log a workout to see your training score, analytics, and more.
                 </Text>
               </GlassCard>
@@ -728,6 +748,9 @@ export default function HomeScreen() {
             />
           </Animated.View>
 
+          <FinishProfileCard variant={isDark ? 'glass' : 'solid'} />
+
+          <AdventChallengeCard />
 
           {tracking.workoutHistory.length === 0 && (
             <Animated.View entering={cardAnims.d150}>
@@ -796,6 +819,7 @@ export default function HomeScreen() {
               />
             </Animated.View>
           )}
+          <LoggedTodayRows />
 
           {ctx.activeRunPlan && (
             <Animated.View entering={cardAnims.d240}>
@@ -826,6 +850,7 @@ export default function HomeScreen() {
                 weeklyHoursMin={tracking.weeklyHoursMin}
                 lastWorkout={{ split: tracking.workoutHistory[0].split, duration: tracking.workoutHistory[0].duration }}
                 onPress={() => setInsightsVisible(true)}
+                onInfoPress={() => setScoreSheetVisible(true)}
                 variant={isDark ? 'glass' : 'solid'}
               />
             ) : (
@@ -835,8 +860,8 @@ export default function HomeScreen() {
                 style={{ padding: 22, alignItems: 'center' as const, opacity: 0.65 }}
               >
                 <PlatformIcon name="bar-chart-3" size={28} color={colors.textMuted} />
-                <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 16, color: colors.text, marginTop: 10 }}>No insights yet</Text>
-                <Text style={{ fontFamily: 'Outfit_400Regular', fontSize: 13, color: colors.textSecondary, marginTop: 4, textAlign: 'center' as const, lineHeight: 18 }}>
+                <Text style={{ ...FONT.bold, fontSize: 16, color: colors.text, marginTop: 10 }}>No insights yet</Text>
+                <Text style={{ ...FONT.regular, fontSize: 13, color: colors.textSecondary, marginTop: 4, textAlign: 'center' as const, lineHeight: 18 }}>
                   Log a workout to see your training score, analytics, and more.
                 </Text>
               </GlassCard>
@@ -918,10 +943,12 @@ export default function HomeScreen() {
 
       <FullCalendarModal />
       <WorkoutLogDetail />
-      <LogPreviousWorkoutDrawer
+      <LogWorkoutDrawer
         visible={tracking.logPreviousVisible}
         onClose={() => tracking.setLogPreviousVisible(false)}
       />
+
+      <TrainingScoreSheet visible={scoreSheetVisible} onClose={() => setScoreSheetVisible(false)} result={scoreResult} />
 
       <InsightsDrawer
         visible={insightsVisible}
@@ -1052,7 +1079,7 @@ export default function HomeScreen() {
               <Text style={{ color: accent, fontFamily: 'Outfit_800ExtraBold' }}>{ctx.workoutStyle}</Text>
               {' '}— a Zeal Pro training style.{'\n\n'}
               Start a free trial to train in this style. If you close without upgrading, we'll automatically switch you to{' '}
-              <Text style={{ color: colors.text, fontFamily: 'Outfit_700Bold' }}>Strength</Text>.
+              <Text style={{ color: colors.text, ...FONT.bold }}>Strength</Text>.
             </Text>
             <TouchableOpacity
               style={styles.proModalTrialBtn}
@@ -1075,6 +1102,7 @@ export default function HomeScreen() {
         </View>
       </Modal>
     </View>
+    </NativeHeaderScreen>
   );
 }
 
@@ -1095,7 +1123,7 @@ const styles = StyleSheet.create({
   },
   genProgressText: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   genProgressTrack: {
     height: 3,
@@ -1152,7 +1180,7 @@ const styles = StyleSheet.create({
   addPlanText: {
     flex: 1,
     fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: -0.1,
   },
   day1Top: {
@@ -1168,7 +1196,7 @@ const styles = StyleSheet.create({
   },
   day1Sub: {
     fontSize: 13,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     letterSpacing: 0.1,
     marginTop: 2,
   },
@@ -1191,12 +1219,12 @@ const styles = StyleSheet.create({
   },
   streakDayLabel: {
     fontSize: 10,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     letterSpacing: 0.2,
   },
   day1Cta: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.2,
     marginTop: -4,
   },
@@ -1228,7 +1256,7 @@ const styles = StyleSheet.create({
   },
   miniValue: {
     fontSize: 22,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.5,
     textAlign: 'center',
   },
@@ -1262,7 +1290,7 @@ const styles = StyleSheet.create({
   },
   todayCardTitle: {
     fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: -0.2,
   },
   todayCardMeta: {
@@ -1303,7 +1331,7 @@ const styles = StyleSheet.create({
   },
   drawerTitle: {
     fontSize: 22,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.5,
   },
   chipRow: {
@@ -1320,7 +1348,7 @@ const styles = StyleSheet.create({
   },
   durationChipText: {
     fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   styleGrid: {
     flexDirection: 'row',
@@ -1343,7 +1371,7 @@ const styles = StyleSheet.create({
   },
   styleChipText: {
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   splitChip: {
     borderWidth: 1.5,
@@ -1353,7 +1381,7 @@ const styles = StyleSheet.create({
   },
   splitChipText: {
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   drawerNextBtn: {
     backgroundColor: '#f87116',
@@ -1364,7 +1392,7 @@ const styles = StyleSheet.create({
   drawerNextBtnText: {
     color: '#fff',
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   letsGoBtn: {
     backgroundColor: '#f87116',
@@ -1375,7 +1403,7 @@ const styles = StyleSheet.create({
   letsGoBtnText: {
     color: '#fff',
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   proModalOverlay: {
     flex: 1,
@@ -1413,12 +1441,12 @@ const styles = StyleSheet.create({
   },
   proModalTitle: {
     fontSize: 20,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     textAlign: 'center',
   },
   proModalBody: {
     fontSize: 14,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     textAlign: 'center',
     lineHeight: 22,
   },
@@ -1435,7 +1463,7 @@ const styles = StyleSheet.create({
   },
   proModalTrialText: {
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: '#fff',
   },
   proModalDismiss: {
@@ -1443,6 +1471,6 @@ const styles = StyleSheet.create({
   },
   proModalDismissText: {
     fontSize: 14,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
 });

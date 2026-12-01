@@ -14,6 +14,7 @@ import Animated, {
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
 import type { MealEntry } from '@/types/nutrition';
+import { FONT } from '@/constants/typography';
 
 const DELETE_W = 72;
 
@@ -120,18 +121,18 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   foodName: {
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     fontSize: 15,
     lineHeight: 20,
   },
   serving: {
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     fontSize: 13,
     lineHeight: 17,
     marginTop: 2,
   },
   calories: {
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     fontSize: 15,
     lineHeight: 20,
   },

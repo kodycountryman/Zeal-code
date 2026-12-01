@@ -24,6 +24,7 @@ import { useAppContext } from '@/context/AppContext';
 // the native binary). expo-web-browser is fine to import statically.
 import * as WebBrowser from 'expo-web-browser';
 import { supabase, getOrCreateProfile, completeOAuthSignIn } from '@/services/supabase';
+import { FONT } from '@/constants/typography';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -41,7 +42,7 @@ const BULLETS: { icon: AppIconName; text: string }[] = [
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { onboardingComplete, userName, login, setGooglePrefill } = useAppContext();
+  const { onboardingComplete, userName, login, setGooglePrefill, isGuest, continueAsGuest, finishGuestLink } = useAppContext();
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
@@ -88,7 +89,10 @@ export default function LoginScreen() {
 
       if (name) setGooglePrefill({ name, photoUri: null });
 
-      if (profile?.onboarding_complete) {
+      if (isGuest) {
+        finishGuestLink();
+        router.replace('/(tabs)');
+      } else if (profile?.onboarding_complete) {
         login();
       } else {
         router.push('/onboarding');
@@ -127,7 +131,10 @@ export default function LoginScreen() {
         const photoUri = session.user.user_metadata?.avatar_url ?? profile?.photo_uri ?? null;
         if (name) setGooglePrefill({ name, photoUri });
 
-        if (profile?.onboarding_complete) {
+        if (isGuest) {
+          finishGuestLink();
+          router.replace('/(tabs)');
+        } else if (profile?.onboarding_complete) {
           login();
         } else {
           router.push('/onboarding');
@@ -259,6 +266,10 @@ export default function LoginScreen() {
           </View>
 
           <View style={styles.bottomBlock}>
+            {/* A guest opening this screen is here to link an account: starting a new
+                profile ("Get Started" → onboarding resets local data) or re-entering
+                without linking would lose or skip that, so only Apple/Google show. */}
+            {!isGuest && (<>
             <Animated.View style={{ transform: [{ scale: btnScale }] }}>
               <TouchableOpacity
                 style={styles.ctaBtn}
@@ -282,6 +293,7 @@ export default function LoginScreen() {
               <Text style={styles.orText}>OR</Text>
               <View style={styles.orLine} />
             </View>
+            </>)}
 
             {/* Apple Sign In — iOS only */}
             {Platform.OS === 'ios' && (
@@ -323,7 +335,7 @@ export default function LoginScreen() {
               )}
             </TouchableOpacity>
 
-            {hasExistingAccount && (
+            {hasExistingAccount && !isGuest && (
               <Animated.View style={{ transform: [{ scale: returnBtnScale }] }}>
                 <TouchableOpacity
                   style={styles.returnBtn}
@@ -337,6 +349,24 @@ export default function LoginScreen() {
                 </TouchableOpacity>
               </Animated.View>
             )}
+
+            {/* Guest: skip sign-in (everything stays on this device). A guest who
+                opened this screen to link an account gets "Not now" instead. */}
+            <TouchableOpacity
+              style={styles.skipBtn}
+              onPress={() => {
+                if (isGuest) {
+                  router.back();
+                } else {
+                  continueAsGuest();
+                  router.replace('/(tabs)');
+                }
+              }}
+              activeOpacity={0.7}
+              testID="skip-signin-btn"
+            >
+              <Text style={styles.skipBtnText}>{isGuest ? 'Not now' : 'Skip Sign In'}</Text>
+            </TouchableOpacity>
 
             <View style={styles.legalRow}>
               <TouchableOpacity
@@ -395,7 +425,7 @@ const styles = StyleSheet.create({
   },
   headline: {
     fontSize: 30,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: '#ffffff',
     textAlign: 'center',
     lineHeight: 38,
@@ -421,7 +451,7 @@ const styles = StyleSheet.create({
   bulletText: {
     flex: 1,
     fontSize: 15,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     color: 'rgba(255,255,255,0.75)',
     lineHeight: 22,
   },
@@ -438,7 +468,7 @@ const styles = StyleSheet.create({
   },
   tagline: {
     fontSize: 13,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     color: 'rgba(255,255,255,0.35)',
     textAlign: 'center',
     fontStyle: 'italic',
@@ -458,7 +488,7 @@ const styles = StyleSheet.create({
   },
   ctaText: {
     fontSize: 17,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: '#ffffff',
     letterSpacing: 0.3,
   },
@@ -473,7 +503,7 @@ const styles = StyleSheet.create({
   },
   returnBtnText: {
     fontSize: 16,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     color: 'rgba(248,113,22,0.9)',
     letterSpacing: 0.2,
   },
@@ -490,7 +520,7 @@ const styles = StyleSheet.create({
   },
   orText: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     color: 'rgba(255,255,255,0.3)',
     letterSpacing: 1,
   },
@@ -514,15 +544,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   googleIconText: {
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: '#ffffff',
     lineHeight: 22,
   },
   socialBtnText: {
     fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     color: 'rgba(255,255,255,0.85)',
     letterSpacing: 0.2,
+  },
+  skipBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+  },
+  skipBtnText: {
+    fontSize: 15,
+    ...FONT.semibold,
+    color: 'rgba(255,255,255,0.6)',
   },
   legalRow: {
     flexDirection: 'row',
@@ -533,7 +573,7 @@ const styles = StyleSheet.create({
   },
   legalText: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     color: 'rgba(255,255,255,0.3)',
   },
   legalDot: {

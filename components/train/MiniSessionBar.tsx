@@ -14,6 +14,7 @@ import { useZealTheme } from '@/context/AppContext';
 import { useTrain, type TrainMode } from '@/context/TrainContext';
 import { useWorkoutTracking, useWorkoutElapsed } from '@/context/WorkoutTrackingContext';
 import { useRun } from '@/context/RunContext';
+import { FONT } from '@/constants/typography';
 
 /**
  * Persistent bar that surfaces an in-progress session that lives on the
@@ -173,12 +174,12 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 13,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0,
   },
   elapsed: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0.3,
   },
 });

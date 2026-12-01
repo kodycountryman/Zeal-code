@@ -55,6 +55,9 @@ Full read/write access to all files in this project is authorized. Make edits di
 - **Free tier**: Strength only (workout plans)
 - **Pro tier**: Bodybuilding, CrossFit, HIIT, Pilates, Mobility, Low-Impact, Hybrid, Hyrox + all Running plans
 
+## Roadmap
+Work follows `docs/ROADMAP.md`. One phase is active at a time. Do not start work outside the active phase: new ideas go in its Parking lot until the owner promotes them. Report finished work against that phase's "Done when" list and wait for sign-off before starting the next phase.
+
 ## Git Workflow
 - Main branch: `main`
 - Always `git push` before switching Macs; `git pull` on the other Mac before coding

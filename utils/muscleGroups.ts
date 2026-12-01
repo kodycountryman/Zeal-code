@@ -41,12 +41,15 @@ export function normalizeMuscleGroup(mg: string): string {
     lower.includes('trap')
   ) return 'Back';
   if (lower.includes('delt') || lower.includes('shoulder')) return 'Shoulders';
-  if (lower.includes('bicep')) return 'Biceps';
+  if (lower.includes('bicep') || lower.includes('forearm')) return 'Biceps'; // forearms train with the arms
+  if (lower === 'neck') return 'Back'; // neck work rides with traps
   if (lower.includes('tricep')) return 'Triceps';
   if (lower.includes('quad')) return 'Quads';
   if (lower.includes('ham')) return 'Hamstrings';
-  if (lower.includes('glute')) return 'Glutes';
-  if (lower.includes('core') || lower.includes('oblique') || lower.includes('ab')) return 'Core';
+  // Hips: "abductors" used to match the 'ab' (abs) test below and land in Core; adductors matched nothing.
+  if (lower.includes('glute') || lower.includes('abductor')) return 'Glutes';
+  if (lower.includes('adductor') || lower.includes('hip_flexor')) return 'Quads';
+  if (lower.includes('core') || lower.includes('oblique') || lower.includes('transverse') || lower.includes('pelvic') || lower === 'abs' || lower.includes('abdom')) return 'Core';
   if (lower.includes('calf') || lower.includes('calves')) return 'Calves';
   return mg;
 }

@@ -10,7 +10,9 @@ import {
 } from 'react-native';
 import { useZealTheme } from '@/context/AppContext';
 import WheelPicker from '@/components/WheelPicker';
-import PanDownHandle from '@/components/PanDownHandle';
+import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
+import { FONT } from '@/constants/typography';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 
@@ -112,33 +114,12 @@ export default function WheelGuideModal({ visible, onDismiss, accentColor = '#f8
   const cardBg = isDark ? '#1c1c1c' : '#f7f7f7';
 
   return (
-    <Modal
+    <BaseDrawer
       visible={visible}
-      transparent
-      animationType="none"
-      statusBarTranslucent
-      onRequestClose={onDismiss}
+      onClose={onDismiss}
+      header={<DrawerHeader title="How to log sets" onClose={onDismiss} />}
     >
-      <Animated.View
-        style={[styles.backdrop, { opacity: backdropAnim }]}
-        pointerEvents={visible ? 'auto' : 'none'}
-      >
-        <TouchableOpacity
-          style={StyleSheet.absoluteFillObject}
-          onPress={onDismiss}
-          activeOpacity={1}
-        />
-      </Animated.View>
-
-      <Animated.View
-        style={[
-          styles.sheet,
-          { backgroundColor: colors.card, transform: [{ translateY: slideAnim }] },
-        ]}
-      >
-        <PanDownHandle onDismiss={onDismiss} indicatorColor={colors.border} />
-
-        <Text style={[styles.title, { color: colors.text }]}>How to log sets</Text>
+      <View style={styles.nativeBody}>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
           Scroll the rolodex wheels to dial in weight & reps for each set
         </Text>
@@ -219,12 +200,13 @@ export default function WheelGuideModal({ visible, onDismiss, accentColor = '#f8
         >
           <Text style={styles.ctaBtnText}>Got it, let&apos;s go!</Text>
         </TouchableOpacity>
-      </Animated.View>
-    </Modal>
+      </View>
+    </BaseDrawer>
   );
 }
 
 const styles = StyleSheet.create({
+  nativeBody: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 24 },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.62)',
@@ -249,7 +231,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 22,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.5,
     textAlign: 'center',
     marginBottom: 6,
@@ -382,7 +364,7 @@ const styles = StyleSheet.create({
   ctaBtnText: {
     color: '#fff',
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.2,
   },
 });

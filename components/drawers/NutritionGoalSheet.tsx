@@ -12,6 +12,7 @@ import BaseDrawer from '@/components/drawers/BaseDrawer';
 import DrawerHeader from '@/components/drawers/DrawerHeader';
 import { useZealTheme } from '@/context/AppContext';
 import { useNutrition } from '@/context/NutritionContext';
+import { FONT } from '@/constants/typography';
 
 function parseNum(val: string): number {
   const n = parseFloat(val.replace(',', '.'));
@@ -205,7 +206,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 15,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.2,
     marginBottom: 2,
   },
@@ -214,7 +215,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 13,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     marginLeft: 2,
   },
   input: {
@@ -223,7 +224,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   row: {
     flexDirection: 'row',
@@ -233,7 +234,7 @@ const styles = StyleSheet.create({
     paddingTop: 10,
   },
   previewText: {
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     fontSize: 13,
     textAlign: 'center',
   },
@@ -251,7 +252,7 @@ const styles = StyleSheet.create({
   saveBtnText: {
     color: '#fff',
     fontSize: 17,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.2,
   },
 });

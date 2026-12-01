@@ -7,8 +7,9 @@ import {
   TextInput,
   Platform,
 } from 'react-native';
-import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
+import SheetTextInput from '@/components/drawers/SheetTextInput';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { showProGate, PRO_GOLD, PRO_LOCKED_OPACITY } from '@/services/proGate';
 
@@ -193,12 +194,7 @@ export default function BuildWorkoutDrawer({ visible, onClose, onLoadWorkout }: 
 
   const headerContent = (
     <>
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>Workouts</Text>
-        <TouchableOpacity style={styles.closeBtn} onPress={onClose} activeOpacity={0.7}>
-          <PlatformIcon name="x" size={16} color="#888" strokeWidth={2.5} />
-        </TouchableOpacity>
-      </View>
+      <DrawerHeader title="Workouts" onClose={onClose} />
 
       <View style={styles.tabRow}>
         <TouchableOpacity
@@ -284,7 +280,7 @@ export default function BuildWorkoutDrawer({ visible, onClose, onLoadWorkout }: 
 
                 <View style={[styles.searchContainer, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
                   <PlatformIcon name="search" size={14} color={colors.textSecondary} />
-                  <BottomSheetTextInput
+                  <SheetTextInput
                     style={[styles.searchInput, { color: colors.text }]}
                     placeholder={addMode === 'exercise' ? 'Search exercises...' : `Add to ${addMode === 'superset' ? 'Superset' : 'Circuit'}...`}
                     placeholderTextColor={colors.textMuted}

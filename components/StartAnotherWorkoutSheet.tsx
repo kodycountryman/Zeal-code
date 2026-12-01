@@ -1,18 +1,14 @@
 import React, { useState, useMemo, useCallback } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Modal,
-  Animated,
-} from 'react-native';
-import { PlatformIcon } from '@/components/PlatformIcon';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
+import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
+import { GroupedSection, OptionRow } from '@/components/drawers/GroupedList';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
-import { WORKOUT_STYLE_COLORS, TRAINING_SPLITS } from '@/constants/colors';
+import { TRAINING_SPLITS } from '@/constants/colors';
 import { WORKOUT_STYLE_KEYS as STYLE_OPTIONS } from '@/constants/workoutStyles';
 import { SESSION_DURATION_OPTIONS as DURATION_CHIPS } from '@/services/planConstants';
-import { useSheetAnimation } from '@/hooks/useSheetAnimation';
+import { FONT, IOS_TEXT } from '@/constants/typography';
 
 interface Props {
   visible: boolean;
@@ -21,8 +17,11 @@ interface Props {
   onComplete?: () => void;
 }
 
+const TITLES = ['', 'How long?', 'What type?', 'Focus?'];
+
+/** Start another workout today: duration → type → focus, as three grouped lists. */
 export default function StartAnotherWorkoutSheet({ visible, onClose, onComplete }: Props) {
-  const { colors } = useZealTheme();
+  const { accent } = useZealTheme();
   const ctx = useAppContext();
 
   const [step, setStep] = useState(1);
@@ -39,10 +38,10 @@ export default function StartAnotherWorkoutSheet({ visible, onClose, onComplete 
     setSplit('');
   }, []);
 
-  const { backdropStyle, sheetStyle, onClose: animClose, panHandlers } = useSheetAnimation(visible, () => {
+  const close = useCallback(() => {
     onClose();
-    setTimeout(reset, 50);
-  });
+    setTimeout(reset, 250);
+  }, [onClose, reset]);
 
   const handleLetsGo = useCallback(() => {
     const finalSplit = split || splitOptions[0] || 'Full Body';
@@ -54,218 +53,69 @@ export default function StartAnotherWorkoutSheet({ visible, onClose, onComplete 
       muscles: [],
       setDate: new Date().toISOString().slice(0, 10),
     });
-    animClose();
+    close();
     onComplete?.();
-  }, [style, split, duration, splitOptions, ctx, animClose, onComplete]);
+  }, [style, split, duration, splitOptions, ctx, close, onComplete]);
+
+  const isLast = step === 3;
+  const advance = isLast ? handleLetsGo : () => setStep((s) => s + 1);
+  const actionLabel = isLast ? "Let's go" : 'Next';
+
+  const action = (
+    <DrawerHeaderButton title={actionLabel} kind="primary" tint={accent} onPress={advance}>
+      <TouchableOpacity onPress={advance} activeOpacity={0.8} style={[styles.fallbackAction, { backgroundColor: accent }]}>
+        <Text style={styles.fallbackActionText}>{actionLabel}</Text>
+      </TouchableOpacity>
+    </DrawerHeaderButton>
+  );
+
+  const header = (
+    <DrawerHeader
+      title={TITLES[step]}
+      onClose={step === 1 ? close : undefined}
+      onBack={step > 1 ? () => setStep((s) => s - 1) : undefined}
+      rightContent={action}
+    />
+  );
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="none"
-      onRequestClose={animClose}
-      statusBarTranslucent
-    >
-      {/* Backdrop — fades independently */}
-      <Animated.View style={[styles.backdrop, backdropStyle]}>
-        <TouchableOpacity style={StyleSheet.absoluteFill} onPress={animClose} activeOpacity={1} />
-      </Animated.View>
+    <BaseDrawer visible={visible} onClose={close} header={header}>
+      <View style={styles.content}>
+        {step === 1 && (
+          <GroupedSection>
+            {DURATION_CHIPS.map((d) => (
+              <OptionRow key={d} label={`${d} min`} selected={duration === d} onPress={() => setDuration(d)} />
+            ))}
+          </GroupedSection>
+        )}
 
-      {/* Sheet — slides up independently */}
-      <Animated.View style={[styles.sheetWrap, sheetStyle]}>
-        <View style={[styles.sheet, { backgroundColor: colors.card }]}>
-          <View style={[styles.handle, { backgroundColor: colors.border }]} {...panHandlers} />
-          <TouchableOpacity style={styles.closeBtn} onPress={animClose} activeOpacity={0.7}>
-            <PlatformIcon name="x" size={20} color={colors.textSecondary} />
-          </TouchableOpacity>
+        {step === 2 && (
+          <GroupedSection>
+            {STYLE_OPTIONS.map((s) => (
+              <OptionRow key={s} label={s} selected={style === s} onPress={() => { setStyle(s); setSplit(''); }} />
+            ))}
+          </GroupedSection>
+        )}
 
-          {/* Step 1 — Duration */}
-          {step === 1 && (
-            <View style={styles.content}>
-              <Text style={[styles.title, { color: colors.text }]}>How long?</Text>
-              <View style={styles.chipRow}>
-                {DURATION_CHIPS.map(d => (
-                  <TouchableOpacity
-                    key={d}
-                    style={[
-                      styles.durationChip,
-                      { borderColor: duration === d ? '#f87116' : colors.border },
-                      duration === d && { backgroundColor: '#f8711615' },
-                    ]}
-                    onPress={() => setDuration(d)}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={[styles.durationChipText, { color: duration === d ? '#f87116' : colors.text }]}>
-                      {d} min
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-              <TouchableOpacity style={styles.nextBtn} onPress={() => setStep(2)} activeOpacity={0.85}>
-                <Text style={styles.nextBtnText}>Next</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
-          {/* Step 2 — Style */}
-          {step === 2 && (
-            <View style={styles.content}>
-              <Text style={[styles.title, { color: colors.text }]}>What type?</Text>
-              <View style={styles.styleGrid}>
-                {STYLE_OPTIONS.map(s => {
-                  const sColor = WORKOUT_STYLE_COLORS[s] ?? '#f87116';
-                  const isSelected = style === s;
-                  return (
-                    <TouchableOpacity
-                      key={s}
-                      style={[
-                        styles.styleChip,
-                        { borderColor: isSelected ? sColor : colors.border },
-                        isSelected && { backgroundColor: `${sColor}18` },
-                      ]}
-                      onPress={() => { setStyle(s); setSplit(''); }}
-                      activeOpacity={0.7}
-                    >
-                      <View style={[styles.styleChipDot, { backgroundColor: sColor }]} />
-                      <Text style={[styles.styleChipText, { color: isSelected ? sColor : colors.text }]}>{s}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-              <TouchableOpacity style={styles.nextBtn} onPress={() => setStep(3)} activeOpacity={0.85}>
-                <Text style={styles.nextBtnText}>Next</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
-          {/* Step 3 — Split/Focus */}
-          {step === 3 && (
-            <View style={styles.content}>
-              <Text style={[styles.title, { color: colors.text }]}>Focus?</Text>
-              <View style={styles.styleGrid}>
-                {splitOptions.map(sp => {
-                  const isSelected = split === sp || (!split && sp === splitOptions[0]);
-                  return (
-                    <TouchableOpacity
-                      key={sp}
-                      style={[
-                        styles.splitChip,
-                        { borderColor: isSelected ? '#f87116' : colors.border },
-                        isSelected && { backgroundColor: '#f8711615' },
-                      ]}
-                      onPress={() => setSplit(sp)}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={[styles.splitChipText, { color: isSelected ? '#f87116' : colors.text }]}>{sp}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-              <TouchableOpacity style={styles.nextBtn} onPress={handleLetsGo} activeOpacity={0.85}>
-                <Text style={styles.nextBtnText}>Let&apos;s Go</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-        </View>
-      </Animated.View>
-    </Modal>
+        {step === 3 && (
+          <GroupedSection footer="Sets what the workout focuses on.">
+            {splitOptions.map((sp) => (
+              <OptionRow
+                key={sp}
+                label={sp}
+                selected={split === sp || (!split && sp === splitOptions[0])}
+                onPress={() => setSplit(sp)}
+              />
+            ))}
+          </GroupedSection>
+        )}
+      </View>
+    </BaseDrawer>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-  },
-  sheetWrap: {
-    flex: 1,
-    justifyContent: 'flex-end' as const,
-  },
-  sheet: {
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    padding: 22,
-    paddingBottom: 44,
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center' as const,
-    marginBottom: 16,
-  },
-  closeBtn: {
-    position: 'absolute' as const,
-    top: 22,
-    right: 22,
-    zIndex: 10,
-  },
-  content: {
-    gap: 16,
-  },
-  title: {
-    fontSize: 22,
-    fontFamily: 'Outfit_700Bold',
-    letterSpacing: -0.5,
-  },
-  chipRow: {
-    flexDirection: 'row' as const,
-    flexWrap: 'wrap' as const,
-    gap: 10,
-  },
-  durationChip: {
-    borderWidth: 1.5,
-    borderRadius: 12,
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    alignItems: 'center' as const,
-  },
-  durationChipText: {
-    fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
-  },
-  styleGrid: {
-    flexDirection: 'row' as const,
-    flexWrap: 'wrap' as const,
-    gap: 8,
-  },
-  styleChip: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 8,
-    borderWidth: 1.5,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  styleChipDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  styleChipText: {
-    fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
-  },
-  splitChip: {
-    borderWidth: 1.5,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  splitChipText: {
-    fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
-  },
-  nextBtn: {
-    backgroundColor: '#f87116',
-    borderRadius: 14,
-    paddingVertical: 16,
-    alignItems: 'center' as const,
-  },
-  nextBtnText: {
-    color: '#fff',
-    fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
-  },
+  content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12 },
+  fallbackAction: { height: 32, paddingHorizontal: 14, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  fallbackActionText: { color: '#fff', ...IOS_TEXT.subheadline, ...FONT.semibold },
 });

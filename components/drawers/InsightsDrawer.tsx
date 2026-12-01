@@ -9,6 +9,7 @@ import {
   Modal,
 } from 'react-native';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
 import GlassCard from '@/components/GlassCard';
 import StyleTrackerDrawer from '@/components/drawers/StyleTrackerDrawer';
 import MuscleReadinessDrawer from '@/components/drawers/MuscleReadinessDrawer';
@@ -68,6 +69,7 @@ import {
   type PRCategory,
   type Badge,
 } from '@/services/insightsEngine';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   visible: boolean;
@@ -609,20 +611,13 @@ export default function InsightsDrawer({ visible, onClose }: Props) {
 
   const headerContent = (
     <View>
-      <View style={styles.header}>
-        <View>
-          <Text style={[styles.headerLabel, { color: mutedLabel }]}>YOUR PROGRESS</Text>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>
-            {activeInsightsTab === 'insights' ? 'Insights'
-              : activeInsightsTab === 'achievements' ? 'Achievements'
-              : activeInsightsTab === 'stats' ? 'Stats for Nerds'
-              : 'Running'}
-          </Text>
-        </View>
-        <TouchableOpacity onPress={onClose} activeOpacity={0.7} style={styles.closeBtn}>
-          <PlatformIcon name="x" size={22} color={colors.textSecondary} />
-        </TouchableOpacity>
-      </View>
+      <DrawerHeader
+        title={activeInsightsTab === 'insights' ? 'Insights'
+          : activeInsightsTab === 'achievements' ? 'Achievements'
+          : activeInsightsTab === 'stats' ? 'Stats for Nerds'
+          : 'Running'}
+        onClose={onClose}
+      />
 
       {/* ── Tab Bar ── */}
       <View style={styles.insightsTabBar}>
@@ -666,7 +661,7 @@ export default function InsightsDrawer({ visible, onClose }: Props) {
                 })}
                 <Text style={[styles.insightsTabLabel, {
                   color: isActive ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.3)',
-                  fontFamily: isActive ? 'Outfit_600SemiBold' : 'Outfit_500Medium',
+                  ...(isActive ? FONT.semibold : FONT.medium),
                 }]}>
                   {tab.label}
                 </Text>
@@ -2094,7 +2089,7 @@ const styles = StyleSheet.create({
   },
   insightsTabLabel: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0.1,
   },
 
@@ -2324,12 +2319,12 @@ const styles = StyleSheet.create({
   // Stats for Nerds
   nerdsContent: { padding: 16, gap: 20 },
   nerdsGroup: { gap: 8 },
-  nerdsGroupLabel: { fontSize: 12, fontFamily: 'Outfit_600SemiBold', letterSpacing: 0 },
+  nerdsGroupLabel: { fontSize: 12, ...FONT.semibold, letterSpacing: 0 },
   nerdsStatGrid: { flexDirection: 'row', alignItems: 'center' },
   nerdsStat: { flex: 1, alignItems: 'center', paddingVertical: 4 },
   nerdsStatDivider: { width: 1, height: 32, opacity: 0.5 },
   nerdsStatValue: { fontSize: 17, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.5, textAlign: 'center' },
-  nerdsStatLabel: { fontSize: 10, fontFamily: 'Outfit_500Medium', textAlign: 'center', marginTop: 2 },
+  nerdsStatLabel: { fontSize: 10, ...FONT.medium, textAlign: 'center', marginTop: 2 },
   funEquivalent: { fontSize: 12, fontWeight: '700', marginTop: 4 },
 
   // Strength ratios
@@ -2423,7 +2418,7 @@ const styles = StyleSheet.create({
 
   // Badges
   badgeCatGroup: { gap: 6, marginTop: 8 },
-  badgeCatLabel: { fontSize: 12, fontFamily: 'Outfit_600SemiBold', letterSpacing: 0 },
+  badgeCatLabel: { fontSize: 12, ...FONT.semibold, letterSpacing: 0 },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap' },
   badgeItem: { width: '33.33%', alignItems: 'center', paddingVertical: 8, gap: 3 },
   badgeRing: { position: 'relative', width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },

@@ -5,10 +5,10 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Switch,
   TextInput,
   Alert,
 } from 'react-native';
+import ZealSwitch from '@/components/ZealSwitch';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
 import DrawerHeader from '@/components/drawers/DrawerHeader';
 import { PlatformIcon } from '@/components/PlatformIcon';
@@ -22,6 +22,7 @@ import {
   type RunUnits,
 } from '@/types/run';
 import { runTrackingService } from '@/services/runTrackingService';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   visible: boolean;
@@ -232,7 +233,7 @@ export default function RunSettingsDrawer({ visible, onClose }: Props) {
                 Automatically pause when you stop moving
               </Text>
             </View>
-            <Switch
+            <ZealSwitch
               value={prefs.autoPauseEnabled}
               onValueChange={(v) => run.updatePreferences({ autoPauseEnabled: v })}
               trackColor={{ false: colors.border, true: accent }}
@@ -298,7 +299,7 @@ export default function RunSettingsDrawer({ visible, onClose }: Props) {
               <Text style={[styles.rowTitle, { color: colors.text }]}>Keep screen awake</Text>
               <Text style={[styles.rowSub, { color: colors.textMuted }]}>Prevents the screen from dimming during a run</Text>
             </View>
-            <Switch
+            <ZealSwitch
               value={prefs.keepScreenAwake}
               onValueChange={(v) => run.updatePreferences({ keepScreenAwake: v })}
               trackColor={{ false: colors.border, true: accent }}
@@ -317,7 +318,7 @@ export default function RunSettingsDrawer({ visible, onClose }: Props) {
                 Hide the first and last 200m of routes on shared maps
               </Text>
             </View>
-            <Switch
+            <ZealSwitch
               value={prefs.privacyMaskRouteEdges}
               onValueChange={(v) => run.updatePreferences({ privacyMaskRouteEdges: v })}
               trackColor={{ false: colors.border, true: accent }}
@@ -424,12 +425,12 @@ const styles = StyleSheet.create({
   },
   cardLabel: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0,
   },
   subLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0,
     marginTop: -2,
   },
@@ -451,11 +452,11 @@ const styles = StyleSheet.create({
   },
   rowTitle: {
     fontSize: 14,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   rowSub: {
     fontSize: 11,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     lineHeight: 15,
   },
   divider: {
@@ -475,12 +476,12 @@ const styles = StyleSheet.create({
   },
   segmentButtonText: {
     fontSize: 13,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.2,
   },
   whereHint: {
     fontSize: 11,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     marginTop: 6,
     textAlign: 'center',
   },
@@ -495,11 +496,11 @@ const styles = StyleSheet.create({
   },
   tierLabel: {
     fontSize: 13,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   tierDescription: {
     fontSize: 11,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     marginTop: 1,
   },
   linkRow: {
@@ -512,7 +513,7 @@ const styles = StyleSheet.create({
   },
   helperText: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     lineHeight: 16,
   },
   inputRow: {
@@ -526,12 +527,12 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.2,
   },
   inputSuffix: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   permissionButton: {
     flexDirection: 'row',
@@ -544,7 +545,7 @@ const styles = StyleSheet.create({
   },
   permissionButtonText: {
     fontSize: 13,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   resetButton: {
     flexDirection: 'row',
@@ -558,6 +559,6 @@ const styles = StyleSheet.create({
   },
   resetButtonText: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
 });

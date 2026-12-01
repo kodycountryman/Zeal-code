@@ -4,17 +4,28 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Switch,
   Alert,
   Platform,
   Animated,
   ActivityIndicator,
   Linking,
+  DeviceEventEmitter,
 } from 'react-native';
+import { TEST_ACCOUNT_ENABLED } from '@/constants/testAccount';
+import { BREAKER_PANEL_ENABLED } from '@/constants/devFlags';
+import { CLOSE_DRAWERS_EVENT } from '@/components/drawers/BaseDrawer';
+
+// Dev-only: the `__DEV__ &&` lets the bundler drop the panel from release builds.
+const BreakerPanelSection: React.ComponentType<{ onCloseSettings?: () => void }> | null =
+  BREAKER_PANEL_ENABLED ? require('@/components/drawers/BreakerPanelSection').default : null;
+const TestPanelSection: React.ComponentType<{ onCloseSettings: () => void }> | null =
+  __DEV__ && TEST_ACCOUNT_ENABLED ? require('@/components/drawers/TestPanelSection').default : null;
+import ZealSwitch from '@/components/ZealSwitch';
 import { useRouter } from 'expo-router';
 import CustomSlider from '@/components/CustomSlider';
-import GlassCard from '@/components/GlassCard';
+import { IOS_TEXT } from '@/constants/typography';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
 import RunSettingsDrawer from '@/components/drawers/RunSettingsDrawer';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { showProGate, PRO_GOLD, PRO_LOCKED_OPACITY, PRO_STYLES, PRO_STYLES_SET } from '@/services/proGate';
@@ -49,6 +60,7 @@ import {
   supabase,
   type LinkableProvider,
 } from '@/services/supabase';
+import { FONT } from '@/constants/typography';
 
 const OAUTH_LINK_REDIRECT = 'zeal-plus://auth/callback';
 
@@ -63,6 +75,8 @@ const SAVE_BTN_COLOR = '#f87116';
 
 function buildDisplaySplitOptions(raw: string[]): string[] {
   const PPL = ['Push', 'Pull', 'Legs'];
+  // "Auto" already picks Push / Pull / Legs from recovery, so the combined option would duplicate it.
+  if (raw.includes('Auto')) return raw.filter(o => !PPL.includes(o));
   const hasPPL = PPL.some(p => raw.includes(p));
   const result: string[] = [];
   let pplInserted = false;
@@ -90,6 +104,12 @@ interface Props {
 }
 
 const DANGER_ZONE_HEIGHT = 100;
+
+/** An inset grouped card (the iOS Settings look): solid surface, continuous corners, no glass or border. */
+function SettingsGroup({ children, style }: { children: React.ReactNode; style?: any }) {
+  const { colors } = useZealTheme();
+  return <View style={[{ backgroundColor: colors.card, borderRadius: 20, borderCurve: 'continuous', overflow: 'hidden' }, style]}>{children}</View>;
+}
 
 export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onOpenEquipment, onOpenExerciseCatalog, onOpenHelpFaq, onReplayTour }: Props) {
   const { colors, accent, isDark } = useZealTheme();
@@ -233,10 +253,24 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
     __DEV__ && console.log('[Settings] Signing out...');
     ctx.logout();
     onClose();
+    // Close the sheet below (Athlete Profile) only after this one is gone: UIKit
+    // ignores a dismiss on a sheet whose child sheet is still animating away.
     setTimeout(() => {
-      router.replace('/login');
-    }, 350);
+      DeviceEventEmitter.emit(CLOSE_DRAWERS_EVENT);
+      setTimeout(() => router.replace('/login'), 400);
+    }, 450);
   }, [onClose, router, ctx]);
+
+  // A guest has no account to sign out of: "Log In" opens the sign-in screen, and
+  // signing in links the account to the data already on this device.
+  const handleGuestLogIn = useCallback(() => {
+    onClose();
+    // Same sequencing as sign out: this sheet, then the one below, then navigate.
+    setTimeout(() => {
+      DeviceEventEmitter.emit(CLOSE_DRAWERS_EVENT);
+      setTimeout(() => router.push('/login'), 400);
+    }, 450);
+  }, [onClose, router]);
 
   const handleDeleteAccount = useCallback(() => {
     Alert.alert(
@@ -480,36 +514,40 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
 
   const headerContent = (
     <View style={styles.header}>
-      <TouchableOpacity
-        style={styles.headerCircleBtn}
-        onPress={onClose}
-        activeOpacity={0.7}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      >
-        <PlatformIcon name="x" size={16} color="#888" strokeWidth={2.5} />
-      </TouchableOpacity>
+      <DrawerHeaderButton symbol="xmark" onPress={onClose} testID="drawer-close">
+        <TouchableOpacity
+          style={styles.headerCircleBtn}
+          onPress={onClose}
+          activeOpacity={0.7}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <PlatformIcon name="x" size={16} color="#888" strokeWidth={2.5} />
+        </TouchableOpacity>
+      </DrawerHeaderButton>
       <View style={styles.headerTitleWrap}>
         <Text style={[styles.title, { color: colors.text }]}>Settings</Text>
       </View>
-      <TouchableOpacity
-        style={styles.headerSaveBtn}
-        onPress={handleSave}
-        activeOpacity={0.85}
-        testID="settings-save"
-      >
-        <Text style={styles.headerSaveText}>Save</Text>
-      </TouchableOpacity>
+      <DrawerHeaderButton title="Save" tint="#f87116" onPress={handleSave} testID="settings-save">
+        <TouchableOpacity
+          style={styles.headerSaveBtn}
+          onPress={handleSave}
+          activeOpacity={0.85}
+          testID="settings-save"
+        >
+          <Text style={styles.headerSaveText}>Save</Text>
+        </TouchableOpacity>
+      </DrawerHeaderButton>
     </View>
   );
 
   return (
     <>
-    <BaseDrawer visible={visible} onClose={onClose} header={headerContent} stackBehavior="push">
+    <BaseDrawer visible={visible} onClose={onClose} header={headerContent} stackBehavior="push" backgroundColor={colors.background}>
       <View style={styles.content}>
         {/* ── Card 1: Training ── */}
         <Text style={[styles.sectionHeader, { color: colors.textSecondary }]}>Training</Text>
 
-        <GlassCard variant={isDark ? 'glass' : 'solid'} style={styles.section}>
+        <SettingsGroup style={styles.section}>
           <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>WORKOUT STYLE</Text>
           <View style={styles.styleChips}>
             {WORKOUT_STYLES.map((s) => {
@@ -649,7 +687,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
                 {item.label}{' '}
                 <Text style={[styles.toggleTag, { color: colors.textMuted }]}>{item.tag}</Text>
               </Text>
-              <Switch
+              <ZealSwitch
                 value={item.val}
                 onValueChange={item.set}
                 trackColor={{ false: colors.border, true: `${colors.text}30` }}
@@ -657,11 +695,11 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
               />
             </TouchableOpacity>
           ))}
-        </GlassCard>
+        </SettingsGroup>
 
         {/* ── Card 2: General ── */}
         <Text style={[styles.sectionHeader, { color: colors.textSecondary }]}>General</Text>
-        <GlassCard variant={isDark ? 'glass' : 'solid'} style={[styles.section, { padding: 0, gap: 0 }]}>
+        <SettingsGroup style={[styles.section, { padding: 0, gap: 0 }]}>
           {[
             {
               iconComponent: hasPro
@@ -781,7 +819,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
                   : <PlatformIcon name="chevron-right" size={16} color={colors.textMuted} />}
             </TouchableOpacity>
           )}
-        </GlassCard>
+        </SettingsGroup>
 
         {/* ── Card 3: Notifications ── */}
         {Platform.OS !== 'web' && (
@@ -795,7 +833,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
               )}
             </View>
 
-            <GlassCard variant={isDark ? 'glass' : 'solid'} style={styles.section}>
+            <SettingsGroup style={styles.section}>
               <TouchableOpacity
                 style={[styles.toggleRow, { borderBottomWidth: 1, borderBottomColor: colors.border }]}
                 onPress={() => void handleNotifToggle('dailyEnabled', !localNotif.dailyEnabled)}
@@ -805,7 +843,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
                   <PlatformIcon name="clock" size={14} color={localNotif.dailyEnabled ? colors.text : colors.textMuted} strokeWidth={2} />
                   <Text style={[styles.toggleLabel, { color: colors.text }]}>Daily Workout Reminder</Text>
                 </View>
-                <Switch
+                <ZealSwitch
                   value={localNotif.dailyEnabled}
                   onValueChange={(v) => void handleNotifToggle('dailyEnabled', v)}
                   trackColor={{ false: colors.border, true: `${colors.text}30` }}
@@ -870,7 +908,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
                   <PlatformIcon name="bell" size={14} color={localNotif.streakEnabled ? colors.text : colors.textMuted} strokeWidth={2} />
                   <Text style={[styles.toggleLabel, { color: colors.text }]}>Streak Reminder</Text>
                 </View>
-                <Switch
+                <ZealSwitch
                   value={localNotif.streakEnabled}
                   onValueChange={(v) => void handleNotifToggle('streakEnabled', v)}
                   trackColor={{ false: colors.border, true: `${colors.text}30` }}
@@ -938,7 +976,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
                     <Text style={[styles.toggleTag, { color: colors.textMuted }]}>Every Sunday evening</Text>
                   </View>
                 </View>
-                <Switch
+                <ZealSwitch
                   value={localNotif.weeklySummaryEnabled}
                   onValueChange={(v) => void handleNotifToggle('weeklySummaryEnabled', v)}
                   trackColor={{ false: colors.border, true: `${colors.text}30` }}
@@ -962,7 +1000,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
                     <Text style={[styles.toggleTag, { color: colors.textMuted }]}>In-app coaching hints on app open</Text>
                   </View>
                 </View>
-                <Switch
+                <ZealSwitch
                   value={localNotif.zealTipsEnabled}
                   onValueChange={(v) => {
                     setLocalNotif(prev => ({ ...prev, zealTipsEnabled: v }));
@@ -972,21 +1010,30 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
                   thumbColor={localNotif.zealTipsEnabled ? colors.text : colors.textSecondary}
                 />
               </TouchableOpacity>
-            </GlassCard>
+            </SettingsGroup>
           </>
         )}
 
         {/* ── Card 4: Account ── */}
         <Text style={[styles.sectionHeader, { color: colors.textSecondary }]}>Account</Text>
-        <GlassCard variant={isDark ? 'glass' : 'solid'} style={[styles.section, { padding: 0, gap: 0 }]}>
+        <SettingsGroup style={[styles.section, { padding: 0, gap: 0 }]}>
           <TouchableOpacity
             style={[styles.signOutRow, { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}
-            onPress={handleSignOut}
+            onPress={ctx.isGuest ? handleGuestLogIn : handleSignOut}
             activeOpacity={0.7}
-            testID="sign-out-btn"
+            testID={ctx.isGuest ? 'log-in-btn' : 'sign-out-btn'}
           >
-            <PlatformIcon name="log-out" size={18} color="#ef4444" strokeWidth={2} />
-            <Text style={styles.signOutText}>Sign Out</Text>
+            {ctx.isGuest ? (
+              <>
+                <PlatformIcon name="log-in" size={18} color={accent} strokeWidth={2} />
+                <Text style={[styles.signOutText, { color: accent }]}>Log In</Text>
+              </>
+            ) : (
+              <>
+                <PlatformIcon name="log-out" size={18} color="#ef4444" strokeWidth={2} />
+                <Text style={styles.signOutText}>Sign Out</Text>
+              </>
+            )}
           </TouchableOpacity>
 
           <View style={styles.dangerSection}>
@@ -1018,11 +1065,11 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
               </TouchableOpacity>
             </Animated.View>
           </View>
-        </GlassCard>
+        </SettingsGroup>
 
         {/* ── Connected Accounts ── */}
         <Text style={[styles.sectionHeader, { color: colors.textSecondary }]}>Connected Accounts</Text>
-        <GlassCard variant={isDark ? 'glass' : 'solid'} style={[styles.section, { padding: 0, gap: 0 }]}>
+        <SettingsGroup style={[styles.section, { padding: 0, gap: 0 }]}>
           {/* Google */}
           {(() => {
             const isLinked = linkedProviders.has('google');
@@ -1036,7 +1083,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
                 testID="link-google-btn"
               >
                 <View style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ fontFamily: 'Outfit_700Bold', color: colors.text, fontSize: 14 }}>G</Text>
+                  <Text style={{ ...FONT.bold, color: colors.text, fontSize: 14 }}>G</Text>
                 </View>
                 <Text style={[styles.signOutText, { color: colors.text }]}>
                   {isLinked ? 'Google · Connected' : 'Connect with Google'}
@@ -1078,11 +1125,11 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
               </TouchableOpacity>
             );
           })()}
-        </GlassCard>
+        </SettingsGroup>
 
         {/* ── Card 5: Legal ── */}
         <Text style={[styles.sectionHeader, { color: colors.textSecondary }]}>Legal</Text>
-        <GlassCard variant={isDark ? 'glass' : 'solid'} style={[styles.section, { padding: 0, gap: 0 }]}>
+        <SettingsGroup style={[styles.section, { padding: 0, gap: 0 }]}>
           <TouchableOpacity
             style={[styles.signOutRow, { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}
             onPress={() => void Linking.openURL('https://zealplus.app/privacy-policy.html')}
@@ -1115,7 +1162,11 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
             <Text style={[styles.signOutText, { color: colors.text }]}>Export My Data</Text>
             <PlatformIcon name="chevron-right" size={16} color={colors.textMuted} style={{ marginLeft: 'auto' }} />
           </TouchableOpacity>
-        </GlassCard>
+        </SettingsGroup>
+
+        {/* Test account only (dev builds, off by default): feature test list with Play buttons. */}
+        {BreakerPanelSection ? <BreakerPanelSection onCloseSettings={onClose} /> : null}
+        {TestPanelSection ? <TestPanelSection onCloseSettings={onClose} /> : null}
 
         <View style={{ height: 24 }} />
       </View>
@@ -1163,15 +1214,15 @@ const styles = StyleSheet.create({
   headerSaveText: {
     color: '#fff',
     fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     fontWeight: '600' as const,
   },
   title: { fontSize: 18, fontWeight: '800' as const, letterSpacing: -0.3 },
   content: { paddingHorizontal: 16, gap: 12, paddingBottom: 8 },
-  sectionHeader: { fontSize: 13, fontWeight: '600' as const, letterSpacing: 0.2, fontFamily: 'Outfit_600SemiBold', textTransform: 'none' as const, marginLeft: 4 },
+  sectionHeader: { fontSize: 13, letterSpacing: 0.3, ...FONT.medium, textTransform: 'uppercase' as const, marginLeft: 16 },
   section: { borderRadius: 20, padding: 16, gap: 14 },
   sectionDivider: { height: StyleSheet.hairlineWidth, marginVertical: 2 },
-  fieldLabel: { fontSize: 10, fontWeight: '700' as const, letterSpacing: 0.8 },
+  fieldLabel: { fontSize: 13, ...FONT.medium, letterSpacing: 0.3, textTransform: 'uppercase' as const },
   styleChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   styleChip: {
     paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1.5,
@@ -1201,12 +1252,12 @@ const styles = StyleSheet.create({
   durationLabels: { flexDirection: 'row', justifyContent: 'space-between' },
   durationLabel: { fontSize: 10 },
   toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 },
-  toggleLabel: { fontSize: 14, fontWeight: '500' as const },
+  toggleLabel: { fontSize: 17, ...FONT.regular },
   toggleTag: { fontSize: 12, fontWeight: '400' as const },
   menuRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 16, gap: 12 },
   menuText: { flex: 1, gap: 2 },
-  menuLabel: { fontSize: 15, fontWeight: '600' as const },
-  menuSub: { fontSize: 12 },
+  menuLabel: { fontSize: 17, ...FONT.regular },
+  menuSub: { fontSize: 13, ...FONT.regular },
   moreRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14,
@@ -1312,8 +1363,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   signOutText: {
-    fontSize: 15,
-    fontWeight: '600' as const,
+    fontSize: 17,
+    ...FONT.regular,
     color: '#ef4444',
   },
   dangerSection: {
@@ -1332,8 +1383,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   dangerTitle: {
-    fontSize: 15,
-    fontWeight: '700' as const,
+    fontSize: 17,
+    ...FONT.regular,
     color: '#ef4444',
     letterSpacing: 0.2,
   },

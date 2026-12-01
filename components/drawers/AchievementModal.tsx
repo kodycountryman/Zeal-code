@@ -9,8 +9,11 @@ import {
   TouchableWithoutFeedback,
 } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
+import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
 import type { AppIconName } from '@/constants/iconMap';
 import { useZealTheme } from '@/context/AppContext';
+import { FONT } from '@/constants/typography';
 
 const ACHIEVEMENT_ICON_NAMES: Record<string, AppIconName> = {
   footprints: 'footprints',
@@ -108,47 +111,16 @@ interface Props {
 
 export default function AchievementModal({ visible, achievement, onClose }: Props) {
   const { colors, accent } = useZealTheme();
-  const scaleAnim = useRef(new Animated.Value(0)).current;
-  const opacityAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (visible) {
-      Animated.parallel([
-        Animated.spring(scaleAnim, {
-          toValue: 1,
-          useNativeDriver: true,
-          tension: 80,
-          friction: 10,
-        }),
-        Animated.timing(opacityAnim, {
-          toValue: 1,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    } else {
-      scaleAnim.setValue(0);
-      opacityAnim.setValue(0);
-    }
-  }, [visible, scaleAnim, opacityAnim]);
-
-  if (!achievement) return null;
-
+  const a_ = achievement;
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
-      <TouchableWithoutFeedback onPress={onClose}>
-        <Animated.View style={[styles.overlay, { opacity: opacityAnim }]}>
-          <TouchableWithoutFeedback>
-            <Animated.View
-              style={[
-                styles.card,
-                { backgroundColor: colors.card, transform: [{ scale: scaleAnim }] },
-              ]}
-            >
-              <TouchableOpacity style={styles.closeBtn} onPress={onClose} activeOpacity={0.7}>
-                <PlatformIcon name="x" size={18} color={colors.textSecondary} />
-              </TouchableOpacity>
-
+    <BaseDrawer
+      visible={visible && !!a_}
+      onClose={onClose}
+      header={<DrawerHeader title={a_?.label ?? ''} onClose={onClose} />}
+    >
+      {a_ ? (
+        <View style={styles.nativeBody}>
+          <View style={styles.centerBlock}>
               <View
                 style={[
                   styles.iconCircle,
@@ -162,8 +134,6 @@ export default function AchievementModal({ visible, achievement, onClose }: Prop
               >
                 {getAchievementIcon(achievement.iconName, achievement.unlocked ? accent : colors.textMuted, 36)}
               </View>
-
-              <Text style={[styles.label, { color: accent }]}>{achievement.label}</Text>
 
               <View
                 style={[
@@ -207,15 +177,16 @@ export default function AchievementModal({ visible, achievement, onClose }: Prop
                   </Text>
                 </View>
               )}
-            </Animated.View>
-          </TouchableWithoutFeedback>
-        </Animated.View>
-      </TouchableWithoutFeedback>
-    </Modal>
+          </View>
+        </View>
+      ) : null}
+    </BaseDrawer>
   );
 }
 
 const styles = StyleSheet.create({
+  nativeBody: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 28 },
+  centerBlock: { alignItems: 'center', gap: 14 },
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.7)',
@@ -285,7 +256,7 @@ const styles = StyleSheet.create({
   },
   progressLabel: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0.3,
   },
 });

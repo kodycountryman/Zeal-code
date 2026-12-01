@@ -8,6 +8,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
@@ -20,6 +21,7 @@ import { generateWorkoutAsync, enforceStyleGrouping } from '@/services/aiWorkout
 import type { GeneratedWorkout, WorkoutExercise } from '@/services/workoutEngine';
 import { formatPace } from '@/services/runTrackingService';
 import { METERS_PER_KM, METERS_PER_MILE } from '@/types/run';
+import { FONT } from '@/constants/typography';
 
 const PLAN_DAY_CACHE_PREFIX = '@zeal_plan_day_workout_';
 const RUN_BLUE = '#3b82f6';
@@ -312,14 +314,7 @@ export default function PlanDayPreviewDrawer({ visible, onClose, onClosePlan, da
     );
   };
 
-  const headerContent = (
-    <View style={styles.header}>
-      <View style={{ flex: 1 }} />
-      <TouchableOpacity onPress={onClose} activeOpacity={0.7} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-        <PlatformIcon name="x" size={16} color={colors.textSecondary} />
-      </TouchableOpacity>
-    </View>
-  );
+  const headerContent = <DrawerHeader title="Day Preview" onClose={onClose} />;
 
   return (
     <BaseDrawer visible={visible} onClose={onClose} header={headerContent} stackBehavior="push">
@@ -510,45 +505,45 @@ const styles = StyleSheet.create({
 
   eyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   styleDot: { width: 6, height: 6, borderRadius: 3 },
-  eyebrowText: { fontSize: 11, fontFamily: 'Outfit_700Bold', letterSpacing: 1 },
+  eyebrowText: { fontSize: 11, ...FONT.bold, letterSpacing: 1 },
   eyebrowSep: { fontSize: 11 },
 
   sessionTitle: {
     fontSize: 26, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.5,
     marginTop: 2,
   },
-  sessionSubtitle: { fontSize: 13, fontFamily: 'Outfit_400Regular', marginTop: -6 },
+  sessionSubtitle: { fontSize: 13, ...FONT.regular, marginTop: -6 },
 
   statsRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   statPill: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     borderRadius: 12, borderWidth: 1, paddingHorizontal: 11, paddingVertical: 9,
   },
-  statText: { fontSize: 12, fontFamily: 'Outfit_600SemiBold' },
+  statText: { fontSize: 12, ...FONT.semibold },
 
   notesCard: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 8,
     borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10,
   },
-  notesText: { fontSize: 12, fontFamily: 'Outfit_400Regular', flex: 1, lineHeight: 17 },
+  notesText: { fontSize: 12, ...FONT.regular, flex: 1, lineHeight: 17 },
 
   readinessWarn: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 8,
     borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10,
   },
-  readinessWarnText: { fontSize: 12, fontFamily: 'Outfit_400Regular', flex: 1, lineHeight: 17 },
+  readinessWarnText: { fontSize: 12, ...FONT.regular, flex: 1, lineHeight: 17 },
 
   errorCard: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     borderRadius: 12, borderWidth: 1, padding: 12,
   },
-  errorText: { fontSize: 12, fontFamily: 'Outfit_400Regular', color: '#ef4444', flex: 1 },
+  errorText: { fontSize: 12, ...FONT.regular, color: '#ef4444', flex: 1 },
 
   sectionHeaderRow: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
     marginBottom: 4, marginTop: 2,
   },
-  sectionLabel: { fontSize: 11, fontFamily: 'Outfit_700Bold', letterSpacing: 1 },
+  sectionLabel: { fontSize: 11, ...FONT.bold, letterSpacing: 1 },
   sectionDivider: { flex: 1, height: 1 },
 
   exerciseBlock: {
@@ -556,12 +551,12 @@ const styles = StyleSheet.create({
   },
   exerciseBlockGrouped: { paddingBottom: 10, marginBottom: 10 },
   exerciseHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  exerciseIndex: { width: 20, fontSize: 12, fontFamily: 'Outfit_600SemiBold', lineHeight: 20 },
+  exerciseIndex: { width: 20, fontSize: 12, ...FONT.semibold, lineHeight: 20 },
   exerciseTitleWrap: { flex: 1, gap: 4 },
-  exerciseName: { fontSize: 15, fontFamily: 'Outfit_700Bold' },
-  exerciseMetaText: { fontSize: 12, fontFamily: 'Outfit_400Regular', lineHeight: 18 },
+  exerciseName: { fontSize: 15, ...FONT.bold },
+  exerciseMetaText: { fontSize: 12, ...FONT.regular, lineHeight: 18 },
   exerciseSetsLabel: {
-    fontSize: 13, fontFamily: 'Outfit_600SemiBold', flexShrink: 0, paddingTop: 2,
+    fontSize: 13, ...FONT.semibold, flexShrink: 0, paddingTop: 2,
   },
 
   groupBlock: {
@@ -575,14 +570,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 5,
     borderRadius: 999, paddingHorizontal: 8, paddingVertical: 5,
   },
-  groupTagText: { fontSize: 10, fontFamily: 'Outfit_700Bold', letterSpacing: 0.8 },
-  groupBlockCount: { fontSize: 11, fontFamily: 'Outfit_400Regular' },
+  groupTagText: { fontSize: 10, ...FONT.bold, letterSpacing: 0.8 },
+  groupBlockCount: { fontSize: 11, ...FONT.regular },
 
   startBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     borderRadius: 16, paddingVertical: 16, marginTop: 4,
   },
   startBtnText: {
-    fontSize: 16, fontFamily: 'Outfit_700Bold', color: '#fff',
+    fontSize: 16, ...FONT.bold, color: '#fff',
   },
 });

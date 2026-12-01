@@ -7,6 +7,7 @@ import {
   ScrollView,
 } from 'react-native';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
 import PlanDayPreviewDrawer from '@/components/drawers/PlanDayPreviewDrawer';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
@@ -15,6 +16,7 @@ import { PHASE_DISPLAY_NAMES, PHASE_COLORS } from '@/services/planConstants';
 import type { PlanPhase } from '@/services/planConstants';
 import type { DayPrescription } from '@/services/planEngine';
 import { getEventMilestones } from '@/services/planEngine';
+import { FONT } from '@/constants/typography';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
@@ -108,14 +110,7 @@ export default function PlanScheduleDrawer({ visible, onClose, onClosePlan }: Pr
       visible={visible}
       onClose={onClose}
       snapPoints={['92%']}
-      header={
-        <View style={styles.header}>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>Full Workout Plan</Text>
-          <TouchableOpacity style={styles.closeBtn} onPress={onClose} activeOpacity={0.7}>
-            <PlatformIcon name="x" size={16} color={colors.textSecondary} />
-          </TouchableOpacity>
-        </View>
-      }
+      header={<DrawerHeader title="Full Workout Plan" onClose={onClose} />}
     >
       <ScrollView
         style={{ flex: 1 }}
@@ -359,7 +354,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 17,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.3,
   },
   closeBtn: {
@@ -382,7 +377,7 @@ const styles = StyleSheet.create({
   },
   planName: {
     fontSize: 18,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.3,
     flex: 1,
   },
@@ -393,12 +388,12 @@ const styles = StyleSheet.create({
   },
   styleBadgeText: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   // Phase timeline
   sectionLabel: {
     fontSize: 10,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.8,
     marginBottom: 8,
   },
@@ -419,7 +414,7 @@ const styles = StyleSheet.create({
   },
   phaseWeekNum: {
     fontSize: 9,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     lineHeight: 11,
   },
   deloadDot: {
@@ -448,7 +443,7 @@ const styles = StyleSheet.create({
   },
   phaseBadgeText: {
     fontSize: 11,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   infoRow: {
     flexDirection: 'row',
@@ -461,7 +456,7 @@ const styles = StyleSheet.create({
   },
   infoRowText: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     flex: 1,
   },
   // Day grid
@@ -475,21 +470,21 @@ const styles = StyleSheet.create({
   dayCardHeaderRight: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   dayLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.5,
   },
-  dayDate: { fontSize: 10, fontFamily: 'Outfit_400Regular' },
+  dayDate: { fontSize: 10, ...FONT.regular },
   restContent: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  restLabel: { fontSize: 13, fontFamily: 'Outfit_500Medium' },
+  restLabel: { fontSize: 13, ...FONT.medium },
   trainingContent: { gap: 3 },
   dayStyleRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   dayStyleText: {
     fontSize: 13,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     flex: 1,
   },
   dayMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  dayMetaText: { fontSize: 11, fontFamily: 'Outfit_400Regular' },
+  dayMetaText: { fontSize: 11, ...FONT.regular },
   dayTagRow: {
     flexDirection: 'row',
     gap: 6,
@@ -505,7 +500,7 @@ const styles = StyleSheet.create({
   },
   deloadTagText: {
     fontSize: 10,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     color: '#22c55e',
   },
   missedTag: {
@@ -520,7 +515,7 @@ const styles = StyleSheet.create({
   },
   missedTagText: {
     fontSize: 10,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     color: '#ef4444',
   },
 });

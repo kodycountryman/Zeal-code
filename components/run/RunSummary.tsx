@@ -7,8 +7,8 @@ import {
   TextInput,
   ActivityIndicator,
   Alert,
-  Switch,
 } from 'react-native';
+import ZealSwitch from '@/components/ZealSwitch';
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
@@ -26,6 +26,7 @@ import ShareCard, { type ShareCardFormat } from '@/components/run/ShareCard';
 import { captureAndShareRun } from '@/services/runShareService';
 import { RunLog, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
+import { FONT } from '@/constants/typography';
 
 type Mode = 'post_run' | 'log_view';
 
@@ -245,8 +246,8 @@ export default function RunSummary({
               {zones.map(zone => (
                 <View key={zone.label} style={{ gap: 3 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 12, color: zone.color }}>{zone.label}</Text>
-                    <Text style={{ fontFamily: 'Outfit_500Medium', fontSize: 11, color: colors.textMuted }}>
+                    <Text style={{ ...FONT.semibold, fontSize: 12, color: zone.color }}>{zone.label}</Text>
+                    <Text style={{ ...FONT.medium, fontSize: 11, color: colors.textMuted }}>
                       {formatZoneDuration(zone.durationSeconds)} · {Math.round(zone.percentage * 100)}%
                     </Text>
                   </View>
@@ -397,7 +398,7 @@ export default function RunSummary({
         <View style={[styles.shareOptions, { borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }]}>
           <View style={styles.shareOptionRow}>
             <Text style={[styles.shareMapLabel, { color: colors.textSecondary }]}>Map background</Text>
-            <Switch
+            <ZealSwitch
               value={shareShowMap}
               onValueChange={setShareShowMap}
               trackColor={{ false: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', true: accent }}
@@ -409,7 +410,7 @@ export default function RunSummary({
               <Text style={[styles.shareMapLabel, { color: colors.textSecondary }]}>
                 Split markers ({log.splitUnit === 'metric' ? '1 km' : '1 mi'})
               </Text>
-              <Switch
+              <ZealSwitch
                 value={shareShowSplits}
                 onValueChange={setShareShowSplits}
                 trackColor={{ false: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', true: accent }}
@@ -475,7 +476,7 @@ export default function RunSummary({
             style={{ alignItems: 'center', paddingVertical: 8 }}
             activeOpacity={0.6}
           >
-            <Text style={{ fontFamily: 'Outfit_500Medium', fontSize: 13, color: colors.textMuted }}>Discard run</Text>
+            <Text style={{ ...FONT.medium, fontSize: 13, color: colors.textMuted }}>Discard run</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -563,7 +564,7 @@ const styles = StyleSheet.create({
   },
   heroLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 1.2,
   },
   heroValue: {
@@ -577,7 +578,7 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.8,
   },
   cardHeaderRow: {
@@ -609,12 +610,12 @@ const styles = StyleSheet.create({
   },
   statLabel: {
     fontSize: 9,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.8,
   },
   statValue: {
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.3,
   },
   ratingRow: {
@@ -632,7 +633,7 @@ const styles = StyleSheet.create({
   },
   ratingValue: {
     fontSize: 18,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   ratingLegendRow: {
     flexDirection: 'row',
@@ -641,7 +642,7 @@ const styles = StyleSheet.create({
   },
   ratingLegendText: {
     fontSize: 10,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0.3,
   },
   hrEditRow: {
@@ -671,12 +672,12 @@ const styles = StyleSheet.create({
     padding: 12,
     minHeight: 80,
     fontSize: 14,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     textAlignVertical: 'top',
   },
   notesReadOnly: {
     fontSize: 14,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     lineHeight: 20,
     paddingVertical: 6,
   },
@@ -694,7 +695,7 @@ const styles = StyleSheet.create({
   },
   shareMapLabel: {
     fontSize: 13,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   shareRow: {
     flexDirection: 'row',

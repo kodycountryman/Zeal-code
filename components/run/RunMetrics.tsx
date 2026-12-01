@@ -4,6 +4,7 @@ import { useZealTheme } from '@/context/AppContext';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
 import { METERS_PER_MILE, METERS_PER_KM, RunUnits } from '@/types/run';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   units: RunUnits;
@@ -213,7 +214,7 @@ const styles = StyleSheet.create({
   },
   heroLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 1.2,
   },
   heroValue: {
@@ -241,7 +242,7 @@ const styles = StyleSheet.create({
   },
   tileLabel: {
     fontSize: 10,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.8,
   },
   tileValueRow: {
@@ -257,11 +258,11 @@ const styles = StyleSheet.create({
   },
   tileUnit: {
     fontSize: 13,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   tileSubLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     marginTop: 2,
   },
   compactRow: {
@@ -276,16 +277,16 @@ const styles = StyleSheet.create({
   },
   compactValue: {
     fontSize: 18,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.5,
   },
   compactUnit: {
     fontSize: 11,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
   compactLabel: {
     fontSize: 9,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.5,
   },
   compactDivider: {

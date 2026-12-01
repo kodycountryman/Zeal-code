@@ -17,6 +17,7 @@ import type { AppIconName } from '@/constants/iconMap';
 import { useSubscription, PaywallVersion } from '@/context/SubscriptionContext';
 import { PRO_GOLD } from '@/services/proGate';
 import { SWIFT_REANIMATED_SPRING } from '@/constants/animation';
+import { FONT } from '@/constants/typography';
 
 const ORANGE = '#f87116';
 const BG = '#0c0c0f';
@@ -332,7 +333,7 @@ const styles = StyleSheet.create({
   },
   zealProLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: GOLD,
     letterSpacing: 4,
   },
@@ -348,7 +349,7 @@ const styles = StyleSheet.create({
   },
   subtext: {
     fontSize: 15,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     color: 'rgba(255,255,255,0.5)',
     textAlign: 'center',
     lineHeight: 22,
@@ -375,12 +376,12 @@ const styles = StyleSheet.create({
   featureLabel: {
     flex: 1,
     fontSize: 14,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     color: WHITE,
   },
   featureSub: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     color: 'rgba(255,255,255,0.4)',
     textAlign: 'right',
     flexShrink: 1,
@@ -408,14 +409,14 @@ const styles = StyleSheet.create({
   },
   priceMo: {
     fontSize: 16,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     color: 'rgba(255,255,255,0.5)',
     marginBottom: 8,
   },
   // Phase 12B: prominent variant for trial post-trial billing line
   priceSubProminent: {
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     color: 'rgba(255,255,255,0.78)',
     marginTop: 6,
     textAlign: 'center',
@@ -423,7 +424,7 @@ const styles = StyleSheet.create({
   },
   priceSub: {
     fontSize: 13,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     color: 'rgba(255,255,255,0.35)',
     marginTop: 4,
     textAlign: 'center',
@@ -457,7 +458,7 @@ const styles = StyleSheet.create({
   ctaBtnText: {
     color: WHITE,
     fontSize: 17,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.2,
   },
   // Phase 12B: post-trial price line directly inside the CTA button so the
@@ -465,13 +466,13 @@ const styles = StyleSheet.create({
   ctaBtnSubText: {
     color: 'rgba(255,255,255,0.85)',
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0.2,
   },
   disclosureText: {
     fontSize: 10,
     lineHeight: 14,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     color: 'rgba(255,255,255,0.35)',
     textAlign: 'center',
     paddingHorizontal: 4,
@@ -483,7 +484,7 @@ const styles = StyleSheet.create({
   },
   footerLinkText: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     color: 'rgba(255,255,255,0.3)',
   },
   footerDot: {

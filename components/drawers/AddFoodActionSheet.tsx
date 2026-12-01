@@ -7,6 +7,7 @@ import { useNutrition } from '@/context/NutritionContext';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import type { AppIconName } from '@/constants/iconMap';
 import { MEAL_LABELS } from '@/types/nutrition';
+import { FONT } from '@/constants/typography';
 
 interface ActionRowProps {
   icon: AppIconName;
@@ -156,12 +157,12 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   label: {
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     fontSize: 16,
     lineHeight: 20,
   },
   subtitle: {
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     fontSize: 13,
     lineHeight: 16,
   },

@@ -4,6 +4,7 @@ import DateTimePicker, { type DateTimePickerEvent } from '@react-native-communit
 import { useZealTheme } from '@/context/AppContext';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { formatDateLabel, addDays, getTodayStr } from '@/services/nutritionUtils';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   date: string;
@@ -130,7 +131,7 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   label: {
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     fontSize: 17,
     lineHeight: 22,
     minWidth: 120,
@@ -158,11 +159,11 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   pickerTitle: {
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     fontSize: 17,
   },
   doneBtn: {
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     fontSize: 17,
   },
 });

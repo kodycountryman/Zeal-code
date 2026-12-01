@@ -29,6 +29,8 @@ interface GlassViewProps {
   tint?: 'dark' | 'light' | 'default';
   /** Enables the liquid glass touch-response shimmer (iOS 26+ only). */
   interactive?: boolean;
+  /** Color wash over the glass (iOS 26+ only), e.g. 'rgba(0,0,0,0.5)'. */
+  tintColor?: string;
 }
 
 export function GlassView({
@@ -37,6 +39,7 @@ export function GlassView({
   intensity = 70,
   tint = 'dark',
   interactive = false,
+  tintColor,
 }: GlassViewProps) {
   if (liquidGlassAvailable && LiquidGlassView) {
     return (
@@ -44,6 +47,7 @@ export function GlassView({
         glassEffectStyle="regular"
         colorScheme={tint === 'default' ? 'auto' : tint}
         isInteractive={interactive}
+        tintColor={tintColor}
         style={[styles.base, style]}
       >
         {children}

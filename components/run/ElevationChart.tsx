@@ -3,6 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Path, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { useZealTheme } from '@/context/AppContext';
 import { RoutePoint, RunUnits, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   route: RoutePoint[];
@@ -180,12 +181,12 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   axisLabel: {
     position: 'absolute',
     fontSize: 9,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     paddingHorizontal: 4,
     paddingVertical: 2,
   },
@@ -209,12 +210,12 @@ const styles = StyleSheet.create({
   },
   statLabel: {
     fontSize: 9,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.6,
   },
   statValue: {
     fontSize: 14,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
   },
   statDivider: {
     width: StyleSheet.hairlineWidth,

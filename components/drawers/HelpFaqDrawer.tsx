@@ -11,6 +11,8 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   visible: boolean;
@@ -200,12 +202,7 @@ export default function HelpFaqDrawer({ visible, onClose }: Props) {
 
   const header = (
     <>
-      <View style={styles.header}>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>Help & Info</Text>
-        <TouchableOpacity onPress={onClose} activeOpacity={0.7} style={styles.closeBtn} testID="help-faq-close">
-          <PlatformIcon name="x" size={20} color={colors.textSecondary} />
-        </TouchableOpacity>
-      </View>
+      <DrawerHeader title="Help & Info" onClose={onClose} />
 
       <View style={styles.tabBar}>
         {(['faq', 'reviews', 'science'] as TabKey[]).map((tab) => {
@@ -360,7 +357,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 22,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     fontWeight: '800' as const,
     letterSpacing: -0.5,
   },
@@ -382,7 +379,7 @@ const styles = StyleSheet.create({
   },
   tabBtnText: {
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     fontWeight: '600' as const,
   },
   scrollContent: {
@@ -411,7 +408,7 @@ const styles = StyleSheet.create({
   },
   faqQuestionText: {
     fontSize: 15,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     fontWeight: '500' as const,
     flex: 1,
     lineHeight: 21,
@@ -435,7 +432,7 @@ const styles = StyleSheet.create({
   },
   feedbackText: {
     fontSize: 14,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     fontWeight: '500' as const,
   },
   reviewsContainer: {
@@ -457,7 +454,7 @@ const styles = StyleSheet.create({
   },
   ratingSubtitle: {
     fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     fontWeight: '600' as const,
     marginBottom: 4,
   },
@@ -494,12 +491,12 @@ const styles = StyleSheet.create({
   },
   reviewerInitial: {
     fontSize: 14,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     fontWeight: '700' as const,
   },
   reviewerName: {
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     fontWeight: '600' as const,
   },
   scienceContainer: {
@@ -529,7 +526,7 @@ const styles = StyleSheet.create({
   },
   scienceResearcher: {
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     fontWeight: '700' as const,
     lineHeight: 22,
   },

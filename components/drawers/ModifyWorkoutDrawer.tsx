@@ -4,14 +4,15 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Switch,
   ScrollView,
   LayoutAnimation,
   Platform,
   UIManager,
 } from 'react-native';
+import ZealSwitch from '@/components/ZealSwitch';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { showProGate, PRO_GOLD, PRO_LOCKED_OPACITY, PRO_STYLES_SET } from '@/services/proGate';
+import { recommendTodaysSplit } from '@/utils/training';
 import { useZealTheme, useAppContext, type WorkoutOverride, type LastModifyState } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
@@ -26,6 +27,8 @@ import { SPLIT_TO_MUSCLES } from '@/services/engineConstants';
 import CustomSlider from '@/components/CustomSlider';
 import { ALL_EQUIPMENT_IDS } from '@/mocks/equipmentData';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
+import { FONT } from '@/constants/typography';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -294,24 +297,28 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
   // ── Header ───────────────────────────────────────────────────────
   const headerContent = (
     <View style={styles.header}>
-      <TouchableOpacity
-        style={styles.headerCloseBtn}
-        onPress={onClose}
-        activeOpacity={0.7}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      >
-        <PlatformIcon name="x" size={16} color="#888" strokeWidth={2.5} />
-      </TouchableOpacity>
+      <DrawerHeaderButton symbol="xmark" onPress={onClose} testID="drawer-close">
+        <TouchableOpacity
+          style={styles.headerCloseBtn}
+          onPress={onClose}
+          activeOpacity={0.7}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <PlatformIcon name="x" size={16} color="#888" strokeWidth={2.5} />
+        </TouchableOpacity>
+      </DrawerHeaderButton>
       <View style={styles.headerTitleWrap}>
         <Text style={[styles.title, { color: colors.text }]}>Change Workout</Text>
       </View>
-      <TouchableOpacity
-        style={[styles.headerApplyBtn, { backgroundColor: styleAccent, shadowColor: styleAccent }]}
-        onPress={handleApply}
-        activeOpacity={0.85}
-      >
-        <Text style={styles.headerApplyText}>Apply</Text>
-      </TouchableOpacity>
+      <DrawerHeaderButton title="Apply" tint={styleAccent} onPress={handleApply} testID="modify-apply">
+        <TouchableOpacity
+          style={[styles.headerApplyBtn, { backgroundColor: styleAccent, shadowColor: styleAccent }]}
+          onPress={handleApply}
+          activeOpacity={0.85}
+        >
+          <Text style={styles.headerApplyText}>Apply</Text>
+        </TouchableOpacity>
+      </DrawerHeaderButton>
     </View>
   );
 
@@ -337,6 +344,11 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
             <Text key={s} style={[styles.rangeLabel, { color: colors.textMuted }]}>{s}m</Text>
           ))}
         </View>
+        {localStyle === 'Hyrox' && /simulation/i.test(localSplit) ? (
+          <Text style={[styles.autoHint, { color: colors.textMuted }]}>
+            Simulations follow the real race format, so the time slider doesn't change them.
+          </Text>
+        ) : null}
 
         {/* ── Rest Between Sets ── style-gated (formats govern their own timing) ── */}
         {showRestSlider(localStyle, localSplit) && (
@@ -423,6 +435,14 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
             );
           })}
         </ScrollView>
+        {localSplit === 'Auto' && /^(Strength|Bodybuilding)$/.test(localStyle) && !musclesOverrideSplit ? (() => {
+          const rec = recommendTodaysSplit(ctx.muscleReadiness);
+          return (
+            <Text style={[styles.autoHint, { color: colors.textMuted }]}>
+              Recommended today: <Text style={{ color: styleAccent, fontWeight: '700' }}>{rec.split}</Text>. {rec.reason}.
+            </Text>
+          );
+        })() : null}
 
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
@@ -630,7 +650,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
                     </Text>
                   </View>
                 </View>
-                <Switch
+                <ZealSwitch
                   value={item.val}
                   onValueChange={v => item.set(v)}
                   trackColor={{ false: colors.border, true: `${styleAccent}60` }}
@@ -657,6 +677,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
 }
 
 const styles = StyleSheet.create({
+  autoHint: { fontSize: 13, lineHeight: 18, marginTop: 8, marginHorizontal: 4 },
   // ── Header ───────────────────────────────────────────────────────
   header: {
     flexDirection: 'row',
@@ -680,7 +701,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 17,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.3,
   },
   headerSummaryRow: {
@@ -711,7 +732,7 @@ const styles = StyleSheet.create({
   headerApplyText: {
     color: '#fff',
     fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     fontWeight: '600' as const,
   },
 
@@ -762,7 +783,7 @@ const styles = StyleSheet.create({
   },
   restValue: {
     fontSize: 12,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.2,
   },
   slider: { width: '100%' },

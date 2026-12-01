@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
+import { FONT } from '@/constants/typography';
 
 /**
  * Phase 10 — Run Sleep Screen.
@@ -163,7 +164,7 @@ const styles = StyleSheet.create({
   },
   clock: {
     fontSize: 52,
-    fontFamily: 'Outfit_300Light',
+    ...FONT.light,
     color: 'rgba(255,255,255,0.55)',
     letterSpacing: -2,
     marginBottom: 36,
@@ -177,7 +178,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 11,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: 'rgba(255,255,255,0.30)',
     letterSpacing: 2.4,
     marginBottom: 24,
@@ -192,7 +193,7 @@ const styles = StyleSheet.create({
   hint: {
     textAlign: 'center',
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     color: 'rgba(255,255,255,0.20)',
     letterSpacing: 0.5,
   },

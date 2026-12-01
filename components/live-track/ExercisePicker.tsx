@@ -23,6 +23,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { PlatformIcon } from '@/components/PlatformIcon';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
 import type { WorkoutExercise } from '@/services/workoutEngine';
 import { getZealExerciseDatabase, type ZealExercise } from '@/mocks/exerciseDatabase';
 import {
@@ -30,6 +31,7 @@ import {
   deleteTemplate,
   type WorkoutTemplate,
 } from '@/services/workoutTemplateService';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   visible: boolean;
@@ -222,21 +224,15 @@ export default function ExercisePicker({ visible, onClose, onSelect, onLoadTempl
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
+      allowSwipeDismissal
       onRequestClose={handleClose}
     >
       <KeyboardAvoidingView
         style={[styles.root, { backgroundColor: sheetBg }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        {/* Handle + header */}
-        <View style={styles.handleRow}>
-          <View style={[styles.handle, { backgroundColor: colors.border }]} />
-        </View>
-        <View style={[styles.header, { borderBottomColor: colors.border }]}>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>Add Exercise</Text>
-          <TouchableOpacity onPress={handleClose} activeOpacity={0.7} hitSlop={12}>
-            <PlatformIcon name="x" size={20} color={colors.textSecondary} />
-          </TouchableOpacity>
+        <View style={{ paddingTop: 18 }}>
+          <DrawerHeader title="Add Exercise" onClose={handleClose} />
         </View>
 
         {/* Tab bar */}
@@ -437,7 +433,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 17,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.2,
   },
   tabBar: {
@@ -453,7 +449,7 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     fontSize: 13,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0,
   },
   emptyState: {
@@ -465,7 +461,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 14,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     textAlign: 'center',
     lineHeight: 20,
   },
@@ -482,11 +478,11 @@ const styles = StyleSheet.create({
   },
   rowName: {
     fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   rowMeta: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
   searchBar: {
     flexDirection: 'row',
@@ -501,7 +497,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 14,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
   customRow: {
     flexDirection: 'row',
@@ -518,7 +514,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 11,
     fontSize: 14,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
   customAddBtn: {
     width: 44,
@@ -557,7 +553,7 @@ const styles = StyleSheet.create({
   },
   templateLoadText: {
     fontSize: 13,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: '#fff',
     letterSpacing: 0.2,
   },

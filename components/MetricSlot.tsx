@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import type { MetricSlotDefinition, ResolvedMetricValue } from '@/constants/metricSlots';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   slotIndex: number;
@@ -96,7 +97,7 @@ const styles = StyleSheet.create({
   },
   emptyLabel: {
     fontSize: 9,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     letterSpacing: 0.3,
   },
   filledInner: {
@@ -105,13 +106,13 @@ const styles = StyleSheet.create({
   },
   value: {
     fontSize: 14,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: -0.3,
     textAlign: 'center',
   },
   unit: {
     fontSize: 9,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     letterSpacing: 0.1,
     textAlign: 'center',
   },

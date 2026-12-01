@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import type { AppIconName } from '@/constants/iconMap';
 import { LinearGradient } from 'expo-linear-gradient';
+import { FONT } from '@/constants/typography';
 
 const { width } = Dimensions.get('window');
 const ACCENT = '#f87116';
@@ -245,20 +246,20 @@ const styles = StyleSheet.create({
   },
   stepLabel: {
     fontSize: 12,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     textTransform: 'uppercase',
     letterSpacing: 2,
   },
   title: {
     fontSize: 32,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: '#ffffff',
     textAlign: 'center',
     letterSpacing: -0.5,
   },
   body: {
     fontSize: 16,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     color: 'rgba(255,255,255,0.6)',
     textAlign: 'center',
     lineHeight: 24,
@@ -276,7 +277,7 @@ const styles = StyleSheet.create({
   },
   skipText: {
     fontSize: 15,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     color: 'rgba(255,255,255,0.4)',
   },
   nextBtn: {
@@ -295,7 +296,7 @@ const styles = StyleSheet.create({
   },
   nextText: {
     fontSize: 17,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: '#ffffff',
     letterSpacing: 0.3,
   },

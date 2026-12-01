@@ -6,6 +6,7 @@ import GlassCard from '@/components/GlassCard';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import type { DayPrescription } from '@/services/planEngine';
+import { FONT } from '@/constants/typography';
 
 export interface DayEvent {
   type: 'workout' | 'run';
@@ -113,11 +114,11 @@ const styles = StyleSheet.create({
   },
   eventName: {
     fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: -0.1,
   },
   eventSubtitle: {
     fontSize: 13,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
   },
 });

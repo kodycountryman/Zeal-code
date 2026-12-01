@@ -1,0 +1,116 @@
+# Zeal+ Roadmap (single source of truth)
+
+Written 2026-11-30 after v1.2 (build 39) went to TestFlight. Everything below was found by auditing the app, not guessed.
+
+## Rules so we don't drift
+
+1. **One phase is ACTIVE at a time.** The status line under each heading says `ACTIVE`, `NEXT`, `LATER` or `DONE`.
+2. **No out-of-phase work.** If something new turns up, it goes in the *Parking lot* at the bottom with a one-line note. It is not built until the owner promotes it into a phase.
+3. **Each phase has a "Done when" list.** A phase is finished only when every line is true and shown (test output or screenshot). Finished work is reported against that list, and the owner signs off before the next phase starts.
+4. **Scope stays fixed.** A task does what its line says. If fixing it uncovers more, add it to the parking lot (or to a later phase) instead of widening the task.
+5. **Engine changes must keep `npm run audit:generation` clean** (no crashes, no data errors, timing mismatches no worse than the last recorded number). Weight and load logic needs unit tests.
+6. **Commit checkpoint between phases.** When the owner says "start a new wave", the finished phase is committed first (automatically, after typecheck and `npm run check:release`), then the new phase begins. Otherwise commits happen only when the owner asks. There are 200+ uncommitted files right now, so the first commit will be large.
+7. **Dev flags stay safe:** `TEST_ACCOUNT_SWITCH` is `false` and `DEV_FORCE_PRO` is `null` whenever a phase ends (`npm run check:release`).
+8. **Update this file** when a phase finishes (tick the boxes, record the audit numbers, change the status lines).
+
+Current audit baseline (deterministic since Phase 1: the sweep pins the date and the random seed): 972 runs, 0 crashes, 0 duplicate names, 0 database errors, 33 timing mismatches. Run `npm run audit:generation` (database check, then the sweep).
+
+---
+
+## Phase 1: Data and engine correctness
+Status: **DONE, awaiting sign-off**
+
+Goal: the exercise database and generator are internally correct before anything is built on them.
+
+- [x] Sled Push and Sled Pull tracked in distance (meters), with sensible ranges and pace
+- [x] Wall Sit tracked in seconds; scan every other hold or isometric still tracked in reps
+- [x] Fix the 10 `substitutes` ids that point at exercises that don't exist; give the 3 exercises with none a substitute
+- [x] Hip abduction and adduction muscle mapping finished
+- [x] Add a database integrity check to `scripts/audit/sweep.js` (substitutes exist, tracking metric vs rep range makes sense, required fields present) so these can't return
+- [x] Remaining timing misses: 20-min Pilates and Mobility fixed; Hybrid 75-90 min improved (see parking lot for what's left)
+- [x] Small note in the UI that Hyrox Half/Full Simulation ignore the duration slider
+
+Not in scope: new exercises, new content, UI redesigns.
+Done when: the integrity check passes with 0 errors; the sweep shows 0 crashes and fewer timing mismatches than the baseline; Sled and Wall Sit generate with correct units (shown in a sample workout).
+
+## Phase 2: Suggested weight overhaul
+Status: **NEXT**
+
+Goal: the weight suggested for each exercise is close to what the user can actually do for the target reps, finishing at or near failure.
+
+What the audit found (2026-11-30): two calculators (engine `stage5` and `getSuggestedWeight` in `WorkoutTrackingContext`); the user-facing one uses all-time best 1RM, adds +10/5/2.5 lb on top of the failure weight, has no reps-in-reserve target, ignores style, uses bodyweight almost never, gives every set the same weight, and ignores whether last session was easy or missed.
+
+- [ ] One shared calculator (pure functions, no UI) used by both the engine and the context
+- [ ] Inputs: recent history (last ~6 weeks, recent sessions weighted more), target reps, style, role (main lift vs accessory), equipment, sex, level, bodyweight
+- [ ] Target reps in reserve by style and role (for example main lifts 1-2, isolation 0-1; Strength heavier and lower-rep than Bodybuilding)
+- [ ] Progression from performance: add weight only if every rep was hit with reps left; hold if it was close; drop about 5% after a miss
+- [ ] Better first-time weights from bodyweight and strength standards (use the unused `multiplier` field in the load table) instead of a fixed table
+- [ ] Optional ramp-up or drop sets
+- [ ] Quick "too light / just right / too heavy" check after the first set that corrects the rest of the session
+- [ ] Unit tests covering: new user, returning user, long layoff, high-rep sets, missed reps, dumbbells vs barbells, each style
+
+Not in scope: changing rep targets, rest times, exercise selection.
+Done when: the unit tests pass; a table of sample users (new, intermediate, returning) shows suggested weights that land within about 1-3 reps of failure; the two old calculators are gone or call the shared one; audit baseline unchanged.
+
+## Phase 3: Verify what was never seen
+Status: **LATER**
+
+Goal: everything built in v1.2 and after has been seen working, or fixed.
+
+- [ ] Advent medal celebration and the profile medal shelf (use `ADVENT_FAKE_DATE` and seeded runs)
+- [ ] Start Run uses the challenge distance as its target
+- [ ] "Start Plan Run" label and the run-type menu on plan days
+- [ ] Smart Auto "Recommended today" hint in the Modify drawer
+- [ ] Avatar and title no longer vanish after closing a sheet
+- [ ] Profile photo resize (needs the 1.2 build)
+- [ ] New suggested weights shown correctly on the workout screen (from Phase 2)
+- [ ] Training Score screens that might still read the old lifetime score
+
+Not in scope: new features.
+Done when: each item has a screenshot or a fix plus a screenshot; anything broken is fixed in this phase.
+
+## Phase 4: Cleanup
+Status: **LATER**
+
+- [ ] Three TypeScript errors: `run.tsx` ('threshold'), `MealEntryRow` and `SwipeableExerciseRow` (`activeOffsetX`)
+- [ ] Find every reader of the old lifetime `ctx.trainingScore`; remove it or point it at the new score
+- [ ] Check how often the Zeal Tip sheet appears for a real user and cap it if needed
+- [ ] Review the hand-set `style_popularity` values (see Parking lot for a data-driven option)
+- [ ] Remove dead code left over from the redesigns
+
+Done when: `npx tsc --noEmit` has 0 errors; the old score has no remaining readers.
+
+## Phase 5: Release 1.2.1
+Status: **LATER**
+
+- [ ] Commit checkpoint (owner approves)
+- [ ] `npm run check:release` passes
+- [ ] EAS iOS production build, then TestFlight
+- [ ] TestFlight regression checklist: workout generation, Auto split, No Equipment, weights, Run tab, Advent, exercise page, Training Score
+
+Done when: the build is processed in TestFlight and the checklist is ticked on a real device.
+
+## Phase 6: Content and media (v1.3)
+Status: **LATER**
+
+- [ ] How-to steps for the ~175 exercises still on template text, in batches by muscle group (chest first), each batch spot-checked by the owner
+- [ ] Add-to-workout from the exercise catalog
+- [ ] Media: read MuscleWiki's terms and docs in full, match its list against the 267 exercises, pilot about 20, decide with the owner
+- [ ] Confirm where the current GIFs came from and that they can be used
+
+Done when: every exercise has hand-written steps; the media decision is made and recorded here.
+
+---
+
+## Parking lot (not scheduled; promote only when the owner says so)
+
+- Friends and workout partners (Strava-style feed, shared plans, progress, runs, group workouts: one person builds a workout, the group starts it, sees who finished). Possibly a Community tab.
+- Native iOS tab bar pill can't be switched off by the breaker; fonts and header text only change on reload
+- Remaining breaker panels: Generation, Features, Motion and haptics, Debug overlays, Health and sensors
+- Data-driven exercise popularity (from completions and swaps instead of hand-set numbers)
+- Preference learning from skips and deletions
+- Run tab extras: shoe tracking, goal chips, audio and auto-pause shortcuts
+- Timing, found in Phase 1: with warm-up and cool-down switched off, Strength, Bodybuilding, Hybrid and Low-Impact land about 15-20% under the slider (the engine's budget leaves room for them). Decide whether the slider means total time or working time.
+- Timing, found in Phase 1: 90-min Bodybuilding with No Equipment or dumbbells only is pool-limited (about 50-65% of the slider); 20-min CrossFit, Hybrid and Low-Impact still run a bit long because of fixed minimum exercise counts.
+- Hyrox station reps: Sled Push/Pull now generate in meters; check how the workout screen logs distance sets.
+- Sled/carry and other small oddities found later go here first

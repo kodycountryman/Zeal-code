@@ -1,0 +1,11 @@
+{
+  "name": "zeal-native-sheet",
+  "version": "1.0.0",
+  "description": "Configures native iOS sheet detents and grabber for Zeal+ drawers",
+  "main": "src/index.tsx",
+  "types": "src/index.tsx",
+  "peerDependencies": {
+    "expo": "*",
+    "expo-modules-core": "*"
+  }
+}

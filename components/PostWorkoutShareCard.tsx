@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import type { WorkoutLog } from '@/context/WorkoutTrackingContext';
 import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   log: WorkoutLog;
@@ -139,7 +140,7 @@ const styles = StyleSheet.create({
   },
   styleBadgeText: {
     fontSize: 28,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: '#fff',
     letterSpacing: 3,
   },
@@ -152,7 +153,7 @@ const styles = StyleSheet.create({
   },
   date: {
     fontSize: 36,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     color: 'rgba(255,255,255,0.55)',
     letterSpacing: 0.5,
     marginTop: -16,
@@ -176,13 +177,13 @@ const styles = StyleSheet.create({
   },
   statUnit: {
     fontSize: 32,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     color: 'rgba(255,255,255,0.6)',
     marginTop: -8,
   },
   statLabel: {
     fontSize: 22,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: 'rgba(255,255,255,0.45)',
     letterSpacing: 3,
     marginTop: 24,

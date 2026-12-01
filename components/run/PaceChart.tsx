@@ -6,6 +6,7 @@ import { runOnJS } from 'react-native-reanimated';
 import { useZealTheme } from '@/context/AppContext';
 import { RoutePoint, RunUnits } from '@/types/run';
 import { paceToSecondsPerMile, paceToSecondsPerKm, formatPace } from '@/services/runTrackingService';
+import { FONT } from '@/constants/typography';
 
 interface Props {
   route: RoutePoint[];
@@ -299,12 +300,12 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   axisLabel: {
     position: 'absolute',
     fontSize: 9,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     paddingHorizontal: 4,
     paddingVertical: 2,
   },
@@ -329,11 +330,11 @@ const styles = StyleSheet.create({
   },
   tooltipPace: {
     fontSize: 13,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.2,
   },
   tooltipTime: {
     fontSize: 10,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
 });

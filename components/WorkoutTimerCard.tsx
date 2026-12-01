@@ -8,8 +8,8 @@ import {
   Platform,
   UIManager,
   Animated as RNAnimated,
-  Switch,
 } from 'react-native';
+import ZealSwitch from '@/components/ZealSwitch';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -23,6 +23,7 @@ import * as Haptics from 'expo-haptics';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking, useRestTimeRemaining } from '@/context/WorkoutTrackingContext';
+import { FONT } from '@/constants/typography';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -258,7 +259,7 @@ function WorkoutTimerCard({ accent }: { accent: string }) {
             <Text style={[styles.restLabel, { color: colors.textMuted }]}>REST</Text>
             <View style={styles.autoRestRow}>
               <Text style={[styles.autoRestLabel, { color: colors.textMuted }]}>Auto Rest</Text>
-              <Switch
+              <ZealSwitch
                 value={tracking.autoRestTimer}
                 onValueChange={handleAutoRestToggle}
                 trackColor={{ false: isDark ? '#3a3a3a' : '#d1d1d6', true: 'rgba(248,113,22,0.4)' }}
@@ -346,7 +347,7 @@ const styles = StyleSheet.create({
   },
   presetBtnText: {
     fontSize: 13,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   vertDivider: {
     width: 1,
@@ -365,7 +366,7 @@ const styles = StyleSheet.create({
   },
   minimizedTime: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   chevronCancelRow: {
     flexDirection: 'row',
@@ -388,7 +389,7 @@ const styles = StyleSheet.create({
   },
   autoRestLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 0.2,
   },
   autoRestSwitch: {
@@ -396,12 +397,12 @@ const styles = StyleSheet.create({
   },
   restLabel: {
     fontSize: 10,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     letterSpacing: 2,
   },
   countdown: {
     fontSize: 44,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -2,
     lineHeight: 50,
   },
@@ -428,7 +429,7 @@ const styles = StyleSheet.create({
   },
   cancelText: {
     fontSize: 13,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
   },
   secondaryBtn: {
     width: 34,

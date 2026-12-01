@@ -17,6 +17,7 @@ import type { AppIconName } from '@/constants/iconMap';
 import { useSubscription, PaywallVersion } from '@/context/SubscriptionContext';
 import { PRO_GOLD } from '@/services/proGate';
 import { SWIFT_REANIMATED_SPRING } from '@/constants/animation';
+import { FONT } from '@/constants/typography';
 
 const ORANGE = '#f87116';
 const BG = '#0c0c0f';
@@ -476,7 +477,7 @@ const styles = StyleSheet.create({
   },
   proLabel: {
     fontSize: 12,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: GOLD,
     letterSpacing: 6,
     marginTop: 2,
@@ -497,7 +498,7 @@ const styles = StyleSheet.create({
   },
   contractBadgeText: {
     fontSize: 11,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: 'rgba(255,255,255,0.75)',
     letterSpacing: 1.5,
   },
@@ -538,7 +539,7 @@ const styles = StyleSheet.create({
   },
   featureLabel: {
     fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     color: TEXT,
   },
   featureSub: {
@@ -577,7 +578,7 @@ const styles = StyleSheet.create({
   },
   pricePer: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     color: TEXT_SEC,
     letterSpacing: 1.5,
     marginTop: 2,
@@ -592,7 +593,7 @@ const styles = StyleSheet.create({
   },
   trialPillText: {
     fontSize: 12,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: 'rgba(255,255,255,0.85)',
   },
   priceDivider: {
@@ -618,7 +619,7 @@ const styles = StyleSheet.create({
   },
   compareTitle: {
     fontSize: 11,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     color: 'rgba(255,255,255,0.35)',
     letterSpacing: 2,
     marginBottom: 12,
@@ -657,7 +658,7 @@ const styles = StyleSheet.create({
   },
   coreColTitle: {
     fontSize: 14,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: 'rgba(255,255,255,0.5)',
   },
   coreColSubtitle: {
@@ -666,7 +667,7 @@ const styles = StyleSheet.create({
   },
   proColTitle: {
     fontSize: 14,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: '#ffffff',
   },
   proColSubtitle: {
@@ -694,11 +695,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: 'rgba(255,255,255,0.9)',
     flex: 1,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   comparePlusMore: {
     fontSize: 12,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     textAlign: 'center',
     marginTop: 4,
   },
@@ -732,7 +733,7 @@ const styles = StyleSheet.create({
   ctaBtnText: {
     color: '#fff',
     fontSize: 18,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: -0.3,
   },
   restoreText: {

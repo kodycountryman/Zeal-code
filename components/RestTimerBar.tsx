@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, PanResponder, Switch } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, PanResponder } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -10,6 +10,7 @@ import Animated, {
   Easing,
   cancelAnimation,
 } from 'react-native-reanimated';
+import ZealSwitch from '@/components/ZealSwitch';
 import * as Haptics from 'expo-haptics';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
@@ -207,7 +208,7 @@ function RestTimerBar() {
           ) : (
             <View style={styles.autoRestRow}>
               <Text style={[styles.autoRestLabel, { color: isDark ? '#888' : '#777' }]}>Auto Rest</Text>
-              <Switch
+              <ZealSwitch
                 value={tracking.autoRestTimer}
                 onValueChange={handleAutoRestToggle}
                 trackColor={{ false: isDark ? '#3a3a3a' : '#d1d1d6', true: 'rgba(248,113,22,0.4)' }}

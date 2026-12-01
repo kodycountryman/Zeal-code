@@ -45,6 +45,7 @@ import { addDays } from '@/services/nutritionUtils';
 
 // AI Scanner
 import { scanFood, type AIFoodResult } from '@/services/aiFoodScanner';
+import { FONT } from '@/constants/typography';
 
 // ═══════════════════════════════════════════════════════
 // NutritionScreen — Daily nutrition tracking view
@@ -358,7 +359,7 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
   },
   copyBtnText: {
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     fontSize: 14,
   },
   bottomSpacer: {
@@ -372,7 +373,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   scanText: {
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     fontSize: 16,
   },
 });

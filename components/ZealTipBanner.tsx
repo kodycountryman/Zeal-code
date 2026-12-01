@@ -7,16 +7,21 @@ import {
   Easing,
   TouchableOpacity,
   Modal,
-  Switch,
   Platform,
   PanResponder,
 } from 'react-native';
+import ZealSwitch from '@/components/ZealSwitch';
+import { BreakerGlass } from '@/components/BreakerGlass';
+import BaseDrawer from '@/components/drawers/BaseDrawer';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
+import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useAppContext, useZealTheme } from '@/context/AppContext';
 import { ZEAL_TIPS } from '@/constants/zealTips';
 import { useAppTour } from '@/context/AppTourContext';
 import { useSubscription } from '@/context/SubscriptionContext';
+import { FONT } from '@/constants/typography';
 
 const ACCENT = '#f87116';
 const BANNER_DELAY_MS = 5500;
@@ -165,6 +170,7 @@ export default function ZealTipBanner() {
           ]}
           {...panResponder.panHandlers}
         >
+         <BreakerGlass breaker="toastGlass" intensity={isDark ? 70 : 55} tint={isDark ? 'dark' : 'light'} style={[styles.glass, { backgroundColor: isDark ? 'rgba(34,34,34,0.9)' : 'rgba(255,255,255,0.9)' }]}>
           <TouchableOpacity
             onPress={handleTap}
             activeOpacity={0.88}
@@ -181,74 +187,48 @@ export default function ZealTipBanner() {
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 style={styles.closeBtn}
               >
-                <PlatformIcon name="x" size={13} color="rgba(255,255,255,0.4)" strokeWidth={2.5} />
+                <PlatformIcon name="x" size={13} color={colors.textMuted} strokeWidth={2.5} />
               </TouchableOpacity>
             </View>
 
             {/* Tip body */}
-            <Text style={styles.tipText} numberOfLines={2}>
+            <Text style={[styles.tipText, { color: colors.text }]} numberOfLines={2}>
               {currentTip.tip}
             </Text>
-
-            {/* Progress bar */}
-            <View style={styles.progressTrack}>
-              <Animated.View style={[styles.progressBar, { width: progressWidth }]} />
-            </View>
           </TouchableOpacity>
+         </BreakerGlass>
         </Animated.View>
       )}
 
-      {/* Tap-to-view Modal */}
-      <Modal
+      {/* Tap-to-view sheet */}
+      <BaseDrawer
         visible={modalOpen}
-        transparent
-        animationType="fade"
-        statusBarTranslucent
-        onRequestClose={() => setModalOpen(false)}
+        onClose={() => setModalOpen(false)}
+        header={<DrawerHeader title="Zeal Tip" onClose={() => setModalOpen(false)} />}
+        backgroundColor={colors.background}
       >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, { backgroundColor: isDark ? '#1a1a1a' : '#f5f5f5', borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)' }]}>
-            {/* Icon */}
-            <View style={styles.modalIconWrap}>
-              <PlatformIcon name="lightbulb" size={26} color={ACCENT} strokeWidth={2} />
+        <View style={styles.sheetBody}>
+          <GroupedSection>
+            <View style={styles.tipBlock}>
+              <PlatformIcon name="lightbulb" size={22} color={ACCENT} strokeWidth={2} />
+              <Text style={[styles.sheetTip, { color: colors.text }]}>{currentTip.tip}</Text>
             </View>
-
-            {/* Title */}
-            <Text style={[styles.modalTitle, { color: isDark ? '#fff' : '#111' }]}>Zeal Tip</Text>
-
-            {/* Tip */}
-            <Text style={[styles.modalBody, { color: isDark ? 'rgba(255,255,255,0.75)' : 'rgba(0,0,0,0.65)' }]}>
-              {currentTip.tip}
-            </Text>
-
-            {/* Divider */}
-            <View style={[styles.divider, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)' }]} />
-
-            {/* Toggle row */}
-            <View style={styles.toggleRow}>
-              <View>
-                <Text style={[styles.toggleLabel, { color: isDark ? '#fff' : '#111' }]}>Show Zeal Tips</Text>
-                <Text style={[styles.toggleSub, { color: isDark ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.4)' }]}>Hints shown on app open</Text>
-              </View>
-              <Switch
-                value={notifPrefs.zealTipsEnabled}
-                onValueChange={(v) => saveNotifPrefs({ zealTipsEnabled: v })}
-                trackColor={{ false: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.15)', true: `${ACCENT}50` }}
-                thumbColor={notifPrefs.zealTipsEnabled ? ACCENT : (isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.3)')}
-              />
-            </View>
-
-            {/* Got it CTA */}
-            <TouchableOpacity
-              style={styles.gotItBtn}
-              onPress={() => setModalOpen(false)}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.gotItText}>Got it</Text>
-            </TouchableOpacity>
-          </View>
+          </GroupedSection>
+          <GroupedSection footer="Hints shown when you open the app.">
+            <ListRow
+              label="Show Zeal Tips"
+              trailing={
+                <ZealSwitch
+                  value={notifPrefs.zealTipsEnabled}
+                  onValueChange={(v) => saveNotifPrefs({ zealTipsEnabled: v })}
+                  trackColor={{ false: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.15)', true: `${ACCENT}50` }}
+                  thumbColor={notifPrefs.zealTipsEnabled ? ACCENT : (isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.3)')}
+                />
+              }
+            />
+          </GroupedSection>
         </View>
-      </Modal>
+      </BaseDrawer>
     </>
   );
 }
@@ -259,21 +239,24 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     zIndex: 9999,
-    borderRadius: 26,
-    overflow: 'hidden',
-    backgroundColor: 'rgba(18,18,18,0.94)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.35,
+    shadowOpacity: 0.25,
     shadowRadius: 16,
     elevation: 12,
   },
+  glass: {
+    borderRadius: 26,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+  },
+  sheetBody: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12 },
+  tipBlock: { padding: 18, gap: 12 },
+  sheetTip: { fontSize: 17, lineHeight: 24, ...FONT.regular },
   bannerInner: {
     paddingHorizontal: 14,
     paddingTop: 12,
-    paddingBottom: 0,
+    paddingBottom: 14,
     gap: 6,
   },
   headerRow: {
@@ -292,7 +275,7 @@ const styles = StyleSheet.create({
   tagLabel: {
     flex: 1,
     fontSize: 11,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: ACCENT,
     letterSpacing: 0.5,
     textTransform: 'uppercase',
@@ -302,8 +285,7 @@ const styles = StyleSheet.create({
   },
   tipText: {
     fontSize: 13,
-    fontFamily: 'Outfit_400Regular',
-    color: 'rgba(255,255,255,0.82)',
+    ...FONT.regular,
     lineHeight: 19,
   },
   progressTrack: {
@@ -346,12 +328,12 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 20,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     textAlign: 'center',
   },
   modalBody: {
     fontSize: 15,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     textAlign: 'center',
     lineHeight: 23,
   },
@@ -368,11 +350,11 @@ const styles = StyleSheet.create({
   },
   toggleLabel: {
     fontSize: 15,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
   },
   toggleSub: {
     fontSize: 12,
-    fontFamily: 'Outfit_400Regular',
+    ...FONT.regular,
     marginTop: 2,
   },
   gotItBtn: {
@@ -386,7 +368,7 @@ const styles = StyleSheet.create({
   },
   gotItText: {
     fontSize: 16,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: '#fff',
   },
 });

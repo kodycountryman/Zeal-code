@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { RunLog, METERS_PER_MILE, METERS_PER_KM, RoutePoint } from '@/types/run';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
+import { FONT } from '@/constants/typography';
 
 // Phase 9: real-map background. Lazy-load react-native-maps so the bundle
 // still loads in Expo Go (where we fall back to the SVG-only renderer).
@@ -522,7 +523,7 @@ const styles = StyleSheet.create({
   },
   dateLabel: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     letterSpacing: 0.3,
     color: 'rgba(255,255,255,0.55)',
   },
@@ -540,7 +541,7 @@ const styles = StyleSheet.create({
   },
   heroUnit: {
     fontSize: 22,
-    fontFamily: 'Outfit_600SemiBold',
+    ...FONT.semibold,
     color: 'rgba(255,255,255,0.55)',
     letterSpacing: -0.3,
   },
@@ -575,7 +576,7 @@ const styles = StyleSheet.create({
   },
   splitPillPace: {
     fontSize: 10,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     color: '#fff',
     letterSpacing: -0.1,
   },
@@ -613,12 +614,12 @@ const styles = StyleSheet.create({
   },
   statValueSuffix: {
     fontSize: 11,
-    fontFamily: 'Outfit_500Medium',
+    ...FONT.medium,
     color: 'rgba(255,255,255,0.55)',
   },
   statLabel: {
     fontSize: 9,
-    fontFamily: 'Outfit_700Bold',
+    ...FONT.bold,
     letterSpacing: 0.8,
     color: 'rgba(255,255,255,0.5)',
   },
