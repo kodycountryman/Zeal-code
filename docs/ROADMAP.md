@@ -171,7 +171,7 @@ Done when: finishing a plan (workout and run) from the app shows the celebration
 ---
 
 ## Phase 11: Partner workouts, medal share card, finishing touches
-Status: **ACTIVE (plan agreed 2026-12-01, not started)**
+Status: **BUILT 2026-12-01, awaiting owner sign-off, a TestFlight build, and the device checklist (11d)**
 
 Owner decisions: partner = quick profile only (name, sex, level, bodyweight; no learning, no own score); one shared set with two rest timers; turned on inside the Modify drawer; several saved partners, pick per workout. Medal card = poster on a tinted gradient, showing plan name + tier, days done and percent, Zeal+ wordmark.
 
@@ -216,6 +216,33 @@ Built 2026-12-01: `components/medals/MedalShareCard.tsx` and `services/medalShar
 - [ ] `docs/device-checklist.md` written (one page, tap-through); owner runs it on the newest TestFlight build and reports failures
 
 Done when: partner mode works end to end on the simulator, the medal card shares as an image, the checklist doc exists, and each item above is seen on screen or noted as not seen.
+
+## Phase 12: Home redesign (iOS glass, one card shell, simpler Home)
+Status: **PLANNED (owner answers 2026-12-01), not started; waits for Phase 11 sign-off and an explicit go-ahead**
+
+Principle: Home answers "what do I do now?" in two seconds. Few cards, one main card, as little resistance as possible.
+
+Owner decisions:
+- Direction: Liquid Glass cards (translucent, tinted, rounded continuous corners). Faint glow behind, tinted to today's workout style color. Only the main workout card gets a tint; everything else is neutral glass.
+- Main workout card: ONE shell with four states (same size, position, tint): Ready (Start), In progress (Resume), Done (short summary: time, volume, PRs, plus "Tomorrow: next session"; tap for the full log), Rest day (recovery: muscle readiness glance plus what's next). New user with no plan: the same card with a ready-made first workout and Start; offer a plan afterwards. When a workout plan and a run plan are both due today: one card, two rows (workout on top, run below).
+- Training Score card: ring (about 80pt, number inside) on the left; tier, weekly change and a 28-day sparkline on the right, all one card. Tap opens Insights; the (i) opens the "what moves it" sheet. Below it, keep the four quick metric slots (`useMetricSlots`, `constants/metricSlots.ts`): stock picks fill the first three (starting with Readiness and Weekly Target as a live ring; third to be chosen), the far-right slot stays empty with the + button. Tapping a slot opens its detail; each slot shows live data. Readiness can act as a quick button. Nutrition is not a live feature, so no nutrition slot or card.
+- Cards on Home: week strip (stays the glass pill, top), main workout card, Training Score card, Run Plan (only with a run plan, folded into the main card as a second row when due today), Advent banner kept as it is through its season.
+- Slim down: "Finish your profile" becomes a small dismissible banner; "No insights yet" hidden until there is data; the quote becomes one small line.
+- Order top to bottom: week strip, main card, score card (with slots), extras.
+- Motion: subtle (numbers count up, soft haptics, cards ease in). Dock and + button unchanged.
+- Open to adding or removing cards later if they cut friction; each must save a tap or help a decision.
+
+Build list (proposed):
+- [ ] `HomeTodayCard` shell with Ready / In progress / Done / Rest day states, tinted to the style color; replaces the "Day 1", "For Today", Run Plan and logged-today rows on Home
+- [ ] Day-one / no-plan state uses a ready-made first workout
+- [ ] Two-row variant when workout and run plans are both due
+- [ ] Faint style-colored glow behind the cards; glass card treatment (continuous corners, thin edge, neutral tint)
+- [ ] Training Score card: ring + sparkline layout; keep the four metric slots with new stock picks and the empty + slot; make sure each metric updates live
+- [ ] Slim "Finish your profile" banner; hide "No insights yet" without data; one-line quote
+- [ ] Subtle motion and haptics
+- [ ] Seen on simulator in all states: new user, plan ready, in progress, done, rest day, two plans due
+
+Done when: Home looks and behaves as above in every state, matches the glass language of the redesigned drawers, and each state has been seen on screen.
 
 ## Parking lot (not scheduled; promote only when the owner says so)
 
