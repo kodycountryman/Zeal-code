@@ -262,7 +262,7 @@ export default function RunScreen() {
     const prescription = ctx.getTodayRunPrescription?.();
     const runType = prescription?.run_type;
     if (runType && !prescription?.is_rest && RUN_TYPE_OPTIONS.some(o => o.value === runType)) {
-      setSelectedRunType(runType);
+      setSelectedRunType(runType as RunType);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ctx.activeRunPlan?.id]);
@@ -408,11 +408,6 @@ export default function RunScreen() {
       };
       const healthConnected = healthService.isConnected();
       const result = await run.saveRun(finalLog);
-
-      // Phase 13: credit run training score toward home-screen total
-      if (result.trainingScore > 0) {
-        ctx.setTrainingScore(ctx.trainingScore + result.trainingScore);
-      }
 
       // Phase 5b: mark the day complete on whichever plan this run was linked to
       // (run plan or hybrid workout plan). markDayCompleted updates the workout

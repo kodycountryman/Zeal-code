@@ -1523,7 +1523,6 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     setWeeklyHoursMin(newMinutes);
     AsyncStorage.setItem(WEEKLY_HOURS_KEY, JSON.stringify({ weekStart: getWeekStart(), minutes: newMinutes })).catch(console.warn);
 
-    ctx.setTrainingScore(ctx.trainingScore + score.finalScore);
     ctx.setTargetDone(ctx.targetDone + score.finalScore);
 
     const hours = Math.round(newMinutes / 60 * 10) / 10;
@@ -1607,9 +1606,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
    * PostWorkoutSheet when the user taps "Save Feedback" with at least one
    * field touched.
    *
-   * If starRating changes, recompute the training score and adjust
-   * ctx.trainingScore by the delta so the home dashboard stays in sync with
-   * the saved log.
+   * If starRating changes, recompute the session training score on the saved log.
    *
    * Marks `feedbackComplete = true` so the WorkoutLogDetail "Add feedback"
    * CTA disappears for this log on subsequent views.
@@ -1637,14 +1634,12 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     const starToDifficulty: Record<number, DifficultyLevel> = { 1: 'easy', 2: 'easy', 3: 'moderate', 4: 'hard', 5: 'brutal' };
 
     // Recompute score only when star rating actually changed. Use confirmedPRs
-    // for the bonus (they're still in state from beginPostWorkout). Patch the
-    // home dashboard's training score by the delta.
+    // for the bonus (they're still in state from beginPostWorkout).
     let newScore = old.trainingScore;
     if (patch.starRating !== undefined && patch.starRating !== old.starRating) {
       const breakdown = calculateScore(newStars, confirmedPRs);
       newScore = breakdown.finalScore;
       const delta = newScore - old.trainingScore;
-      ctx.setTrainingScore(ctx.trainingScore + delta);
       ctx.setTargetDone(ctx.targetDone + delta);
       setSessionScoreBreakdown(breakdown);
     }
@@ -1829,7 +1824,6 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       AsyncStorage.setItem(PR_KEY, JSON.stringify(updatedPRs)).catch(console.warn);
     }
 
-    ctx.setTrainingScore(ctx.trainingScore + score);
     ctx.setTargetDone(ctx.targetDone + score);
     if (muscleGroups.length > 0) {
       ctx.setMuscleReadiness(recalculateReadinessFromHistory(newHistory, new Date()));
@@ -1970,9 +1964,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     const logToRemove = workoutHistory.find(l => l.id === logId);
     if (logToRemove) {
       const sessionScore = logToRemove.trainingScore ?? 0;
-      const newScore = Math.max(0, ctx.trainingScore - sessionScore);
       const newTargetDone = Math.max(0, ctx.targetDone - sessionScore);
-      ctx.setTrainingScore(newScore);
       ctx.setTargetDone(newTargetDone);
 
       const logDuration = logToRemove.duration;
@@ -1990,14 +1982,13 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
           if (raw) {
             try {
               const d = JSON.parse(raw);
-              d.trainingScore = newScore;
               d.targetDone = newTargetDone;
               if (logDuration > 0) {
                 const hv = Math.round(newMinutes / 60 * 10) / 10;
                 d.hoursTrainedToday = hv >= 1 ? `${hv}h` : newMinutes > 0 ? `${newMinutes}m` : '0h';
               }
               AsyncStorage.setItem('@zeal_app_state_v3', JSON.stringify(d)).catch(console.warn);
-              __DEV__ && console.log('[Tracking] Persisted score after removal: score=', newScore, 'targetDone=', newTargetDone);
+              __DEV__ && console.log('[Tracking] Persisted targetDone after removal:', 'targetDone=', newTargetDone);
             } catch (e) {
               __DEV__ && console.log('[Tracking] Failed to persist score after removal:', e);
             }
@@ -2005,7 +1996,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
         }).catch(console.warn);
       });
 
-      __DEV__ && console.log('[Tracking] Removed log, subtracted score:', sessionScore, 'new total:', newScore);
+      __DEV__ && console.log('[Tracking] Removed log, subtracted score:', sessionScore);
     }
 
     const newHistory = workoutHistory.filter(l => l.id !== logId);

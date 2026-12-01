@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
   View,
@@ -26,6 +27,9 @@ import { FONT } from '@/constants/typography';
 const ACCENT = '#f87116';
 const BANNER_DELAY_MS = 5500;
 const BANNER_DURATION_MS = 6700;
+// At most one tip per day, so it doesn't greet the user on every launch.
+const TIP_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+const LAST_TIP_KEY = '@zeal_last_tip_shown';
 
 export default function ZealTipBanner() {
   const insets = useSafeAreaInsets();
@@ -71,7 +75,17 @@ export default function ZealTipBanner() {
     // runs). Tips start appearing from open #2 onward.
     if (appOpenCount < 2) return;
 
+    let cancelled = false;
+    AsyncStorage.getItem(LAST_TIP_KEY).catch(() => null).then((raw) => {
+      if (cancelled) return;
+      const last = raw ? Number(raw) : 0;
+      if (last && Date.now() - last < TIP_COOLDOWN_MS) return;
+      scheduleTip();
+    });
+
+    function scheduleTip() {
     autoTimerRef.current = setTimeout(() => {
+      AsyncStorage.setItem(LAST_TIP_KEY, String(Date.now())).catch(() => {});
       const randomTip = ZEAL_TIPS[Math.floor(Math.random() * ZEAL_TIPS.length)];
       setCurrentTip(randomTip);
       translateY.setValue(-160);
@@ -98,8 +112,10 @@ export default function ZealTipBanner() {
       dismissTimerRef.current = setTimeout(() => dismiss(), BANNER_DURATION_MS);
       hasShownThisSession.current = true;
     }, BANNER_DELAY_MS);
+    }
 
     return () => {
+      cancelled = true;
       if (autoTimerRef.current) clearTimeout(autoTimerRef.current);
       if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
     };

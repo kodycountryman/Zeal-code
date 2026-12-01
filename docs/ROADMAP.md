@@ -76,18 +76,18 @@ Not in scope: new features.
 Done when: each item has a screenshot or a fix plus a screenshot; anything broken is fixed in this phase.
 
 ## Phase 4: Cleanup
-Status: **ACTIVE**
+Status: **DONE** (signed off and committed 2026-12-01)
 
-- [ ] Three TypeScript errors: `run.tsx` ('threshold'), `MealEntryRow` and `SwipeableExerciseRow` (`activeOffsetX`)
-- [ ] Find every reader of the old lifetime `ctx.trainingScore`; remove it or point it at the new score
-- [ ] Check how often the Zeal Tip sheet appears for a real user and cap it if needed
-- [ ] Review the hand-set `style_popularity` values (see Parking lot for a data-driven option)
-- [ ] Remove dead code left over from the redesigns
+- [x] Three TypeScript errors fixed: `run.tsx` cast (the plan's run types and the app's differ; the `.some` check guards it), and the unsupported `activeOffsetX` and `failOffsetY` props removed from `MealEntryRow` and `SwipeableExerciseRow` (the installed Swipeable ignored them, so behavior is unchanged)
+- [x] Old lifetime `ctx.trainingScore` removed: state, persistence, all writers, and the seed data. The per-session score on each log stays
+- [x] Zeal Tip capped at one per 24 hours (remembered between launches); it used to show on every launch from the 2nd open
+- [x] `style_popularity` reviewed: all 267 exercises have values in a sensible range and the top picks per style look right (Squat, Deadlift, Bench for Strength; Lateral Raise, Incline DB Press for Bodybuilding). No change; data-driven version stays in the Parking lot
+- [x] Dead code: 8 unused files deleted (about 2,500 lines: AppWalkthrough, PanDownHandle, PaywallModal_Legacy, PlusSpotlight, PostWorkoutFlow, WorkoutWalkthrough, useDrawerSizing, engineBridge). `SeventyFiveHardProgressDrawer` is unreferenced but belongs to the live 75 Hard feature, so it stayed
 
-Done when: `npx tsc --noEmit` has 0 errors; the old score has no remaining readers.
+Result: `npx tsc --noEmit` shows 0 errors; audit: database 0 errors, 23 load tests pass, 972 runs ok; `check:release` passes.
 
 ## Phase 5: Release 1.2.1
-Status: **LATER**
+Status: **ACTIVE**
 
 - [ ] Commit checkpoint (owner approves)
 - [ ] `npm run check:release` passes

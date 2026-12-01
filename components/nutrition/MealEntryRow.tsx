@@ -74,8 +74,6 @@ export default function MealEntryRow({ entry, onTap, onDelete }: Props) {
       rightThreshold={DELETE_W / 2}
       overshootRight={false}
       friction={1}
-      activeOffsetX={[-8, 8]}
-      failOffsetY={[-5, 5]}
       containerStyle={styles.swipeContainer}
     >
       <Pressable

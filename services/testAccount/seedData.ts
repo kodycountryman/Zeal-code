@@ -538,7 +538,6 @@ export function buildSeedEntries(
 
   const savedWorkouts = variant === 'full' ? allSaved : variant === 'light' ? allSaved.slice(0, 1) : [];
 
-  const trainingScore = logs.reduce((sum, l) => sum + l.trainingScore, 0);
   const equipment = Object.fromEntries(ALL_EQUIPMENT_IDS.map((id: string) => [id, 1]));
 
   const entries: Record<string, unknown> = {
@@ -562,7 +561,6 @@ export function buildSeedEntries(
       selectedEquipment: equipment,
       streak: variant === 'full' ? 23 : variant === 'light' ? 3 : 0,
       lastStreakDate: today,
-      trainingScore,
       healthSyncEnabled: false,
       healthConnected: false,
     },

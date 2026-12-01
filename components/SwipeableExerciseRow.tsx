@@ -176,8 +176,6 @@ function SwipeableExerciseRow({
       onSwipeableOpen={handleSwipeOpen}
       onSwipeableClose={handleSwipeClose}
       enabled={enabled}
-      activeOffsetX={[-8, 8]}
-      failOffsetY={[-5, 5]}
       dragOffsetFromRightEdge={5}
       dragOffsetFromLeftEdge={5}
       animationOptions={{

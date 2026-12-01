@@ -339,7 +339,6 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     });
     return () => sub.remove();
   }, []);
-  const [trainingScore, setTrainingScore] = useState<number>(0);
   const [hoursTrainedToday, setHoursTrainedToday] = useState<string>('0h');
   const [targetDone, setTargetDone] = useState<number>(0);
   const [currentWorkoutTitle, setCurrentWorkoutTitle] = useState<string>('');
@@ -470,7 +469,6 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
               setStreak(rolled.streak);
               setLastStreakDate(rolled.date);
             }
-            if (d.trainingScore !== undefined) setTrainingScore(d.trainingScore);
             if (d.hoursTrainedToday) setHoursTrainedToday(d.hoursTrainedToday);
             if (d.targetDone !== undefined) setTargetDone(d.targetDone);
             if (d.currentWorkoutTitle) setCurrentWorkoutTitle(d.currentWorkoutTitle);
@@ -935,7 +933,6 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       savedGyms,
       streak,
       lastStreakDate,
-      trainingScore,
       hoursTrainedToday,
       targetDone,
       currentWorkoutTitle,
@@ -949,7 +946,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     userName, userPhotoUri, dateOfBirth, heightFt, heightIn, weight, sex, bodyFat,
     fitnessLevel, trainingGoals, specialLifeCase, specialLifeCaseDetail, muscleReadiness,
     appTheme, reflectWorkoutColor, selectedEquipment, savedGyms,
-    streak, lastStreakDate, trainingScore, hoursTrainedToday, targetDone, currentWorkoutTitle,
+    streak, lastStreakDate, hoursTrainedToday, targetDone, currentWorkoutTitle,
     healthSyncEnabled, healthConnected, loaded,
   ]);
 
@@ -1282,7 +1279,6 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     setLastModifyState(null);
     setStreak(1);
     setLastStreakDate(getTodayDateStr());
-    setTrainingScore(0);
     setHoursTrainedToday('0h');
     setTargetDone(0);
     setCurrentWorkoutTitle('');
@@ -1402,7 +1398,6 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       savedGyms: savedGymsForStorage,
       streak: 1,
       lastStreakDate: getTodayDateStr(),
-      trainingScore: 0,
       hoursTrainedToday: '0h',
       targetDone: 0,
       currentWorkoutTitle: '',
@@ -1593,7 +1588,6 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       savedGyms,
       streak,
       lastStreakDate,
-      trainingScore,
       hoursTrainedToday,
       targetDone,
       currentWorkoutTitle,
@@ -1633,7 +1627,6 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     savedGyms,
     streak,
     lastStreakDate,
-    trainingScore,
     hoursTrainedToday,
     targetDone,
     currentWorkoutTitle,
@@ -1747,8 +1740,6 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       setStreak,
       lastStreakDate,
       setLastStreakDate,
-      trainingScore,
-      setTrainingScore,
       hoursTrainedToday,
       setHoursTrainedToday,
       targetDone,
@@ -1815,7 +1806,6 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       workoutOverride, applyWorkoutOverride, clearWorkoutOverride,
       settingsSaveVersion, bumpSettingsSaveVersion, saveSettingsToStorage,
       streak, setStreak, lastStreakDate, setLastStreakDate,
-      trainingScore, setTrainingScore,
       hoursTrainedToday, setHoursTrainedToday,
       targetDone, setTargetDone,
       currentWorkoutTitle, setCurrentWorkoutTitle,
