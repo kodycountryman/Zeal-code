@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { TEST_ACCOUNT_SWITCH } from '@/constants/devFlags';
 import { effectiveBodyweight, roundLoad, minLoadFor } from '@/services/loadSuggestion';
 
 /** A workout partner saved on this phone (in-person partner workouts). No account, nothing leaves the device. */
@@ -55,8 +56,14 @@ export const usePartnerStore = create<State>((set, get) => ({
 }));
 
 Promise.all([AsyncStorage.getItem(PARTNERS_KEY), AsyncStorage.getItem(ACTIVE_KEY)])
-  .then(([p, a]) => {
+  .then(([p, a0]) => {
+    let a = a0;
     const partners = p ? (JSON.parse(p) as Partner[]) : [];
+    // Dev only (test-account switch): make sure a partner exists so the partner screens can be seen.
+    if (__DEV__ && TEST_ACCOUNT_SWITCH && partners.length === 0) {
+      partners.push({ id: 'partner_dev_sarah', name: 'Sarah', sex: 'female', level: 'beginner', bodyweightLbs: 135 });
+      a = 'partner_dev_sarah';
+    }
     usePartnerStore.setState({
       partners,
       activeId: a && partners.some((x) => x.id === a) ? a : null,
@@ -104,16 +111,20 @@ type SessionState = {
   rest: { endsAt: number; total: number } | null;
   /** Weight the partner chose for a set, keyed `${exerciseId}_${setIndex}`. */
   overrides: Record<string, number>;
+  /** Reps the partner chose for a set, same keys. */
+  repsOverrides: Record<string, number>;
   startRest: (seconds: number) => void;
   addRest: (seconds: number) => void;
   clearRest: () => void;
   setOverride: (key: string, weight: number) => void;
+  setRepsOverride: (key: string, reps: number) => void;
   reset: () => void;
 };
 
 export const usePartnerSession = create<SessionState>((set, get) => ({
   rest: null,
   overrides: {},
+  repsOverrides: {},
   startRest: (seconds) => set({ rest: { endsAt: Date.now() + seconds * 1000, total: seconds } }),
   addRest: (seconds) => {
     const r = get().rest;
@@ -121,5 +132,6 @@ export const usePartnerSession = create<SessionState>((set, get) => ({
   },
   clearRest: () => set({ rest: null }),
   setOverride: (key, weight) => set({ overrides: { ...get().overrides, [key]: weight } }),
-  reset: () => set({ rest: null, overrides: {} }),
+  setRepsOverride: (key, reps) => set({ repsOverrides: { ...get().repsOverrides, [key]: reps } }),
+  reset: () => set({ rest: null, overrides: {}, repsOverrides: {} }),
 }));

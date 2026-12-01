@@ -6,6 +6,39 @@ import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { partnerWeightFor, usePartnerSession, type Partner } from '@/services/partners';
 import { FONT, IOS_TEXT } from '@/constants/typography';
 
+
+/** The partner's weight and reps for a set: your numbers scaled to them, unless they changed them by hand. */
+export function usePartnerSetValues(
+  partner: Partner,
+  exId: string,
+  setIdx: number,
+  userWeight: number,
+  userReps: number,
+  equipment: string,
+) {
+  const ctx = useAppContext();
+  const key = `${exId}_${setIdx}`;
+  const weightOverride = usePartnerSession((s) => s.overrides[key]);
+  const repsOverride = usePartnerSession((s) => s.repsOverrides[key]);
+  const setOverride = usePartnerSession((s) => s.setOverride);
+  const setRepsOverride = usePartnerSession((s) => s.setRepsOverride);
+  const dumbbell = equipment.toLowerCase().includes('dumbbell');
+  const suggested = partnerWeightFor(
+    userWeight,
+    { sex: ctx.sex, level: ctx.fitnessLevel, bodyweightLbs: ctx.weight },
+    partner,
+    { equipment, dumbbell },
+  );
+  return {
+    weight: weightOverride ?? suggested,
+    reps: repsOverride ?? userReps,
+    setWeight: (v: number) => setOverride(key, v),
+    setReps: (v: number) => setRepsOverride(key, v),
+    dumbbell,
+    step: dumbbell ? 2.5 : 5,
+  };
+}
+
 interface Props {
   partner: Partner;
   exId: string;
@@ -22,23 +55,11 @@ interface Props {
 /** One quiet line under a set: the partner's weight and reps. Tap − / + to change their weight. */
 function PartnerSetLine({ partner, exId, setIdx, userWeight, reps, done, equipment, accent }: Props) {
   const { colors } = useZealTheme();
-  const ctx = useAppContext();
   const key = `${exId}_${setIdx}`;
-  const override = usePartnerSession((s) => s.overrides[key]);
-  const setOverride = usePartnerSession((s) => s.setOverride);
-  const dumbbell = equipment.toLowerCase().includes('dumbbell');
-  const step = dumbbell ? 2.5 : 5;
-
-  const suggested = partnerWeightFor(
-    userWeight,
-    { sex: ctx.sex, level: ctx.fitnessLevel, bodyweightLbs: ctx.weight },
-    partner,
-    { equipment, dumbbell },
-  );
-  const weight = override ?? suggested;
+  const { weight, reps: shownReps, setWeight, step } = usePartnerSetValues(partner, exId, setIdx, userWeight, reps, equipment);
   const adjust = (delta: number) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setOverride(key, Math.max(0, weight + delta));
+    setWeight(Math.max(0, weight + delta));
   };
 
   return (
@@ -52,7 +73,7 @@ function PartnerSetLine({ partner, exId, setIdx, userWeight, reps, done, equipme
         </Pressable>
       ) : null}
       <Text style={[styles.value, { color: colors.text }]}>
-        {weight > 0 ? `${weight} lb × ${reps}` : `${reps} reps`}
+        {weight > 0 ? `${weight} lb × ${shownReps}` : `${shownReps} reps`}
       </Text>
       {weight > 0 && !done ? (
         <Pressable onPress={() => adjust(step)} hitSlop={8} accessibilityLabel={`Raise ${partner.name}'s weight`}>
