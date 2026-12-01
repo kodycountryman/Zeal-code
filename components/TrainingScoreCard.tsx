@@ -325,10 +325,7 @@ function TrainingScoreCard({
                     )) : null}
                   </View>
                   <Pressable onPress={cycleTrend} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Showing ${activeTrend?.label}. Tap to change`} testID="trend-metric" style={styles.trendMetricRow}>
-                    <Text style={[styles.trendDelta, { color: mutedColor }]} numberOfLines={1}>
-                      {activeTrend?.label}
-                      {(() => { const d = trend[trend.length - 1] - trend[trend.length - 2]; return d === 0 ? '  ·  steady' : `  ·  ${d > 0 ? '+' : '−'}${activeTrend!.format(Math.abs(d))} vs last week`; })()}
-                    </Text>
+                    <Text style={[styles.trendDelta, { color: mutedColor }]} numberOfLines={1}>{activeTrend?.label}</Text>
                   </Pressable>
                 </View>
               </>
@@ -398,7 +395,7 @@ const styles = StyleSheet.create({
   ringNumber: { position: 'absolute', width: 58, textAlign: 'center', fontSize: 23, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.5 },
   ringSide: { flex: 1 },
   trendDelta: { fontSize: 12 },
-  trendMetricRow: { alignItems: 'center', marginTop: 6 },
+  trendMetricRow: { alignItems: 'flex-end', marginTop: 4 },
   trendAxis: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 2, marginTop: 1 },
   trendAxisText: { fontSize: 10 },
   titleWithInfo: { flexDirection: 'row', alignItems: 'center', gap: 7 },
