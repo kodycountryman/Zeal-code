@@ -6,7 +6,7 @@ import {
   Animated,
   Pressable,
 } from 'react-native';
-import Svg, { Circle, Polyline } from 'react-native-svg';
+import Svg, { Circle, Polyline, Text as SvgText } from 'react-native-svg';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
@@ -68,6 +68,7 @@ function TrainingScoreCard({
 }: Props) {
   const { colors, accent, isDark } = useZealTheme();
   const progressPercent = Math.min((score / 1000) * 100, 100);
+  const [trendW, setTrendW] = useState(0);
 
   const ctx = useAppContext();
   const tracking = useWorkoutTracking();
@@ -276,14 +277,29 @@ function TrainingScoreCard({
             {trend && trend.length > 1 ? (
               <>
                 <Text style={[styles.trendDelta, { color: mutedColor }]}>
-                  {(() => { const d = trend[trend.length - 1] - trend[Math.max(0, trend.length - 3)]; return d === 0 ? 'Steady this week' : `${d > 0 ? '+' : ''}${d} this week`; })()}
+                  {(() => { const d = trend[trend.length - 1] - trend[trend.length - 2]; return d === 0 ? 'Steady this week' : `${d > 0 ? '+' : ''}${d} this week`; })()}
                 </Text>
-                <Svg width="100%" height={30} viewBox="0 0 120 30" preserveAspectRatio="none" style={{ marginTop: 6 }}>
-                  <Polyline
-                    fill="none" stroke={colors.score} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"
-                    points={(() => { const lo = Math.min(...trend), hi = Math.max(...trend), span = Math.max(1, hi - lo); return trend.map((v, i) => `${(i / (trend.length - 1)) * 120},${27 - ((v - lo) / span) * 24}`).join(' '); })()}
-                  />
-                </Svg>
+                <View onLayout={(e) => setTrendW(e.nativeEvent.layout.width)} style={{ marginTop: 6 }}>
+                  {trendW > 0 ? (() => {
+                    const H = 60, padL = 8, padR = 36, padT = 10, padB = 12;
+                    const lo = Math.min(...trend), hi = Math.max(...trend), span = Math.max(1, hi - lo);
+                    const pts = trend.map((v, i) => ({ x: padL + (i / (trend.length - 1)) * (trendW - padL - padR), y: padT + (1 - (v - lo) / span) * (H - padT - padB), v }));
+                    const last = pts[pts.length - 1];
+                    return (
+                      <Svg width={trendW} height={H}>
+                        <Polyline fill="none" stroke={colors.score} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" points={pts.map((p) => `${p.x},${p.y}`).join(' ')} />
+                        {pts.slice(0, -1).map((p, i) => <Circle key={i} cx={p.x} cy={p.y} r={3.5} fill={colors.score} />)}
+                        <Circle cx={last.x} cy={last.y} r={5.5} fill={isDark ? '#1c1c1e' : '#ffffff'} stroke={colors.score} strokeWidth={2.5} />
+                        <SvgText x={last.x + 11} y={last.y + 4} textAnchor="start" fill={colors.text} fontSize={12} fontWeight="600">{String(last.v)}</SvgText>
+                      </Svg>
+                    );
+                  })() : <View style={{ height: 60 }} />}
+                  <View style={{ height: 14 }}>
+                    {trendW > 0 ? ['4w', '3w', '2w', '1w', 'Now'].slice(5 - trend.length).map((l, i, arr) => (
+                      <Text key={l} style={[styles.trendAxisText, { color: mutedColor, position: 'absolute', width: 28, textAlign: 'center', left: 8 + (i / (arr.length - 1)) * (trendW - 8 - 36) - 14 }]}>{l}</Text>
+                    )) : null}
+                  </View>
+                </View>
               </>
             ) : null}
           </View>
@@ -350,6 +366,8 @@ const styles = StyleSheet.create({
   ringNumber: { position: 'absolute', width: 58, textAlign: 'center', fontSize: 23, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.5 },
   ringSide: { flex: 1 },
   trendDelta: { fontSize: 12, marginTop: 2 },
+  trendAxis: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 2, marginTop: 1 },
+  trendAxisText: { fontSize: 10 },
   titleWithInfo: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   card: {
     borderRadius: 26,

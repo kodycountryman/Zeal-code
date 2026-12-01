@@ -24,7 +24,6 @@ import { computeTrainingScore } from '@/services/trainingScore';
 import TrainingScoreSheet from '@/components/drawers/TrainingScoreSheet';
 import StreakBottomSheet from '@/components/StreakBottomSheet';
 import ZealBackground from '@/components/ZealBackground';
-import AmbientGlow from '@/components/AmbientGlow';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import GlassCard from '@/components/GlassCard';
 import LoggedTodayRows from '@/components/LoggedTodayRows';
@@ -327,10 +326,10 @@ export default function HomeScreen() {
   }, [ctx.targetDone, tracking.isWorkoutActive, tracking.liveTrainingScore]);
 
   const tier = scoreResult.tier;
-  // Score at 8 evenly spaced days over the last 28 (oldest first) for the card's sparkline.
+  // Score at 5 weekly points over the last 28 days (oldest first) for the card's trend.
   const scoreTrend = useMemo(() => {
     const out: number[] = [];
-    for (let back = 28; back >= 0; back -= 4) {
+    for (let back = 28; back >= 0; back -= 7) {
       const d = new Date();
       d.setDate(d.getDate() - back);
       out.push(computeTrainingScore(tracking.workoutHistory, run.runHistory, run.runPRs, ctx.streak, d).score);
@@ -662,7 +661,6 @@ export default function HomeScreen() {
       onAvatarPress={() => setProfileVisible(true)}
     >
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <AmbientGlow color={WORKOUT_STYLE_COLORS[effectiveWorkout.style] ?? glowColor} opacity={0.16} />
       {isZeal && <ZealBackground />}
 
       <SafeAreaView edges={['top']} style={{ backgroundColor: 'transparent' }}>

@@ -1,6 +1,7 @@
 import React, { memo } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import Svg, { Defs, RadialGradient, Stop, Rect } from 'react-native-svg';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import GlassCard from '@/components/GlassCard';
 import { useZealTheme } from '@/context/AppContext';
@@ -50,8 +51,7 @@ function HomeTodayCard({ mode, styleName, title, duration, exerciseCount, format
   const { colors, accent, isDark } = useZealTheme();
   const elapsed = useWorkoutElapsed();
   const tintBase = mode === 'rest' ? REST_GREEN : (WORKOUT_STYLE_COLORS[styleName] ?? accent);
-  const tint = `${tintBase}${isDark ? '24' : '1a'}`;
-  const edge = `${tintBase}${isDark ? '55' : '40'}`;
+  const edge = isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.08)';
   const chipBg = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)';
 
   const label =
@@ -79,7 +79,18 @@ function HomeTodayCard({ mode, styleName, title, duration, exerciseCount, format
 
   return (
     <GlassCard variant={variant} onPress={onPressCard} activeOpacity={onPressCard ? 0.85 : 1} style={styles.card} testID="home-today-card">
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: tint, borderRadius: 28, borderWidth: 1, borderColor: edge }]} />
+      {/* A soft "sun spot" of the style colour in the top-left corner; the rest of the card stays clear glass. */}
+      <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%">
+        <Defs>
+          <RadialGradient id="sun" cx="8%" cy="-15%" rx="78%" ry="115%" gradientUnits="objectBoundingBox">
+            <Stop offset="0" stopColor={tintBase} stopOpacity={isDark ? 0.42 : 0.3} />
+            <Stop offset="0.45" stopColor={tintBase} stopOpacity={isDark ? 0.12 : 0.09} />
+            <Stop offset="0.75" stopColor={tintBase} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#sun)" />
+      </Svg>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 28, borderWidth: 1, borderColor: edge }]} />
       <View style={styles.labelRow}>
         <View style={[styles.dot, { backgroundColor: mode === 'done' ? '#34c759' : tintBase }]} />
         <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
