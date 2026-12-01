@@ -87,7 +87,7 @@ Status: **DONE** (signed off and committed 2026-12-01)
 Result: `npx tsc --noEmit` shows 0 errors; audit: database 0 errors, 23 load tests pass, 972 runs ok; `check:release` passes.
 
 ## Phase 5: Release 1.2.1
-Status: **ACTIVE**
+Status: **WAITING** (1.2.1 build submitted from commit e2384d6; device checklist still to tick)
 
 - [ ] Commit checkpoint (owner approves)
 - [ ] `npm run check:release` passes
@@ -97,12 +97,12 @@ Status: **ACTIVE**
 Done when: the build is processed in TestFlight and the checklist is ticked on a real device.
 
 ## Phase 6: Content and media (v1.3)
-Status: **LATER**
+Status: **ACTIVE** (started while Phase 5 waits on the build)
 
-- [ ] How-to steps for the ~175 exercises still on template text, in batches by muscle group (chest first), each batch spot-checked by the owner
-- [ ] Add-to-workout from the exercise catalog
-- [ ] Media: read MuscleWiki's terms and docs in full, match its list against the 267 exercises, pilot about 20, decide with the owner
-- [ ] Confirm where the current GIFs came from and that they can be used
+- [x] How-to steps for every exercise: 267 of 267 written (2026-12-01) in batches: chest 11 (owner approved with screenshot), quads 31, then glutes/hamstrings/calves/hips (47), back/core/obliques (47), arms/shoulders/traps (39). Chest approved; the rest await owner spot-check
+- [x] Add-to-workout from the exercise catalog (2026-12-01): the catalog's exercise page has an "Add to today's workout" button when today's workout exists and no session is live; seen working with a screenshot (Workout tab went from 6 to 7 exercises)
+- [~] Media: MuscleWiki's API terms read in full 2026-12-01: no downloading or storing media, no re-encoding or altering, branding must stay, attribution line required in our Terms, no AI training; so it can only be streamed live through their API (paid plans). Decision still open with the owner
+- [~] Confirm where the current GIFs came from and that they can be used. FOUND 2026-12-01: they are ExerciseDB animations; ExerciseDB's terms forbid storing or re-hosting them and forbid derivatives, and we host them in our own Supabase bucket. Needs an owner decision (see `docs/gif-cleanup-worksheet.md`)
 
 Done when: every exercise has hand-written steps; the media decision is made and recorded here.
 
@@ -110,6 +110,15 @@ Done when: every exercise has hand-written steps; the media decision is made and
 
 ## Parking lot (not scheduled; promote only when the owner says so)
 
+- **App-wide visual refresh to the new, cleaner iOS-native look** (owner note 2026-12-01; ideas first, no edits until promoted). Areas:
+  - Exercise catalog drawer (where all exercises live): new look, and a better way to pick and browse.
+  - Equipment selection: add more equipment, new look, and rethink how people select it.
+  - Athlete profile: redesign.
+  - Home page cards: already laid out cleanly, but cleaner still; gather ideas first.
+  - Advent Run: tapping it only says to log a run. Make it a "Start Run" that opens the Run start screen with today's target distance already set, and give the whole flow a Christmas-wrapped look.
+  - Plans (workout plan and run plan): overhaul how they look, what the drawers look like once started, what starting one looks like, the steps, and the toasts. All of it iOS native looking.
+- **Medal system across the app** (owner note 2026-12-01): a medal for every workout plan a person finishes and for every PR, on top of the existing achievements. Same visual family as the Advent medals. Needs a spec first: which events earn medals, tiers, where they show (profile shelf, post-workout, plan completion screen), and how they're stored.
+- **Cleaner exercise GIFs** (owner note 2026-12-01): see `docs/gif-cleanup-worksheet.md`. Depends on the Phase 6 rights check for the current ExerciseDB animations.
 - Friends and workout partners (Strava-style feed, shared plans, progress, runs, group workouts: one person builds a workout, the group starts it, sees who finished). Possibly a Community tab.
 - Native iOS tab bar pill can't be switched off by the breaker; fonts and header text only change on reload
 - Remaining breaker panels: Generation, Features, Motion and haptics, Debug overlays, Health and sensors
@@ -119,4 +128,5 @@ Done when: every exercise has hand-written steps; the media decision is made and
 - Timing, found in Phase 1: with warm-up and cool-down switched off, Strength, Bodybuilding, Hybrid and Low-Impact land about 15-20% under the slider (the engine's budget leaves room for them). Decide whether the slider means total time or working time.
 - Timing, found in Phase 1: 90-min Bodybuilding with No Equipment or dumbbells only is pool-limited (about 50-65% of the slider); 20-min CrossFit, Hybrid and Low-Impact still run a bit long because of fixed minimum exercise counts.
 - Hyrox station reps: Sled Push/Pull now generate in meters; check how the workout screen logs distance sets.
+- Tracking metric oddities found in Phase 6: Inchworm to Push-Up, Star Jump and Shuttle Run are tracked in calories, Stair Climber in calories; reps, time or distance would make more sense. Check each before changing.
 - Sled/carry and other small oddities found later go here first

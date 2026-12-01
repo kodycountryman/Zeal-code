@@ -1,0 +1,169 @@
+id,name,primary_muscle,equipment,current_gif_url,status
+barbell_back_squat,"Barbell Back Squat",quads,"barbell+squat_rack",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/barbell_back_squat.gif,todo
+goblet_squat,"Goblet Squat",quads,"dumbbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/goblet_squat.gif,todo
+barbell_bench_press,"Barbell Bench Press",chest,"barbell+flat_bench+power_rack",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/barbell_bench_press.gif,todo
+dumbbell_bench_press,"Dumbbell Bench Press",chest,"dumbbell+flat_bench",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/dumbbell_bench_press.gif,todo
+incline_dumbbell_bench,"Incline Dumbbell Bench Press",upper_chest,"dumbbell+adjustable_bench",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/incline_dumbbell_bench.gif,todo
+conventional_deadlift,"Conventional Deadlift",hamstrings,"barbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/conventional_deadlift.gif,todo
+romanian_deadlift,"Romanian Deadlift",hamstrings,"barbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/romanian_deadlift.gif,todo
+single_leg_rdl,"Single-Leg Romanian Deadlift",hamstrings,"dumbbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/single_leg_rdl.gif,todo
+pull_up,"Pull-Up",lats,"pull_up_bar",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/pull_up.gif,todo
+lat_pulldown,"Lat Pulldown",lats,"lat_pulldown_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/lat_pulldown.gif,todo
+bulgarian_split_squat,"Bulgarian Split Squat",quads,"dumbbell+flat_bench",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/bulgarian_split_squat.gif,todo
+dumbbell_lateral_raise,"Dumbbell Lateral Raise",side_delt,"dumbbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/dumbbell_lateral_raise.gif,todo
+barbell_curl,"Barbell Curl",biceps,"barbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/barbell_curl.gif,todo
+kettlebell_swing,"Kettlebell Swing",glutes,"kettlebell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/kettlebell_swing.gif,todo
+push_up,"Push-Up",chest,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/push_up.gif,todo
+standing_overhead_press,"Standing Overhead Press",front_delt,"barbell+squat_rack",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/standing_overhead_press.gif,todo
+plank,"Plank",core,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/plank.gif,todo
+hip_90_90_stretch,"90/90 Hip Stretch",glutes,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/hip_90_90_stretch.gif,todo
+box_jump,"Box Jump",quads,"plyo_box",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/box_jump.gif,todo
+farmers_carry,"Farmer's Carry",traps,"dumbbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/farmers_carry.gif,todo
+jump_rope_intervals,"Jump Rope",calves,"jump_rope",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/jump_rope_intervals.gif,todo
+decline_barbell_bench,"Decline Barbell Bench Press",lower_chest,"barbell+adjustable_bench+power_rack",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/decline_barbell_bench.gif,todo
+cable_chest_fly,"Cable Chest Fly",chest,"cable_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/cable_chest_fly.gif,todo
+dumbbell_chest_fly,"Dumbbell Chest Fly",chest,"dumbbell+flat_bench",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/dumbbell_chest_fly.gif,todo
+cable_crossover,"Cable Crossover",chest,"cable_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/cable_crossover.gif,todo
+machine_chest_press,"Machine Chest Press",chest,"chest_press_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/machine_chest_press.gif,todo
+incline_barbell_bench,"Incline Barbell Bench Press",upper_chest,"barbell+adjustable_bench+power_rack",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/incline_barbell_bench.gif,todo
+dip,"Dip",lower_chest,"dip_station",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/dip.gif,todo
+diamond_push_up,"Diamond Push-Up",triceps,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/diamond_push_up.gif,todo
+incline_push_up,"Incline Push-Up",chest,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/incline_push_up.gif,todo
+seated_dumbbell_shoulder_press,"Seated Dumbbell Shoulder Press",front_delt,"dumbbell+adjustable_bench",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/seated_dumbbell_shoulder_press.gif,todo
+arnold_press,"Arnold Press",front_delt,"dumbbell+adjustable_bench",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/arnold_press.gif,todo
+machine_shoulder_press,"Machine Shoulder Press",front_delt,"shoulder_press_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/machine_shoulder_press.gif,todo
+dumbbell_front_raise,"Dumbbell Front Raise",front_delt,"dumbbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/dumbbell_front_raise.gif,todo
+cable_lateral_raise,"Cable Lateral Raise",side_delt,"cable_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/cable_lateral_raise.gif,todo
+landmine_press,"Landmine Press",upper_chest,"barbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/landmine_press.gif,todo
+cable_tricep_pushdown,"Cable Tricep Pushdown",triceps,"cable_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/cable_tricep_pushdown.gif,todo
+skull_crusher,"Skull Crusher",triceps,"ez_curl_bar+flat_bench",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/skull_crusher.gif,todo
+overhead_tricep_extension,"Overhead Dumbbell Tricep Extension",triceps,"dumbbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/overhead_tricep_extension.gif,todo
+close_grip_bench_press,"Close-Grip Bench Press",triceps,"barbell+flat_bench+power_rack",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/close_grip_bench_press.gif,todo
+tricep_kickback,"Dumbbell Tricep Kickback",triceps,"dumbbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/tricep_kickback.gif,todo
+barbell_bent_over_row,"Barbell Bent-Over Row",upper_back,"barbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/barbell_bent_over_row.gif,todo
+dumbbell_row,"Dumbbell Row",upper_back,"dumbbell+flat_bench",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/dumbbell_row.gif,todo
+cable_seated_row,"Cable Seated Row",upper_back,"cable_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/cable_seated_row.gif,todo
+seated_row_machine,"Seated Row Machine",upper_back,"seated_row_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/seated_row_machine.gif,todo
+t_bar_row,"T-Bar Row",upper_back,"barbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/t_bar_row.gif,todo
+inverted_row,"Inverted Row",upper_back,"pull_up_bar",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/inverted_row.gif,todo
+face_pull,"Face Pull",rear_delt,"cable_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/face_pull.gif,todo
+rear_delt_fly,"Dumbbell Rear Delt Fly",rear_delt,"dumbbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/rear_delt_fly.gif,todo
+resistance_band_pull_apart,"Resistance Band Pull-Apart",rear_delt,"resistance_bands",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/resistance_band_pull_apart.gif,todo
+straight_arm_pulldown,"Straight-Arm Pulldown",lats,"cable_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/straight_arm_pulldown.gif,todo
+assisted_pull_up,"Assisted Pull-Up",lats,"pull_up_bar+resistance_bands",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/assisted_pull_up.gif,todo
+dumbbell_curl,"Dumbbell Curl",biceps,"dumbbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/dumbbell_curl.gif,todo
+hammer_curl,"Hammer Curl",biceps,"dumbbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/hammer_curl.gif,todo
+cable_curl,"Cable Curl",biceps,"cable_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/cable_curl.gif,todo
+ez_bar_curl,"EZ Bar Curl",biceps,"ez_curl_bar",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/ez_bar_curl.gif,todo
+preacher_curl,"Preacher Curl",biceps,"ez_curl_bar+adjustable_bench",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/preacher_curl.gif,todo
+dumbbell_shrug,"Dumbbell Shrug",traps,"dumbbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/dumbbell_shrug.gif,todo
+sumo_deadlift,"Sumo Deadlift",glutes,"barbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/sumo_deadlift.gif,todo
+trap_bar_deadlift,"Trap Bar Deadlift",quads,"barbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/trap_bar_deadlift.gif,todo
+hip_thrust,"Barbell Hip Thrust",glutes,"barbell+flat_bench",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/hip_thrust.gif,todo
+glute_bridge,"Glute Bridge",glutes,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/glute_bridge.gif,todo
+cable_pull_through,"Cable Pull-Through",glutes,"cable_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/cable_pull_through.gif,todo
+good_morning,"Good Morning",hamstrings,"barbell+squat_rack",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/good_morning.gif,todo
+back_extension,"Back Extension",lower_back,"roman_chair",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/back_extension.gif,todo
+dumbbell_rdl,"Dumbbell Romanian Deadlift",hamstrings,"dumbbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/dumbbell_rdl.gif,todo
+front_squat,"Front Squat",quads,"barbell+squat_rack",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/front_squat.gif,todo
+hack_squat,"Hack Squat",quads,"hack_squat_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/hack_squat.gif,todo
+leg_press,"Leg Press",quads,"leg_press_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/leg_press.gif,todo
+bodyweight_squat,"Bodyweight Squat",quads,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/bodyweight_squat.gif,todo
+smith_machine_squat,"Smith Machine Squat",quads,"smith_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/smith_machine_squat.gif,todo
+wall_sit,"Wall Sit",quads,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/wall_sit.gif,todo
+walking_lunge,"Walking Lunge",quads,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/walking_lunge.gif,todo
+step_up,"Step-Up",quads,"plyo_box",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/step_up.gif,todo
+lateral_lunge,"Lateral Lunge",adductors,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/lateral_lunge.gif,todo
+leg_extension,"Leg Extension",quads,"leg_extension_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/leg_extension.gif,todo
+leg_curl,"Lying Leg Curl",hamstrings,"leg_curl_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/leg_curl.gif,todo
+standing_calf_raise,"Standing Calf Raise",calves,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/standing_calf_raise.gif,todo
+seated_calf_raise,"Seated Calf Raise",calves,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/seated_calf_raise.gif,todo
+hip_adduction_machine,"Hip Adduction Machine",adductors,"cable_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/hip_adduction_machine.gif,todo
+cable_kickback,"Cable Glute Kickback",glutes,"cable_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/cable_kickback.gif,todo
+russian_twist,"Russian Twist",obliques,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/russian_twist.gif,todo
+hanging_leg_raise,"Hanging Leg Raise",core,"pull_up_bar",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/hanging_leg_raise.gif,todo
+ab_wheel_rollout,"Ab Wheel Rollout",core,"ab_wheel",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/ab_wheel_rollout.gif,todo
+dead_bug,"Dead Bug",core,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/dead_bug.gif,todo
+mountain_climber,"Mountain Climber",core,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/mountain_climber.gif,todo
+bicycle_crunch,"Bicycle Crunch",obliques,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/bicycle_crunch.gif,todo
+side_plank,"Side Plank",obliques,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/side_plank.gif,todo
+pallof_press,"Pallof Press",core,"cable_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/pallof_press.gif,todo
+superman_hold,"Superman Hold",lower_back,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/superman_hold.gif,todo
+overhead_carry,"Overhead Carry",front_delt,"dumbbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/overhead_carry.gif,todo
+jump_squat,"Jump Squat",quads,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/jump_squat.gif,todo
+burpee,"Burpee",quads,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/burpee.gif,todo
+skater_jump,"Skater Jump",glutes,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/skater_jump.gif,todo
+lunge_jump,"Lunge Jump",quads,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/lunge_jump.gif,todo
+stationary_bike_intervals,"Stationary Bike Intervals",quads,"stationary_bike",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/stationary_bike_intervals.gif,todo
+high_knees,"High Knees",hip_flexors,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/high_knees.gif,todo
+worlds_greatest_stretch,"World's Greatest Stretch",hip_flexors,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/worlds_greatest_stretch.gif,todo
+standing_hamstring_stretch,"Standing Hamstring Stretch",hamstrings,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/standing_hamstring_stretch.gif,todo
+standing_calf_stretch,"Standing Calf Stretch",calves,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/standing_calf_stretch.gif,todo
+chest_doorway_stretch,"Chest Doorway Stretch",chest,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/chest_doorway_stretch.gif,todo
+neck_stretch,"Neck Stretch",neck,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/neck_stretch.gif,todo
+seated_figure_four,"Seated Figure-Four Stretch",glutes,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/seated_figure_four.gif,todo
+muscle_up,"Muscle-Up",lats,"pull_up_bar",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/muscle_up.gif,todo
+pistol_squat,"Pistol Squat",quads,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/pistol_squat.gif,todo
+handstand_push_up,"Handstand Push-Up",front_delt,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/handstand_push_up.gif,todo
+dumbbell_squat,"Dumbbell Squat",quads,"dumbbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/dumbbell_squat.gif,todo
+concentration_curl,"Concentration Curl",biceps,"dumbbell+flat_bench",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/concentration_curl.gif,todo
+pike_push_up,"Pike Push-Up",front_delt,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/pike_push_up.gif,todo
+medicine_ball_slam,"Medicine Ball Slam",core,"slam_ball",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/medicine_ball_slam.gif,todo
+power_clean,"Power Clean",quads,"barbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/power_clean.gif,todo
+hang_clean,"Hang Clean",quads,"barbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/hang_clean.gif,todo
+clean_and_jerk,"Clean & Jerk",quads,"barbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/clean_and_jerk.gif,todo
+snatch,"Barbell Snatch",quads,"barbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/snatch.gif,todo
+dumbbell_snatch,"Dumbbell Snatch",glutes,"dumbbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/dumbbell_snatch.gif,todo
+kettlebell_snatch,"Kettlebell Snatch",glutes,"kettlebell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/kettlebell_snatch.gif,todo
+thruster,"Thruster",quads,"barbell+squat_rack",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/thruster.gif,todo
+toes_to_bar,"Toes-to-Bar",core,"pull_up_bar",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/toes_to_bar.gif,todo
+kettlebell_clean,"Kettlebell Clean",glutes,"kettlebell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/kettlebell_clean.gif,todo
+dumbbell_power_clean,"Dumbbell Power Clean",glutes,"dumbbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/dumbbell_power_clean.gif,todo
+double_under,"Double Under",calves,"jump_rope",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/double_under.gif,todo
+rope_climb,"Rope Climb",lats,"pull_up_bar",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/rope_climb.gif,todo
+ring_dip,"Ring Dip",chest,"dip_station",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/ring_dip.gif,todo
+bear_crawl,"Bear Crawl",core,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/bear_crawl.gif,todo
+pilates_spine_stretch,"Pilates Spine Stretch Forward",hamstrings,"pilates_mat",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/pilates_spine_stretch.gif,todo
+ankle_circles,"Ankle Circles",calves,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/ankle_circles.gif,todo
+inchworm,"Inchworm",hamstrings,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/inchworm.gif,todo
+wrist_circles,"Wrist Circles",forearms,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/wrist_circles.gif,todo
+banded_lateral_walk,"Banded Lateral Walk",abductors,"resistance_bands",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/banded_lateral_walk.gif,todo
+tricep_stretch,"Overhead Tricep Stretch",triceps,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/tricep_stretch.gif,todo
+quad_stretch_standing,"Standing Quad Stretch",quads,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/quad_stretch_standing.gif,todo
+foam_roll_upper_back,"Foam Roll Upper Back",upper_back,"foam_roller",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/foam_roll_upper_back.gif,todo
+seated_spinal_twist,"Seated Spinal Twist",obliques,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/seated_spinal_twist.gif,todo
+plyo_push_up,"Plyo Push-Up",chest,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/plyo_push_up.gif,todo
+renegade_row,"Renegade Row",upper_back,"dumbbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/renegade_row.gif,todo
+kettlebell_goblet_squat_to_press,"Kettlebell Squat to Press",quads,"kettlebell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/kettlebell_goblet_squat_to_press.gif,todo
+dumbbell_clean_and_press,"Dumbbell Clean & Press",front_delt,"dumbbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/dumbbell_clean_and_press.gif,todo
+star_jump,"Star Jump",quads,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/star_jump.gif,todo
+speed_skater,"Speed Skater",glutes,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/speed_skater.gif,todo
+kettlebell_push_press,"Kettlebell Push Press",front_delt,"kettlebell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/kettlebell_push_press.gif,todo
+trx_chest_press,"TRX Chest Press",chest,"trx_suspension",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/trx_chest_press.gif,todo
+kettlebell_windmill,"Kettlebell Windmill",obliques,"kettlebell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/kettlebell_windmill.gif,todo
+inchworm_to_push_up,"Inchworm to Push-Up",chest,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/inchworm_to_push_up.gif,todo
+pilates_back_extension,"Pilates Back Extension",lower_back,"pilates_mat",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/pilates_back_extension.gif,todo
+sumo_deadlift_high_pull,"Sumo Deadlift High Pull",traps,"barbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/sumo_deadlift_high_pull.gif,todo
+chest_press_machine,"Chest Press Machine",chest,"chest_press_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/chest_press_machine.gif,todo
+cable_lat_pulldown,"Cable Lat Pulldown",lats,"cable_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/cable_lat_pulldown.gif,todo
+machine_lateral_raise,"Machine Lateral Raise",side_delt,"lateral_raise_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/machine_lateral_raise.gif,todo
+resistance_band_lateral_raise,"Resistance Band Lateral Raise",side_delt,"resistance_bands",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/resistance_band_lateral_raise.gif,todo
+shoulder_press_machine,"Shoulder Press Machine",front_delt,"shoulder_press_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/shoulder_press_machine.gif,todo
+trap_bar_carry,"Trap Bar Carry",forearms,"trap_bar",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/trap_bar_carry.gif,todo
+cable_front_raise,"Cable Front Raise",front_delt,"cable_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/cable_front_raise.gif,todo
+plate_front_raise,"Plate Front Raise",front_delt,"weight_plates",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/plate_front_raise.gif,todo
+cable_rear_delt_fly,"Cable Rear Delt Fly",rear_delt,"cable_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/cable_rear_delt_fly.gif,todo
+barbell_shrug,"Barbell Shrug",traps,"barbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/barbell_shrug.gif,todo
+cable_shrug,"Cable Shrug",traps,"cable_machine",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/cable_shrug.gif,todo
+band_overhead_tricep_extension,"Band Overhead Tricep Extension",triceps,"resistance_bands",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/band_overhead_tricep_extension.gif,todo
+band_bicep_curl,"Band Bicep Curl",biceps,"resistance_bands",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/band_bicep_curl.gif,todo
+band_face_pull,"Band Face Pull",rear_delt,"resistance_bands",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/band_face_pull.gif,todo
+band_seated_row,"Band Seated Row",lats,"resistance_bands",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/band_seated_row.gif,todo
+band_overhead_press,"Band Overhead Press",front_delt,"resistance_bands",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/band_overhead_press.gif,todo
+band_hip_abduction,"Band Hip Abduction",glutes,"resistance_bands",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/band_hip_abduction.gif,todo
+band_good_morning,"Band Good Morning",hamstrings,"resistance_bands",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/band_good_morning.gif,todo
+handstand_walk,"Handstand Walk",front_delt,"bodyweight",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/handstand_walk.gif,todo
+dumbbell_hang_clean_and_jerk,"DB Hang Clean & Jerk",front_delt,"dumbbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/dumbbell_hang_clean_and_jerk.gif,todo
+scapular_pull_up,"Scapular Pull-Up",lats,"pull_up_bar",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/scapular_pull_up.gif,todo
+landmine_row,"Landmine Row",lats,"barbell",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/landmine_row.gif,todo
+belt_squat,"Belt Squat",quads,"belt_squat",https://vpkbabjvjkiyvowdboul.supabase.co/storage/v1/object/public/exercise-gifs/belt_squat.gif,todo

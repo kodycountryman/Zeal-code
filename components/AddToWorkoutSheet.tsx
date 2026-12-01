@@ -42,7 +42,7 @@ function getStyleDefaults(style: string): { sets: number; reps: string; rest: st
   }
 }
 
-function zealExToWorkoutExercise(
+export function zealExToWorkoutExercise(
   ex: ZealExercise,
   style: string,
   groupType: WorkoutExercise['groupType'],

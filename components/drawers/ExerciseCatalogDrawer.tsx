@@ -14,6 +14,8 @@ import DrawerHeader from '@/components/drawers/DrawerHeader';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
+import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
+import { zealExToWorkoutExercise } from '@/components/AddToWorkoutSheet';
 import { showProGate } from '@/services/proGate';
 import { getZealExerciseDatabase, type ZealExercise, type MuscleGroup, type EquipmentId } from '@/mocks/exerciseDatabase';
 import ExerciseDetailDrawer from '@/components/drawers/ExerciseDetailDrawer';
@@ -194,6 +196,7 @@ export default function ExerciseCatalogDrawer({ visible, onClose }: Props) {
   const { colors, accent, isDark } = useZealTheme();
   const ctx = useAppContext();
   const { hasPro, openPaywall } = useSubscription();
+  const tracking = useWorkoutTracking();
 
   const [activeTab, setActiveTab] = useState<TabId>('muscle');
   const [search, setSearch] = useState('');
@@ -207,6 +210,7 @@ export default function ExerciseCatalogDrawer({ visible, onClose }: Props) {
 
   const [detailExercise, setDetailExercise] = useState<WorkoutExercise | null>(null);
   const [detailVisible, setDetailVisible] = useState(false);
+  const [justAdded, setJustAdded] = useState(false);
 
   useEffect(() => {
     if (visible) {
@@ -299,7 +303,25 @@ export default function ExerciseCatalogDrawer({ visible, onClose }: Props) {
   const handleCloseDetail = useCallback(() => {
     setDetailVisible(false);
     setDetailExercise(null);
+    setJustAdded(false);
   }, []);
+
+  // Add the open exercise to today's generated workout. The Workout tab picks
+  // the change up from the tracking context. Not offered during a live session.
+  const canAddToWorkout = !!tracking.currentGeneratedWorkout && !tracking.isWorkoutActive;
+  const handleAddToWorkout = useCallback(() => {
+    const current = tracking.currentGeneratedWorkout;
+    const ref = detailExercise?.exerciseRef as ZealExercise | null | undefined;
+    if (!current || !ref || justAdded) return;
+    const we = zealExToWorkoutExercise(ref, current.style, null, null);
+    tracking.setCurrentGeneratedWorkout({ ...current, workout: [...current.workout, we] });
+    setJustAdded(true);
+    setTimeout(() => {
+      setDetailVisible(false);
+      setDetailExercise(null);
+      setJustAdded(false);
+    }, 900);
+  }, [tracking, detailExercise, justAdded]);
 
   const handleTogglePref = useCallback((exerciseId: string, pref: 'liked' | 'disliked') => {
     if (!hasPro) { showProGate('exercisePrefs', openPaywall); return; }
@@ -625,6 +647,10 @@ export default function ExerciseCatalogDrawer({ visible, onClose }: Props) {
         exercise={detailExercise}
         workoutStyle="strength"
         onClose={handleCloseDetail}
+        primaryAction={canAddToWorkout ? {
+          label: justAdded ? 'Added to workout' : "Add to today's workout",
+          onPress: handleAddToWorkout,
+        } : undefined}
       />
     </>
   );

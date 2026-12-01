@@ -1,0 +1,100 @@
+id,name,primary_muscle,equipment,note
+foam_roll_quads,"Foam Roll Quads",quads,"foam_roller",no current media
+treadmill_run,"Treadmill Run",quads,"treadmill",no current media
+rowing_machine_intervals,"Rowing Machine Intervals",lats,"rowing_machine",no current media
+assault_bike_intervals,"Assault Bike Intervals",quads,"assault_bike",no current media
+pilates_hundred,"The Hundred",core,"pilates_mat",no current media
+pilates_roll_up,"Pilates Roll-Up",core,"pilates_mat",no current media
+pilates_swimming,"Pilates Swimming",lower_back,"pilates_mat",no current media
+pilates_side_leg_series,"Pilates Side Leg Series",abductors,"pilates_mat",no current media
+pilates_teaser,"Pilates Teaser",core,"pilates_mat",no current media
+pec_deck_fly,"Pec Deck Fly",chest,"pec_deck_machine",no current media
+kettlebell_deadlift,"Kettlebell Deadlift",hamstrings,"kettlebell",no current media
+reverse_lunge,"Reverse Lunge",quads,"bodyweight",no current media
+curtsy_lunge,"Curtsy Lunge",glutes,"bodyweight",no current media
+cable_woodchop,"Cable Woodchop",obliques,"cable_machine",no current media
+bird_dog,"Bird Dog",core,"bodyweight",no current media
+hollow_body_hold,"Hollow Body Hold",core,"bodyweight",no current media
+suitcase_carry,"Suitcase Carry",obliques,"dumbbell",no current media
+broad_jump,"Broad Jump",quads,"bodyweight",no current media
+battle_rope_slams,"Battle Rope Slams",front_delt,"battle_ropes",no current media
+ski_erg_intervals,"Ski Erg Intervals",lats,"ski_erg",no current media
+sled_push,"Sled Push",quads,"sled",no current media
+cat_cow,"Cat-Cow Stretch",core,"bodyweight",no current media
+thoracic_spine_rotation,"Thoracic Spine Rotation",upper_back,"bodyweight",no current media
+downward_dog,"Downward Dog",calves,"bodyweight",no current media
+pigeon_stretch,"Pigeon Stretch",glutes,"bodyweight",no current media
+childs_pose,"Child's Pose",lower_back,"bodyweight",no current media
+shoulder_pass_through,"Shoulder Pass-Through",front_delt,"resistance_bands",no current media
+pilates_bridge,"Pilates Bridge",glutes,"pilates_mat",no current media
+pilates_single_leg_stretch,"Pilates Single-Leg Stretch",core,"pilates_mat",no current media
+pilates_saw,"Pilates Saw",obliques,"pilates_mat",no current media
+clamshell,"Clamshell",glutes,"bodyweight",no current media
+pilates_mermaid,"Pilates Mermaid",obliques,"pilates_mat",no current media
+fire_hydrant,"Fire Hydrant",glutes,"bodyweight",no current media
+tuck_jump,"Tuck Jump",quads,"bodyweight",no current media
+dumbbell_swing,"Dumbbell Swing",glutes,"dumbbell",no current media
+trx_row,"TRX Row",upper_back,"trx_suspension",no current media
+single_leg_hip_thrust,"Single-Leg Hip Thrust",glutes,"flat_bench",no current media
+foam_roll_lats,"Foam Roll Lats",lats,"foam_roller",no current media
+dumbbell_thruster,"Dumbbell Thruster",quads,"dumbbell",no current media
+wall_ball,"Wall Ball",quads,"medicine_ball",no current media
+knees_to_elbow,"Knees-to-Elbow",core,"pull_up_bar",no current media
+sled_pull,"Sled Pull",upper_back,"sled",no current media
+sandbag_lunges,"Sandbag Lunges",quads,"weight_plates",no current media
+elliptical_intervals,"Elliptical Intervals",quads,"elliptical",no current media
+stair_climber,"Stair Climber",quads,"bodyweight",no current media
+pilates_criss_cross,"Pilates Criss-Cross",obliques,"pilates_mat",no current media
+pilates_leg_pull_front,"Pilates Leg Pull Front",core,"pilates_mat",no current media
+pilates_double_leg_stretch,"Pilates Double-Leg Stretch",core,"pilates_mat",no current media
+arm_circles,"Arm Circles",front_delt,"bodyweight",no current media
+leg_swings_forward,"Forward Leg Swings",hamstrings,"bodyweight",no current media
+leg_swings_lateral,"Lateral Leg Swings",adductors,"bodyweight",no current media
+hip_circles,"Hip Circles",hip_flexors,"bodyweight",no current media
+a_skip,"A-Skip",hip_flexors,"bodyweight",no current media
+butt_kicks,"Butt Kicks",hamstrings,"bodyweight",no current media
+cross_body_shoulder_stretch,"Cross-Body Shoulder Stretch",rear_delt,"bodyweight",no current media
+couch_stretch,"Couch Stretch",hip_flexors,"bodyweight",no current media
+foam_roll_hamstrings,"Foam Roll Hamstrings",hamstrings,"foam_roller",no current media
+foam_roll_calves,"Foam Roll Calves",calves,"foam_roller",no current media
+foam_roll_glutes,"Foam Roll Glutes",glutes,"foam_roller",no current media
+bicep_stretch,"Bicep Wall Stretch",biceps,"bodyweight",no current media
+superman_to_hollow,"Superman to Hollow Body",core,"bodyweight",no current media
+commando_plank,"Commando Plank",core,"bodyweight",no current media
+kettlebell_high_pull,"Kettlebell High Pull",upper_back,"kettlebell",no current media
+shuttle_run,"Shuttle Run",quads,"bodyweight",no current media
+pilates_push_up,"Pilates Push-Up",chest,"pilates_mat",no current media
+pilates_inner_thigh_lift,"Pilates Inner Thigh Lift",adductors,"pilates_mat",no current media
+pilates_chest_expansion,"Pilates Chest Expansion",lats,"resistance_bands",no current media
+pilates_kneeling_side_kick,"Pilates Kneeling Side Kick",glutes,"pilates_mat",no current media
+hang_snatch,"Hang Snatch",quads,"barbell",no current media
+towel_pull_up,"Towel Pull-Up",lats,"pull_up_bar",no current media
+band_tricep_pushdown,"Band Tricep Pushdown",triceps,"resistance_bands",no current media
+band_glute_kickback,"Band Glute Kickback",glutes,"resistance_bands",no current media
+band_external_rotation,"Band External Rotation",rear_delt,"resistance_bands",no current media
+chest_to_bar_pull_up,"Chest-to-Bar Pull-Up",lats,"pull_up_bar",no current media
+split_jerk,"Split Jerk",front_delt,"barbell+squat_rack",no current media
+outdoor_run,"Outdoor Run",quads,"bodyweight",no current media
+rucking,"Rucking",quads,"bodyweight",no current media
+calorie_row,"Calorie Row",lats,"rowing_machine",no current media
+calorie_assault_bike,"Calorie Assault Bike",quads,"assault_bike",no current media
+calorie_ski_erg,"Calorie Ski Erg",lats,"ski_erg",no current media
+nordic_hamstring_curl,"Nordic Hamstring Curl",hamstrings,"bodyweight",no current media
+scapular_push_up,"Scapular Push-Up",front_delt,"bodyweight",no current media
+wide_push_up,"Wide Push-Up",chest,"bodyweight",no current media
+decline_push_up,"Decline Push-Up",chest,"bodyweight",no current media
+archer_push_up,"Archer Push-Up",chest,"bodyweight",no current media
+hindu_push_up,"Hindu Push-Up",chest,"bodyweight",no current media
+bodyweight_tricep_extension,"Bodyweight Tricep Extension",triceps,"bodyweight",no current media
+doorway_row,"Doorway Row",lats,"bodyweight",no current media
+prone_y_raise,"Prone Y Raise",rear_delt,"bodyweight",no current media
+prone_t_raise,"Prone T Raise",rear_delt,"bodyweight",no current media
+reverse_snow_angel,"Reverse Snow Angel",upper_back,"bodyweight",no current media
+prone_lat_pulldown,"Prone Lat Pulldown",lats,"bodyweight",no current media
+isometric_towel_curl,"Isometric Towel Curl",biceps,"bodyweight",no current media
+single_leg_glute_bridge,"Single-Leg Glute Bridge",glutes,"bodyweight",no current media
+hamstring_walkout,"Hamstring Walkout",hamstrings,"bodyweight",no current media
+single_leg_rdl_bodyweight,"Single-Leg RDL (Bodyweight)",hamstrings,"bodyweight",no current media
+bodyweight_split_squat,"Bodyweight Split Squat",quads,"bodyweight",no current media
+chair_step_up,"Chair Step-Up",quads,"bodyweight",no current media
+single_leg_calf_raise,"Single-Leg Calf Raise",calves,"bodyweight",no current media
