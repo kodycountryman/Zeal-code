@@ -128,7 +128,9 @@ struct ZealLiveActivityWidget: Widget {
                             Text(state.title)
                                 .font(.system(size: 16, weight: .bold))
                                 .lineLimit(1)
-                            Text(state.subtitle)
+                            RunClock(state: state)
+                                .font(.system(size: 22, weight: .bold).monospacedDigit())
+                            Text([state.subtitle, state.detail].filter { !$0.isEmpty }.joined(separator: " · "))
                                 .font(.system(size: 13))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
@@ -179,6 +181,10 @@ struct ZealLiveActivityWidget: Widget {
                 } else if !isRun, let done = state.setsDone, let total = state.setsTotal {
                     Text("\(done)/\(total)")
                         .font(.system(size: 14, weight: .semibold).monospacedDigit())
+                } else if isRun {
+                    RunClock(state: state)
+                        .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                        .frame(maxWidth: 52)
                 } else {
                     Text(state.detail)
                         .font(.system(size: 13, weight: .semibold))
@@ -310,10 +316,38 @@ private struct RunLockScreenView: View {
                     .foregroundStyle(.white.opacity(0.7))
             }
             Spacer()
-            Text(state.detail)
-                .font(.system(size: 17, weight: .bold).monospacedDigit())
-                .foregroundStyle(accent)
+            VStack(alignment: .trailing, spacing: 2) {
+                RunClock(state: state)
+                    .font(.system(size: 24, weight: .bold).monospacedDigit())
+                    .foregroundStyle(accent)
+                Text(state.detail)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.7))
+            }
         }
         .padding(16)
+    }
+}
+
+/// Elapsed run time. Ticks on its own via the system timer text (no app updates
+/// needed); shows a fixed value while paused.
+private struct RunClock: View {
+    let state: ZealActivityState
+
+    var body: some View {
+        if let frozen = state.runFrozen {
+            Text(Self.format(frozen))
+        } else if let start = state.runStart {
+            Text(timerInterval: start...start.addingTimeInterval(60 * 60 * 48), pauseTime: nil, countsDown: false, showsHours: true)
+                .multilineTextAlignment(.trailing)
+        } else {
+            Text("0:00")
+        }
+    }
+
+    static func format(_ seconds: Double) -> String {
+        let s = max(0, Int(seconds))
+        let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%d:%02d", m, sec)
     }
 }

@@ -785,7 +785,7 @@ export default function RunScreen() {
               ? formatPaceForUnit(run.liveMetrics.currentPaceSecondsPerMeter, run.preferences.units) +
                 (run.preferences.units === 'metric' ? '/km' : '/mi')
               : null}
-            distanceText={`${formatDistance(run.liveMetrics.distanceMeters, run.preferences.units)} ${run.preferences.units === 'metric' ? 'km' : 'mi'}`}
+            distanceText={formatDistance(run.liveMetrics.distanceMeters, run.preferences.units)}
             elapsedText={(() => {
               const s = Math.max(0, Math.floor(run.liveMetrics.elapsedSeconds));
               const h = Math.floor(s / 3600);

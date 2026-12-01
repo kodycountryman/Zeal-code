@@ -156,7 +156,9 @@ public class ZealLiveActivityModule: Module {
             let state = ZealActivityState(
                 title: params["title"] as? String ?? "",
                 subtitle: params["subtitle"] as? String ?? "",
-                detail: params["detail"] as? String ?? ""
+                detail: params["detail"] as? String ?? "",
+                runStart: (params["runStart"] as? Double).map { Date(timeIntervalSince1970: $0) },
+                runFrozen: params["runFrozen"] as? Double
             )
             return try? Activity.request(
                 attributes: ZealActivityAttributes(activityType: type),
@@ -172,6 +174,10 @@ public class ZealLiveActivityModule: Module {
                 if let title = params["title"] as? String { state.title = title }
                 if let subtitle = params["subtitle"] as? String { state.subtitle = subtitle }
                 if let detail = params["detail"] as? String { state.detail = detail }
+                if params.keys.contains("runStart") {
+                    state.runStart = (params["runStart"] as? Double).map { Date(timeIntervalSince1970: $0) }
+                }
+                if params.keys.contains("runFrozen") { state.runFrozen = params["runFrozen"] as? Double }
                 await activity.update(.init(state: state, staleDate: nil))
             }
         }

@@ -17,12 +17,18 @@ export interface ActivityParams {
   title: string;
   subtitle: string;
   detail: string;
+  /** Run clock: seconds since 1970 the (pause-adjusted) run started; the widget ticks on its own. */
+  runStart?: number | null;
+  /** Run clock frozen at this many elapsed seconds (paused). Null/omitted = running. */
+  runFrozen?: number | null;
 }
 
 export interface UpdateParams {
   title?: string;
   subtitle?: string;
   detail?: string;
+  runStart?: number | null;
+  runFrozen?: number | null;
 }
 
 /** One set still to do, in order. The shape is shared with the native session store. */

@@ -48,13 +48,19 @@ function fmtDistance(meters: number, units: string): string {
 }
 
 // Format pace (sec/meter) for Live Activity label
+// The distance label already carries the unit ("2.10 mi"), so the pace does
+// not repeat it.
 function fmtPace(secPerMeter: number, units: string): string {
-  if (!secPerMeter || !isFinite(secPerMeter)) return '--:--';
+  if (!secPerMeter || !isFinite(secPerMeter)) return '--:-- pace';
   const secPerUnit = units === 'metric' ? secPerMeter * 1000 : secPerMeter * 1609.344;
   const mins = Math.floor(secPerUnit / 60);
   const secs = Math.round(secPerUnit % 60);
-  const suffix = units === 'metric' ? '/km' : '/mi';
-  return `${mins}:${String(secs).padStart(2, '0')}${suffix}`;
+  return `${mins}:${String(secs).padStart(2, '0')} pace`;
+}
+
+/** Live Activity run clock: ticks natively from this start date. */
+function clockStart(): number {
+  return Date.now() / 1000 - runTrackingService.getElapsedSeconds();
 }
 
 function getTodayStr(): string {
@@ -467,6 +473,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
           autoPauseTriggeredRef.current = true;
           runTrackingService.pauseTracking();
           setStatus('paused');
+          void updateActivity('run', { runFrozen: runTrackingService.getElapsedSeconds() });
           __DEV__ && console.log('[RunContext] Auto-paused');
         }
       }
@@ -700,8 +707,10 @@ export const [RunProvider, useRun] = createContextHook(() => {
     void startActivity({
       type: 'run',
       title: 'Active Run',
-      subtitle: '0.0 mi',
-      detail: '--:-- / mi',
+      subtitle: fmtDistance(0, preferences.units),
+      detail: fmtPace(0, preferences.units),
+      runStart: Date.now() / 1000,
+      runFrozen: null,
     });
 
     return true;
@@ -712,6 +721,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
     runTrackingService.pauseTracking();
     setStatus('paused');
     autoPauseTriggeredRef.current = false;
+    void updateActivity('run', { runFrozen: runTrackingService.getElapsedSeconds() });
     void runAudioService.speakRunPaused();
   }, [status]);
 
@@ -721,6 +731,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
     setStatus('running');
     autoPauseTriggeredRef.current = false;
     autoPauseDetectorRef.current.reset();
+    void updateActivity('run', { runStart: clockStart(), runFrozen: null });
     void runAudioService.speakRunResumed();
   }, [status]);
 

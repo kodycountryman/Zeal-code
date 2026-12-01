@@ -38,4 +38,8 @@ struct ZealActivityState: Codable, Hashable {
     /// False once every set is logged (the Log button hides).
     var canLog: Bool?
     var accentHex: String?
+    /// Run clock: when the (pause-adjusted) run started, so the widget can tick by itself.
+    var runStart: Date?
+    /// Run clock frozen at this many elapsed seconds while paused.
+    var runFrozen: Double?
 }
