@@ -170,22 +170,49 @@ Done when: finishing a plan (workout and run) from the app shows the celebration
 
 ---
 
+## Phase 11: Partner workouts, medal share card, finishing touches
+Status: **ACTIVE (plan agreed 2026-12-01, not started)**
+
+Owner decisions: partner = quick profile only (name, sex, level, bodyweight; no learning, no own score); one shared set with two rest timers; turned on inside the Modify drawer; several saved partners, pick per workout. Medal card = poster on a tinted gradient, showing plan name + tier, days done and percent, Zeal+ wordmark.
+
+**11a. Partner workouts (in person, one phone)**
+- [ ] Partner store: several profiles saved on the phone (name, sex, level, bodyweight); last used pre-selected
+- [ ] Modify drawer: "Training with" row; pick a partner, add or edit one in a small native sheet
+- [ ] Workout screen: with a partner on, each set shows a second line for them with their own suggested weight (same shared calculator, using their profile and standards), editable
+- [ ] One shared set: tapping done logs both; two rest timers start together, each labeled; next set unlocks when both finish or you skip
+- [ ] Session summary and workout log record "with Name"; their sets are not saved to history
+- [ ] Partner off: workout screen identical to today (no extra taps or clutter)
+- [ ] Seen on the simulator: add partner, start workout, shared set, two timers, finish
+
+**11b. Medal share card**
+- [ ] Poster image rendered from the medal (portrait, tinted gradient in the medal's own color: ribbon by plan type, tier metal, festive for Advent), plan name + tier, "22 of 24 days · 92%", small Zeal+ wordmark
+- [ ] Share sheet sends the image (text kept as the caption)
+- [ ] Seen on screen for Bronze, Silver, Gold, and one Advent medal
+
+**11c. Finishing touches**
+- [ ] Training Score "what moves it" sheet: it already exists behind the (i) button on the Home score card; check it on a device and polish any rough spots
+- [ ] Advent runs: the Run Complete stat cards get the same frosted winter look as the live run screen (today they are plain dark)
+- [ ] Workout Plan Finish button, under-70% message and last-day prompt seen on screen
+- [ ] Santa-voice callouts: dropped
+
+**11d. Phase 5 device checklist**
+- [ ] `docs/device-checklist.md` written (one page, tap-through); owner runs it on the newest TestFlight build and reports failures
+
+Done when: partner mode works end to end on the simulator, the medal card shares as an image, the checklist doc exists, and each item above is seen on screen or noted as not seen.
+
 ## Parking lot (not scheduled; promote only when the owner says so)
 
 Rule: nothing leaves this list unless it was built (move it to a phase) or the owner drops it. Review it at every phase end.
 
 ### Big features (own phases, need a spec first)
-- **Partner workouts, in person** (owner note 2026-12-01; owner wants it soon, likely next): work out with a partner on one phone. Save a partner profile (name, sex, level, bodyweight, own strength history), and during a session each set gets two loads and two rest timers (for example bench with his wife: her suggested weight, her rest timer starting alongside his). Local only, no accounts, so it can ship before Friends. Build it so a partner profile can later be linked to a real friend account in the Friends and Community feature below.
 - **Friends, workout partners and Community** (owner note 2026-11-30): Strava-style friends, shared plans and progress, activity feed, shared runs. Build a workout and send it to a group; everyone can start it right away and see who finished. Possibly a Community tab. Needs Supabase tables and privacy controls; keep data shareable (route, splits, PRs, summary cards). Ask before building.
 - **Plans overhaul** (workout and run plans): the look, the drawers once started, what starting one looks like, the steps, the toasts. All iOS native looking.
 - **App-wide visual refresh** (owner note 2026-12-01; ideas first): Exercise catalog drawer (new look, better browsing), equipment selection (more equipment, new look, rethink picking), Athlete profile redesign, Home page cards (cleaner still).
 - **Original exercise art** (Option A, owner note 2026-12-01): ChatGPT draws 3 frames per exercise in one locked 3D style. See `docs/gif-cleanup-worksheet.md` Step 0. Keep the 168 ExerciseDB GIFs for now.
 
 ### Finishing touches on built things
-- Plan medals: image share card (today it is a text share); PR medals (dropped for now, can return); past plans can't be backfilled.
-- Training Score: a "what moves it" breakdown sheet.
-- Advent run: Run Complete stat cards are still plain dark; Santa-voice callouts (parked 2026-12-01).
-- Not seen on screen yet: Workout Plan Finish button, under-70% message, last-day prompt, Gold and Bronze medal art, door-opened state.
+- Plan medals: PR medals (dropped for now, can return); past plans can't be backfilled.
+- Not seen on screen yet: door-opened state in an Advent run.
 - Phase 5: owner's device checklist on the TestFlight build is still open.
 
 ### Engine and data
