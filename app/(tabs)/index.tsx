@@ -19,7 +19,7 @@ import { useSubscription } from '@/context/SubscriptionContext';
 import CalendarCard from '@/components/CalendarCard';
 import AdventChallengeCard from '@/components/AdventChallengeCard';
 import WorkoutOverviewCard from '@/components/WorkoutOverviewCard';
-import TrainingScoreCard from '@/components/TrainingScoreCard';
+import TrainingScoreCard, { type TrendOption } from '@/components/TrainingScoreCard';
 import { computeTrainingScore } from '@/services/trainingScore';
 import TrainingScoreSheet from '@/components/drawers/TrainingScoreSheet';
 import StreakBottomSheet from '@/components/StreakBottomSheet';
@@ -326,16 +326,45 @@ export default function HomeScreen() {
   }, [ctx.targetDone, tracking.isWorkoutActive, tracking.liveTrainingScore]);
 
   const tier = scoreResult.tier;
-  // Score at 5 weekly points over the last 28 days (oldest first) for the card's trend.
-  const scoreTrend = useMemo(() => {
-    const out: number[] = [];
-    for (let back = 28; back >= 0; back -= 7) {
-      const d = new Date();
-      d.setDate(d.getDate() - back);
-      out.push(computeTrainingScore(tracking.workoutHistory, run.runHistory, run.runPRs, ctx.streak, d).score);
+  // Weekly series for the score card's trend graph: 5 weeks, oldest first (the last bucket is the past 7 days).
+  const trendOptions = useMemo<TrendOption[]>(() => {
+    const dayKey = (back: number) => { const d = new Date(); d.setDate(d.getDate() - back); return getLocalDateStr(d); };
+    const keys = Array.from({ length: 35 }, (_, back) => dayKey(back)); // index = days ago
+    const bucketOf = (date: string) => { const back = keys.indexOf(date); return back < 0 ? -1 : 4 - Math.floor(back / 7); };
+    const time = [0, 0, 0, 0, 0], volume = [0, 0, 0, 0, 0], sessions = [0, 0, 0, 0, 0], dist = [0, 0, 0, 0, 0];
+    const daysSeen: Set<string>[] = [new Set(), new Set(), new Set(), new Set(), new Set()];
+    for (const w of tracking.workoutHistory) {
+      const i = bucketOf(w.date);
+      if (i < 0) continue;
+      time[i] += w.duration || 0;
+      volume[i] += w.totalVolume || 0;
+      daysSeen[i].add(w.date);
+    }
+    let anyRun = false;
+    for (const r of run.runHistory) {
+      const i = bucketOf(r.date);
+      if (i < 0) continue;
+      anyRun = true;
+      time[i] += (r.durationSeconds || 0) / 60;
+      dist[i] += r.distanceMeters || 0;
+      daysSeen[i].add(r.date);
+    }
+    daysSeen.forEach((set, i) => { sessions[i] = set.size; });
+    const metric = run.preferences.units === 'metric';
+    const round = (v: number[]) => v.map((n) => Math.round(n));
+    const fmtTime = (n: number) => (n >= 120 ? `${(n / 60).toFixed(1)} h` : `${Math.round(n)} min`);
+    const fmtVol = (n: number) => (n >= 10000 ? `${Math.round(n / 1000)}k lb` : n >= 1000 ? `${(n / 1000).toFixed(1)}k lb` : `${Math.round(n)} lb`);
+    const out: TrendOption[] = [
+      { key: 'time', label: 'Time trained', values: round(time), format: fmtTime },
+      { key: 'volume', label: 'Volume', values: round(volume), format: fmtVol },
+      { key: 'sessions', label: 'Sessions', values: sessions, format: (n) => `${n} day${n === 1 ? '' : 's'}` },
+    ];
+    if (anyRun) {
+      const toUnit = (m: number) => Math.round((metric ? m / 1000 : m / 1609.344) * 10) / 10;
+      out.push({ key: 'mileage', label: 'Mileage', values: dist.map(toUnit), format: (n) => `${n.toFixed(1)} ${metric ? 'km' : 'mi'}` });
     }
     return out;
-  }, [tracking.workoutHistory, run.runHistory, run.runPRs, ctx.streak]);
+  }, [tracking.workoutHistory, run.runHistory, run.preferences.units]);
 
   const readiness = useMemo(() => {
     if (tracking.isWorkoutActive && tracking.readinessPercent > 0) {
@@ -779,7 +808,7 @@ export default function HomeScreen() {
                 lastWorkout={{ split: tracking.workoutHistory[0].split, duration: tracking.workoutHistory[0].duration }}
                 onPress={() => setInsightsVisible(true)}
                 onInfoPress={() => setScoreSheetVisible(true)}
-                trend={scoreTrend}
+                trendOptions={trendOptions}
                 variant={isDark ? 'glass' : 'solid'}
               />
             ) : (
@@ -866,7 +895,7 @@ export default function HomeScreen() {
                 lastWorkout={{ split: tracking.workoutHistory[0].split, duration: tracking.workoutHistory[0].duration }}
                 onPress={() => setInsightsVisible(true)}
                 onInfoPress={() => setScoreSheetVisible(true)}
-                trend={scoreTrend}
+                trendOptions={trendOptions}
                 variant={isDark ? 'glass' : 'solid'}
               />
             ) : null}

@@ -6,6 +6,8 @@ import {
   Animated,
   Pressable,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Haptics from 'expo-haptics';
 import Svg, { Circle, Polyline, Text as SvgText } from 'react-native-svg';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
@@ -30,6 +32,14 @@ interface LastWorkout {
   duration: number;
 }
 
+export interface TrendOption {
+  key: string;
+  label: string;
+  /** Five weekly totals, oldest first. */
+  values: number[];
+  format: (n: number) => string;
+}
+
 interface Props {
   score: number;
   tier: string;
@@ -44,8 +54,8 @@ interface Props {
   onPress: () => void;
   /** Opens the "what moves it" breakdown from the small info button by the title. */
   onInfoPress?: () => void;
-  /** Score at evenly spaced days over the last 28 days, oldest first; draws the sparkline. */
-  trend?: number[];
+  /** Weekly series the graph can show; tap its title to switch. */
+  trendOptions?: TrendOption[];
   variant?: 'solid' | 'glass';
 }
 
@@ -63,12 +73,27 @@ function TrainingScoreCard({
   lastWorkout = null,
   onPress,
   onInfoPress,
-  trend,
+  trendOptions,
   variant = 'solid',
 }: Props) {
   const { colors, accent, isDark } = useZealTheme();
   const progressPercent = Math.min((score / 1000) * 100, 100);
   const [trendW, setTrendW] = useState(0);
+  const [trendKey, setTrendKey] = useState<string | null>(null);
+  useEffect(() => {
+    AsyncStorage.getItem('@zeal_trend_metric_v1').then((v) => { if (v) setTrendKey(v); }).catch(() => {});
+  }, []);
+  const activeTrend = trendOptions && trendOptions.length > 0
+    ? (trendOptions.find((o) => o.key === trendKey) ?? trendOptions[0])
+    : null;
+  const trend = activeTrend?.values;
+  const cycleTrend = useCallback(() => {
+    if (!trendOptions || trendOptions.length < 2 || !activeTrend) return;
+    const next = trendOptions[(trendOptions.findIndex((o) => o.key === activeTrend.key) + 1) % trendOptions.length];
+    setTrendKey(next.key);
+    AsyncStorage.setItem('@zeal_trend_metric_v1', next.key).catch(() => {});
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }, [trendOptions, activeTrend]);
 
   const ctx = useAppContext();
   const tracking = useWorkoutTracking();
@@ -276,12 +301,16 @@ function TrainingScoreCard({
             <Text style={[styles.tierLabel, { color: colors.text, fontSize: 17 }]}>{tier}</Text>
             {trend && trend.length > 1 ? (
               <>
-                <Text style={[styles.trendDelta, { color: mutedColor }]}>
-                  {(() => { const d = trend[trend.length - 1] - trend[trend.length - 2]; return d === 0 ? 'Steady this week' : `${d > 0 ? '+' : ''}${d} this week`; })()}
-                </Text>
+                <Pressable onPress={cycleTrend} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Showing ${activeTrend?.label}. Tap to change`} testID="trend-metric" style={styles.trendTitleRow}>
+                  <Text style={[styles.trendDelta, { color: mutedColor }]} numberOfLines={1}>
+                    {activeTrend?.label}
+                    {(() => { const d = trend[trend.length - 1] - trend[trend.length - 2]; return d === 0 ? '  · steady' : `  · ${d > 0 ? '+' : '−'}${activeTrend!.format(Math.abs(d))}`; })()}
+                  </Text>
+                  {trendOptions && trendOptions.length > 1 ? <PlatformIcon name="chevron-down" size={11} color={mutedColor} strokeWidth={2.4} /> : null}
+                </Pressable>
                 <View onLayout={(e) => setTrendW(e.nativeEvent.layout.width)} style={{ marginTop: 6 }}>
                   {trendW > 0 ? (() => {
-                    const H = 60, padL = 8, padR = 36, padT = 10, padB = 12;
+                    const H = 60, padL = 8, padR = 58, padT = 10, padB = 12;
                     const lo = Math.min(...trend), hi = Math.max(...trend), span = Math.max(1, hi - lo);
                     const pts = trend.map((v, i) => ({ x: padL + (i / (trend.length - 1)) * (trendW - padL - padR), y: padT + (1 - (v - lo) / span) * (H - padT - padB), v }));
                     const last = pts[pts.length - 1];
@@ -290,13 +319,13 @@ function TrainingScoreCard({
                         <Polyline fill="none" stroke={colors.score} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" points={pts.map((p) => `${p.x},${p.y}`).join(' ')} />
                         {pts.slice(0, -1).map((p, i) => <Circle key={i} cx={p.x} cy={p.y} r={3.5} fill={colors.score} />)}
                         <Circle cx={last.x} cy={last.y} r={5.5} fill={isDark ? '#1c1c1e' : '#ffffff'} stroke={colors.score} strokeWidth={2.5} />
-                        <SvgText x={last.x + 11} y={last.y + 4} textAnchor="start" fill={colors.text} fontSize={12} fontWeight="600">{String(last.v)}</SvgText>
+                        <SvgText x={last.x + 11} y={last.y + 4} textAnchor="start" fill={colors.text} fontSize={12} fontWeight="600">{activeTrend ? activeTrend.format(last.v) : String(last.v)}</SvgText>
                       </Svg>
                     );
                   })() : <View style={{ height: 60 }} />}
                   <View style={{ height: 14 }}>
                     {trendW > 0 ? ['4w', '3w', '2w', '1w', 'Now'].slice(5 - trend.length).map((l, i, arr) => (
-                      <Text key={l} style={[styles.trendAxisText, { color: mutedColor, position: 'absolute', width: 28, textAlign: 'center', left: 8 + (i / (arr.length - 1)) * (trendW - 8 - 36) - 14 }]}>{l}</Text>
+                      <Text key={l} style={[styles.trendAxisText, { color: mutedColor, position: 'absolute', width: 28, textAlign: 'center', left: 8 + (i / (arr.length - 1)) * (trendW - 8 - 58) - 14 }]}>{l}</Text>
                     )) : null}
                   </View>
                 </View>
@@ -365,7 +394,8 @@ const styles = StyleSheet.create({
   ringWrap: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center' },
   ringNumber: { position: 'absolute', width: 58, textAlign: 'center', fontSize: 23, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.5 },
   ringSide: { flex: 1 },
-  trendDelta: { fontSize: 12, marginTop: 2 },
+  trendDelta: { fontSize: 12 },
+  trendTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
   trendAxis: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 2, marginTop: 1 },
   trendAxisText: { fontSize: 10 },
   titleWithInfo: { flexDirection: 'row', alignItems: 'center', gap: 7 },
