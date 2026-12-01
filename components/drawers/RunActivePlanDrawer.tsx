@@ -11,6 +11,7 @@ import type { PlanPhase } from '@/services/planConstants';
 import { formatPace } from '@/services/runTrackingService';
 import { METERS_PER_KM, METERS_PER_MILE } from '@/types/run';
 import { FONT } from '@/constants/typography';
+import { usePlanFinish } from '@/components/medals/usePlanFinish';
 
 const RUN_BLUE = '#3b82f6';
 
@@ -56,6 +57,7 @@ export default function RunActivePlanDrawer({ visible, onClose, onSelectDay }: P
   const ctx = useAppContext();
   const run = useRun();
   const plan = ctx.activeRunPlan;
+  const finishPlan = usePlanFinish();
   const schedule = ctx.runPlanSchedule;
   const today = useMemo(() => todayStr(), []);
 
@@ -103,6 +105,16 @@ export default function RunActivePlanDrawer({ visible, onClose, onSelectDay }: P
             <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>next run</Text>
           </View>
         </View>
+
+        <TouchableOpacity
+          onPress={() => finishPlan(plan, onClose)}
+          activeOpacity={0.75}
+          style={[styles.finishBtn, { borderColor: '#22c55e40' }]}
+          testID="run-plan-finish-button"
+        >
+          <PlatformIcon name="trophy" size={14} color="#22c55e" />
+          <Text style={styles.finishBtnText}>Finish Plan</Text>
+        </TouchableOpacity>
 
         {schedule.weeks.map((week) => {
           const phaseLabel = PHASE_DISPLAY_NAMES[week.phase as PlanPhase] ?? week.phase;
@@ -262,6 +274,8 @@ const styles = StyleSheet.create({
     fontSize: 11,
     ...FONT.regular,
   },
+  finishBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 46, borderRadius: 14, borderWidth: 1 },
+  finishBtnText: { color: '#22c55e', fontSize: 14, ...FONT.bold },
   emptyText: {
     fontSize: 13,
     ...FONT.regular,

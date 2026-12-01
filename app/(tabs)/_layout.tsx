@@ -5,6 +5,7 @@ import FloatingDock from '@/components/FloatingDock';
 import ZealTabBar from '@/components/dock/ZealTabBar';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { ConnectedPaywallModal } from '@/components/PaywallModal';
+import PlanMedalHost from '@/components/medals/PlanMedalHost';
 import ZealTipBanner from '@/components/ZealTipBanner';
 import LoggedWorkoutToast from '@/components/LoggedWorkoutToast';
 import { AppTourProvider } from '@/context/AppTourContext';
@@ -50,6 +51,7 @@ function TabsWithPaywall() {
         {/* <Tabs.Screen name="coach" /> */}
       </Tabs>
       <ConnectedPaywallModal />
+      <PlanMedalHost />
       <ZealTipBanner />
       <LoggedWorkoutToast />
     </>

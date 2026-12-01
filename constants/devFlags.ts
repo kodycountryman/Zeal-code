@@ -32,6 +32,9 @@ export const ADVENT_FAKE_DATE: string | null = null;
  */
 export const ADVENT_FAKE_PROGRESS: number | null = null;
 
+/** Dev only: pretend active plans are this percent done (0 to 100) so the Finish plan medal flow can be seen. null = real progress. */
+export const PLAN_MEDAL_FAKE_PCT: number | null = null;
+
 /** Show the Breaker Panel row in Settings (dev builds only). */
 export const BREAKER_PANEL_ENABLED = __DEV__;
 

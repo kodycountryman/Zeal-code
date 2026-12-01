@@ -1,3 +1,4 @@
+import { usePlanFinish } from '@/components/medals/usePlanFinish';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
@@ -363,6 +364,12 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
       ]
     );
   }, [ctx, onClose]);
+
+  const finishPlan = usePlanFinish();
+  const handleFinishPlan = useCallback(() => {
+    if (!plan) return;
+    finishPlan(plan, onClose);
+  }, [plan, finishPlan, onClose]);
 
   const handleStartNew = useCallback(() => {
     onClose();
@@ -1185,6 +1192,18 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
                   <Text style={[styles.ghostBtnText, { color: colors.textSecondary }]}>Pause Plan</Text>
                 </TouchableOpacity>
               )
+            )}
+
+            {!plan.is75Hard && (
+              <TouchableOpacity
+                style={[styles.ghostBtn, { borderColor: '#22c55e40' }]}
+                onPress={handleFinishPlan}
+                activeOpacity={0.7}
+                testID="plan-finish-button"
+              >
+                <PlatformIcon name="trophy" size={14} color="#22c55e" />
+                <Text style={[styles.ghostBtnText, { color: '#22c55e' }]}>Finish Plan</Text>
+              </TouchableOpacity>
             )}
 
             <TouchableOpacity

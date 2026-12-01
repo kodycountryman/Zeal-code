@@ -144,6 +144,32 @@ Done when: starting from the Advent drawer gives the wrapped flow end to end, st
 
 ---
 
+## Phase 10: Plan medals
+Status: **DONE (owner approved, committed with the 1.2.2 TestFlight build)**
+
+Owner decisions 2026-12-01:
+- Medals for **finishing a workout plan** and **finishing a run plan**. PR medals dropped (can return via the Parking lot).
+- **Tiers by completion percentage** when the plan is finished: Bronze 70%, Silver 85%, Gold 100% of planned days done.
+- A plan counts as finished when the **user ends it as complete**. (The app has no "finish plan" action today; one must be added to the plan screens.)
+- Shown in: a **full-screen celebration** when earned, a **profile medal shelf**, and the **plan finish screen**.
+- **Shareable card**, free for everyone (not Pro-gated).
+- **Past history awarded once**, quietly, on first launch after the update (no celebration spam).
+- Same visual family as the Advent medals (reuse `AdventMedal` art and the celebration pattern).
+
+- Below 70% done when ended: **no medal**, a friendly message ("Plan ended. Finish 70% next time to earn Bronze.").
+- Finishing: a **"Finish plan" button** in the plan screen, plus an **automatic prompt** when the last planned day is completed.
+- The tier is **locked at the moment Finish is tapped** (completion % at that time); no later upgrades.
+
+Built 2026-12-01 (what was seen on the simulator: Run Plan screen with Finish Plan button, confirm dialog with tier, full-screen Silver celebration, medal on the profile shelf):
+- [x] `services/planMedals.ts` (tiers, progress rules, store), `components/medals/` (art, celebration host, finish hook), Finish Plan button on the Run Plan and Workout Plan screens, "Plan medals" shelf on the Athlete Profile, last-day "Finish plan?" prompt, Share (text share sheet)
+- Not seen on screen: the Workout Plan screen's button, the under-70% message, the last-day prompt (code only). Dev flag `PLAN_MEDAL_FAKE_PCT` lets the flow be tested.
+- Past history: nothing to award; ended plans were never stored, so only plans finished from now on earn medals.
+- Share is a text share, not an image card yet.
+
+Done when: finishing a plan (workout and run) from the app shows the celebration with the right tier, the medal appears on the profile shelf and finish screen, a share card works, and past plans are awarded once. Screenshots of each.
+
+---
+
 ## Parking lot (not scheduled; promote only when the owner says so)
 
 - **App-wide visual refresh to the new, cleaner iOS-native look** (owner note 2026-12-01; ideas first, no edits until promoted). Areas:

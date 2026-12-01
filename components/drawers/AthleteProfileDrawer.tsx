@@ -19,6 +19,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { saveAvatarPhoto } from '@/services/avatarPhoto';
 import AdventMedal from '@/components/advent/AdventMedal';
 import { MEDAL_TIERS, useMedalStore } from '@/services/adventChallenge';
+import PlanMedalArt from '@/components/medals/PlanMedalArt';
+import { tierLabel, usePlanMedalStore } from '@/services/planMedals';
 
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import AchievementModal, { Achievement, getAchievementIcon } from '@/components/drawers/AchievementModal';
@@ -46,6 +48,7 @@ export default function AthleteProfileDrawer({
   const { colors, accent, isDark } = useZealTheme();
   const { userName, setUserName, userPhotoUri, setUserPhotoUri, saveState } = useAppContext();
   const christmasMedals = useMedalStore((st) => st.medals);
+  const planMedals = usePlanMedalStore((st) => st.medals);
   const { hasPro, subscriptionState, openPaywall } = useSubscription();
   const { workoutHistory, prHistory } = useWorkoutTracking();
 
@@ -258,6 +261,23 @@ export default function AthleteProfileDrawer({
               </TouchableOpacity>
             )}
           </View>
+
+          {planMedals.length > 0 && (
+            <>
+              <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Plan medals</Text>
+              <View style={[styles.achievementsGrid, { backgroundColor: colors.card, marginBottom: 16, flexWrap: 'wrap', gap: 8, padding: 14 }]} testID="plan-medal-shelf">
+                {[...planMedals]
+                  .sort((a, b) => b.finishedAt.localeCompare(a.finishedAt))
+                  .map((m) => (
+                    <View key={m.planId} style={{ alignItems: 'center', width: 96 }}>
+                      <PlanMedalArt tier={m.tier} mode={m.mode} size={54} />
+                      <Text style={{ color: colors.text, fontSize: 11, fontWeight: '600', marginTop: 2 }}>{tierLabel(m.tier)}</Text>
+                      <Text style={{ color: colors.textMuted, fontSize: 10, textAlign: 'center' }} numberOfLines={2}>{m.planName}</Text>
+                    </View>
+                  ))}
+              </View>
+            </>
+          )}
 
           {christmasMedals.length > 0 && (
             <>
