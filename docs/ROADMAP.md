@@ -172,23 +172,33 @@ Done when: finishing a plan (workout and run) from the app shows the celebration
 
 ## Parking lot (not scheduled; promote only when the owner says so)
 
-- **App-wide visual refresh to the new, cleaner iOS-native look** (owner note 2026-12-01; ideas first, no edits until promoted). Areas:
-  - Exercise catalog drawer (where all exercises live): new look, and a better way to pick and browse.
-  - Equipment selection: add more equipment, new look, and rethink how people select it.
-  - Athlete profile: redesign.
-  - Home page cards: already laid out cleanly, but cleaner still; gather ideas first.
-  - Advent Run: tapping it only says to log a run. Make it a "Start Run" that opens the Run start screen with today's target distance already set, and give the whole flow a Christmas-wrapped look.
-  - Plans (workout plan and run plan): overhaul how they look, what the drawers look like once started, what starting one looks like, the steps, and the toasts. All of it iOS native looking.
-- **Medal system across the app** (owner note 2026-12-01): a medal for every workout plan a person finishes and for every PR, on top of the existing achievements. Same visual family as the Advent medals. Needs a spec first: which events earn medals, tiers, where they show (profile shelf, post-workout, plan completion screen), and how they're stored.
-- **Cleaner exercise GIFs** (owner note 2026-12-01): see `docs/gif-cleanup-worksheet.md`. Depends on the Phase 6 rights check for the current ExerciseDB animations.
-- Friends and workout partners (Strava-style feed, shared plans, progress, runs, group workouts: one person builds a workout, the group starts it, sees who finished). Possibly a Community tab.
-- Native iOS tab bar pill can't be switched off by the breaker; fonts and header text only change on reload
-- Remaining breaker panels: Generation, Features, Motion and haptics, Debug overlays, Health and sensors
-- Data-driven exercise popularity (from completions and swaps instead of hand-set numbers)
-- Preference learning from skips and deletions
-- Run tab extras: shoe tracking, goal chips, audio and auto-pause shortcuts
-- Timing, found in Phase 1: with warm-up and cool-down switched off, Strength, Bodybuilding, Hybrid and Low-Impact land about 15-20% under the slider (the engine's budget leaves room for them). Decide whether the slider means total time or working time.
+Rule: nothing leaves this list unless it was built (move it to a phase) or the owner drops it. Review it at every phase end.
+
+### Big features (own phases, need a spec first)
+- **Friends, workout partners and Community** (owner note 2026-11-30): Strava-style friends, shared plans and progress, activity feed, shared runs. Build a workout and send it to a group; everyone can start it right away and see who finished. Possibly a Community tab. Needs Supabase tables and privacy controls; keep data shareable (route, splits, PRs, summary cards). Ask before building.
+- **Plans overhaul** (workout and run plans): the look, the drawers once started, what starting one looks like, the steps, the toasts. All iOS native looking.
+- **App-wide visual refresh** (owner note 2026-12-01; ideas first): Exercise catalog drawer (new look, better browsing), equipment selection (more equipment, new look, rethink picking), Athlete profile redesign, Home page cards (cleaner still).
+- **Original exercise art** (Option A, owner note 2026-12-01): ChatGPT draws 3 frames per exercise in one locked 3D style. See `docs/gif-cleanup-worksheet.md` Step 0. Keep the 168 ExerciseDB GIFs for now.
+
+### Finishing touches on built things
+- Plan medals: image share card (today it is a text share); PR medals (dropped for now, can return); past plans can't be backfilled.
+- Training Score: a "what moves it" breakdown sheet.
+- Advent run: Run Complete stat cards are still plain dark; Santa-voice callouts (parked 2026-12-01).
+- Not seen on screen yet: Workout Plan Finish button, under-70% message, last-day prompt, Gold and Bronze medal art, door-opened state.
+- Phase 5: owner's device checklist on the TestFlight build is still open.
+
+### Engine and data
+- Data-driven exercise popularity (from completions and swaps instead of hand-set numbers).
+- Preference learning from skips and deletions.
+- Timing, found in Phase 1: with warm-up and cool-down off, Strength, Bodybuilding, Hybrid and Low-Impact land about 15-20% under the slider. Decide whether the slider means total time or working time.
 - Timing, found in Phase 1: 90-min Bodybuilding with No Equipment or dumbbells only is pool-limited (about 50-65% of the slider); 20-min CrossFit, Hybrid and Low-Impact still run a bit long because of fixed minimum exercise counts.
 - Hyrox station reps: Sled Push/Pull now generate in meters; check how the workout screen logs distance sets.
-- Tracking metric oddities found in Phase 6: Inchworm to Push-Up, Star Jump and Shuttle Run are tracked in calories, Stair Climber in calories; reps, time or distance would make more sense. Check each before changing.
-- Sled/carry and other small oddities found later go here first
+- Tracking metric oddities found in Phase 6: Inchworm to Push-Up, Star Jump, Shuttle Run and Stair Climber are tracked in calories; reps, time or distance would make more sense. Check each before changing.
+- Sled/carry and other small oddities found later go here first.
+
+### Run tab
+- Run tab extras: shoe tracking, goal chips, audio and auto-pause shortcuts.
+
+### Dev tools
+- Native iOS tab bar pill can't be switched off by the breaker; fonts and header text only change on reload.
+- Remaining breaker panels: Generation, Features, Motion and haptics, Debug overlays, Health and sensors.
