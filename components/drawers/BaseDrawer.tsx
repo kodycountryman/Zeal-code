@@ -38,6 +38,8 @@ interface BaseDrawerProps {
   header?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
+  /** A footer that stays pinned under the scrolling content (native sheet). Other sheets show it after the content. */
+  pinnedFooter?: ReactNode;
   hasTextInput?: boolean;
   sheetRef?: React.RefObject<BottomSheetModal>;
   stackBehavior?: 'push' | 'replace';
@@ -70,6 +72,7 @@ function NativeSheetDrawer({
   header,
   children,
   footer,
+  pinnedFooter,
   hasTextInput = false,
   backgroundColor,
   expand = false,
@@ -78,6 +81,7 @@ function NativeSheetDrawer({
   const insets = useSafeAreaInsets();
   const [headerHeight, setHeaderHeight] = useState(0);
   const [contentHeight, setContentHeight] = useState(0);
+  const [pinnedHeight, setPinnedHeight] = useState(0);
 
   // One sizing language for every drawer (callers' maxHeight / snapPoints no
   // longer apply on iOS 27+): a drawer opens straight to its own full size,
@@ -89,10 +93,10 @@ function NativeSheetDrawer({
     // still sliding in), use a neutral mid height.
     if (contentHeight <= 0) return [SCREEN_HEIGHT * UNMEASURED_FRACTION];
 
-    const fit = SHEET_TOP_PADDING + headerHeight + contentHeight;
+    const fit = SHEET_TOP_PADDING + headerHeight + contentHeight + pinnedHeight;
     const fullViewport = SCREEN_HEIGHT - Math.max(insets.top, 0) - FULL_TOP_MARGIN;
     return fit < fullViewport ? [fit] : ['large'];
-  }, [expand, headerHeight, contentHeight, insets.top]);
+  }, [expand, headerHeight, contentHeight, pinnedHeight, insets.top]);
 
   // Reset measurements so the drawer re-fits on the next open. This runs from the
   // Modal's onDismiss (after the close animation has finished), not when `visible`
@@ -101,6 +105,7 @@ function NativeSheetDrawer({
   const resetMeasurements = useCallback(() => {
     setHeaderHeight(0);
     setContentHeight(0);
+    setPinnedHeight(0);
   }, []);
 
   // A swipe-down dismisses natively and only then reports onRequestClose, so the
@@ -126,11 +131,17 @@ function NativeSheetDrawer({
         keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="never"
         onContentSizeChange={(_w, h) => setContentHeight(h)}
-        contentContainerStyle={{ paddingBottom: insets.bottom }}
+        style={pinnedFooter ? { flexShrink: 1 } : undefined}
+        contentContainerStyle={{ paddingBottom: pinnedFooter ? 0 : insets.bottom }}
       >
         {children}
         {footer}
       </ScrollView>
+      {pinnedFooter ? (
+        <View onLayout={(e) => setPinnedHeight(e.nativeEvent.layout.height + insets.bottom)} style={{ paddingBottom: insets.bottom }}>
+          {pinnedFooter}
+        </View>
+      ) : null}
     </View>
   );
 
@@ -172,6 +183,7 @@ function GorhomDrawer({
   header,
   children,
   footer,
+  pinnedFooter,
   hasTextInput = false,
   sheetRef,
   stackBehavior,
@@ -259,6 +271,7 @@ function GorhomDrawer({
       >
         {children}
         {footer}
+        {pinnedFooter}
       </BottomSheetScrollView>
     </BottomSheetModal>
   );

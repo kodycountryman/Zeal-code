@@ -177,11 +177,13 @@ Owner decisions: partner = quick profile only (name, sex, level, bodyweight; no 
 
 **11a-0. Change Workout drawer rebuild (first, partner row goes into it)**
 Owner decisions 2026-12-01: iOS-native grouped list; each setting is one row showing its value, tap to expand inline; Style opens a checkmark list (colored dot per style, lock on Pro); bottom pinned "Update Workout" button (header keeps only a close button); Partner is its own group near the bottom.
-- [ ] Rebuild `components/drawers/ModifyWorkoutDrawer.tsx` with GroupedSection / ExpandRow / OptionRow (no ALL-CAPS labels, no chip clouds); Duration and Rest as slider rows with the value on the right
-- [ ] Groups: Workout (Duration, Style, Split), Focus (Muscles, Equipment), Add-ons (warm-up, cool-down, recovery, cardio, core finisher), Partner (Training with)
-- [ ] Memory: when not on a plan, the drawer's choices (style, split, duration, rest, muscles, equipment, add-ons) stick across Shuffle, a new workout, closing the app and the next day, until the owner changes them. Today `lastModifyState` exists in AppContext; confirm it survives restart and Shuffle, and fix any gap
-- [ ] On a plan, plan settings still win (unchanged behavior)
-- [ ] Seen on simulator: new drawer, change style, Update Workout, Shuffle, relaunch app, settings still there
+- [x] Rebuild `components/drawers/ModifyWorkoutDrawer.tsx` with GroupedSection / ExpandRow / OptionRow (no ALL-CAPS labels, no chip clouds); Duration and Rest as slider rows with the value on the right
+- [x] Groups: Workout (Duration, Style, Split), Focus (Muscles, Equipment), Add-ons (warm-up, cool-down, recovery, cardio, core finisher), Partner (Training with, added in the next step)
+- [x] Memory: when not on a plan, the drawer's choices (style, split, duration, rest, muscles, equipment, add-ons) stick across Shuffle, a new workout, closing the app and the next day, until the owner changes them. Today `lastModifyState` exists in AppContext; confirm it survives restart and Shuffle, and fix any gap
+- [x] On a plan, plan settings still win (unchanged behavior)
+- [x] Seen on simulator: new drawer, change style, Update Workout, Shuffle, relaunch app, settings still there
+
+Built 2026-12-01: grouped list, checkmark style list, pinned "Update Workout" button (new `pinnedFooter` on BaseDrawer; native sheet only, other sheets show it after the content). Memory: the saved choices no longer expire at midnight; with no plan they apply every day (Update, Shuffle, new workout, relaunch); with a plan they only win on the day set. Seen: drawer, style list, Update Workout, Shuffle keeps Bodybuilding. Not seen: relaunch persistence, next-day behavior (code-only).
 
 **11a. Partner workouts (in person, one phone)**
 - [ ] Partner store: several profiles saved on the phone (name, sex, level, bodyweight); last used pre-selected

@@ -610,13 +610,10 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
           try {
             const lm = JSON.parse(lastModifyRaw) as LastModifyState;
             const today = getTodayDateStr();
-            if (lm.setDate === today) {
-              __DEV__ && console.log('[AppContext] Restoring lastModifyState from today:', lm);
-              setLastModifyState(lm);
-            } else {
-              __DEV__ && console.log('[AppContext] lastModifyState expired (set on', lm.setDate, ', today is', today, '). Clearing.');
-              AsyncStorage.removeItem(LAST_MODIFY_KEY).catch(() => {});
-            }
+            // Kept across days: the Change Workout choices are the user's standing
+            // settings until they change them (a plan still wins on later days; see below).
+            __DEV__ && console.log('[AppContext] Restoring lastModifyState (set', lm.setDate, ', today', today, '):', lm);
+            setLastModifyState(lm);
           } catch (e) {
             __DEV__ && console.log('[AppContext] lastModifyState parse error:', e);
             AsyncStorage.removeItem(LAST_MODIFY_KEY).catch(() => {});
@@ -1671,6 +1668,13 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     };
   }, [appTheme, systemScheme, workoutStyle, reflectWorkoutColor]);
 
+  // The saved Change Workout choices apply every day when there is no plan. With a plan,
+  // they only win on the day they were set (a later day follows the plan's prescription).
+  const effectiveLastModify = useMemo(
+    () => (lastModifyState && (!activePlan || lastModifyState.setDate === getTodayDateStr()) ? lastModifyState : null),
+    [lastModifyState, activePlan],
+  );
+
   return useMemo(
     () => ({
       userName,
@@ -1777,7 +1781,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       saveNotifPrefs,
       loadedWorkout,
       setLoadedWorkout,
-      lastModifyState,
+      lastModifyState: effectiveLastModify,
       saveLastModifyState,
       clearLastModifyState,
       plannedWorkouts,
@@ -1819,7 +1823,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       healthSyncEnabled, setHealthSyncEnabled, healthConnected, setHealthConnected,
       notifPrefs, saveNotifPrefs,
       loadedWorkout, setLoadedWorkout,
-      lastModifyState, saveLastModifyState, clearLastModifyState,
+      effectiveLastModify, saveLastModifyState, clearLastModifyState,
       plannedWorkouts, savePlannedWorkout, deletePlannedWorkout, getPlannedWorkoutForDate,
       googlePrefill, setGooglePrefill, deleteAccount, resetForNewUser, saveOnboardingProfile, newUserResetToken,
       planGenProgress, startPlanGeneration, clearPlanGenProgress, cancelPlanGeneration,

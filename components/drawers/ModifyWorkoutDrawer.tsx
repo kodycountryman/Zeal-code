@@ -3,8 +3,7 @@ import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
-  ScrollView,
+  Pressable,
   LayoutAnimation,
   Platform,
   UIManager,
@@ -27,8 +26,9 @@ import { SPLIT_TO_MUSCLES } from '@/services/engineConstants';
 import CustomSlider from '@/components/CustomSlider';
 import { ALL_EQUIPMENT_IDS } from '@/mocks/equipmentData';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
-import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
-import { FONT } from '@/constants/typography';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
+import { GroupedSection, ListRow, ExpandRow, OptionRow } from '@/components/drawers/GroupedList';
+import { FONT, IOS_TEXT } from '@/constants/typography';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -76,9 +76,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
   const [localCoreFinisher, setLocalCoreFinisher] = useState(ctx.coreFinisher);
 
   // ── Accordion state (only bottom sections are collapsible) ───────
-  const [musclesOpen, setMusclesOpen] = useState(false);
-  const [equipOpen, setEquipOpen] = useState(false);
-  const [componentsOpen, setComponentsOpen] = useState(false);
+  const [open, setOpen] = useState<null | 'style' | 'split' | 'muscles' | 'equipment'>(null);
 
   const ctxRef = useRef(ctx);
   ctxRef.current = ctx;
@@ -142,6 +140,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
       setLocalCardio(c.addCardio);
       setLocalCoreFinisher(c.coreFinisher);
       setSavedGymsOpen(false);
+      setOpen(null);
     }
   }, [visible]);
 
@@ -274,652 +273,215 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
   const componentsAddedMin = (localWarmUp ? 5 : 0) + (localCoolDown ? 5 : 0) + (localRecovery ? 10 : 0) + (localCardio ? 20 : 0);
 
   const musclesSummary = selectedMuscles.length > 0
-    ? selectedMuscles.slice(0, 3).join(' · ') + (selectedMuscles.length > 3 ? ` +${selectedMuscles.length - 3}` : '')
+    ? selectedMuscles.slice(0, 2).join(', ') + (selectedMuscles.length > 2 ? ` +${selectedMuscles.length - 2}` : '')
     : 'None';
   const componentsSummary = componentsActiveCount > 0
     ? `${componentsActiveCount} active`
     : 'None';
 
-  // ── Accordion toggle helper ──────────────────────────────────────
-  const toggleMuscles = useCallback(() => {
+  const toggleOpen = useCallback((key: 'style' | 'split' | 'muscles' | 'equipment') => {
     LayoutAnimation.configureNext(ACCORDION_ANIM);
-    setMusclesOpen(v => !v);
-  }, []);
-  const toggleEquip = useCallback(() => {
-    LayoutAnimation.configureNext(ACCORDION_ANIM);
-    setEquipOpen(v => !v);
-  }, []);
-  const toggleComponents = useCallback(() => {
-    LayoutAnimation.configureNext(ACCORDION_ANIM);
-    setComponentsOpen(v => !v);
+    setOpen(cur => (cur === key ? null : key));
   }, []);
 
-  // ── Header ───────────────────────────────────────────────────────
-  const headerContent = (
-    <View style={styles.header}>
-      <DrawerHeaderButton symbol="xmark" onPress={onClose} testID="drawer-close">
-        <TouchableOpacity
-          style={styles.headerCloseBtn}
-          onPress={onClose}
-          activeOpacity={0.7}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <PlatformIcon name="x" size={16} color="#888" strokeWidth={2.5} />
-        </TouchableOpacity>
-      </DrawerHeaderButton>
-      <View style={styles.headerTitleWrap}>
-        <Text style={[styles.title, { color: colors.text }]}>Change Workout</Text>
-      </View>
-      <DrawerHeaderButton title="Apply" tint={styleAccent} onPress={handleApply} testID="modify-apply">
-        <TouchableOpacity
-          style={[styles.headerApplyBtn, { backgroundColor: styleAccent, shadowColor: styleAccent }]}
-          onPress={handleApply}
-          activeOpacity={0.85}
-        >
-          <Text style={styles.headerApplyText}>Apply</Text>
-        </TouchableOpacity>
-      </DrawerHeaderButton>
+  const splitLabel = config.slot_label.charAt(0) + config.slot_label.slice(1).toLowerCase();
+  const musclesLabel = 'Muscles';
+  const restWord = localRest <= 0.3 ? 'Shorter' : localRest <= 0.55 ? 'Standard' : localRest <= 0.8 ? 'Longer' : 'Max';
+  const splitValue = musclesOverrideSplit ? 'Custom' : (localSplit || 'Custom');
+  const autoRec = localSplit === 'Auto' && /^(Strength|Bodybuilding)$/.test(localStyle) && !musclesOverrideSplit
+    ? recommendTodaysSplit(ctx.muscleReadiness)
+    : null;
+
+  const addOns = [
+    { label: 'Warm-up', detail: '+5 min', val: localWarmUp, set: setLocalWarmUp },
+    { label: 'Cool-down', detail: '+5 min', val: localCoolDown, set: setLocalCoolDown },
+    { label: 'Recovery', detail: '+10 min', val: localRecovery, set: setLocalRecovery },
+    { label: 'Cardio finisher', detail: '20 min', val: localCardio, set: setLocalCardio },
+    { label: 'Core finisher', detail: 'Short core block', val: localCoreFinisher, set: setLocalCoreFinisher },
+  ];
+
+  const updateButton = (
+    <View style={[styles.footer, { backgroundColor: colors.background }]}>
+      <Pressable
+        onPress={handleApply}
+        testID="modify-apply"
+        accessibilityRole="button"
+        accessibilityLabel="Update Workout"
+        style={({ pressed }) => [styles.updateBtn, { backgroundColor: styleAccent }, pressed && { opacity: 0.85 }]}
+      >
+        <Text style={styles.updateBtnText}>Update Workout</Text>
+      </Pressable>
     </View>
   );
 
   return (
-    <BaseDrawer visible={visible} onClose={onClose} header={headerContent} stackBehavior="push" snapPoints={['90%']}>
+    <BaseDrawer
+      visible={visible}
+      onClose={onClose}
+      header={<DrawerHeader title="Change Workout" onClose={onClose} />}
+      stackBehavior="push"
+      snapPoints={['90%']}
+      backgroundColor={colors.background}
+      pinnedFooter={updateButton}
+    >
       <View style={styles.content}>
-
-        {/* ── Duration ── always visible ─────────────────────────── */}
-        <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>TARGET DURATION</Text>
-        <CustomSlider
-          value={localDuration}
-          minimumValue={durationMin}
-          maximumValue={durationMax}
-          step={1}
-          onValueChange={handleDurationChange}
-          minimumTrackColor={styleAccent}
-          maximumTrackColor={colors.border}
-          thumbColor={styleAccent}
-          style={styles.slider}
-        />
-        <View style={styles.rangeLabels}>
-          {durationSteps.map(s => (
-            <Text key={s} style={[styles.rangeLabel, { color: colors.textMuted }]}>{s}m</Text>
-          ))}
-        </View>
-        {localStyle === 'Hyrox' && /simulation/i.test(localSplit) ? (
-          <Text style={[styles.autoHint, { color: colors.textMuted }]}>
-            Simulations follow the real race format, so the time slider doesn't change them.
-          </Text>
-        ) : null}
-
-        {/* ── Rest Between Sets ── style-gated (formats govern their own timing) ── */}
-        {showRestSlider(localStyle, localSplit) && (
-          <>
-            <View style={[styles.divider, { backgroundColor: colors.border }]} />
-            <View style={styles.restHeaderRow}>
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>REST BETWEEN SETS</Text>
-              <Text style={[styles.restValue, { color: styleAccent }]}>
-                {localRest <= 0.3 ? 'Shorter' : localRest <= 0.55 ? 'Standard' : localRest <= 0.8 ? 'Longer' : 'Max'}
-              </Text>
+        <GroupedSection
+          title="Workout"
+          footer={
+            localStyle === 'Hyrox' && /simulation/i.test(localSplit)
+              ? "Simulations follow the real race format, so the time slider doesn't change them."
+              : autoRec
+                ? `Recommended today: ${autoRec.split}. ${autoRec.reason}.`
+                : undefined
+          }
+        >
+          <View style={styles.sliderRow}>
+            <View style={styles.sliderHead}>
+              <Text style={[styles.rowLabel, { color: colors.text }]}>Duration</Text>
+              <Text style={[styles.rowValue, { color: colors.textSecondary }]}>{localDuration} min</Text>
             </View>
             <CustomSlider
-              value={localRest}
-              minimumValue={0.25}
-              maximumValue={1}
-              step={0.25}
-              onValueChange={setLocalRest}
+              value={localDuration}
+              minimumValue={durationMin}
+              maximumValue={durationMax}
+              step={1}
+              onValueChange={handleDurationChange}
               minimumTrackColor={styleAccent}
               maximumTrackColor={colors.border}
               thumbColor={styleAccent}
               style={styles.slider}
             />
-            <View style={styles.rangeLabels}>
-              {['0.5×', '1×', '1.5×', '2×'].map(s => (
-                <Text key={s} style={[styles.rangeLabel, { color: colors.textMuted }]}>{s}</Text>
-              ))}
-            </View>
-          </>
-        )}
+          </View>
 
-        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+          <ExpandRow label="Style" value={localStyle} expanded={open === 'style'} onToggle={() => toggleOpen('style')} testID="modify-style">
+            {WORKOUT_STYLES.map(s => {
+              const locked = !hasPro && PRO_STYLES_SET.has(s);
+              const selected = localStyle === s;
+              return (
+                <Pressable
+                  key={s}
+                  onPress={() => { handleStyleSelect(s); if (!locked) toggleOpen('style'); }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  style={({ pressed }) => [styles.styleRow, pressed && { backgroundColor: `${colors.border}55` }]}
+                >
+                  <View style={[styles.styleDot, { backgroundColor: WORKOUT_STYLE_COLORS[s] ?? '#f87116' }]} />
+                  <Text style={[styles.rowLabel, { color: colors.text, opacity: locked ? PRO_LOCKED_OPACITY : 1 }]}>{s}</Text>
+                  <View style={{ flex: 1 }} />
+                  {locked ? <PlatformIcon name="crown" size={13} color={PRO_GOLD} strokeWidth={2} /> : null}
+                  {selected ? <PlatformIcon name="check" size={16} color={styleAccent} strokeWidth={3} /> : null}
+                </Pressable>
+              );
+            })}
+          </ExpandRow>
 
-        {/* ── Workout Style ── always visible ───────────────────── */}
-        <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>WORKOUT STYLE</Text>
-        <View style={styles.chipWrap}>
-          {WORKOUT_STYLES.map(s => {
-            const sc = WORKOUT_STYLE_COLORS[s] ?? '#f87116';
-            const isSelected = localStyle === s;
-            const isLocked = !hasPro && PRO_STYLES_SET.has(s);
-            return (
-              <TouchableOpacity
-                key={s}
-                style={[
-                  styles.styleChip,
-                  { borderColor: colors.border, backgroundColor: colors.cardSecondary },
-                  isSelected && { backgroundColor: sc, borderColor: sc },
-                  isLocked && { opacity: PRO_LOCKED_OPACITY },
-                ]}
-                onPress={() => handleStyleSelect(s)}
-                activeOpacity={0.7}
-              >
-                <View style={styles.chipInner}>
-                  <Text style={[styles.chipText, { color: isSelected ? '#fff' : colors.text }]}>{s}</Text>
-                  {isLocked && <PlatformIcon name="crown" size={11} color={PRO_GOLD} strokeWidth={2} />}
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        <View style={[styles.divider, { backgroundColor: colors.border }]} />
-
-        {/* ── Training Split ── always visible, horizontal scroll ── */}
-        <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>{config.slot_label}</Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.splitScrollContent}
-        >
-          {config.slot_options.map(sp => {
-            const isSelected = localSplit === sp && !musclesOverrideSplit;
-            return (
-              <TouchableOpacity
+          <ExpandRow label={splitLabel} value={splitValue} expanded={open === 'split'} onToggle={() => toggleOpen('split')} testID="modify-split">
+            {config.slot_options.map(sp => (
+              <OptionRow
                 key={sp}
-                style={[
-                  styles.splitChip,
-                  { backgroundColor: isSelected ? styleAccent : colors.cardSecondary, borderColor: isSelected ? styleAccent : colors.border },
-                ]}
-                onPress={() => handleSlotSelect(sp)}
-                activeOpacity={0.7}
-              >
-                <Text style={[styles.splitChipText, { color: isSelected ? '#fff' : colors.text }]}>{sp}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-        {localSplit === 'Auto' && /^(Strength|Bodybuilding)$/.test(localStyle) && !musclesOverrideSplit ? (() => {
-          const rec = recommendTodaysSplit(ctx.muscleReadiness);
-          return (
-            <Text style={[styles.autoHint, { color: colors.textMuted }]}>
-              Recommended today: <Text style={{ color: styleAccent, fontWeight: '700' }}>{rec.split}</Text>. {rec.reason}.
-            </Text>
-          );
-        })() : null}
-
-        <View style={[styles.divider, { backgroundColor: colors.border }]} />
-
-        {/* ── Specific Muscles ── collapsible ───────────────────── */}
-        {config.show_specific_muscles && (
-          <>
-            <TouchableOpacity style={styles.accordionHeader} onPress={toggleMuscles} activeOpacity={0.7}>
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>{config.muscles_label}</Text>
-              <View style={styles.accordionHeaderRight}>
-                {!musclesOpen && (
-                  <Text style={[styles.accordionSummary, { color: selectedMuscles.length > 0 ? colors.text : colors.textMuted }]} numberOfLines={1}>
-                    {musclesSummary}
-                  </Text>
-                )}
-                {musclesOpen ? <PlatformIcon name="chevron-up" size={14} color={colors.textMuted} /> : <PlatformIcon name="chevron-down" size={14} color={colors.textMuted} />}
-              </View>
-            </TouchableOpacity>
-
-            {musclesOpen && (
-              <View>
-                {musclesAutoFrom !== '' && !musclesOverrideSplit && (
-                  <View style={styles.autoSetRow}>
-                    <Text style={[styles.autoSetText, { color: colors.textMuted }]}>
-                      Auto-set from {musclesAutoFrom}
-                    </Text>
-                    <TouchableOpacity onPress={handleClearMuscles} activeOpacity={0.7}>
-                      <Text style={[styles.clearLink, { color: styleAccent }]}>Clear</Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
-                <View style={styles.muscleGrid}>
-                  {MUSCLE_CHIPS.map(({ display }) => {
-                    const isSelected = selectedMuscles.includes(display);
-                    return (
-                      <TouchableOpacity
-                        key={display}
-                        style={[
-                          styles.muscleChip,
-                          { borderColor: colors.border, backgroundColor: colors.cardSecondary },
-                          isSelected && { backgroundColor: `${styleAccent}4D`, borderColor: styleAccent },
-                        ]}
-                        onPress={() => handleMuscleToggle(display)}
-                        activeOpacity={0.7}
-                      >
-                        <Text style={[styles.muscleChipText, { color: isSelected ? styleAccent : colors.text }]}>
-                          {display}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-            )}
-
-            <View style={[styles.divider, { backgroundColor: colors.border }]} />
-          </>
-        )}
-
-        {/* ── Gym Equipment ── collapsible ───────────────────────── */}
-        <TouchableOpacity style={styles.accordionHeader} onPress={toggleEquip} activeOpacity={0.7}>
-          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>GYM EQUIPMENT</Text>
-          <View style={styles.accordionHeaderRight}>
-            {!equipOpen && (
-              <Text style={[styles.accordionSummary, { color: colors.text }]} numberOfLines={1}>
-                {activeGymLabel}
-              </Text>
-            )}
-            {equipOpen ? <PlatformIcon name="chevron-up" size={14} color={colors.textMuted} /> : <PlatformIcon name="chevron-down" size={14} color={colors.textMuted} />}
-          </View>
-        </TouchableOpacity>
-
-        {equipOpen && (
-          <View style={styles.equipSection}>
-            <View style={styles.gymPresetsTopRow}>
-              <TouchableOpacity
-                style={[
-                  styles.gymPresetBtn,
-                  { backgroundColor: colors.cardSecondary, borderColor: colors.border },
-                  gymPreset === 'no_equipment' && { backgroundColor: `${styleAccent}18`, borderColor: styleAccent },
-                ]}
-                onPress={handleSelectNoEquipment}
-                activeOpacity={0.7}
-              >
-                <PlatformIcon name="user" size={14} color={gymPreset === 'no_equipment' ? styleAccent : colors.textSecondary} />
-                <Text style={[styles.gymPresetBtnText, { color: gymPreset === 'no_equipment' ? styleAccent : colors.text }]}>
-                  No Equipment
-                </Text>
-                {gymPreset === 'no_equipment' && (
-                  <View style={[styles.gymCheckDot, { backgroundColor: styleAccent }]}>
-                    <PlatformIcon name="check" size={8} color="#fff" strokeWidth={3} />
-                  </View>
-                )}
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.gymPresetBtn,
-                  { backgroundColor: colors.cardSecondary, borderColor: colors.border },
-                  gymPreset === 'commercial' && { backgroundColor: `${styleAccent}18`, borderColor: styleAccent },
-                ]}
-                onPress={handleSelectCommercial}
-                activeOpacity={0.7}
-              >
-                <PlatformIcon name="building" size={14} color={gymPreset === 'commercial' ? styleAccent : colors.textSecondary} />
-                <Text style={[styles.gymPresetBtnText, { color: gymPreset === 'commercial' ? styleAccent : colors.text }]}>
-                  Commercial
-                </Text>
-                {gymPreset === 'commercial' && (
-                  <View style={[styles.gymCheckDot, { backgroundColor: styleAccent }]}>
-                    <PlatformIcon name="check" size={8} color="#fff" strokeWidth={3} />
-                  </View>
-                )}
-              </TouchableOpacity>
-            </View>
-
-            <TouchableOpacity
-              style={[
-                styles.gymPresetBtnFull,
-                { backgroundColor: colors.cardSecondary, borderColor: colors.border },
-                (gymPreset !== 'commercial' && gymPreset !== 'no_equipment') && { backgroundColor: `${styleAccent}18`, borderColor: styleAccent },
-                savedGymsOpen && { borderColor: styleAccent },
-              ]}
-              onPress={handleToggleSavedGyms}
-              activeOpacity={0.7}
-            >
-              <PlatformIcon name="bookmark" size={14} color={(gymPreset !== 'commercial' && gymPreset !== 'no_equipment') || savedGymsOpen ? styleAccent : colors.textSecondary} />
-              <Text
-                style={[styles.gymPresetBtnText, { color: (gymPreset !== 'commercial' && gymPreset !== 'no_equipment') || savedGymsOpen ? styleAccent : colors.text, flex: 1 }]}
-                numberOfLines={1}
-              >
-                {savedGymsBtnLabel}
-              </Text>
-              {savedGymsOpen ? <PlatformIcon name="chevron-up" size={12} color={colors.textMuted} /> : <PlatformIcon name="chevron-down" size={12} color={colors.textMuted} />}
-            </TouchableOpacity>
-
-            {savedGymsOpen && (
-              <View style={[styles.savedGymsList, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
-                {ctx.savedGyms.length === 0 ? (
-                  <Text style={[styles.noGymsText, { color: colors.textMuted }]}>
-                    No saved gyms. Add gyms in the Equipment settings.
-                  </Text>
-                ) : ctx.savedGyms.map(gym => {
-                  const isActive = gymPreset === gym.id;
-                  const itemCount = Object.values(gym.equipment).filter(v => v > 0).length;
-                  return (
-                    <TouchableOpacity
-                      key={gym.id}
-                      style={[styles.savedGymRow, { borderBottomColor: colors.border }, isActive && { backgroundColor: `${styleAccent}12` }]}
-                      onPress={() => handleSelectGym(gym.id)}
-                      activeOpacity={0.7}
-                    >
-                      <View style={[styles.savedGymIconWrap, { backgroundColor: isActive ? `${styleAccent}25` : `${colors.border}60` }]}>
-                        <PlatformIcon name="bookmark" size={11} color={isActive ? styleAccent : colors.textSecondary} />
-                      </View>
-                      <View style={styles.savedGymInfo}>
-                        <Text style={[styles.savedGymName, { color: isActive ? styleAccent : colors.text }]}>{gym.name}</Text>
-                        <Text style={[styles.savedGymCount, { color: colors.textMuted }]}>{itemCount} item{itemCount !== 1 ? 's' : ''}</Text>
-                      </View>
-                      {isActive && (
-                        <View style={[styles.activeIndicator, { backgroundColor: styleAccent }]}>
-                          <PlatformIcon name="check" size={9} color="#fff" strokeWidth={3} />
-                        </View>
-                      )}
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            )}
-          </View>
-        )}
-
-        <View style={[styles.divider, { backgroundColor: colors.border }]} />
-
-        {/* ── Added Components ── collapsible ───────────────────── */}
-        <TouchableOpacity style={styles.accordionHeader} onPress={toggleComponents} activeOpacity={0.7}>
-          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>ADDED COMPONENTS</Text>
-          {componentsOpen ? <PlatformIcon name="chevron-up" size={14} color={colors.textMuted} /> : <PlatformIcon name="chevron-down" size={14} color={colors.textMuted} />}
-        </TouchableOpacity>
-
-        {componentsOpen && (
-          <View style={[styles.componentsCard, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
-            {([
-              { label: 'Warm-Up',       tag: '+5m',  val: localWarmUp,       set: setLocalWarmUp },
-              { label: 'Cool-Down',     tag: '+5m',  val: localCoolDown,     set: setLocalCoolDown },
-              { label: 'Recovery',      tag: '+10m', val: localRecovery,     set: setLocalRecovery },
-              { label: 'Cardio Finisher', tag: '20m', val: localCardio,       set: setLocalCardio },
-              { label: 'Core Finisher', tag: 'AI',   val: localCoreFinisher, set: setLocalCoreFinisher },
-            ] as const).map((item, idx, arr) => (
-              <TouchableOpacity
-                key={item.label}
-                style={[
-                  styles.componentRow,
-                  idx < arr.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-                ]}
-                onPress={() => item.set(v => !v)}
-                activeOpacity={0.7}
-              >
-                <View style={styles.componentRowLeft}>
-                  <Text style={[styles.componentLabel, { color: item.val ? colors.text : colors.textSecondary }]}>
-                    {item.label}
-                  </Text>
-                  <View style={[styles.componentTag, { backgroundColor: `${colors.border}80` }]}>
-                    <Text style={[styles.componentTagText, { color: colors.textMuted }]}>
-                      {item.tag}
-                    </Text>
-                  </View>
-                </View>
-                <ZealSwitch
-                  value={item.val}
-                  onValueChange={v => item.set(v)}
-                  trackColor={{ false: colors.border, true: `${styleAccent}60` }}
-                  thumbColor="#ffffff"
-                  ios_backgroundColor={colors.border}
-                />
-              </TouchableOpacity>
+                label={sp}
+                selected={localSplit === sp && !musclesOverrideSplit}
+                onPress={() => { handleSlotSelect(sp); toggleOpen('split'); }}
+              />
             ))}
+          </ExpandRow>
 
-            {componentsAddedMin > 0 && (
-              <View style={[styles.componentsFooter, { borderTopColor: colors.border }]}>
-                <Text style={[styles.componentsFooterText, { color: colors.textMuted }]}>
-                  +{componentsAddedMin}m added to workout length
-                </Text>
+          {showRestSlider(localStyle, localSplit) ? (
+            <View style={styles.sliderRow}>
+              <View style={styles.sliderHead}>
+                <Text style={[styles.rowLabel, { color: colors.text }]}>Rest between sets</Text>
+                <Text style={[styles.rowValue, { color: colors.textSecondary }]}>{restWord}</Text>
               </View>
-            )}
-          </View>
-        )}
+              <CustomSlider
+                value={localRest}
+                minimumValue={0.25}
+                maximumValue={1}
+                step={0.25}
+                onValueChange={setLocalRest}
+                minimumTrackColor={styleAccent}
+                maximumTrackColor={colors.border}
+                thumbColor={styleAccent}
+                style={styles.slider}
+              />
+            </View>
+          ) : null}
+        </GroupedSection>
 
-        <View style={{ height: 32 }} />
+        <GroupedSection title="Focus">
+          {config.show_specific_muscles ? (
+            <ExpandRow label={musclesLabel} value={musclesSummary} expanded={open === 'muscles'} onToggle={() => toggleOpen('muscles')} testID="modify-muscles">
+              {MUSCLE_CHIPS.map(({ display }) => (
+                <OptionRow
+                  key={display}
+                  label={display}
+                  selected={selectedMuscles.includes(display)}
+                  onPress={() => handleMuscleToggle(display)}
+                />
+              ))}
+              {selectedMuscles.length > 0 ? (
+                <ListRow label="Clear selection" onPress={handleClearMuscles} destructive />
+              ) : null}
+            </ExpandRow>
+          ) : null}
+
+          <ExpandRow label="Equipment" value={activeGymLabel} expanded={open === 'equipment'} onToggle={() => toggleOpen('equipment')} testID="modify-equipment">
+            <OptionRow label="No Equipment" selected={gymPreset === 'no_equipment'} onPress={() => { handleSelectNoEquipment(); toggleOpen('equipment'); }} />
+            <OptionRow label="Commercial Gym" selected={gymPreset === 'commercial'} onPress={() => { handleSelectCommercial(); toggleOpen('equipment'); }} />
+            {ctx.savedGyms.map(gym => {
+              const count = Object.values(gym.equipment).filter(v => v > 0).length;
+              return (
+                <OptionRow
+                  key={gym.id}
+                  label={gym.name}
+                  detail={`${count} item${count !== 1 ? 's' : ''}`}
+                  selected={gymPreset === gym.id}
+                  onPress={() => { handleSelectGym(gym.id); toggleOpen('equipment'); }}
+                />
+              );
+            })}
+          </ExpandRow>
+        </GroupedSection>
+
+        <GroupedSection
+          title="Add-ons"
+          footer={componentsAddedMin > 0 ? `+${componentsAddedMin} min added to your workout length.` : undefined}
+        >
+          {addOns.map(item => (
+            <ListRow
+              key={item.label}
+              label={item.label}
+              onPress={() => item.set(v => !v)}
+              trailing={
+                <>
+                  <Text style={[styles.rowDetail, { color: colors.textMuted }]}>{item.detail}</Text>
+                  <ZealSwitch
+                    value={item.val}
+                    onValueChange={v => item.set(v)}
+                    trackColor={{ false: colors.border, true: `${styleAccent}99` }}
+                    thumbColor="#ffffff"
+                    ios_backgroundColor={colors.border}
+                  />
+                </>
+              }
+            />
+          ))}
+        </GroupedSection>
       </View>
     </BaseDrawer>
   );
 }
 
 const styles = StyleSheet.create({
-  autoHint: { fontSize: 13, lineHeight: 18, marginTop: 8, marginHorizontal: 4 },
-  // ── Header ───────────────────────────────────────────────────────
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 12,
-  },
-  headerCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(128,128,128,0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitleWrap: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  title: {
-    fontSize: 17,
-    ...FONT.bold,
-    letterSpacing: -0.3,
-  },
-  headerSummaryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    marginTop: 4,
-  },
-  headerPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  headerPillText: {
-    fontSize: 10,
-    fontWeight: '600' as const,
-    letterSpacing: 0.2,
-  },
-  headerApplyBtn: {
-    borderRadius: 19,
-    width: 96,
-    height: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerApplyText: {
-    color: '#fff',
-    fontSize: 15,
-    ...FONT.semibold,
-    fontWeight: '600' as const,
-  },
-
-  // ── Content ───────────────────────────────────────────────────────
-  content: {
-    paddingHorizontal: 16,
-    paddingBottom: 8,
-    gap: 8,
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    marginVertical: 4,
-  },
-
-  // ── Section labels ────────────────────────────────────────────────
-  fieldLabel: {
-    fontSize: 10,
-    fontWeight: '700' as const,
-    letterSpacing: 0.8,
-  },
-  sectionLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 4,
-  },
-  sectionLabelValue: {
-    fontSize: 11,
-    fontWeight: '700' as const,
-  },
-  customBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  customBadgeText: {
-    fontSize: 9,
-    fontWeight: '700' as const,
-    letterSpacing: 0.6,
-  },
-
-  // ── Slider ────────────────────────────────────────────────────────
-  restHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  restValue: {
-    fontSize: 12,
-    ...FONT.bold,
-    letterSpacing: 0.2,
-  },
-  slider: { width: '100%' },
-  rangeLabels: { flexDirection: 'row', justifyContent: 'space-between' },
-  rangeLabel: { fontSize: 10 },
-
-  // ── Style chips ───────────────────────────────────────────────────
-  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  styleChip: { paddingHorizontal: 13, paddingVertical: 7, borderRadius: 20, borderWidth: 1.5 },
-  chipInner: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4 },
-  chipText: { fontSize: 13, fontWeight: '500' as const },
-
-  // ── Split horizontal scroll ───────────────────────────────────────
-  splitScrollContent: { gap: 7, paddingBottom: 2 },
-  splitChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1.5,
-  },
-  splitChipText: { fontSize: 13, fontWeight: '600' as const },
-
-  // ── Accordion ────────────────────────────────────────────────────
-  accordionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 6,
-    marginTop: 4,
-  },
-  accordionHeaderRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  accordionSummary: {
-    fontSize: 11,
-    fontWeight: '600' as const,
-    flexShrink: 1,
-    textAlign: 'right',
-  },
-
-  // ── Muscles ───────────────────────────────────────────────────────
-  autoSetRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  autoSetText: { fontSize: 11, fontWeight: '500' as const },
-  clearLink: { fontSize: 11, fontWeight: '700' as const },
-  muscleGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  muscleChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, borderWidth: 1.5 },
-  muscleChipText: { fontSize: 12, fontWeight: '500' as const },
-
-  // ── Equipment ─────────────────────────────────────────────────────
-  equipSection: { gap: 8 },
-  gymPresetsTopRow: { flexDirection: 'row', gap: 8 },
-  gymPresetBtn: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6,
-    borderRadius: 12, borderWidth: 1.5, paddingHorizontal: 10, paddingVertical: 10,
-  },
-  gymPresetBtnFull: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    borderRadius: 12, borderWidth: 1.5, paddingHorizontal: 10, paddingVertical: 10,
-  },
-  gymPresetBtnText: { fontSize: 13, fontWeight: '600' as const },
-  gymCheckDot: {
-    width: 16, height: 16, borderRadius: 8, alignItems: 'center',
-    justifyContent: 'center', marginLeft: 'auto',
-  },
-  savedGymsList: { borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
-  noGymsText: { fontSize: 13, textAlign: 'center', paddingVertical: 14, paddingHorizontal: 12 },
-  savedGymRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  savedGymIconWrap: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  savedGymInfo: { flex: 1 },
-  savedGymName: { fontSize: 13, fontWeight: '600' as const },
-  savedGymCount: { fontSize: 11, marginTop: 1 },
-  activeIndicator: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-
-  // ── Added Components ──────────────────────────────────────────────
-  activeCountBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  activeCountText: {
-    fontSize: 10,
-    fontWeight: '700' as const,
-    letterSpacing: 0.2,
-  },
-  componentsCard: {
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-  },
-  componentRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-  },
-  componentRowLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flex: 1,
-  },
-  componentLabel: {
-    fontSize: 14,
-    fontWeight: '500' as const,
-  },
-  componentTag: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  componentTagText: {
-    fontSize: 11,
-    fontWeight: '600' as const,
-  },
-  componentsFooter: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    alignItems: 'center',
-  },
-  componentsFooterText: {
-    fontSize: 12,
-    fontWeight: '500' as const,
-  },
+  content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 },
+  rowLabel: { ...IOS_TEXT.body, ...FONT.regular },
+  rowValue: { ...IOS_TEXT.body, ...FONT.regular },
+  rowDetail: { ...IOS_TEXT.footnote, ...FONT.regular, marginRight: 12 },
+  sliderRow: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 6 },
+  sliderHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  slider: { marginTop: 4 },
+  styleRow: { minHeight: 46, paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row', alignItems: 'center' },
+  styleDot: { width: 10, height: 10, borderRadius: 5, marginRight: 12 },
+  footer: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 24 },
+  updateBtn: { height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  updateBtnText: { ...IOS_TEXT.headline, ...FONT.semibold, color: '#fff' },
 });
