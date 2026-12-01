@@ -29,6 +29,8 @@ import BaseDrawer from '@/components/drawers/BaseDrawer';
 import DrawerHeader from '@/components/drawers/DrawerHeader';
 import { GroupedSection, ListRow, ExpandRow, OptionRow } from '@/components/drawers/GroupedList';
 import { FONT, IOS_TEXT } from '@/constants/typography';
+import PartnerDrawer from '@/components/drawers/PartnerDrawer';
+import { usePartnerStore, type Partner } from '@/services/partners';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -76,7 +78,12 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
   const [localCoreFinisher, setLocalCoreFinisher] = useState(ctx.coreFinisher);
 
   // ── Accordion state (only bottom sections are collapsible) ───────
-  const [open, setOpen] = useState<null | 'style' | 'split' | 'muscles' | 'equipment'>(null);
+  const [open, setOpen] = useState<null | 'style' | 'split' | 'muscles' | 'equipment' | 'partner'>(null);
+  const partners = usePartnerStore((st) => st.partners);
+  const activePartnerId = usePartnerStore((st) => st.activeId);
+  const setActivePartner = usePartnerStore((st) => st.setActive);
+  const [partnerSheet, setPartnerSheet] = useState<{ open: boolean; editing: Partner | null }>({ open: false, editing: null });
+  const activePartner = partners.find(pt => pt.id === activePartnerId) ?? null;
 
   const ctxRef = useRef(ctx);
   ctxRef.current = ctx;
@@ -279,7 +286,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
     ? `${componentsActiveCount} active`
     : 'None';
 
-  const toggleOpen = useCallback((key: 'style' | 'split' | 'muscles' | 'equipment') => {
+  const toggleOpen = useCallback((key: 'style' | 'split' | 'muscles' | 'equipment' | 'partner') => {
     LayoutAnimation.configureNext(ACCORDION_ANIM);
     setOpen(cur => (cur === key ? null : key));
   }, []);
@@ -315,6 +322,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
   );
 
   return (
+    <>
     <BaseDrawer
       visible={visible}
       onClose={onClose}
@@ -466,8 +474,26 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
             />
           ))}
         </GroupedSection>
+
+        <GroupedSection
+          title="Partner"
+          footer={activePartner ? `${activePartner.name} gets their own weight and rest timer on every set.` : 'Training with someone? Add them to get their weights and rest timer.'}
+        >
+          <ExpandRow label="Training with" value={activePartner?.name ?? 'Just me'} expanded={open === 'partner'} onToggle={() => toggleOpen('partner')} testID="modify-partner">
+            <OptionRow label="Just me" selected={!activePartner} onPress={() => { setActivePartner(null); toggleOpen('partner'); }} />
+            {partners.map(pt => (
+              <OptionRow key={pt.id} label={pt.name} detail={`${pt.level.charAt(0).toUpperCase()}${pt.level.slice(1)}`} selected={activePartnerId === pt.id} onPress={() => { setActivePartner(pt.id); toggleOpen('partner'); }} />
+            ))}
+            {activePartner ? (
+              <ListRow label={`Edit ${activePartner.name}`} chevron onPress={() => setPartnerSheet({ open: true, editing: activePartner })} />
+            ) : null}
+            <ListRow label="Add partner" icon="plus" onPress={() => setPartnerSheet({ open: true, editing: null })} testID="modify-add-partner" />
+          </ExpandRow>
+        </GroupedSection>
       </View>
     </BaseDrawer>
+    <PartnerDrawer visible={partnerSheet.open} partner={partnerSheet.editing} onClose={() => setPartnerSheet(st => ({ ...st, open: false }))} />
+    </>
   );
 }
 

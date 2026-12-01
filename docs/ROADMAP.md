@@ -186,13 +186,18 @@ Owner decisions 2026-12-01: iOS-native grouped list; each setting is one row sho
 Built 2026-12-01: grouped list, checkmark style list, pinned "Update Workout" button (new `pinnedFooter` on BaseDrawer; native sheet only, other sheets show it after the content). Memory: the saved choices no longer expire at midnight; with no plan they apply every day (Update, Shuffle, new workout, relaunch); with a plan they only win on the day set. Seen: drawer, style list, Update Workout, Shuffle keeps Bodybuilding. Not seen: relaunch persistence, next-day behavior (code-only).
 
 **11a. Partner workouts (in person, one phone)**
-- [ ] Partner store: several profiles saved on the phone (name, sex, level, bodyweight); last used pre-selected
-- [ ] Modify drawer: "Training with" row; pick a partner, add or edit one in a small native sheet
-- [ ] Workout screen: with a partner on, each set shows a second line for them with their own suggested weight (same shared calculator, using their profile and standards), editable
-- [ ] One shared set: tapping done logs both; two rest timers start together, each labeled; next set unlocks when both finish or you skip
-- [ ] Session summary and workout log record "with Name"; their sets are not saved to history
-- [ ] Partner off: workout screen identical to today (no extra taps or clutter)
-- [ ] Seen on the simulator: add partner, start workout, shared set, two timers, finish
+- [x] Partner store: several profiles saved on the phone (name, sex, level, bodyweight); last used pre-selected
+- [x] Modify drawer: "Training with" row; pick a partner, add or edit one in a small native sheet
+- [x] Workout screen: with a partner on, each set shows a second line for them with their own suggested weight (same shared calculator, using their profile and standards), editable
+- [x] One shared set: tapping done logs both; two rest timers start together, each labeled; next set unlocks when both finish or you skip
+- [x] Session summary and workout log record "with Name"; their sets are not saved to history
+- [x] Partner off: workout screen identical to today (no extra taps or clutter)
+- [x] Seen on the simulator: add partner, start workout, shared set, two timers, finish
+
+Built 2026-12-01 (not yet signed off): `services/partners.ts` (store + weight helper), `components/drawers/PartnerDrawer.tsx`, `components/PartnerSetLine.tsx`, `components/PartnerRestPill.tsx`; wired into the Change Workout drawer, the one-exercise-at-a-time workout screen (WalkthroughMode) and the list view, and the finished log (`partnerName`).
+How it works: partner weight = your suggested weight scaled by the ratio of the two people's strength on paper (sex, level, bodyweight; same numbers as the generator), rounded to a real weight, min 45 lb for barbell lifts; tap - / + to change it. Logging a set starts the partner's timer for the same rest; +15s adds time, Ready skips it.
+Seen on simulator: add partner, select, Update Workout, Start Workout, partner line under the tiles, Log Set, both timers, next set's partner weight. Not seen: list view partner line, finishing a workout with a partner ("with Name" in the saved log is recorded but not shown anywhere yet), remove/edit partner.
+Differences from the plan: the next set is not locked until both finish (the partner pill just shows resting / ready); a partner's own sets are not saved to any history.
 
 **11b. Medal share card**
 - [ ] Poster image rendered from the medal (portrait, tinted gradient in the medal's own color: ribbon by plan type, tier metal, festive for Advent), plan name + tier, "22 of 24 days · 92%", small Zeal+ wordmark

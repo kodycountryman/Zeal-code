@@ -70,6 +70,9 @@ import EquipmentDrawer from '@/components/drawers/EquipmentDrawer';
 import AmbientGlow from '@/components/AmbientGlow';
 import ZealBackground from '@/components/ZealBackground';
 import WorkoutTimerCard from '@/components/WorkoutTimerCard';
+import PartnerSetLine from '@/components/PartnerSetLine';
+import PartnerRestPill from '@/components/PartnerRestPill';
+import { useActivePartner, usePartnerSession, usePartnerStore } from '@/services/partners';
 import WalkthroughMode from '@/components/WalkthroughMode';
 import { getExerciseTrackingType, type ExerciseTrackingType } from '@/services/exerciseTracking';
 import { restAfterSet, nextPlannedSession as nextPlannedSessionFor } from '@/services/workoutSession';
@@ -733,6 +736,7 @@ export default function WorkoutScreen() {
   const [recoveryChecked, setRecoveryChecked] = useState<Set<number>>(new Set());
 
   const [modifyVisible, setModifyVisible] = useState(false);
+  const partner = useActivePartner();
   const [detailExercise, setDetailExercise] = useState<WorkoutExercise | null>(null);
   const [detailVisible, setDetailVisible] = useState(false);
   const [addMenuVisible, setAddMenuVisible] = useState(false);
@@ -798,7 +802,7 @@ export default function WorkoutScreen() {
   const [feelPrompt, setFeelPrompt] = useState<{ exId: string; setIdx: number; weight: number; step: number } | null>(null);
   const feelAskedRef = useRef<Set<string>>(new Set());
   useEffect(() => {
-    if (!tracking.isWorkoutActive) { feelAskedRef.current = new Set(); setFeelPrompt(null); }
+    if (!tracking.isWorkoutActive) { feelAskedRef.current = new Set(); setFeelPrompt(null); usePartnerSession.getState().reset(); }
   }, [tracking.isWorkoutActive]);
   const [showWeightTip, setShowWeightTip] = useState(false);
   const weightTipCheckedRef = useRef(false);
@@ -1640,6 +1644,7 @@ export default function WorkoutScreen() {
       }
       requestAnimationFrame(() => {
         tracking.markSetDone(exId, setIdx, effectiveRestSec);
+        if (isMarkingDone && usePartnerStore.getState().activeId) usePartnerSession.getState().startRest(effectiveRestSec);
 
         // Auto-complete: if this was the last undone set, collapse the card
         // Guard updatedSets.length > 0 to avoid vacuous allDone=true on uninitialized logs
@@ -2660,8 +2665,8 @@ export default function WorkoutScreen() {
               const isNextUp = setIdx === firstUndoneIdx;
               const chipInteractive = !set.done; // lock chips after logging
               return (
+                <React.Fragment key={setIdx}>
                 <SwipeableSetRow
-                  key={setIdx}
                   id={setKey}
                   isOpen={swipeOpenSetKey === setKey}
                   onOpen={setSwipeOpenSetKey}
@@ -2842,6 +2847,19 @@ export default function WorkoutScreen() {
                     )}
                   </SetRowPressable>
                 </SwipeableSetRow>
+                {partner ? (
+                  <PartnerSetLine
+                    partner={partner}
+                    exId={ex.id}
+                    setIdx={setIdx}
+                    userWeight={set.weight}
+                    reps={set.reps}
+                    done={set.done}
+                    equipment={ex.equipment ?? ''}
+                    accent={currentAccent}
+                  />
+                ) : null}
+                </React.Fragment>
               );
             })}
 
@@ -3125,7 +3143,7 @@ export default function WorkoutScreen() {
       </View>
       </View>
     );
-  }, [expandedTrack, completedSets, currentAccent, colors, isDark, currentStyle, cfData, tracking, handleToggleSet, handleMarkExerciseDone, wheelRepsW, wheelWeightW, logWheelItemH, logWheelSingleColW, accent, handleExerciseTap, activeEditCell, setActiveEditCell, openChip, closeChip, chipExpandStyle, logEditMode, swipeOpenSetKey, scrollGesture]);
+  }, [expandedTrack, completedSets, currentAccent, colors, isDark, currentStyle, cfData, tracking, handleToggleSet, handleMarkExerciseDone, wheelRepsW, wheelWeightW, logWheelItemH, logWheelSingleColW, accent, handleExerciseTap, activeEditCell, setActiveEditCell, openChip, closeChip, chipExpandStyle, logEditMode, swipeOpenSetKey, scrollGesture, partner]);
 
   const renderGroupSeparator = useCallback((ex: WorkoutExercise, prevEx: WorkoutExercise | null) => {
     const isGroupStart = ex.groupType && (!prevEx || prevEx.groupId !== ex.groupId);
@@ -4083,6 +4101,7 @@ export default function WorkoutScreen() {
           }
         />
         {tracking.isWorkoutActive && <WorkoutTimerCard accent={currentAccent} />}
+        {tracking.isWorkoutActive && partner ? <PartnerRestPill accent={currentAccent} /> : null}
       </SafeAreaView>
 
       <GestureDetector gesture={scrollGesture}>

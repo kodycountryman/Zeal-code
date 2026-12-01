@@ -1,3 +1,6 @@
+import PartnerSetLine from '@/components/PartnerSetLine';
+import PartnerRestPill from '@/components/PartnerRestPill';
+import { useActivePartner } from '@/services/partners';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
@@ -102,6 +105,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
   const elapsed = useWorkoutElapsed();
   const restRemaining = useRestTimeRemaining();
   const restActive = tracking.isRestActive && restRemaining > 0;
+  const partner = useActivePartner();
 
   const plan = useMemo(
     () => planSession(workout, tracking.previewSets, ctx.restBetweenSets),
@@ -418,6 +422,21 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
                   />
                 </View>
               )}
+
+              {!emom && target && partner ? (
+                <View style={styles.partnerRow}>
+                  <PartnerSetLine
+                    partner={partner}
+                    exId={target.exercise.id}
+                    setIdx={target.setIndex}
+                    userWeight={target.showWeight ? target.weight : 0}
+                    reps={target.reps}
+                    done={false}
+                    equipment={target.exercise.equipment ?? ''}
+                    accent={accent}
+                  />
+                </View>
+              ) : null}
             </View>
           );
 
@@ -456,6 +475,8 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
                 </Text>
               </TouchableOpacity>
             )}
+
+            {partner ? <PartnerRestPill accent={accent} /> : null}
 
             {/* Up next: a quiet line above Log Set, shown only while resting. */}
             {upNext && restActive && (
@@ -904,6 +925,7 @@ function EmomPanel({
 }
 
 const styles = StyleSheet.create({
+  partnerRow: { marginTop: 14, marginHorizontal: -16 },
   root: { flex: 1 },
   flex: { flex: 1 },
   progressLine: { flexDirection: 'row', gap: 4, paddingHorizontal: 16, marginTop: 2 },

@@ -30,6 +30,7 @@ import { registerWeeklyVolumeProvider } from '@/services/workoutEngine';
 import { weeklySetsByMuscle } from '@/utils/weeklyVolume';
 import { suggestLoad, setLoadFactor, minLoadFor, roundLoad, roleFromExercise, type LoadRole, type LoggedSet } from '@/services/loadSuggestion';
 import { nextPlannedSession } from '@/services/workoutSession';
+import { usePartnerStore } from '@/services/partners';
 
 const HISTORY_KEY = '@zeal_workout_history_v1';
 
@@ -123,6 +124,8 @@ export interface WorkoutLog {
   rpe: number;
   whatWentWell: string[];
   isManualLog?: boolean;
+  /** Name of the partner who trained with the user (in-person partner workout). */
+  partnerName?: string;
   calories?: number;
   muscleGroups?: string[];
   muscleSetCounts?: Record<string, number>; // muscle name → completed sets
@@ -1464,6 +1467,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       // cooldown check has a signal to read. Cleared after stamping.
       adaptiveDeloadApplied: lastAdaptiveOverrideRef.current.applied || undefined,
       adaptiveDeloadReason: lastAdaptiveOverrideRef.current.reason ?? undefined,
+      partnerName: (() => { const st = usePartnerStore.getState(); return st.partners.find((p) => p.id === st.activeId)?.name; })(),
     };
     lastAdaptiveOverrideRef.current = { applied: false, reason: null };
     setAdaptiveOverride({ applied: false, reason: null });
