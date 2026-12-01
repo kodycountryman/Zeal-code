@@ -281,6 +281,19 @@ function TrainingScoreCard({
           <PlatformIcon name="chevron-right" size={13} color={colors.textMuted} strokeWidth={1.8} />
         </View>
 
+        <View style={styles.tierRow}>
+          <Text style={[styles.tierLabel, { color: colors.text, fontSize: 17 }]}>{tier}</Text>
+          {trend && trend.length > 1 ? (
+          <Pressable onPress={cycleTrend} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Showing ${activeTrend?.label}. Tap to change`} testID="trend-metric" style={styles.trendTitleRow}>
+            <Text style={[styles.trendDelta, { color: mutedColor }]} numberOfLines={1}>
+              {activeTrend?.label}
+              {(() => { const d = trend[trend.length - 1] - trend[trend.length - 2]; return d === 0 ? '  · steady' : `  · ${d > 0 ? '+' : '−'}${activeTrend!.format(Math.abs(d))}`; })()}
+            </Text>
+            {trendOptions && trendOptions.length > 1 ? <PlatformIcon name="chevron-down" size={11} color={mutedColor} strokeWidth={2.4} /> : null}
+          </Pressable>
+          ) : null}
+        </View>
+
         <View style={styles.ringRow}>
           <View style={styles.ringWrap}>
             <Svg width={84} height={84} viewBox="0 0 84 84">
@@ -298,17 +311,9 @@ function TrainingScoreCard({
             </Animated.Text>
           </View>
           <View style={styles.ringSide}>
-            <Text style={[styles.tierLabel, { color: colors.text, fontSize: 17 }]}>{tier}</Text>
             {trend && trend.length > 1 ? (
               <>
-                <Pressable onPress={cycleTrend} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Showing ${activeTrend?.label}. Tap to change`} testID="trend-metric" style={styles.trendTitleRow}>
-                  <Text style={[styles.trendDelta, { color: mutedColor }]} numberOfLines={1}>
-                    {activeTrend?.label}
-                    {(() => { const d = trend[trend.length - 1] - trend[trend.length - 2]; return d === 0 ? '  · steady' : `  · ${d > 0 ? '+' : '−'}${activeTrend!.format(Math.abs(d))}`; })()}
-                  </Text>
-                  {trendOptions && trendOptions.length > 1 ? <PlatformIcon name="chevron-down" size={11} color={mutedColor} strokeWidth={2.4} /> : null}
-                </Pressable>
-                <View onLayout={(e) => setTrendW(e.nativeEvent.layout.width)} style={{ marginTop: 6 }}>
+                <View onLayout={(e) => setTrendW(e.nativeEvent.layout.width)}>
                   {trendW > 0 ? (() => {
                     const H = 60, padL = 8, padR = 58, padT = 10, padB = 12;
                     const lo = Math.min(...trend), hi = Math.max(...trend), span = Math.max(1, hi - lo);
@@ -390,12 +395,13 @@ function TrainingScoreCard({
 export default memo(TrainingScoreCard);
 
 const styles = StyleSheet.create({
-  ringRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 4, marginBottom: 12 },
+  tierRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
+  ringRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 6, marginBottom: 12 },
   ringWrap: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center' },
   ringNumber: { position: 'absolute', width: 58, textAlign: 'center', fontSize: 23, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.5 },
   ringSide: { flex: 1 },
   trendDelta: { fontSize: 12 },
-  trendTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  trendTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   trendAxis: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 2, marginTop: 1 },
   trendAxisText: { fontSize: 10 },
   titleWithInfo: { flexDirection: 'row', alignItems: 'center', gap: 7 },
