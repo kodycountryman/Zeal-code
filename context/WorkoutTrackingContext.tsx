@@ -28,7 +28,7 @@ import { resolvePushPullLegs, isAutoPPL } from '@/utils/training';
 import { useAffinityStore } from '@/services/exerciseAffinity';
 import { registerWeeklyVolumeProvider } from '@/services/workoutEngine';
 import { weeklySetsByMuscle } from '@/utils/weeklyVolume';
-import { suggestLoad, setLoadFactor, minLoadFor, roundLoad, type LoadRole, type LoggedSet } from '@/services/loadSuggestion';
+import { suggestLoad, setLoadFactor, minLoadFor, roundLoad, roleFromExercise, type LoadRole, type LoggedSet } from '@/services/loadSuggestion';
 import { nextPlannedSession } from '@/services/workoutSession';
 
 const HISTORY_KEY = '@zeal_workout_history_v1';
@@ -270,8 +270,7 @@ function getSuggestedWeight(
   const roundTo = getRoundingStep(exercise);
   const isDumbbellLift = (exercise.equipment ?? '').toLowerCase().includes('dumbbell');
   const increment = getOverloadIncrement(exercise);
-  const role: LoadRole =
-    exercise.movementType === 'heavyCompound' ? 'primary' : exercise.movementType === 'moderateCompound' ? 'secondary' : 'accessory';
+  const role: LoadRole = roleFromExercise(exercise.movementType, exercise.equipment);
 
   // Everything you've logged for this exercise (the calculator weighs recent sessions most).
   const history: LoggedSet[] = [];
@@ -1090,7 +1089,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     const targetReps = parseInt(exercise.reps, 10) || 8;
     const repsRange = parseRepsRange(exercise.reps);
     const step = getRoundingStep(exercise);
-    const role: LoadRole = exercise.movementType === 'heavyCompound' ? 'primary' : exercise.movementType === 'moderateCompound' ? 'secondary' : 'accessory';
+    const role: LoadRole = roleFromExercise(exercise.movementType, exercise.equipment);
     return Array.from({ length: Math.max(0, exercise.sets - fromIndex) }, (_, k) => {
       const i = fromIndex + k;
       // Heavy main lifts with 4+ sets open with a lighter step toward the working weight.

@@ -59,24 +59,24 @@ Calibration (2026-12-01, owner feedback): first-time weights were about 1.5x too
 Notes: the context keeps one last-resort bodyweight guess (for custom exercises with no table weight); everything else calls `services/loadSuggestion.ts`. Barbell lifts never go below the empty bar (45 lb). The audit now runs `npm run audit:generation` = database check, 17 load tests, then the sweep (baseline unchanged at 33 timing mismatches).
 
 ## Phase 3: Verify what was never seen
-Status: **ACTIVE**
+Status: **DONE** (signed off and committed 2026-12-01; two items confirmed in code only, photo resize needs the 1.2 build)
 
 Goal: everything built in v1.2 and after has been seen working, or fixed.
 
-- [ ] Advent medal celebration and the profile medal shelf (use `ADVENT_FAKE_DATE` and seeded runs)
-- [ ] Start Run uses the challenge distance as its target
-- [ ] "Start Plan Run" label and the run-type menu on plan days
-- [ ] Smart Auto "Recommended today" hint in the Modify drawer
-- [ ] Avatar and title no longer vanish after closing a sheet
-- [ ] Profile photo resize (needs the 1.2 build)
-- [ ] New suggested weights shown correctly on the workout screen, including the ramp set and the "How did that set feel?" check (from Phase 2)
-- [ ] Training Score screens that might still read the old lifetime score
+- [x] Advent medal celebration and the profile medal shelf (seen: Gold Wreath celebration, finale banner, Christmas medals shelf)
+- [~] Start Run uses the challenge distance as its target (code at `run.tsx` 350 confirmed; not run live because the fake date was in the finale, not the active window)
+- [~] "Start Plan Run" label and the run-type menu on plan days (run-type menu and "Start Run" seen on a rest day; "Start Plan Run" confirmed in code only, the test plan has no run today)
+- [x] Smart Auto "Recommended today" hint in the Modify drawer (seen earlier in this phase)
+- [x] Avatar and title no longer vanish after closing a sheet (seen after closing the profile sheet)
+- [ ] Profile photo resize (needs the 1.2 build; native module, cannot be tested in this sim build)
+- [x] New suggested weights shown correctly on the workout screen, including the ramp set and the "How did that set feel?" check (seen earlier in this phase)
+- [x] Training Score screens that might still read the old lifetime score (none display it; remaining `ctx.trainingScore` uses are writers, removal is Phase 4)
 
 Not in scope: new features.
 Done when: each item has a screenshot or a fix plus a screenshot; anything broken is fixed in this phase.
 
 ## Phase 4: Cleanup
-Status: **LATER**
+Status: **ACTIVE**
 
 - [ ] Three TypeScript errors: `run.tsx` ('threshold'), `MealEntryRow` and `SwipeableExerciseRow` (`activeOffsetX`)
 - [ ] Find every reader of the old lifetime `ctx.trainingScore`; remove it or point it at the new score

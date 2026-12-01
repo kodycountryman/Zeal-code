@@ -8,8 +8,11 @@ import GiftIcon from '@/components/advent/GiftIcon';
 import { LightString, Snowfall } from '@/components/advent/ChristmasEffects';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useRun } from '@/context/RunContext';
+import { METERS_PER_MILE } from '@/types/run';
 import { FONT, IOS_TEXT } from '@/constants/typography';
+import { ADVENT_FAKE_DATE, ADVENT_FAKE_PROGRESS } from '@/constants/devFlags';
 import {
+  ADVENT_MILES,
   MEDAL_TIERS,
   computeAdvent,
   earnedTiers,
@@ -26,7 +29,20 @@ const fmtMiles = (m: number) => (Number.isInteger(m) ? String(m) : m.toFixed(1))
 export function useAdvent() {
   const run = useRun();
   const joinedYear = useAdventStore((s) => s.joinedYear);
-  return useMemo(() => computeAdvent(todayForAdvent(), joinedYear, run.runHistory), [joinedYear, run.runHistory]);
+  return useMemo(() => {
+    let runs = run.runHistory;
+    // Dev only: synthetic runs so progress, medals and the finale can be seen (see ADVENT_FAKE_PROGRESS).
+    if (__DEV__ && ADVENT_FAKE_DATE && ADVENT_FAKE_PROGRESS != null) {
+      const year = Number(ADVENT_FAKE_DATE.slice(0, 4));
+      const days = Math.floor(Math.max(0, Math.min(1, ADVENT_FAKE_PROGRESS)) * ADVENT_MILES.length);
+      const fake = ADVENT_MILES.slice(0, days).map((miles, i) => ({
+        date: `${year}-12-${String(i + 1).padStart(2, '0')}`,
+        distanceMeters: miles * METERS_PER_MILE,
+      }));
+      runs = [...fake, ...runs] as typeof run.runHistory;
+    }
+    return computeAdvent(todayForAdvent(), joinedYear, runs);
+  }, [joinedYear, run.runHistory]);
 }
 
 /**

@@ -26,6 +26,12 @@ export const DEV_FORCE_PRO: boolean | null = null;
 /** Pretend today is this date (YYYY-MM-DD) for the Advent Run card while developing. null = real date. Dev builds only. */
 export const ADVENT_FAKE_DATE: string | null = null;
 
+/**
+ * Dev only (needs ADVENT_FAKE_DATE): pretend this fraction (0 to 1) of the Advent days already have a run that
+ * covers their distance, so progress, medals and the finale can be seen. null = use your real runs only.
+ */
+export const ADVENT_FAKE_PROGRESS: number | null = null;
+
 /** Show the Breaker Panel row in Settings (dev builds only). */
 export const BREAKER_PANEL_ENABLED = __DEV__;
 

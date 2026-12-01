@@ -230,3 +230,14 @@ export function minLoadFor(equipment: string[] | string, step: number): number {
   if (text.includes('smith')) return 20;
   return step;
 }
+
+/**
+ * Role of an exercise from what the workout screen knows about it. Heavy compounds (squat, deadlift) and
+ * barbell compounds (bench, overhead press, rows) are the main lifts; other compounds are secondary.
+ */
+export function roleFromExercise(movementType: string | undefined, equipment: string | undefined): LoadRole {
+  const eq = (equipment ?? '').toLowerCase();
+  if (movementType === 'heavyCompound') return 'primary';
+  if (movementType === 'moderateCompound') return eq.includes('barbell') && !eq.includes('ez') ? 'primary' : 'secondary';
+  return 'accessory';
+}

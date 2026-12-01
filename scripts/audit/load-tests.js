@@ -108,6 +108,12 @@ test('dumbbells round to real rack sizes (2.5 lb under 25, then 5 lb)', () => {
   assert.strictEqual(L.roundLoad(26.2, 2.5, true), 25);
   assert.strictEqual(L.roundLoad(47.5, 5, false), 50);
 });
+test('barbell compounds count as main lifts, accessories do not', () => {
+  assert.strictEqual(L.roleFromExercise('moderateCompound', 'Barbell'), 'primary');
+  assert.strictEqual(L.roleFromExercise('moderateCompound', 'Dumbbell'), 'secondary');
+  assert.strictEqual(L.roleFromExercise('heavyCompound', 'Barbell'), 'primary');
+  assert.strictEqual(L.roleFromExercise('isolation', 'Cable'), 'accessory');
+});
 test('each style and role has a sensible reps-in-reserve target', () => {
   assert.strictEqual(L.targetRir('Strength', 'primary'), 2);
   assert.strictEqual(L.targetRir('Bodybuilding', 'accessory'), 0);

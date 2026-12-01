@@ -32,7 +32,7 @@ import { useFocusEffect, useLocalSearchParams, router } from 'expo-router';
 import { useZealTheme, useAppContext, type ExercisePreference } from '@/context/AppContext';
 import { resolvePushPullLegs, isAutoPPL } from '@/utils/training';
 import { useAffinityStore } from '@/services/exerciseAffinity';
-import { feelFactor } from '@/services/loadSuggestion';
+import { feelFactor, roundLoad } from '@/services/loadSuggestion';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useWorkoutTracking, useWorkoutElapsed, type ExerciseLog } from '@/context/WorkoutTrackingContext';
 import { WORKOUT_STYLE_COLORS, getContrastTextColor } from '@/constants/colors';
@@ -2901,7 +2901,9 @@ export default function WorkoutScreen() {
                       onPress={() => {
                         const factor = feelFactor(key);
                         if (factor !== 1) {
-                          const next = Math.max(feelPrompt.step, Math.round((feelPrompt.weight * factor) / feelPrompt.step) * feelPrompt.step);
+                          // Scale the weight the remaining sets are planned at (the first set may have been a lighter ramp set).
+                          const planned = tracking.exerciseLogs[ex.id]?.sets.find((st, i) => i > feelPrompt.setIdx && !st.done)?.weight ?? feelPrompt.weight;
+                          const next = Math.max(feelPrompt.step, roundLoad(planned * factor, feelPrompt.step, feelPrompt.step === 2.5));
                           tracking.applyValueToRemainingSets(ex.id, feelPrompt.setIdx + 1, 'weight', next);
                         }
                         setFeelPrompt(null);
