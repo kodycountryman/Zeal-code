@@ -5,6 +5,7 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import type { RunStatus } from '@/types/run';
 import { FONT } from '@/constants/typography';
+import { GlassView } from '@/modules/zeal-glass-view/src';
 
 interface Props {
   status: RunStatus;
@@ -76,34 +77,17 @@ export default function RunControls({
     );
   }
 
-  // Running or paused — show pause/resume + stop
+  // Running or paused — two labeled glass capsules (iOS 26 style):
+  // Pause/Resume (neutral glass, accent-tinted when paused) and Stop (red glass).
   const isPaused = status === 'paused';
-  const dangerBg = isDark ? 'rgba(239,68,68,0.18)' : 'rgba(239,68,68,0.12)';
-  const dangerBorder = 'rgba(239,68,68,0.35)';
-  const neutralBg = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)';
-  const neutralBorder = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)';
+  const tint = isDark ? 'dark' : 'light';
+  const primaryTint = isPaused ? accent : undefined;
+  const primaryFg = isPaused ? '#fff' : colors.text;
 
   return (
     <View style={styles.activeContainer}>
-      {/* Stop — small destructive button on the left */}
       <TouchableOpacity
-        style={[styles.sideButton, { backgroundColor: dangerBg, borderColor: dangerBorder }]}
-        onPress={() => {
-          triggerHaptic('heavy');
-          onStop();
-        }}
-        activeOpacity={0.7}
-        testID="run-stop-button"
-        accessibilityRole="button"
-        accessibilityLabel="Stop run"
-        accessibilityHint="Ends the current run and opens the post-run summary"
-      >
-        <PlatformIcon name="x" size={22} color="#ef4444" />
-      </TouchableOpacity>
-
-      {/* Pause / Resume — large circular center button */}
-      <TouchableOpacity
-        style={[styles.centerButton, { backgroundColor: isPaused ? accent : neutralBg, borderColor: isPaused ? accent : neutralBorder }]}
+        style={styles.capsuleTouch}
         onPress={() => {
           triggerHaptic('medium');
           if (isPaused) onResume();
@@ -115,15 +99,41 @@ export default function RunControls({
         accessibilityLabel={isPaused ? 'Resume run' : 'Pause run'}
         accessibilityState={{ checked: !isPaused }}
       >
-        <PlatformIcon
-          name={isPaused ? 'play' : 'pause'}
-          size={32}
-          color={isPaused ? '#fff' : colors.text}
-        />
+        <GlassView
+          interactive
+          intensity={isDark ? 70 : 55}
+          tint={tint}
+          tintColor={primaryTint}
+          style={[styles.capsule, !isPaused && { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)' }, isPaused && { backgroundColor: accent }]}
+        >
+          <PlatformIcon name={isPaused ? 'play' : 'pause'} size={20} color={primaryFg} fill={primaryFg} />
+          <Text style={[styles.capsuleLabel, { color: primaryFg }]}>{isPaused ? 'Resume' : 'Pause'}</Text>
+        </GlassView>
       </TouchableOpacity>
 
-      {/* Spacer to balance layout symmetrically */}
-      <View style={[styles.sideButton, { opacity: 0 }]} />
+      <TouchableOpacity
+        style={styles.capsuleTouch}
+        onPress={() => {
+          triggerHaptic('heavy');
+          onStop();
+        }}
+        activeOpacity={0.85}
+        testID="run-stop-button"
+        accessibilityRole="button"
+        accessibilityLabel="Stop run"
+        accessibilityHint="Ends the current run and opens the post-run summary"
+      >
+        <GlassView
+          interactive
+          intensity={isDark ? 70 : 55}
+          tint={tint}
+          tintColor="rgba(255,59,48,0.55)"
+          style={[styles.capsule, { backgroundColor: isDark ? 'rgba(255,59,48,0.55)' : 'rgba(255,59,48,0.85)' }]}
+        >
+          <View style={styles.stopGlyph} />
+          <Text style={[styles.capsuleLabel, { color: '#fff' }]}>Stop</Text>
+        </GlassView>
+      </TouchableOpacity>
     </View>
   );
 }
@@ -160,24 +170,29 @@ const styles = StyleSheet.create({
   activeContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 12,
     paddingVertical: 16,
     paddingHorizontal: 16,
   },
-  sideButton: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+  capsuleTouch: {
+    flex: 1,
   },
-  centerButton: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    borderWidth: 1.5,
+  capsule: {
+    height: 58,
+    borderRadius: 29,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 8,
+  },
+  capsuleLabel: {
+    fontSize: 17,
+    ...FONT.semibold,
+  },
+  stopGlyph: {
+    width: 16,
+    height: 16,
+    borderRadius: 4,
+    backgroundColor: '#fff',
   },
 });
