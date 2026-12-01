@@ -66,6 +66,7 @@ import SeventyFiveHardBanner from '@/components/SeventyFiveHardBanner';
 import FinishProfileCard from '@/components/home/FinishProfileCard';
 import HomeTodayCard, { type TodayMode, type TodayRunRow } from '@/components/home/HomeTodayCard';
 import { nextPlannedSession } from '@/services/workoutSession';
+import { useStreak } from '@/hooks/useStreak';
 import OutdoorWorkoutCard from '@/components/OutdoorWorkoutCard';
 import RunOverviewCard from '@/components/run/RunOverviewCard';
 import RunPlanOverviewCard from '@/components/run/RunPlanOverviewCard';
@@ -312,9 +313,10 @@ export default function HomeScreen() {
   } : {};
 
   // Training Score: rolling 0-1000 fitness score over the last 28 days (see services/trainingScore.ts).
+  const streak = useStreak();
   const scoreResult = useMemo(
-    () => computeTrainingScore(tracking.workoutHistory, run.runHistory, run.runPRs, ctx.streak),
-    [tracking.workoutHistory, run.runHistory, run.runPRs, ctx.streak],
+    () => computeTrainingScore(tracking.workoutHistory, run.runHistory, run.runPRs, streak),
+    [tracking.workoutHistory, run.runHistory, run.runPRs, streak],
   );
   const liveScore = scoreResult.score;
 
@@ -732,7 +734,7 @@ export default function HomeScreen() {
         {seventyFiveHard.isActive && !!ctx.activePlan?.is75Hard ? (<>
           <Animated.View key="75h-calendar" entering={cardAnims.d90}>
             <CalendarCard
-              streak={ctx.streak}
+              streak={streak}
               onStreakPress={() => setStreakSheetVisible(true)}
               onCalendarPress={handleCalendarPress}
               onDayPress={handleDayPress}
@@ -838,7 +840,7 @@ export default function HomeScreen() {
           {/* ─── Normal card stack ──────────────────────────────────────── */}
           <Animated.View entering={cardAnims.d90}>
             <CalendarCard
-              streak={ctx.streak}
+              streak={streak}
               onStreakPress={() => setStreakSheetVisible(true)}
               onCalendarPress={handleCalendarPress}
               onDayPress={handleDayPress}
@@ -924,7 +926,7 @@ export default function HomeScreen() {
 
       <StreakBottomSheet
         visible={streakSheetVisible}
-        streak={ctx.streak}
+        streak={streak}
         onClose={() => setStreakSheetVisible(false)}
       />
 

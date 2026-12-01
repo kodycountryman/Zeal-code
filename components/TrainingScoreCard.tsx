@@ -10,6 +10,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import Svg, { Circle, Polyline, Text as SvgText } from 'react-native-svg';
 import { PlatformIcon } from '@/components/PlatformIcon';
+import { useStreak } from '@/hooks/useStreak';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useRun } from '@/context/RunContext';
@@ -96,6 +97,7 @@ function TrainingScoreCard({
   }, [trendOptions, activeTrend]);
 
   const ctx = useAppContext();
+  const streak = useStreak();
   const tracking = useWorkoutTracking();
   const run = useRun();
   const { slots, updateSlot } = useMetricSlots();
@@ -221,7 +223,7 @@ function TrainingScoreCard({
     return {
       workoutHistory: history,
       weeklyHoursMin,
-      streak: ctx.streak,
+      streak,
       targetDone,
       targetTotal,
       readiness,
@@ -238,7 +240,7 @@ function TrainingScoreCard({
       runsThisMonthCount,
       runUnits: run.preferences.units,
     };
-  }, [tracking.workoutHistory, weeklyHoursMin, ctx.streak, ctx.healthConnected,
+  }, [tracking.workoutHistory, weeklyHoursMin, streak, ctx.healthConnected,
       ctx.weight, targetDone, targetTotal, calories, steps, heartRate,
       run.runHistory, run.stats.weeklyDistanceMeters, run.preferences.units]);
 
