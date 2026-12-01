@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { View, Text, StyleSheet, Pressable, Modal, type LayoutChangeEvent } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
+import GlassEdge from '@/components/GlassEdge';
 import AdventSheet from '@/components/advent/AdventSheet';
 import AdventMedal from '@/components/advent/AdventMedal';
 import GiftIcon from '@/components/advent/GiftIcon';
@@ -99,6 +100,7 @@ export default function AdventChallengeCard() {
             style={({ pressed }) => [styles.banner, pressed && { opacity: 0.92 }]}
           >
             <LinearGradient colors={['#a3141c', '#7d1d2a', '#14532d']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+            <GlassEdge radius={20} />
             <Snowfall height={64} count={14} subtle />
             <LightString count={20} size={5} style={styles.lights} />
             <View style={[styles.row, advent.phase !== 'invite' && { paddingLeft: 16 }]}>

@@ -262,7 +262,9 @@ function TrainingScoreCard({
   return (
     <>
       <GlassCard
-        style={[styles.card, { borderWidth: 1, borderColor: cardBorder }, cardShadow]}
+        shell
+        radius={28}
+        style={[styles.card, cardShadow]}
         onPress={handleCardPress}
         testID="training-score-card"
         variant={variant}
@@ -304,9 +306,12 @@ function TrainingScoreCard({
           <View style={styles.ringSide}>
             {trend && trend.length > 1 ? (
               <>
+                <Pressable onPress={cycleTrend} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Showing ${activeTrend?.label}. Tap to change`} testID="trend-metric" style={styles.trendMetricRow}>
+                  <Text style={[styles.trendDelta, { color: mutedColor }]} numberOfLines={1}>{activeTrend?.label}</Text>
+                </Pressable>
                 <View onLayout={(e) => setTrendW(e.nativeEvent.layout.width)}>
                   {trendW > 0 ? (() => {
-                    const H = 60, padL = 8, padR = 58, padT = 10, padB = 12;
+                    const H = 52, padL = 6, padR = 56, padT = 8, padB = 10;
                     const lo = Math.min(...trend), hi = Math.max(...trend), span = Math.max(1, hi - lo);
                     const pts = trend.map((v, i) => ({ x: padL + (i / (trend.length - 1)) * (trendW - padL - padR), y: padT + (1 - (v - lo) / span) * (H - padT - padB), v }));
                     const last = pts[pts.length - 1];
@@ -318,15 +323,12 @@ function TrainingScoreCard({
                         <SvgText x={last.x + 11} y={last.y + 4} textAnchor="start" fill={colors.text} fontSize={12} fontWeight="600">{activeTrend ? activeTrend.format(last.v) : String(last.v)}</SvgText>
                       </Svg>
                     );
-                  })() : <View style={{ height: 60 }} />}
-                  <View style={{ height: 14 }}>
+                  })() : <View style={{ height: 52 }} />}
+                  <View style={{ height: 13 }}>
                     {trendW > 0 ? ['4w', '3w', '2w', '1w', 'Now'].slice(5 - trend.length).map((l, i, arr) => (
-                      <Text key={l} style={[styles.trendAxisText, { color: mutedColor, position: 'absolute', width: 28, textAlign: 'center', left: 8 + (i / (arr.length - 1)) * (trendW - 8 - 58) - 14 }]}>{l}</Text>
+                      <Text key={l} style={[styles.trendAxisText, { color: mutedColor, position: 'absolute', width: 28, textAlign: 'center', left: 6 + (i / (arr.length - 1)) * (trendW - 6 - 56) - 14 }]}>{l}</Text>
                     )) : null}
                   </View>
-                  <Pressable onPress={cycleTrend} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Showing ${activeTrend?.label}. Tap to change`} testID="trend-metric" style={styles.trendMetricRow}>
-                    <Text style={[styles.trendDelta, { color: mutedColor }]} numberOfLines={1}>{activeTrend?.label}</Text>
-                  </Pressable>
                 </View>
               </>
             ) : null}
@@ -390,17 +392,17 @@ export default memo(TrainingScoreCard);
 
 const styles = StyleSheet.create({
   tierRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
-  ringRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: -4, marginBottom: 12 },
+  ringRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: -2, marginBottom: 14 },
   ringWrap: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center' },
   ringNumber: { position: 'absolute', width: 58, textAlign: 'center', fontSize: 23, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.5 },
-  ringSide: { flex: 1 },
+  ringSide: { flex: 1, height: 84, justifyContent: 'space-between' },
   trendDelta: { fontSize: 12 },
-  trendMetricRow: { alignItems: 'flex-end', marginTop: 4 },
+  trendMetricRow: { alignItems: 'flex-end' },
   trendAxis: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 2, marginTop: 1 },
-  trendAxisText: { fontSize: 10 },
+  trendAxisText: { fontSize: 10.5 },
   titleWithInfo: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   card: {
-    borderRadius: 26,
+    borderRadius: 28,
     paddingHorizontal: 20,
     paddingTop: 18,
     paddingBottom: 14,

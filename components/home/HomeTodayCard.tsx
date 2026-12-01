@@ -51,7 +51,6 @@ function HomeTodayCard({ mode, styleName, title, duration, exerciseCount, format
   const { colors, accent, isDark } = useZealTheme();
   const elapsed = useWorkoutElapsed();
   const tintBase = mode === 'rest' ? REST_GREEN : (WORKOUT_STYLE_COLORS[styleName] ?? accent);
-  const edge = isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.08)';
   const chipBg = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)';
 
   const label =
@@ -78,7 +77,7 @@ function HomeTodayCard({ mode, styleName, title, duration, exerciseCount, format
   };
 
   return (
-    <GlassCard variant={variant} onPress={onPressCard} activeOpacity={onPressCard ? 0.85 : 1} style={styles.card} testID="home-today-card">
+    <GlassCard shell radius={28} variant={variant} onPress={onPressCard} activeOpacity={onPressCard ? 0.85 : 1} style={styles.card} testID="home-today-card">
       {/* A soft "sun spot" of the style colour in the top-left corner; the rest of the card stays clear glass. */}
       <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%">
         <Defs>
@@ -90,7 +89,6 @@ function HomeTodayCard({ mode, styleName, title, duration, exerciseCount, format
         </Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill="url(#sun)" />
       </Svg>
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 28, borderWidth: 1, borderColor: edge }]} />
       <View style={styles.labelRow}>
         <View style={[styles.dot, { backgroundColor: mode === 'done' ? '#34c759' : tintBase }]} />
         <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>

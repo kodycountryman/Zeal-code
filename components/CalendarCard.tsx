@@ -251,7 +251,7 @@ export default function CalendarCard({
   );
 
   return (
-    <GlassCard style={[styles.card, { borderColor: cardBorder }, cardShadow]} variant={variant}>
+    <GlassCard shell radius={28} style={[styles.card, { borderRadius: 28 }, cardShadow]} variant={variant}>
       {CardContent}
     </GlassCard>
   );

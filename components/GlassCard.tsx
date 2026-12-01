@@ -4,6 +4,7 @@ import { GlassView } from '@/modules/zeal-glass-view/src';
 import { useZealTheme } from '@/context/AppContext';
 import { IS_IOS_27, LIQUID_GLASS_CARDS } from '@/constants/platform';
 import { useBreaker } from '@/services/breakers';
+import GlassEdge from '@/components/GlassEdge';
 
 interface Props {
   children: React.ReactNode;
@@ -13,6 +14,10 @@ interface Props {
   activeOpacity?: number;
   testID?: string;
   onLayout?: (event: LayoutChangeEvent) => void;
+  /** The Home glass look: translucent fill, a fading light edge and a top sheen (no opaque card wash, no flat border). */
+  shell?: boolean;
+  /** Corner radius for the shell edge (default 28). */
+  radius?: number;
 }
 
 export default function GlassCard({
@@ -23,6 +28,8 @@ export default function GlassCard({
   activeOpacity = 0.7,
   testID,
   onLayout,
+  shell = false,
+  radius = 28,
 }: Props) {
   const { colors, isDark } = useZealTheme();
 
@@ -36,14 +43,18 @@ export default function GlassCard({
   const cardGlassOn = useBreaker('cardGlass');
   const liquidOn = useBreaker('liquidCards');
   const liquid = IS_IOS_27 && LIQUID_GLASS_CARDS && liquidOn && variant === 'glass';
-  const showGlass = variant === 'glass' && cardGlassOn;
+  const showGlass = (variant === 'glass' && cardGlassOn) || shell;
 
+  const shellFill = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.62)';
   const cardStyle: StyleProp<ViewStyle> = [
     styles.base,
-    liquid
-      ? { backgroundColor: colors.card }
-      : { borderColor, backgroundColor: variant === 'glass' && cardGlassOn ? tint : colors.card },
+    shell
+      ? { backgroundColor: shellFill, borderWidth: 0, borderRadius: radius }
+      : liquid
+        ? { backgroundColor: colors.card }
+        : { borderColor, backgroundColor: variant === 'glass' && cardGlassOn ? tint : colors.card },
     style,
+    shell ? { borderWidth: 0, borderColor: 'transparent' } : null,
     // Last, so callers' own border/shadow styles can't put an outline on the glass.
     liquid ? { borderWidth: 0, borderColor: 'transparent', shadowOpacity: 0, elevation: 0 } : null,
   ];
@@ -56,9 +67,10 @@ export default function GlassCard({
       />
       {/* Dark glass alone renders darker than the theme card color; this layer pins the
           surface to that charcoal while the glass underneath keeps its depth. */}
-      {liquid ? (
+      {liquid && !shell ? (
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.card, opacity: 0.88 }]} />
       ) : null}
+      {shell ? <GlassEdge radius={radius} /> : null}
     </>
   );
 
