@@ -1644,7 +1644,7 @@ export default function WorkoutScreen() {
       }
       requestAnimationFrame(() => {
         tracking.markSetDone(exId, setIdx, effectiveRestSec);
-        if (isMarkingDone && usePartnerStore.getState().activeId) usePartnerSession.getState().startRest(effectiveRestSec);
+        if (isMarkingDone && usePartnerStore.getState().activeId) usePartnerSession.getState().startRest(effectiveRestSec + (effectiveRestSec < 90 ? 15 : 30));
 
         // Auto-complete: if this was the last undone set, collapse the card
         // Guard updatedSets.length > 0 to avoid vacuous allDone=true on uninitialized logs

@@ -1,5 +1,5 @@
 import { usePartnerSetValues } from '@/components/PartnerSetLine';
-import { PartnerRestLine } from '@/components/PartnerRestPill';
+import { PartnerRestTime } from '@/components/PartnerRestPill';
 import type { Partner } from '@/services/partners';
 import { useActivePartner } from '@/services/partners';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -618,7 +618,7 @@ function PulsingDot({ color }: { color: string }) {
 
 /** A big value tile; tapping opens its wheel in place. */
 function ValueTile({
-  label, unit, values, value, onChange, open, onToggle, accent, formatValue, muted,
+  label, unit, values, value, onChange, open, onToggle, accent, formatValue, muted, hideHead,
 }: {
   label: string;
   unit?: string;
@@ -631,6 +631,8 @@ function ValueTile({
   formatValue?: (v: number) => string;
   /** A quieter, smaller tile (used for the partner's numbers). */
   muted?: boolean;
+  /** Leave out the label above the tile. */
+  hideHead?: boolean;
 }) {
   const { colors } = useZealTheme();
   // Drag the tile to change the value, open or closed; a quick tap on a closed
@@ -640,10 +642,12 @@ function ValueTile({
   return (
     <View style={styles.tileWrap}>
       {/* The label sits above the tile; tapping it expands or collapses the wheel. */}
-      <TouchableOpacity activeOpacity={0.7} onPress={onToggle} style={styles.tileHead}>
-        <Text style={[styles.tileLabel, { color: colors.textMuted }]}>{label}</Text>
-        {unit && <Text style={[styles.tileUnit, { color: accent }]}>{unit}</Text>}
-      </TouchableOpacity>
+      {hideHead ? null : (
+        <TouchableOpacity activeOpacity={0.7} onPress={onToggle} style={styles.tileHead}>
+          <Text style={[styles.tileLabel, { color: colors.textMuted }]}>{label}</Text>
+          {unit && <Text style={[styles.tileUnit, { color: accent }]}>{unit}</Text>}
+        </TouchableOpacity>
+      )}
       <View
         style={[styles.tile, { backgroundColor: colors.card, borderColor: open ? `${accent}99` : 'transparent' }, muted && { opacity: 0.62 }]}
         onTouchStart={(e) => { touch.current = { y: e.nativeEvent.pageY, t: Date.now() }; }}
@@ -680,34 +684,39 @@ function PartnerTiles({
   activeField: 'weight' | 'reps' | 'pWeight' | 'pReps' | null;
   toggleField: (field: 'weight' | 'reps' | 'pWeight' | 'pReps') => void;
 }) {
+  const { colors } = useZealTheme();
   const v = usePartnerSetValues(partner, target.exercise.id, target.setIndex, target.showWeight ? target.weight : 0, target.reps, target.exercise.equipment ?? '');
   const showWeight = target.showWeight && v.weight > 0;
   return (
-    <View style={styles.partnerTiles}>
-      {showWeight ? (
+    <View style={styles.partnerBlock}>
+      <Text style={[styles.partnerName, { color: colors.textMuted }]} numberOfLines={1}>{partner.name.toUpperCase()}</Text>
+      <View style={styles.partnerTiles}>
+        {showWeight ? (
+          <ValueTile
+            muted
+            hideHead
+            label={partner.name}
+            values={v.dumbbell ? DUMBBELL_WEIGHT_VALUES : WEIGHT_VALUES}
+            value={v.weight}
+            onChange={v.setWeight}
+            open={activeField === 'pWeight'}
+            onToggle={() => toggleField('pWeight')}
+            accent={accent}
+          />
+        ) : null}
         <ValueTile
           muted
-          label={partner.name.toUpperCase()}
-          unit="lb"
-          values={v.dumbbell ? DUMBBELL_WEIGHT_VALUES : WEIGHT_VALUES}
-          value={v.weight}
-          onChange={v.setWeight}
-          open={activeField === 'pWeight'}
-          onToggle={() => toggleField('pWeight')}
+          hideHead
+          label="Reps"
+          values={target.metric === 'hold' ? TIME_VALUES_SECONDS : REPS_VALUES}
+          value={v.reps}
+          onChange={v.setReps}
+          open={activeField === 'pReps'}
+          onToggle={() => toggleField('pReps')}
           accent={accent}
+          formatValue={target.metric === 'hold' ? formatHold : undefined}
         />
-      ) : null}
-      <ValueTile
-        muted
-        label={showWeight ? 'REPS' : `${partner.name.toUpperCase()} · REPS`}
-        values={target.metric === 'hold' ? TIME_VALUES_SECONDS : REPS_VALUES}
-        value={v.reps}
-        onChange={v.setReps}
-        open={activeField === 'pReps'}
-        onToggle={() => toggleField('pReps')}
-        accent={accent}
-        formatValue={target.metric === 'hold' ? formatHold : undefined}
-      />
+      </View>
     </View>
   );
 }
@@ -764,6 +773,7 @@ function RestRing({
         <View style={styles.restCenter} pointerEvents="none">
           <Text style={[styles.restLabel, { color: colors.textMuted }]}>REST</Text>
           <Text style={[styles.restValue, { color: colors.text }]}>{formatClock(remaining)}</Text>
+          <PartnerRestTime />
         </View>
       </View>
       <View style={styles.restControls}>
@@ -777,7 +787,6 @@ function RestRing({
           <Text style={[styles.restBtnText, { color: colors.textSecondary }]}>+15s</Text>
         </TouchableOpacity>
       </View>
-      <PartnerRestLine accent={accent} />
     </View>
   );
 }
@@ -964,7 +973,9 @@ function EmomPanel({
 }
 
 const styles = StyleSheet.create({
-  partnerTiles: { flexDirection: 'row', gap: 10, alignSelf: 'stretch', marginTop: 12 },
+  partnerBlock: { alignSelf: 'stretch', marginTop: 24, alignItems: 'center' },
+  partnerName: { fontSize: 11, ...FONT.semibold, letterSpacing: 1.2, marginBottom: 8, textAlign: 'center' },
+  partnerTiles: { flexDirection: 'row', gap: 10, alignSelf: 'stretch' },
   root: { flex: 1 },
   flex: { flex: 1 },
   progressLine: { flexDirection: 'row', gap: 4, paddingHorizontal: 16, marginTop: 2 },

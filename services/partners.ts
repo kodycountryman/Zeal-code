@@ -60,8 +60,10 @@ Promise.all([AsyncStorage.getItem(PARTNERS_KEY), AsyncStorage.getItem(ACTIVE_KEY
     let a = a0;
     const partners = p ? (JSON.parse(p) as Partner[]) : [];
     // Dev only (test-account switch): make sure a partner exists so the partner screens can be seen.
-    if (__DEV__ && TEST_ACCOUNT_SWITCH && partners.length === 0) {
-      partners.push({ id: 'partner_dev_sarah', name: 'Sarah', sex: 'female', level: 'beginner', bodyweightLbs: 135 });
+    if (__DEV__ && TEST_ACCOUNT_SWITCH && !(a && partners.some((x) => x.id === a))) {
+      if (!partners.some((x) => x.id === 'partner_dev_sarah')) {
+        partners.push({ id: 'partner_dev_sarah', name: 'Sarah', sex: 'female', level: 'beginner', bodyweightLbs: 135 });
+      }
       a = 'partner_dev_sarah';
     }
     usePartnerStore.setState({

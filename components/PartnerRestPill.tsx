@@ -52,13 +52,11 @@ const styles = StyleSheet.create({
   action: { ...IOS_TEXT.subheadline, ...FONT.semibold },
 });
 
-/** Quiet one-line version for the rest screen: "Sarah  1:44  +15s  Ready", under your own ring. */
-export function PartnerRestLine({ accent }: { accent: string }) {
+/** Just the partner's time, small, for under your own time in the rest ring. Hidden when they have no timer. */
+export function PartnerRestTime() {
   const { colors } = useZealTheme();
   const partner = useActivePartner();
   const rest = usePartnerSession((s) => s.rest);
-  const addRest = usePartnerSession((s) => s.addRest);
-  const clearRest = usePartnerSession((s) => s.clearRest);
   const [, tick] = useState(0);
 
   useEffect(() => {
@@ -69,31 +67,14 @@ export function PartnerRestLine({ accent }: { accent: string }) {
 
   if (!partner || !rest) return null;
   const remaining = Math.max(0, Math.ceil((rest.endsAt - Date.now()) / 1000));
-  const ready = remaining === 0;
-
+  if (remaining === 0) return null;
   return (
-    <View style={lineStyles.row} testID="partner-rest-line">
-      <Text style={[lineStyles.text, { color: colors.textMuted }]} numberOfLines={1}>
-        {partner.name}
-      </Text>
-      <Text style={[lineStyles.time, { color: ready ? '#34c759' : colors.textSecondary }]}>
-        {ready ? 'Ready' : fmt(remaining)}
-      </Text>
-      {!ready ? (
-        <Pressable onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); addRest(15); }} hitSlop={8}>
-          <Text style={[lineStyles.action, { color: colors.textMuted }]}>+15s</Text>
-        </Pressable>
-      ) : null}
-      <Pressable onPress={clearRest} hitSlop={8} testID="partner-rest-ready">
-        <Text style={[lineStyles.action, { color: accent }]}>{ready ? 'Done' : 'Skip'}</Text>
-      </Pressable>
-    </View>
+    <Text style={[timeStyles.text, { color: colors.textMuted }]} testID="partner-rest-time">
+      {fmt(remaining)}
+    </Text>
   );
 }
 
-const lineStyles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, marginTop: 14 },
-  text: { ...IOS_TEXT.subheadline, ...FONT.medium },
-  time: { ...IOS_TEXT.subheadline, ...FONT.semibold, fontVariant: ['tabular-nums'] },
-  action: { ...IOS_TEXT.subheadline, ...FONT.semibold },
+const timeStyles = StyleSheet.create({
+  text: { ...IOS_TEXT.title3, ...FONT.semibold, fontVariant: ['tabular-nums'], marginTop: 2 },
 });
