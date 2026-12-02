@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
-import GlassCard from '@/components/GlassCard';
+import { Card } from '@/components/ui';
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { FONT, IOS_TEXT } from '@/constants/typography';
@@ -19,9 +19,8 @@ export default function LoggedTodayRows() {
   return (
     <View style={styles.wrap}>
       {logs.map((log) => (
-        <GlassCard
+        <Card padded={false}
           key={log.id}
-          variant={isDark ? 'glass' : 'solid'}
           onPress={() => {
             tracking.setSelectedLogId(log.id);
             tracking.setWorkoutLogDetailVisible(true);
@@ -41,7 +40,7 @@ export default function LoggedTodayRows() {
             </View>
             <PlatformIcon name="chevron-right" size={14} color={colors.textMuted} strokeWidth={2.6} />
           </View>
-        </GlassCard>
+        </Card>
       ))}
     </View>
   );

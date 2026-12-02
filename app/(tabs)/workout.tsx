@@ -93,7 +93,7 @@ import Chip from '@/components/Chip';
 import Button from '@/components/Button';
 import ModeToggleIcons from '@/components/train/ModeToggleIcons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import GlassCard from '@/components/GlassCard';
+import { Card } from '@/components/ui';
 import { SWIFT_REANIMATED_SPRING } from '@/constants/animation';
 import { useTourTarget, useAppTour } from '@/context/AppTourContext';
 import { FONT } from '@/constants/typography';
@@ -4305,9 +4305,8 @@ export default function WorkoutScreen() {
 
             {isPlanPaused ? (
               /* ── Plan Paused Card ── */
-              <GlassCard
-                style={[styles.workoutInfoCard, { borderWidth: 1 }]}
-                variant={isDark ? 'glass' : 'solid'}
+              <Card padded={false}
+                style={styles.workoutInfoCard}
               >
                 <View style={{ alignItems: 'center', paddingHorizontal: 16, paddingTop: 20, paddingBottom: 4 }}>
                   <Text style={{ fontSize: 36, marginBottom: 10 }}>⏸️</Text>
@@ -4340,12 +4339,11 @@ export default function WorkoutScreen() {
                     />
                   </View>
                 </View>
-              </GlassCard>
+              </Card>
             ) : isPlanRestDay && !workout ? (
               /* ── Rest Day Card ── (hidden once an override workout is generated) */
-              <GlassCard
-                style={[styles.workoutInfoCard, { borderWidth: 1 }]}
-                variant={isDark ? 'glass' : 'solid'}
+              <Card padded={false}
+                style={styles.workoutInfoCard}
                 testID="rest-day-card"
               >
                 <View style={{ alignItems: 'center', paddingHorizontal: 16, paddingTop: 20, paddingBottom: 4 }}>
@@ -4386,13 +4384,12 @@ export default function WorkoutScreen() {
                     />
                   </View>
                 </View>
-              </GlassCard>
+              </Card>
             ) : (
               /* ── Normal Workout Card ── */
               <View ref={tourInfoRef} collapsable={false}>
-              <GlassCard
-                style={[styles.workoutInfoCard, { borderWidth: 1 }]}
-                variant={isDark ? 'glass' : 'solid'}
+              <Card padded={false}
+                style={styles.workoutInfoCard}
                 testID="workout-info-card"
               >
                 <View style={styles.workoutInfoTop}>
@@ -4514,7 +4511,7 @@ export default function WorkoutScreen() {
                     </View>
                   </Animated.View>
                 </View>
-              </GlassCard>
+              </Card>
               </View>
             )}
           </>
@@ -4526,12 +4523,9 @@ export default function WorkoutScreen() {
             On rest days the panel is hidden until the user generates an
             override workout (Quick Workout / Custom). Once `workout` is set,
             show the panel so the exercises actually render. */}
-        {(!hasCompletedToday || postWorkoutDismissed) && (!isPlanRestDay || !!workout) && <View style={[styles.tabPanel, {
+        {(!hasCompletedToday || postWorkoutDismissed) && (!isPlanRestDay || !!workout) && <Card padded={false} style={[styles.tabPanel, {
           marginHorizontal: 16,
           marginTop: 14,
-          backgroundColor: colors.card,
-          borderWidth: 1,
-          borderColor: cardBorder,
           alignSelf: 'flex-start' as const,
           width: screenWidth - 32,
         }]}>
@@ -4725,7 +4719,7 @@ export default function WorkoutScreen() {
         {activePanel === 2 && null}
 
           </View>
-        </View>}
+        </Card>}
 
         {/* ── Warm-Up — standalone card below unified tab card ── */}
         {activePanel === 0 && (!hasCompletedToday || postWorkoutDismissed) && (!isPlanRestDay || !!workout) && ctx.warmUp && !warmupHidden && (workout?.warmup?.length ?? 0) > 0 && (

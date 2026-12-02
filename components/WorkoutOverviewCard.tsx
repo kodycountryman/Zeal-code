@@ -19,7 +19,7 @@ import Chip from '@/components/Chip';
 import type { WorkoutPlan } from '@/context/AppContext';
 import type { WorkoutLog } from '@/context/WorkoutTrackingContext';
 import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
-import GlassCard from '@/components/GlassCard';
+import { Card } from '@/components/ui';
 import { FONT } from '@/constants/typography';
 import { SEMANTIC } from '@/theme';
 
@@ -127,8 +127,7 @@ function WorkoutOverviewCard({
     const completedBorder = isDark ? 'rgba(34,197,94,0.22)' : 'rgba(34,197,94,0.18)';
     const rowPressBg = isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)';
     return (
-      <GlassCard
-        variant={variant}
+      <Card padded={false}
         style={[styles.card, { borderColor: completedBorder, padding: 0 }, cardShadow]}
         testID="workout-overview-card"
       >
@@ -169,7 +168,7 @@ function WorkoutOverviewCard({
             </TouchableOpacity>
           </>
         )}
-      </GlassCard>
+      </Card>
     );
   }
   // ────────────────────────────────────────────────────────────────
@@ -230,15 +229,13 @@ function WorkoutOverviewCard({
   );
 
   return (
-    <GlassCard
+    <Card padded={false}
       onPress={onPress}
-      activeOpacity={onPress ? 0.78 : 1}
-      variant={variant}
       style={[styles.card, { borderColor: cardBorder }, cardShadow]}
       testID="workout-overview-card"
     >
       {CardContent}
-    </GlassCard>
+    </Card>
   );
 }
 
