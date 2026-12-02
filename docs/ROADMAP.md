@@ -322,6 +322,9 @@ Rule: nothing leaves this list unless it was built (move it to a phase) or the o
 - **Fitness profile radar gradient:** the fill has a hard line; it should flow and blend softly (smooth radial/angular gradient, no visible seam).
 - **Awards mismatch:** Insights > Awards does not line up with what Athlete Profile shows (counts and items differ). Pick one source of truth (`computeMilestoneProgress` + `computeBadges`) and use it in both.
 
+### Deadlines (owner heads-up 2026-12-01)
+- **Xcode 27 / iOS 27 SDK by April 2027.** Apple warning 90725 on build 43: builds made with the iOS 26 SDK still upload today, but from April 2027 App Store Connect will reject them. `eas.json` still pins the `macos-sequoia-15.5-xcode-26.0` image. When Expo offers an Xcode 27 image, switch the production profile, then re-check the native sheets, tab bar and glass (iOS 27 behaviors can change once the app links the new SDK) and run the device checklist before shipping.
+
 ### Finishing touches on built things
 - Plan medals: PR medals (dropped for now, can return); past plans can't be backfilled.
 - Not seen on screen yet: door-opened state in an Advent run.
