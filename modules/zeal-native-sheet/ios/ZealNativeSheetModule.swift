@@ -8,6 +8,7 @@ import ExpoModulesCore
 //  • ZealTabBarView: the Photos-style bottom bar (tab pill + "+" menu button).
 //  • ZealGlassButtonView / ZealSliderView / ZealSegmentedControlView: the system
 //    button, slider and segmented control.
+//  • ZealMenuButtonView: an invisible button that opens the system pop-up menu.
 // ─────────────────────────────────────────────────────────────────
 
 public class ZealNativeSheetModule: Module {
@@ -78,6 +79,13 @@ public class ZealNativeSheetModule: Module {
             Prop("items") { (view: ZealSegmentedControlView, items: [[String: String]]) in view.items = items }
             Prop("selectedIndex") { (view: ZealSegmentedControlView, index: Int) in view.selectedIndex = index }
             Prop("tint") { (view: ZealSegmentedControlView, hex: String) in view.tintHex = hex }
+        }
+
+        View(ZealMenuButtonView.self) {
+            Events("onMenuSelect")
+            Prop("options") { (view: ZealMenuButtonView, options: [[String: String]]) in view.options = options }
+            Prop("selectedIndex") { (view: ZealMenuButtonView, index: Int) in view.selectedIndex = index }
+            Prop("label") { (view: ZealMenuButtonView, label: String) in view.label = label }
         }
     }
 }

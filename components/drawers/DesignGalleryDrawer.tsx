@@ -5,7 +5,7 @@ import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
 import DrawerHeader from '@/components/drawers/DrawerHeader';
-import { GroupedSection, ListRow, OptionRow } from '@/components/drawers/GroupedList';
+import { GroupedSection, ListRow, MenuRow, OptionRow } from '@/components/drawers/GroupedList';
 import { Card, CardSection, EmptyState, Pill, Stat, ToastView, confirm } from '@/components/ui';
 import Button from '@/components/Button';
 import Chip from '@/components/Chip';
@@ -160,6 +160,7 @@ export default function DesignGalleryDrawer({ visible, onClose }: Props) {
           <ListRow label="List row" value="Value" chevron onPress={() => {}} />
           <OptionRow label="Selected option" selected onPress={() => {}} />
           <OptionRow label="Unselected option" detail="With detail" selected={false} onPress={() => {}} />
+          <MenuRow label="Menu row" options={[{ title: 'One' }, { title: 'Two', subtitle: 'With detail' }]} selectedIndex={0} onSelect={() => {}} />
         </GroupedSection>
 
         <GroupedSection title="Buttons and chips">

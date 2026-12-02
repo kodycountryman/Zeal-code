@@ -581,13 +581,6 @@
   "radius": 4,
   "fontSize": 10
  },
- "components/drawers/RunAudioSettingsDrawer.tsx": {
-  "total": 20,
-  "hex": 5,
-  "rgba": 3,
-  "radius": 5,
-  "fontSize": 7
- },
  "components/drawers/RunHistoryDrawer.tsx": {
   "total": 36,
   "hex": 5,
@@ -607,14 +600,6 @@
   "radius": 11,
   "fontSize": 19,
   "alert": 1
- },
- "components/drawers/RunSettingsDrawer.tsx": {
-  "total": 36,
-  "hex": 5,
-  "rgba": 4,
-  "radius": 8,
-  "fontSize": 13,
-  "alert": 6
  },
  "components/drawers/SettingsDrawer.tsx": {
   "total": 75,

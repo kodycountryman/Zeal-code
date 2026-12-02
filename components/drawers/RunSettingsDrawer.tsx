@@ -1,20 +1,11 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  TextInput,
-  Alert,
-} from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ZealSwitch from '@/components/ZealSwitch';
-import BaseDrawer from '@/components/drawers/BaseDrawer';
-import DrawerHeader from '@/components/drawers/DrawerHeader';
-import { PlatformIcon } from '@/components/PlatformIcon';
+import { Drawer } from '@/components/ui';
+import { FieldRow, GroupedSection, ListRow, MenuRow } from '@/components/drawers/GroupedList';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useRun } from '@/context/RunContext';
-import RunAudioSettingsDrawer from '@/components/drawers/RunAudioSettingsDrawer';
+import RunAudioSettingsPage from '@/components/drawers/RunAudioSettingsPage';
+import Animated, { FadeInLeft, FadeInRight } from 'react-native-reanimated';
 import {
   DEFAULT_RUN_PREFERENCES,
   METERS_PER_MILE,
@@ -22,7 +13,8 @@ import {
   type RunUnits,
 } from '@/types/run';
 import { runTrackingService } from '@/services/runTrackingService';
-import { FONT } from '@/constants/typography';
+import { confirm, notice } from '@/services/confirm';
+import { duration } from '@/theme';
 
 interface Props {
   visible: boolean;
@@ -31,28 +23,37 @@ interface Props {
 
 /** Auto-pause sensitivity tiers in m/s. */
 const AUTO_PAUSE_TIERS: { label: string; value: number; description: string }[] = [
-  { label: 'Strict',     value: 0.45, description: 'Pause when slower than 1.0 mph' },
-  { label: 'Balanced',   value: 0.67, description: 'Pause when slower than 1.5 mph (default)' },
-  { label: 'Relaxed',    value: 1.10, description: 'Pause only when nearly stopped (~2.5 mph)' },
+  { label: 'Strict',   value: 0.45, description: 'Pause when slower than 1.0 mph' },
+  { label: 'Balanced', value: 0.67, description: 'Pause when slower than 1.5 mph (default)' },
+  { label: 'Relaxed',  value: 1.10, description: 'Pause only when nearly stopped (~2.5 mph)' },
 ];
 
+const SOURCES = ['outdoor', 'treadmill'] as const;
+const UNITS: RunUnits[] = ['imperial', 'metric'];
+
 export default function RunSettingsDrawer({ visible, onClose }: Props) {
-  const { colors, accent, isDark } = useZealTheme();
+  const { accent } = useZealTheme();
   const ctx = useAppContext();
   const run = useRun();
   const prefs = run.preferences;
 
-  const [audioDrawerVisible, setAudioDrawerVisible] = useState(false);
+  // Audio coaching slides in as a page of this sheet rather than a second sheet on top.
+  const [page, setPage] = useState<'main' | 'audio'>('main');
+  const visited = useRef(false); // no slide on first open
   const [maxHRInput, setMaxHRInput] = useState(
     prefs.maxHeartRateOverride !== null ? String(prefs.maxHeartRateOverride) : ''
   );
-  const [weeklyGoalInput, setWeeklyGoalInput] = useState(() => {
+  const goalDisplay = useCallback(() => {
     if (!prefs.weeklyMileageGoalMeters) return '';
-    const display = prefs.units === 'metric'
-      ? prefs.weeklyMileageGoalMeters / METERS_PER_KM
-      : prefs.weeklyMileageGoalMeters / METERS_PER_MILE;
-    return display.toFixed(1);
-  });
+    const perUnit = prefs.units === 'metric' ? METERS_PER_KM : METERS_PER_MILE;
+    return (prefs.weeklyMileageGoalMeters / perUnit).toFixed(1);
+  }, [prefs.units, prefs.weeklyMileageGoalMeters]);
+  const [weeklyGoalInput, setWeeklyGoalInput] = useState(goalDisplay);
+  // Re-show the goal in the new unit after a units change.
+  useEffect(() => { setWeeklyGoalInput(goalDisplay()); }, [goalDisplay]);
+
+  // The number pads have no return key, so closing the drawer also saves what was typed.
+  const edited = useRef({ maxHR: false, goal: false });
 
   // ─── Derived ─────────────────────────────────────────────────────────
   const ageEstimate = useMemo(() => {
@@ -71,15 +72,8 @@ export default function RunSettingsDrawer({ visible, onClose }: Props) {
   const estimatedMaxHR = ageEstimate ? 220 - ageEstimate : null;
 
   // ─── Handlers ─────────────────────────────────────────────────────────
-  const handleSetUnits = useCallback((u: RunUnits) => {
-    run.updatePreferences({ units: u });
-  }, [run]);
-
-  const handleSetAutoPause = useCallback((threshold: number) => {
-    run.updatePreferences({ autoPauseSpeedThresholdMps: threshold });
-  }, [run]);
-
   const handleSaveMaxHR = useCallback(() => {
+    edited.current.maxHR = false;
     const trimmed = maxHRInput.trim();
     if (!trimmed) {
       run.updatePreferences({ maxHeartRateOverride: null });
@@ -87,13 +81,14 @@ export default function RunSettingsDrawer({ visible, onClose }: Props) {
     }
     const parsed = parseInt(trimmed, 10);
     if (isNaN(parsed) || parsed < 100 || parsed > 230) {
-      Alert.alert('Invalid value', 'Max heart rate must be between 100 and 230 bpm.');
+      void notice('Invalid value', 'Max heart rate must be between 100 and 230 bpm.');
       return;
     }
     run.updatePreferences({ maxHeartRateOverride: parsed });
   }, [maxHRInput, run]);
 
   const handleSaveWeeklyGoal = useCallback(() => {
+    edited.current.goal = false;
     const trimmed = weeklyGoalInput.trim();
     if (!trimmed) {
       run.updatePreferences({ weeklyMileageGoalMeters: null });
@@ -101,7 +96,7 @@ export default function RunSettingsDrawer({ visible, onClose }: Props) {
     }
     const parsed = parseFloat(trimmed);
     if (isNaN(parsed) || parsed <= 0) {
-      Alert.alert('Invalid value', 'Goal must be a positive number.');
+      void notice('Invalid value', 'Goal must be a positive number.');
       return;
     }
     const meters = parsed * (prefs.units === 'metric' ? METERS_PER_KM : METERS_PER_MILE);
@@ -111,7 +106,7 @@ export default function RunSettingsDrawer({ visible, onClose }: Props) {
   const handleRequestPermissions = useCallback(async () => {
     const fg = await runTrackingService.requestForegroundPermission();
     if (!fg) {
-      Alert.alert(
+      void notice(
         'Location Required',
         'Location access is required for GPS tracking. Please enable it in your device Settings.',
       );
@@ -119,446 +114,174 @@ export default function RunSettingsDrawer({ visible, onClose }: Props) {
     }
     const bg = await runTrackingService.requestBackgroundPermission();
     if (!bg) {
-      Alert.alert(
+      void notice(
         'Background Tracking',
         'Tracking will work when Zeal+ is open. To continue tracking when the app is backgrounded or screen is locked, enable "Always Allow" location access in Settings.',
       );
     } else {
-      Alert.alert('All set', 'Location permissions granted. You\'re ready to run.');
+      void notice('All set', 'Location permissions granted. You\'re ready to run.');
     }
   }, []);
 
-  const handleResetDefaults = useCallback(() => {
-    Alert.alert(
-      'Reset run preferences?',
-      'All run settings will be restored to defaults. Your run history is unaffected.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Reset',
-          style: 'destructive',
-          onPress: () => {
-            run.updatePreferences(DEFAULT_RUN_PREFERENCES);
-            setMaxHRInput('');
-            setWeeklyGoalInput('');
-          },
-        },
-      ],
-    );
+  const handleResetDefaults = useCallback(async () => {
+    const ok = await confirm({
+      title: 'Reset run preferences?',
+      message: 'All run settings will be restored to defaults. Your run history is unaffected.',
+      confirmLabel: 'Reset',
+      destructive: true,
+    });
+    if (!ok) return;
+    run.updatePreferences(DEFAULT_RUN_PREFERENCES);
+    edited.current = { maxHR: false, goal: false };
+    setMaxHRInput('');
+    setWeeklyGoalInput('');
   }, [run]);
 
-  const header = <DrawerHeader title="Run Settings" onClose={onClose} />;
+  const handleClose = useCallback(() => {
+    if (edited.current.maxHR) handleSaveMaxHR();
+    if (edited.current.goal) handleSaveWeeklyGoal();
+    setPage('main');
+    visited.current = false;
+    onClose();
+  }, [handleSaveMaxHR, handleSaveWeeklyGoal, onClose]);
+
+  const tierIndex = AUTO_PAUSE_TIERS.findIndex(
+    (t) => Math.abs(prefs.autoPauseSpeedThresholdMps - t.value) < 0.05,
+  );
 
   return (
-    <BaseDrawer visible={visible} onClose={onClose} header={header}>
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* ── Where ────────────────────────────────────────────────────
-            Outdoor vs Treadmill is a persisted default — the pre-run UI
-            no longer carries a toggle. Read from run.preferences.sourceMode
-            when the Start button fires. */}
-        <View style={[styles.card, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
-          <Text style={[styles.cardLabel, { color: colors.textMuted }]}>Where</Text>
-          <View style={styles.segmentControl}>
-            {(['outdoor', 'treadmill'] as const).map((source) => {
-              const selected = prefs.sourceMode === source;
-              const label = source === 'outdoor' ? 'Outdoor' : 'Treadmill';
-              return (
-                <TouchableOpacity
-                  key={source}
-                  style={[
-                    styles.segmentButton,
-                    {
-                      backgroundColor: selected ? accent : 'transparent',
-                      borderColor: selected ? accent : colors.border,
-                    },
-                  ]}
-                  onPress={() => run.updatePreferences({ sourceMode: source })}
-                  activeOpacity={0.75}
-                >
-                  <Text style={[styles.segmentButtonText, { color: selected ? '#fff' : colors.text }]}>
-                    {label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-          {prefs.sourceMode === 'treadmill' && (
-            <Text style={[styles.whereHint, { color: colors.textMuted }]}>
-              Indoor mode — no GPS. Adjust speed during your run.
-            </Text>
-          )}
-        </View>
+    <Drawer
+      visible={visible}
+      onClose={handleClose}
+      title={page === 'audio' ? 'Audio Coaching' : 'Run Settings'}
+      onBack={page === 'audio' ? () => setPage('main') : undefined}
+      onDone={page === 'main' ? handleClose : undefined}
+      scrollResetKey={page}
+      look="native"
+      resizable
+      hasTextInput
+    >
+      {page === 'audio' ? (
+        <Animated.View key="audio" entering={FadeInRight.duration(duration.normal)}>
+          <RunAudioSettingsPage />
+        </Animated.View>
+      ) : (
+      <Animated.View key="main" entering={visited.current ? FadeInLeft.duration(duration.normal) : undefined}>
+      {/* Outdoor vs Treadmill is a persisted default, read from prefs.sourceMode when Start fires. */}
+      <GroupedSection footer={prefs.sourceMode === 'treadmill' ? 'Indoor mode, no GPS. Adjust speed during your run.' : undefined}>
+        <MenuRow
+          label="Where"
+          options={[{ title: 'Outdoor' }, { title: 'Treadmill' }]}
+          selectedIndex={SOURCES.indexOf(prefs.sourceMode)}
+          onSelect={(i) => run.updatePreferences({ sourceMode: SOURCES[i] })}
+          testID="run-settings-where"
+        />
+        <MenuRow
+          label="Units"
+          options={[{ title: 'Miles' }, { title: 'Kilometers' }]}
+          selectedIndex={UNITS.indexOf(prefs.units)}
+          onSelect={(i) => run.updatePreferences({ units: UNITS[i] })}
+          testID="run-settings-units"
+        />
+      </GroupedSection>
 
-        {/* ── Units ────────────────────────────────────────────────── */}
-        <View style={[styles.card, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
-          <Text style={[styles.cardLabel, { color: colors.textMuted }]}>Units</Text>
-          <View style={styles.segmentControl}>
-            {(['imperial', 'metric'] as RunUnits[]).map((u) => {
-              const selected = prefs.units === u;
-              return (
-                <TouchableOpacity
-                  key={u}
-                  style={[
-                    styles.segmentButton,
-                    {
-                      backgroundColor: selected ? accent : 'transparent',
-                      borderColor: selected ? accent : colors.border,
-                    },
-                  ]}
-                  onPress={() => handleSetUnits(u)}
-                  activeOpacity={0.75}
-                >
-                  <Text style={[styles.segmentButtonText, { color: selected ? '#fff' : colors.text }]}>
-                    {u === 'imperial' ? 'Miles' : 'Kilometers'}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* ── Auto-pause ───────────────────────────────────────────── */}
-        <View style={[styles.card, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
-          <View style={styles.row}>
-            <View style={[styles.iconWrap, { backgroundColor: `${accent}20` }]}>
-              <PlatformIcon name="pause" size={16} color={accent} />
-            </View>
-            <View style={styles.rowText}>
-              <Text style={[styles.rowTitle, { color: colors.text }]}>Auto-pause</Text>
-              <Text style={[styles.rowSub, { color: colors.textMuted }]}>
-                Automatically pause when you stop moving
-              </Text>
-            </View>
+      <GroupedSection title="Auto-pause" footer="Pauses your run when you stop moving.">
+        <ListRow
+          label="Auto-pause"
+          trailing={
             <ZealSwitch
               value={prefs.autoPauseEnabled}
               onValueChange={(v) => run.updatePreferences({ autoPauseEnabled: v })}
-              trackColor={{ false: colors.border, true: accent }}
-              thumbColor="#fff"
+              trackColor={{ true: accent }}
+              accessibilityLabel="Auto-pause"
             />
-          </View>
-          {prefs.autoPauseEnabled && (
-            <>
-              <View style={[styles.divider, { backgroundColor: colors.border }]} />
-              <Text style={[styles.subLabel, { color: colors.textMuted }]}>Sensitivity</Text>
-              <View style={{ gap: 6 }}>
-                {AUTO_PAUSE_TIERS.map((tier) => {
-                  const selected = Math.abs(prefs.autoPauseSpeedThresholdMps - tier.value) < 0.05;
-                  return (
-                    <TouchableOpacity
-                      key={tier.label}
-                      style={[
-                        styles.tierRow,
-                        {
-                          backgroundColor: selected ? `${accent}10` : 'transparent',
-                          borderColor: selected ? accent : colors.border,
-                        },
-                      ]}
-                      onPress={() => handleSetAutoPause(tier.value)}
-                      activeOpacity={0.7}
-                    >
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.tierLabel, { color: selected ? accent : colors.text }]}>{tier.label}</Text>
-                        <Text style={[styles.tierDescription, { color: colors.textMuted }]}>{tier.description}</Text>
-                      </View>
-                      {selected && <PlatformIcon name="check" size={16} color={accent} />}
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </>
-          )}
-        </View>
+          }
+        />
+        {prefs.autoPauseEnabled ? (
+          <MenuRow
+            label="Sensitivity"
+            options={AUTO_PAUSE_TIERS.map((t) => ({ title: t.label, subtitle: t.description }))}
+            selectedIndex={tierIndex}
+            onSelect={(i) => run.updatePreferences({ autoPauseSpeedThresholdMps: AUTO_PAUSE_TIERS[i].value })}
+            testID="run-settings-sensitivity"
+          />
+        ) : null}
+      </GroupedSection>
 
-        {/* ── Audio coaching → opens existing drawer ───────────────── */}
-        <TouchableOpacity
-          style={[styles.linkRow, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}
-          onPress={() => setAudioDrawerVisible(true)}
-          activeOpacity={0.75}
-        >
-          <View style={[styles.iconWrap, { backgroundColor: `${accent}20` }]}>
-            <PlatformIcon name={prefs.audioCuesEnabled ? 'bell' : 'bell-off'} size={16} color={accent} />
-          </View>
-          <View style={styles.rowText}>
-            <Text style={[styles.rowTitle, { color: colors.text }]}>Audio Coaching</Text>
-            <Text style={[styles.rowSub, { color: colors.textMuted }]}>
-              {prefs.audioCuesEnabled ? 'On — splits, pace alerts, intervals' : 'Off'}
-            </Text>
-          </View>
-          <PlatformIcon name="chevron-right" size={16} color={colors.textMuted} />
-        </TouchableOpacity>
-
-        {/* ── Display ──────────────────────────────────────────────── */}
-        <View style={[styles.card, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
-          <Text style={[styles.cardLabel, { color: colors.textMuted }]}>Display</Text>
-          <View style={styles.row}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.rowTitle, { color: colors.text }]}>Keep screen awake</Text>
-              <Text style={[styles.rowSub, { color: colors.textMuted }]}>Prevents the screen from dimming during a run</Text>
-            </View>
+      <GroupedSection title="During your run">
+        <ListRow
+          label="Audio coaching"
+          value={prefs.audioCuesEnabled ? 'On' : 'Off'}
+          chevron
+          onPress={() => { visited.current = true; setPage('audio'); }}
+        />
+        <ListRow
+          label="Keep screen awake"
+          trailing={
             <ZealSwitch
               value={prefs.keepScreenAwake}
               onValueChange={(v) => run.updatePreferences({ keepScreenAwake: v })}
-              trackColor={{ false: colors.border, true: accent }}
-              thumbColor="#fff"
+              trackColor={{ true: accent }}
+              accessibilityLabel="Keep screen awake"
             />
-          </View>
-        </View>
+          }
+        />
+      </GroupedSection>
 
-        {/* ── Privacy ──────────────────────────────────────────────── */}
-        <View style={[styles.card, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
-          <Text style={[styles.cardLabel, { color: colors.textMuted }]}>Privacy</Text>
-          <View style={styles.row}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.rowTitle, { color: colors.text }]}>Mask route start/end</Text>
-              <Text style={[styles.rowSub, { color: colors.textMuted }]}>
-                Hide the first and last 200m of routes on shared maps
-              </Text>
-            </View>
+      <GroupedSection title="Privacy" footer="Hides the first and last 200 m of routes on shared maps.">
+        <ListRow
+          label="Mask route start and end"
+          trailing={
             <ZealSwitch
               value={prefs.privacyMaskRouteEdges}
               onValueChange={(v) => run.updatePreferences({ privacyMaskRouteEdges: v })}
-              trackColor={{ false: colors.border, true: accent }}
-              thumbColor="#fff"
+              trackColor={{ true: accent }}
+              accessibilityLabel="Mask route start and end"
             />
-          </View>
-        </View>
+          }
+        />
+      </GroupedSection>
 
-        {/* ── Heart rate ───────────────────────────────────────────── */}
-        <View style={[styles.card, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
-          <Text style={[styles.cardLabel, { color: colors.textMuted }]}>HEART RATE</Text>
-          <Text style={[styles.helperText, { color: colors.textMuted }]}>
-            {estimatedMaxHR
-              ? `From your age (${ageEstimate}), estimated max HR is ${estimatedMaxHR} bpm.`
-              : 'Add your date of birth in your profile to auto-estimate your max HR.'}
-          </Text>
-          <View style={[styles.inputRow, { borderColor: colors.border, backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)' }]}>
-            <TextInput
-              value={maxHRInput}
-              onChangeText={setMaxHRInput}
-              onBlur={handleSaveMaxHR}
-              onSubmitEditing={handleSaveMaxHR}
-              placeholder={estimatedMaxHR ? String(estimatedMaxHR) : '180'}
-              placeholderTextColor={colors.textMuted}
-              keyboardType="number-pad"
-              style={[styles.input, { color: colors.text }]}
-              maxLength={3}
-            />
-            <Text style={[styles.inputSuffix, { color: colors.textMuted }]}>bpm override</Text>
-          </View>
-        </View>
+      <GroupedSection
+        title="Heart rate"
+        footer={estimatedMaxHR
+          ? `From your age (${ageEstimate}), estimated max is ${estimatedMaxHR} bpm. Type a number to override it.`
+          : 'Add your date of birth in your profile to estimate this automatically.'}
+      >
+        <FieldRow
+          label="Max heart rate"
+          unit="bpm"
+          value={maxHRInput}
+          onChangeText={(v) => { edited.current.maxHR = true; setMaxHRInput(v); }}
+          onBlur={handleSaveMaxHR}
+          placeholder={estimatedMaxHR ? String(estimatedMaxHR) : '180'}
+          keyboardType="number-pad"
+          maxLength={3}
+        />
+      </GroupedSection>
 
-        {/* ── Weekly mileage goal ──────────────────────────────────── */}
-        <View style={[styles.card, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
-          <Text style={[styles.cardLabel, { color: colors.textMuted }]}>WEEKLY MILEAGE GOAL</Text>
-          <Text style={[styles.helperText, { color: colors.textMuted }]}>
-            Sets a target for the goal ring on the Mileage tracker.
-          </Text>
-          <View style={[styles.inputRow, { borderColor: colors.border, backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)' }]}>
-            <TextInput
-              value={weeklyGoalInput}
-              onChangeText={setWeeklyGoalInput}
-              onBlur={handleSaveWeeklyGoal}
-              onSubmitEditing={handleSaveWeeklyGoal}
-              placeholder="25"
-              placeholderTextColor={colors.textMuted}
-              keyboardType="decimal-pad"
-              style={[styles.input, { color: colors.text }]}
-            />
-            <Text style={[styles.inputSuffix, { color: colors.textMuted }]}>{prefs.units === 'metric' ? 'km' : 'mi'} / week</Text>
-          </View>
-        </View>
+      <GroupedSection title="Weekly goal" footer="Sets the goal ring on the Mileage tracker.">
+        <FieldRow
+          label="Distance"
+          unit={prefs.units === 'metric' ? 'km' : 'mi'}
+          value={weeklyGoalInput}
+          onChangeText={(v) => { edited.current.goal = true; setWeeklyGoalInput(v); }}
+          onBlur={handleSaveWeeklyGoal}
+          placeholder="25"
+          keyboardType="decimal-pad"
+        />
+      </GroupedSection>
 
-        {/* ── Permissions ──────────────────────────────────────────── */}
-        <View style={[styles.card, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
-          <Text style={[styles.cardLabel, { color: colors.textMuted }]}>Permissions</Text>
-          <Text style={[styles.helperText, { color: colors.textMuted }]}>
-            Run tracking requires location access. "Always Allow" lets tracking continue when the screen is locked.
-          </Text>
-          <TouchableOpacity
-            style={[styles.permissionButton, { borderColor: accent, backgroundColor: `${accent}10` }]}
-            onPress={handleRequestPermissions}
-            activeOpacity={0.8}
-          >
-            <PlatformIcon name="compass" size={14} color={accent} />
-            <Text style={[styles.permissionButtonText, { color: accent }]}>Request Location Access</Text>
-          </TouchableOpacity>
-        </View>
+      <GroupedSection footer={'Run tracking needs location access. "Always Allow" keeps tracking with the screen locked.'}>
+        <ListRow label="Request location access" chevron onPress={handleRequestPermissions} />
+      </GroupedSection>
 
-        {/* ── Reset ────────────────────────────────────────────────── */}
-        <TouchableOpacity
-          style={[styles.resetButton, { borderColor: colors.border }]}
-          onPress={handleResetDefaults}
-          activeOpacity={0.7}
-        >
-          <PlatformIcon name="refresh" size={14} color={colors.textSecondary} />
-          <Text style={[styles.resetButtonText, { color: colors.textSecondary }]}>Reset to defaults</Text>
-        </TouchableOpacity>
+      <GroupedSection>
+        <ListRow label="Reset to defaults" destructive onPress={handleResetDefaults} />
+      </GroupedSection>
 
-        <View style={{ height: 32 }} />
-      </ScrollView>
-
-      {/* Audio settings nested drawer */}
-      <RunAudioSettingsDrawer
-        visible={audioDrawerVisible}
-        onClose={() => setAudioDrawerVisible(false)}
-      />
-    </BaseDrawer>
+      </Animated.View>
+      )}
+    </Drawer>
   );
 }
-
-const styles = StyleSheet.create({
-  content: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 24,
-    gap: 12,
-  },
-  card: {
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-    gap: 10,
-  },
-  cardLabel: {
-    fontSize: 12,
-    ...FONT.semibold,
-    letterSpacing: 0,
-  },
-  subLabel: {
-    fontSize: 11,
-    ...FONT.medium,
-    letterSpacing: 0,
-    marginTop: -2,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  iconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rowText: {
-    flex: 1,
-    gap: 2,
-  },
-  rowTitle: {
-    fontSize: 14,
-    ...FONT.bold,
-  },
-  rowSub: {
-    fontSize: 11,
-    ...FONT.regular,
-    lineHeight: 15,
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-  },
-  segmentControl: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  segmentButton: {
-    flex: 1,
-    paddingVertical: 11,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  segmentButtonText: {
-    fontSize: 13,
-    ...FONT.bold,
-    letterSpacing: 0.2,
-  },
-  whereHint: {
-    fontSize: 11,
-    ...FONT.regular,
-    marginTop: 6,
-    textAlign: 'center',
-  },
-  tierRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  tierLabel: {
-    fontSize: 13,
-    ...FONT.bold,
-  },
-  tierDescription: {
-    fontSize: 11,
-    ...FONT.regular,
-    marginTop: 1,
-  },
-  linkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  helperText: {
-    fontSize: 12,
-    ...FONT.regular,
-    lineHeight: 16,
-  },
-  inputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  input: {
-    flex: 1,
-    paddingVertical: 12,
-    fontSize: 16,
-    ...FONT.bold,
-    letterSpacing: -0.2,
-  },
-  inputSuffix: {
-    fontSize: 11,
-    ...FONT.medium,
-  },
-  permissionButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 11,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  permissionButtonText: {
-    fontSize: 13,
-    ...FONT.bold,
-  },
-  resetButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginTop: 4,
-  },
-  resetButtonText: {
-    fontSize: 12,
-    ...FONT.semibold,
-  },
-});

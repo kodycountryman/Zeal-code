@@ -7,16 +7,20 @@ import {
   ScrollView,
   StyleSheet,
   View,
+  useColorScheme,
 } from 'react-native';
 import {
   BottomSheetModal,
   BottomSheetBackdrop,
   BottomSheetScrollView,
 } from '@gorhom/bottom-sheet';
-import { useZealTheme } from '@/context/AppContext';
+import { useAppContext, useZealTheme } from '@/context/AppContext';
+import { drawerNative, type DrawerLook } from '@/theme/drawer';
+import { DrawerLookContext } from '@/components/drawers/drawerLook';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IS_IOS_27 } from '@/constants/platform';
 import { useNativeUI } from '@/services/breakers';
+import { LinearGradient } from 'expo-linear-gradient';
 import { SheetConfigurator, type SheetDetent } from '@/modules/zeal-native-sheet/src';
 
 /** Emit (DeviceEventEmitter) to close drawers that stay open under a navigation (e.g. sign in/out). */
@@ -49,6 +53,25 @@ interface BaseDrawerProps {
   expand?: boolean;
   /** Scrolls the content back to the top whenever this value changes (e.g. a tab switch). */
   scrollResetKey?: string | number;
+  /** 'native' = the iOS 27 look (system sheet surface, Apple's sizes). Default 'classic'. */
+  look?: DrawerLook;
+  /** iOS 27+: rests at half height or full, like Apple's own long sheets. */
+  resizable?: boolean;
+}
+
+/**
+ * The sheet's own color for the native look. `glass` leaves it to the system (see-through
+ * at partial height, solid when full), which only matches when the app's theme and the
+ * phone's light/dark setting agree.
+ */
+function useNativeSurface() {
+  const { colors, isDark } = useZealTheme();
+  const { appTheme } = useAppContext();
+  const scheme = useColorScheme();
+  const plain = appTheme === 'system' || appTheme === 'dark' || appTheme === 'light';
+  const glass = plain && (scheme === 'dark') === isDark;
+  const solid = plain ? drawerNative[isDark ? 'dark' : 'light'].sheet : colors.background;
+  return { glass, solid };
 }
 
 /**
@@ -61,7 +84,11 @@ interface BaseDrawerProps {
  */
 export default function BaseDrawer(props: BaseDrawerProps) {
   const native27 = useNativeUI('sheets');
-  return native27 ? <NativeSheetDrawer {...props} /> : <GorhomDrawer {...props} />;
+  return (
+    <DrawerLookContext.Provider value={props.look ?? 'classic'}>
+      {native27 ? <NativeSheetDrawer {...props} /> : <GorhomDrawer {...props} />}
+    </DrawerLookContext.Provider>
+  );
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -79,20 +106,29 @@ function NativeSheetDrawer({
   backgroundColor,
   expand = false,
   scrollResetKey,
+  look = 'classic',
+  resizable = false,
 }: BaseDrawerProps) {
   const { colors } = useZealTheme();
+  const surface = useNativeSurface();
+  const [scrolled, setScrolled] = useState(false);
+  const glass = look === 'native' && surface.glass;
+  const bodyColor = look === 'native'
+    ? (surface.glass ? 'transparent' : surface.solid)
+    : backgroundColor ?? colors.card;
   const insets = useSafeAreaInsets();
   const [headerHeight, setHeaderHeight] = useState(0);
   const [contentHeight, setContentHeight] = useState(0);
   const [pinnedHeight, setPinnedHeight] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
-  useEffect(() => { scrollRef.current?.scrollTo({ y: 0, animated: false }); }, [scrollResetKey]);
+  useEffect(() => { scrollRef.current?.scrollTo({ y: 0, animated: false }); setScrolled(false); }, [scrollResetKey]);
 
   // One sizing language for every drawer (callers' maxHeight / snapPoints no
   // longer apply on iOS 27+): a drawer opens straight to its own full size,
   // which is exactly its content height when the content fits on screen,
   // otherwise the full viewport with the content scrolling.
   const detents = useMemo<SheetDetent[]>(() => {
+    if (resizable) return ['medium', 'large'];
     if (expand) return ['large'];
     // Until the content has been measured (a frame or two, while the sheet is
     // still sliding in), use a neutral mid height.
@@ -101,7 +137,7 @@ function NativeSheetDrawer({
     const fit = SHEET_TOP_PADDING + headerHeight + contentHeight + pinnedHeight;
     const fullViewport = SCREEN_HEIGHT - Math.max(insets.top, 0) - FULL_TOP_MARGIN;
     return fit < fullViewport ? [fit] : ['large'];
-  }, [expand, headerHeight, contentHeight, pinnedHeight, insets.top]);
+  }, [resizable, expand, headerHeight, contentHeight, pinnedHeight, insets.top]);
 
   // Reset measurements so the drawer re-fits on the next open. This runs from the
   // Modal's onDismiss (after the close animation has finished), not when `visible`
@@ -111,6 +147,7 @@ function NativeSheetDrawer({
     setHeaderHeight(0);
     setContentHeight(0);
     setPinnedHeight(0);
+    setScrolled(false);
   }, []);
 
   // A swipe-down dismisses natively and only then reports onRequestClose, so the
@@ -120,29 +157,49 @@ function NativeSheetDrawer({
     onClose();
   }, [resetMeasurements, onClose]);
 
+  const scroller = (
+    <ScrollView
+      ref={scrollRef}
+      showsVerticalScrollIndicator={false}
+      bounces={false}
+      keyboardShouldPersistTaps="handled"
+      contentInsetAdjustmentBehavior="never"
+      onContentSizeChange={(_w, h) => setContentHeight(h)}
+      onScroll={look === 'native' ? (e) => setScrolled(e.nativeEvent.contentOffset.y > 2) : undefined}
+      scrollEventThrottle={look === 'native' ? 16 : undefined}
+      style={pinnedFooter ? { flexShrink: 1 } : undefined}
+      contentContainerStyle={{ paddingBottom: pinnedFooter ? 0 : insets.bottom }}
+    >
+      {children}
+      {footer}
+    </ScrollView>
+  );
+
   const body = (
     <View
       style={[
         styles.nativeSheet,
-        { backgroundColor: backgroundColor ?? colors.card, paddingTop: SHEET_TOP_PADDING },
+        { backgroundColor: bodyColor, paddingTop: SHEET_TOP_PADDING },
       ]}
     >
       {header ? (
         <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>{header}</View>
       ) : null}
-      <ScrollView
-        ref={scrollRef}
-        showsVerticalScrollIndicator={false}
-        bounces={false}
-        keyboardShouldPersistTaps="handled"
-        contentInsetAdjustmentBehavior="never"
-        onContentSizeChange={(_w, h) => setContentHeight(h)}
-        style={pinnedFooter ? { flexShrink: 1 } : undefined}
-        contentContainerStyle={{ paddingBottom: pinnedFooter ? 0 : insets.bottom }}
-      >
-        {children}
-        {footer}
-      </ScrollView>
+      {look === 'native' ? (
+        <View style={styles.flex}>
+          {scroller}
+          {scrolled ? (
+            // Content fades out under the header instead of being cut off.
+            <LinearGradient
+              pointerEvents="none"
+              colors={[surface.solid, `${surface.solid}00`]}
+              style={styles.headerFade}
+            />
+          ) : null}
+        </View>
+      ) : (
+        scroller
+      )}
       {pinnedFooter ? (
         <View onLayout={(e) => setPinnedHeight(e.nativeEvent.layout.height + insets.bottom)} style={{ paddingBottom: insets.bottom }}>
           {pinnedFooter}
@@ -160,10 +217,11 @@ function NativeSheetDrawer({
       // modalInPresentation: a grabber drag springs back up, then JS closes it with a
       // second slide down (the "bounce").
       allowSwipeDismissal
+      backdropColor={glass ? 'transparent' : undefined}
       onRequestClose={handleSwipeClose}
       onDismiss={resetMeasurements}
     >
-      <SheetConfigurator detents={detents} grabberVisible />
+      <SheetConfigurator detents={detents} grabberVisible transparentBackground={glass} />
       {hasTextInput ? (
         <KeyboardAvoidingView
           style={styles.flex}
@@ -196,8 +254,10 @@ function GorhomDrawer({
   snapPoints,
   backgroundColor,
   scrollResetKey,
+  look = 'classic',
 }: BaseDrawerProps) {
   const { colors } = useZealTheme();
+  const surface = useNativeSurface();
   const insets = useSafeAreaInsets();
   const topOffset = Math.max(insets.top, 0) + 32;
   const internalRef = useRef<BottomSheetModal>(null);
@@ -249,7 +309,7 @@ function GorhomDrawer({
       }
     : {};
 
-  const sheetBgColor = backgroundColor ?? colors.card;
+  const sheetBgColor = look === 'native' ? surface.solid : backgroundColor ?? colors.card;
   const dynamicProps = snapPoints
     ? { snapPoints, enableDynamicSizing: false, topInset: topOffset }
     : { enableDynamicSizing: true, maxDynamicContentSize: maxContentSize, topInset: topOffset };
@@ -296,6 +356,13 @@ const styles = StyleSheet.create({
   },
   nativeSheet: {
     flex: 1,
+  },
+  headerFade: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 24,
   },
   sheetBg: {
     borderTopLeftRadius: 26,

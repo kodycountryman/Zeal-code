@@ -40,7 +40,6 @@ import RunHistoryDrawer from '@/components/drawers/RunHistoryDrawer';
 import RunLogDrawer from '@/components/drawers/RunLogDrawer';
 import AchievementModal, { type Achievement } from '@/components/drawers/AchievementModal';
 import { type RunBadge } from '@/services/runBadges';
-import RunAudioSettingsDrawer from '@/components/drawers/RunAudioSettingsDrawer';
 import RunSettingsDrawer from '@/components/drawers/RunSettingsDrawer';
 import TabHeader from '@/components/TabHeader';
 import RunIdleHero from '@/components/run/RunIdleHero';
@@ -220,7 +219,6 @@ export default function RunScreen() {
   const [lastRunLogVisible, setLastRunLogVisible] = useState(false);
   /** FIFO queue of newly-earned badges; one is shown in the modal at a time. */
   const [badgeQueue, setBadgeQueue] = useState<RunBadge[]>([]);
-  const [audioSettingsVisible, setAudioSettingsVisible] = useState(false);
   const [runSettingsVisible, setRunSettingsVisible] = useState(false);
   // Register the drawer opener with the module-scoped registry so
   // TrainScreen's overlay header can trigger it. See openRunSettingsDrawer.
@@ -1005,12 +1003,6 @@ export default function RunScreen() {
       <RunSettingsDrawer
         visible={runSettingsVisible}
         onClose={() => setRunSettingsVisible(false)}
-      />
-
-      {/* Audio coaching settings (legacy entry — also reachable from RunSettingsDrawer) */}
-      <RunAudioSettingsDrawer
-        visible={audioSettingsVisible}
-        onClose={() => setAudioSettingsVisible(false)}
       />
 
       {/* Full run history (list + calendar) */}

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import { requireNativeViewManager } from 'expo-modules-core';
 
 // ─────────────────────────────────────────────────────────────────
@@ -12,6 +13,15 @@ function optionalNativeView<P>(viewName: string): React.ComponentType<P> | null 
   } catch {
     return null;
   }
+}
+
+/**
+ * Whether the installed app really contains the view. requireNativeViewManager doesn't
+ * throw for a view added after the build was made, so views with a fallback check this.
+ */
+function hasNativeView(viewName: string): boolean {
+  const expo = (globalThis as { expo?: { getViewConfig?: (m: string, v: string) => unknown } }).expo;
+  return !!expo?.getViewConfig?.('ZealNativeSheet', viewName);
 }
 
 // ── <SheetConfigurator> ──────────────────────────────────────────
@@ -344,6 +354,46 @@ export function SegmentedControl({ items, selectedIndex, tint = '#f87116', onCha
       tint={tint}
       onSegmentChange={(event) => onChange(event.nativeEvent.index)}
       style={[{ width: 96, height: 34 }, style] as unknown as object}
+    />
+  );
+}
+
+// ── <MenuButton> ─────────────────────────────────────────────────
+// An invisible button that opens the system pop-up menu. Lay it over whatever
+// shows the current value.
+
+interface MenuButtonProps {
+  options: { title: string; subtitle?: string }[];
+  selectedIndex: number;
+  onSelect: (index: number) => void;
+  accessibilityLabel?: string;
+  style?: object;
+}
+
+interface NativeMenuButtonProps {
+  options: Record<string, string>[];
+  selectedIndex: number;
+  label: string;
+  onMenuSelect: (event: { nativeEvent: { index: number } }) => void;
+  style?: object;
+}
+
+const NativeMenuButton = optionalNativeView<NativeMenuButtonProps>('ZealMenuButtonView');
+
+/** False on builds made before the view existed, and on Android. */
+export const isMenuButtonAvailable =
+  Platform.OS === 'ios' && NativeMenuButton != null && hasNativeView('ZealMenuButtonView');
+
+export function MenuButton({ options, selectedIndex, onSelect, accessibilityLabel = '', style }: MenuButtonProps) {
+  if (!NativeMenuButton) return null;
+  return (
+    <NativeMenuButton
+      options={options.map((o): Record<string, string> =>
+        o.subtitle ? { title: o.title, subtitle: o.subtitle } : { title: o.title })}
+      selectedIndex={selectedIndex}
+      label={accessibilityLabel}
+      onMenuSelect={(event) => onSelect(event.nativeEvent.index)}
+      style={style}
     />
   );
 }

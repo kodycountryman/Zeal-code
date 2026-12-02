@@ -7,6 +7,8 @@ import { runOnJS } from 'react-native-reanimated';
 import { IS_IOS_27 } from '@/constants/platform';
 import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
 import { FONT, IOS_TEXT } from '@/constants/typography';
+import { drawerNative } from '@/theme/drawer';
+import { useDrawerLook } from '@/components/drawers/drawerLook';
 
 interface DrawerHeaderProps {
   title: string;
@@ -22,6 +24,8 @@ interface DrawerHeaderProps {
   onClose?: () => void;
   /** Optional right-side slot (Done / Save / Apply button, etc.) */
   rightContent?: React.ReactNode;
+  /** Native look only: a round accent checkmark on the right. */
+  onDone?: () => void;
 }
 
 /**
@@ -33,8 +37,13 @@ interface DrawerHeaderProps {
  * When onBack is provided, the whole header area also handles a
  * rightward horizontal swipe gesture as a back trigger.
  */
-export default function DrawerHeader({ title, onBack, onClose, rightContent }: DrawerHeaderProps) {
-  const { colors } = useZealTheme();
+export default function DrawerHeader({ title, onBack, onClose, rightContent, onDone }: DrawerHeaderProps) {
+  const { colors, accent } = useZealTheme();
+  // The iOS 27 look: bigger round glass buttons, inset like Apple's sheets.
+  const native = useDrawerLook() === 'native';
+  const buttonSize = native ? drawerNative.headerButton : undefined;
+  // Equal side widths keep the title centered.
+  const sideStyle = native ? (rightContent ? styles.sideWide : styles.sideNative) : null;
 
   // Horizontal swipe-right gesture for back navigation (only active for nested drawers).
   const swipeBack = onBack
@@ -49,9 +58,17 @@ export default function DrawerHeader({ title, onBack, onClose, rightContent }: D
     : null;
 
   const header = (
-    <View style={styles.header}>
+    <View style={[styles.header, native && styles.headerNative]}>
       {/* Left control */}
-      {onBack ? (
+      {onBack && native ? (
+        <View style={[styles.leftBtn, sideStyle]}>
+          <DrawerHeaderButton symbol="chevron.left" diameter={buttonSize} onPress={onBack} testID="drawer-back">
+            <TouchableOpacity onPress={onBack} activeOpacity={0.7} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+              <PlatformIcon name="chevron-left" size={24} color={colors.text} strokeWidth={2.2} />
+            </TouchableOpacity>
+          </DrawerHeaderButton>
+        </View>
+      ) : onBack ? (
         <TouchableOpacity
           style={styles.leftBtn}
           onPress={onBack}
@@ -61,8 +78,8 @@ export default function DrawerHeader({ title, onBack, onClose, rightContent }: D
           <PlatformIcon name="chevron-left" size={24} color={colors.text} strokeWidth={2.2} />
         </TouchableOpacity>
       ) : onClose ? (
-        <View style={styles.leftBtn}>
-          <DrawerHeaderButton symbol="xmark" onPress={onClose} testID="drawer-close">
+        <View style={[styles.leftBtn, sideStyle]}>
+          <DrawerHeaderButton symbol="xmark" diameter={buttonSize} onPress={onClose} testID="drawer-close">
             <TouchableOpacity
               onPress={onClose}
               activeOpacity={0.7}
@@ -75,12 +92,12 @@ export default function DrawerHeader({ title, onBack, onClose, rightContent }: D
           </DrawerHeaderButton>
         </View>
       ) : (
-        <View style={styles.leftBtn} />
+        <View style={[styles.leftBtn, sideStyle]} />
       )}
 
       {/* Title */}
       <Text
-        style={[styles.title, IS_IOS_27 && styles.titleIOS, { color: colors.text }]}
+        style={[styles.title, IS_IOS_27 && styles.titleIOS, native && styles.titleSystem, { color: colors.text }]}
         numberOfLines={1}
         accessibilityRole="header"
       >
@@ -88,8 +105,14 @@ export default function DrawerHeader({ title, onBack, onClose, rightContent }: D
       </Text>
 
       {/* Right slot */}
-      <View style={styles.rightSlot}>
-        {rightContent ?? null}
+      <View style={[styles.rightSlot, sideStyle]}>
+        {rightContent ?? (native && onDone ? (
+          <DrawerHeaderButton symbol="checkmark" prominent tint={accent} diameter={buttonSize} onPress={onDone} testID="drawer-done">
+            <TouchableOpacity onPress={onDone} activeOpacity={0.7} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+              <PlatformIcon name="check" size={22} color={accent} strokeWidth={2.6} />
+            </TouchableOpacity>
+          </DrawerHeaderButton>
+        ) : null)}
       </View>
     </View>
   );
@@ -108,6 +131,12 @@ const styles = StyleSheet.create({
     paddingTop: 4,
     paddingBottom: 12,
   },
+  headerNative: {
+    paddingHorizontal: drawerNative.gutter,
+    paddingTop: 2,
+  },
+  sideNative: { width: drawerNative.headerButton },
+  sideWide: { width: 80 },
   leftBtn: {
     width: 40,
     alignItems: 'flex-start',
@@ -133,6 +162,8 @@ const styles = StyleSheet.create({
     ...FONT.semibold,
     letterSpacing: 0,
   },
+  // The native look uses the system font for the title, like Apple's sheets.
+  titleSystem: { fontFamily: undefined, fontWeight: '600' },
   rightSlot: {
     width: 80,
     alignItems: 'flex-end',

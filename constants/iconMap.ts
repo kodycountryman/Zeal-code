@@ -3,7 +3,7 @@ import {
   ArrowLeftRight, ArrowRight, ArrowUp, ArrowUpDown, Award,
   BarChart2, BarChart3, Bell, BellOff, Bike, BookOpen, Bookmark, Brain, Droplets,
   Building2, Calendar, CalendarPlus, CalendarRange, Camera, Check, CheckCircle2,
-  ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, ClipboardList,
+  ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsUpDown, Circle, ClipboardList,
   Clock, Compass, Copy, Crown, Download, Dumbbell, FileText, Flag, Flame, Footprints,
   GripVertical, Hammer, Heart, HeartPulse, HelpCircle, Home, Info, Layers,
   Leaf, Lightbulb, Link2, ListChecks, Lock, LogIn, LogOut, Medal, MessageCircle, Minus, MoreHorizontal,
@@ -22,7 +22,7 @@ export type AppIconName =
   | 'bar-chart-3' | 'bell' | 'bell-off' | 'bike' | 'book-open' | 'bookmark' | 'brain' | 'building'
   | 'calendar' | 'calendar-plus' | 'calendar-range' | 'camera' | 'check' | 'check-circle'
   | 'chevron-down'
-  | 'chevron-left' | 'chevron-right' | 'chevron-up' | 'circle' | 'clipboard-list'
+  | 'chevron-left' | 'chevron-right' | 'chevron-up' | 'chevron-up-down' | 'circle' | 'clipboard-list'
   | 'clock' | 'compass' | 'copy' | 'crown' | 'download' | 'dumbbell' | 'file-text' | 'flag' | 'flame'
   | 'figure-run' | 'footprints' | 'grip-vertical' | 'hammer' | 'heart' | 'heart-pulse' | 'help-circle'
   | 'home' | 'info' | 'layers' | 'leaf' | 'lightbulb' | 'link' | 'list-checks' | 'lock'
@@ -73,6 +73,7 @@ export const SF_SYMBOL_MAP: Record<AppIconName, string> = {
   'chevron-left':           'chevron.left',
   'chevron-right':          'chevron.right',
   'chevron-up':             'chevron.up',
+  'chevron-up-down':        'chevron.up.chevron.down',
   'circle':                 'circle',
   'clipboard-list':         'list.clipboard',
   'copy':                   'doc.on.doc',
@@ -186,6 +187,7 @@ export const LUCIDE_MAP: Record<AppIconName, LucideIcon> = {
   'chevron-left':       ChevronLeft,
   'chevron-right':      ChevronRight,
   'chevron-up':         ChevronUp,
+  'chevron-up-down':    ChevronsUpDown,
   'circle':             Circle,
   'clipboard-list':     ClipboardList,
   'copy':               Copy,

@@ -301,6 +301,17 @@ Status: **SIGNED OFF** (owner, 2026-12-02)
 - [x] Screen checked on the simulator: Workout tab looks the same
 - Still hardcoded in these files (next passes, only with owner OK on the look): greys, white, cyan, ~150 rgba values, radii and font sizes in `workout.tsx` (484 values), and the Workout cards still use the older glass card (not the Home shell) because the Workout tab is meant to stay as it is
 
+## Phase 14E: Design system, drawers (native iOS look)
+Status: **ACTIVE** (owner approved the target look 2026-12-02)
+
+Target: as close to iOS 26/27 sheets as possible. System glass surface (see-through at half height, more solid when full); round glass X and round accent checkmark; sentence-case section titles; rounder groups (about 26), taller rows (about 52), dividers inset both sides; pop-up menus for choices; Apple's compact date/time pills; content fades under the header; sub-pages slide inside the same sheet.
+
+Done when:
+- [x] Reference screenshots of Apple's own iOS 27 drawers taken and the numbers matched to them
+- [x] The look is opt-in per drawer, from shared pieces and `theme/drawer.ts`
+- [x] Pilot: Run Settings rebuilt; **owner approved it 2026-12-02**
+- [ ] The other drawers moved in small batches, with screenshots
+
 ## Parking lot (not scheduled; promote only when the owner says so)
 
 Rule: nothing leaves this list unless it was built (move it to a phase) or the owner drops it. Review it at every phase end.

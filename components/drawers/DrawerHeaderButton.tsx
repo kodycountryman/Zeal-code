@@ -19,6 +19,10 @@ interface DrawerHeaderButtonProps {
   /** Dims the native glass button and ignores taps. */
   disabled?: boolean;
   testID?: string;
+  /** Diameter of an icon-only button (default 34). */
+  diameter?: number;
+  /** Fill an icon-only button with the tint (the confirm checkmark). */
+  prominent?: boolean;
   /** The drawer's existing button, rendered below iOS 27 (and if the native view is missing). */
   children: React.ReactElement;
 }
@@ -38,6 +42,8 @@ export default function DrawerHeaderButton({
   onPress,
   disabled,
   testID,
+  diameter = ICON_DIAMETER,
+  prominent = false,
   children,
 }: DrawerHeaderButtonProps) {
   const native27 = useNativeUI('controls');
@@ -48,14 +54,14 @@ export default function DrawerHeaderButton({
     <GlassButton
       title={title}
       symbol={symbol}
-      kind={iconOnly ? 'secondary' : kind}
+      kind={iconOnly && !prominent ? 'secondary' : kind}
       tint={tint}
       size={iconOnly ? 'medium' : 'small'}
-      diameter={iconOnly ? ICON_DIAMETER : undefined}
+      diameter={iconOnly ? diameter : undefined}
       onPress={onPress}
       disabled={disabled}
       testID={testID}
-      accessibilityLabel={title ?? (symbol === 'xmark' ? 'Close' : symbol)}
+      accessibilityLabel={title ?? (symbol === 'xmark' ? 'Close' : symbol === 'chevron.left' ? 'Back' : symbol === 'checkmark' ? 'Done' : symbol)}
     />
   );
 }

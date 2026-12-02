@@ -14,6 +14,7 @@ Why: one edit here restyles the whole app. Spec and roadmap: `docs/design-system
 | Radius, spacing, icon sizes, touch target | `theme/shape.ts` | everything |
 | **Card look** (radius, glass fill, blur, padding, gap) | `theme/card.ts` | `components/GlassCard.tsx` (Home, Run, Train, Insights, drawers) |
 | **Drawer and grouped-list look** | `theme/drawer.ts` | `components/drawers/GroupedList.tsx`, DrawerHeader, BaseDrawer |
+| **iOS 27 drawer look** (opt-in: `<Drawer look="native">`; sizes measured from Apple's sheet) | `drawerNative` in `theme/drawer.ts` | Pilot: Run Settings. Others stay classic until the owner approves |
 | **Toast look and timing** | `theme/toast.ts` | `components/LoggedWorkoutToast.tsx` |
 | Springs, durations, haptics (`haptic.success()` etc.) | `theme/motion.ts` | animations everywhere |
 
@@ -29,6 +30,7 @@ Build screens from these (import from `@/components/ui`), not from raw `View`s w
 | `CardTitle`, `CardSection` | The muted title above a card (dot, right accessory) | `theme/card.ts`, `theme/type.ts` |
 | `Drawer` (title, back/close, `headerExtra`, content padding) | Every new drawer | `theme/drawer.ts` |
 | `Section`, `Row`, `OptionRow`, `FieldRow`, `ExpandRow` | Grouped lists in drawers | `theme/drawer.ts` |
+| `MenuRow` (from `components/drawers/GroupedList`) | A choice from a short list: opens the system pop-up menu | `theme/drawer.ts` |
 | `Button`, `Chip`, `Pill` | Actions, selectors, small tinted labels | `theme/` tokens |
 | `Stat`, `EmptyState` | Big number + label; "nothing here yet" | `theme/type.ts`, `theme/shape.ts` |
 | `toast.show({ kind, title, message, actionLabel, onAction })` | Every toast (one queue; `ToastHost` is mounted in `app/(tabs)/_layout.tsx`) | `theme/toast.ts` |

@@ -150,3 +150,20 @@ Resolved 2026-12-01: card look (Home glass shell for all, after identical A/B), 
 Still open (small, decide in Phase A):
 1. Folder names: `theme/` and `components/ui/`, or `design/`?
 2. Exact radius/spacing numbers: confirm STYLE.md section 4 values against the Home shell (28) before they become tokens.
+
+## 11. Drawer reference: Apple's own sheet (measured 2026-12-02)
+
+Source: Calendar > new event, iPhone 18 Pro Max simulator, iOS 27, dark, full height. Values in points, rounded.
+
+| Part | Apple |
+| --- | --- |
+| Side inset of groups | 20 |
+| Close and confirm buttons | 44 round glass, 20 from the sheet's top and sides; confirm is greyed until valid |
+| Section title | 17 semibold, secondary color, sentence case, text aligned with row text (40 from screen edge), about 12 above its group |
+| Group radius | about 26 (a single row reads as a capsule) |
+| Row height | 54 (57 for rows holding date pills) |
+| Row side padding | 20 |
+| Divider | inset on both sides (16 to 20); starts at the label when rows have icons |
+| Row text | 17 regular; values secondary with an up/down chevron (pop-up menu) |
+| Date and time | capsule pills about 37 tall |
+| Colors (dark, full height) | sheet #1c1c1e, group #2c2c2e |
