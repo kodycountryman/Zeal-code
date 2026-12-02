@@ -73,7 +73,7 @@ export default function GlassCard({
       {liquid && !shell ? (
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.card, opacity: 0.88 }]} />
       ) : null}
-      {shell ? <GlassEdge radius={radius} /> : null}
+      {shell ? <GlassEdge radius={radius} stroke={cardTheme.edge.stroke} sheen={cardTheme.edge.sheen} /> : null}
     </>
   );
 

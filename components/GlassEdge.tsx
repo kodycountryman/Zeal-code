@@ -11,7 +11,7 @@ let seq = 0;
  * the bottom-right (light catching the rim), and a faint sheen across the top. Pointer-transparent; place it inside
  * any rounded card with `overflow: 'hidden'`, after the card's fill and before its content.
  */
-export default function GlassEdge({ radius = 28 }: { radius?: number }) {
+export default function GlassEdge({ radius = 28, stroke = true, sheen = true }: { radius?: number; stroke?: boolean; sheen?: boolean }) {
   const { isDark } = useZealTheme();
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [id] = useState(() => `ge${++seq}`);
@@ -21,11 +21,11 @@ export default function GlassEdge({ radius = 28 }: { radius?: number }) {
 
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={onLayout}>
-      <LinearGradient
+      {sheen ? <LinearGradient
         colors={isDark ? ['rgba(255,255,255,0.09)', 'rgba(255,255,255,0)'] : ['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']}
         style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '46%' }}
-      />
-      {size.w > 0 ? (
+      /> : null}
+      {stroke && size.w > 0 ? (
         <Svg width={size.w} height={size.h} style={StyleSheet.absoluteFill}>
           <Defs>
             <SvgGradient id={id} x1="0" y1="0" x2="1" y2="1">
