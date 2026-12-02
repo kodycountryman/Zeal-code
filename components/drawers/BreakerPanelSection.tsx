@@ -18,6 +18,7 @@ import {
   type ProOverride,
 } from '@/constants/devFlags';
 import { FONT, IOS_TEXT } from '@/constants/typography';
+import DesignGalleryDrawer from '@/components/drawers/DesignGalleryDrawer';
 
 /** Dev-only panel: live glass + native-UI breakers, Pro/paywall states, test-data state. */
 export default function BreakerPanelSection({ onCloseSettings }: { onCloseSettings?: () => void }) {
@@ -28,6 +29,7 @@ export default function BreakerPanelSection({ onCloseSettings }: { onCloseSettin
   const setPro = useBreakerStore((s) => s.setPro);
   const reset = useBreakerStore((s) => s.reset);
   const { openPaywall } = useSubscription();
+  const [galleryOpen, setGalleryOpen] = useState(false);
 
   const [variant, setVariant] = useState<DataVariant>(DATA_VARIANT_DEFAULT);
   const [savedVariant, setSavedVariant] = useState<DataVariant>(DATA_VARIANT_DEFAULT);
@@ -109,9 +111,14 @@ export default function BreakerPanelSection({ onCloseSettings }: { onCloseSettin
         </GroupedSection>
       ) : null}
 
+      <GroupedSection title="Design system" footer="Every token and shared component in all themes. See theme/README.md.">
+        <ListRow label="Design gallery" icon="layers" chevron onPress={() => setGalleryOpen(true)} />
+      </GroupedSection>
+
       <GroupedSection>
         <ListRow label="Reset all breakers" icon="repeat" onPress={reset} />
       </GroupedSection>
+      <DesignGalleryDrawer visible={galleryOpen} onClose={() => setGalleryOpen(false)} />
     </View>
   );
 }

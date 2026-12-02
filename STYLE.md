@@ -1,5 +1,8 @@
 # Zeal+ — Style & Constraints Guide
 
+> **Start with `theme/README.md`.** All colors, radii, spacing, type and motion values live in `theme/` and are imported from `@/theme`; never hardcode them in a screen. If this file and `theme/` disagree on a number, `theme/` wins. Run `npm run audit:theme` before committing UI changes.
+
+
 > Read this before making ANY visual or structural change to the app.
 > Rules here are derived from what's shipping on the homescreen and reflect the current design language.
 > When in doubt, match what already exists rather than introducing something new.

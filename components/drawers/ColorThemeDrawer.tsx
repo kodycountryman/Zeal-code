@@ -24,7 +24,6 @@ const THEMES: { id: AppTheme; label: string }[] = [
   { id: 'light', label: 'Light' },
   { id: 'zeal', label: 'Zeal' },
   { id: 'neon', label: 'Neon' },
-  { id: 'paper', label: 'Paper' },
   { id: 'earth', label: 'Earth' },
   { id: 'mythril', label: 'Mythril' },
 ];
@@ -34,10 +33,6 @@ const THEMES: { id: AppTheme; label: string }[] = [
 const SWATCH_PREVIEWS: Partial<Record<AppTheme, {
   bg: string; card: string; accent: string; text: string; sub: string; caption: string;
 }>> = {
-  paper: {
-    bg: '#fafaf8', card: '#ffffff', accent: '#37352f', text: '#37352f',
-    sub: '#787066', caption: 'Minimal paper white with ink accents',
-  },
   earth: {
     bg: '#f2ede3', card: '#faf6ee', accent: '#b0653a', text: '#3b3128',
     sub: '#7d7264', caption: 'Warm sand, espresso, and terracotta',

@@ -15,7 +15,7 @@ import { supabase, updateProfile } from '@/services/supabase';
 import * as CloudSync from '@/services/cloudSync';
 import { hydrateFromCloud, clearFirstSyncFlag } from '@/services/cloudSyncOrchestrator';
 
-export type AppTheme = 'system' | 'dark' | 'light' | 'zeal' | 'neon' | 'paper' | 'earth' | 'mythril';
+export type AppTheme = 'system' | 'dark' | 'light' | 'zeal' | 'neon' | 'earth' | 'mythril';
 export type Sex = 'male' | 'female' | 'prefer_not';
 export type { FitnessLevel };
 export type SpecialLifeCase =
@@ -442,7 +442,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
             if (d.recovery !== undefined) setRecovery(d.recovery);
             if (d.addCardio !== undefined) setAddCardio(d.addCardio);
             if (d.coreFinisher !== undefined) setCoreFinisher(d.coreFinisher);
-            if (d.appTheme) setAppTheme(d.appTheme);
+            if (d.appTheme) setAppTheme((d.appTheme as string) === 'paper' ? 'light' : d.appTheme);
             if (d.reflectWorkoutColor !== undefined)
               setReflectWorkoutColor(d.reflectWorkoutColor);
             if (d.selectedEquipment) {
@@ -1635,13 +1635,12 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     let isDark: boolean;
     if (appTheme === 'system') isDark = systemScheme === 'dark';
     else if (appTheme === 'dark' || appTheme === 'zeal') isDark = true;
-    else if (appTheme === 'light' || appTheme === 'paper' || appTheme === 'earth') isDark = false;
+    else if (appTheme === 'light' || appTheme === 'earth') isDark = false;
     else if (appTheme === 'neon' || appTheme === 'mythril') isDark = true;
     else isDark = systemScheme === 'dark';
 
     const baseColors =
       appTheme === 'neon' ? Colors.neon
-      : appTheme === 'paper' ? Colors.paper
       : appTheme === 'earth' ? Colors.earth
       : appTheme === 'mythril' ? Colors.mythril
       : isDark ? Colors.dark : Colors.light;
@@ -1655,7 +1654,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
 
     } else if (appTheme === 'zeal') {
       accent = getTodayZealAccent();
-    } else if (appTheme === 'neon' || appTheme === 'paper' || appTheme === 'earth' || appTheme === 'mythril') {
+    } else if (appTheme === 'neon' || appTheme === 'earth' || appTheme === 'mythril') {
       accent = baseColors.brand.primary;
     }
 

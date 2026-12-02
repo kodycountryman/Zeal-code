@@ -257,16 +257,38 @@ Status: **BUILT, awaiting owner sign-off** (2026-12-01; audit in `docs/insights-
 - [x] Fixed: partial week or month judged against full ones (Deload false alarm, -75% week, -100% month, volume vs 4 weeks ago), Sunday/Monday week start, free-tier gating applied once to every analytic, scroll resets per tab, "1/1" on locked one-shot run badges, unformatted numbers, truncated labels, radar label overlap, Sunday streak mismatch (now the shared `calcCurrentStreak`)
 - [ ] Not yet seen on screen: light theme, Android, free (non-Pro) view
 
+## Phase 14: Design system, Phase A (foundation)
+Status: **BUILT, awaiting owner sign-off** (started 2026-12-01; spec in `docs/design-system-spec.md`). Phases B to H follow only after sign-off.
+
+Done when:
+- [x] `theme/` exists with color, type, shape, card, drawer, toast, motion tokens, `index.ts` and a README map; old `constants/colors|typography|animation` paths re-export from it
+- [x] Paper theme removed (saved Paper users fall back to Light)
+- [x] First proof of the hook: `GlassCard`, `LoggedWorkoutToast` and `GroupedList` read their look from `theme/` with identical values
+- [x] Design gallery in the Breaker Panel shows tokens and shared components in every theme
+- [x] `npm run audit:theme` blocks new hardcoded values; baseline saved (3,591 today)
+- [x] CLAUDE.md and STYLE.md point to `theme/README.md`
+- [x] Screens look identical before and after (screenshots), tsc and check:release clean
+
 ## Parking lot (not scheduled; promote only when the owner says so)
 
 Rule: nothing leaves this list unless it was built (move it to a phase) or the owner drops it. Review it at every phase end.
 
 ### Big features (own phases, need a spec first)
 - **Friends, workout partners and Community** (owner note 2026-11-30): Strava-style friends, shared plans and progress, activity feed, shared runs. Build a workout and send it to a group; everyone can start it right away and see who finished. Possibly a Community tab. Needs Supabase tables and privacy controls; keep data shareable (route, splits, PRs, summary cards). Ask before building.
+- **Design system ("hooks")** (owner note 2026-12-01, decisions made, spec drafted in `docs/design-system-spec.md`, not started): one `theme/` home so a single edit restyles the whole app.
+  - Scope: full system. Brand orange fixed (tab bar, Play, FAB, Pro); accent follows the user's color pick; semantic colors (success, warning, destructive, Pro gold, muscle/readiness) and training-style colors get tokens.
+  - Shared pieces: `Card` (one preset in code), `Drawer` shell, `Toast`, Button/Chip/ListRow, named text styles and big-number style, radius/spacing, motion + haptics presets, one alert/confirm sheet and empty-state look.
+  - Guardrails: STYLE.md and CLAUDE.md open with "look in theme/ first, never hardcode" plus a token/component map; every shared component carries a "used by N screens, edit here" header; a design gallery screen in the Breaker Panel shows everything in all 5 themes; an audit script blocks NEW raw hex/rgba/radius/fontSize outside theme/ (existing ones grandfathered until migrated).
+  - Migration: build the system first, then one phase per area (Home, Run, Train/Workout, drawers, Insights, onboarding/paywall) with before/after screenshots. Today: ~690 hex, ~450 rgba, ~1,170 fontSize, ~780 borderRadius, 79 Alert.alert, 73 raw `#f87116`.
 - **Plans overhaul** (workout and run plans): the look, the drawers once started, what starting one looks like, the steps, the toasts. All iOS native looking.
 - **App-wide visual refresh** (owner note 2026-12-01; ideas first): Exercise catalog drawer (new look, better browsing), equipment selection (more equipment, new look, rethink picking), Athlete profile redesign, Home page cards (cleaner still).
 - **Wearables** (owner note 2026-12-01, wants this relatively soon): (1) Apple Watch app (watchOS) and (2) an Amazfit app on Zepp OS (partner with Amazfit). Both should track workouts and runs, with heart rate, and sync back to Zeal+. Needs a spec first: what the watch shows live, how data syncs (HealthKit on Apple, the Zepp phone-app bridge on Amazfit), and whether the watch can start a run without the phone.
 - **Original exercise art** (Option A, owner note 2026-12-01): ChatGPT draws 3 frames per exercise in one locked 3D style. See `docs/gif-cleanup-worksheet.md` Step 0. Keep the 168 ExerciseDB GIFs for now.
+
+### Owner notes 2026-12-01 (small)
+- **Run tab section header:** add a header above the Advent run card that covers it and the This week / Last run card.
+- **Fitness profile radar gradient:** the fill has a hard line; it should flow and blend softly (smooth radial/angular gradient, no visible seam).
+- **Awards mismatch:** Insights > Awards does not line up with what Athlete Profile shows (counts and items differ). Pick one source of truth (`computeMilestoneProgress` + `computeBadges`) and use it in both.
 
 ### Finishing touches on built things
 - Plan medals: PR medals (dropped for now, can return); past plans can't be backfilled.

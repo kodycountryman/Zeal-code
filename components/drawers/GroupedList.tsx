@@ -1,3 +1,4 @@
+// SHARED UI: grouped lists for drawers. Sizes live in theme/drawer.ts: edit there to change every drawer.
 import React, { Children, Fragment, isValidElement, useState } from 'react';
 import {
   View,
@@ -13,6 +14,7 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { FONT, IOS_TEXT } from '@/constants/typography';
 import type { AppIconName } from '@/constants/iconMap';
+import { drawer as drawerTheme } from '@/theme';
 
 // ─────────────────────────────────────────────────────────────────
 // Grouped-list building blocks for drawers (the iOS "inset grouped" look).
@@ -28,8 +30,8 @@ import type { AppIconName } from '@/constants/iconMap';
 // action; everything else is neutral. See the "Drawer design language" notes.
 // ─────────────────────────────────────────────────────────────────
 
-const ROW_MIN_HEIGHT = 50;
-const ROW_PADDING_H = 16;
+const ROW_MIN_HEIGHT = drawerTheme.rowMinHeight;
+const ROW_PADDING_H = drawerTheme.rowPaddingH;
 
 interface GroupedSectionProps {
   /** Small uppercase label above the group. */
@@ -257,7 +259,7 @@ const styles = StyleSheet.create({
     marginTop: 7,
   },
   group: {
-    borderRadius: 20,
+    borderRadius: drawerTheme.groupRadius,
     borderCurve: 'continuous',
     overflow: 'hidden',
   },

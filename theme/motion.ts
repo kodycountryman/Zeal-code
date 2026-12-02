@@ -1,0 +1,32 @@
+// SHARED TOKENS: springs, durations, haptics. Edit here to change feel everywhere.
+import * as Haptics from 'expo-haptics';
+
+/**
+ * Swift-like spring for React Native Animated.spring — fast, minimal bounce.
+ * Use with spread: Animated.spring(anim, { toValue: 1, ...SWIFT_SPRING }).start();
+ */
+export const SWIFT_SPRING = {
+  speed: 20,
+  bounciness: 4,
+  useNativeDriver: true as const,
+};
+
+/** Reanimated withSpring — similar snappy feel (tune stiffness/damping). */
+export const SWIFT_REANIMATED_SPRING = {
+  damping: 28,
+  stiffness: 320,
+  mass: 0.65,
+} as const;
+
+/** Durations in ms. */
+export const duration = { quick: 150, normal: 220, slow: 320 } as const;
+
+/** Haptic feedback by meaning. Prefer these over calling expo-haptics directly. */
+export const haptic = {
+  select: () => { void Haptics.selectionAsync(); },
+  light: () => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); },
+  medium: () => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); },
+  success: () => { void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); },
+  warning: () => { void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning); },
+  error: () => { void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error); },
+} as const;

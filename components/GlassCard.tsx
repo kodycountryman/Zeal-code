@@ -1,3 +1,4 @@
+// SHARED UI: the card shell. Look is set in theme/card.ts: edit there to change every card.
 import React from 'react';
 import { View, StyleSheet, TouchableOpacity, type StyleProp, type ViewStyle, type LayoutChangeEvent } from 'react-native';
 import { GlassView } from '@/modules/zeal-glass-view/src';
@@ -5,6 +6,7 @@ import { useZealTheme } from '@/context/AppContext';
 import { IS_IOS_27, LIQUID_GLASS_CARDS } from '@/constants/platform';
 import { useBreaker } from '@/services/breakers';
 import GlassEdge from '@/components/GlassEdge';
+import { card as cardTheme } from '@/theme';
 
 interface Props {
   children: React.ReactNode;
@@ -16,7 +18,7 @@ interface Props {
   onLayout?: (event: LayoutChangeEvent) => void;
   /** The Home glass look: translucent fill, a fading light edge and a top sheen (no opaque card wash, no flat border). */
   shell?: boolean;
-  /** Corner radius for the shell edge (default 28). */
+  /** Corner radius for the shell edge (default: `card.radius` in theme/card.ts). */
   radius?: number;
 }
 
@@ -29,14 +31,14 @@ export default function GlassCard({
   testID,
   onLayout,
   shell = false,
-  radius = 28,
+  radius = cardTheme.radius,
 }: Props) {
   const { colors, isDark } = useZealTheme();
 
   const borderColor = colors.glass.cardBorder;
   // Lower opacity so UIGlassEffect / BlurView shows through
   const tint = colors.glass.tint;
-  const blurIntensity = isDark ? 70 : 55;
+  const blurIntensity = isDark ? cardTheme.blur.dark : cardTheme.blur.light;
 
   // iOS 27+ Liquid Glass cards: a dark wash on real glass, no border (the glass
   // supplies its own edge). Flip LIQUID_GLASS_CARDS to get the original look back.
@@ -45,7 +47,7 @@ export default function GlassCard({
   const liquid = IS_IOS_27 && LIQUID_GLASS_CARDS && liquidOn && variant === 'glass';
   const showGlass = (variant === 'glass' && cardGlassOn) || shell;
 
-  const shellFill = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.62)';
+  const shellFill = isDark ? cardTheme.shellFill.dark : cardTheme.shellFill.light;
   const cardStyle: StyleProp<ViewStyle> = [
     styles.base,
     shell

@@ -36,7 +36,8 @@ Full read/write access to all files in this project is authorized. Make edits di
 | `context/AppContext.tsx` | Theme, user prefs, muscle readiness |
 | `context/WorkoutTrackingContext.tsx` | Real-time workout state |
 | `context/SubscriptionContext.tsx` | RevenueCat + paywall state |
-| `constants/colors.ts` | Theme definitions, muscle colors |
+| `theme/` | Design system: color, type, shape, card, drawer, toast, motion tokens. README is the map |
+| `constants/colors.ts` | Shim that re-exports `theme/color.ts` (old import path) |
 | `constants/animation.ts` | Animation timings |
 | `components/drawers/` | 16 bottom-sheet drawer modals |
 | `components/FloatingDock.tsx` | Custom bottom tab bar |
@@ -49,6 +50,7 @@ Full read/write access to all files in this project is authorized. Make edits di
 - **Theme system**: system / dark / light / zeal / neon (set in AppContext)
 - **Accent colors**: mapped per training style
 - App should feel native, clean, and intentional — consistent with iOS design language
+- **→ UI work: read `theme/README.md` first. Never hardcode colors, radii, font sizes, spacing or durations; import from `@/theme`. Run `npm run audit:theme` before committing UI changes (it blocks new hardcoded values).**
 - **→ Read `STYLE.md` before making any visual or structural change.** It contains border radius rules, color hierarchy, typography scale, component constraints, interaction patterns, and a pre-edit checklist.
 
 ## Training Styles

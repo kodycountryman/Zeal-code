@@ -15,7 +15,8 @@
     "audit:generation": "node scripts/audit/db-check.js && node scripts/audit/load-tests.js && node scripts/audit/sweep.js",
     "audit:db": "node scripts/audit/db-check.js",
     "audit:load": "node scripts/audit/load-tests.js",
-    "audit:health": "node scripts/audit/health-dedupe-tests.js"
+    "audit:health": "node scripts/audit/health-dedupe-tests.js",
+    "audit:theme": "node scripts/audit/theme-audit.js"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.55",
