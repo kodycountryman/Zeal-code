@@ -1,16 +1,13 @@
 import React, { useState, useCallback } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-} from 'react-native';
-import BaseDrawer from '@/components/drawers/BaseDrawer';
-import DrawerHeader from '@/components/drawers/DrawerHeader';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import Drawer from '@/components/ui/Drawer';
 import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
+import { GroupedSection } from '@/components/drawers/GroupedList';
 import CustomSlider from '@/components/CustomSlider';
 import { useAppContext, useZealTheme } from '@/context/AppContext';
-import { PlatformIcon } from '@/components/PlatformIcon';
+import { drawerNative } from '@/theme/drawer';
+import { radius, space } from '@/theme/shape';
+import { text } from '@/theme/type';
 
 // ── colour helper (red → yellow → green) ──────────────────────────────────
 function readinessColor(value: number): string {
@@ -38,7 +35,7 @@ interface Props {
 
 export default function MuscleReadinessDrawer({ visible, onClose }: Props) {
   const ctx = useAppContext();
-  const { colors, isDark } = useZealTheme();
+  const { colors } = useZealTheme();
 
   const [editing, setEditing] = useState(false);
   const [localValues, setLocalValues] = useState<Record<string, number>>({});
@@ -76,205 +73,74 @@ export default function MuscleReadinessDrawer({ visible, onClose }: Props) {
     setLocalValues(prev => ({ ...prev, [name]: Math.round(v) }));
   }, []);
 
-  // ── header ──
-  const editAction = editing ? (
-    <DrawerHeaderButton title="Done" kind="primary" onPress={saveEdit}>
-      <TouchableOpacity onPress={saveEdit} activeOpacity={0.7}><Text style={[styles.editBtnText, { color: '#22c55e' }]}>Done</Text></TouchableOpacity>
-    </DrawerHeaderButton>
-  ) : (
-    <DrawerHeaderButton title="Edit" kind="secondary" onPress={startEdit}>
-      <TouchableOpacity onPress={startEdit} activeOpacity={0.7}><Text style={[styles.editBtnText, { color: colors.textMuted }]}>Edit</Text></TouchableOpacity>
-    </DrawerHeaderButton>
-  );
-  const header = (
-    <DrawerHeader title="Muscle Readiness" onClose={() => { setEditing(false); onClose(); }} rightContent={editAction} />
+  const close = () => { setEditing(false); onClose(); };
+
+  const bar = (value: number, color: string) => (
+    <View style={[styles.track, { backgroundColor: colors.border }]}>
+      <View style={[styles.fill, { width: `${value}%`, backgroundColor: color }]} />
+    </View>
   );
 
   return (
-    <BaseDrawer
+    <Drawer
       visible={visible}
-      onClose={() => { setEditing(false); onClose(); }}
-      header={header}
-      snapPoints={['92%']}
+      onClose={close}
+      title="Muscle Readiness"
+      onDone={editing ? saveEdit : undefined}
+      rightContent={editing ? undefined : (
+        <DrawerHeaderButton title="Edit" kind="secondary" onPress={startEdit}>
+          <TouchableOpacity onPress={startEdit} activeOpacity={0.7}>
+            <Text style={[text.body, { color: colors.textSecondary }]}>Edit</Text>
+          </TouchableOpacity>
+        </DrawerHeaderButton>
+      )}
+      expand
+      groupedBackground
     >
-      <View style={styles.body}>
-
-        {/* Overall bar */}
-        <View style={[styles.overallCard, {
-          backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)',
-          borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
-        }]}>
-          <View style={styles.overallRow}>
-            <Text style={[styles.overallLabel, { color: colors.textMuted }]}>Overall</Text>
-            <Text style={[styles.overallValue, { color: overallColor }]}>{liveOverall}%</Text>
+      <GroupedSection>
+        <View style={styles.row}>
+          <View style={styles.rowHead}>
+            <Text style={[text.body, { color: colors.text }]}>Overall</Text>
+            <Text style={[text.headline, { color: overallColor }]}>{liveOverall}%</Text>
           </View>
-          <View style={styles.overallTrack}>
-            <View style={[styles.overallFill, { width: `${liveOverall}%` as any, backgroundColor: overallColor }]} />
-          </View>
+          {bar(liveOverall, overallColor)}
         </View>
+      </GroupedSection>
 
-        {/* Muscle rows */}
+      <GroupedSection title="Muscles" footer={editing ? 'Drag each bar to adjust readiness.' : undefined}>
         {muscles.map(m => {
           const val = liveValues(m.name);
           const color = readinessColor(val);
           return (
-            <View
-              key={m.name}
-              style={[styles.muscleRow, { borderBottomColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)' }]}
-            >
-              {/* Name + last worked */}
-              <View style={styles.muscleLeft}>
-                <Text style={[styles.muscleName, { color: colors.text }]}>{m.name}</Text>
-                <Text style={[styles.muscleLastWorked, { color: colors.textMuted }]}>{m.lastWorked}</Text>
+            <View key={m.name} style={styles.row}>
+              <View style={styles.rowHead}>
+                <Text style={[text.body, { color: colors.text }]}>{m.name}</Text>
+                <Text style={[text.headline, { color }]}>{val}%</Text>
               </View>
-
-              {/* Bar or slider + value */}
-              <View style={styles.muscleRight}>
-                {editing ? (
-                  <CustomSlider
-                    value={val}
-                    minimumValue={0}
-                    maximumValue={100}
-                    step={1}
-                    minimumTrackColor={color}
-                    maximumTrackColor={isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}
-                    thumbColor={color}
-                    onValueChange={v => handleChange(m.name, v)}
-                    style={styles.slider}
-                  />
-                ) : (
-                  <View style={styles.staticTrack}>
-                    <View style={[styles.staticFill, { width: `${val}%` as any, backgroundColor: color }]} />
-                  </View>
-                )}
-                <Text style={[styles.muscleVal, { color }]}>{val}%</Text>
-              </View>
+              {editing ? (
+                <CustomSlider
+                  value={val}
+                  minimumValue={0}
+                  maximumValue={100}
+                  step={1}
+                  minimumTrackColor={color}
+                  maximumTrackColor={colors.border}
+                  thumbColor={color}
+                  onValueChange={v => handleChange(m.name, v)}
+                />
+              ) : bar(val, color)}
+              <Text style={[text.footnote, { color: colors.textSecondary }]}>{m.lastWorked}</Text>
             </View>
           );
         })}
-
-        {editing && (
-          <Text style={[styles.editHint, { color: colors.textMuted }]}>
-            Drag each bar to adjust readiness
-          </Text>
-        )}
-
-      </View>
-    </BaseDrawer>
+      </GroupedSection>
+    </Drawer>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-  },
-  title: {
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 1,
-  },
-  editBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  editBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  body: {
-    paddingHorizontal: 20,
-    paddingBottom: 40,
-  },
-  overallCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 14,
-    marginBottom: 12,
-  },
-  overallRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  overallLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-  },
-  overallValue: {
-    fontSize: 15,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-  },
-  overallTrack: {
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    overflow: 'hidden',
-  },
-  overallFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  muscleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 12,
-  },
-  muscleLeft: {
-    width: 88,
-    gap: 2,
-  },
-  muscleName: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  muscleLastWorked: {
-    fontSize: 10,
-    fontWeight: '500',
-  },
-  muscleRight: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  staticTrack: {
-    flex: 1,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    overflow: 'hidden',
-  },
-  staticFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  slider: {
-    flex: 1,
-  },
-  muscleVal: {
-    fontSize: 13,
-    fontWeight: '700',
-    minWidth: 36,
-    textAlign: 'right',
-  },
-  editHint: {
-    fontSize: 11,
-    textAlign: 'center',
-    marginTop: 20,
-    fontWeight: '500',
-  },
+  row: { paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: space[3], gap: space[2] },
+  rowHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  track: { height: space[1] + 2, borderRadius: radius.meta, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: radius.meta },
 });

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import BaseDrawer from '@/components/drawers/BaseDrawer';
-import DrawerHeader from '@/components/drawers/DrawerHeader';
+import Drawer from '@/components/ui/Drawer';
+import { drawerNative } from '@/theme/drawer';
 import { GroupedSection } from '@/components/drawers/GroupedList';
 import { useZealTheme } from '@/context/AppContext';
 import { FONT, IOS_TEXT } from '@/constants/typography';
@@ -78,14 +78,7 @@ export default function TrainingScoreSheet({ visible, onClose, result }: Props) 
   const room = biggest.max - biggest.value;
 
   return (
-    <BaseDrawer
-      visible={visible}
-      onClose={onClose}
-      expand
-      backgroundColor={colors.background}
-      header={<DrawerHeader title="Training Score" onClose={onClose} />}
-    >
-      <View style={styles.content}>
+    <Drawer visible={visible} onClose={onClose} title="Training Score" expand groupedBackground>
         <View style={styles.hero}>
           <Text style={[styles.score, { color: colors.score ?? accent }]}>{score}</Text>
           <Text style={[styles.tier, { color: colors.text }]}>{tier}</Text>
@@ -113,7 +106,7 @@ export default function TrainingScoreSheet({ visible, onClose, result }: Props) 
               <View style={[styles.track, { backgroundColor: colors.cardSecondary }]}>
                 <View style={[styles.fill, { width: `${Math.round((p.value / p.max) * 100)}%`, backgroundColor: accent }]} />
               </View>
-              <Text style={[styles.partDetail, { color: colors.textMuted }]}>{p.detail}</Text>
+              <Text style={[styles.partDetail, { color: colors.textSecondary }]}>{p.detail}</Text>
             </View>
           ))}
         </GroupedSection>
@@ -133,28 +126,26 @@ export default function TrainingScoreSheet({ visible, onClose, result }: Props) 
             );
           })}
         </GroupedSection>
-      </View>
-    </BaseDrawer>
+    </Drawer>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 28 },
   hero: { alignItems: 'center', paddingTop: 6, paddingBottom: 22 },
   score: { fontSize: 64, lineHeight: 70, ...FONT.bold, letterSpacing: -1 },
   tier: { ...IOS_TEXT.title3, ...FONT.semibold, marginTop: 2 },
   sub: { ...IOS_TEXT.subheadline, ...FONT.regular, marginTop: 4 },
-  tipRow: { paddingHorizontal: 16, paddingVertical: 14, gap: 4 },
+  tipRow: { paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: 14, gap: 4 },
   tipTitle: { ...IOS_TEXT.headline },
   tipBody: { ...IOS_TEXT.subheadline, ...FONT.regular },
-  partRow: { paddingHorizontal: 16, paddingVertical: 14, gap: 8 },
+  partRow: { paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: 14, gap: 8 },
   partTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   partTitle: { ...IOS_TEXT.body, ...FONT.semibold },
   partValue: { ...IOS_TEXT.subheadline, ...FONT.medium },
   track: { height: 8, borderRadius: 4, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
   partDetail: { ...IOS_TEXT.footnote, ...FONT.regular },
-  tierRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, minHeight: 46 },
+  tierRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: drawerNative.rowPaddingH, minHeight: 46 },
   tierName: { ...IOS_TEXT.body, ...FONT.regular },
   tierRange: { ...IOS_TEXT.body, ...FONT.regular },
 });

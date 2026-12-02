@@ -1,17 +1,17 @@
 import React, { useRef, useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-} from 'react-native';
-import SheetTextInput from '@/components/drawers/SheetTextInput';
-import BaseDrawer from '@/components/drawers/BaseDrawer';
-import DrawerHeader from '@/components/drawers/DrawerHeader';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
+import Drawer from '@/components/ui/Drawer';
+import Button from '@/components/Button';
+import EmptyState from '@/components/ui/EmptyState';
+import { GroupedSection, ListRow, SearchRow } from '@/components/drawers/GroupedList';
+import InsightsSegments from '@/components/insights/InsightsSegments';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { getZealExerciseDatabase, type ZealExercise } from '@/mocks/exerciseDatabase';
 import type { WorkoutExercise } from '@/services/workoutEngine';
+import { drawerNative } from '@/theme/drawer';
+import { space } from '@/theme/shape';
+import { text } from '@/theme/type';
 
 export type AddMode = 'exercise' | 'superset' | 'circuit';
 
@@ -320,8 +320,7 @@ export default function AddToWorkoutSheet({ visible, mode, workoutStyle, muscleG
     setPending([]);
   }, []);
 
-  const modeLabel = activeMode === 'exercise' ? 'Exercise' : activeMode === 'superset' ? 'Superset' : 'Circuit';
-  const modeColor = activeMode === 'exercise' ? accent : activeMode === 'superset' ? '#f87116' : '#8b5cf6';
+  const groupName = activeMode === 'superset' ? 'Superset' : 'Circuit';
 
   const primaryMuscleLabel = (ex: ZealExercise) => {
     const m = (ex.primary_muscles ?? [])[0] ?? '';
@@ -332,496 +331,134 @@ export default function AddToWorkoutSheet({ visible, mode, workoutStyle, muscleG
     ? swapSourceExercise.muscleGroup.split(',')[0].trim()
     : '';
 
-  // Search bar — rendered in header so it stays fixed and never scrolls away
-  const searchBar = (
-    <View style={[styles.searchContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <PlatformIcon name="search" size={14} color={colors.textSecondary} />
-      <SheetTextInput
-        style={[styles.searchInput, { color: colors.text }]}
-        placeholder={
-          isSwapMode
-            ? 'Search any exercise...'
-            : activeMode === 'exercise'
-              ? 'Search exercises...'
-              : `Search to add to ${activeMode === 'superset' ? 'superset' : 'circuit'}...`
-        }
-        placeholderTextColor={colors.textMuted}
-        value={search}
-        onChangeText={setSearch}
-        autoFocus={!isSwapMode}
+  const exerciseRow = (ex: ZealExercise) => {
+    const equipLabel = formatEquipment(ex);
+    const isPending = pending.some(p => p.id === ex.id);
+    return (
+      <ListRow
+        key={ex.id}
+        label={ex.name}
+        subtitle={`${primaryMuscleLabel(ex)}${equipLabel ? ` · ${equipLabel}` : ''}`}
+        chevron={!isPending}
+        trailing={isPending ? <PlatformIcon name="check-circle" size={16} color={accent} /> : undefined}
+        onPress={() => (isSwapMode || activeMode === 'exercise' ? handleSelectForSingle(ex) : handleAddToPending(ex))}
       />
-      {search.length > 0 && (
-        <TouchableOpacity onPress={() => setSearch('')} activeOpacity={0.7}>
-          <PlatformIcon name="x" size={14} color={colors.textSecondary} />
-        </TouchableOpacity>
+    );
+  };
+
+  // Mode switch and search sit in the header so they never scroll away.
+  const headerExtra = (
+    <View style={styles.headerExtra}>
+      {isSwapMode ? (
+        <Text style={[text.footnote, styles.replacing, { color: colors.textSecondary }]} numberOfLines={1}>
+          Replacing {swapSourceExercise?.name ?? ''}
+        </Text>
+      ) : (
+        <InsightsSegments
+          items={[{ key: 'exercise', label: 'Exercise' }, { key: 'superset', label: 'Superset' }, { key: 'circuit', label: 'Circuit' }]}
+          value={activeMode}
+          onChange={handleSwitchMode}
+          testIDPrefix="add-mode"
+        />
       )}
+      <View style={styles.search}>
+        <GroupedSection style={styles.searchGroup}>
+          <SearchRow
+            value={search}
+            onChangeText={setSearch}
+            placeholder={
+              isSwapMode
+                ? 'Search any exercise...'
+                : activeMode === 'exercise'
+                  ? 'Search exercises...'
+                  : `Search to add to ${activeMode}...`
+            }
+            autoFocus={!isSwapMode}
+          />
+        </GroupedSection>
+      </View>
     </View>
   );
 
-  const headerContent = (
-    <>
-      <DrawerHeader title={isSwapMode ? 'Swap Exercise' : 'Add to Workout'} onClose={onClose} />
-      {isSwapMode && (
-        <Text style={[styles.replacingText, { color: colors.textSecondary, textAlign: 'center', marginTop: -6, marginBottom: 10 }]} numberOfLines={1}>
-          Replacing {swapSourceExercise?.name ?? ''}
-        </Text>
-      )}
-
-      {!isSwapMode && (
-        <View style={styles.modePills}>
-          {(['exercise', 'superset', 'circuit'] as AddMode[]).map(m => {
-            const isActive = activeMode === m;
-            const mColor = m === 'exercise' ? accent : m === 'superset' ? '#f87116' : '#8b5cf6';
-            const label = m === 'exercise' ? 'Exercise' : m === 'superset' ? 'Superset' : 'Circuit';
-            const iconName = m === 'exercise' ? 'plus' as const : m === 'superset' ? 'arrow-left-right' as const : 'rotate-ccw' as const;
-            return (
-              <TouchableOpacity
-                key={m}
-                style={[
-                  styles.modePill,
-                  { borderColor: isActive ? mColor : colors.border },
-                  isActive && { backgroundColor: `${mColor}18` },
-                ]}
-                onPress={() => handleSwitchMode(m)}
-                activeOpacity={0.7}
-              >
-                <PlatformIcon name={iconName} size={13} color={isActive ? mColor : colors.textSecondary} />
-                <Text style={[styles.modePillText, { color: isActive ? mColor : colors.textSecondary }]}>{label}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      )}
-
-      <View style={styles.headerSearch}>
-        {searchBar}
-      </View>
-    </>
-  );
-
   return (
-    <BaseDrawer
+    <Drawer
       visible={visible}
       onClose={onClose}
-      header={headerContent}
+      title={isSwapMode ? 'Swap Exercise' : 'Add to Workout'}
+      headerExtra={headerExtra}
       hasTextInput
       snapPoints={['75%']}
-      backgroundColor={colors.card}
+      // Full height on iOS 27: a short glass sheet let the screen behind show through the hint.
+      expand
+      groupedBackground
     >
-      <View style={[styles.content, isSwapMode && styles.contentSwap]}>
-        {/* Pending group (superset/circuit builder) */}
-        {!isSwapMode && activeMode !== 'exercise' && pending.length > 0 && (
-          <View style={[styles.pendingGroup, { backgroundColor: `${modeColor}0C`, borderColor: `${modeColor}30` }]}>
-            <View style={styles.pendingHeader}>
-              <View style={[styles.pendingBadge, { backgroundColor: `${modeColor}18` }]}>
-                {activeMode === 'superset'
-                  ? <PlatformIcon name="arrow-left-right" size={12} color={modeColor} />
-                  : <PlatformIcon name="rotate-ccw" size={12} color={modeColor} />}
-                <Text style={[styles.pendingBadgeText, { color: modeColor }]}>
-                  {activeMode === 'superset' ? 'SUPERSET' : 'CIRCUIT'} — {pending.length} exercises
-                </Text>
-              </View>
-            </View>
+      {/* Pending group (superset/circuit builder) */}
+      {!isSwapMode && activeMode !== 'exercise' && pending.length > 0 ? (
+        <>
+          <GroupedSection
+            title={`${groupName} · ${pending.length} exercise${pending.length !== 1 ? 's' : ''}`}
+            footer={pending.length < 2 ? `Search for at least 2 exercises to create a ${activeMode}` : undefined}
+          >
             {pending.map((ex, i) => (
-              <View key={ex.id} style={[styles.pendingItem, { borderBottomColor: `${modeColor}20` }]}>
-                <View style={[styles.pendingNum, { backgroundColor: `${modeColor}18` }]}>
-                  <Text style={[styles.pendingNumText, { color: modeColor }]}>{i + 1}</Text>
-                </View>
-                <Text style={[styles.pendingName, { color: colors.text }]} numberOfLines={1}>{ex.name}</Text>
-                <Text style={[styles.pendingMuscle, { color: colors.textSecondary }]}>{primaryMuscleLabel(ex)}</Text>
-                <TouchableOpacity onPress={() => handleRemovePending(ex.id)} activeOpacity={0.7}>
-                  <PlatformIcon name="trash" size={14} color={colors.textMuted} />
-                </TouchableOpacity>
-              </View>
+              <ListRow
+                key={ex.id}
+                label={ex.name}
+                subtitle={`${i + 1} · ${primaryMuscleLabel(ex)}`}
+                trailing={
+                  <Pressable onPress={() => handleRemovePending(ex.id)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Remove ${ex.name}`}>
+                    <PlatformIcon name="trash" size={16} color={colors.textSecondary} />
+                  </Pressable>
+                }
+              />
             ))}
-            <TouchableOpacity
-              style={[
-                styles.confirmBtn,
-                { backgroundColor: pending.length >= 2 ? modeColor : colors.border },
-                pending.length < 2 && { opacity: 0.5 },
-              ]}
-              onPress={handleConfirmGroup}
-              disabled={pending.length < 2}
-              activeOpacity={0.85}
-            >
-              <PlatformIcon name="check-circle" size={16} color="#fff" />
-              <Text style={styles.confirmBtnText}>
-                Add {activeMode === 'superset' ? 'Superset' : 'Circuit'} to Workout
-              </Text>
-            </TouchableOpacity>
-            {pending.length < 2 && (
-              <Text style={[styles.pendingHint, { color: colors.textMuted }]}>
-                Search for at least 2 exercises below to create a {activeMode}
-              </Text>
-            )}
+          </GroupedSection>
+          <View style={styles.confirm}>
+            <Button label={`Add ${groupName} to Workout`} icon="check-circle" onPress={handleConfirmGroup} disabled={pending.length < 2} size="lg" fullWidth />
           </View>
-        )}
+        </>
+      ) : null}
 
-        {/* Recommendations — shown in swap mode when no search query */}
-        {isSwapMode && recommendations.length > 0 && !search.trim() && (() => {
-          const topMatches = recommendations.slice(0, 3);
-          const otherMatches = recommendations.slice(3);
-          return (
-            <View style={styles.recSection}>
-              {/* Best Matches card */}
-              <View style={styles.recGroup}>
-                <View style={styles.recHeader}>
-                  <Text style={[styles.recTitle, { color: colors.textMuted }]}>BEST MATCHES</Text>
-                  {sourceMuscleName ? (
-                    <View style={[styles.musclePill, { backgroundColor: `${accent}14`, borderColor: `${accent}28` }]}>
-                      <Text style={[styles.musclePillText, { color: accent }]}>{sourceMuscleName}</Text>
-                    </View>
-                  ) : null}
-                </View>
-                <View style={[styles.recCard, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
-                  {topMatches.map((ex, idx) => {
-                    const equipLabel = formatEquipment(ex);
-                    return (
-                      <TouchableOpacity
-                        key={ex.id}
-                        style={[
-                          styles.recRow,
-                          idx < topMatches.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-                        ]}
-                        onPress={() => handleSelectForSingle(ex)}
-                        activeOpacity={0.65}
-                      >
-                        <View style={styles.recInfo}>
-                          <Text style={[styles.recName, { color: colors.text }]} numberOfLines={1}>{ex.name}</Text>
-                          <Text style={[styles.recMeta, { color: colors.textSecondary }]} numberOfLines={1}>
-                            {primaryMuscleLabel(ex)}{equipLabel ? ` · ${equipLabel}` : ''}
-                          </Text>
-                        </View>
-                        <PlatformIcon name="chevron-right" size={14} color={colors.textMuted} strokeWidth={2} />
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
+      {/* Recommendations — shown in swap mode when no search query */}
+      {isSwapMode && recommendations.length > 0 && !search.trim() ? (
+        <>
+          <GroupedSection title={sourceMuscleName ? `Best matches · ${sourceMuscleName}` : 'Best matches'}>
+            {recommendations.slice(0, 3).map(exerciseRow)}
+          </GroupedSection>
+          {recommendations.length > 3 ? (
+            <GroupedSection title="More options">{recommendations.slice(3).map(exerciseRow)}</GroupedSection>
+          ) : null}
+        </>
+      ) : null}
 
-              {/* More Options card */}
-              {otherMatches.length > 0 && (
-                <View style={styles.recGroup}>
-                  <Text style={[styles.recTitle, { color: colors.textMuted }]}>MORE OPTIONS</Text>
-                  <View style={[styles.recCard, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
-                    {otherMatches.map((ex, idx) => {
-                      const equipLabel = formatEquipment(ex);
-                      return (
-                        <TouchableOpacity
-                          key={ex.id}
-                          style={[
-                            styles.recRow,
-                            idx < otherMatches.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-                          ]}
-                          onPress={() => handleSelectForSingle(ex)}
-                          activeOpacity={0.65}
-                        >
-                          <View style={styles.recInfo}>
-                            <Text style={[styles.recName, { color: colors.text }]} numberOfLines={1}>{ex.name}</Text>
-                            <Text style={[styles.recMeta, { color: colors.textSecondary }]} numberOfLines={1}>
-                              {primaryMuscleLabel(ex)}{equipLabel ? ` · ${equipLabel}` : ''}
-                            </Text>
-                          </View>
-                          <PlatformIcon name="chevron-right" size={14} color={colors.textMuted} strokeWidth={2} />
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                </View>
-              )}
-            </View>
-          );
-        })()}
+      {searchResults.length > 0 ? <GroupedSection title="Results">{searchResults.map(exerciseRow)}</GroupedSection> : null}
 
-        {/* Search results */}
-        {searchResults.length > 0 && (
-          <View style={styles.resultsContainer}>
-            {searchResults.map((ex, idx) => {
-              const isPending = pending.some(p => p.id === ex.id);
-              const equipLabel = formatEquipment(ex);
-              const muscleName = primaryMuscleLabel(ex);
-              return (
-                <TouchableOpacity
-                  key={ex.id}
-                  style={styles.resultRow}
-                  onPress={() => {
-                    if (isSwapMode || activeMode === 'exercise') {
-                      handleSelectForSingle(ex);
-                    } else {
-                      handleAddToPending(ex);
-                    }
-                  }}
-                  activeOpacity={0.7}
-                >
-                  <View style={styles.resultInfo}>
-                    <Text style={[styles.resultName, { color: isPending ? colors.textMuted : colors.text }]} numberOfLines={1}>
-                      {ex.name}
-                    </Text>
-                    <Text style={[styles.resultMeta, { color: colors.textSecondary }]} numberOfLines={1}>
-                      {muscleName}{equipLabel ? ` · ${equipLabel}` : ''}
-                    </Text>
-                  </View>
-                  {isPending ? (
-                    <PlatformIcon name="check-circle" size={16} color={modeColor} />
-                  ) : (
-                    <PlatformIcon name="chevron-right" size={14} color={colors.textMuted} strokeWidth={2} />
-                  )}
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        )}
+      {search.trim().length > 0 && searchResults.length === 0 ? <EmptyState icon="search" title="No exercises found" /> : null}
 
-        {search.trim().length > 0 && searchResults.length === 0 && (
-          <View style={styles.noResults}>
-            <Text style={[styles.noResultsText, { color: colors.textMuted }]}>No exercises found</Text>
-          </View>
-        )}
-
-        {!search.trim() && !isSwapMode && (
-          <View style={styles.emptyState}>
-            {activeMode === 'exercise' ? (
-              <>
-                <Text style={[styles.emptyTitle, { color: colors.text }]}>Search for an exercise</Text>
-                <Text style={[styles.emptySubtitle, { color: colors.textMuted }]}>
-                  Type a name or muscle group above — exercises will be added with {workoutStyle} defaults ({defaults.sets}×{defaults.reps})
-                </Text>
-              </>
-            ) : (
-              <>
-                <Text style={[styles.emptyTitle, { color: colors.text }]}>
-                  Build a {activeMode === 'superset' ? 'Superset' : 'Circuit'}
-                </Text>
-                <Text style={[styles.emptySubtitle, { color: colors.textMuted }]}>
-                  {pending.length === 0
-                    ? `Search and add 2 or more exercises. They'll be grouped as a ${activeMode}.`
-                    : `${pending.length} exercise${pending.length !== 1 ? 's' : ''} selected. Add at least ${Math.max(0, 2 - pending.length)} more.`}
-                </Text>
-              </>
-            )}
-          </View>
-        )}
-
-        <View style={{ height: 40 }} />
-      </View>
-    </BaseDrawer>
+      {!search.trim() && !isSwapMode ? (
+        activeMode === 'exercise' ? (
+          <EmptyState
+            icon="dumbbell"
+            title="Search for an exercise"
+            message={`Type a name or muscle group above — exercises will be added with ${workoutStyle} defaults (${defaults.sets}×${defaults.reps})`}
+          />
+        ) : (
+          <EmptyState
+            icon={activeMode === 'superset' ? 'arrow-left-right' : 'rotate-ccw'}
+            title={`Build a ${groupName}`}
+            message={pending.length === 0
+              ? `Search and add 2 or more exercises. They'll be grouped as a ${activeMode}.`
+              : `${pending.length} exercise${pending.length !== 1 ? 's' : ''} selected. Add at least ${Math.max(0, 2 - pending.length)} more.`}
+          />
+        )
+      ) : null}
+    </Drawer>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 8,
-    gap: 12,
-  },
-  headerLeft: {
-    flex: 1,
-    gap: 6,
-  },
-  title: { fontSize: 18, fontWeight: '800' as const, letterSpacing: -0.3 },
-  replacingBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    alignSelf: 'flex-start' as const,
-    borderRadius: 8,
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  replacingText: {
-    fontSize: 11,
-    fontWeight: '600' as const,
-    maxWidth: 200,
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
-  },
-  modePills: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingBottom: 10,
-  },
-  modePill: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    borderWidth: 1.5,
-    borderRadius: 12,
-    paddingVertical: 9,
-  },
-  modePillText: { fontSize: 12, fontWeight: '600' as const },
-  headerSearch: {
-    paddingHorizontal: 16,
-    paddingBottom: 10,
-  },
-  content: { paddingHorizontal: 16, gap: 10 },
-  contentSwap: { paddingTop: 4 },
-
-  // Recommended section
-  recSection: {
-    gap: 8,
-  },
-  recGroup: {
-    gap: 6,
-  },
-  recCard: {
-    borderWidth: 1,
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  recHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 2,
-  },
-  recTitle: {
-    fontSize: 11,
-    fontWeight: '700' as const,
-    letterSpacing: 0.8,
-  },
-  musclePill: {
-    borderRadius: 8,
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  musclePillText: {
-    fontSize: 11,
-    fontWeight: '600' as const,
-  },
-  recRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    gap: 10,
-  },
-  recInfo: {
-    flex: 1,
-    gap: 3,
-  },
-  recNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    flexWrap: 'nowrap' as const,
-  },
-  recName: {
-    fontSize: 15,
-    fontWeight: '600' as const,
-    flexShrink: 1,
-  },
-  bestMatchBadge: {
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    flexShrink: 0,
-  },
-  bestMatchText: {
-    fontSize: 10,
-    fontWeight: '700' as const,
-    letterSpacing: 0.3,
-  },
-  recMeta: {
-    fontSize: 13,
-  },
-
-  // Search results
-  resultsContainer: {
-    gap: 0,
-  },
-  resultRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 2,
-    paddingVertical: 11,
-    gap: 12,
-  },
-  resultInfo: { flex: 1, gap: 3 },
-  resultName: { fontSize: 15, fontWeight: '600' as const },
-  resultMeta: { fontSize: 13 },
-
-  // Pending group
-  pendingGroup: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 14,
-    gap: 10,
-  },
-  pendingHeader: { flexDirection: 'row', alignItems: 'center' },
-  pendingBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  pendingBadgeText: { fontSize: 11, fontWeight: '700' as const, letterSpacing: 0.4 },
-  pendingItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 8,
-    borderBottomWidth: 0.5,
-  },
-  pendingNum: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pendingNumText: { fontSize: 11, fontWeight: '700' as const },
-  pendingName: { flex: 1, fontSize: 13, fontWeight: '600' as const },
-  pendingMuscle: { fontSize: 11 },
-  confirmBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderRadius: 12,
-    paddingVertical: 13,
-    marginTop: 4,
-  },
-  confirmBtnText: { fontSize: 14, fontWeight: '700' as const, color: '#fff' },
-  pendingHint: { fontSize: 11, textAlign: 'center' as const, marginTop: -4 },
-
-  // Search bar
-  searchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-  },
-  searchInput: { flex: 1, fontSize: 15, padding: 0 },
-
-  // Empty / no results
-  noResults: { alignItems: 'center' as const, paddingVertical: 20 },
-  noResultsText: { fontSize: 14 },
-  emptyState: {
-    alignItems: 'center' as const,
-    paddingVertical: 32,
-    gap: 8,
-    paddingHorizontal: 16,
-  },
-  emptyTitle: { fontSize: 16, fontWeight: '700' as const },
-  emptySubtitle: { fontSize: 13, textAlign: 'center' as const, lineHeight: 18 },
+  headerExtra: { gap: space[3] },
+  replacing: { textAlign: 'center', paddingHorizontal: drawerNative.gutter },
+  search: { paddingHorizontal: drawerNative.gutter },
+  searchGroup: { marginBottom: 0 },
+  confirm: { marginBottom: drawerNative.sectionGap },
 });

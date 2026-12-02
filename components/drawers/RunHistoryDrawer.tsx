@@ -1,7 +1,11 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, FlatList, Animated as RNAnimated } from 'react-native';
-import BaseDrawer from '@/components/drawers/BaseDrawer';
-import DrawerHeader from '@/components/drawers/DrawerHeader';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import Drawer from '@/components/ui/Drawer';
+import EmptyState from '@/components/ui/EmptyState';
+import Stat from '@/components/ui/Stat';
+import Chip from '@/components/Chip';
+import InsightsSegments from '@/components/insights/InsightsSegments';
+import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { useRun } from '@/context/RunContext';
@@ -14,6 +18,9 @@ import {
 } from '@/types/run';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
 import { FONT } from '@/constants/typography';
+import { SEMANTIC, withAlpha } from '@/theme/color';
+import { radius, space } from '@/theme/shape';
+import { text } from '@/theme/type';
 
 interface Props {
   visible: boolean;
@@ -21,6 +28,11 @@ interface Props {
 }
 
 type TabKey = 'list' | 'calendar';
+
+const TABS: { key: TabKey; label: string }[] = [
+  { key: 'list', label: 'List' },
+  { key: 'calendar', label: 'Calendar' },
+];
 
 type FilterRange = 'all' | 'this_week' | 'this_month' | 'last_30' | 'last_90';
 
@@ -144,7 +156,7 @@ function buildMonthGrid(year: number, month: number, runsByDate: Record<string, 
 }
 
 export default function RunHistoryDrawer({ visible, onClose }: Props) {
-  const { colors, accent, isDark } = useZealTheme();
+  const { colors, accent } = useZealTheme();
   const run = useRun();
 
   const [tab, setTab] = useState<TabKey>('list');
@@ -220,242 +232,146 @@ export default function RunHistoryDrawer({ visible, onClose }: Props) {
     setLogDrawerVisible(true);
   }, []);
 
-  const header = <DrawerHeader title="Run History" onClose={onClose} />;
-
   const units = run.preferences.units;
 
   return (
     <>
-      <BaseDrawer visible={visible} onClose={onClose} header={header}>
-        {/* Tab bar */}
-        <View style={styles.tabBarWrap}>
-          <View style={[styles.tabBar, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)' }]}>
-            <TouchableOpacity
-              style={[styles.tabButton, tab === 'list' && { backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : '#fff' }]}
-              onPress={() => setTab('list')}
-              activeOpacity={0.8}
-            >
-              <PlatformIcon name="list-checks" size={14} color={tab === 'list' ? accent : colors.textMuted} />
-              <Text style={[styles.tabButtonText, { color: tab === 'list' ? accent : colors.textMuted }]}>List</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.tabButton, tab === 'calendar' && { backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : '#fff' }]}
-              onPress={() => setTab('calendar')}
-              activeOpacity={0.8}
-            >
-              <PlatformIcon name="calendar" size={14} color={tab === 'calendar' ? accent : colors.textMuted} />
-              <Text style={[styles.tabButtonText, { color: tab === 'calendar' ? accent : colors.textMuted }]}>Calendar</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* ── LIST VIEW ─────────────────────────────────────────────── */}
+      <Drawer
+        visible={visible}
+        onClose={onClose}
+        title="Run History"
+        headerExtra={<InsightsSegments items={TABS} value={tab} onChange={setTab} testIDPrefix="history-tab" />}
+        scrollResetKey={tab}
+        expand
+        groupedBackground
+      >
         {tab === 'list' && (
-          <View style={{ flex: 1 }}>
-            {/* Filter pills */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.filterRow}
-            >
-              {FILTER_OPTIONS.map((opt) => {
-                const selected = filter === opt.value;
-                return (
-                  <TouchableOpacity
-                    key={opt.value}
-                    style={[
-                      styles.filterPill,
-                      {
-                        backgroundColor: selected ? accent : colors.cardSecondary,
-                        borderColor: selected ? accent : colors.border,
-                      },
-                    ]}
-                    onPress={() => setFilter(opt.value)}
-                    activeOpacity={0.75}
-                  >
-                    <Text style={[styles.filterPillText, { color: selected ? '#fff' : colors.text }]}>
-                      {opt.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-
-            {/* Summary totals */}
-            <View style={[styles.totalsRow, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
-              <View style={styles.totalBox}>
-                <Text style={[styles.totalValue, { color: accent }]}>{filterTotals.count}</Text>
-                <Text style={[styles.totalLabel, { color: colors.textMuted }]}>Runs</Text>
-              </View>
-              <View style={[styles.totalsDivider, { backgroundColor: colors.border }]} />
-              <View style={styles.totalBox}>
-                <Text style={[styles.totalValue, { color: accent }]}>
-                  {formatDist(filterTotals.totalMeters, units).split(' ')[0]}
-                </Text>
-                <Text style={[styles.totalLabel, { color: colors.textMuted }]}>
-                  {units === 'metric' ? 'km' : 'mi'}
-                </Text>
-              </View>
-              <View style={[styles.totalsDivider, { backgroundColor: colors.border }]} />
-              <View style={styles.totalBox}>
-                <Text style={[styles.totalValue, { color: accent }]}>{formatDuration(filterTotals.totalSeconds)}</Text>
-                <Text style={[styles.totalLabel, { color: colors.textMuted }]}>Time</Text>
-              </View>
-            </View>
-
-            {/* Run list — FlatList virtualizes off-screen rows so 100+ runs stay smooth */}
-            {filteredRuns.length === 0 ? (
-              <View style={styles.emptyState}>
-                <PlatformIcon name="figure-run" size={32} color={colors.textMuted} />
-                <Text style={[styles.emptyTitle, { color: colors.text }]}>No runs in this range</Text>
-                <Text style={[styles.emptySub, { color: colors.textMuted }]}>
-                  Your runs will show up here after you save them.
-                </Text>
-              </View>
-            ) : (
-              <FlatList
-                data={filteredRuns}
-                style={{ flex: 1 }}
-                contentContainerStyle={styles.listContent}
-                showsVerticalScrollIndicator={false}
-                keyExtractor={(item) => item.id}
-                initialNumToRender={12}
-                maxToRenderPerBatch={10}
-                windowSize={10}
-                removeClippedSubviews
-                ListFooterComponent={<View style={{ height: 32 }} />}
-                renderItem={({ item: r }) => (
-                  <TouchableOpacity
-                    style={[styles.runRow, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}
-                    onPress={() => handleOpenRun(r.id)}
-                    activeOpacity={0.75}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Run on ${relativeDate(r.startTime)}, ${formatDist(r.distanceMeters, r.splitUnit)}, ${formatDuration(r.durationSeconds)}`}
-                  >
-                    <View style={styles.runRowLeft}>
-                      <Text style={[styles.runDate, { color: colors.textSecondary }]}>{relativeDate(r.startTime)}</Text>
-                      <Text style={[styles.runDistance, { color: colors.text }]}>
-                        {formatDist(r.distanceMeters, r.splitUnit)}
-                      </Text>
-                      <View style={styles.runTypeRow}>
-                        <View style={[styles.runTypeDot, { backgroundColor: r.runType === 'race' ? '#eab308' : r.runType === 'long_run' ? '#8b5cf6' : accent }]} />
-                        <Text style={[styles.runTypeText, { color: colors.textMuted }]}>{runTypeLabel(r.runType)}</Text>
-                      </View>
-                    </View>
-                    <View style={styles.runRowRight}>
-                      <View style={styles.runMiniStat}>
-                        <Text style={[styles.runMiniStatValue, { color: colors.text }]}>{formatDuration(r.durationSeconds)}</Text>
-                        <Text style={[styles.runMiniStatLabel, { color: colors.textMuted }]}>time</Text>
-                      </View>
-                      <View style={styles.runMiniStat}>
-                        <Text style={[styles.runMiniStatValue, { color: colors.text }]}>
-                          {formatPaceForUnit(r.averagePaceSecondsPerMeter, r.splitUnit)}
-                        </Text>
-                        <Text style={[styles.runMiniStatLabel, { color: colors.textMuted }]}>pace</Text>
-                      </View>
-                      <PlatformIcon name="chevron-right" size={14} color={colors.textMuted} />
-                    </View>
-                  </TouchableOpacity>
-                )}
-              />
-            )}
-          </View>
-        )}
-
-        {/* ── CALENDAR VIEW ─────────────────────────────────────────── */}
-        {tab === 'calendar' && (
-          <ScrollView
-            style={{ flex: 1 }}
-            contentContainerStyle={{ paddingBottom: 24 }}
-            showsVerticalScrollIndicator={false}
-          >
-            {/* Month header with navigation */}
-            <View style={styles.monthHeader}>
-              <TouchableOpacity style={styles.monthNavButton} onPress={handlePrevMonth} activeOpacity={0.7}>
-                <PlatformIcon name="chevron-left" size={18} color={colors.textSecondary} />
-              </TouchableOpacity>
-              <View style={styles.monthHeaderCenter}>
-                <Text style={[styles.monthTitle, { color: colors.text }]}>
-                  {MONTH_NAMES[calMonth]} {calYear}
-                </Text>
-                <Text style={[styles.monthSub, { color: colors.textMuted }]}>
-                  {formatDist(monthMeters, units)} this month
-                </Text>
-              </View>
-              <TouchableOpacity style={styles.monthNavButton} onPress={handleNextMonth} activeOpacity={0.7}>
-                <PlatformIcon name="chevron-right" size={18} color={colors.textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-            {/* Weekday headers */}
-            <View style={styles.weekdayHeaderRow}>
-              {WEEKDAY_HEADERS.map((wd, i) => (
-                <Text key={i} style={[styles.weekdayHeader, { color: colors.textMuted }]}>
-                  {wd}
-                </Text>
+          <>
+            <View style={styles.filterRow}>
+              {FILTER_OPTIONS.map((opt) => (
+                <Chip
+                  key={opt.value}
+                  label={opt.label}
+                  variant="selectable"
+                  selected={filter === opt.value}
+                  onPress={() => setFilter(opt.value)}
+                />
               ))}
             </View>
 
-            {/* Calendar grid */}
-            <View style={styles.calendarGrid}>
-              {monthGrid.map((cell, i) => {
-                const hasRun = cell.runs.length > 0 && cell.inCurrentMonth;
-                return (
-                  <TouchableOpacity
-                    key={`${cell.dateStr}-${i}`}
-                    style={styles.calendarCell}
-                    onPress={() => {
-                      if (hasRun) handleOpenRun(cell.runs[0].id);
-                    }}
-                    disabled={!hasRun}
-                    activeOpacity={0.7}
-                  >
-                    <View
-                      style={[
-                        styles.calendarCellInner,
-                        cell.isToday && cell.inCurrentMonth && { borderColor: accent, borderWidth: 1.5 },
-                        hasRun && { backgroundColor: `${accent}15` },
-                      ]}
+            <GroupedSection>
+              <View style={styles.totalsRow}>
+                <Stat value={String(filterTotals.count)} label="Runs" color={accent} />
+                <Stat value={formatDist(filterTotals.totalMeters, units).split(' ')[0]} label={units === 'metric' ? 'km' : 'mi'} color={accent} />
+                <Stat value={formatDuration(filterTotals.totalSeconds)} label="Time" color={accent} />
+              </View>
+            </GroupedSection>
+
+            {filteredRuns.length === 0 ? (
+              <EmptyState icon="figure-run" title="No runs in this range" message="Your runs will show up here after you save them." />
+            ) : (
+              <GroupedSection>
+                {filteredRuns.map((r) => (
+                  <ListRow
+                    key={r.id}
+                    icon="figure-run"
+                    iconColor={r.runType === 'race' ? SEMANTIC.warning : r.runType === 'long_run' ? SEMANTIC.recovery : accent}
+                    label={formatDist(r.distanceMeters, r.splitUnit)}
+                    subtitle={`${relativeDate(r.startTime)} · ${runTypeLabel(r.runType)} · ${formatPaceForUnit(r.averagePaceSecondsPerMeter, r.splitUnit)} pace`}
+                    value={formatDuration(r.durationSeconds)}
+                    chevron
+                    onPress={() => handleOpenRun(r.id)}
+                    accessibilityLabel={`Run on ${relativeDate(r.startTime)}, ${formatDist(r.distanceMeters, r.splitUnit)}, ${formatDuration(r.durationSeconds)}`}
+                  />
+                ))}
+              </GroupedSection>
+            )}
+          </>
+        )}
+
+        {tab === 'calendar' && (
+          <GroupedSection>
+            <View style={styles.calendarBlock}>
+              <View style={styles.monthHeader}>
+                <TouchableOpacity style={styles.monthNavButton} onPress={handlePrevMonth} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Previous month">
+                  <PlatformIcon name="chevron-left" size={18} color={colors.textSecondary} />
+                </TouchableOpacity>
+                <View style={styles.monthHeaderCenter}>
+                  <Text style={[text.headline, { color: colors.text }]}>
+                    {MONTH_NAMES[calMonth]} {calYear}
+                  </Text>
+                  <Text style={[text.caption, { color: colors.textSecondary }]}>
+                    {formatDist(monthMeters, units)} this month
+                  </Text>
+                </View>
+                <TouchableOpacity style={styles.monthNavButton} onPress={handleNextMonth} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Next month">
+                  <PlatformIcon name="chevron-right" size={18} color={colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.weekdayHeaderRow}>
+                {WEEKDAY_HEADERS.map((wd, i) => (
+                  <Text key={i} style={[text.caption, styles.weekdayHeader, { color: colors.textMuted }]}>
+                    {wd}
+                  </Text>
+                ))}
+              </View>
+
+              <View style={styles.calendarGrid}>
+                {monthGrid.map((cell, i) => {
+                  const hasRun = cell.runs.length > 0 && cell.inCurrentMonth;
+                  return (
+                    <TouchableOpacity
+                      key={`${cell.dateStr}-${i}`}
+                      style={styles.calendarCell}
+                      onPress={() => {
+                        if (hasRun) handleOpenRun(cell.runs[0].id);
+                      }}
+                      disabled={!hasRun}
+                      activeOpacity={0.7}
                     >
-                      <Text
+                      <View
                         style={[
-                          styles.calendarDay,
-                          {
-                            color: cell.inCurrentMonth
-                              ? cell.isToday
-                                ? accent
-                                : colors.text
-                              : colors.textMuted,
-                            opacity: cell.inCurrentMonth ? 1 : 0.35,
-                            ...(cell.isToday ? { fontFamily: 'Outfit_800ExtraBold' } : FONT.medium),
-                          },
+                          styles.calendarCellInner,
+                          cell.isToday && cell.inCurrentMonth && { borderColor: accent, borderWidth: 1.5 },
+                          hasRun && { backgroundColor: withAlpha(accent, 0.1) },
                         ]}
                       >
-                        {cell.day}
-                      </Text>
-                      {hasRun && (
-                        <View style={[styles.calendarDot, { backgroundColor: accent }]} />
-                      )}
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+                        <Text
+                          style={[
+                            text.subhead,
+                            {
+                              color: cell.inCurrentMonth
+                                ? cell.isToday ? accent : colors.text
+                                : colors.textMuted,
+                              opacity: cell.inCurrentMonth ? 1 : 0.35,
+                              ...(cell.isToday ? FONT.bold : FONT.medium),
+                            },
+                          ]}
+                        >
+                          {cell.day}
+                        </Text>
+                        {hasRun && <View style={[styles.calendarDot, { backgroundColor: accent }]} />}
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
 
-            {/* Legend */}
-            <View style={styles.legendRow}>
-              <View style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: accent }]} />
-                <Text style={[styles.legendText, { color: colors.textMuted }]}>Run day</Text>
-              </View>
-              <View style={styles.legendItem}>
-                <View style={[styles.legendRing, { borderColor: accent }]} />
-                <Text style={[styles.legendText, { color: colors.textMuted }]}>Today</Text>
+              <View style={styles.legendRow}>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: accent }]} />
+                  <Text style={[text.caption, { color: colors.textSecondary }]}>Run day</Text>
+                </View>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendRing, { borderColor: accent }]} />
+                  <Text style={[text.caption, { color: colors.textSecondary }]}>Today</Text>
+                </View>
               </View>
             </View>
-          </ScrollView>
+          </GroupedSection>
         )}
-      </BaseDrawer>
+      </Drawer>
 
       {/* Nested run log drawer */}
       <RunLogDrawer
@@ -471,240 +387,20 @@ export default function RunHistoryDrawer({ visible, onClose }: Props) {
 }
 
 const styles = StyleSheet.create({
-  tabBarWrap: {
-    paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 10,
-  },
-  tabBar: {
-    flexDirection: 'row',
-    padding: 4,
-    borderRadius: 14,
-    gap: 4,
-  },
-  tabButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 9,
-    borderRadius: 11,
-  },
-  tabButtonText: {
-    fontSize: 13,
-    ...FONT.bold,
-    letterSpacing: 0.2,
-  },
-  filterRow: {
-    paddingHorizontal: 16,
-    gap: 8,
-    paddingVertical: 6,
-  },
-  filterPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  filterPillText: {
-    fontSize: 12,
-    ...FONT.bold,
-    letterSpacing: 0.3,
-  },
-  totalsRow: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    marginHorizontal: 16,
-    marginTop: 8,
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  totalBox: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 2,
-  },
-  totalValue: {
-    fontSize: 20,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -0.4,
-  },
-  totalLabel: {
-    fontSize: 10,
-    ...FONT.bold,
-    letterSpacing: 0.8,
-  },
-  totalsDivider: {
-    width: StyleSheet.hairlineWidth,
-    marginVertical: 3,
-  },
-  listContent: {
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    gap: 8,
-  },
-  emptyState: {
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 48,
-  },
-  emptyTitle: {
-    fontSize: 15,
-    ...FONT.bold,
-  },
-  emptySub: {
-    fontSize: 12,
-    ...FONT.regular,
-    textAlign: 'center',
-  },
-  runRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  runRowLeft: {
-    flex: 1,
-    gap: 2,
-  },
-  runDate: {
-    fontSize: 11,
-    ...FONT.medium,
-    letterSpacing: 0.3,
-  },
-  runDistance: {
-    fontSize: 18,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -0.4,
-  },
-  runTypeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginTop: 2,
-  },
-  runTypeDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  runTypeText: {
-    fontSize: 11,
-    ...FONT.semibold,
-    letterSpacing: 0.2,
-  },
-  runRowRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  runMiniStat: {
-    alignItems: 'flex-end',
-    gap: 1,
-  },
-  runMiniStatValue: {
-    fontSize: 13,
-    ...FONT.bold,
-  },
-  runMiniStatLabel: {
-    fontSize: 9,
-    ...FONT.medium,
-    letterSpacing: 0.3,
-  },
-  // Calendar
-  monthHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  monthNavButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  monthHeaderCenter: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 2,
-  },
-  monthTitle: {
-    fontSize: 16,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -0.3,
-  },
-  monthSub: {
-    fontSize: 11,
-    ...FONT.medium,
-  },
-  weekdayHeaderRow: {
-    flexDirection: 'row',
-    paddingHorizontal: 12,
-    paddingBottom: 8,
-  },
-  weekdayHeader: {
-    flex: 1,
-    textAlign: 'center',
-    fontSize: 11,
-    ...FONT.bold,
-    letterSpacing: 0.8,
-  },
-  calendarGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: 8,
-  },
-  calendarCell: {
-    width: `${100 / 7}%`,
-    aspectRatio: 1,
-    padding: 4,
-  },
-  calendarCellInner: {
-    flex: 1,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-  },
-  calendarDay: {
-    fontSize: 13,
-  },
-  calendarDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-  },
-  legendRow: {
-    flexDirection: 'row',
-    gap: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  legendDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  legendRing: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    borderWidth: 1.5,
-  },
-  legendText: {
-    fontSize: 11,
-    ...FONT.medium,
-  },
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], marginBottom: space[4] },
+  totalsRow: { flexDirection: 'row', paddingVertical: space[4], paddingHorizontal: space[3] },
+  calendarBlock: { paddingHorizontal: space[2], paddingVertical: space[3] },
+  monthHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: space[3] },
+  monthNavButton: { width: 44, height: 36, alignItems: 'center', justifyContent: 'center' },
+  monthHeaderCenter: { flex: 1, alignItems: 'center' },
+  weekdayHeaderRow: { flexDirection: 'row', marginBottom: space[1] },
+  weekdayHeader: { flex: 1, textAlign: 'center' },
+  calendarGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  calendarCell: { width: `${100 / 7}%`, aspectRatio: 1, padding: 2 },
+  calendarCellInner: { flex: 1, borderRadius: radius.sub, alignItems: 'center', justifyContent: 'center' },
+  calendarDot: { width: 5, height: 5, borderRadius: radius.bar, marginTop: 2 },
+  legendRow: { flexDirection: 'row', justifyContent: 'center', gap: space[5], marginTop: space[3] },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  legendDot: { width: 8, height: 8, borderRadius: radius.bar },
+  legendRing: { width: 10, height: 10, borderRadius: radius.meta, borderWidth: 1.5 },
 });

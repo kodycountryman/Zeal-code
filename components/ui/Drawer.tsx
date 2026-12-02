@@ -5,7 +5,7 @@ import { View, StyleSheet } from 'react-native';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
 import DrawerHeader from '@/components/drawers/DrawerHeader';
 import { useZealTheme } from '@/context/AppContext';
-import { drawer, drawerNative, type DrawerLook } from '@/theme/drawer';
+import { drawer, drawerNative, DEFAULT_DRAWER_LOOK, type DrawerLook } from '@/theme/drawer';
 
 interface DrawerProps {
   visible: boolean;
@@ -26,24 +26,32 @@ interface DrawerProps {
   scrollResetKey?: string | number;
   snapPoints?: string[];
   hasTextInput?: boolean;
+  /** Stack over an open drawer instead of replacing it (non-native sheets). */
+  stackBehavior?: 'push' | 'replace';
   /** Use the screen background instead of the drawer default (grouped-list drawers). */
   groupedBackground?: boolean;
-  /** 'native' = the iOS 27 look. Default 'classic'. */
+  /** 'native' = the iOS 27 look. Default: DEFAULT_DRAWER_LOOK. */
   look?: DrawerLook;
   /** Native look only: round accent checkmark on the right. */
   onDone?: () => void;
+  doneDisabled?: boolean;
+  doneTestID?: string;
   /** iOS 27+: open at half height (see-through), drag up for full. */
   resizable?: boolean;
+  /** For a drawer with its own artwork: sheet color, title color, and no content padding. */
+  sheetColor?: string;
+  titleColor?: string;
+  bleed?: boolean;
 }
 
 export default function Drawer({
   visible, onClose, title, onBack, rightContent, headerExtra, children, footer, pinnedFooter,
-  expand, scrollResetKey, snapPoints, hasTextInput, groupedBackground = false, look, onDone, resizable,
+  expand, scrollResetKey, snapPoints, hasTextInput, groupedBackground = false, look = DEFAULT_DRAWER_LOOK, onDone, doneDisabled, doneTestID, resizable, stackBehavior, sheetColor, titleColor, bleed,
 }: DrawerProps) {
   const { colors } = useZealTheme();
   const header = (
     <View style={headerExtra ? styles.headerWithExtra : undefined}>
-      <DrawerHeader title={title} onBack={onBack} onClose={onClose} rightContent={rightContent} onDone={onDone} />
+      <DrawerHeader title={title} onBack={onBack} onClose={onClose} rightContent={rightContent} onDone={onDone} doneDisabled={doneDisabled} doneTestID={doneTestID} titleColor={titleColor} />
       {headerExtra}
     </View>
   );
@@ -61,8 +69,10 @@ export default function Drawer({
       backgroundColor={groupedBackground ? colors.background : undefined}
       look={look}
       resizable={resizable}
+      stackBehavior={stackBehavior}
+      sheetColor={sheetColor}
     >
-      <View style={[styles.content, look === 'native' && styles.contentNative]}>{children}</View>
+      {bleed ? children : <View style={[styles.content, look === 'native' && styles.contentNative]}>{children}</View>}
     </BaseDrawer>
   );
 }

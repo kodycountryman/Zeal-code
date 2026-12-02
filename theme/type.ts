@@ -55,6 +55,10 @@ export const text = {
   footnote: { ...IOS_TEXT.footnote, ...FONT.regular },
   caption: { ...IOS_TEXT.caption1, ...FONT.regular },
   sectionTitle: { ...IOS_TEXT.footnote, ...FONT.medium },
+  /** The name beside the profile button at the top of each tab (system font, like the nav bar). */
+  tabTitle: { fontSize: 20, lineHeight: 25, fontWeight: '800' },
   bigNumber: { fontSize: 30, lineHeight: 34, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.6 },
+  /** The one headline figure at the top of a run or workout log. */
+  heroNumber: { fontSize: 48, lineHeight: 56, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -1.5 },
   statNumber: { fontSize: 22, lineHeight: 26, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.4 },
 } as const;

@@ -1,15 +1,11 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-} from 'react-native';
+import { View, StyleSheet, ActivityIndicator } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
-import BaseDrawer from '@/components/drawers/BaseDrawer';
-import DrawerHeader from '@/components/drawers/DrawerHeader';
-import { PlatformIcon } from '@/components/PlatformIcon';
+import Drawer from '@/components/ui/Drawer';
+import Button from '@/components/Button';
+import EmptyState from '@/components/ui/EmptyState';
+import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useRun } from '@/context/RunContext';
@@ -21,10 +17,12 @@ import { generateWorkoutAsync, enforceStyleGrouping } from '@/services/aiWorkout
 import type { GeneratedWorkout, WorkoutExercise } from '@/services/workoutEngine';
 import { formatPace } from '@/services/runTrackingService';
 import { METERS_PER_KM, METERS_PER_MILE } from '@/types/run';
-import { FONT } from '@/constants/typography';
+import { SEMANTIC } from '@/theme/color';
+import { drawerNative } from '@/theme/drawer';
+import { space } from '@/theme/shape';
 
 const PLAN_DAY_CACHE_PREFIX = '@zeal_plan_day_workout_';
-const RUN_BLUE = '#3b82f6';
+const RUN_BLUE = SEMANTIC.info;
 
 // Maps session type keywords → muscle group names (matching MuscleReadinessItem.name)
 const SESSION_MUSCLES: Array<{ keys: string[]; muscles: string[] }> = [
@@ -56,17 +54,6 @@ interface Props {
   day: DayPrescription | null;
 }
 
-// ── Section header (label + horizontal divider) ───────────────────────────────
-
-function SectionHeader({ label, color }: { label: string; color: string }) {
-  return (
-    <View style={styles.sectionHeaderRow}>
-      <Text style={[styles.sectionLabel, { color }]}>{label}</Text>
-      <View style={[styles.sectionDivider, { backgroundColor: `${color}35` }]} />
-    </View>
-  );
-}
-
 function toTitle(value: string): string {
   return value.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
@@ -92,37 +79,10 @@ function formatRunPace(day: DayPrescription, units: 'imperial' | 'metric'): stri
   return `${formatPace(day.target_pace_min_sec_per_mile)}-${formatPace(day.target_pace_max_sec_per_mile)}/mi`;
 }
 
-// ── Skeleton row ──────────────────────────────────────────────────────────────
-
-function SkeletonRow({ opacity, colors }: { opacity: number; colors: any }) {
-  return (
-    <View style={[skStyles.row, { borderBottomColor: `${colors.border}55` }]}>
-      <View style={[skStyles.indexBar, { backgroundColor: 'rgba(255,255,255,0.14)', opacity: opacity * 0.5 }]} />
-      <View style={skStyles.left}>
-        <View style={[skStyles.titleBar, { backgroundColor: 'rgba(255,255,255,0.14)', opacity }]} />
-        <View style={[skStyles.subBar, { backgroundColor: 'rgba(255,255,255,0.14)', opacity: opacity * 0.6 }]} />
-      </View>
-      <View style={[skStyles.badge, { backgroundColor: 'rgba(255,255,255,0.14)', opacity: opacity * 0.5 }]} />
-    </View>
-  );
-}
-
-const skStyles = StyleSheet.create({
-  row: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingVertical: 14, borderBottomWidth: 1, gap: 12,
-  },
-  indexBar: { width: 20, height: 13, borderRadius: 4 },
-  left: { flex: 1, gap: 6 },
-  titleBar: { height: 13, borderRadius: 6, width: '55%' },
-  subBar: { height: 10, borderRadius: 5, width: '35%' },
-  badge: { width: 48, height: 22, borderRadius: 8 },
-});
-
 // ── Main Component ────────────────────────────────────────────────────────────
 
 export default function PlanDayPreviewDrawer({ visible, onClose, onClosePlan, day }: Props) {
-  const { colors, accent, isDark } = useZealTheme();
+  const { accent } = useZealTheme();
   const ctx = useAppContext();
   const tracking = useWorkoutTracking();
   const run = useRun();
@@ -255,216 +215,91 @@ export default function PlanDayPreviewDrawer({ visible, onClose, onClosePlan, da
   const runPace = formatRunPace(day, run.preferences.units);
   const isTodayRunDay = isRunDay && day.date === getLocalDateStr();
 
-  const renderGroupBadge = (type: 'superset' | 'circuit' | 'rounds' | null) => {
-    if (!type) return null;
-    const iconName = type === 'superset' ? 'arrow-left-right' : type === 'circuit' ? 'rotate-ccw' : 'circle';
-    const label = type === 'superset' ? 'SUPERSET' : type === 'circuit' ? 'CIRCUIT' : 'ROUNDS';
-    return (
-      <View style={[styles.groupTag, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)' }]}>
-        <PlatformIcon name={iconName as any} size={10} color={colors.textMuted} />
-        <Text style={[styles.groupTagText, { color: colors.textSecondary }]}>{label}</Text>
-      </View>
-    );
-  };
+  const exerciseRow = (ex: WorkoutExercise) => (
+    <ListRow
+      key={ex.id}
+      label={ex.name}
+      subtitle={[ex.muscleGroup, ex.rest ? `${ex.rest} rest` : null].filter(Boolean).join(' · ')}
+      value={`${ex.sets} × ${ex.reps}`}
+    />
+  );
 
-  const renderExercise = (ex: WorkoutExercise, idx: number, inGroup = false) => {
-    const meta = [ex.muscleGroup, ex.rest ? `${ex.rest} rest` : null].filter(Boolean).join(' · ');
-    return (
-      <View
-        key={ex.id}
-        style={[
-          styles.exerciseBlock,
-          { borderBottomColor: `${colors.border}55` },
-          inGroup && styles.exerciseBlockGrouped,
-        ]}
-      >
-        <View style={styles.exerciseHeader}>
-          <Text style={[styles.exerciseIndex, { color: colors.textMuted }]}>{String(idx + 1).padStart(2, '0')}</Text>
-          <View style={styles.exerciseTitleWrap}>
-            <Text style={[styles.exerciseName, { color: colors.text }]} numberOfLines={1}>{ex.name}</Text>
-            {meta ? (
-              <Text style={[styles.exerciseMetaText, { color: colors.textSecondary }]} numberOfLines={1}>{meta}</Text>
-            ) : null}
-          </View>
-          <Text style={[styles.exerciseSetsLabel, { color: colors.textSecondary }]}>{ex.sets} × {ex.reps}</Text>
-        </View>
-      </View>
-    );
-  };
+  // Runs of single exercises share one section; each superset or circuit gets its own.
+  const sections: { title: string; items: WorkoutExercise[]; single: boolean }[] = [];
+  for (const item of groupedExercises) {
+    if (item.type === 'group') {
+      const type = item.exercises[0]?.groupType;
+      const title = type === 'superset' ? 'Superset' : type === 'circuit' ? 'Circuit' : 'Rounds';
+      sections.push({ title, items: item.exercises, single: false });
+      continue;
+    }
+    const last = sections[sections.length - 1];
+    if (last?.single) last.items.push(item.exercise);
+    else sections.push({ title: 'Exercises', items: [item.exercise], single: true });
+  }
 
-  const renderGroup = (group: WorkoutExercise[], startIdx: number) => {
-    const type = (group[0]?.groupType ?? null) as 'superset' | 'circuit' | 'rounds' | null;
-    return (
-      <View
-        key={group[0]?.id}
-        style={[
-          styles.groupBlock,
-          {
-            borderColor: `${colors.border}75`,
-            backgroundColor: isDark ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.015)',
-          },
-        ]}
-      >
-        <View style={styles.groupBlockHeader}>
-          {renderGroupBadge(type)}
-          <Text style={[styles.groupBlockCount, { color: colors.textMuted }]}>{group.length} exercises</Text>
-        </View>
-        {group.map((ex, i) => renderExercise(ex, startIdx + i, true))}
-      </View>
-    );
-  };
-
-  const headerContent = <DrawerHeader title="Day Preview" onClose={onClose} />;
+  const startLabel = isRunDay ? (isTodayRunDay ? 'Start This Run' : 'Open Run Tab') : 'Start This Workout';
 
   return (
-    <BaseDrawer visible={visible} onClose={onClose} header={headerContent} stackBehavior="push">
-      <View style={styles.content}>
-
-        {/* ── Eyebrow ─────────────────────────────────────── */}
-        <View style={styles.eyebrowRow}>
-          <View style={[styles.styleDot, { backgroundColor: styleColor }]} />
-          <Text style={[styles.eyebrowText, { color: colors.textSecondary }]}>{isRunDay ? 'RUN' : day.style.toUpperCase()}</Text>
-          {day.is_deload_week && (
-            <>
-              <Text style={[styles.eyebrowSep, { color: colors.textMuted }]}>·</Text>
-              <Text style={[styles.eyebrowText, { color: '#22c55e' }]}>DELOAD</Text>
-            </>
-          )}
+    <Drawer
+      visible={visible}
+      onClose={onClose}
+      title="Day Preview"
+      stackBehavior="push"
+      groupedBackground
+      pinnedFooter={
+        <View style={styles.footer}>
+          <Button label={startLabel} onPress={handleStart} size="lg" fullWidth />
         </View>
+      }
+    >
+      <GroupedSection
+        title={isRunDay ? day.run_description || toTitle(day.run_type ?? 'Run') : day.session_type || day.style}
+        footer={day.notes || undefined}
+      >
+        <ListRow label="Style" value={`${isRunDay ? 'Run' : day.style}${day.is_deload_week ? ' · Deload' : ''}`} />
+        <ListRow label="Phase" value={phaseLabel} />
+        <ListRow label="Duration" value={`${day.target_duration} min`} />
+        {!isRunDay && exerciseCount > 0 ? <ListRow label="Exercises" value={String(exerciseCount)} /> : null}
+        {!isRunDay && warmupCount > 0 ? <ListRow label="Warm-up" value={String(warmupCount)} /> : null}
+        {isRunDay && runDistance ? <ListRow label="Distance" value={runDistance} /> : null}
+        {isRunDay && runPace ? <ListRow label="Pace" value={runPace} /> : null}
+        {isRunDay && day.run_type ? <ListRow label="Run type" value={toTitle(day.run_type)} /> : null}
+      </GroupedSection>
 
-        {/* ── Session title ────────────────────────────────── */}
-        <Text style={[styles.sessionTitle, { color: colors.text }]} numberOfLines={2}>
-          {isRunDay
-            ? day.run_description || toTitle(day.run_type ?? 'Run')
-            : day.session_type || day.style}
-        </Text>
-        <Text style={[styles.sessionSubtitle, { color: colors.textSecondary }]}>{phaseLabel}</Text>
+      {fatigued.length > 0 ? (
+        <GroupedSection>
+          <ListRow
+            label={`${fatigued.join(', ')} still recovering`}
+            subtitle="Consider lighter loads or extra warm-up."
+            icon="alert-triangle"
+            iconColor={SEMANTIC.warning}
+          />
+        </GroupedSection>
+      ) : null}
 
-        {/* ── Stat chips ──────────────────────────────────── */}
-        <View style={styles.statsRow}>
-          {!isRunDay && exerciseCount > 0 && (
-            <View style={[styles.statPill, { backgroundColor: isDark ? '#1a1a1a' : '#f4f4f4', borderColor: `${colors.border}90` }]}>
-              <PlatformIcon name="layers" size={13} color={colors.textMuted} />
-              <Text style={[styles.statText, { color: colors.text }]}>{exerciseCount} exercises</Text>
-            </View>
-          )}
-          {!isRunDay && warmupCount > 0 && (
-            <View style={[styles.statPill, { backgroundColor: isDark ? '#1a1a1a' : '#f4f4f4', borderColor: `${colors.border}90` }]}>
-              <PlatformIcon name="dumbbell" size={13} color={colors.textMuted} />
-              <Text style={[styles.statText, { color: colors.text }]}>{warmupCount} warm-up</Text>
-            </View>
-          )}
-          {isRunDay && runDistance && (
-            <View style={[styles.statPill, { backgroundColor: isDark ? '#1a1a1a' : '#f4f4f4', borderColor: `${colors.border}90` }]}>
-              <PlatformIcon name="compass" size={13} color={colors.textMuted} />
-              <Text style={[styles.statText, { color: colors.text }]}>{runDistance}</Text>
-            </View>
-          )}
-          {isRunDay && runPace && (
-            <View style={[styles.statPill, { backgroundColor: isDark ? '#1a1a1a' : '#f4f4f4', borderColor: `${colors.border}90` }]}>
-              <PlatformIcon name="zap" size={13} color={colors.textMuted} />
-              <Text style={[styles.statText, { color: colors.text }]}>{runPace}</Text>
-            </View>
-          )}
-          <View style={[styles.statPill, { backgroundColor: isDark ? '#1a1a1a' : '#f4f4f4', borderColor: `${colors.border}90` }]}>
-            <PlatformIcon name="clock" size={13} color={colors.textMuted} />
-            <Text style={[styles.statText, { color: colors.text }]}>{day.target_duration} min</Text>
-          </View>
-          {isRunDay && day.run_type && (
-            <View style={[styles.statPill, { backgroundColor: isDark ? '#1a1a1a' : '#f4f4f4', borderColor: `${colors.border}90` }]}>
-              <PlatformIcon name="activity" size={13} color={colors.textMuted} />
-              <Text style={[styles.statText, { color: colors.text }]}>{toTitle(day.run_type)}</Text>
-            </View>
-          )}
-        </View>
+      {loading && !isRunDay ? <ActivityIndicator color={styleColor} /> : null}
 
-        {/* ── Day notes ───────────────────────────────────── */}
-        {day.notes ? (
-          <View style={[styles.notesCard, { backgroundColor: 'rgba(255,255,255,0.04)', borderColor: 'rgba(255,255,255,0.09)' }]}>
-            <PlatformIcon name="info" size={11} color={colors.textSecondary} />
-            <Text style={[styles.notesText, { color: colors.textSecondary }]}>{day.notes}</Text>
-          </View>
-        ) : null}
+      {error === 'still_generating' && !loading && !isRunDay ? (
+        <EmptyState
+          icon="sparkles"
+          title="Still building this workout"
+          message={`Check back in a moment.${ctx.planGenProgress ? ` (${ctx.planGenProgress.current}/${ctx.planGenProgress.total})` : ''}`}
+        />
+      ) : null}
 
-        {/* ── Muscle readiness warning ────────────────────── */}
-        {fatigued.length > 0 && (
-          <View style={[styles.readinessWarn, { backgroundColor: '#f59e0b0d', borderColor: '#f59e0b35' }]}>
-            <PlatformIcon name="alert-triangle" size={13} color="#f59e0b" />
-            <Text style={[styles.readinessWarnText, { color: colors.textSecondary }]}>
-              <Text style={{ fontWeight: '700', color: '#f59e0b' }}>
-                {fatigued.join(', ')}
-              </Text>
-              {fatigued.length === 1
-                ? ' is still recovering. Consider lighter loads or extra warm-up.'
-                : ' are still recovering. Consider lighter loads or extra warm-up.'}
-            </Text>
-          </View>
-        )}
+      {error && error !== 'still_generating' && !loading && !isRunDay ? (
+        <EmptyState icon="alert-triangle" title="No preview" message={error} />
+      ) : null}
 
-        {/* ── Loading skeleton ────────────────────────────── */}
-        {loading && !isRunDay && (
-          <>
-            <SectionHeader label="EXERCISE LIST" color={colors.textSecondary} />
-            {[0.9, 0.75, 0.6, 0.48, 0.36].map((op, i) => (
-              <SkeletonRow key={i} opacity={op} colors={colors} />
-            ))}
-          </>
-        )}
-
-        {/* ── Still generating in background ───────────────── */}
-        {error === 'still_generating' && !loading && !isRunDay && (
-          <View style={[styles.errorCard, { backgroundColor: `${styleColor}0d`, borderColor: `${styleColor}30` }]}>
-            <PlatformIcon name="sparkles" size={13} color={styleColor} />
-            <Text style={[styles.errorText, { color: styleColor }]}>
-              Still building this workout — check back in a moment.
-              {ctx.planGenProgress ? ` (${ctx.planGenProgress.current}/${ctx.planGenProgress.total})` : ''}
-            </Text>
-          </View>
-        )}
-
-        {/* ── Error state ─────────────────────────────────── */}
-        {error && error !== 'still_generating' && !loading && !isRunDay && (
-          <View style={[styles.errorCard, { backgroundColor: '#ef44440d', borderColor: '#ef444430' }]}>
-            <PlatformIcon name="alert-triangle" size={13} color="#ef4444" />
-            <Text style={styles.errorText}>{error}</Text>
-          </View>
-        )}
-
-        {/* ── Exercise list ───────────────────────────────── */}
-        {!loading && !isRunDay && workout && workout.workout.length > 0 && (
-          <>
-            <SectionHeader label="EXERCISE LIST" color={colors.textSecondary} />
-            {(() => {
-              let globalIdx = 0;
-              return groupedExercises.map((item) => {
-                if (item.type === 'group') {
-                  const startIdx = globalIdx;
-                  globalIdx += item.exercises.length;
-                  return renderGroup(item.exercises, startIdx);
-                }
-                const idx = globalIdx;
-                globalIdx += 1;
-                return renderExercise(item.exercise, idx);
-              });
-            })()}
-          </>
-        )}
-
-        {/* ── Start CTA ───────────────────────────────────── */}
-        <TouchableOpacity
-          style={[styles.startBtn, { backgroundColor: styleColor }]}
-          onPress={handleStart}
-          activeOpacity={0.85}
-        >
-          <Text style={styles.startBtnText}>
-            {isRunDay ? (isTodayRunDay ? 'Start This Run' : 'Open Run Tab') : 'Start This Workout'}
-          </Text>
-          <PlatformIcon name="chevron-right" size={16} color="#fff" />
-        </TouchableOpacity>
-
-        <View style={{ height: 20 }} />
-      </View>
-    </BaseDrawer>
+      {!loading && !isRunDay && workout && workout.workout.length > 0
+        ? sections.map((section) => (
+            <GroupedSection key={section.items[0].id} title={section.title}>
+              {section.items.map(exerciseRow)}
+            </GroupedSection>
+          ))
+        : null}
+    </Drawer>
   );
 }
 
@@ -493,91 +328,6 @@ function buildExerciseGroups(exercises: WorkoutExercise[]): ExerciseGroupItem[] 
   return result;
 }
 
-// ── Styles ────────────────────────────────────────────────────────────────────
-
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8,
-  },
-
-  content: { paddingHorizontal: 22, gap: 14, paddingBottom: 8 },
-
-  eyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  styleDot: { width: 6, height: 6, borderRadius: 3 },
-  eyebrowText: { fontSize: 11, ...FONT.bold, letterSpacing: 1 },
-  eyebrowSep: { fontSize: 11 },
-
-  sessionTitle: {
-    fontSize: 26, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.5,
-    marginTop: 2,
-  },
-  sessionSubtitle: { fontSize: 13, ...FONT.regular, marginTop: -6 },
-
-  statsRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  statPill: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    borderRadius: 12, borderWidth: 1, paddingHorizontal: 11, paddingVertical: 9,
-  },
-  statText: { fontSize: 12, ...FONT.semibold },
-
-  notesCard: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: 8,
-    borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10,
-  },
-  notesText: { fontSize: 12, ...FONT.regular, flex: 1, lineHeight: 17 },
-
-  readinessWarn: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: 8,
-    borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10,
-  },
-  readinessWarnText: { fontSize: 12, ...FONT.regular, flex: 1, lineHeight: 17 },
-
-  errorCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    borderRadius: 12, borderWidth: 1, padding: 12,
-  },
-  errorText: { fontSize: 12, ...FONT.regular, color: '#ef4444', flex: 1 },
-
-  sectionHeaderRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    marginBottom: 4, marginTop: 2,
-  },
-  sectionLabel: { fontSize: 11, ...FONT.bold, letterSpacing: 1 },
-  sectionDivider: { flex: 1, height: 1 },
-
-  exerciseBlock: {
-    borderBottomWidth: 1, paddingBottom: 14, marginBottom: 14,
-  },
-  exerciseBlockGrouped: { paddingBottom: 10, marginBottom: 10 },
-  exerciseHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  exerciseIndex: { width: 20, fontSize: 12, ...FONT.semibold, lineHeight: 20 },
-  exerciseTitleWrap: { flex: 1, gap: 4 },
-  exerciseName: { fontSize: 15, ...FONT.bold },
-  exerciseMetaText: { fontSize: 12, ...FONT.regular, lineHeight: 18 },
-  exerciseSetsLabel: {
-    fontSize: 13, ...FONT.semibold, flexShrink: 0, paddingTop: 2,
-  },
-
-  groupBlock: {
-    borderRadius: 16, borderWidth: 1, marginBottom: 12,
-    overflow: 'hidden', paddingHorizontal: 14, paddingTop: 12, paddingBottom: 2,
-  },
-  groupBlockHeader: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10,
-  },
-  groupTag: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    borderRadius: 999, paddingHorizontal: 8, paddingVertical: 5,
-  },
-  groupTagText: { fontSize: 10, ...FONT.bold, letterSpacing: 0.8 },
-  groupBlockCount: { fontSize: 11, ...FONT.regular },
-
-  startBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    borderRadius: 16, paddingVertical: 16, marginTop: 4,
-  },
-  startBtnText: {
-    fontSize: 16, ...FONT.bold, color: '#fff',
-  },
+  footer: { paddingHorizontal: drawerNative.gutter, paddingVertical: space[2] },
 });

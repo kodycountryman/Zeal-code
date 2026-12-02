@@ -37,6 +37,7 @@ import { BreakerGlass } from '@/components/BreakerGlass';
 import { BlurView } from 'expo-blur';
 import { useRouter, usePathname } from 'expo-router';
 import RunDockControls from '@/components/run/RunDockControls';
+import { useRunDock } from '@/services/runDock';
 import { useTrain } from '@/context/TrainContext';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import type { AppIconName } from '@/constants/iconMap';
@@ -72,6 +73,7 @@ export default function FloatingDock() {
   const { colors, accent, isDark } = useZealTheme();
   const tracking = useWorkoutTracking();
   const { mode: trainMode } = useTrain();
+  const runLive = useRunDock((s) => s.live);
 
   // ── Live-track session detection ──────────────────────────────────────────
   const isLiveSession = tracking.isWorkoutActive && tracking.activeWorkout?.style === 'Freestyle';
@@ -392,7 +394,7 @@ export default function FloatingDock() {
             </GestureDetector>
           </View>
 
-          {TABS[activeIndex]?.key === 'train' && trainMode === 'run' ? (
+          {TABS[activeIndex]?.key === 'train' && trainMode === 'run' && runLive ? (
             <RunDockControls size={54} />
           ) : (
             <>

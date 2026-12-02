@@ -17,7 +17,10 @@ import { resolvePushPullLegs, isAutoPPL } from '@/utils/training';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import CalendarCard from '@/components/CalendarCard';
-import AdventChallengeCard from '@/components/AdventChallengeCard';
+import { useAdventRunWrap } from '@/services/adventRunWrap';
+import AdventChallengeCard, { useAdventBannerVisible } from '@/components/AdventChallengeCard';
+import { CardTitle } from '@/components/ui';
+import { card } from '@/theme';
 import WorkoutOverviewCard from '@/components/WorkoutOverviewCard';
 import TrainingScoreCard, { type TrendOption } from '@/components/TrainingScoreCard';
 import { computeTrainingScore } from '@/services/trainingScore';
@@ -34,6 +37,7 @@ import SettingsDrawer from '@/components/drawers/SettingsDrawer';
 import ColorThemeDrawer from '@/components/drawers/ColorThemeDrawer';
 import EquipmentDrawer from '@/components/drawers/EquipmentDrawer';
 import FullCalendarModal from '@/components/FullCalendarModal';
+import PostWorkoutSheet from '@/components/drawers/PostWorkoutSheet';
 import WorkoutLogDetail from '@/components/WorkoutLogDetail';
 import LogWorkoutDrawer from '@/components/drawers/LogWorkoutDrawer';
 import InsightsDrawer from '@/components/drawers/InsightsDrawer';
@@ -104,6 +108,7 @@ function getMuscleGroupsFromSplit(split: string, style: string): string {
 
 export default function HomeScreen() {
   const { colors, accent, isZeal, isDark } = useZealTheme();
+  const adventVisible = useAdventBannerVisible();
   const ctx = useAppContext();
   const tracking = useWorkoutTracking();
   const { hasPro, openPaywall } = useSubscription();
@@ -590,8 +595,12 @@ export default function HomeScreen() {
       tracking.setSelectedLogId(latestTodayLog.id);
       tracking.setWorkoutLogDetailVisible(true);
     }
-    router.push('/train?mode=workout');
-  }, [tracking, latestTodayLog, router]);
+  }, [tracking, latestTodayLog]);
+
+  // Opening the run plan drops a challenge start that was waiting on the Run tab.
+  useEffect(() => {
+    if (runActivePlanVisible) useAdventRunWrap.getState().disarm();
+  }, [runActivePlanVisible]);
 
   const handleRunPlanCardPress = useCallback(() => {
     if (todayRunLog) {
@@ -690,6 +699,7 @@ export default function HomeScreen() {
   return (
     <NativeHeaderScreen
       title={firstName || 'Home'}
+      leftTitle={firstName || 'Home'}
       onAvatarPress={() => setProfileVisible(true)}
     >
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -848,8 +858,6 @@ export default function HomeScreen() {
 
           <FinishProfileCard variant={isDark ? 'glass' : 'solid'} />
 
-          <AdventChallengeCard />
-
           <Animated.View entering={cardAnims.d210}>
             <HomeTodayCard
               mode={homeToday.mode}
@@ -897,6 +905,11 @@ export default function HomeScreen() {
             </View>
           </Animated.View>
 
+          {/* The banner stays mounted when hidden: it also awards the medals. */}
+          <View style={adventVisible ? styles.challenges : undefined}>
+            {adventVisible && <CardTitle title="Challenges" />}
+            <AdventChallengeCard />
+          </View>
 
           <View style={styles.bibleContainer} testID="bible-verse">
             <Text style={[styles.bibleText, { color: colors.textSecondary }]}>
@@ -971,6 +984,7 @@ export default function HomeScreen() {
 
       <FullCalendarModal />
       <WorkoutLogDetail />
+      <PostWorkoutSheet />
       <LogWorkoutDrawer
         visible={tracking.logPreviousVisible}
         onClose={() => tracking.setLogPreviousVisible(false)}
@@ -1137,6 +1151,9 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  challenges: {
+    gap: card.titleGap,
   },
   genProgressBanner: {
     paddingHorizontal: 16,

@@ -6,15 +6,18 @@ import {
   Pressable,
   TextInput,
   Image,
-  Alert,
   Platform,
+  ActionSheetIOS,
+  Alert,
   ScrollView,
   DeviceEventEmitter,
 } from 'react-native';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import * as ImagePicker from 'expo-image-picker';
-import BaseDrawer, { CLOSE_DRAWERS_EVENT } from '@/components/drawers/BaseDrawer';
-import DrawerHeader from '@/components/drawers/DrawerHeader';
+import { CLOSE_DRAWERS_EVENT } from '@/components/drawers/BaseDrawer';
+import Drawer from '@/components/ui/Drawer';
+import { notice } from '@/services/confirm';
+import { drawerNative } from '@/theme/drawer';
 import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import AchievementModal, { Achievement, getAchievementIcon } from '@/components/drawers/AchievementModal';
 import { PlatformIcon } from '@/components/PlatformIcon';
@@ -26,7 +29,7 @@ import { captureAndShareCard } from '@/services/medalShare';
 import { MEDAL_TIERS, useMedalStore, type MedalTier } from '@/services/adventChallenge';
 import { tierLabel, usePlanMedalStore, type PlanMedal } from '@/services/planMedals';
 import { showProGate, PRO_GOLD } from '@/services/proGate';
-import { saveAvatarPhoto } from '@/services/avatarPhoto';
+import { removeAvatarPhoto, saveAvatarPhoto } from '@/services/avatarPhoto';
 import { MILESTONES, computeMilestoneProgress, calcCurrentStreak } from '@/services/milestonesData';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
@@ -109,28 +112,64 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
   }, [workoutHistory, prHistory]);
   const doneCount = milestones.filter((m) => m.completed).length;
 
+  // saveState() writes the values of the render it was made in, so save after the
+  // new name or photo has rendered rather than right after setting it.
+  const savePending = useRef(false);
+  useEffect(() => {
+    if (!savePending.current) return;
+    savePending.current = false;
+    saveState();
+  }, [userName, userPhotoUri, saveState]);
+
   const handleSaveName = () => {
     if (nameInput.trim()) {
+      savePending.current = true;
       setUserName(nameInput.trim());
-      saveState();
     }
     setEditingName(false);
   };
 
-  const handlePickPhoto = async () => {
+  const pickPhoto = async () => {
     if (Platform.OS === 'web') {
-      Alert.alert('Photo Upload', 'Photo upload is not supported on web preview.');
+      void notice('Photo Upload', 'Photo upload is not supported on web preview.');
       return;
     }
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('Permission required', 'Please allow photo access to set a profile photo.');
+      void notice('Permission required', 'Please allow photo access to set a profile photo.');
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
     if (!result.canceled && result.assets[0]) {
-      setUserPhotoUri(await saveAvatarPhoto(result.assets[0].uri));
-      saveState();
+      const uri = await saveAvatarPhoto(result.assets[0].uri);
+      savePending.current = true;
+      setUserPhotoUri(uri);
+    }
+  };
+
+  const removePhoto = () => {
+    savePending.current = true;
+    setUserPhotoUri(null);
+    removeAvatarPhoto();
+  };
+
+  // With a photo already set, ask whether to change it or take it off.
+  const handlePhotoPress = () => {
+    if (!userPhotoUri) { void pickPhoto(); return; }
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        { options: ['Choose new photo', 'Remove photo', 'Cancel'], destructiveButtonIndex: 1, cancelButtonIndex: 2 },
+        (i) => {
+          if (i === 0) void pickPhoto();
+          else if (i === 1) removePhoto();
+        },
+      );
+    } else {
+      Alert.alert('Profile photo', undefined, [
+        { text: 'Choose new photo', onPress: () => void pickPhoto() },
+        { text: 'Remove photo', style: 'destructive', onPress: removePhoto },
+        { text: 'Cancel', style: 'cancel' },
+      ]);
     }
   };
 
@@ -161,11 +200,6 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
 
   const lockedRow = (gate: 'aboutMe' | 'insights') => (hasPro ? undefined : () => showProGate(gate, openPaywall));
   const crown = <PlatformIcon name="crown" size={14} color={PRO_GOLD} strokeWidth={2} />;
-
-  const header =
-    view === 'main'
-      ? <DrawerHeader title="Athlete Profile" onClose={onClose} />
-      : <DrawerHeader title="Achievements" onBack={() => setView('main')} />;
 
   // The off-screen poster for the medal being shared.
   const poster = sharePick ? (
@@ -198,18 +232,29 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
 
   return (
     <>
-      <BaseDrawer visible={visible} onClose={onClose} header={header} backgroundColor={colors.background} hasTextInput>
+      <Drawer
+        visible={visible}
+        onClose={onClose}
+        title={view === 'main' ? 'Athlete Profile' : 'Achievements'}
+        onBack={view === 'main' ? undefined : () => setView('main')}
+        scrollResetKey={view}
+        groupedBackground
+        hasTextInput
+      >
         {poster}
         {view === 'main' ? (
-          <View style={styles.content}>
+          <>
             {/* Identity: photo, name, plan */}
             <View style={styles.identity}>
-              <Pressable onPress={handlePickPhoto} accessibilityRole="button" accessibilityLabel="Change profile photo" testID="profile-avatar-picker" style={[styles.avatar, { backgroundColor: colors.card }]}>
+              <Pressable onPress={handlePhotoPress} accessibilityRole="button" accessibilityLabel="Change profile photo" testID="profile-avatar-picker" style={[styles.avatar, { backgroundColor: colors.card }]}>
                 {userPhotoUri ? (
                   <Image source={{ uri: userPhotoUri }} style={styles.avatarImage} />
                 ) : (
                   <PlatformIcon name="camera" size={30} color={colors.textSecondary} />
                 )}
+              </Pressable>
+              <Pressable onPress={handlePhotoPress} hitSlop={8} accessibilityRole="button" testID="profile-photo-edit">
+                <Text style={[styles.photoAction, { color: accent }]}>{userPhotoUri ? 'Edit photo' : 'Add photo'}</Text>
               </Pressable>
 
               {editingName ? (
@@ -281,15 +326,14 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
                         ? <PlanMedalArt tier={m.pick.medal.tier} mode={m.pick.medal.mode} size={56} />
                         : <AdventMedal tier={m.pick.tier} size={56} />}
                       <Text style={[styles.medalLabel, { color: colors.text }]} numberOfLines={1}>{m.label}</Text>
-                      <Text style={[styles.medalSub, { color: colors.textMuted }]} numberOfLines={1}>{m.sub}</Text>
+                      <Text style={[styles.medalSub, { color: colors.textSecondary }]} numberOfLines={1}>{m.sub}</Text>
                     </Pressable>
                   ))}
                 </ScrollView>
               </GroupedSection>
             ) : null}
-          </View>
+          </>
         ) : (
-          <View style={styles.content}>
             <GroupedSection footer="Tap one to see what it takes.">
               {milestones.map((m) => (
                 <Pressable
@@ -302,7 +346,7 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
                   <AchievementBadge icon={m.icon} done={m.completed} progress={m.target > 0 ? m.current / m.target : 0} size={40} />
                   <View style={{ flex: 1, marginLeft: 12 }}>
                     <Text style={[styles.rowLabel, { color: colors.text }]} numberOfLines={1}>{m.name}</Text>
-                    <Text style={[styles.rowSub, { color: colors.textMuted }]} numberOfLines={1}>{m.description}</Text>
+                    <Text style={[styles.rowSub, { color: colors.textSecondary }]} numberOfLines={1}>{m.description}</Text>
                   </View>
                   {m.completed
                     ? <PlatformIcon name="check" size={16} color={accent} strokeWidth={3} />
@@ -310,9 +354,8 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
                 </Pressable>
               ))}
             </GroupedSection>
-          </View>
         )}
-      </BaseDrawer>
+      </Drawer>
 
       <AchievementModal visible={achievementModalVisible} achievement={selectedAchievement} onClose={() => setAchievementModalVisible(false)} />
     </>
@@ -320,11 +363,11 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 24 },
   offscreen: { position: 'absolute', left: -2000, top: 0 },
   identity: { alignItems: 'center', paddingTop: 4, paddingBottom: 24 },
   avatar: { width: 92, height: 92, borderRadius: 46, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarImage: { width: 92, height: 92 },
+  photoAction: { ...IOS_TEXT.subheadline, ...FONT.medium, marginTop: 8 },
   name: { ...IOS_TEXT.title2, ...FONT.bold, marginTop: 12, textAlign: 'center', maxWidth: 320 },
   nameEdit: { marginTop: 12, alignItems: 'center', gap: 6 },
   nameInput: { ...IOS_TEXT.title2, ...FONT.bold, minWidth: 180, textAlign: 'center', paddingVertical: 2, borderBottomWidth: 1.5 },
@@ -333,12 +376,12 @@ const styles = StyleSheet.create({
   planText: { ...IOS_TEXT.subheadline, ...FONT.medium },
   rowLabel: { ...IOS_TEXT.body, ...FONT.regular },
   rowSub: { ...IOS_TEXT.footnote, ...FONT.regular, marginTop: 1 },
-  achSummary: { paddingHorizontal: 16, paddingVertical: 14, gap: 12 },
+  achSummary: { paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: 14, gap: 12 },
   achTop: { flexDirection: 'row', alignItems: 'center' },
   achPreview: { flexDirection: 'row', justifyContent: 'space-between' },
-  achRow: { minHeight: 58, paddingHorizontal: 16, paddingVertical: 9, flexDirection: 'row', alignItems: 'center' },
+  achRow: { minHeight: 58, paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: 9, flexDirection: 'row', alignItems: 'center' },
   shelf: { paddingHorizontal: 12, paddingVertical: 14, gap: 4 },
   medal: { width: 92, alignItems: 'center' },
   medalLabel: { ...IOS_TEXT.footnote, ...FONT.semibold, marginTop: 4 },
-  medalSub: { fontSize: 11, ...FONT.regular, marginTop: 1, maxWidth: 86, textAlign: 'center' },
+  medalSub: { ...IOS_TEXT.caption1, ...FONT.regular, marginTop: 1, maxWidth: 86, textAlign: 'center' },
 });

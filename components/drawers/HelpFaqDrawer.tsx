@@ -1,18 +1,13 @@
-import React, { useCallback, useRef, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Animated,
-  Linking,
-} from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { View, Text, StyleSheet, Pressable, Linking } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
-import BaseDrawer from '@/components/drawers/BaseDrawer';
-import DrawerHeader from '@/components/drawers/DrawerHeader';
-import { FONT } from '@/constants/typography';
+import Drawer from '@/components/ui/Drawer';
+import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
+import InsightsSegments from '@/components/insights/InsightsSegments';
+import { drawerNative } from '@/theme/drawer';
+import { text } from '@/theme/type';
 
 interface Props {
   visible: boolean;
@@ -151,402 +146,161 @@ const SCIENCE_DATA: ScienceCard[] = [
   },
 ];
 
+const TABS: { key: TabKey; label: string }[] = [
+  { key: 'faq', label: 'FAQ' },
+  { key: 'reviews', label: 'Reviews' },
+  { key: 'science', label: 'Our Science' },
+];
+
+function Stars({ count, size = 14 }: { count: number; size?: number }) {
+  return (
+    <View style={styles.starsRow}>
+      {Array.from({ length: 5 }, (_, i) => (
+        <PlatformIcon
+          key={i}
+          name="star"
+          size={size}
+          color="#f59e0b"
+          fill={i < count ? '#f59e0b' : 'transparent'}
+          strokeWidth={i < count ? 0 : 1.5}
+        />
+      ))}
+    </View>
+  );
+}
+
 export default function HelpFaqDrawer({ visible, onClose }: Props) {
-  const { colors, accent, isDark } = useZealTheme();
+  const { colors } = useZealTheme();
 
   const [activeTab, setActiveTab] = useState<TabKey>('faq');
   const [expandedFaq, setExpandedFaq] = useState<number | null>(null);
-  const faqAnims = useRef<Animated.Value[]>(FAQ_DATA.map(() => new Animated.Value(0))).current;
 
   const handleFaqToggle = useCallback((index: number) => {
-    setExpandedFaq(prev => {
-      const next = prev === index ? null : index;
-      Animated.timing(faqAnims[index], {
-        toValue: next === index ? 1 : 0,
-        duration: 200,
-        useNativeDriver: false,
-      }).start();
-      if (prev !== null && prev !== index) {
-        Animated.timing(faqAnims[prev], {
-          toValue: 0,
-          duration: 200,
-          useNativeDriver: false,
-        }).start();
-      }
-      return next;
-    });
-  }, [faqAnims]);
-
-  const handleTabPress = useCallback((tab: TabKey) => {
-    setActiveTab(tab);
+    setExpandedFaq(prev => (prev === index ? null : index));
   }, []);
-
-  const cardBorder = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
-
-  const renderStars = useCallback((count: number, size: number = 12) => {
-    return (
-      <View style={styles.starsRow}>
-        {Array.from({ length: 5 }, (_, i) => (
-          <PlatformIcon
-            key={i}
-            name="star"
-            size={size}
-            color="#f59e0b"
-            fill={i < count ? '#f59e0b' : 'transparent'}
-            strokeWidth={i < count ? 0 : 1.5}
-          />
-        ))}
-      </View>
-    );
-  }, []);
-
-  const header = (
-    <>
-      <DrawerHeader title="Help & Info" onClose={onClose} />
-
-      <View style={styles.tabBar}>
-        {(['faq', 'reviews', 'science'] as TabKey[]).map((tab) => {
-          const isActive = activeTab === tab;
-          const label = tab === 'faq' ? 'FAQ' : tab === 'reviews' ? 'Reviews' : 'Our Science';
-          return (
-            <TouchableOpacity
-              key={tab}
-              style={[
-                styles.tabBtn,
-                isActive && { borderBottomWidth: 2, borderBottomColor: accent },
-              ]}
-              onPress={() => handleTabPress(tab)}
-              activeOpacity={0.7}
-              testID={`help-tab-${tab}`}
-            >
-              <Text style={[
-                styles.tabBtnText,
-                { color: isActive ? accent : colors.textMuted },
-              ]}>
-                {label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-    </>
-  );
 
   return (
-    <BaseDrawer visible={visible} onClose={onClose} header={header}>
-      <View style={styles.scrollContent}>
-        {activeTab === 'faq' && (
-          <View style={styles.faqContainer}>
-            <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>FREQUENTLY ASKED QUESTIONS</Text>
-
+    <Drawer
+      visible={visible}
+      onClose={onClose}
+      title="Help and FAQ"
+      headerExtra={<InsightsSegments items={TABS} value={activeTab} onChange={setActiveTab} testIDPrefix="help-tab" />}
+      scrollResetKey={activeTab}
+      stackBehavior="push"
+      groupedBackground
+      expand
+    >
+      {activeTab === 'faq' && (
+        <>
+          <GroupedSection>
             {FAQ_DATA.map((item, index) => {
               const isOpen = expandedFaq === index;
               return (
-                <View key={index} style={[styles.faqItem, { borderBottomColor: colors.border }]}>
-                  <TouchableOpacity
+                <View key={item.question}>
+                  <Pressable
                     style={styles.faqQuestion}
                     onPress={() => handleFaqToggle(index)}
-                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: isOpen }}
                     testID={`faq-item-${index}`}
                   >
-                    <Text style={[styles.faqQuestionText, { color: colors.text }]} numberOfLines={2}>
-                      {item.question}
-                    </Text>
-                    <PlatformIcon
-                      name="chevron-down"
-                      size={18}
-                      color={colors.textMuted}
-                      style={{ transform: [{ rotate: isOpen ? '180deg' : '0deg' }] }}
-                    />
-                  </TouchableOpacity>
-                  {isOpen && (
-                    <View style={styles.faqAnswer}>
-                      <Text style={[styles.faqAnswerText, { color: colors.textSecondary }]}>
-                        {item.answer}
-                      </Text>
+                    <View style={styles.faqQuestionWrap}>
+                      <Text style={[styles.faqQuestionText, { color: colors.text }]}>{item.question}</Text>
                     </View>
+                    <PlatformIcon name={isOpen ? 'chevron-up' : 'chevron-down'} size={13} color={colors.textMuted} strokeWidth={2.6} />
+                  </Pressable>
+                  {isOpen && (
+                    <Text style={[styles.faqAnswer, { color: colors.textSecondary }]}>{item.answer}</Text>
                   )}
                 </View>
               );
             })}
+          </GroupedSection>
 
-            <TouchableOpacity
-              style={[styles.feedbackLink, { backgroundColor: colors.card, borderColor: cardBorder }]}
+          <GroupedSection footer="Have feedback? We'd love to hear it.">
+            <ListRow
+              label="Email support"
+              chevron
               onPress={() => Linking.openURL('mailto:support@zealplus.app')}
-              activeOpacity={0.7}
               testID="feedback-link"
-            >
-              <PlatformIcon name="message-circle" size={18} color={accent} />
-              <Text style={[styles.feedbackText, { color: colors.textSecondary }]}>
-                Have feedback? We'd love to hear it.
-              </Text>
-            </TouchableOpacity>
-          </View>
-        )}
+            />
+          </GroupedSection>
+        </>
+      )}
 
-        {activeTab === 'reviews' && (
-          <View style={styles.reviewsContainer}>
-            <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>WHAT ATHLETES ARE SAYING</Text>
-
-            <View style={[styles.ratingHeader, { backgroundColor: colors.card, borderColor: cardBorder }]}>
+      {activeTab === 'reviews' && (
+        <>
+          <GroupedSection footer="Based on active athlete feedback">
+            <View style={styles.ratingHeader}>
               <Text style={[styles.ratingBigNumber, { color: colors.text }]}>4.8</Text>
-              <Text style={[styles.ratingSubtitle, { color: colors.textSecondary }]}>Athlete Approved</Text>
-              {renderStars(5, 18)}
-              <Text style={[styles.ratingNote, { color: colors.textMuted }]}>Based on active athlete feedback</Text>
+              <Text style={[styles.cardTitle, { color: colors.textSecondary }]}>Athlete Approved</Text>
+              <Stars count={5} size={18} />
             </View>
+          </GroupedSection>
 
-            {REVIEWS_DATA.map((review, index) => (
-              <View key={index} style={[styles.reviewCard, { backgroundColor: colors.card, borderColor: cardBorder }]}>
-                {renderStars(review.stars, 14)}
-                <Text style={[styles.reviewText, { color: colors.textSecondary }]}>
-                  "{review.text}"
-                </Text>
-                <View style={styles.reviewerRow}>
-                  <View style={[styles.reviewerAvatar, { backgroundColor: `${accent}22` }]}>
-                    <Text style={[styles.reviewerInitial, { color: accent }]}>
-                      {review.name.charAt(0)}
-                    </Text>
-                  </View>
-                  <Text style={[styles.reviewerName, { color: colors.text }]}>{review.name}</Text>
-                </View>
+          {REVIEWS_DATA.map((review) => (
+            <GroupedSection key={review.name}>
+              <View style={styles.card}>
+                <Stars count={review.stars} />
+                <Text style={[styles.body, { color: colors.textSecondary }]}>"{review.text}"</Text>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>{review.name}</Text>
               </View>
-            ))}
-          </View>
-        )}
+            </GroupedSection>
+          ))}
+        </>
+      )}
 
-        {activeTab === 'science' && (
-          <View style={styles.scienceContainer}>
-            <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>WHERE WE GET OUR WORKOUTS</Text>
-            <Text style={[styles.scienceIntro, { color: colors.textSecondary }]}>
-              Every workout style in zeal is built on the methods of world-leading coaches, researchers, and competitive athletes. We don't make up generic routines — we program like the best do.
-            </Text>
+      {activeTab === 'science' && (
+        <>
+          <Text style={[styles.intro, { color: colors.textSecondary }]}>
+            Every workout style in zeal is built on the methods of world-leading coaches, researchers, and competitive athletes. We don't make up generic routines — we program like the best do.
+          </Text>
 
-            {SCIENCE_DATA.map((card, index) => (
-              <View key={index} style={[styles.scienceCard, { backgroundColor: colors.card, borderColor: cardBorder }]}>
-                <View style={[styles.scienceBadge, { backgroundColor: `${card.color}22` }]}>
-                  <Text style={[styles.scienceBadgeText, { color: card.color }]}>{card.style.toUpperCase()}</Text>
-                </View>
-                <Text style={[styles.scienceResearcher, { color: colors.text }]}>{card.researcher}</Text>
-                <Text style={[styles.scienceDesc, { color: colors.textSecondary }]}>{card.description}</Text>
-                <View style={styles.benefitsRow}>
-                  {card.benefits.map((benefit, bi) => (
-                    <View key={bi} style={[styles.benefitChip, { backgroundColor: colors.cardSecondary }]}>
-                      <Text style={[styles.benefitChipText, { color: colors.textSecondary }]}>{benefit}</Text>
+          {SCIENCE_DATA.map((card) => (
+            <GroupedSection key={card.style} title={card.style}>
+              <View style={styles.card}>
+                <View style={[styles.dot, { backgroundColor: card.color }]} />
+                <Text style={[styles.cardTitle, { color: colors.text }]}>{card.researcher}</Text>
+                <Text style={[styles.body, { color: colors.textSecondary }]}>{card.description}</Text>
+                <View style={styles.benefits}>
+                  {card.benefits.map((benefit) => (
+                    <View key={benefit} style={styles.benefitRow}>
+                      <PlatformIcon name="check" size={13} color={card.color} strokeWidth={3} />
+                      <Text style={[styles.benefitText, { color: colors.textSecondary }]}>{benefit}</Text>
                     </View>
                   ))}
                 </View>
               </View>
-            ))}
-          </View>
-        )}
-
-        <View style={{ height: 60 }} />
-      </View>
-    </BaseDrawer>
+            </GroupedSection>
+          ))}
+        </>
+      )}
+    </Drawer>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 4,
-  },
-  headerTitle: {
-    fontSize: 22,
-    ...FONT.bold,
-    fontWeight: '800' as const,
-    letterSpacing: -0.5,
-  },
-  closeBtn: {
-    padding: 4,
-  },
-  tabBar: {
-    flexDirection: 'row',
-    paddingHorizontal: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(128,128,128,0.15)',
-    marginBottom: 4,
-  },
-  tabBtn: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingBottom: 10,
-  },
-  tabBtnText: {
-    fontSize: 14,
-    ...FONT.semibold,
-    fontWeight: '600' as const,
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    gap: 12,
-  },
-  sectionLabel: {
-    fontSize: 10,
-    fontWeight: '700' as const,
-    letterSpacing: 1.2,
-    marginBottom: 8,
-  },
-  faqContainer: {
-    gap: 0,
-  },
-  faqItem: {
-    borderBottomWidth: 1,
-  },
   faqQuestion: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 16,
     gap: 12,
+    minHeight: drawerNative.rowMinHeight,
+    paddingHorizontal: drawerNative.rowPaddingH,
+    paddingVertical: 14,
   },
-  faqQuestionText: {
-    fontSize: 15,
-    ...FONT.medium,
-    fontWeight: '500' as const,
-    flex: 1,
-    lineHeight: 21,
-  },
-  faqAnswer: {
-    paddingBottom: 16,
-    paddingRight: 12,
-  },
-  faqAnswerText: {
-    fontSize: 13,
-    lineHeight: 20,
-  },
-  feedbackLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginTop: 24,
-    padding: 16,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  feedbackText: {
-    fontSize: 14,
-    ...FONT.medium,
-    fontWeight: '500' as const,
-  },
-  reviewsContainer: {
-    gap: 12,
-  },
-  ratingHeader: {
-    alignItems: 'center',
-    padding: 24,
-    borderRadius: 16,
-    borderWidth: 1,
-    gap: 6,
-  },
-  ratingBigNumber: {
-    fontSize: 48,
-    fontFamily: 'Outfit_800ExtraBold',
-    fontWeight: '800' as const,
-    letterSpacing: -1,
-    lineHeight: 52,
-  },
-  ratingSubtitle: {
-    fontSize: 15,
-    ...FONT.semibold,
-    fontWeight: '600' as const,
-    marginBottom: 4,
-  },
-  ratingNote: {
-    fontSize: 11,
-    marginTop: 4,
-  },
-  starsRow: {
-    flexDirection: 'row',
-    gap: 3,
-  },
-  reviewCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 18,
-    gap: 12,
-  },
-  reviewText: {
-    fontSize: 14,
-    lineHeight: 21,
-    fontStyle: 'italic',
-  },
-  reviewerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  reviewerAvatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  reviewerInitial: {
-    fontSize: 14,
-    ...FONT.bold,
-    fontWeight: '700' as const,
-  },
-  reviewerName: {
-    fontSize: 14,
-    ...FONT.semibold,
-    fontWeight: '600' as const,
-  },
-  scienceContainer: {
-    gap: 12,
-  },
-  scienceIntro: {
-    fontSize: 13,
-    lineHeight: 20,
-    marginBottom: 4,
-  },
-  scienceCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 18,
-    gap: 10,
-  },
-  scienceBadge: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  scienceBadgeText: {
-    fontSize: 10,
-    fontWeight: '800' as const,
-    letterSpacing: 1,
-  },
-  scienceResearcher: {
-    fontSize: 16,
-    ...FONT.bold,
-    fontWeight: '700' as const,
-    lineHeight: 22,
-  },
-  scienceDesc: {
-    fontSize: 13,
-    lineHeight: 20,
-  },
-  benefitsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 4,
-  },
-  benefitChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  benefitChipText: {
-    fontSize: 11,
-    fontWeight: '500' as const,
-  },
+  // The spare width keeps a line from ending exactly at the edge, where iOS didn't draw the next one.
+  faqQuestionWrap: { flex: 1, paddingRight: 16 },
+  faqQuestionText: { ...text.body },
+  faqAnswer: { ...text.subhead, paddingHorizontal: drawerNative.rowPaddingH, paddingBottom: 16 },
+  starsRow: { flexDirection: 'row', gap: 3 },
+  ratingHeader: { alignItems: 'center', paddingVertical: 20, gap: 6 },
+  ratingBigNumber: { ...text.bigNumber },
+  card: { paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: 16, gap: 10 },
+  cardTitle: { ...text.headline },
+  body: { ...text.subhead },
+  intro: { ...text.subhead, marginHorizontal: drawerNative.rowPaddingH, marginBottom: drawerNative.sectionGap },
+  dot: { width: 28, height: 4, borderRadius: 2 },
+  benefits: { gap: 8 },
+  benefitRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  benefitText: { ...text.footnote, flex: 1 },
 });

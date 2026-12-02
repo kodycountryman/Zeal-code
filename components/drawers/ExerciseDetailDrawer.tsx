@@ -4,12 +4,11 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Pressable,
   Share,
   useWindowDimensions,
 } from 'react-native';
-import BaseDrawer from '@/components/drawers/BaseDrawer';
-import DrawerHeader from '@/components/drawers/DrawerHeader';
+import Drawer from '@/components/ui/Drawer';
+import Button from '@/components/Button';
 import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
 import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import MuscleMap from '@/components/exercise/MuscleMap';
@@ -24,7 +23,10 @@ import { useWorkoutTracking, type WorkoutLog } from '@/context/WorkoutTrackingCo
 import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
 import type { WorkoutExercise } from '@/services/workoutEngine';
 import { getZealExerciseDatabase } from '@/mocks/exerciseDatabase';
-import { FONT, IOS_TEXT } from '@/constants/typography';
+import { SEMANTIC, withAlpha, ON_ACCENT } from '@/theme/color';
+import { drawerNative } from '@/theme/drawer';
+import { radius, space } from '@/theme/shape';
+import { text } from '@/theme/type';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -327,28 +329,10 @@ function Sparkline({ data, accent, textMuted }: SparklineProps) {
 const sparkStyles = StyleSheet.create({
   container: { width: '100%' },
   svg: { display: 'flex' },
-  labelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 2,
-  },
-  label: {
-    fontSize: 9,
-    fontWeight: '500' as const,
-    textAlign: 'center' as const,
-    flex: 1,
-  },
-  ormRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 1,
-  },
-  ormLabel: {
-    fontSize: 9,
-    fontWeight: '600' as const,
-    textAlign: 'center' as const,
-    flex: 1,
-  },
+  labelRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space[1] },
+  label: { ...text.caption, textAlign: 'center', flex: 1 },
+  ormRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  ormLabel: { ...text.caption, fontWeight: '600', textAlign: 'center', flex: 1 },
 });
 
 // ─── Main Component ──────────────────────────────────────────────────────────
@@ -429,7 +413,7 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
   const currentOrmStr = estimate1RM(exercise.suggestedWeight, exercise.reps);
 
   const mediaUrl = exercise.mediaUrl || dbEx?.media_url || '';
-  const heroSize = Math.min(width - 32, 360);
+  const heroSize = Math.min(width - drawerNative.gutter * 2, 360);
 
   const mapProps = {
     primary: primaryMuscles,
@@ -455,51 +439,51 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
   const headerActions = (
     <View style={styles.headerActions}>
       <DrawerHeaderButton symbol="square.and.arrow.up" onPress={share} testID="exercise-share">
-        <TouchableOpacity onPress={share} hitSlop={8} style={[styles.fallbackBtn, { width: 54 }]} accessibilityLabel="Share">
-          <Text style={{ color: colors.textSecondary, fontSize: 13, fontWeight: '600' }}>Share</Text>
+        <TouchableOpacity onPress={share} hitSlop={8} style={styles.fallbackShare} accessibilityLabel="Share">
+          <Text style={[text.footnote, { color: colors.textSecondary, fontWeight: '600' }]}>Share</Text>
         </TouchableOpacity>
       </DrawerHeaderButton>
       <DrawerHeaderButton
         symbol={isLiked ? 'hand.thumbsup.fill' : 'hand.thumbsup'}
         kind={isLiked ? 'primary' : 'secondary'}
-        tint={isLiked ? '#22c55e' : undefined}
+        tint={isLiked ? SEMANTIC.success : undefined}
         onPress={() => handlePrefToggle('liked')}
         testID="exercise-like"
       >
-        <TouchableOpacity onPress={() => handlePrefToggle('liked')} hitSlop={8} style={[styles.fallbackBtn, isLiked && { backgroundColor: '#22c55e20' }]} accessibilityLabel="Like">
-          <PlatformIcon name="thumbs-up" size={16} color={isLiked ? '#22c55e' : colors.textMuted} strokeWidth={2} />
+        <TouchableOpacity onPress={() => handlePrefToggle('liked')} hitSlop={8} style={[styles.fallbackBtn, isLiked && { backgroundColor: withAlpha(SEMANTIC.success, 0.13) }]} accessibilityLabel="Like">
+          <PlatformIcon name="thumbs-up" size={16} color={isLiked ? SEMANTIC.success : colors.textMuted} strokeWidth={2} />
         </TouchableOpacity>
       </DrawerHeaderButton>
       <DrawerHeaderButton
         symbol={isDisliked ? 'hand.thumbsdown.fill' : 'hand.thumbsdown'}
         kind={isDisliked ? 'primary' : 'secondary'}
-        tint={isDisliked ? '#ef4444' : undefined}
+        tint={isDisliked ? SEMANTIC.danger : undefined}
         onPress={() => handlePrefToggle('disliked')}
         testID="exercise-dislike"
       >
-        <TouchableOpacity onPress={() => handlePrefToggle('disliked')} hitSlop={8} style={[styles.fallbackBtn, isDisliked && { backgroundColor: '#ef444420' }]} accessibilityLabel="Dislike">
-          <PlatformIcon name="thumbs-down" size={16} color={isDisliked ? '#ef4444' : colors.textMuted} strokeWidth={2} />
+        <TouchableOpacity onPress={() => handlePrefToggle('disliked')} hitSlop={8} style={[styles.fallbackBtn, isDisliked && { backgroundColor: withAlpha(SEMANTIC.danger, 0.13) }]} accessibilityLabel="Dislike">
+          <PlatformIcon name="thumbs-down" size={16} color={isDisliked ? SEMANTIC.danger : colors.textMuted} strokeWidth={2} />
         </TouchableOpacity>
       </DrawerHeaderButton>
     </View>
   );
 
   return (
-    <BaseDrawer
+    <Drawer
       visible={visible}
       onClose={onClose}
+      title="Exercise"
+      rightContent={headerActions}
       stackBehavior="push"
-      backgroundColor={colors.background}
-      header={<DrawerHeader title="Exercise" onClose={onClose} rightContent={headerActions} />}
+      groupedBackground
     >
-      <View style={styles.content}>
         {/* ── Media hero: looping demo, or a muscle map when there isn't one ── */}
         <View style={{ width: heroSize, alignSelf: 'center' }}>
           <ExerciseAnimationView
             mediaUrl={mediaUrl}
             exerciseName={exercise.name}
             cardBg={colors.card}
-            radius={26}
+            radius={drawerNative.groupRadius}
             marginBottom={0}
             fade={false}
             fallback={
@@ -521,7 +505,7 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
           {steps.map((step: string, idx: number) => (
             <View key={idx} style={styles.stepRow}>
               <View style={[styles.stepNum, { backgroundColor: styleAccent }]}>
-                <Text style={styles.stepNumText}>{idx + 1}</Text>
+                <Text style={[styles.stepNumText, { color: ON_ACCENT }]}>{idx + 1}</Text>
               </View>
               <Text style={[styles.stepText, { color: colors.text }]}>{step}</Text>
             </View>
@@ -561,19 +545,9 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
         </GroupedSection>
 
         {primaryAction ? (
-          <Pressable
-            onPress={primaryAction.onPress}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.primaryBtn, { backgroundColor: styleAccent }, pressed && { opacity: 0.88 }]}
-            testID="exercise-primary-action"
-          >
-            <Text style={styles.primaryBtnText}>{primaryAction.label}</Text>
-          </Pressable>
+          <Button label={primaryAction.label} onPress={primaryAction.onPress} size="lg" fullWidth testID="exercise-primary-action" />
         ) : null}
-
-        <View style={{ height: 24 }} />
-      </View>
-    </BaseDrawer>
+    </Drawer>
   );
 }
 
@@ -590,23 +564,21 @@ function LegendRow({ dot, label, value, dim }: { dot: string; label: string; val
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12 },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  fallbackBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  fallbackBtn: { width: 34, height: 34, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
+  fallbackShare: { height: 34, paddingHorizontal: space[2], alignItems: 'center', justifyContent: 'center' },
   heroFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  titleBlock: { marginTop: 16, marginBottom: 20, paddingHorizontal: 4 },
-  exerciseName: { fontSize: 28, lineHeight: 34, ...FONT.bold, letterSpacing: -0.4 },
-  subtitle: { ...IOS_TEXT.subheadline, ...FONT.regular, marginTop: 4 },
-  stepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
-  stepNum: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  stepNumText: { color: '#fff', fontSize: 13, ...FONT.bold },
-  stepText: { flex: 1, ...IOS_TEXT.body, ...FONT.regular },
-  mapWrap: { paddingVertical: 16, alignItems: 'center' },
-  legendRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 13, minHeight: 50 },
-  legendDot: { width: 10, height: 10, borderRadius: 5 },
-  legendLabel: { ...IOS_TEXT.body, ...FONT.regular },
-  legendValue: { ...IOS_TEXT.body, ...FONT.regular, textAlign: 'right', maxWidth: '62%' },
-  sparkWrap: { paddingHorizontal: 16, paddingVertical: 14 },
-  primaryBtn: { height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  primaryBtnText: { color: '#fff', ...IOS_TEXT.headline },
+  titleBlock: { marginTop: space[4], marginBottom: drawerNative.sectionGap, paddingHorizontal: space[1] },
+  exerciseName: { ...text.largeTitle },
+  subtitle: { ...text.subhead, marginTop: space[1] },
+  stepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space[3], paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: space[3] },
+  stepNum: { width: 24, height: 24, borderRadius: radius.sub, alignItems: 'center', justifyContent: 'center' },
+  stepNumText: { ...text.footnote, fontWeight: '700' },
+  stepText: { ...text.body, flex: 1 },
+  mapWrap: { paddingVertical: space[4], alignItems: 'center' },
+  legendRow: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: space[3], minHeight: drawerNative.rowMinHeight },
+  legendDot: { width: 10, height: 10, borderRadius: radius.bar },
+  legendLabel: { ...text.body },
+  legendValue: { ...text.body, textAlign: 'right', maxWidth: '62%' },
+  sparkWrap: { paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: space[4] },
 });

@@ -1,12 +1,12 @@
 import React, { useCallback, useMemo } from 'react';
-import { View, ScrollView, StyleSheet, Text } from 'react-native';
-import BaseDrawer from '@/components/drawers/BaseDrawer';
-import DrawerHeader from '@/components/drawers/DrawerHeader';
-import { useZealTheme } from '@/context/AppContext';
+import { View, StyleSheet, Text } from 'react-native';
+import Drawer from '@/components/ui/Drawer';
 import { useRun } from '@/context/RunContext';
 import RunSummary from '@/components/run/RunSummary';
 import { RunLog } from '@/types/run';
-import { FONT } from '@/constants/typography';
+import { SEMANTIC, withAlpha } from '@/theme/color';
+import { radius, space } from '@/theme/shape';
+import { text } from '@/theme/type';
 
 interface Props {
   visible: boolean;
@@ -16,7 +16,6 @@ interface Props {
 }
 
 export default function RunLogDrawer({ visible, onClose, runId }: Props) {
-  const { colors } = useZealTheme();
   const run = useRun();
 
   // Resolve the log from run history
@@ -58,45 +57,35 @@ export default function RunLogDrawer({ visible, onClose, runId }: Props) {
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   }, [log]);
 
-  const header = <DrawerHeader title={title} onClose={onClose} />;
-
   return (
-    <BaseDrawer visible={visible} onClose={onClose} header={header}>
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={[styles.content, { backgroundColor: colors.background }]}
-        showsVerticalScrollIndicator={false}
-      >
-        {log ? (
-          <>
-            {log.isTentative && (
-              <View style={{ backgroundColor: '#f59e0b20', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#f59e0b40', marginBottom: 12 }}>
-                <Text style={{ ...FONT.semibold, fontSize: 12, color: '#f59e0b' }}>
-                  Unsaved draft — this run was auto-saved. Tap ··· to complete or delete it.
-                </Text>
-              </View>
-            )}
-            <RunSummary
-              log={log}
-              mode="log_view"
-              editable
-              onSaveEdits={handleSaveEdits}
-              onDelete={handleDelete}
-            />
-          </>
-        ) : (
-          <View style={{ padding: 20 }} />
-        )}
-        <View style={{ height: 24 }} />
-      </ScrollView>
-    </BaseDrawer>
+    <Drawer visible={visible} onClose={onClose} title={title}>
+      {log ? (
+        <>
+          {log.isTentative && (
+            <View style={styles.draft}>
+              <Text style={[text.footnote, { color: SEMANTIC.warning }]}>
+                Unsaved draft — this run was auto-saved. Tap ··· to complete or delete it.
+              </Text>
+            </View>
+          )}
+          <RunSummary
+            log={log}
+            mode="log_view"
+            editable
+            onSaveEdits={handleSaveEdits}
+            onDelete={handleDelete}
+          />
+        </>
+      ) : null}
+    </Drawer>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 24,
+  draft: {
+    backgroundColor: withAlpha(SEMANTIC.warning, 0.12),
+    borderRadius: radius.sub,
+    padding: space[3],
+    marginBottom: space[3],
   },
 });

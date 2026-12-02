@@ -1,13 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, Pressable, StyleSheet, Platform } from 'react-native';
+import { View, Pressable, StyleSheet, Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import BaseDrawer from '@/components/drawers/BaseDrawer';
-import DrawerHeader from '@/components/drawers/DrawerHeader';
-import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
+import Drawer from '@/components/ui/Drawer';
 import { GroupedSection, ListRow, OptionRow } from '@/components/drawers/GroupedList';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
-import { FONT, IOS_TEXT } from '@/constants/typography';
 
 // ─────────────────────────────────────────────────────────────────
 // Rest editor — a native sheet for the rest after each set of an exercise (or a
@@ -34,7 +31,7 @@ interface Props {
   onChange: (seconds: number, applyToAll: boolean) => void;
 }
 
-export default function RestEditorSheet({ visible, title, seconds, accent, onClose, onChange }: Props) {
+export default function RestEditorSheet({ visible, title, seconds, onClose, onChange }: Props) {
   const { colors } = useZealTheme();
   const [value, setValue] = useState(seconds);
   useEffect(() => { if (visible) setValue(seconds); }, [visible, seconds]);
@@ -46,14 +43,6 @@ export default function RestEditorSheet({ visible, title, seconds, accent, onClo
   };
 
   const done = () => { onChange(value, false); onClose(); };
-
-  const action = (
-    <DrawerHeaderButton title="Done" kind="primary" tint={accent} onPress={done}>
-      <TouchableOpacity onPress={done} activeOpacity={0.8} style={[styles.fallbackAction, { backgroundColor: accent }]}>
-        <Text style={styles.fallbackActionText}>Done</Text>
-      </TouchableOpacity>
-    </DrawerHeaderButton>
-  );
 
   const stepper = (
     <View style={styles.stepper}>
@@ -77,13 +66,7 @@ export default function RestEditorSheet({ visible, title, seconds, accent, onClo
   );
 
   return (
-    <BaseDrawer
-      visible={visible}
-      onClose={onClose}
-      header={<DrawerHeader title={title} onClose={onClose} rightContent={action} />}
-      backgroundColor={colors.background}
-    >
-      <View style={styles.content}>
+    <Drawer visible={visible} onClose={onClose} title={title} onDone={done} doneTestID="rest-done" groupedBackground>
         <GroupedSection title="Rest after each set">
           <ListRow label={formatRest(value)} trailing={stepper} />
         </GroupedSection>
@@ -101,15 +84,11 @@ export default function RestEditorSheet({ visible, title, seconds, accent, onClo
             onPress={() => { onChange(value, true); onClose(); }}
           />
         </GroupedSection>
-      </View>
-    </BaseDrawer>
+    </Drawer>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   stepBtn: { width: 40, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  fallbackAction: { height: 32, paddingHorizontal: 14, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  fallbackActionText: { color: '#fff', ...IOS_TEXT.subheadline, ...FONT.semibold },
 });

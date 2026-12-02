@@ -6,8 +6,9 @@ import { Card } from '@/components/ui';
 import { radius } from '@/theme';
 import Button from '@/components/Button';
 import WheelPicker from '@/components/WheelPicker';
-import BaseDrawer from '@/components/drawers/BaseDrawer';
-import DrawerHeader from '@/components/drawers/DrawerHeader';
+import Drawer from '@/components/ui/Drawer';
+import { GroupedSection, OptionRow } from '@/components/drawers/GroupedList';
+import { drawerNative } from '@/theme/drawer';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import type { AppIconName } from '@/constants/iconMap';
 import { useAppContext, useZealTheme } from '@/context/AppContext';
@@ -144,7 +145,8 @@ function FinishProfileSheet({
   onClose: () => void;
 }) {
   const ctx = useAppContext();
-  const { colors, accent } = useZealTheme();
+  const { colors, accent, isDark } = useZealTheme();
+  const fieldFill = drawerNative[isDark ? 'dark' : 'light'].group;
 
   // Draft values for the step on screen.
   const dob = ctx.dateOfBirth && /^\d{4}-\d{2}-\d{2}$/.test(ctx.dateOfBirth) ? ctx.dateOfBirth.split('-').map(Number) : [1995, 6, 1];
@@ -213,14 +215,14 @@ function FinishProfileSheet({
   const primaryLabel = step === 'notifications' ? 'Allow Notifications' : step === 'health' ? 'Connect Apple Health' : 'Save';
 
   return (
-    <BaseDrawer
+    <Drawer
       visible={visible}
       onClose={onClose}
       hasTextInput={step === 'name'}
-      header={<DrawerHeader title={`${position} of ${total}`} onClose={onClose} />}
+      title={`${position} of ${total}`}
     >
       <View style={styles.sheet}>
-        <View style={[styles.stepIcon, { backgroundColor: colors.background }]}>
+        <View style={[styles.stepIcon, { backgroundColor: fieldFill }]}>
           <PlatformIcon name={meta.icon} size={22} color={accent} />
         </View>
         <Text style={[styles.stepTitle, { color: colors.text }]}>{meta.title}</Text>
@@ -228,7 +230,7 @@ function FinishProfileSheet({
 
         {step === 'name' && (
           <TextInput
-            style={[styles.input, { backgroundColor: colors.background, color: colors.text }]}
+            style={[styles.input, { backgroundColor: fieldFill, color: colors.text }]}
             value={name}
             onChangeText={setName}
             placeholder="First name"
@@ -250,19 +252,11 @@ function FinishProfileSheet({
         )}
 
         {step === 'sex' && (
-          <View style={styles.choices}>
+          <GroupedSection style={styles.choices}>
             {([['male', 'Male'], ['female', 'Female']] as [Sex, string][]).map(([key, label]) => (
-              <TouchableOpacity
-                key={key}
-                onPress={() => setSex(key)}
-                activeOpacity={0.8}
-                style={[styles.choice, { backgroundColor: colors.background, borderColor: sex === key ? accent : 'transparent' }]}
-              >
-                <Text style={[styles.choiceText, { color: colors.text }]}>{label}</Text>
-                {sex === key && <PlatformIcon name="check" size={18} color={accent} strokeWidth={3} />}
-              </TouchableOpacity>
+              <OptionRow key={key} label={label} selected={sex === key} onPress={() => setSex(key)} />
             ))}
-          </View>
+          </GroupedSection>
         )}
 
         {step === 'height' && (
@@ -287,31 +281,21 @@ function FinishProfileSheet({
           </TouchableOpacity>
         </View>
       </View>
-    </BaseDrawer>
+    </Drawer>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  card: { padding: 16, gap: 12 },
   slim: {},
   slimRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 12 },
   slimText: { flex: 1, fontSize: 14, ...FONT.semibold },
-  cardRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  cardIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  cardTitle: { fontSize: 16, ...FONT.semibold },
-  cardSub: { fontSize: 13, ...FONT.regular, marginTop: 2 },
-  track: { height: 4, borderRadius: 2, overflow: 'hidden' },
-  fill: { height: 4, borderRadius: 2 },
-  sheet: { paddingHorizontal: 20, paddingBottom: 12, alignItems: 'center' },
+  sheet: { alignItems: 'center' },
   stepIcon: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   stepTitle: { fontSize: 24, lineHeight: 30, ...FONT.bold, textAlign: 'center', marginTop: 14 },
   stepSub: { fontSize: 15, lineHeight: 21, ...FONT.regular, textAlign: 'center', marginTop: 6, paddingHorizontal: 8 },
-  input: { alignSelf: 'stretch', height: 56, borderRadius: 18, paddingHorizontal: 18, fontSize: 19, ...FONT.medium, marginTop: 22 },
+  input: { alignSelf: 'stretch', height: drawerNative.rowMinHeight, borderRadius: drawerNative.groupRadius, paddingHorizontal: 18, fontSize: 19, ...FONT.medium, marginTop: 22 },
   wheels: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 18 },
-  choices: { alignSelf: 'stretch', gap: 10, marginTop: 22 },
-  choice: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 56, paddingHorizontal: 18, borderRadius: 18, borderWidth: 1.5 },
-  choiceText: { fontSize: 17, ...FONT.semibold },
+  choices: { alignSelf: 'stretch', marginTop: 22, marginBottom: 0 },
   actions: { alignSelf: 'stretch', marginTop: 24, gap: 4 },
   skip: { alignItems: 'center', justifyContent: 'center', height: 44 },
   skipText: { fontSize: 15, ...FONT.semibold },

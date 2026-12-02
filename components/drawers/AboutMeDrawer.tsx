@@ -6,17 +6,16 @@ import {
   LayoutAnimation,
   Platform,
   UIManager,
-  Pressable,
-  Alert,
 } from 'react-native';
 import WheelPicker from '@/components/WheelPicker';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import * as Haptics from 'expo-haptics';
 import { useZealTheme, useAppContext, SpecialLifeCase, FitnessLevel, Sex, ActivityLevel } from '@/context/AppContext';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
 import DrawerHeader from '@/components/drawers/DrawerHeader';
-import { GroupedSection, ListRow, ExpandRow, OptionRow, FieldRow } from '@/components/drawers/GroupedList';
+import { GroupedSection, ListRow, ExpandRow, OptionRow, FieldRow, MenuRow, DateRow } from '@/components/drawers/GroupedList';
 import { FONT, IOS_TEXT } from '@/constants/typography';
+import { confirm } from '@/components/ui';
+import { drawerNative } from '@/theme/drawer';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -73,7 +72,7 @@ const ACTIVITY_LEVELS: { id: ActivityLevel; label: string; sub: string }[] = [
   { id: 'very_active',      label: 'Very Active',    sub: '6–7 days/week' },
 ];
 
-type OpenKey = 'birthday' | 'sex' | 'height' | 'weight' | 'bodyfat' | 'level' | 'activity' | 'health';
+type OpenKey = 'height' | 'weight' | 'bodyfat';
 
 function parseDOB(dob: string): { day: number; month: number; year: number } {
   if (!dob) return { day: 1, month: 1, year: 1990 };
@@ -105,6 +104,8 @@ interface Props {
 
 export default function AboutMeDrawer({ visible, onClose }: Props) {
   const { colors, accent, isDark } = useZealTheme();
+  // Wheels fade into the group they sit on.
+  const wheelBg = drawerNative[isDark ? 'dark' : 'light'].groupSolid;
   const ctx = useAppContext();
 
   const parsedDOB = useMemo(() => parseDOB(ctx.dateOfBirth), [ctx.dateOfBirth]);
@@ -126,7 +127,6 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
 
   // One row open at a time, like the Change Workout drawer.
   const [open, setOpen] = useState<OpenKey | null>(null);
-  const [androidDobOpen, setAndroidDobOpen] = useState(false);
 
   const toggleOpen = useCallback((key: OpenKey) => {
     LayoutAnimation.configureNext(ACCORDION_ANIM);
@@ -138,13 +138,10 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
     [localDOBYear, localDOBMonth, localDOBDay]
   );
 
-  const handleDOBChange = useCallback((_: any, date?: Date) => {
-    if (Platform.OS === 'android') setAndroidDobOpen(false);
-    if (date) {
-      setLocalDOBYear(date.getFullYear());
-      setLocalDOBMonth(date.getMonth() + 1);
-      setLocalDOBDay(date.getDate());
-    }
+  const handleDOBChange = useCallback((date: Date) => {
+    setLocalDOBYear(date.getFullYear());
+    setLocalDOBMonth(date.getMonth() + 1);
+    setLocalDOBDay(date.getDate());
   }, []);
 
   const wheelText = isDark ? '#ffffff' : '#111111';
@@ -168,7 +165,6 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
       setLocalSLC(ctx.specialLifeCase);
       setLocalSLCDetail(ctx.specialLifeCaseDetail);
       setOpen(null);
-      setAndroidDobOpen(false);
     }
   }, [visible, ctx.userName, ctx.dateOfBirth, ctx.heightFt, ctx.heightIn, ctx.weight, ctx.sex, ctx.bodyFat, ctx.fitnessLevel, ctx.activityLevel, ctx.trainingGoals, ctx.specialLifeCase, ctx.specialLifeCaseDetail]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -186,15 +182,16 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
     );
   }, [localName, localDOBDay, localDOBMonth, localDOBYear, localHFt, localHIn, localWeight, localSex, localBodyFat, localFitnessLevel, localActivityLevel, localGoals, localSLC, localSLCDetail, ctx]);
 
-  const handleCancel = useCallback(() => {
-    if (hasChanges) {
-      Alert.alert('Discard changes?', 'You have unsaved changes that will be lost.', [
-        { text: 'Keep Editing', style: 'cancel' },
-        { text: 'Discard', style: 'destructive', onPress: onClose },
-      ]);
-    } else {
-      onClose();
-    }
+  const handleCancel = useCallback(async () => {
+    if (!hasChanges) { onClose(); return; }
+    const discard = await confirm({
+      title: 'Discard changes?',
+      message: 'You have unsaved changes that will be lost.',
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep Editing',
+      destructive: true,
+    });
+    if (discard) onClose();
   }, [hasChanges, onClose]);
 
   const handleSave = () => {
@@ -240,11 +237,6 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
     return age > 0 ? age : null;
   }, [localDOBDay, localDOBMonth, localDOBYear]);
 
-  const birthdayValue = `${MONTH_NAMES[localDOBMonth - 1].slice(0, 3)} ${localDOBDay}, ${localDOBYear}`;
-  const sexValue = SEX_OPTIONS.find((s) => s.id === localSex)?.label ?? '';
-  const levelValue = FITNESS_LEVELS.find((l) => l.id === localFitnessLevel)?.label ?? '';
-  const activityValue = ACTIVITY_LEVELS.find((a) => a.id === localActivityLevel)?.label ?? '';
-  const slcValue = SPECIAL_LIFE_CASES.find((s) => s.id === localSLC)?.label ?? 'None';
   const goalsValue = localGoals.length === 0 ? 'None' : `${localGoals.length} selected`;
 
   const detailLabel =
@@ -258,38 +250,29 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
     localSLC === 'injury' ? 'e.g. Left knee' :
     localSLC === 'disability' ? 'Optional' : 'e.g. Hip flexors';
 
-  const saveButton = (
-    <View style={[styles.footer, { backgroundColor: colors.background }]}>
-      <Pressable
-        onPress={handleSave}
-        disabled={!hasChanges}
-        testID="about-done"
-        accessibilityRole="button"
-        accessibilityLabel="Save"
-        accessibilityState={{ disabled: !hasChanges }}
-        style={({ pressed }) => [
-          styles.saveBtn,
-          { backgroundColor: accent, opacity: !hasChanges ? 0.35 : pressed ? 0.85 : 1 },
-        ]}
-      >
-        <Text style={styles.saveBtnText}>Save</Text>
-      </Pressable>
-    </View>
-  );
-
   return (
     <BaseDrawer
       visible={visible}
       onClose={handleCancel}
-      header={<DrawerHeader title="About Me" onClose={handleCancel} />}
+      header={(
+        <DrawerHeader
+          title="About Me"
+          onClose={handleCancel}
+          onDone={handleSave}
+          doneDisabled={!hasChanges}
+          doneTestID="about-done"
+        />
+      )}
       hasTextInput
       stackBehavior="push"
       snapPoints={['90%']}
-      backgroundColor={colors.background}
-      pinnedFooter={saveButton}
+      expand
     >
       <View style={styles.content}>
-        <GroupedSection title="Identity">
+        <GroupedSection
+          title="Identity"
+          footer={`${computedAge !== null ? `Age ${computedAge}. ` : ''}Sex is used for metabolism and BMI estimates.`}
+        >
           <FieldRow
             label="Name"
             value={localName}
@@ -299,47 +282,22 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
             autoCorrect={false}
             testID="about-name"
           />
-          {Platform.OS === 'ios' ? (
-            <ExpandRow
-              label="Birthday"
-              value={computedAge !== null ? `${birthdayValue} · ${computedAge}` : birthdayValue}
-              expanded={open === 'birthday'}
-              onToggle={() => toggleOpen('birthday')}
-              testID="about-birthday"
-            >
-              <View style={styles.pickerWrap}>
-                <DateTimePicker
-                  value={dobDate}
-                  mode="date"
-                  display="spinner"
-                  onChange={handleDOBChange}
-                  maximumDate={new Date()}
-                  themeVariant={isDark ? 'dark' : 'light'}
-                  textColor={wheelText}
-                  style={{ height: 150 }}
-                />
-              </View>
-            </ExpandRow>
-          ) : (
-            <ListRow
-              label="Birthday"
-              value={birthdayValue}
-              chevron
-              onPress={() => setAndroidDobOpen(true)}
-            />
-          )}
-          <ExpandRow label="Biological sex" value={sexValue} expanded={open === 'sex'} onToggle={() => toggleOpen('sex')} testID="about-sex">
-            {SEX_OPTIONS.map((s) => (
-              <OptionRow key={s.id} label={s.label} selected={localSex === s.id} onPress={() => setLocalSex(s.id)} />
-            ))}
-          </ExpandRow>
+          <DateRow label="Birthday" value={dobDate} onChange={handleDOBChange} maximumDate={new Date()} testID="about-birthday" />
+          <MenuRow
+            label="Biological sex"
+            options={SEX_OPTIONS.map((o) => ({ title: o.label }))}
+            selectedIndex={SEX_OPTIONS.findIndex((o) => o.id === localSex)}
+            onSelect={(i) => setLocalSex(SEX_OPTIONS[i].id)}
+            testID="about-sex"
+          />
         </GroupedSection>
-        {Platform.OS === 'android' && androidDobOpen ? (
-          <DateTimePicker value={dobDate} mode="date" display="calendar" onChange={handleDOBChange} maximumDate={new Date()} />
-        ) : null}
-        <Text style={[styles.hint, { color: colors.textMuted }]}>Sex is used for metabolism and BMI estimates.</Text>
 
-        <GroupedSection title="Body">
+        <GroupedSection
+          title="Body"
+          footer={localBodyFat > 0
+            ? `Lean ${leanMass} lbs · Fat ${fatMass} lbs. BMI is estimated from your height and weight.`
+            : 'BMI is estimated from your height and weight. A body fat estimate is fine.'}
+        >
           <ExpandRow
             label="Height"
             value={`${localHFt} ft ${localHIn} in`}
@@ -349,9 +307,9 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
           >
             <View style={styles.wheelRow}>
               <WheelPicker values={HEIGHT_FT_VALUES} selectedValue={localHFt} onValueChange={setLocalHFt}
-                width={90} visibleItems={3} suffix=" ft" textColor={wheelText} mutedColor={wheelMuted} accentColor={accent} bgColor={colors.card} />
+                width={90} visibleItems={3} suffix=" ft" textColor={wheelText} mutedColor={wheelMuted} accentColor={accent} bgColor={wheelBg} />
               <WheelPicker values={HEIGHT_IN_VALUES} selectedValue={localHIn} onValueChange={setLocalHIn}
-                width={90} visibleItems={3} suffix=" in" textColor={wheelText} mutedColor={wheelMuted} accentColor={accent} bgColor={colors.card} />
+                width={90} visibleItems={3} suffix=" in" textColor={wheelText} mutedColor={wheelMuted} accentColor={accent} bgColor={wheelBg} />
             </View>
           </ExpandRow>
           <ExpandRow
@@ -363,7 +321,7 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
           >
             <View style={styles.wheelRow}>
               <WheelPicker values={WEIGHT_VALUES} selectedValue={localWeight} onValueChange={setLocalWeight}
-                width={130} visibleItems={3} suffix=" lbs" textColor={wheelText} mutedColor={wheelMuted} accentColor={accent} bgColor={colors.card} />
+                width={130} visibleItems={3} suffix=" lbs" textColor={wheelText} mutedColor={wheelMuted} accentColor={accent} bgColor={wheelBg} />
             </View>
           </ExpandRow>
           <ExpandRow
@@ -375,7 +333,7 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
           >
             <View style={styles.wheelRow}>
               <WheelPicker values={BODY_FAT_VALUES} selectedValue={localBodyFat || BODY_FAT_VALUES[0]} onValueChange={setLocalBodyFat}
-                width={130} visibleItems={3} textColor={wheelText} mutedColor={wheelMuted} accentColor={accent} bgColor={colors.card}
+                width={130} visibleItems={3} textColor={wheelText} mutedColor={wheelMuted} accentColor={accent} bgColor={wheelBg}
                 formatValue={bodyFatFormatValue} />
             </View>
             <ListRow label="I'm not sure" onPress={() => setLocalBodyFat(0)} />
@@ -398,25 +356,22 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
             </View>
           </View>
         </GroupedSection>
-        <Text style={[styles.hint, { color: colors.textMuted }]}>
-          {localBodyFat > 0
-            ? `Lean ${leanMass} lbs · Fat ${fatMass} lbs. BMI is estimated from your height and weight.`
-            : 'BMI is estimated from your height and weight. A body fat estimate is fine.'}
-        </Text>
-
-        <GroupedSection title="Fitness profile">
-          <ExpandRow label="Fitness level" value={levelValue} expanded={open === 'level'} onToggle={() => toggleOpen('level')} testID="about-level">
-            {FITNESS_LEVELS.map((l) => (
-              <OptionRow key={l.id} label={l.label} selected={localFitnessLevel === l.id} onPress={() => setLocalFitnessLevel(l.id)} />
-            ))}
-          </ExpandRow>
-          <ExpandRow label="Activity level" value={activityValue} expanded={open === 'activity'} onToggle={() => toggleOpen('activity')} testID="about-activity">
-            {ACTIVITY_LEVELS.map((a) => (
-              <OptionRow key={a.id} label={a.label} detail={a.sub} selected={localActivityLevel === a.id} onPress={() => setLocalActivityLevel(a.id)} />
-            ))}
-          </ExpandRow>
+        <GroupedSection title="Fitness profile" footer="Activity level is outside of structured workouts.">
+          <MenuRow
+            label="Fitness level"
+            options={FITNESS_LEVELS.map((l) => ({ title: l.label }))}
+            selectedIndex={FITNESS_LEVELS.findIndex((l) => l.id === localFitnessLevel)}
+            onSelect={(i) => setLocalFitnessLevel(FITNESS_LEVELS[i].id)}
+            testID="about-level"
+          />
+          <MenuRow
+            label="Activity level"
+            options={ACTIVITY_LEVELS.map((l) => ({ title: l.label, subtitle: l.sub }))}
+            selectedIndex={ACTIVITY_LEVELS.findIndex((l) => l.id === localActivityLevel)}
+            onSelect={(i) => setLocalActivityLevel(ACTIVITY_LEVELS[i].id)}
+            testID="about-activity"
+          />
         </GroupedSection>
-        <Text style={[styles.hint, { color: colors.textMuted }]}>Activity level is outside of structured workouts.</Text>
 
         <GroupedSection title="Training goals" footer={`Select all that apply. ${goalsValue}.`}>
           {TRAINING_GOALS.map((g) => (
@@ -425,20 +380,16 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
         </GroupedSection>
 
         <GroupedSection title="Health">
-          <ExpandRow label="Considerations" value={slcValue} expanded={open === 'health'} onToggle={() => toggleOpen('health')} testID="about-health">
-            {SPECIAL_LIFE_CASES.map((s) => (
-              <OptionRow
-                key={s.id}
-                label={s.label}
-                detail={s.sub}
-                selected={localSLC === s.id}
-                onPress={() => {
-                  setLocalSLC(s.id);
-                  setLocalSLCDetail('');
-                }}
-              />
-            ))}
-          </ExpandRow>
+          <MenuRow
+            label="Considerations"
+            options={SPECIAL_LIFE_CASES.map((c) => ({ title: c.label, subtitle: c.id === 'none' ? undefined : c.sub }))}
+            selectedIndex={SPECIAL_LIFE_CASES.findIndex((c) => c.id === localSLC)}
+            onSelect={(i) => {
+              setLocalSLC(SPECIAL_LIFE_CASES[i].id);
+              setLocalSLCDetail('');
+            }}
+            testID="about-health"
+          />
           {localSLC !== 'none' ? (
             <FieldRow
               label={detailLabel}
@@ -448,30 +399,20 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
             />
           ) : null}
         </GroupedSection>
-
-        <View style={{ height: 24 }} />
       </View>
     </BaseDrawer>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12 },
-  hint: {
-    ...IOS_TEXT.footnote,
-    ...FONT.regular,
-    marginHorizontal: 16,
-    marginTop: -15,
-    marginBottom: 22,
+  content: {
+    paddingHorizontal: drawerNative.gutter,
+    paddingTop: drawerNative.contentTop,
+    paddingBottom: drawerNative.contentBottom,
   },
-  footer: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8 },
-  saveBtn: { height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-  saveBtnText: { ...IOS_TEXT.headline, ...FONT.semibold, color: '#fff' },
-
-  pickerWrap: { alignItems: 'center', paddingVertical: 4 },
   wheelRow: { flexDirection: 'row', justifyContent: 'center', gap: 12, paddingVertical: 4 },
 
-  bmiBlock: { paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
+  bmiBlock: { paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: 12, gap: 10 },
   bmiTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   bmiLabel: { ...IOS_TEXT.body, ...FONT.regular },
   bmiValue: { ...IOS_TEXT.body, ...FONT.semibold },

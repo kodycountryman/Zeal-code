@@ -9,6 +9,7 @@ import { ResumeWorkoutAccessory, useIsLiveSession } from '@/components/dock/Nati
 import { useDockQuickActions } from '@/components/dock/useDockQuickActions';
 import RunDockControls from '@/components/run/RunDockControls';
 import { useTrain } from '@/context/TrainContext';
+import { useRunDock } from '@/services/runDock';
 
 // iOS 27+ bottom bar, laid out like the Photos app: Home and Train in a glass
 // pill pinned leading, the "+" quick-actions menu as a round glass button
@@ -36,9 +37,10 @@ export default function ZealTabBar() {
 
   // Legacy /workout and /run paths are redirect shims into Train.
   const activeKey = ['/train', '/workout', '/run'].includes(pathname) ? 'train' : 'home';
-  // On the Run tab the round button on the right is Play / Pause + End, not "+".
+  // During a live run on the Run tab the round button on the right is Pause + End, not "+".
   const { mode } = useTrain();
-  const runMode = activeKey === 'train' && mode === 'run';
+  const runLive = useRunDock((s) => s.live);
+  const runMode = activeKey === 'train' && mode === 'run' && runLive;
 
   return (
     <View

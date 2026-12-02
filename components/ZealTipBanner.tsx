@@ -11,11 +11,9 @@ import {
   Platform,
   PanResponder,
 } from 'react-native';
-import ZealSwitch from '@/components/ZealSwitch';
 import { BreakerGlass } from '@/components/BreakerGlass';
-import BaseDrawer from '@/components/drawers/BaseDrawer';
-import DrawerHeader from '@/components/drawers/DrawerHeader';
-import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
+import Drawer from '@/components/ui/Drawer';
+import { GroupedSection, SwitchRow } from '@/components/drawers/GroupedList';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useAppContext, useZealTheme } from '@/context/AppContext';
@@ -23,6 +21,8 @@ import { ZEAL_TIPS } from '@/constants/zealTips';
 import { useAppTour } from '@/context/AppTourContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { FONT } from '@/constants/typography';
+import { space } from '@/theme/shape';
+import { text } from '@/theme/type';
 
 const ACCENT = '#f87116';
 const BANNER_DELAY_MS = 5500;
@@ -217,34 +217,21 @@ export default function ZealTipBanner() {
       )}
 
       {/* Tap-to-view sheet */}
-      <BaseDrawer
-        visible={modalOpen}
-        onClose={() => setModalOpen(false)}
-        header={<DrawerHeader title="Zeal Tip" onClose={() => setModalOpen(false)} />}
-        backgroundColor={colors.background}
-      >
-        <View style={styles.sheetBody}>
-          <GroupedSection>
-            <View style={styles.tipBlock}>
-              <PlatformIcon name="lightbulb" size={22} color={ACCENT} strokeWidth={2} />
-              <Text style={[styles.sheetTip, { color: colors.text }]}>{currentTip.tip}</Text>
-            </View>
-          </GroupedSection>
-          <GroupedSection footer="Hints shown when you open the app.">
-            <ListRow
-              label="Show Zeal Tips"
-              trailing={
-                <ZealSwitch
-                  value={notifPrefs.zealTipsEnabled}
-                  onValueChange={(v) => saveNotifPrefs({ zealTipsEnabled: v })}
-                  trackColor={{ false: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.15)', true: `${ACCENT}50` }}
-                  thumbColor={notifPrefs.zealTipsEnabled ? ACCENT : (isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.3)')}
-                />
-              }
-            />
-          </GroupedSection>
-        </View>
-      </BaseDrawer>
+      <Drawer visible={modalOpen} onClose={() => setModalOpen(false)} title="Zeal Tip" groupedBackground>
+        <GroupedSection>
+          <View style={styles.tipBlock}>
+            <PlatformIcon name="lightbulb" size={22} color={ACCENT} strokeWidth={2} />
+            <Text style={[text.body, { color: colors.text }]}>{currentTip.tip}</Text>
+          </View>
+        </GroupedSection>
+        <GroupedSection footer="Hints shown when you open the app.">
+          <SwitchRow
+            label="Show Zeal Tips"
+            value={notifPrefs.zealTipsEnabled}
+            onValueChange={(v) => saveNotifPrefs({ zealTipsEnabled: v })}
+          />
+        </GroupedSection>
+      </Drawer>
     </>
   );
 }
@@ -266,9 +253,7 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
     overflow: 'hidden',
   },
-  sheetBody: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12 },
-  tipBlock: { padding: 18, gap: 12 },
-  sheetTip: { fontSize: 17, lineHeight: 24, ...FONT.regular },
+  tipBlock: { padding: space[5], gap: space[3] },
   bannerInner: {
     paddingHorizontal: 14,
     paddingTop: 12,
@@ -315,76 +300,5 @@ const styles = StyleSheet.create({
     height: 2,
     backgroundColor: ACCENT,
     borderRadius: 1,
-  },
-  // Modal
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  modalCard: {
-    width: '100%',
-    borderRadius: 24,
-    borderWidth: 1,
-    padding: 28,
-    alignItems: 'center',
-    gap: 14,
-  },
-  modalIconWrap: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: 'rgba(248,113,22,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(248,113,22,0.3)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalTitle: {
-    fontSize: 20,
-    ...FONT.bold,
-    textAlign: 'center',
-  },
-  modalBody: {
-    fontSize: 15,
-    ...FONT.regular,
-    textAlign: 'center',
-    lineHeight: 23,
-  },
-  divider: {
-    width: '100%',
-    height: 1,
-  },
-  toggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    width: '100%',
-    gap: 12,
-  },
-  toggleLabel: {
-    fontSize: 15,
-    ...FONT.semibold,
-  },
-  toggleSub: {
-    fontSize: 12,
-    ...FONT.regular,
-    marginTop: 2,
-  },
-  gotItBtn: {
-    width: '100%',
-    height: 52,
-    borderRadius: 16,
-    backgroundColor: ACCENT,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-  },
-  gotItText: {
-    fontSize: 16,
-    ...FONT.bold,
-    color: '#fff',
   },
 });

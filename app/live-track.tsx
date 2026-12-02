@@ -11,7 +11,7 @@
  *   - startWorkout(emptyShell) on mount initialises the tracking context.
  *   - addExerciseToActiveWorkout + initExerciseLog wires each new exercise in.
  *   - updateSetLog / markSetDone / addSet / removeSet drive per-set state.
- *   - beginPostWorkout() on Finish → saves log → navigate back → PostWorkoutSheet
+ *   - beginPostWorkout() on Finish → saves log → Workout tab's finished screen
  *     shows on the Workout tab (exactly the same as a planned session).
  *   - resetWorkout() on Discard cleans the context cleanly.
  */
@@ -372,6 +372,7 @@ export default function LiveTrackScreen() {
               onPress: () => {
                 tracking.beginPostWorkout();
                 router.back();
+                router.navigate('/(tabs)/workout' as any);
               },
             },
             {
@@ -422,9 +423,8 @@ export default function LiveTrackScreen() {
 
     const doFinish = () => {
       tracking.beginPostWorkout();
-      // PostWorkoutSheet is a BottomSheetModal portal at root level —
-      // it floats above whatever screen is active after we dismiss.
       router.back();
+      router.navigate('/(tabs)/workout' as any);
     };
 
     const doDiscard = () => {

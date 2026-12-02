@@ -26,6 +26,11 @@ interface DrawerHeaderProps {
   rightContent?: React.ReactNode;
   /** Native look only: a round accent checkmark on the right. */
   onDone?: () => void;
+  /** Dims the checkmark while there is nothing to save. */
+  doneDisabled?: boolean;
+  doneTestID?: string;
+  /** For a drawer with its own sheet color. */
+  titleColor?: string;
 }
 
 /**
@@ -37,7 +42,7 @@ interface DrawerHeaderProps {
  * When onBack is provided, the whole header area also handles a
  * rightward horizontal swipe gesture as a back trigger.
  */
-export default function DrawerHeader({ title, onBack, onClose, rightContent, onDone }: DrawerHeaderProps) {
+export default function DrawerHeader({ title, onBack, onClose, rightContent, onDone, doneDisabled, doneTestID = 'drawer-done', titleColor }: DrawerHeaderProps) {
   const { colors, accent } = useZealTheme();
   // The iOS 27 look: bigger round glass buttons, inset like Apple's sheets.
   const native = useDrawerLook() === 'native';
@@ -97,7 +102,7 @@ export default function DrawerHeader({ title, onBack, onClose, rightContent, onD
 
       {/* Title */}
       <Text
-        style={[styles.title, IS_IOS_27 && styles.titleIOS, native && styles.titleSystem, { color: colors.text }]}
+        style={[styles.title, IS_IOS_27 && styles.titleIOS, native && styles.titleSystem, { color: titleColor ?? colors.text }]}
         numberOfLines={1}
         accessibilityRole="header"
       >
@@ -107,8 +112,17 @@ export default function DrawerHeader({ title, onBack, onClose, rightContent, onD
       {/* Right slot */}
       <View style={[styles.rightSlot, sideStyle]}>
         {rightContent ?? (native && onDone ? (
-          <DrawerHeaderButton symbol="checkmark" prominent tint={accent} diameter={buttonSize} onPress={onDone} testID="drawer-done">
-            <TouchableOpacity onPress={onDone} activeOpacity={0.7} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+          <DrawerHeaderButton symbol="checkmark" prominent tint={accent} diameter={buttonSize} onPress={onDone} disabled={doneDisabled} testID={doneTestID}>
+            <TouchableOpacity
+              onPress={onDone}
+              disabled={doneDisabled}
+              activeOpacity={0.7}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              style={doneDisabled ? styles.disabled : null}
+              testID={doneTestID}
+              accessibilityRole="button"
+              accessibilityLabel="Done"
+            >
               <PlatformIcon name="check" size={22} color={accent} strokeWidth={2.6} />
             </TouchableOpacity>
           </DrawerHeaderButton>
@@ -135,6 +149,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: drawerNative.gutter,
     paddingTop: 2,
   },
+  disabled: { opacity: 0.35 },
   sideNative: { width: drawerNative.headerButton },
   sideWide: { width: 80 },
   leftBtn: {

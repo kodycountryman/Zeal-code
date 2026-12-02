@@ -1,5 +1,6 @@
 import React, { useRef, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
+  Animated,
   Dimensions,
   KeyboardAvoidingView,
   Modal,
@@ -8,6 +9,7 @@ import {
   StyleSheet,
   View,
   useColorScheme,
+  useWindowDimensions,
 } from 'react-native';
 import {
   BottomSheetModal,
@@ -15,8 +17,11 @@ import {
   BottomSheetScrollView,
 } from '@gorhom/bottom-sheet';
 import { useAppContext, useZealTheme } from '@/context/AppContext';
-import { drawerNative, type DrawerLook } from '@/theme/drawer';
+import { drawerNative, DEFAULT_DRAWER_LOOK, type DrawerLook } from '@/theme/drawer';
 import { DrawerLookContext } from '@/components/drawers/drawerLook';
+import { DrawerPickerContext, useDrawerPickerState } from '@/components/drawers/drawerPicker';
+import PickerList from '@/components/drawers/PickerPage';
+import DrawerHeader from '@/components/drawers/DrawerHeader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IS_IOS_27 } from '@/constants/platform';
 import { useNativeUI } from '@/services/breakers';
@@ -49,11 +54,13 @@ interface BaseDrawerProps {
   stackBehavior?: 'push' | 'replace';
   snapPoints?: string[];
   backgroundColor?: string;
+  /** For a drawer with its own art (Advent): paints the whole sheet, in either look. */
+  sheetColor?: string;
   /** iOS 27+: always open at the full-height detent (for content that changes height, e.g. forms with expanding rows). */
   expand?: boolean;
   /** Scrolls the content back to the top whenever this value changes (e.g. a tab switch). */
   scrollResetKey?: string | number;
-  /** 'native' = the iOS 27 look (system sheet surface, Apple's sizes). Default 'classic'. */
+  /** 'native' = the iOS 27 look (system sheet surface, Apple's sizes). Default: DEFAULT_DRAWER_LOOK. */
   look?: DrawerLook;
   /** iOS 27+: rests at half height or full, like Apple's own long sheets. */
   resizable?: boolean;
@@ -85,7 +92,7 @@ function useNativeSurface() {
 export default function BaseDrawer(props: BaseDrawerProps) {
   const native27 = useNativeUI('sheets');
   return (
-    <DrawerLookContext.Provider value={props.look ?? 'classic'}>
+    <DrawerLookContext.Provider value={props.look ?? DEFAULT_DRAWER_LOOK}>
       {native27 ? <NativeSheetDrawer {...props} /> : <GorhomDrawer {...props} />}
     </DrawerLookContext.Provider>
   );
@@ -104,24 +111,31 @@ function NativeSheetDrawer({
   pinnedFooter,
   hasTextInput = false,
   backgroundColor,
+  sheetColor,
   expand = false,
   scrollResetKey,
-  look = 'classic',
+  look = DEFAULT_DRAWER_LOOK,
   resizable = false,
 }: BaseDrawerProps) {
   const { colors } = useZealTheme();
   const surface = useNativeSurface();
   const [scrolled, setScrolled] = useState(false);
-  const glass = look === 'native' && surface.glass;
-  const bodyColor = look === 'native'
+  const glass = look === 'native' && surface.glass && !sheetColor;
+  const fadeColor = sheetColor ?? surface.solid;
+  const bodyColor = sheetColor ?? (look === 'native'
     ? (surface.glass ? 'transparent' : surface.solid)
-    : backgroundColor ?? colors.card;
+    : backgroundColor ?? colors.card);
   const insets = useSafeAreaInsets();
   const [headerHeight, setHeaderHeight] = useState(0);
   const [contentHeight, setContentHeight] = useState(0);
   const [pinnedHeight, setPinnedHeight] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
   useEffect(() => { scrollRef.current?.scrollTo({ y: 0, animated: false }); setScrolled(false); }, [scrollResetKey]);
+  const picker = useDrawerPickerState();
+  const { reset: resetPicker } = picker;
+  const { width } = useWindowDimensions();
+  const [pickerHeaderHeight, setPickerHeaderHeight] = useState(0);
+  const [pickerContentHeight, setPickerContentHeight] = useState(0);
 
   // One sizing language for every drawer (callers' maxHeight / snapPoints no
   // longer apply on iOS 27+): a drawer opens straight to its own full size,
@@ -134,10 +148,14 @@ function NativeSheetDrawer({
     // still sliding in), use a neutral mid height.
     if (contentHeight <= 0) return [SCREEN_HEIGHT * UNMEASURED_FRACTION];
 
-    const fit = SHEET_TOP_PADDING + headerHeight + contentHeight + pinnedHeight;
+    const own = SHEET_TOP_PADDING + headerHeight + contentHeight + pinnedHeight;
+    // A picker page with a longer list than the drawer makes the sheet taller while it's open.
+    const fit = picker.isOpen
+      ? Math.max(own, SHEET_TOP_PADDING + pickerHeaderHeight + pickerContentHeight + insets.bottom)
+      : own;
     const fullViewport = SCREEN_HEIGHT - Math.max(insets.top, 0) - FULL_TOP_MARGIN;
     return fit < fullViewport ? [fit] : ['large'];
-  }, [resizable, expand, headerHeight, contentHeight, pinnedHeight, insets.top]);
+  }, [resizable, expand, headerHeight, contentHeight, pinnedHeight, insets.top, insets.bottom, picker.isOpen, pickerHeaderHeight, pickerContentHeight]);
 
   // Reset measurements so the drawer re-fits on the next open. This runs from the
   // Modal's onDismiss (after the close animation has finished), not when `visible`
@@ -148,7 +166,10 @@ function NativeSheetDrawer({
     setContentHeight(0);
     setPinnedHeight(0);
     setScrolled(false);
-  }, []);
+    setPickerHeaderHeight(0);
+    setPickerContentHeight(0);
+    resetPicker();
+  }, [resetPicker]);
 
   // A swipe-down dismisses natively and only then reports onRequestClose, so the
   // sheet is already off screen here; onDismiss doesn't fire on that path.
@@ -182,29 +203,62 @@ function NativeSheetDrawer({
         { backgroundColor: bodyColor, paddingTop: SHEET_TOP_PADDING },
       ]}
     >
-      {header ? (
-        <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>{header}</View>
-      ) : null}
-      {look === 'native' ? (
-        <View style={styles.flex}>
-          {scroller}
-          {scrolled ? (
-            // Content fades out under the header instead of being cut off.
-            <LinearGradient
-              pointerEvents="none"
-              colors={[surface.solid, `${surface.solid}00`]}
-              style={styles.headerFade}
-            />
+      <View style={styles.flex}>
+        {/* The drawer itself. A picker page pushes it aside; it stays mounted so nothing is lost.
+            Both slide the full width with no fade: fading a parent stops Apple's glass buttons drawing. */}
+        <Animated.View
+          style={[styles.flex, {
+            transform: [{ translateX: picker.progress.interpolate({ inputRange: [0, 1], outputRange: [0, -width] }) }],
+          }]}
+          pointerEvents={picker.isOpen ? 'none' : 'auto'}
+          accessibilityElementsHidden={picker.isOpen}
+        >
+          {header ? (
+            <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>{header}</View>
           ) : null}
-        </View>
-      ) : (
-        scroller
-      )}
-      {pinnedFooter ? (
-        <View onLayout={(e) => setPinnedHeight(e.nativeEvent.layout.height + insets.bottom)} style={{ paddingBottom: insets.bottom }}>
-          {pinnedFooter}
-        </View>
-      ) : null}
+          {look === 'native' ? (
+            <View style={styles.flex}>
+              {scroller}
+              {scrolled ? (
+                // Content fades out under the header instead of being cut off.
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={[fadeColor, `${fadeColor}00`]}
+                  style={styles.headerFade}
+                />
+              ) : null}
+            </View>
+          ) : (
+            scroller
+          )}
+          {pinnedFooter ? (
+            <View onLayout={(e) => setPinnedHeight(e.nativeEvent.layout.height + insets.bottom)} style={{ paddingBottom: insets.bottom }}>
+              {pinnedFooter}
+            </View>
+          ) : null}
+        </Animated.View>
+        {picker.spec ? (
+          <Animated.View
+            style={[StyleSheet.absoluteFill, {
+              transform: [{ translateX: picker.progress.interpolate({ inputRange: [0, 1], outputRange: [width, 0] }) }],
+            }]}
+            pointerEvents={picker.isOpen ? 'auto' : 'none'}
+          >
+            <View onLayout={(e) => setPickerHeaderHeight(e.nativeEvent.layout.height)}>
+              <DrawerHeader title={picker.spec.title} onBack={picker.close} onClose={picker.close} />
+            </View>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              bounces={false}
+              contentInsetAdjustmentBehavior="never"
+              onContentSizeChange={(_w, h) => setPickerContentHeight(h)}
+              contentContainerStyle={{ paddingBottom: insets.bottom }}
+            >
+              <PickerList spec={picker.spec} onPicked={picker.close} />
+            </ScrollView>
+          </Animated.View>
+        ) : null}
+      </View>
     </View>
   );
 
@@ -222,16 +276,18 @@ function NativeSheetDrawer({
       onDismiss={resetMeasurements}
     >
       <SheetConfigurator detents={detents} grabberVisible transparentBackground={glass} />
-      {hasTextInput ? (
-        <KeyboardAvoidingView
-          style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          {body}
-        </KeyboardAvoidingView>
-      ) : (
-        body
-      )}
+      <DrawerPickerContext.Provider value={picker.host}>
+        {hasTextInput ? (
+          <KeyboardAvoidingView
+            style={styles.flex}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            {body}
+          </KeyboardAvoidingView>
+        ) : (
+          body
+        )}
+      </DrawerPickerContext.Provider>
     </Modal>
   );
 }
@@ -253,8 +309,9 @@ function GorhomDrawer({
   stackBehavior,
   snapPoints,
   backgroundColor,
+  sheetColor,
   scrollResetKey,
-  look = 'classic',
+  look = DEFAULT_DRAWER_LOOK,
 }: BaseDrawerProps) {
   const { colors } = useZealTheme();
   const surface = useNativeSurface();
@@ -266,6 +323,10 @@ function GorhomDrawer({
   const [headerHeight, setHeaderHeight] = useState(0);
   const gorhomScrollRef = useRef<any>(null);
   useEffect(() => { gorhomScrollRef.current?.scrollTo?.({ y: 0, animated: false }); }, [scrollResetKey]);
+  // Same picker pages as the native sheet, swapped in without the slide.
+  const picker = useDrawerPickerState();
+  const { reset: resetPicker } = picker;
+  const page = picker.isOpen ? picker.spec : null;
 
   const maxContentSize = maxHeight ?? SCREEN_HEIGHT * 0.88;
 
@@ -276,15 +337,17 @@ function GorhomDrawer({
     } else {
       dismissingRef.current = true;
       ref.current?.dismiss();
+      resetPicker();
     }
-  }, [visible, ref]);
+  }, [visible, ref, resetPicker]);
 
   const handleDismiss = useCallback(() => {
+    resetPicker();
     if (!dismissingRef.current) {
       onClose();
     }
     dismissingRef.current = false;
-  }, [onClose]);
+  }, [onClose, resetPicker]);
 
   const renderBackdrop = useCallback(
     (props: any) => (
@@ -309,7 +372,7 @@ function GorhomDrawer({
       }
     : {};
 
-  const sheetBgColor = look === 'native' ? surface.solid : backgroundColor ?? colors.card;
+  const sheetBgColor = sheetColor ?? (look === 'native' ? surface.solid : backgroundColor ?? colors.card);
   const dynamicProps = snapPoints
     ? { snapPoints, enableDynamicSizing: false, topInset: topOffset }
     : { enableDynamicSizing: true, maxDynamicContentSize: maxContentSize, topInset: topOffset };
@@ -327,22 +390,27 @@ function GorhomDrawer({
       stackBehavior={stackBehavior}
       {...keyboardProps}
     >
-      {header ? (
-        <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
-          {header}
-        </View>
-      ) : null}
-      <BottomSheetScrollView
-        ref={gorhomScrollRef}
-        showsVerticalScrollIndicator={false}
-        bounces={false}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={header ? { paddingBottom: headerHeight } : undefined}
-      >
-        {children}
-        {footer}
-        {pinnedFooter}
-      </BottomSheetScrollView>
+      <DrawerPickerContext.Provider value={picker.host}>
+        {header ? (
+          <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
+            {page ? <DrawerHeader title={page.title} onBack={picker.close} onClose={picker.close} /> : header}
+          </View>
+        ) : null}
+        <BottomSheetScrollView
+          ref={gorhomScrollRef}
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={header ? { paddingBottom: headerHeight } : undefined}
+        >
+          <View style={page ? styles.hidden : undefined}>
+            {children}
+            {footer}
+            {pinnedFooter}
+          </View>
+          {page ? <PickerList spec={page} onPicked={picker.close} /> : null}
+        </BottomSheetScrollView>
+      </DrawerPickerContext.Provider>
     </BottomSheetModal>
   );
 }
@@ -351,6 +419,9 @@ export { BaseDrawer };
 export type { BaseDrawerProps };
 
 const styles = StyleSheet.create({
+  hidden: {
+    display: 'none',
+  },
   flex: {
     flex: 1,
   },

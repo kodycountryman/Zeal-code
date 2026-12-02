@@ -1,22 +1,15 @@
 import React, { useState, useCallback } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  Modal,
-  ScrollView,
-  Platform,
-} from 'react-native';
-import { PlatformIcon } from '@/components/PlatformIcon';
+import { View, Text, StyleSheet } from 'react-native';
 import { useZealTheme } from '@/context/AppContext';
-import BaseDrawer from '@/components/drawers/BaseDrawer';
-import DrawerHeader from '@/components/drawers/DrawerHeader';
+import Drawer from '@/components/ui/Drawer';
+import Button from '@/components/Button';
+import { EmptyState } from '@/components/ui';
+import { ExpandRow, GroupedSection, ListRow, MenuRow, OptionRow } from '@/components/drawers/GroupedList';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import type { HealthImportItem, DuplicateCandidate } from '@/context/WorkoutTrackingContext';
 
 import { WORKOUT_STYLE_KEYS as WORKOUT_STYLES, MUSCLE_GROUPS } from '@/constants/workoutStyles';
-import { FONT } from '@/constants/typography';
+import { text } from '@/theme/type';
 
 function formatTime(iso: string): string {
   const d = new Date(iso);
@@ -43,229 +36,121 @@ function formatDuration(min: number): string {
   return m > 0 ? `${h}h ${m}m` : `${h}h`;
 }
 
+/** "TraditionalStrengthTraining" -> "Traditional Strength Training". */
+const activityName = (type: string) =>
+  type.replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').replace(/([a-z])([A-Z])/g, '$1 $2').trim() || 'Workout';
+
 interface ImportReviewCardProps {
   item: HealthImportItem;
-  index: number;
   total: number;
-  colors: any;
-  accent: string;
-  isDark: boolean;
   onAccept: (style: string, muscles: string[]) => void;
   onSkip: () => void;
 }
 
-function ImportReviewCard({ item, index, total, colors, accent, isDark, onAccept, onSkip }: ImportReviewCardProps) {
+function ImportReviewCard({ item, total, onAccept, onSkip }: ImportReviewCardProps) {
   const [style, setStyle] = useState<string>(item.suggestedStyle);
   const [selectedMuscles, setSelectedMuscles] = useState<string[]>([]);
+  const [musclesOpen, setMusclesOpen] = useState(false);
 
   const toggleMuscle = useCallback((m: string) => {
     setSelectedMuscles(prev => prev.includes(m) ? prev.filter(x => x !== m) : [...prev, m]);
   }, []);
 
-  const inputBg = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)';
-  const chipBg = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)';
-
   return (
-    <View style={styles.reviewCard}>
-      {total > 1 && (
-        <View style={styles.progressRow}>
-          <Text style={[styles.progressText, { color: colors.textMuted }]}>{index + 1} of {total}</Text>
-          <View style={styles.progressDots}>
-            {Array.from({ length: total }, (_, i) => (
-              <View
-                key={i}
-                style={[styles.dot, { backgroundColor: i === index ? accent : colors.border, width: i === index ? 16 : 6 }]}
-              />
-            ))}
-          </View>
-        </View>
-      )}
+    <>
+      <GroupedSection
+        title={activityName(item.activityType)}
+        footer={total > 1 ? `1 of ${total} to review.` : undefined}
+      >
+        <ListRow label="Source" value={item.sourceName ?? 'Apple Health'} />
+        <ListRow label="When" value={`${formatDate(item.dateStr)}, ${formatTime(item.startDate)}`} />
+        <ListRow label="Duration" value={formatDuration(item.duration)} />
+        {(item.calories ?? 0) > 0 ? <ListRow label="Calories" value={`${Math.round(item.calories!)} kcal`} /> : null}
+      </GroupedSection>
 
-      <View style={[styles.healthInfoCard, { backgroundColor: inputBg, borderColor: colors.border }]}>
-        <View style={styles.healthInfoRow}>
-          <View style={[styles.healthIconWrap, { backgroundColor: `${accent}18` }]}>
-            <PlatformIcon name="watch" size={18} color={accent} />
-          </View>
-          <View style={styles.healthInfoText}>
-            <Text style={[styles.healthTitle, { color: colors.text }]}>
-              {item.activityType.replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').replace(/([a-z])([A-Z])/g, '$1 $2').trim() || 'Workout'}
-            </Text>
-            <Text style={[styles.healthSource, { color: colors.textSecondary }]}>
-              {item.sourceName ?? 'Apple Health'} · {formatDate(item.dateStr)}
-            </Text>
-          </View>
-        </View>
+      <GroupedSection title="Log it as">
+        <MenuRow
+          label="Style"
+          options={WORKOUT_STYLES.map(title => ({ title }))}
+          selectedIndex={(WORKOUT_STYLES as readonly string[]).indexOf(style)}
+          placeholder={style}
+          onSelect={(i) => setStyle(WORKOUT_STYLES[i])}
+          testID="health-import-style"
+        />
+        <ExpandRow
+          label="Muscles"
+          value={selectedMuscles.length === 0 ? 'Optional' : selectedMuscles.length > 2 ? `${selectedMuscles.length} selected` : selectedMuscles.join(', ')}
+          expanded={musclesOpen}
+          onToggle={() => setMusclesOpen(o => !o)}
+        >
+          {MUSCLE_GROUPS.map(m => (
+            <OptionRow key={m} label={m} selected={selectedMuscles.includes(m)} onPress={() => toggleMuscle(m)} />
+          ))}
+        </ExpandRow>
+      </GroupedSection>
 
-        <View style={styles.healthStatsRow}>
-          <View style={styles.healthStat}>
-            <PlatformIcon name="clock" size={13} color={colors.textSecondary} />
-            <Text style={[styles.healthStatValue, { color: colors.text }]}>{formatTime(item.startDate)}</Text>
-            <Text style={[styles.healthStatLabel, { color: colors.textMuted }]}>start</Text>
-          </View>
-          <View style={[styles.healthStatDivider, { backgroundColor: colors.border }]} />
-          <View style={styles.healthStat}>
-            <PlatformIcon name="clock" size={13} color={colors.textSecondary} />
-            <Text style={[styles.healthStatValue, { color: colors.text }]}>{formatDuration(item.duration)}</Text>
-            <Text style={[styles.healthStatLabel, { color: colors.textMuted }]}>duration</Text>
-          </View>
-          {(item.calories ?? 0) > 0 && (
-            <>
-              <View style={[styles.healthStatDivider, { backgroundColor: colors.border }]} />
-              <View style={styles.healthStat}>
-                <PlatformIcon name="flame" size={13} color="#f87116" />
-                <Text style={[styles.healthStatValue, { color: colors.text }]}>{Math.round(item.calories!)}</Text>
-                <Text style={[styles.healthStatLabel, { color: colors.textMuted }]}>kcal</Text>
-              </View>
-            </>
-          )}
-        </View>
+      <View style={styles.actions}>
+        <Button label="Add to Log" onPress={() => onAccept(style, selectedMuscles)} size="lg" fullWidth testID="health-import-add" />
+        <Button label="Skip" onPress={onSkip} variant="secondary" size="lg" fullWidth testID="health-import-skip" />
       </View>
-
-      <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>WORKOUT STYLE</Text>
-      <View style={styles.chipsWrap}>
-        {WORKOUT_STYLES.map(s => (
-          <TouchableOpacity
-            key={s}
-            style={[
-              styles.chip,
-              { backgroundColor: style === s ? `${accent}18` : chipBg, borderColor: style === s ? accent : colors.border },
-            ]}
-            onPress={() => setStyle(s)}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.chipText, { color: style === s ? accent : colors.text }]}>{s}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-        MUSCLE GROUPS{' '}
-        <Text style={{ fontWeight: '400' as const, opacity: 0.6 }}>(optional)</Text>
-      </Text>
-      <View style={styles.chipsWrap}>
-        {MUSCLE_GROUPS.map(m => (
-          <TouchableOpacity
-            key={m}
-            style={[
-              styles.chip,
-              { backgroundColor: selectedMuscles.includes(m) ? `${accent}18` : chipBg, borderColor: selectedMuscles.includes(m) ? accent : colors.border },
-            ]}
-            onPress={() => toggleMuscle(m)}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.chipText, { color: selectedMuscles.includes(m) ? accent : colors.text }]}>{m}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      <View style={styles.actionRow}>
-        <TouchableOpacity style={[styles.skipBtn, { borderColor: colors.border }]} onPress={onSkip} activeOpacity={0.7}>
-          <Text style={[styles.skipBtnText, { color: colors.textSecondary }]}>Skip</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.addBtn, { backgroundColor: accent }]} onPress={() => onAccept(style, selectedMuscles)} activeOpacity={0.85}>
-          <PlatformIcon name="check-circle" size={16} color="#fff" />
-          <Text style={styles.addBtnText}>Add to Log</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
+    </>
   );
 }
 
 interface DuplicateCardProps {
   dup: DuplicateCandidate;
-  colors: any;
-  isDark: boolean;
   onSame: () => void;
   onKeepBoth: () => void;
   onDismiss: () => void;
 }
 
-function DuplicateCard({ dup, colors, isDark, onSame, onKeepBoth, onDismiss }: DuplicateCardProps) {
-  const warnBg = isDark ? 'rgba(245,158,11,0.08)' : 'rgba(245,158,11,0.06)';
-  const infoBg = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)';
+function DuplicateCard({ dup, onSame, onKeepBoth, onDismiss }: DuplicateCardProps) {
+  const zealWhen = [
+    formatDate(dup.zealLog.date),
+    dup.zealLog.startTime != null ? formatTime(dup.zealLog.startTime) : null,
+    formatDuration(dup.zealLog.duration),
+  ].filter(Boolean).join(' · ');
+  const healthWhen = [
+    formatDate(dup.healthImport.dateStr),
+    formatTime(dup.healthImport.startDate),
+    formatDuration(dup.healthImport.duration),
+  ].join(' · ');
 
   return (
-    <View style={[styles.dupCard, { backgroundColor: warnBg, borderColor: 'rgba(245,158,11,0.28)' }]}>
-      <View style={styles.dupHeader}>
-        <View style={styles.dupHeaderLeft}>
-          <PlatformIcon name="alert-circle" size={16} color="#f59e0b" />
-          <Text style={[styles.dupTitle, { color: colors.text }]}>Possible Duplicate</Text>
-        </View>
-        <TouchableOpacity onPress={onDismiss} activeOpacity={0.7} hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}>
-          <PlatformIcon name="x" size={16} color={colors.textMuted} />
-        </TouchableOpacity>
+    <>
+      <GroupedSection
+        title="Possible duplicate"
+        footer="Your watch also recorded a workout around this time. Were they the same session?"
+      >
+        <ListRow
+          label={dup.zealLog.workoutName || dup.zealLog.workoutStyle}
+          subtitle={zealWhen}
+          value="Zeal+"
+        />
+        <ListRow
+          label={activityName(dup.healthImport.activityType)}
+          subtitle={healthWhen}
+          value={dup.healthImport.sourceName?.split(' ')[0] ?? 'Health'}
+        />
+      </GroupedSection>
+
+      <View style={styles.actions}>
+        <Button label="Same Workout" onPress={onSame} size="lg" fullWidth />
+        <Button label="Keep Both" onPress={onKeepBoth} variant="secondary" size="lg" fullWidth />
+        <Button label="Decide Later" onPress={onDismiss} variant="tertiary" />
       </View>
-
-      <Text style={[styles.dupSub, { color: colors.textSecondary }]}>
-        Your watch also recorded a workout around this time. Were they the same session?
-      </Text>
-
-      <View style={styles.dupCompareRow}>
-        <View style={[styles.dupSession, { backgroundColor: infoBg, borderColor: colors.border }]}>
-          <View style={[styles.dupBadge, { backgroundColor: 'rgba(248,113,22,0.15)', marginBottom: 6 }]}>
-            <Text style={[styles.dupBadgeText, { color: '#f87116' }]}>ZEAL</Text>
-          </View>
-          <Text style={[styles.dupSessionName, { color: colors.text }]} numberOfLines={2}>
-            {dup.zealLog.workoutName || dup.zealLog.workoutStyle}
-          </Text>
-          <Text style={[styles.dupSessionDetail, { color: colors.textSecondary }]}>
-            {formatDate(dup.zealLog.date)} · {formatDuration(dup.zealLog.duration)}
-          </Text>
-          {dup.zealLog.startTime != null && (
-            <Text style={[styles.dupSessionDetail, { color: colors.textMuted }]}>
-              {formatTime(dup.zealLog.startTime)}
-            </Text>
-          )}
-        </View>
-
-        <PlatformIcon name="chevron-right" size={16} color={colors.textMuted} />
-
-        <View style={[styles.dupSession, { backgroundColor: infoBg, borderColor: colors.border }]}>
-          <View style={[styles.dupBadge, { backgroundColor: 'rgba(34,197,94,0.12)', marginBottom: 6, flexDirection: 'row', gap: 4 }]}>
-            <PlatformIcon name="watch" size={9} color="#22c55e" />
-            <Text style={[styles.dupBadgeText, { color: '#22c55e' }]}>
-              {dup.healthImport.sourceName?.split(' ')[0]?.toUpperCase() ?? 'HEALTH'}
-            </Text>
-          </View>
-          <Text style={[styles.dupSessionName, { color: colors.text }]} numberOfLines={2}>
-            {dup.healthImport.activityType.replace(/([A-Z])/g, ' $1').trim() || 'Workout'}
-          </Text>
-          <Text style={[styles.dupSessionDetail, { color: colors.textSecondary }]}>
-            {formatDate(dup.healthImport.dateStr)} · {formatDuration(dup.healthImport.duration)}
-          </Text>
-          <Text style={[styles.dupSessionDetail, { color: colors.textMuted }]}>
-            {formatTime(dup.healthImport.startDate)}
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.dupActionRow}>
-        <TouchableOpacity
-          style={[styles.dupKeepBothBtn, { borderColor: colors.border }]}
-          onPress={onKeepBoth}
-          activeOpacity={0.7}
-        >
-          <PlatformIcon name="copy" size={13} color={colors.textSecondary} />
-          <Text style={[styles.dupKeepBothText, { color: colors.textSecondary }]}>Keep Both</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.dupSameBtn} onPress={onSame} activeOpacity={0.85}>
-          <PlatformIcon name="check-circle" size={14} color="#fff" />
-          <Text style={styles.dupSameBtnText}>Same Workout</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
+    </>
   );
 }
 
 export default function HealthImportSheet() {
-  const { colors, accent, isDark } = useZealTheme();
+  const { colors } = useZealTheme();
   const tracking = useWorkoutTracking();
 
   const pendingImports = tracking.pendingHealthImports;
   const duplicates = tracking.duplicateCandidates;
   const hasDups = duplicates.length > 0;
   const hasImports = pendingImports.length > 0;
-  const hasAny = hasDups || hasImports;
 
   const activeDup = duplicates[0] ?? null;
   const activeImport = pendingImports[0] ?? null;
@@ -276,375 +161,41 @@ export default function HealthImportSheet() {
     ? `${duplicates.length} possible duplicate${duplicates.length > 1 ? 's' : ''}`
     : hasImports
       ? `${pendingImports.length} workout${pendingImports.length > 1 ? 's' : ''} to review`
-      : 'All caught up';
-
-  const header = (
-    <View>
-      <DrawerHeader title="Health Sync" onClose={handleClose} />
-      <Text style={[styles.sheetSub, { color: colors.textSecondary, textAlign: 'center', marginTop: -8, marginBottom: 6 }]}>
-        {headerSubtitle}
-      </Text>
-    </View>
-  );
+      : undefined;
 
   return (
-    <BaseDrawer visible={tracking.healthImportReviewVisible} onClose={handleClose} header={header} expand backgroundColor={colors.background}>
-      <View style={styles.nativeBody}>
-        {hasDups && activeDup ? (
-          <DuplicateCard
-            key={activeDup.id}
-            dup={activeDup}
-            colors={colors}
-            isDark={isDark}
-            onSame={() => tracking.mergeDuplicate(activeDup.id)}
-            onKeepBoth={() => tracking.keepBothDuplicate(activeDup.id)}
-            onDismiss={() => tracking.dismissDuplicate(activeDup.id)}
-          />
-        ) : hasImports && activeImport ? (
-          <ImportReviewCard
-            key={activeImport.id}
-            item={activeImport}
-            index={0}
-            total={pendingImports.length}
-            colors={colors}
-            accent={accent}
-            isDark={isDark}
-            onAccept={(style, muscles) => tracking.acceptHealthImport(activeImport, style, muscles)}
-            onSkip={() => tracking.dismissHealthImport(activeImport.id)}
-          />
-        ) : (
-          <View style={styles.allDoneWrap}>
-            <View style={[styles.allDoneIcon, { backgroundColor: `${accent}15` }]}>
-              <PlatformIcon name="check-circle" size={32} color={accent} />
-            </View>
-            <Text style={[styles.allDoneTitle, { color: colors.text }]}>All caught up!</Text>
-            <Text style={[styles.allDoneSub, { color: colors.textSecondary }]}>
-              All Health workouts have been reviewed.
-            </Text>
-            <TouchableOpacity style={[styles.doneBtn, { backgroundColor: accent }]} onPress={handleClose} activeOpacity={0.85}>
-              <Text style={styles.doneBtnText}>Done</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-      </View>
-    </BaseDrawer>
+    <Drawer visible={tracking.healthImportReviewVisible} onClose={handleClose} title="Health Sync" expand groupedBackground>
+      {headerSubtitle ? <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{headerSubtitle}</Text> : null}
+      {hasDups && activeDup ? (
+        <DuplicateCard
+          key={activeDup.id}
+          dup={activeDup}
+          onSame={() => tracking.mergeDuplicate(activeDup.id)}
+          onKeepBoth={() => tracking.keepBothDuplicate(activeDup.id)}
+          onDismiss={() => tracking.dismissDuplicate(activeDup.id)}
+        />
+      ) : hasImports && activeImport ? (
+        <ImportReviewCard
+          key={activeImport.id}
+          item={activeImport}
+          total={pendingImports.length}
+          onAccept={(style, muscles) => tracking.acceptHealthImport(activeImport, style, muscles)}
+          onSkip={() => tracking.dismissHealthImport(activeImport.id)}
+        />
+      ) : (
+        <EmptyState
+          icon="check-circle"
+          title="All caught up!"
+          message="All Health workouts have been reviewed."
+          actionLabel="Done"
+          onAction={handleClose}
+        />
+      )}
+    </Drawer>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    padding: 20,
-    paddingBottom: Platform.OS === 'ios' ? 36 : 24,
-    maxHeight: '92%',
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 16,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 18,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  headerIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sheetTitle: {
-    fontSize: 18,
-    ...FONT.bold,
-    letterSpacing: -0.3,
-  },
-  sheetSub: {
-    fontSize: 12,
-    fontWeight: '400' as const,
-    marginTop: 1,
-  },
-  scroll: {
-    flex: 1,
-  },
-  nativeBody: {
-    paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 24,
-  },
-
-  reviewCard: {
-    gap: 14,
-  },
-  progressRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  progressText: {
-    fontSize: 12,
-    fontWeight: '500' as const,
-  },
-  progressDots: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  dot: {
-    height: 6,
-    borderRadius: 3,
-  },
-  healthInfoCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 14,
-    gap: 12,
-  },
-  healthInfoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  healthIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  healthInfoText: {
-    flex: 1,
-    gap: 3,
-  },
-  healthTitle: {
-    fontSize: 15,
-    fontWeight: '600' as const,
-    letterSpacing: -0.2,
-  },
-  healthSource: {
-    fontSize: 12,
-    fontWeight: '400' as const,
-  },
-  healthStatsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  healthStat: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 3,
-  },
-  healthStatValue: {
-    fontSize: 15,
-    fontWeight: '700' as const,
-    letterSpacing: -0.3,
-  },
-  healthStatLabel: {
-    fontSize: 10,
-    fontWeight: '400' as const,
-    letterSpacing: 0.3,
-    textTransform: 'uppercase' as const,
-  },
-  healthStatDivider: {
-    width: 1,
-    height: 32,
-    opacity: 0.4,
-  },
-  sectionLabel: {
-    fontSize: 10,
-    fontWeight: '600' as const,
-    letterSpacing: 0.8,
-  },
-  chipsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  chip: {
-    borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 13,
-    paddingVertical: 7,
-  },
-  chipText: {
-    fontSize: 13,
-    fontWeight: '500' as const,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 2,
-  },
-  skipBtn: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingVertical: 14,
-    alignItems: 'center',
-  },
-  skipBtnText: {
-    fontSize: 15,
-    fontWeight: '600' as const,
-  },
-  addBtn: {
-    flex: 2,
-    borderRadius: 14,
-    paddingVertical: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-  },
-  addBtnText: {
-    color: '#fff',
-    fontSize: 15,
-    ...FONT.bold,
-  },
-
-  dupCard: {
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 16,
-    gap: 12,
-  },
-  dupHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  dupHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  dupTitle: {
-    fontSize: 15,
-    fontWeight: '700' as const,
-    letterSpacing: -0.2,
-  },
-  dupSub: {
-    fontSize: 13,
-    fontWeight: '400' as const,
-    lineHeight: 18,
-  },
-  dupCompareRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  dupSession: {
-    flex: 1,
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 11,
-    gap: 2,
-  },
-  dupBadge: {
-    borderRadius: 6,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    alignSelf: 'flex-start',
-    alignItems: 'center',
-  },
-  dupBadgeText: {
-    fontSize: 9,
-    fontWeight: '800' as const,
-    letterSpacing: 0.5,
-  },
-  dupSessionName: {
-    fontSize: 12,
-    fontWeight: '600' as const,
-    letterSpacing: -0.1,
-  },
-  dupSessionDetail: {
-    fontSize: 11,
-    fontWeight: '400' as const,
-  },
-  dupActionRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  dupKeepBothBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingVertical: 12,
-  },
-  dupKeepBothText: {
-    fontSize: 13,
-    fontWeight: '600' as const,
-  },
-  dupSameBtn: {
-    flex: 2,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-    backgroundColor: '#22c55e',
-    borderRadius: 12,
-    paddingVertical: 12,
-  },
-  dupSameBtnText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '700' as const,
-    letterSpacing: -0.1,
-  },
-
-  allDoneWrap: {
-    alignItems: 'center',
-    paddingVertical: 36,
-    gap: 10,
-  },
-  allDoneIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-  },
-  allDoneTitle: {
-    fontSize: 22,
-    ...FONT.bold,
-    letterSpacing: -0.4,
-  },
-  allDoneSub: {
-    fontSize: 14,
-    fontWeight: '400' as const,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-  doneBtn: {
-    borderRadius: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 48,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  doneBtnText: {
-    color: '#fff',
-    fontSize: 16,
-    ...FONT.bold,
-  },
+  subtitle: { ...text.footnote, textAlign: 'center', marginBottom: 14 },
+  actions: { gap: 10 },
 });

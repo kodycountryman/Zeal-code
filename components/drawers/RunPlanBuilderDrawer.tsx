@@ -1,17 +1,11 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-  ActivityIndicator,
-  Alert,
-  TextInput,
-} from 'react-native';
-import BaseDrawer from '@/components/drawers/BaseDrawer';
-import DrawerHeader from '@/components/drawers/DrawerHeader';
+import { View, Text, StyleSheet, Alert } from 'react-native';
+import Drawer from '@/components/ui/Drawer';
+import Button from '@/components/Button';
+import Chip from '@/components/Chip';
+import { GroupedSection, ListRow, OptionRow, FieldRow } from '@/components/drawers/GroupedList';
 import { PlatformIcon } from '@/components/PlatformIcon';
+import type { AppIconName } from '@/constants/iconMap';
 import { useZealTheme, useAppContext, type WorkoutPlan } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useSubscription } from '@/context/SubscriptionContext';
@@ -24,7 +18,9 @@ import {
   type ExperienceLevel,
 } from '@/services/planConstants';
 import { generateRunPlanSchedule, type GenerateRunPlanInput } from '@/services/planEngine';
-import { FONT } from '@/constants/typography';
+import { drawerNative } from '@/theme/drawer';
+import { radius, space } from '@/theme/shape';
+import { text } from '@/theme/type';
 
 interface Props {
   visible: boolean;
@@ -191,536 +187,150 @@ export default function RunPlanBuilderDrawer({ visible, onClose }: Props) {
   }, [selectedGoal, cfg, experienceLevel, daysPerWeek, targetPaceSecPerMile, ctx, handleClose]);
 
   // ─── Render ────────────────────────────────────────────────────────────
-  const headerContent = (
-    <DrawerHeader
-      title="New Run Plan"
-      onBack={step > 1 ? handleBack : undefined}
-      onClose={step === 1 ? handleClose : undefined}
-    />
+  const progressWidth = `${(step / 5) * 100}%` as const;
+  const check = <PlatformIcon name="check" size={16} color={accent} strokeWidth={3} />;
+
+  const footerButton = (
+    <View style={styles.footer}>
+      <Button
+        label={step === 5 ? 'Start Plan' : 'Continue'}
+        onPress={step === 5 ? handleGenerate : handleNext}
+        disabled={!canAdvance || isSaving}
+        loading={isSaving}
+        size="lg"
+        fullWidth
+      />
+    </View>
   );
 
-  const progressPct = (step / 5) * 100;
-
   return (
-    <BaseDrawer visible={visible} onClose={handleClose} header={headerContent}>
-      {/* Progress bar */}
-      <View style={styles.progressWrap}>
-        <View style={[styles.progressTrack, { backgroundColor: colors.border }]}>
-          <View style={[styles.progressFill, { width: `${progressPct}%`, backgroundColor: accent }]} />
+    <Drawer
+      visible={visible}
+      onClose={handleClose}
+      onBack={step > 1 ? handleBack : undefined}
+      title="New Run Plan"
+      headerExtra={
+        <View style={[styles.progressBar, { backgroundColor: colors.border }]} accessibilityLabel={`Step ${step} of 5`}>
+          <View style={[styles.progressFill, { width: progressWidth, backgroundColor: accent }]} />
         </View>
-        <Text style={[styles.progressLabel, { color: colors.textMuted }]}>Step {step} of 5</Text>
-      </View>
+      }
+      pinnedFooter={footerButton}
+      expand
+      scrollResetKey={step}
+      hasTextInput
+      groupedBackground
+    >
+      {/* ── Step 1: Goal ── */}
+      {step === 1 && (
+        <GroupedSection title="What are you training for?" footer="Pick a goal — we'll build a periodized plan around it.">
+          {RUN_PLAN_GOAL_OPTIONS.map((opt) => {
+            const selected = selectedGoal === opt.id;
+            const isLocked = !hasPro && opt.id !== 'run_5k';
+            const meta = `${opt.defaultWeeks} weeks · ${opt.defaultDaysPerWeek} days/wk${opt.raceDistanceMiles ? ` · ${opt.raceDistanceMiles} mi race` : ''}`;
+            return (
+              <ListRow
+                key={opt.id}
+                icon={opt.icon as AppIconName}
+                iconColor={selected ? accent : colors.textSecondary}
+                label={opt.label}
+                subtitle={`${opt.description}\n${meta}`}
+                value={isLocked ? 'Pro' : undefined}
+                trailing={selected ? check : undefined}
+                onPress={() => {
+                  if (isLocked) {
+                    showProGate('runPlans', openPaywall);
+                    return;
+                  }
+                  setSelectedGoal(opt.id);
+                }}
+              />
+            );
+          })}
+        </GroupedSection>
+      )}
 
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* ── Step 1: Goal ────────────────────────────────────────────── */}
-        {step === 1 && (
-          <View style={styles.stepContent}>
-            <Text style={[styles.stepTitle, { color: colors.text }]}>What are you training for?</Text>
-            <Text style={[styles.stepSub, { color: colors.textSecondary }]}>
-              Pick a goal — we'll build a periodized plan around it.
-            </Text>
-            <View style={{ gap: 10 }}>
-              {RUN_PLAN_GOAL_OPTIONS.map((opt) => {
-                const selected = selectedGoal === opt.id;
-                const isLocked = !hasPro && opt.id !== 'run_5k';
-                return (
-                  <TouchableOpacity
-                    key={opt.id}
-                    style={[
-                      styles.optionRow,
-                      {
-                        backgroundColor: colors.cardSecondary,
-                        borderColor: selected ? accent : colors.border,
-                        opacity: isLocked ? 0.6 : 1,
-                      },
-                      selected && { backgroundColor: `${accent}12` },
-                    ]}
-                    onPress={() => {
-                      if (isLocked) {
-                        showProGate('runPlans', openPaywall);
-                        return;
-                      }
-                      setSelectedGoal(opt.id);
-                    }}
-                    activeOpacity={0.75}
-                  >
-                    <View style={[styles.optionIconWrap, { backgroundColor: selected ? `${accent}25` : `${colors.border}80` }]}>
-                      <PlatformIcon name={opt.icon as any} size={18} color={selected ? accent : colors.textSecondary} />
-                    </View>
-                    <View style={styles.optionBody}>
-                      <View style={styles.optionLabelRow}>
-                        <Text style={[styles.optionLabel, { color: selected ? accent : colors.text }]}>{opt.label}</Text>
-                        {isLocked && <PlatformIcon name="crown" size={12} color="#d4a93e" />}
-                      </View>
-                      <Text style={[styles.optionDescription, { color: colors.textSecondary }]}>
-                        {opt.description}
-                      </Text>
-                      <Text style={[styles.optionMeta, { color: colors.textMuted }]}>
-                        {opt.defaultWeeks} weeks · {opt.defaultDaysPerWeek} days/wk
-                        {opt.raceDistanceMiles ? ` · ${opt.raceDistanceMiles} mi race` : ''}
-                      </Text>
-                    </View>
-                    {selected && <PlatformIcon name="check-circle" size={20} color={accent} />}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-        )}
+      {/* ── Step 2: Experience ── */}
+      {step === 2 && (
+        <GroupedSection title="What's your experience level?" footer="We'll scale your weekly mileage to match.">
+          {EXPERIENCE_OPTIONS.map((opt) => (
+            <OptionRow
+              key={opt.value}
+              label={opt.label}
+              detail={cfg
+                ? `${opt.description}\nStart: ~${cfg.startingWeeklyMilesByLevel[opt.value]}mi/wk · Peak: ~${cfg.peakWeeklyMilesByLevel[opt.value]}mi/wk`
+                : opt.description}
+              selected={experienceLevel === opt.value}
+              onPress={() => setExperienceLevel(opt.value)}
+            />
+          ))}
+        </GroupedSection>
+      )}
 
-        {/* ── Step 2: Experience ───────────────────────────────────────── */}
-        {step === 2 && (
-          <View style={styles.stepContent}>
-            <Text style={[styles.stepTitle, { color: colors.text }]}>What's your experience level?</Text>
-            <Text style={[styles.stepSub, { color: colors.textSecondary }]}>
-              We'll scale your weekly mileage to match.
-            </Text>
-            <View style={{ gap: 10 }}>
-              {EXPERIENCE_OPTIONS.map((opt) => {
-                const selected = experienceLevel === opt.value;
-                return (
-                  <TouchableOpacity
-                    key={opt.value}
-                    style={[
-                      styles.optionRow,
-                      {
-                        backgroundColor: colors.cardSecondary,
-                        borderColor: selected ? accent : colors.border,
-                      },
-                      selected && { backgroundColor: `${accent}12` },
-                    ]}
-                    onPress={() => setExperienceLevel(opt.value)}
-                    activeOpacity={0.75}
-                  >
-                    <View style={styles.optionBody}>
-                      <Text style={[styles.optionLabel, { color: selected ? accent : colors.text }]}>{opt.label}</Text>
-                      <Text style={[styles.optionDescription, { color: colors.textSecondary }]}>
-                        {opt.description}
-                      </Text>
-                      {cfg && (
-                        <Text style={[styles.optionMeta, { color: colors.textMuted }]}>
-                          Start: ~{cfg.startingWeeklyMilesByLevel[opt.value]}mi/wk · Peak: ~{cfg.peakWeeklyMilesByLevel[opt.value]}mi/wk
-                        </Text>
-                      )}
-                    </View>
-                    {selected && <PlatformIcon name="check-circle" size={20} color={accent} />}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-        )}
-
-        {/* ── Step 3: Days Per Week ────────────────────────────────────── */}
-        {step === 3 && cfg && (
-          <View style={styles.stepContent}>
-            <Text style={[styles.stepTitle, { color: colors.text }]}>How many days per week can you run?</Text>
-            <Text style={[styles.stepSub, { color: colors.textSecondary }]}>
-              Recommended: {cfg.defaultDaysPerWeek} days/week for {cfg.shortLabel}
-            </Text>
-            <View style={styles.pillRow}>
-              {[3, 4, 5, 6].map((days) => {
-                const selected = daysPerWeek === days;
-                return (
-                  <TouchableOpacity
-                    key={days}
-                    style={[
-                      styles.dayPill,
-                      { backgroundColor: selected ? accent : colors.cardSecondary, borderColor: selected ? accent : colors.border },
-                    ]}
-                    onPress={() => setDaysPerWeek(days)}
-                    activeOpacity={0.75}
-                  >
-                    <Text style={[styles.dayPillNumber, { color: selected ? '#fff' : colors.text }]}>{days}</Text>
-                    <Text style={[styles.dayPillLabel, { color: selected ? '#fff' : colors.textMuted }]}>days</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-        )}
-
-        {/* ── Step 4: Target Time (optional) ───────────────────────────── */}
-        {step === 4 && cfg && (
-          <View style={styles.stepContent}>
-            <Text style={[styles.stepTitle, { color: colors.text }]}>
-              {cfg.raceDistanceMiles
-                ? `Target ${cfg.shortLabel} time? (Optional)`
-                : 'Target pace? (Optional)'}
-            </Text>
-            <Text style={[styles.stepSub, { color: colors.textSecondary }]}>
-              {cfg.raceDistanceMiles
-                ? `We'll calibrate your training paces around this goal. Skip if you don't have one.`
-                : 'Leave blank to use defaults based on your experience level.'}
-            </Text>
-            {cfg.raceDistanceMiles ? (
-              <>
-                <TextInput
-                  value={targetTimeInput}
-                  onChangeText={setTargetTimeInput}
-                  placeholder={cfg.raceDistanceMiles >= 13 ? 'e.g. 1:45:00' : 'e.g. 25:00'}
-                  placeholderTextColor={colors.textMuted}
-                  keyboardType="numbers-and-punctuation"
-                  style={[
-                    styles.textInput,
-                    {
-                      color: colors.text,
-                      borderColor: targetPaceSecPerMile ? accent : colors.border,
-                      backgroundColor: colors.cardSecondary,
-                    },
-                  ]}
-                />
-                <Text style={[styles.helperText, { color: colors.textMuted }]}>
-                  Format: {cfg.raceDistanceMiles >= 13 ? 'hours:minutes:seconds' : 'minutes:seconds'}
-                </Text>
-                {targetPaceSecPerMile && (
-                  <View style={[styles.paceBadge, { backgroundColor: `${accent}15`, borderColor: `${accent}40` }]}>
-                    <PlatformIcon name="target" size={14} color={accent} />
-                    <Text style={[styles.paceBadgeText, { color: accent }]}>
-                      Target pace: {formatPaceDisplay(targetPaceSecPerMile)}
-                    </Text>
-                  </View>
-                )}
-              </>
-            ) : (
-              <View style={[styles.infoBox, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
-                <PlatformIcon name="info" size={16} color={colors.textSecondary} />
-                <Text style={[styles.infoBoxText, { color: colors.textSecondary }]}>
-                  General running plans rotate easy / tempo / speed / recovery weeks.
-                  Pace targets will use defaults calibrated to your experience level.
-                </Text>
-              </View>
-            )}
-          </View>
-        )}
-
-        {/* ── Step 5: Review ──────────────────────────────────────────── */}
-        {step === 5 && cfg && experienceLevel && daysPerWeek && (
-          <View style={styles.stepContent}>
-            <Text style={[styles.stepTitle, { color: colors.text }]}>Ready to go?</Text>
-            <Text style={[styles.stepSub, { color: colors.textSecondary }]}>
-              Here's your plan at a glance.
-            </Text>
-
-            <View style={[styles.reviewCard, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
-              <View style={styles.reviewHeader}>
-                <View style={[styles.reviewIconWrap, { backgroundColor: `${accent}20` }]}>
-                  <PlatformIcon name={cfg.icon as any} size={22} color={accent} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.reviewTitle, { color: colors.text }]}>{cfg.label}</Text>
-                  <Text style={[styles.reviewSub, { color: colors.textSecondary }]}>{cfg.description}</Text>
-                </View>
-              </View>
-
-              <View style={[styles.reviewDivider, { backgroundColor: colors.border }]} />
-
-              <View style={styles.reviewStatsRow}>
-                <View style={styles.reviewStat}>
-                  <Text style={[styles.reviewStatValue, { color: accent }]}>{cfg.defaultWeeks}</Text>
-                  <Text style={[styles.reviewStatLabel, { color: colors.textMuted }]}>weeks</Text>
-                </View>
-                <View style={[styles.reviewStatDivider, { backgroundColor: colors.border }]} />
-                <View style={styles.reviewStat}>
-                  <Text style={[styles.reviewStatValue, { color: accent }]}>{daysPerWeek}</Text>
-                  <Text style={[styles.reviewStatLabel, { color: colors.textMuted }]}>days/wk</Text>
-                </View>
-                <View style={[styles.reviewStatDivider, { backgroundColor: colors.border }]} />
-                <View style={styles.reviewStat}>
-                  <Text style={[styles.reviewStatValue, { color: accent }]}>{cfg.longRunPeakMiles}</Text>
-                  <Text style={[styles.reviewStatLabel, { color: colors.textMuted }]}>peak long mi</Text>
-                </View>
-              </View>
-
-              <View style={[styles.reviewDivider, { backgroundColor: colors.border }]} />
-
-              <View style={{ gap: 6 }}>
-                <View style={styles.reviewMetaRow}>
-                  <Text style={[styles.reviewMetaLabel, { color: colors.textMuted }]}>Experience</Text>
-                  <Text style={[styles.reviewMetaValue, { color: colors.text }]}>
-                    {EXPERIENCE_OPTIONS.find(e => e.value === experienceLevel)?.label}
-                  </Text>
-                </View>
-                <View style={styles.reviewMetaRow}>
-                  <Text style={[styles.reviewMetaLabel, { color: colors.textMuted }]}>Weekly mileage</Text>
-                  <Text style={[styles.reviewMetaValue, { color: colors.text }]}>
-                    {cfg.startingWeeklyMilesByLevel[experienceLevel]} → {cfg.peakWeeklyMilesByLevel[experienceLevel]} mi
-                  </Text>
-                </View>
-                {targetPaceSecPerMile && (
-                  <View style={styles.reviewMetaRow}>
-                    <Text style={[styles.reviewMetaLabel, { color: colors.textMuted }]}>Target pace</Text>
-                    <Text style={[styles.reviewMetaValue, { color: accent }]}>
-                      {formatPaceDisplay(targetPaceSecPerMile)}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            </View>
-          </View>
-        )}
-
-        <View style={{ height: 80 }} />
-      </ScrollView>
-
-      {/* ── Footer CTA ──────────────────────────────────────────────────── */}
-      <View style={[styles.footer, { borderTopColor: colors.border, backgroundColor: colors.background }]}>
-        <TouchableOpacity
-          style={[
-            styles.primaryButton,
-            {
-              backgroundColor: canAdvance ? accent : colors.border,
-              opacity: canAdvance ? 1 : 0.5,
-            },
-          ]}
-          onPress={step === 5 ? handleGenerate : handleNext}
-          disabled={!canAdvance || isSaving}
-          activeOpacity={0.85}
+      {/* ── Step 3: Days per week ── */}
+      {step === 3 && cfg && (
+        <GroupedSection
+          title="How many days per week can you run?"
+          footer={`Recommended: ${cfg.defaultDaysPerWeek} days/week for ${cfg.shortLabel}`}
         >
-          {isSaving ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <Text style={styles.primaryButtonText}>
-              {step === 5 ? 'Start Plan' : 'Continue'}
-            </Text>
-          )}
-        </TouchableOpacity>
-      </View>
-    </BaseDrawer>
+          <View style={styles.chips}>
+            {[3, 4, 5, 6].map((days) => (
+              <Chip key={days} label={`${days} days`} variant="selectable" selected={daysPerWeek === days} onPress={() => setDaysPerWeek(days)} />
+            ))}
+          </View>
+        </GroupedSection>
+      )}
+
+      {/* ── Step 4: Target time (optional) ── */}
+      {step === 4 && cfg && (cfg.raceDistanceMiles ? (
+        <GroupedSection
+          title={`Target ${cfg.shortLabel} time? (Optional)`}
+          footer={`Format: ${cfg.raceDistanceMiles >= 13 ? 'hours:minutes:seconds' : 'minutes:seconds'}. We'll calibrate your training paces around this goal. Skip if you don't have one.`}
+        >
+          <FieldRow
+            label="Target time"
+            value={targetTimeInput}
+            onChangeText={setTargetTimeInput}
+            placeholder={cfg.raceDistanceMiles >= 13 ? 'e.g. 1:45:00' : 'e.g. 25:00'}
+            keyboardType="numbers-and-punctuation"
+          />
+          {targetPaceSecPerMile ? (
+            <ListRow label="Target pace" value={formatPaceDisplay(targetPaceSecPerMile)} />
+          ) : null}
+        </GroupedSection>
+      ) : (
+        <GroupedSection title="Target pace? (Optional)" footer="Leave blank to use defaults based on your experience level.">
+          <Text style={[text.subhead, styles.info, { color: colors.textSecondary }]}>
+            General running plans rotate easy / tempo / speed / recovery weeks. Pace targets will use defaults calibrated to your experience level.
+          </Text>
+        </GroupedSection>
+      ))}
+
+      {/* ── Step 5: Review ── */}
+      {step === 5 && cfg && experienceLevel && daysPerWeek && (
+        <>
+          <GroupedSection title="Ready to go?">
+            <ListRow icon={cfg.icon as AppIconName} label={cfg.label} subtitle={cfg.description} />
+          </GroupedSection>
+          <GroupedSection title="Your plan at a glance">
+            <ListRow label="Length" value={`${cfg.defaultWeeks} weeks`} />
+            <ListRow label="Days per week" value={String(daysPerWeek)} />
+            <ListRow label="Peak long run" value={`${cfg.longRunPeakMiles} mi`} />
+            <ListRow label="Experience" value={EXPERIENCE_OPTIONS.find(e => e.value === experienceLevel)?.label} />
+            <ListRow label="Weekly mileage" value={`${cfg.startingWeeklyMilesByLevel[experienceLevel]} → ${cfg.peakWeeklyMilesByLevel[experienceLevel]} mi`} />
+            {targetPaceSecPerMile ? (
+              <ListRow label="Target pace" value={formatPaceDisplay(targetPaceSecPerMile)} />
+            ) : null}
+          </GroupedSection>
+        </>
+      )}
+    </Drawer>
   );
 }
 
 const styles = StyleSheet.create({
-  progressWrap: {
-    paddingHorizontal: 18,
-    paddingTop: 4,
-    paddingBottom: 10,
-    gap: 6,
-  },
-  progressTrack: {
-    height: 3,
-    borderRadius: 2,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: 3,
-    borderRadius: 2,
-  },
-  progressLabel: {
-    fontSize: 10,
-    ...FONT.bold,
-    letterSpacing: 1,
-  },
-  content: {
-    paddingHorizontal: 18,
-    paddingBottom: 24,
-  },
-  stepContent: {
-    gap: 12,
-  },
-  stepTitle: {
-    fontSize: 22,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -0.5,
-  },
-  stepSub: {
-    fontSize: 14,
-    ...FONT.regular,
-    lineHeight: 20,
-    marginBottom: 4,
-  },
-  optionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  optionIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  optionBody: {
-    flex: 1,
-    gap: 2,
-  },
-  optionLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  optionLabel: {
-    fontSize: 15,
-    ...FONT.bold,
-  },
-  optionDescription: {
-    fontSize: 12,
-    ...FONT.regular,
-    lineHeight: 17,
-  },
-  optionMeta: {
-    fontSize: 11,
-    ...FONT.medium,
-    marginTop: 3,
-  },
-  pillRow: {
-    flexDirection: 'row',
-    gap: 10,
-    flexWrap: 'wrap',
-  },
-  dayPill: {
-    flexBasis: '22%',
-    flexGrow: 1,
-    minWidth: 70,
-    paddingVertical: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    alignItems: 'center',
-    gap: 2,
-  },
-  dayPillNumber: {
-    fontSize: 24,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -0.5,
-  },
-  dayPillLabel: {
-    fontSize: 10,
-    ...FONT.semibold,
-    letterSpacing: 0.5,
-  },
-  textInput: {
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    fontSize: 18,
-    ...FONT.semibold,
-    letterSpacing: 0.5,
-  },
-  helperText: {
-    fontSize: 11,
-    ...FONT.regular,
-  },
-  paceBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignSelf: 'flex-start',
-  },
-  paceBadgeText: {
-    fontSize: 13,
-    ...FONT.bold,
-  },
-  infoBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  infoBoxText: {
-    flex: 1,
-    fontSize: 13,
-    ...FONT.regular,
-    lineHeight: 19,
-  },
-  reviewCard: {
-    padding: 18,
-    borderRadius: 20,
-    borderWidth: 1,
-    gap: 14,
-  },
-  reviewHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  reviewIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  reviewTitle: {
-    fontSize: 18,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -0.3,
-  },
-  reviewSub: {
-    fontSize: 12,
-    ...FONT.regular,
-    lineHeight: 17,
-    marginTop: 2,
-  },
-  reviewDivider: {
-    height: StyleSheet.hairlineWidth,
-  },
-  reviewStatsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  reviewStat: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 2,
-  },
-  reviewStatValue: {
-    fontSize: 22,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -0.5,
-  },
-  reviewStatLabel: {
-    fontSize: 10,
-    ...FONT.bold,
-    letterSpacing: 0.8,
-  },
-  reviewStatDivider: {
-    width: StyleSheet.hairlineWidth,
-    height: 28,
-  },
-  reviewMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  reviewMetaLabel: {
-    fontSize: 12,
-    ...FONT.medium,
-  },
-  reviewMetaValue: {
-    fontSize: 13,
-    ...FONT.bold,
-  },
-  footer: {
-    paddingHorizontal: 18,
-    paddingTop: 12,
-    paddingBottom: 20,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  primaryButton: {
-    paddingVertical: 16,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryButtonText: {
-    fontSize: 16,
-    ...FONT.bold,
-    color: '#fff',
-  },
+  progressBar: { height: 3, marginHorizontal: drawerNative.gutter, borderRadius: radius.bar },
+  progressFill: { height: 3, borderRadius: radius.bar },
+  footer: { paddingHorizontal: drawerNative.gutter, paddingVertical: space[2] },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: space[4] },
+  info: { paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: space[4] },
 });

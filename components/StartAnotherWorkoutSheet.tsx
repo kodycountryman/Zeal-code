@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import BaseDrawer from '@/components/drawers/BaseDrawer';
-import DrawerHeader from '@/components/drawers/DrawerHeader';
+import Drawer from '@/components/ui/Drawer';
 import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
 import { GroupedSection, OptionRow } from '@/components/drawers/GroupedList';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
@@ -69,18 +68,15 @@ export default function StartAnotherWorkoutSheet({ visible, onClose, onComplete 
     </DrawerHeaderButton>
   );
 
-  const header = (
-    <DrawerHeader
+  return (
+    <Drawer
+      visible={visible}
+      onClose={close}
       title={TITLES[step]}
-      onClose={step === 1 ? close : undefined}
       onBack={step > 1 ? () => setStep((s) => s - 1) : undefined}
       rightContent={action}
-    />
-  );
-
-  return (
-    <BaseDrawer visible={visible} onClose={close} header={header}>
-      <View style={styles.content}>
+      groupedBackground
+    >
         {step === 1 && (
           <GroupedSection>
             {DURATION_CHIPS.map((d) => (
@@ -109,13 +105,11 @@ export default function StartAnotherWorkoutSheet({ visible, onClose, onComplete 
             ))}
           </GroupedSection>
         )}
-      </View>
-    </BaseDrawer>
+    </Drawer>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12 },
   fallbackAction: { height: 32, paddingHorizontal: 14, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   fallbackActionText: { color: '#fff', ...IOS_TEXT.subheadline, ...FONT.semibold },
 });

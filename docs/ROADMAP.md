@@ -301,16 +301,83 @@ Status: **SIGNED OFF** (owner, 2026-12-02)
 - [x] Screen checked on the simulator: Workout tab looks the same
 - Still hardcoded in these files (next passes, only with owner OK on the look): greys, white, cyan, ~150 rgba values, radii and font sizes in `workout.tsx` (484 values), and the Workout cards still use the older glass card (not the Home shell) because the Workout tab is meant to stay as it is
 
+## Phase 14F: Workout tab fixes and Run tab layout
+Status: **ACTIVE** (promoted by the owner 2026-12-02, ahead of the rest of the design system)
+
+Done when:
+- [x] List view: an open exercise shows only your own sets; no partner line (one-set-at-a-time view and the partner rest timer unchanged)
+- [x] Supersets read as one continuous card: no boxed header or link bands; the accent bar runs unbroken from header to last movement, open set logger included
+- [x] Run tab order: map (about 25% shorter), run type + Start Run buttons (same buttons as Modify + Start Workout), This Week, Challenges (hidden with its header when there is none), Recent Activity (See All), Personal Records
+- [x] Standard bottom bar with + on the idle Run tab; Pause / End stay there only while a run is live
+- [x] Each seen on screen
+
+Built 2026-12-02, committed the same day (phase sign-off still open). Choices made: the run type button is the selector (iOS opens the type menu; Android keeps its chips above Start Run); the run plan row sits under This Week; the next planned run card stays under the buttons on rest days; PR card order unchanged. Seen: Run tab top to bottom, live run with Pause / End, Advent candy cane button (forced on for the screenshot), superset list and open set logger with a partner on. Not seen: Android, light theme, no-challenge state, rest-day frost with the new buttons.
+
+Follow-up (owner, 2026-12-02): with a run plan started, the buttons live in a plan card laid out like Today's Workout (`components/run/RunPlanCard.tsx`): label, week, run type title, plan chip and details, then Plan (Change Run Type, View Run Plan) and Start Run. It shows today's run or the next one. No plan: run type + Start Run under the map. This replaced the "next planned run" card. Seen: plan card, Plan menu, type override, rest-day frost over the card and no-plan row (both forced for the check). Not seen: a day with a run due, hybrid plan, intervals note, Android.
+
+Follow-up (owner, 2026-12-02): the 8-week trend is now the third row of the This Week card (titled "Last 8 weeks", since the mileage row already gives this week's total).
+
+### Finished-workout screen (built 2026-12-02 in `components/workout/FinishedWorkout.tsx`, committed 2026-12-02; phase sign-off still open)
+- No cards: small check, "<name> complete" (tap opens the summary), then stats on the background.
+- Stats: time, volume, sets; PRs and points (hidden when zero). Then "Next: <day> · <session>" when a plan is started.
+- Three round glass buttons: Share (the share card), Rate (stars, effort, mood), Save (to Build Workout's Saved tab).
+- One wide button below: Start another workout (opens Quick or Custom).
+- Two or more in a day: show the newest with a quiet "+1 more today" that opens the day's logs.
+- Fix "1 exercises" wording. Run tab gets the same look later, after this one is approved.
+- Owner, after the first build: buttons sit just above the tabs; the summary is centred in the space above them.
+- Owner, second pass: Finish no longer opens the rating sheet (rating is only from Rate or the summary); the gap below the wide button matches the gap above it. A later rating now scores from the saved log (it used the live session, which could zero the points). The PR celebration that sat in the auto-opened sheet no longer appears; the PR count shows on the screen.
+- Seen in the simulator (dark): the screen, Save, Rate, Share, summary tap, Quick/Custom menu, Custom sheet, "+1 more" list (forced for the test). Quick Workout run through to Finish and a later 5-star rating also seen (4 to 6 pts). Not seen: finishing from Log a Workout's live screen, light theme, Android (no Quick/Custom menu there: the button opens Custom), free-account save limit.
+- Noticed, not fixed: the summary can mark "Personal record" on a set while the log counts no PRs; Home's done card shows "0 min" for a very short workout; the rating sheet's chosen stars look the same shape as empty ones.
+- Owner, third pass: Home's "<name> complete" title is muted ("+1 pts" now reads "+1 pt"), and a logged workout now matches Today's Run: opens at half height (headline volume, sets/PRs/score, rating, notes), pull up for exercises, details, Share and Delete Workout. Tapping the done card on Home opens it there instead of jumping to the Workout tab. The rating sheet can now open over Home too.
+- Seen in the simulator: half and full height, Share, edit mode, rating sheet from Home and Workout. Not seen: Delete Workout, a manual log, opening from the calendar, light theme, Android and older iOS.
+- Owner, fourth pass (log drawer approved): Home gets a "Challenges" header with Advent Run under it, after Today and Training Score. When Start Run is armed for the challenge, the Run tab's plan card shows the challenge instead (day, distance, miles so far) and the Plan button becomes the run type button. Both seen in the simulator; starting that run from the new card not exercised. Way back (owner asked): in challenge mode the left button reads My Plan (Cancel with no plan), and opening the run plan also drops it; both seen with a plan, not without one.
+
+## Design system: what is still planned (owner asked to keep this, 2026-12-02)
+In order, after Phase 14F:
+1. **Finish 14E, drawers:** see the drawers not seen yet; light theme; a check that flags drawers skipping the shared pieces; the run summary inside Run Log; decide the centered pop-ups (superset prompt, plan choice, warm-up/cool-down/recovery info, PR celebration, Pro style intro, mileage goal, medals, paywall).
+2. **Insights, Athlete Profile, Awards** on the shared pieces; fix the Awards mismatch.
+3. **Onboarding, Paywall, Login and the rest.**
+4. **Alerts and toasts:** move the system alerts to `confirm()` / `notice()` and every toast to `toast.show()`.
+5. **Workout tab, second pass:** greys, rgba values, radii and font sizes in `workout.tsx` (only with the owner's OK on any look change).
+6. **Leftover cards:** Home Outdoor / 75 Hard, in-run section cards, Nutrition.
+7. **Lock down:** remove old shims and aliases; audit at zero hardcoded values.
+8. **Phase 15 (proposed):** real iOS glass for drawers and toasts.
+
 ## Phase 14E: Design system, drawers (native iOS look)
-Status: **ACTIVE** (owner approved the target look 2026-12-02)
+Status: **PAUSED** (owner approved the target look 2026-12-02; paused the same day for Phase 14F; drawer work committed 2026-12-02)
 
 Target: as close to iOS 26/27 sheets as possible. System glass surface (see-through at half height, more solid when full); round glass X and round accent checkmark; sentence-case section titles; rounder groups (about 26), taller rows (about 52), dividers inset both sides; pop-up menus for choices; Apple's compact date/time pills; content fades under the header; sub-pages slide inside the same sheet.
 
 Done when:
 - [x] Reference screenshots of Apple's own iOS 27 drawers taken and the numbers matched to them
-- [x] The look is opt-in per drawer, from shared pieces and `theme/drawer.ts`
+- [x] The look comes from shared pieces and `theme/drawer.ts`; since 2026-12-02 it is the default for every drawer (owner)
 - [x] Pilot: Run Settings rebuilt; **owner approved it 2026-12-02**
 - [ ] The other drawers moved in small batches, with screenshots
+
+### Drawer sweep (2026-12-02)
+Outer sheet (2026-12-02): the new look is the default for every drawer (`DEFAULT_DRAWER_LOOK`); Metric picker, Metric detail and Advent moved onto the shared drawer and header.
+Insides rebuilt: Run Settings, Log a Run, About Me, Edit Partner, Log a Workout, Change Workout.
+Profile and settings rebuilt (2026-12-02, committed 2026-12-02): Athlete Profile, Achievement, Settings, Color Theme, Equipment, Help/FAQ, Health import, Finish Profile, Training Score, Insights, Metric picker, Metric detail, Streak. Seen in the simulator: all but Health import and Finish Profile. Not exercised: reminder time pills (notifications are off in the simulator), saving Settings with the checkmark, account linking.
+Also fixed: a profile photo showed as a large square in the iOS 27 top bar; photos can now be removed.
+Remaining 26 insides rebuilt (2026-12-02, committed 2026-12-02): Workout 15, Plans 5, Run 5, Zeal Tip 1.
+Seen in the simulator (19, dark mode only): Full Calendar, Workout Log Detail, Build Workout, Exercise Detail, Muscle Readiness, Rest Editor, Add to Workout, Post-Workout (top half), Day Logs, Plan Type Chooser, Workout Plan (step 1), Active Plan, Plan Schedule, Plan Day Preview, Run History, Run Log, Run Plan Builder, Run Active Plan, Advent.
+Not seen yet (7): Exercise Catalog, Plan Workout, Workout Preview, Start Another Workout, How to log sets, Style Tracker, Zeal Tip.
+Fixed while checking: Add to Workout opened short and see-through, with the Finish Workout button showing through; it now opens full height.
+Still the old look inside: the run summary in Run Log (`RunSummary`, shared with the post-run screen).
+Still to do: a check that flags drawers skipping the shared pieces.
+
+Centered pop-ups (not drawers; decide separately): superset prompt, plan choice, warm-up/cool-down/recovery info, PR celebration, Pro style intro, mileage goal, medals, paywall.
+Not reachable today: 6 nutrition sheets (tab hidden), 75 Hard progress drawer (unused).
+
+Pickers (owner decision 2026-12-02): picker rows no longer pop a menu. The options slide in as a page inside the drawer, like iOS Settings. One switch, `DEFAULT_PICKER_STYLE` in `theme/drawer.ts`, covers every picker row; the rebuild for Apple's pop-up menu is no longer needed.
+Tab headers (2026-12-02): Home's name sits left like Workout and Run, all the same size and closer to the profile button.
+- **View Workout Plan from the Workout tab shows nothing** (seen 2026-12-02): the Active Plan drawer is mounted only on Home, so it appears later, when you switch to Home.
+- **Active Plan "Start Today's Run/Workout" uses old routes** (found in code 2026-12-02, not tried): pushes `/run` and `/(tabs)/workout`; Day Preview uses `/(tabs)/train?mode=`.
+- **Pace can read "8:60"** (seen 2026-12-02, Run History): `formatPace` rounds the seconds up to 60 without carrying the minute.
+- **Calendar leaves out runs** (seen 2026-12-02): a day with a logged run says "Nothing logged this day".
+- **Workout tab stopped taking taps once** (seen 2026-12-02 in the simulator): the dock still worked; a relaunch fixed it; three retries did not reproduce it. Watch for it on a phone.
+- **Discarding a finished run asks twice** (seen 2026-12-02): one prompt from the summary, then a second from the Run tab.
+- **Run Plan marks a rest day done when any run was logged that day** (seen 2026-12-02).
 
 ## Parking lot (not scheduled; promote only when the owner says so)
 
@@ -361,3 +428,13 @@ Rule: nothing leaves this list unless it was built (move it to a phase) or the o
 ### Dev tools
 - Native iOS tab bar pill can't be switched off by the breaker; fonts and header text only change on reload.
 - Remaining breaker panels: Generation, Features, Motion and haptics, Debug overlays, Health and sensors.
+
+### Bugs noticed
+- **Change Workout opens on the wrong split** (seen 2026-12-02): today's card said Lower, the drawer opened showing Push; tapping the checkmark untouched would rebuild today as Push. The starting-value logic predates the drawer rebuild.
+- **Tap outside the date calendar also presses the row underneath** (seen 2026-12-02 in the simulator, Log a Workout; check the other date rows and a real phone).
+- **Export my data sends nothing** (seen 2026-12-02): Settings only shows "requested, email within 48 hours". Build it or remove the row before the next release.
+- **Help > Reviews is hardcoded** (seen 2026-12-02): "4.8 Athlete Approved" and the named quotes are written into the app. If they are not real, remove them (App Store and trust risk).
+- **Light theme while the phone is in dark mode** (seen 2026-12-02): off switches are nearly invisible and the sheet's X looks grey.
+- **Profile photo may not survive an app update** (not verified): it is saved as an absolute file path.
+- **Training Score "Best next step" says Maxed out below full marks** (seen 2026-12-02): Progress at 243 / 250 reads "Maxed out".
+- (moved to Phase 14F) **Supersets don't sit seamlessly on the Workout tab** (owner note 2026-12-02, screenshot): the Superset header strip, the link strip and the accent bar read as separate boxed bands against the plain exercise rows. Should look like one continuous list.

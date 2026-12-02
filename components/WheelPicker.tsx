@@ -127,6 +127,8 @@ export default function WheelPicker<T extends WheelPickerValue = number>({
     : { alignSelf: 'stretch' as const, height: containerH, overflow: 'hidden' as const };
 
   const fadeColor = bgColor ?? 'transparent';
+  // Fade to the same color with no opacity: 'transparent' is clear black and leaves a dark band.
+  const fadeClear = /^#[0-9a-f]{6}$/i.test(fadeColor) ? `${fadeColor}00` : 'transparent';
 
   return (
     <View style={[containerStyle, bgColor ? { backgroundColor: bgColor } : undefined]}>
@@ -159,12 +161,12 @@ export default function WheelPicker<T extends WheelPickerValue = number>({
       {visibleItems > 1 && (
         <>
           <LinearGradient
-            colors={[fadeColor, 'transparent']}
+            colors={[fadeColor, fadeClear]}
             style={{ position: 'absolute', top: 0, left: 0, right: 0, height: itemH, zIndex: 3 }}
             pointerEvents="none"
           />
           <LinearGradient
-            colors={['transparent', fadeColor]}
+            colors={[fadeClear, fadeColor]}
             style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: itemH, zIndex: 3 }}
             pointerEvents="none"
           />

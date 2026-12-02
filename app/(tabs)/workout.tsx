@@ -70,7 +70,6 @@ import EquipmentDrawer from '@/components/drawers/EquipmentDrawer';
 import AmbientGlow from '@/components/AmbientGlow';
 import ZealBackground from '@/components/ZealBackground';
 import WorkoutTimerCard from '@/components/WorkoutTimerCard';
-import PartnerSetLine from '@/components/PartnerSetLine';
 import PartnerRestPill from '@/components/PartnerRestPill';
 import { useActivePartner, usePartnerSession, usePartnerStore } from '@/services/partners';
 import WalkthroughMode from '@/components/WalkthroughMode';
@@ -87,6 +86,8 @@ import HelpFaqDrawer from '@/components/drawers/HelpFaqDrawer';
 import WheelPicker from '@/components/WheelPicker';
 import WheelGuideModal from '@/components/WheelGuideModal';
 import StartAnotherWorkoutSheet from '@/components/StartAnotherWorkoutSheet';
+import FinishedWorkout from '@/components/workout/FinishedWorkout';
+import DayLogsSheet from '@/components/DayLogsSheet';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import TabHeader from '@/components/TabHeader';
 import Chip from '@/components/Chip';
@@ -1011,6 +1012,29 @@ export default function WorkoutScreen() {
   const hasCompletedToday = !tracking.isWorkoutActive && tracking.todayLogs.length > 0;
   const latestTodayLog = hasCompletedToday ? tracking.todayLogs[0] : null;
 
+  const localDateStr = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  // The finished screen's "Next:" line, only while a plan is running.
+  const finishedNext = (() => {
+    if (!hasCompletedToday || !ctx.activePlan || ctx.activePlan.pausedAt) return null;
+    const day = nextPlannedSessionFor(ctx.planSchedule, localDateStr(new Date()));
+    if (!day) return null;
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const when = day.date === localDateStr(tomorrow)
+      ? 'Tomorrow'
+      : new Date(`${day.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long' });
+    return { when, what: `${day.session_type}, ${day.target_duration} min` };
+  })();
+  const openLogSummary = useCallback((logId: string) => {
+    tracking.setSelectedLogId(logId);
+    tracking.setWorkoutLogDetailVisible(true);
+  }, [tracking]);
+  const [dayLogsVisible, setDayLogsVisible] = useState(false);
+  // For the finished screen, which fills the space down to the tab bar.
+  const [scrollHeight, setScrollHeight] = useState(0);
+  const [loggedRowsHeight, setLoggedRowsHeight] = useState(0);
+  const showFinished = hasCompletedToday && !postWorkoutDismissed;
+
   // Post-workout plan card precomputed vars (only meaningful when ctx.activePlan is set)
   const pwPlan = ctx.activePlan;
   // Freeze the week counter at the pause date so a paused plan doesn't advance past where it stopped
@@ -1402,6 +1426,8 @@ export default function WorkoutScreen() {
   useEffect(() => {
     if (wasWorkoutActiveRef.current && !tracking.isWorkoutActive) {
       setPostWorkoutDismissed(false);
+      // The finished screen fills the view, so start it from the top.
+      scrollViewRef.current?.scrollTo({ y: 0, animated: false });
     }
     wasWorkoutActiveRef.current = tracking.isWorkoutActive;
   }, [tracking.isWorkoutActive]);
@@ -2878,18 +2904,6 @@ export default function WorkoutScreen() {
                     )}
                   </SetRowPressable>
                 </SwipeableSetRow>
-                {partner ? (
-                  <PartnerSetLine
-                    partner={partner}
-                    exId={ex.id}
-                    setIdx={setIdx}
-                    userWeight={set.weight}
-                    reps={set.reps}
-                    done={set.done}
-                    equipment={ex.equipment ?? ''}
-                    accent={currentAccent}
-                  />
-                ) : null}
                 </React.Fragment>
               );
             })}
@@ -3174,7 +3188,10 @@ export default function WorkoutScreen() {
       </View>
       </View>
     );
-  }, [expandedTrack, completedSets, currentAccent, colors, isDark, currentStyle, cfData, tracking, handleToggleSet, handleMarkExerciseDone, wheelRepsW, wheelWeightW, logWheelItemH, logWheelSingleColW, accent, handleExerciseTap, activeEditCell, setActiveEditCell, openChip, closeChip, chipExpandStyle, logEditMode, swipeOpenSetKey, scrollGesture, partner]);
+  }, [expandedTrack, completedSets, currentAccent, colors, isDark, currentStyle, cfData, tracking, handleToggleSet, handleMarkExerciseDone, wheelRepsW, wheelWeightW, logWheelItemH, logWheelSingleColW, accent, handleExerciseTap, activeEditCell, setActiveEditCell, openChip, closeChip, chipExpandStyle, logEditMode, swipeOpenSetKey, scrollGesture]);
+
+  // The one accent bar down a superset: header, link, rows and the open set logger all share it.
+  const supersetBar = useMemo(() => ({ borderLeftWidth: 2, borderLeftColor: `${currentAccent}66` }), [currentAccent]);
 
   const renderGroupSeparator = useCallback((ex: WorkoutExercise, prevEx: WorkoutExercise | null) => {
     const isGroupStart = ex.groupType && (!prevEx || prevEx.groupId !== ex.groupId);
@@ -3202,7 +3219,7 @@ export default function WorkoutScreen() {
           activeOpacity={0.7}
           accessibilityRole="button"
           accessibilityLabel={`${label} — tap for explanation`}
-          style={[styles.groupHeader, { backgroundColor: colors.card }]}
+          style={[styles.groupHeader, ex.groupType === 'superset' && supersetBar]}
           {...getGroupLiftHandlers(ex.id)}
         >
           {renderGroupGripDots(ex)}
@@ -3233,13 +3250,7 @@ export default function WorkoutScreen() {
     if (isGroupLink) {
       const isSuperset = ex.groupType === 'superset';
       return (
-        <View
-          style={[
-            styles.groupLinkRow,
-            { backgroundColor: colors.card },
-            isSuperset && { borderLeftWidth: 2, borderLeftColor: `${currentAccent}66` },
-          ]}
-        >
+        <View style={[styles.groupLinkRow, isSuperset && supersetBar]}>
           <PlatformIcon name="link"
             size={14}
             color={`${currentAccent}66`}
@@ -3250,7 +3261,7 @@ export default function WorkoutScreen() {
     }
 
     return null;
-  }, [currentAccent, colors, renderGroupGripDots, editMode, restFor]);
+  }, [currentAccent, colors, supersetBar, renderGroupGripDots, editMode, restFor]);
 
   const renderStrengthRow = useCallback((ex: WorkoutExercise, idx: number, isExpanded: boolean, hideRest?: boolean) => {
     const isCompleted = tracking.exerciseLogs[ex.id]?.completed === true;
@@ -3426,7 +3437,7 @@ export default function WorkoutScreen() {
           <Pressable
             style={({ pressed }) => [
               styles.exerciseRow,
-              isInSuperset && { borderLeftWidth: 2, borderLeftColor: `${currentAccent}66` },
+              isInSuperset && supersetBar,
               isRowBeingDragged && { opacity: 0.3 },
               pressed && { backgroundColor: `${colors.border}22` },
             ]}
@@ -3448,7 +3459,7 @@ export default function WorkoutScreen() {
           </Pressable>
         </SwipeableExerciseRow>
         {!isFollowedBySameGroup && <View style={[styles.exerciseRowSeparator, { backgroundColor: `${colors.border}40` }]} />}
-        <View ref={isFirstExercise && isExpanded ? trackPanelRef : undefined} collapsable={false}>
+        <View ref={isFirstExercise && isExpanded ? trackPanelRef : undefined} collapsable={false} style={isInSuperset && supersetBar}>
           <ExpandingPanel visible={isExpanded}>
             {renderTrackingPanel(ex)}
           </ExpandingPanel>
@@ -3457,7 +3468,7 @@ export default function WorkoutScreen() {
         {isDropTargetAfterLast && <View style={[styles.dropIndicator, { backgroundColor: currentAccent }]} />}
       </RNAnimated.View>
     );
-  }, [currentStyle, colors, currentAccent, renderGroupSeparator, renderStrengthRow, renderBodybuildingRow, renderDefaultRow, renderTrackButton, renderTrackingPanel, renderGripDots, handleToggleTrackPanel, dragInsertIdx, dragJoinGroupId, activeDragId, swipeOpenId, handleDeleteExercise, handleSwapExercise, handleExerciseTap, handleExerciseLongPress, expandedTrack]);
+  }, [currentStyle, colors, currentAccent, supersetBar, renderGroupSeparator, renderStrengthRow, renderBodybuildingRow, renderDefaultRow, renderTrackButton, renderTrackingPanel, renderGripDots, handleToggleTrackPanel, dragInsertIdx, dragJoinGroupId, activeDragId, swipeOpenId, handleDeleteExercise, handleSwapExercise, handleExerciseTap, handleExerciseLongPress, expandedTrack]);
 
   const renderCrossFitContent = useCallback(() => {
     if (!cfData || !workout) return null;
@@ -4139,7 +4150,8 @@ export default function WorkoutScreen() {
       <ScrollView
         ref={scrollViewRef}
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: 120 }}
+        contentContainerStyle={{ paddingBottom: showFinished ? 0 : 120 }}
+        onLayout={(e) => setScrollHeight(e.nativeEvent.layout.height)}
         showsVerticalScrollIndicator={false}
         removeClippedSubviews={true}
         testID="workout-scroll"
@@ -4166,80 +4178,29 @@ export default function WorkoutScreen() {
         )}
         <View style={{ paddingHorizontal: 16, paddingTop: 4 }}>
 
-        <LoggedTodayRows />
+        <View onLayout={(e) => setLoggedRowsHeight(e.nativeEvent.layout.height)}>
+          <LoggedTodayRows />
+        </View>
 
         {/* ── POST-WORKOUT COMPLETED STATE ── */}
-        {hasCompletedToday && !tracking.isWorkoutActive && !postWorkoutDismissed && (
-          <View style={styles.postWorkoutWrap}>
-            {/* Big completed card — sized so both cards fit on screen together */}
-            <TouchableOpacity
-              style={[styles.postWorkoutHeroCard, {
-                backgroundColor: colors.card,
-                borderColor: cardBorder,
-                height: Math.max(280, Math.min(screenHeight * 0.38, 400)),
-              }]}
-              onPress={() => {
-                if (latestTodayLog) {
-                  tracking.setSelectedLogId(latestTodayLog.id);
-                  tracking.setWorkoutLogDetailVisible(true);
-                }
-              }}
-              activeOpacity={0.7}
-              testID="post-workout-hero"
-            >
-              <View style={[styles.postWorkoutHeroCheck, { backgroundColor: `${currentAccent}20` }]}>
-                <PlatformIcon name="check" size={44} color={currentAccent} strokeWidth={2.5} />
-              </View>
-              <Text style={[styles.postWorkoutHeroTitle, { color: colors.text }]}>Workout Complete</Text>
-              <Text style={[styles.postWorkoutHeroSub, { color: colors.textSecondary }]}>
-                {latestTodayLog?.workoutStyle ?? currentStyle}
-                {latestTodayLog?.duration ? ` · ${latestTodayLog.duration} min` : ''}
-                {(latestTodayLog?.exercises?.length ?? 0) > 0 ? ` · ${latestTodayLog!.exercises.length} exercises` : ''}
-              </Text>
-              {tracking.todayLogs.length > 1 && (
-                <Text style={[styles.postWorkoutHeroExtra, { color: colors.textMuted }]}>
-                  +{tracking.todayLogs.length - 1} more today
-                </Text>
-              )}
-              <View style={styles.postWorkoutHeroHint}>
-                <Text style={[styles.postWorkoutHeroHintText, { color: colors.textMuted }]}>View details</Text>
-                <PlatformIcon name="chevron-right" size={13} color={colors.textMuted} />
-              </View>
-            </TouchableOpacity>
-
-            {/* Start-another card — sized so both cards fit on screen together */}
-            <View style={[styles.postWorkoutStartCard, {
-              backgroundColor: colors.card,
-              borderColor: cardBorder,
-              height: Math.max(210, Math.min(screenHeight * 0.27, 290)),
-            }]}>
-              <Text style={[styles.postWorkoutStartTitle, { color: colors.text }]}>Start Another Workout</Text>
-              <View style={styles.postWorkoutStartActions}>
-                <TouchableOpacity
-                  style={[styles.postWorkoutStartBtn, { backgroundColor: currentAccent }]}
-                  onPress={() => {
-                    const next = regenCounter + 1;
-                    setRegenCounter(next);
-                    setPostWorkoutDismissed(true);
-                    // Pass user's default style explicitly to bypass any active plan prescription
-                    doGenerate(ctx.workoutStyle, undefined, undefined, undefined, undefined, next);
-                  }}
-                  activeOpacity={0.8}
-                >
-                  <PlatformIcon name="zap" size={17} color="#fff" fill="#fff" />
-                  <Text style={styles.postWorkoutStartBtnText}>Quick Workout</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.postWorkoutStartBtnOutline, { borderColor: `${currentAccent}50` }]}
-                  onPress={() => setStartAnotherVisible(true)}
-                  activeOpacity={0.7}
-                >
-                  <PlatformIcon name="sliders-horizontal" size={16} color={currentAccent} />
-                  <Text style={[styles.postWorkoutStartBtnOutlineText, { color: currentAccent }]}>Custom Workout</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
+        {hasCompletedToday && !tracking.isWorkoutActive && !postWorkoutDismissed && latestTodayLog && (
+          <FinishedWorkout
+            height={scrollHeight - loggedRowsHeight - 4}
+            log={latestTodayLog}
+            accent={WORKOUT_STYLE_COLORS[latestTodayLog.workoutStyle] ?? currentAccent}
+            moreCount={tracking.todayLogs.length - 1}
+            next={finishedNext}
+            onOpenSummary={openLogSummary}
+            onShowMore={() => setDayLogsVisible(true)}
+            onQuickWorkout={() => {
+              const n = regenCounter + 1;
+              setRegenCounter(n);
+              setPostWorkoutDismissed(true);
+              // Pass user's default style explicitly to bypass any active plan prescription
+              doGenerate(ctx.workoutStyle, undefined, undefined, undefined, undefined, n);
+            }}
+            onCustomWorkout={() => setStartAnotherVisible(true)}
+          />
         )}
 
         {(!hasCompletedToday || postWorkoutDismissed) && !hasPro && !planLapseBannerDismissed && ctx.activePlan && PRO_STYLES_SET.has(ctx.activePlan.style) && !tracking.isWorkoutActive && (
@@ -5433,6 +5394,23 @@ export default function WorkoutScreen() {
         onClose={() => setEquipmentVisible(false)}
       />
 
+      <DayLogsSheet
+        visible={dayLogsVisible}
+        onClose={() => setDayLogsVisible(false)}
+        dateStr={latestTodayLog?.date.slice(0, 10) ?? ''}
+        events={tracking.todayLogs.map((l) => ({
+          type: 'workout' as const,
+          id: l.id,
+          name: l.workoutName,
+          subtitle: `${l.workoutStyle} · ${l.duration} min`,
+        }))}
+        onSelectEvent={(event) => {
+          setDayLogsVisible(false);
+          // Let this sheet leave before the summary opens.
+          setTimeout(() => openLogSummary(event.id), 350);
+        }}
+      />
+
       <StartAnotherWorkoutSheet
         visible={startAnotherVisible}
         onClose={() => setStartAnotherVisible(false)}
@@ -6324,8 +6302,9 @@ const styles = StyleSheet.create({
   groupHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 9,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 2,
     gap: 6,
   },
   groupLabel: {
@@ -7577,102 +7556,6 @@ const styles = StyleSheet.create({
     height: 26,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-
-  /* ── Post-Workout Completed Screen ── */
-  postWorkoutWrap: {
-    gap: 16,
-    paddingTop: 4,
-  },
-  // Big square hero card — centered check, title, stats
-  postWorkoutHeroCard: {
-    borderRadius: 26,
-    borderWidth: 1,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    gap: 10,
-    padding: 24,
-  },
-  postWorkoutHeroCheck: {
-    width: 88,
-    height: 88,
-    borderRadius: 30,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    marginBottom: 8,
-  },
-  postWorkoutHeroTitle: {
-    fontSize: 26,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -0.6,
-    textAlign: 'center' as const,
-  },
-  postWorkoutHeroSub: {
-    fontSize: 15,
-    ...FONT.regular,
-    letterSpacing: 0.1,
-    textAlign: 'center' as const,
-  },
-  postWorkoutHeroExtra: {
-    fontSize: 12,
-    ...FONT.regular,
-  },
-  postWorkoutHeroHint: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 3,
-    marginTop: 10,
-  },
-  postWorkoutHeroHintText: {
-    fontSize: 12,
-    ...FONT.medium,
-    letterSpacing: 0.1,
-  },
-  // Big square start-another card — title + stacked actions
-  postWorkoutStartCard: {
-    borderRadius: 26,
-    borderWidth: 1,
-    alignItems: 'stretch' as const,
-    justifyContent: 'center' as const,
-    gap: 22,
-    padding: 24,
-  },
-  postWorkoutStartTitle: {
-    fontSize: 22,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -0.5,
-    textAlign: 'center' as const,
-  },
-  postWorkoutStartActions: {
-    gap: 12,
-  },
-  postWorkoutStartBtn: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    gap: 8,
-    paddingVertical: 17,
-    borderRadius: 18,
-  },
-  postWorkoutStartBtnText: {
-    fontSize: 16,
-    ...FONT.bold,
-    color: '#fff',
-    letterSpacing: -0.2,
-  },
-  postWorkoutStartBtnOutline: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    gap: 8,
-    paddingVertical: 17,
-    borderRadius: 18,
-    borderWidth: 1.5,
-  },
-  postWorkoutStartBtnOutlineText: {
-    fontSize: 16,
-    ...FONT.semibold,
-    letterSpacing: -0.2,
   },
 
   /* ── Superset membership prompt ── */

@@ -1,11 +1,11 @@
 // DEV ONLY (Breaker Panel). The design gallery: every token and shared component in one place,
 // with a theme switcher, so a change to theme/ can be checked on one screen.
 // When you add a token or shared component, add it here.
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
 import DrawerHeader from '@/components/drawers/DrawerHeader';
-import { GroupedSection, ListRow, MenuRow, OptionRow } from '@/components/drawers/GroupedList';
+import { DateRow, GroupedSection, ListRow, MenuRow, OptionRow, SliderRow, SwitchRow } from '@/components/drawers/GroupedList';
 import { Card, CardSection, EmptyState, Pill, Stat, ToastView, confirm } from '@/components/ui';
 import Button from '@/components/Button';
 import Chip from '@/components/Chip';
@@ -61,6 +61,9 @@ export default function DesignGalleryDrawer({ visible, onClose }: Props) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
+
+  const [sampleOn, setSampleOn] = useState(true);
+  const [sampleMinutes, setSampleMinutes] = useState(45);
 
   const header = <DrawerHeader title="Design gallery" onClose={onClose} />;
 
@@ -161,6 +164,10 @@ export default function DesignGalleryDrawer({ visible, onClose }: Props) {
           <OptionRow label="Selected option" selected onPress={() => {}} />
           <OptionRow label="Unselected option" detail="With detail" selected={false} onPress={() => {}} />
           <MenuRow label="Menu row" options={[{ title: 'One' }, { title: 'Two', subtitle: 'With detail' }]} selectedIndex={0} onSelect={() => {}} />
+          <DateRow label="Date row" value={new Date()} onChange={() => {}} />
+          <ListRow label="With subtitle" subtitle="A second line under the label" icon="info" chevron onPress={() => {}} />
+          <SwitchRow label="Switch row" subtitle="+5 min" value={sampleOn} onValueChange={setSampleOn} />
+          <SliderRow label="Slider row" valueText={`${sampleMinutes} min`} value={sampleMinutes} minimumValue={15} maximumValue={90} step={5} onValueChange={setSampleMinutes} />
         </GroupedSection>
 
         <GroupedSection title="Buttons and chips">

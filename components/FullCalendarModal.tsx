@@ -3,8 +3,8 @@ import { View, Text, TouchableOpacity, StyleSheet, PanResponder } from 'react-na
 import { useSheetAnimation } from '@/hooks/useSheetAnimation';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
-import BaseDrawer from '@/components/drawers/BaseDrawer';
-import DrawerHeader from '@/components/drawers/DrawerHeader';
+import Drawer from '@/components/ui/Drawer';
+import { drawerNative } from '@/theme/drawer';
 import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
 import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
@@ -172,15 +172,15 @@ export default function FullCalendarModal() {
     : '';
 
   return (
-    <BaseDrawer
+    <Drawer
       visible={tracking.calendarModalVisible}
       onClose={handleClose}
-      header={<DrawerHeader title={`${monthName} ${yearLabel}`} onClose={handleClose} rightContent={monthNav} />}
+      title={`${monthName} ${yearLabel}`}
+      rightContent={monthNav}
       expand
-      backgroundColor={colors.background}
+      groupedBackground
     >
-      <View style={styles.nativeBody}>
-        <View style={[styles.nativeCard, { backgroundColor: colors.card }]} {...swipe.panHandlers}>
+        <View style={[styles.nativeCard, { backgroundColor: drawerNative[isDark ? 'dark' : 'light'].group }]} {...swipe.panHandlers}>
           <View style={styles.dayNamesRow}>
             {DAY_NAMES.map(d => (
               <Text key={d} style={[styles.dayNameCell, { color: colors.textMuted }]}>{d}</Text>
@@ -251,14 +251,12 @@ export default function FullCalendarModal() {
             <ListRow label="Go to today" icon="calendar" onPress={goToday} />
           </GroupedSection>
         ) : null}
-      </View>
-    </BaseDrawer>
+    </Drawer>
   );
 }
 
 const styles = StyleSheet.create({
-  nativeBody: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 24 },
-  nativeCard: { borderRadius: 22, borderCurve: 'continuous', overflow: 'hidden', paddingVertical: 12, paddingHorizontal: 6, marginBottom: 14 },
+  nativeCard: { borderRadius: drawerNative.groupRadius, borderCurve: 'continuous', overflow: 'hidden', paddingVertical: 12, paddingHorizontal: 6, marginBottom: 14 },
   monthNav: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dayNamesRow: { flexDirection: 'row', paddingBottom: 6 },
   dayNameCell: { flex: 1, textAlign: 'center', fontSize: 12, ...FONT.medium, letterSpacing: 0.4 },
@@ -268,7 +266,7 @@ const styles = StyleSheet.create({
   dayText: { fontSize: 17, ...FONT.regular },
   dayTextToday: { ...FONT.semibold },
   dot: { width: 5, height: 5, borderRadius: 3, marginTop: 2 },
-  legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginHorizontal: 16, marginBottom: 20 },
+  legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginHorizontal: drawerNative.rowPaddingH, marginBottom: drawerNative.sectionGap },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
   legendText: { fontSize: 13, ...FONT.regular },

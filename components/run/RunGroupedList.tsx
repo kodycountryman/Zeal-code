@@ -18,7 +18,11 @@ export interface RunListRow {
 }
 
 /** One iOS-style grouped list (thin dividers, chevrons) instead of a stack of separate cards. */
-export default function RunGroupedList({ rows }: { rows: RunListRow[] }) {
+export default function RunGroupedList({ rows, footer }: {
+  rows: RunListRow[];
+  /** Extra last section of the same card (e.g. the weekly trend bars). */
+  footer?: React.ReactNode;
+}) {
   const { colors, accent } = useZealTheme();
   if (rows.length === 0) return null;
   return (
@@ -54,12 +58,13 @@ export default function RunGroupedList({ rows }: { rows: RunListRow[] }) {
           {r.onPress ? <PlatformIcon name="chevron-right" size={16} color={colors.textMuted} /> : null}
         </Pressable>
       ))}
+      {footer ? <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>{footer}</View> : null}
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { marginBottom: 14, paddingVertical: 2, paddingHorizontal: 0 },
+  card: { paddingVertical: 2, paddingHorizontal: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 13 },
   icon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   top: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },

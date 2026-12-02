@@ -1,17 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-} from 'react-native';
-import ZealSwitch from '@/components/ZealSwitch';
+import { View, Text, StyleSheet } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext, AppTheme } from '@/context/AppContext';
-import { getContrastTextColor } from '@/constants/colors';
 import { LinearGradient } from 'expo-linear-gradient';
-import BaseDrawer from '@/components/drawers/BaseDrawer';
-import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
+import Drawer from '@/components/ui/Drawer';
+import { GroupedSection, OptionRow, SwitchRow } from '@/components/drawers/GroupedList';
+import { drawerNative } from '@/theme/drawer';
 
 interface Props {
   visible: boolean;
@@ -44,7 +38,6 @@ const SWATCH_PREVIEWS: Partial<Record<AppTheme, {
 };
 
 export default function ColorThemeDrawer({ visible, onClose }: Props) {
-  const { colors, accent } = useZealTheme();
   const { appTheme, setAppTheme, reflectWorkoutColor, setReflectWorkoutColor, saveState } = useAppContext();
 
   const [localTheme, setLocalTheme] = useState<AppTheme>(appTheme);
@@ -76,196 +69,85 @@ export default function ColorThemeDrawer({ visible, onClose }: Props) {
 
   const showReflect = localTheme === 'system' || localTheme === 'dark' || localTheme === 'light';
 
-  const headerContent = (
-    <View style={styles.header}>
-      <DrawerHeaderButton symbol="xmark" onPress={onClose} testID="drawer-close">
-        <TouchableOpacity
-          style={styles.headerCircleBtn}
-          onPress={onClose}
-          activeOpacity={0.7}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <PlatformIcon name="x" size={16} color="#888" strokeWidth={2.5} />
-        </TouchableOpacity>
-      </DrawerHeaderButton>
-      <View style={styles.headerLeft}>
-        <View style={[styles.headerIcon, { backgroundColor: `${accent}22` }]}>
-          <PlatformIcon name="palette" size={16} color={accent} />
-        </View>
-        <Text style={[styles.title, { color: colors.text }]}>Color Theme</Text>
-      </View>
-      <DrawerHeaderButton title="Apply" tint={accent} onPress={handleApply} testID="theme-apply">
-        <TouchableOpacity
-          style={[styles.headerApplyBtn, { backgroundColor: accent }]}
-          onPress={handleApply}
-          activeOpacity={0.85}
-        >
-          <Text style={[styles.headerApplyText, { color: getContrastTextColor(accent) }]}>Apply</Text>
-        </TouchableOpacity>
-      </DrawerHeaderButton>
-    </View>
-  );
-
   return (
-    <BaseDrawer
+    <Drawer
       visible={visible}
       onClose={onClose}
-      header={headerContent}
+      title="Color Theme"
+      onDone={handleApply}
+      doneTestID="theme-apply"
       stackBehavior="push"
+      groupedBackground
+      expand
     >
-      <View style={styles.container}>
-        <View style={styles.content}>
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>APP THEME</Text>
-
-          <View style={[styles.tabStrip, { backgroundColor: colors.cardSecondary ?? colors.background ?? '#191715' }]}>
-            {THEMES.map((t) => (
-              <TouchableOpacity
-                key={t.id}
-                style={[
-                  styles.tab,
-                  localTheme === t.id && { backgroundColor: accent, borderRadius: 8 },
-                ]}
-                onPress={() => handleThemeSelect(t.id)}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.tabText,
-                    { color: localTheme === t.id ? getContrastTextColor(accent) : colors.textSecondary },
-                    localTheme === t.id && { fontWeight: '700' as const },
-                  ]}
-                >
-                  {t.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
+      {SWATCH_PREVIEWS[localTheme] && (() => {
+        const p = SWATCH_PREVIEWS[localTheme]!;
+        return (
+          <View style={[styles.themePreview, styles.swatchPreview, { backgroundColor: p.bg }]}>
+            <View style={[styles.swatchCard, { backgroundColor: p.card, borderColor: `${p.text}1a` }]}>
+              <View style={[styles.swatchAccentDot, { backgroundColor: p.accent }]} />
+              <View style={styles.swatchLines}>
+                <View style={[styles.swatchLineWide, { backgroundColor: p.text }]} />
+                <View style={[styles.swatchLineNarrow, { backgroundColor: p.sub }]} />
+              </View>
+            </View>
+            <Text style={[styles.swatchCaption, { color: p.sub }]}>{p.caption}</Text>
           </View>
+        );
+      })()}
 
-          {SWATCH_PREVIEWS[localTheme] && (() => {
-            const p = SWATCH_PREVIEWS[localTheme]!;
-            return (
-              <View style={styles.themePreview}>
-                <View style={[styles.swatchPreview, { backgroundColor: p.bg }]}>
-                  <View style={[styles.swatchCard, { backgroundColor: p.card, borderColor: `${p.text}1a` }]}>
-                    <View style={[styles.swatchAccentDot, { backgroundColor: p.accent }]} />
-                    <View style={styles.swatchLines}>
-                      <View style={[styles.swatchLineWide, { backgroundColor: p.text }]} />
-                      <View style={[styles.swatchLineNarrow, { backgroundColor: p.sub }]} />
-                    </View>
-                  </View>
-                  <Text style={[styles.swatchCaption, { color: p.sub }]}>{p.caption}</Text>
-                </View>
-              </View>
-            );
-          })()}
-
-          {localTheme === 'zeal' && (
-            <View style={styles.themePreview}>
-              <LinearGradient
-                colors={['#191715', '#1f1715']}
-                style={styles.zealPreview}
-              >
-                <View style={styles.zealCircle1} />
-                <View style={styles.zealCircle2} />
-                <View style={styles.zealCircle3} />
-                <Text style={styles.zealPreviewText}>✦ Zeal theme: dark + gradient orbs + randomized accents</Text>
-              </LinearGradient>
-            </View>
-          )}
-
-          {localTheme === 'neon' && (
-            <View style={styles.themePreview}>
-              <LinearGradient
-                colors={['#06060f', '#0d0d1e']}
-                style={styles.neonPreview}
-              >
-                <View style={styles.neonTitleRow}>
-                  <PlatformIcon name="zap" size={18} color="#00e5ff" />
-                  <Text style={[styles.neonPreviewText, { color: '#00e5ff' }]}>NEON</Text>
-                </View>
-                <Text style={styles.neonSub}>Electric cyan on deep dark</Text>
-              </LinearGradient>
-            </View>
-          )}
-
-          {showReflect && (
-            <View style={[styles.toggleRow, { backgroundColor: colors.cardSecondary ?? colors.card }]}>
-              <View style={styles.toggleInfo}>
-                <Text style={[styles.toggleLabel, { color: colors.text }]}>Reflect Workout Color</Text>
-                <Text style={[styles.toggleSub, { color: colors.textSecondary }]}>
-                  Auto-matches accent color to your current workout style
-                </Text>
-              </View>
-              <ZealSwitch
-                value={localReflect}
-                onValueChange={handleReflectToggle}
-                trackColor={{ false: colors.border, true: `${accent}88` }}
-                thumbColor={localReflect ? accent : colors.textSecondary}
-              />
-            </View>
-          )}
-
-
+      {localTheme === 'zeal' && (
+        <View style={styles.themePreview}>
+          <LinearGradient
+            colors={['#191715', '#1f1715']}
+            style={styles.zealPreview}
+          >
+            <View style={styles.zealCircle1} />
+            <View style={styles.zealCircle2} />
+            <View style={styles.zealCircle3} />
+            <Text style={styles.zealPreviewText}>✦ Zeal theme: dark + gradient orbs + randomized accents</Text>
+          </LinearGradient>
         </View>
-      </View>
-    </BaseDrawer>
+      )}
+
+      {localTheme === 'neon' && (
+        <View style={styles.themePreview}>
+          <LinearGradient
+            colors={['#06060f', '#0d0d1e']}
+            style={styles.neonPreview}
+          >
+            <View style={styles.neonTitleRow}>
+              <PlatformIcon name="zap" size={18} color="#00e5ff" />
+              <Text style={[styles.neonPreviewText, { color: '#00e5ff' }]}>NEON</Text>
+            </View>
+            <Text style={styles.neonSub}>Electric cyan on deep dark</Text>
+          </LinearGradient>
+        </View>
+      )}
+
+      <GroupedSection title="App theme">
+        {THEMES.map((t) => (
+          <OptionRow
+            key={t.id}
+            label={t.label}
+            selected={localTheme === t.id}
+            onPress={() => handleThemeSelect(t.id)}
+            testID={`theme-${t.id}`}
+          />
+        ))}
+      </GroupedSection>
+
+      {showReflect && (
+        <GroupedSection footer="Matches the accent color to your current workout style.">
+          <SwitchRow label="Reflect workout color" value={localReflect} onValueChange={handleReflectToggle} />
+        </GroupedSection>
+      )}
+    </Drawer>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    paddingBottom: 40,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 14,
-    gap: 8,
-  },
-  headerCircleBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(128,128,128,0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
-  headerIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
-  headerApplyBtn: {
-    borderRadius: 19,
-    width: 80,
-    height: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerApplyText: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '600' as const,
-  },
-  content: { paddingHorizontal: 20, gap: 16 },
-  sectionLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.8 },
-  tabStrip: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    borderRadius: 12,
-    padding: 4,
-    gap: 2,
-  },
-  tab: {
-    flexGrow: 1,
-    flexBasis: '23%',
-    paddingVertical: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tabText: { fontSize: 12, fontWeight: '500' },
-  themePreview: { borderRadius: 14, overflow: 'hidden' },
+  themePreview: { marginBottom: drawerNative.sectionGap },
   swatchPreview: {
     height: 96,
     alignItems: 'center',
@@ -332,20 +214,4 @@ const styles = StyleSheet.create({
   neonTitleRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6 },
   neonPreviewText: { fontSize: 22, fontWeight: '900' as const, letterSpacing: 4 },
   neonSub: { color: 'rgba(200,200,255,0.5)', fontSize: 11 },
-  toggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 14,
-    padding: 16,
-    gap: 12,
-  },
-  toggleInfo: { flex: 1, gap: 3 },
-  toggleLabel: { fontSize: 14, fontWeight: '600' },
-  toggleSub: { fontSize: 12 },
-  applyBtn: {
-    borderRadius: 14,
-    paddingVertical: 16,
-    alignItems: 'center',
-  },
-  applyBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 });

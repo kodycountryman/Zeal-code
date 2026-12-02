@@ -35,3 +35,13 @@ export async function saveAvatarPhoto(pickedUri: string): Promise<string> {
     return pickedUri;
   }
 }
+
+/** Deletes the saved profile photo file(s). Safe to call when there are none. */
+export function removeAvatarPhoto(): void {
+  try {
+    const dir = new Directory(Paths.document, 'avatar');
+    if (dir.exists) dir.delete();
+  } catch (e) {
+    __DEV__ && console.warn('[avatarPhoto] remove failed:', e);
+  }
+}

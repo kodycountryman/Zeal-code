@@ -12,10 +12,13 @@ export default function InsightsSegments<K extends string>({
   items,
   value,
   onChange,
+  testIDPrefix,
 }: {
   items: { key: K; label: string }[];
   value: K;
   onChange: (key: K) => void;
+  /** Each segment gets `${testIDPrefix}-${key}`. */
+  testIDPrefix?: string;
 }) {
   const { colors, isDark } = useZealTheme();
   const [width, setWidth] = useState(0);
@@ -55,6 +58,7 @@ export default function InsightsSegments<K extends string>({
           <Pressable
             key={it.key}
             style={styles.seg}
+            testID={testIDPrefix ? `${testIDPrefix}-${it.key}` : undefined}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             onPress={() => {

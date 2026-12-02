@@ -48,6 +48,13 @@ export function useAdvent() {
   }, [joinedYear, run.runHistory]);
 }
 
+/** Whether the banner draws anything, so a screen can drop its section title with it. */
+export function useAdventBannerVisible() {
+  const advent = useAdvent();
+  const dismissed = useAdventBannerStore((s) => s.dismissed);
+  return advent.phase !== 'hidden' && (!dismissed || advent.phase !== 'invite');
+}
+
 /**
  * The Advent Run banner for Home and the Run tab: a slim festive strip that opens
  * the full Christmas card. The X hides it until the next app open. Also awards medals.

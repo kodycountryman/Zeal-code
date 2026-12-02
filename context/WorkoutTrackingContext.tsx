@@ -224,6 +224,23 @@ function generateId(): string {
   return `${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 }
 
+/** The session score. A later rating re-runs it from the saved log's own numbers. */
+function scoreWorkout(elapsedSec: number, totalSets: number, totalVolume: number, prCount: number, starRating: number): TrainingScoreBreakdown {
+  const basePoints = Math.floor(elapsedSec / 300);
+  const volumePoints = Math.floor(totalSets / 20);
+  const intensityPoints = Math.floor(totalVolume / 1000);
+  const prBonus = prCount * 3;
+
+  const multiplier = STAR_MULTIPLIERS[starRating] ?? 1.0;
+  const raw = basePoints + volumePoints + intensityPoints + prBonus;
+  const hasWork = totalSets > 0 || elapsedSec > 120;
+  const finalScore = Math.min(50, Math.max(hasWork ? 1 : 0, Math.round(raw * multiplier)));
+
+  __DEV__ && console.log('[Tracking] Score calc: base=', basePoints, 'vol=', volumePoints, 'int=', intensityPoints, 'pr=', prBonus, 'mul=', multiplier, 'raw=', raw, 'final=', finalScore);
+
+  return { basePoints, volumePoints, intensityPoints, prBonus, difficultyMultiplier: multiplier, finalScore };
+}
+
 function getTodayStr(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -1314,24 +1331,11 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
   }, []);
 
   const calculateScore = useCallback((starRating: number, prsForBonus: PersonalRecord[]): TrainingScoreBreakdown => {
-    const elapsed = workoutElapsedRef.current;
-    const basePoints = Math.floor(elapsed / 300);
     const totalSets = Object.values(exerciseLogs).reduce((acc, log) => acc + log.sets.filter(s => s.done).length, 0);
-    const volumePoints = Math.floor(totalSets / 20);
     const totalVolume = Object.values(exerciseLogs).reduce((acc, log) =>
       acc + log.sets.filter(s => s.done).reduce((sum, s) => sum + s.weight * s.reps, 0), 0
     );
-    const intensityPoints = Math.floor(totalVolume / 1000);
-    const prBonus = prsForBonus.length * 3;
-
-    const multiplier = STAR_MULTIPLIERS[starRating] ?? 1.0;
-    const raw = basePoints + volumePoints + intensityPoints + prBonus;
-    const hasWork = totalSets > 0 || elapsed > 120;
-    const finalScore = Math.min(50, Math.max(hasWork ? 1 : 0, Math.round(raw * multiplier)));
-
-    __DEV__ && console.log('[Tracking] Score calc: base=', basePoints, 'vol=', volumePoints, 'int=', intensityPoints, 'pr=', prBonus, 'mul=', multiplier, 'raw=', raw, 'final=', finalScore);
-
-    return { basePoints, volumePoints, intensityPoints, prBonus, difficultyMultiplier: multiplier, finalScore };
+    return scoreWorkout(workoutElapsedRef.current, totalSets, totalVolume, prsForBonus.length, starRating);
   }, [exerciseLogs]);
 
   const calculateTrainingScore = useCallback((difficulty: DifficultyLevel): TrainingScoreBreakdown => {
@@ -1524,8 +1528,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
    *      workout. Streak ticks. Score added. Health synced.
    *   3. Stash the new log id in lastSavedLogId so the post-workout sheet
    *      knows which log to patch when the user adds feedback.
-   *   4. Set step to 'feedback' (single screen now — PRs render inline at the
-   *      top of the new PostWorkoutSheet).
+   *   4. Clear the session-scoped state. No sheet opens: the Workout tab shows
+   *      the finished screen, and rating is optional from its Rate button.
    */
   const beginPostWorkout = useCallback(() => {
     __DEV__ && console.log('[Tracking] Beginning post-workout flow');
@@ -1534,7 +1538,6 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       const existing = prHistory.find(p => p.exerciseName === pr.exerciseName && p.type === pr.type);
       return existing && pr.value > existing.value;
     });
-    setConfirmedPRs(realPRs);
     __DEV__ && console.log('[Tracking] Confirmed PRs (beaten records):', realPRs.length, 'of', sessionPRs.length, 'total');
 
     setIsWorkoutActive(false);
@@ -1546,7 +1549,10 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     const savedId = _persistInitialLog(realPRs);
     setLastSavedLogId(savedId);
 
-    setPostWorkoutStep('feedback');
+    setSessionScoreBreakdown(null);
+    setSessionPRs([]);
+    setConfirmedPRs([]);
+    setIsTimerMinimized(false);
   }, [sessionPRs, prHistory, _persistInitialLog]);
 
   /**
@@ -1581,11 +1587,11 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     const newStars = patch.starRating ?? old.starRating;
     const starToDifficulty: Record<number, DifficultyLevel> = { 1: 'easy', 2: 'easy', 3: 'moderate', 4: 'hard', 5: 'brutal' };
 
-    // Recompute score only when star rating actually changed. Use confirmedPRs
-    // for the bonus (they're still in state from beginPostWorkout).
+    // Recompute score only when star rating actually changed. The numbers come from the saved log:
+    // the rating can happen long after the session (or after a relaunch).
     let newScore = old.trainingScore;
     if (patch.starRating !== undefined && patch.starRating !== old.starRating) {
-      const breakdown = calculateScore(newStars, confirmedPRs);
+      const breakdown = scoreWorkout(old.duration * 60, old.totalSets, old.totalVolume, old.prsHit, newStars);
       newScore = breakdown.finalScore;
       const delta = newScore - old.trainingScore;
       ctx.setTargetDone(ctx.targetDone + delta);
@@ -1621,7 +1627,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     ctx.setMuscleReadiness(recalculateReadinessFromHistory(newHistory, new Date()));
 
     __DEV__ && console.log('[Tracking] Feedback patched. id:', lastSavedLogId, 'stars:', newStars, 'newScore:', newScore);
-  }, [lastSavedLogId, workoutHistory, confirmedPRs, calculateScore, ctx]);
+  }, [lastSavedLogId, workoutHistory, ctx]);
 
   /**
    * Bind the post-workout sheet to an existing log for retroactive feedback

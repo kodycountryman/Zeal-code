@@ -43,14 +43,15 @@ import { type RunBadge } from '@/services/runBadges';
 import RunSettingsDrawer from '@/components/drawers/RunSettingsDrawer';
 import TabHeader from '@/components/TabHeader';
 import RunIdleHero from '@/components/run/RunIdleHero';
-import AdventChallengeCard, { useAdvent } from '@/components/AdventChallengeCard';
+import AdventChallengeCard, { useAdvent, useAdventBannerVisible } from '@/components/AdventChallengeCard';
 import { AdventRunWrap, AdventDoorFinish } from '@/components/advent/AdventRunWrap';
 import { useAdventRunWrap } from '@/services/adventRunWrap';
-import { RunTrendsCard } from '@/components/run/RunDashboardCards';
+import { RunWeekTrend, RunPRCards } from '@/components/run/RunDashboardCards';
+import RunStartRow from '@/components/run/RunStartRow';
 import RunGroupedList, { type RunListRow } from '@/components/run/RunGroupedList';
 import { CardTitle } from '@/components/ui';
-import NextRunCard from '@/components/run/NextRunCard';
-import { space } from '@/theme';
+import RunPlanCard from '@/components/run/RunPlanCard';
+import { space, text } from '@/theme';
 import Button from '@/components/Button';
 import FrostReveal from '@/components/train/FrostReveal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -158,6 +159,7 @@ export default function RunScreen() {
   const { hasPro, openPaywall } = useSubscription();
   const seventyFiveHard = useSeventyFiveHard();
   const advent = useAdvent();
+  const adventVisible = useAdventBannerVisible();
   const wrapActive = useAdventRunWrap((w) => w.active);
   const wrapTarget = useAdventRunWrap((w) => w.targetMiles);
   const wrapArmed = useAdventRunWrap((w) => w.armedAt != null && Date.now() - w.armedAt < 30 * 60 * 1000);
@@ -179,7 +181,7 @@ export default function RunScreen() {
   const [selectedRunType, setSelectedRunType] = useState<RunType>('free');
 
   // Run-plan rest day: the run setup sits behind a frost until revealed; the
-  // reveal preselects the next planned run and lasts until local midnight.
+  // reveal lasts until local midnight.
   const todayDateStr = (() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -191,13 +193,9 @@ export default function RunScreen() {
     AsyncStorage.getItem(RUN_REST_REVEAL_KEY).then(setRunRestRevealDate).catch(() => {});
   }, []));
   const revealRestDayRun = useCallback(() => {
-    const next = nextPlannedSession(ctx.runPlanSchedule, todayDateStr);
-    if (next?.run_type && RUN_TYPE_OPTIONS.some(o => o.value === next.run_type)) {
-      setSelectedRunType(next.run_type as RunType);
-    }
     setRunRestRevealDate(todayDateStr);
     AsyncStorage.setItem(RUN_REST_REVEAL_KEY, todayDateStr).catch(() => {});
-  }, [ctx.runPlanSchedule, todayDateStr]);
+  }, [todayDateStr]);
   /** Treadmill starting speed in m/s — defaults to ~6 mph (jogging) */
   const TREADMILL_DEFAULT_SPEED_MPS = 2.7; // ~6.04 mph / 9.7 km/h
   const [permissionStatus, setPermissionStatus] = useState<'unknown' | 'granted' | 'denied'>('unknown');
@@ -265,16 +263,6 @@ export default function RunScreen() {
       friction: 8,
     }).start();
   }, [planProgressData?.progressFraction, planProgressAnim]);
-
-  // ─── Auto-select the plan's prescribed run type ──────────────────────────
-  useEffect(() => {
-    const prescription = ctx.getTodayRunPrescription?.();
-    const runType = prescription?.run_type;
-    if (runType && !prescription?.is_rest && RUN_TYPE_OPTIONS.some(o => o.value === runType)) {
-      setSelectedRunType(runType as RunType);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ctx.activeRunPlan?.id]);
 
   // Check permission status on mount
   useEffect(() => {
@@ -396,11 +384,16 @@ export default function RunScreen() {
     if (log) setPendingRunLog(log);
   }, [run, ctx.weight]);
 
-  // Hand the Play / End actions to the bottom bar, which draws the round buttons.
+  // During a run the bottom bar draws Pause / End instead of "+", so hand it the End action.
   useEffect(() => {
-    useRunDock.getState().register({ start: () => { void handleStart(); }, end: () => { void handleEnd(); } });
+    useRunDock.getState().register({ end: () => { void handleEnd(); } });
     return () => useRunDock.getState().clear();
-  }, [handleStart, handleEnd]);
+  }, [handleEnd]);
+
+  const isRunLive = run.status !== 'idle';
+  useEffect(() => {
+    useRunDock.getState().setLive(isRunLive);
+  }, [isRunLive]);
 
   const handleSaveRun = useCallback(async () => {
     if (!pendingRunLog || isSavingRun) return;
@@ -520,7 +513,7 @@ export default function RunScreen() {
   const isPaused = run.status === 'paused';
   const nextRun = isRunRestDay ? nextPlannedSession(ctx.runPlanSchedule, todayDateStr) : null;
   // Only frost when there is something behind it (Android also has the run-type chips there).
-  const runFrosted = isRunRestDay && run.status === 'idle' && runRestRevealDate !== todayDateStr
+  const runFrosted = isRunRestDay && run.status === 'idle' && !adventLook && runRestRevealDate !== todayDateStr
     && (Platform.OS !== 'ios' || !!nextRun);
   const showPostRun = pendingRunLog !== null;
   const lastRun = run.runHistory[0] ?? null;
@@ -563,21 +556,92 @@ export default function RunScreen() {
     );
   }, []);
 
-  // Advent run armed: tell the dock so Play wears the candy-cane look.
+  // Advent run armed: Start Run wears the candy cane and names today's distance.
   const adventStart = run.status === 'idle' && !!(adventLook && adventTarget);
-  useEffect(() => {
-    useRunDock.getState().setCandy(adventStart);
-    return () => useRunDock.getState().setCandy(false);
-  }, [adventStart]);
+  const startLabel = adventStart ? `Start ${adventTarget} mi run` : 'Start Run';
+  // While it does, the card above is about the challenge, not the run plan.
+  const challengeCard = adventStart && advent.targetDay
+    ? {
+        label: "Today's Challenge",
+        context: `Day ${advent.targetDay.day} of ${advent.days.length}`,
+        title: `${adventTarget} mi Run`,
+        meta: `${Math.floor(advent.totalMiles)} of 100 mi · ${advent.daysDone} ${advent.daysDone === 1 ? 'day' : 'days'} done`,
+      }
+    : null;
 
-  // Run-type pill, drawn by the bottom bar left of Play (before a run only).
-  const pillLabel = adventLook && adventTarget ? `${runTypeLabel} · ${adventTarget} mi` : runTypeLabel;
-  const showTypePill = run.status === 'idle' && !runFrosted && Platform.OS === 'ios';
-  const pillColor = RUN_TYPE_COLORS[selectedRunType] ?? colors.textMuted;
+  // With a plan started, the buttons live in a plan card (like Today's Workout). It shows today's
+  // run, or the next one on the plan.
+  const planCard = (() => {
+    const hybrid = ctx.activePlan?.mode === 'hybrid' ? ctx.activePlan : null;
+    const hybridDay = hybrid ? ctx.getTodayPrescription() : null;
+    const hybridRun = hybridDay && !hybridDay.is_rest && hybridDay.activity_type === 'run' ? hybridDay : null;
+    const todayRun = isPlanRunToday ? planRunToday : null;
+    const plan = todayRun ? ctx.activeRunPlan : hybridRun ? hybrid : ctx.activeRunPlan;
+    if (!plan) return null;
+    const day = todayRun ?? hybridRun ?? nextPlannedSession(ctx.runPlanSchedule, todayDateStr);
+    const isToday = !day || day.date === todayDateStr;
+    const plannedType = RUN_TYPE_OPTIONS.find((o) => o.value === day?.run_type);
+    const when = day && !isToday
+      ? new Date(`${day.date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
+      : '';
+    return {
+      day,
+      planName: plan.name,
+      label: isToday ? "Today's Run" : `Next Run · ${when}`,
+      context: plan === ctx.activeRunPlan && planProgressData ? `Week ${planProgressData.currentWeek} of ${planProgressData.totalWeeks}` : undefined,
+      title: day ? runTypeLabel : 'Rest Day',
+      note: day?.intervals
+        ? day.run_description
+        : plannedType && plannedType.value !== selectedRunType ? `Your plan calls for ${plannedType.label}` : undefined,
+      canViewPlan: plan === ctx.activeRunPlan,
+    };
+  })();
+
+  // Preselect the run type of the session on the card; Plan > Change Run Type overrides it.
+  const cardDayKey = planCard?.day ? `${planCard.day.date}_${planCard.day.run_type}` : '';
   useEffect(() => {
-    useRunDock.getState().setTypePill(showTypePill ? { label: pillLabel, color: pillColor, onPress: pickRunType } : null);
-    return () => useRunDock.getState().setTypePill(null);
-  }, [showTypePill, pillLabel, pillColor, pickRunType]);
+    const option = RUN_TYPE_OPTIONS.find((o) => o.value === planCard?.day?.run_type);
+    if (option) setSelectedRunType(option.value);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardDayKey]);
+
+  const openPlanMenu = () => {
+    if (Platform.OS !== 'ios') { setRunActivePlanVisible(true); return; }
+    const options = ['Change Run Type', ...(planCard?.canViewPlan ? ['View Run Plan'] : [])];
+    ActionSheetIOS.showActionSheetWithOptions(
+      { options: [...options, 'Cancel'], cancelButtonIndex: options.length },
+      (i) => {
+        // Wait for this sheet to leave before showing the next one.
+        if (options[i] === 'Change Run Type') setTimeout(pickRunType, 350);
+        if (options[i] === 'View Run Plan') setRunActivePlanVisible(true);
+      },
+    );
+  };
+
+  // Opening the run plan also means "back to my plan".
+  useEffect(() => {
+    if (runActivePlanVisible) useAdventRunWrap.getState().disarm();
+  }, [runActivePlanVisible]);
+
+  const startRow = run.status === 'idle' ? (
+    <RunStartRow
+      secondary={
+        challengeCard
+          // The way out of the challenge: back to the plan card, or to the plain start row.
+          ? { label: planCard ? 'My Plan' : 'Cancel', icon: planCard ? 'sparkles' : 'x', onPress: () => useAdventRunWrap.getState().disarm(), testID: 'run-challenge-exit' }
+          : planCard
+          ? (Platform.OS === 'ios' || planCard.canViewPlan
+            ? { label: 'Plan', icon: 'sparkles', onPress: openPlanMenu, testID: 'run-plan-button' }
+            : undefined)
+          : (Platform.OS === 'ios'
+            ? { label: runTypeLabel, icon: 'figure-run', onPress: pickRunType, testID: 'run-type-pill', accessibilityLabel: `Run type: ${runTypeLabel}` }
+            : undefined)
+      }
+      onStart={() => { void handleStart(); }}
+      startLabel={startLabel}
+      candy={adventStart}
+    />
+  ) : null;
 
   const gpsStatus = useMemo<{ icon: AppIconName; label: string }>(() => {
     if (run.isTreadmillMode) return { icon: 'activity', label: 'Treadmill Ready' };
@@ -586,9 +650,10 @@ export default function RunScreen() {
     return { icon: 'compass', label: 'GPS Check' };
   }, [permissionStatus, run.isTreadmillMode]);
 
-  // One grouped list replaces the separate This Week, Run Plan and Last Run cards.
-  const groupedRows: RunListRow[] = (() => {
+  // Grouped-list rows: week and plan sit under This Week, the last run under Recent Activity.
+  const { weekRows, recentRows } = (() => {
     const rows: RunListRow[] = [];
+    const recent: RunListRow[] = [];
     const u = run.preferences.units;
     const perUnit = u === 'metric' ? METERS_PER_KM : METERS_PER_MILE;
     const unitLabel = u === 'metric' ? 'km' : 'mi';
@@ -601,7 +666,7 @@ export default function RunScreen() {
     rows.push({
       key: 'week',
       icon: 'activity',
-      title: 'This week',
+      title: 'Weekly mileage',
       value: `${(weekM / perUnit).toFixed(1)} of ${(goalM / perUnit).toFixed(0)} ${unitLabel}`,
       progress: weekM / Math.max(goalM, 1),
       onPress: () => setHistoryDrawerVisible(true),
@@ -623,7 +688,7 @@ export default function RunScreen() {
       });
     }
     if (lastRun) {
-      rows.push({
+      recent.push({
         key: 'last',
         icon: 'figure-run',
         title: 'Last run',
@@ -631,7 +696,7 @@ export default function RunScreen() {
         onPress: () => setLastRunLogVisible(true),
       });
     }
-    return rows;
+    return { weekRows: rows, recentRows: recent };
   })();
 
   // ─── Render: post-run summary ──────────────────────────────────────────
@@ -859,22 +924,9 @@ export default function RunScreen() {
             onGpsPress={() => setRunSettingsVisible(true)}
           />
 
-          <View style={{ marginBottom: space[2] }}>
-            <CardTitle title="Overview" />
-          </View>
-          <AdventChallengeCard />
-
-          <RunGroupedList rows={groupedRows} />
-
-          {/* Outdoor / Treadmill mode is now a persisted preference, editable
-              from RunSettingsDrawer (tap the ⚙ gear icon). Keeps the pre-run
-              UI focused on per-session choices (run type, start button). */}
-
-          {/* Run type selector — the floating Start pill is the single idle CTA. */}
-          <View style={runFrosted ? styles.frostedSetup : undefined}>
-          {nextRun && run.status === 'idle' && (
-            <NextRunCard day={nextRun} units={run.preferences.units} tall={runFrosted} />
-          )}
+          {/* Top: run type + Start Run right under the map, inside the plan card when a plan is started.
+              On a plan rest day it sits behind the frost. */}
+          <View style={[styles.setup, runFrosted && styles.frostedSetup]}>
           {Platform.OS !== 'ios' && (
           <GlassCard style={styles.runTypeCard}>
             <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Run Type</Text>
@@ -911,6 +963,31 @@ export default function RunScreen() {
             </ScrollView>
           </GlassCard>
           )}
+          {challengeCard ? (
+            <RunPlanCard
+              label={challengeCard.label}
+              context={challengeCard.context}
+              title={challengeCard.title}
+              planName="Advent Run"
+              meta={challengeCard.meta}
+              day={null}
+              units={run.preferences.units}
+            >
+              {startRow}
+            </RunPlanCard>
+          ) : planCard ? (
+            <RunPlanCard
+              label={planCard.label}
+              context={planCard.context}
+              title={planCard.title}
+              planName={planCard.planName}
+              day={planCard.day}
+              units={run.preferences.units}
+              note={planCard.note}
+            >
+              {startRow}
+            </RunPlanCard>
+          ) : startRow}
           {runFrosted && (
             <FrostReveal
               compact
@@ -922,20 +999,6 @@ export default function RunScreen() {
           )}
           </View>
 
-          {/* PRs and pace trend */}
-          {hasRunHistory && (
-            <RunTrendsCard
-              runs={run.runHistory}
-              prs={run.runPRs}
-              units={run.preferences.units}
-              onPressPRs={() => setHistoryDrawerVisible(true)}
-            />
-          )}
-
-          {/* Mileage tracker has moved — it now lives in Insights ▸ Running so
-              the pre-run idle screen stays focused on "what am I doing right
-              now?" rather than doubling as an analytics dashboard. */}
-
           {/* Permission hint */}
           {permissionStatus === 'denied' && (
             <GlassCard style={[styles.sectionCard, styles.permissionCard]}>
@@ -946,7 +1009,44 @@ export default function RunScreen() {
             </GlassCard>
           )}
 
-          <View style={{ height: 240 }} />
+          <View style={styles.section}>
+            <CardTitle title="This Week" />
+            <RunGroupedList
+              rows={weekRows}
+              footer={hasRunHistory ? <RunWeekTrend runs={run.runHistory} units={run.preferences.units} onPress={() => setHistoryDrawerVisible(true)} /> : undefined}
+            />
+          </View>
+
+          {/* The banner stays mounted when hidden: it also awards the medals. */}
+          <View style={adventVisible ? styles.section : undefined}>
+            {adventVisible && <CardTitle title="Challenges" />}
+            <AdventChallengeCard />
+          </View>
+
+          {recentRows.length > 0 && (
+            <View style={styles.section}>
+              <CardTitle
+                title="Recent Activity"
+                right={
+                  <Pressable onPress={() => setHistoryDrawerVisible(true)} hitSlop={space[3]} accessibilityRole="button" accessibilityLabel="See all runs" testID="run-see-all">
+                    <Text style={[text.sectionTitle, { color: accent }]}>See All</Text>
+                  </Pressable>
+                }
+              />
+              <RunGroupedList rows={recentRows} />
+            </View>
+          )}
+
+          {hasRunHistory && (
+            <View style={styles.section}>
+              <CardTitle title="Personal Records" />
+              <RunPRCards prs={run.runPRs} units={run.preferences.units} onPress={() => setHistoryDrawerVisible(true)} />
+            </View>
+          )}
+
+          {/* Mileage tracker lives in Insights ▸ Running. */}
+
+          <View style={{ height: 160 }} />
         </ScrollView>
 
       </SafeAreaView>
@@ -1207,6 +1307,9 @@ const styles = StyleSheet.create({
     ...FONT.bold,
     letterSpacing: 0.2,
   },
+  // Sections under the map: title above its cards, even spacing between.
+  section: { gap: space[2], marginBottom: space[4] },
+  setup: { gap: space[2], marginBottom: space[4] },
   // Rest day: room for the frost's copy over the run setup card.
   frostedSetup: { minHeight: 170, borderRadius: 26, overflow: 'hidden' },
   runTypeCard: {

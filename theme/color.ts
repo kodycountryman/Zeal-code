@@ -332,6 +332,8 @@ export const TRAINING_SPLITS: Record<string, string[]> = {
 export const BRAND_ORANGE = Colors.brand.primary;
 /** White for text and icons on accent / brand fills (buttons, the Play circle). */
 export const ON_ACCENT = '#ffffff';
+/** Advent candy cane (seasonal Start Run button). */
+export const CANDY_CANE = { stripe: '#d4202c', light: '#ffffff', center: '#b3121e' } as const;
 /** Pro gold. */
 export const BRAND_PRO = Colors.brand.pro;
 /** Semantic colors (same in every theme except neon, which overrides in its own set). */

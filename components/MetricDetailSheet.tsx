@@ -1,30 +1,20 @@
-import React, { useRef, useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  TextInput,
-  Keyboard,
-} from 'react-native';
-import {
-  BottomSheetModal,
-  BottomSheetBackdrop,
-  BottomSheetView,
-} from '@gorhom/bottom-sheet';
-import { SheetModal, SheetView, SheetScrollView } from '@/components/drawers/SheetCompat';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useWindowDimensions } from 'react-native';
+import React, { useRef, useCallback, useEffect, useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Keyboard } from 'react-native';
+import Drawer from '@/components/ui/Drawer';
+import { FieldRow, GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import { PlatformIcon } from '@/components/PlatformIcon';
+import type { AppIconName } from '@/constants/iconMap';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
-import DrawerHeader from '@/components/drawers/DrawerHeader';
+import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
+import { withAlpha } from '@/theme/color';
+import { drawerNative } from '@/theme/drawer';
+import { text } from '@/theme/type';
 import {
   getMetricDef,
   resolveMetricValue,
   type MetricSlotKey,
   type MetricSlotInput,
 } from '@/constants/metricSlots';
-import { FONT } from '@/constants/typography';
 
 interface Props {
   visible: boolean;
@@ -162,42 +152,31 @@ const METRIC_CONTEXT: Partial<Record<MetricSlotKey, (input: MetricSlotInput) => 
 
 export default function MetricDetailSheet({
   visible,
-  slotIndex,
-  metricKey,
+  slotIndex: slotProp,
+  metricKey: keyProp,
   slotInput,
   onClose,
   onChangeMetric,
 }: Props) {
-  const { colors, accent, isDark } = useZealTheme();
+  const { colors, accent } = useZealTheme();
   const { setWeight } = useAppContext();
-  const bottomSheetRef = useRef<BottomSheetModal>(null);
-  const insets = useSafeAreaInsets();
-  const topOffset = Math.max(insets.top, 0) + 16;
-  const { height: windowH } = useWindowDimensions();
+
+  // Keeps the last metric on screen while the sheet slides away.
+  const last = useRef({ slotIndex: slotProp, metricKey: keyProp });
+  if (slotProp !== null && keyProp !== null) last.current = { slotIndex: slotProp, metricKey: keyProp };
+  const { slotIndex, metricKey } = last.current;
 
   // Body weight editing state
   const [editingWeight, setEditingWeight] = useState(false);
   const [weightInput, setWeightInput] = useState('');
-
-  const snapPoints = useMemo(() => {
-    return [Math.min(Math.round(windowH * 0.6), 520)];
-  }, [windowH]);
 
   useEffect(() => {
     if (visible && slotIndex !== null && metricKey !== null) {
       // Reset weight editing when opening
       setEditingWeight(false);
       setWeightInput(slotInput.bodyWeight !== null ? String(slotInput.bodyWeight) : '');
-      bottomSheetRef.current?.present();
-    } else {
-      bottomSheetRef.current?.dismiss();
     }
   }, [visible, slotIndex, metricKey]);
-
-  const handleDismiss = useCallback(() => {
-    setEditingWeight(false);
-    onClose();
-  }, [onClose]);
 
   const handleSaveWeight = useCallback(() => {
     const parsed = parseFloat(weightInput);
@@ -208,313 +187,121 @@ export default function MetricDetailSheet({
     setEditingWeight(false);
   }, [weightInput, setWeight]);
 
-  const renderBackdrop = useCallback(
-    (props: any) => (
-      <BottomSheetBackdrop
-        {...props}
-        disappearsOnIndex={-1}
-        appearsOnIndex={0}
-        opacity={0.55}
-        pressBehavior="close"
-      />
-    ),
-    [],
-  );
-
   const def = metricKey ? (getMetricDef(metricKey) ?? null) : null;
   const resolved = metricKey ? resolveMetricValue(metricKey, slotInput) : null;
   const explainer = metricKey ? (METRIC_EXPLAINER[metricKey] ?? null) : null;
   const contextFn = metricKey ? (METRIC_CONTEXT[metricKey] ?? null) : null;
   const contextText = contextFn ? contextFn(slotInput) : null;
 
-  const dividerColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)';
-  const surfaceBg = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)';
+  const handleChange = () => {
+    if (slotIndex === null) return;
+    onClose();
+    // Wait for this sheet to finish closing before the picker opens.
+    setTimeout(() => onChangeMetric(slotIndex), 500);
+  };
 
   if (!def || !resolved) return null;
 
-  return (
-    <SheetModal
-      ref={bottomSheetRef}
-      snapPoints={snapPoints}
-      onDismiss={handleDismiss}
-      backdropComponent={renderBackdrop}
-      backgroundStyle={[styles.sheetBg, { backgroundColor: colors.card }]}
-      handleIndicatorStyle={{ backgroundColor: colors.border }}
-      enablePanDownToClose
-      enableOverDrag={false}
-      topInset={topOffset}
-      stackBehavior="push"
-    >
-      <SheetView style={[styles.container, { paddingBottom: insets.bottom + 20 }]}>
-        <DrawerHeader
-          title={def.label}
-          onClose={onClose}
-          rightContent={
-            slotIndex !== null ? (
-              <TouchableOpacity
-                style={[styles.changeBtn, { borderColor: dividerColor }]}
-                onPress={() => {
-                  onClose();
-                  // Small delay so the detail sheet closes before picker opens
-                  setTimeout(() => onChangeMetric(slotIndex), 200);
-                }}
-                activeOpacity={0.7}
-              >
-                <Text style={[styles.changeBtnText, { color: colors.textSecondary }]}>Change</Text>
-              </TouchableOpacity>
-            ) : undefined
-          }
-        />
+  const isWeight = metricKey === 'bodyWeight' && !resolved.needsHealth;
 
-        {/* Big value display */}
-        <View style={[styles.valueCard, { backgroundColor: surfaceBg }]}>
-          <View style={[styles.iconCircle, { backgroundColor: `${accent}20` }]}>
+  return (
+    <Drawer
+      visible={visible && keyProp !== null}
+      onClose={onClose}
+      title={def.label}
+      stackBehavior="push"
+      hasTextInput
+      rightContent={
+        slotIndex !== null ? (
+          <DrawerHeaderButton title="Change" kind="secondary" onPress={handleChange} testID="metric-change">
+            <TouchableOpacity onPress={handleChange} activeOpacity={0.7} hitSlop={8}>
+              <Text style={[styles.changeText, { color: accent }]}>Change</Text>
+            </TouchableOpacity>
+          </DrawerHeaderButton>
+        ) : undefined
+      }
+    >
+      <GroupedSection
+        footer={resolved.needsHealth ? 'Connect Apple Health or Health Connect in Settings to see this.' : undefined}
+      >
+        <View style={styles.valueRow}>
+          <View style={[styles.iconCircle, { backgroundColor: withAlpha(accent, 0.13) }]}>
             <PlatformIcon
-              name={def.icon as any}
+              name={def.icon as AppIconName}
               size={22}
               color={resolved.needsHealth ? colors.textSecondary : accent}
               strokeWidth={1.8}
             />
           </View>
-
-          {resolved.needsHealth ? (
-            <View style={styles.needsHealthBlock}>
-              <Text style={[styles.bigValue, { color: colors.textSecondary }]}>—</Text>
-              <TouchableOpacity
-                style={[styles.connectBtn, { backgroundColor: accent }]}
-                activeOpacity={0.8}
-              >
-                <PlatformIcon name="heart-pulse" size={12} color="#fff" />
-                <Text style={styles.connectBtnText}>Connect Health</Text>
-              </TouchableOpacity>
-            </View>
-          ) : metricKey === 'bodyWeight' ? (
-            <View style={styles.weightBlock}>
-              {editingWeight ? (
-                <View style={styles.weightEditRow}>
-                  <TextInput
-                    style={[styles.weightInput, {
-                      color: colors.text,
-                      borderColor: accent,
-                      backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
-                    }]}
-                    value={weightInput}
-                    onChangeText={setWeightInput}
-                    keyboardType="decimal-pad"
-                    placeholder="lbs"
-                    placeholderTextColor={colors.textSecondary}
-                    autoFocus
-                    returnKeyType="done"
-                    onSubmitEditing={handleSaveWeight}
-                  />
-                  <TouchableOpacity
-                    style={[styles.saveWeightBtn, { backgroundColor: accent }]}
-                    onPress={handleSaveWeight}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.saveWeightBtnText}>Save</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : (
-                <>
-                  <View style={styles.valueBlock}>
-                    <Text style={[styles.bigValue, { color: colors.text }]}>{resolved.value}</Text>
-                    <Text style={[styles.bigUnit, { color: colors.textSecondary }]}>{resolved.unit}</Text>
-                  </View>
-                  <TouchableOpacity
-                    style={[styles.updateWeightBtn, { borderColor: accent }]}
-                    onPress={() => {
-                      setWeightInput(slotInput.bodyWeight !== null ? String(slotInput.bodyWeight) : '');
-                      setEditingWeight(true);
-                    }}
-                    activeOpacity={0.75}
-                  >
-                    <PlatformIcon name="pencil" size={11} color={accent} strokeWidth={2} />
-                    <Text style={[styles.updateWeightBtnText, { color: accent }]}>Update Weight</Text>
-                  </TouchableOpacity>
-                </>
-              )}
-            </View>
-          ) : (
-            <View style={styles.valueBlock}>
-              <Text style={[styles.bigValue, { color: colors.text }]}>{resolved.value}</Text>
+          <View>
+            <Text style={[styles.bigValue, { color: resolved.needsHealth ? colors.textSecondary : colors.text }]}>
+              {resolved.needsHealth ? '—' : resolved.value}
+            </Text>
+            {resolved.needsHealth ? null : (
               <Text style={[styles.bigUnit, { color: colors.textSecondary }]}>{resolved.unit}</Text>
-            </View>
-          )}
+            )}
+          </View>
         </View>
+        {isWeight && editingWeight ? (
+          <FieldRow
+            label="New weight"
+            unit="lb"
+            value={weightInput}
+            onChangeText={setWeightInput}
+            keyboardType="decimal-pad"
+            placeholder="0"
+            autoFocus
+            returnKeyType="done"
+            onSubmitEditing={handleSaveWeight}
+          />
+        ) : null}
+        {isWeight ? (
+          editingWeight ? (
+            <ListRow label="Save weight" onPress={handleSaveWeight} />
+          ) : (
+            <ListRow
+              label="Update weight"
+              icon="pencil"
+              onPress={() => {
+                setWeightInput(slotInput.bodyWeight !== null ? String(slotInput.bodyWeight) : '');
+                setEditingWeight(true);
+              }}
+            />
+          )
+        ) : null}
+      </GroupedSection>
 
-        {/* Context tip */}
-        {contextText && (
-          <View style={[styles.contextRow, { backgroundColor: `${accent}14`, borderColor: `${accent}28` }]}>
-            <PlatformIcon name="zap" size={12} color={accent} fill={accent} />
-            <Text style={[styles.contextText, { color: colors.text }]}>{contextText}</Text>
+      {contextText ? (
+        <GroupedSection>
+          <View style={styles.block}>
+            <Text style={[styles.body, { color: colors.text }]}>{contextText}</Text>
           </View>
-        )}
+        </GroupedSection>
+      ) : null}
 
-        {/* How it's calculated */}
-        {explainer && (
-          <View style={[styles.explainerBlock, { borderColor: dividerColor }]}>
-            <View style={styles.explainerHeader}>
-              <PlatformIcon name="info" size={12} color={colors.textSecondary} />
-              <Text style={[styles.explainerLabel, { color: colors.textSecondary }]}>HOW THIS IS CALCULATED</Text>
-            </View>
-            <Text style={[styles.explainerBody, { color: colors.textSecondary }]}>{explainer}</Text>
+      {explainer ? (
+        <GroupedSection title="How this is calculated">
+          <View style={styles.block}>
+            <Text style={[styles.body, { color: colors.textSecondary }]}>{explainer}</Text>
           </View>
-        )}
-      </SheetView>
-    </SheetModal>
+        </GroupedSection>
+      ) : null}
+    </Drawer>
   );
 }
 
 const styles = StyleSheet.create({
-  sheetBg: {
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-  },
-  container: {
-    paddingHorizontal: 20,
-    gap: 14,
-  },
-  changeBtn: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  changeBtnText: {
-    fontSize: 12,
-    ...FONT.medium,
-    letterSpacing: 0,
-  },
-  valueCard: {
-    borderRadius: 18,
-    paddingVertical: 22,
-    paddingHorizontal: 20,
+  changeText: { ...text.headline },
+  valueRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
+    paddingHorizontal: drawerNative.rowPaddingH,
+    paddingVertical: 18,
   },
-  iconCircle: {
-    width: 50,
-    height: 50,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  valueBlock: {
-    gap: 2,
-  },
-  needsHealthBlock: {
-    gap: 10,
-  },
-  bigValue: {
-    fontSize: 38,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -2,
-    lineHeight: 42,
-  },
-  bigUnit: {
-    fontSize: 13,
-    ...FONT.regular,
-    letterSpacing: 0.1,
-  },
-  connectBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 10,
-    alignSelf: 'flex-start',
-  },
-  connectBtnText: {
-    fontSize: 13,
-    ...FONT.semibold,
-    color: '#fff',
-    letterSpacing: 0,
-  },
-  contextRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  contextText: {
-    flex: 1,
-    fontSize: 13,
-    ...FONT.regular,
-    lineHeight: 19,
-    letterSpacing: 0.1,
-  },
-  explainerBlock: {
-    borderTopWidth: 1,
-    paddingTop: 14,
-    gap: 8,
-  },
-  explainerHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  explainerLabel: {
-    fontSize: 9,
-    ...FONT.semibold,
-    letterSpacing: 0.9,
-  },
-  explainerBody: {
-    fontSize: 13,
-    ...FONT.regular,
-    lineHeight: 19,
-    letterSpacing: 0.1,
-  },
-  weightBlock: {
-    flex: 1,
-    gap: 10,
-  },
-  weightEditRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  weightInput: {
-    flex: 1,
-    fontSize: 32,
-    ...FONT.bold,
-    letterSpacing: -1,
-    borderWidth: 1.5,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  saveWeightBtn: {
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  saveWeightBtnText: {
-    fontSize: 14,
-    ...FONT.semibold,
-    color: '#fff',
-    letterSpacing: 0,
-  },
-  updateWeightBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  updateWeightBtnText: {
-    fontSize: 12,
-    ...FONT.medium,
-    letterSpacing: 0,
-  },
+  iconCircle: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
+  bigValue: { ...text.bigNumber },
+  bigUnit: { ...text.footnote },
+  block: { paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: 16 },
+  body: { ...text.subhead },
 });

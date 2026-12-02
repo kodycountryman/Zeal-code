@@ -51,11 +51,14 @@ export default function RunIdleHero({ gpsIcon, gpsLabel, gpsTone, treadmill, onG
   );
 }
 
+// 25% shorter than the first map-first layout (190).
+const MAP_HEIGHT = 142;
+
 const styles = StyleSheet.create({
-  wrap: { marginBottom: 16 },
-  mapShell: { borderRadius: 26, borderCurve: 'continuous', overflow: 'hidden', height: 190 },
-  map: { height: 190, borderRadius: 26, borderWidth: 0 },
-  treadmill: { height: 150, alignItems: 'center', justifyContent: 'center', gap: 6, padding: 20 },
+  wrap: { marginBottom: 12 },
+  mapShell: { borderRadius: 26, borderCurve: 'continuous', overflow: 'hidden', height: MAP_HEIGHT },
+  map: { height: MAP_HEIGHT, borderRadius: 26, borderWidth: 0 },
+  treadmill: { height: MAP_HEIGHT, alignItems: 'center', justifyContent: 'center', gap: 6, padding: 20 },
   treadmillTitle: { ...IOS_TEXT.title3, ...FONT.semibold, marginTop: 4 },
   treadmillSub: { ...IOS_TEXT.subheadline, ...FONT.regular, textAlign: 'center' },
   chip: {

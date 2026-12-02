@@ -1,23 +1,21 @@
 import React, { useRef, useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Animated,
-  TextInput,
-  ActivityIndicator,
-} from 'react-native';
+import { View, Text, StyleSheet, Pressable, Animated, TextInput, ActivityIndicator } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
-import BaseDrawer from '@/components/drawers/BaseDrawer';
-import DrawerHeader from '@/components/drawers/DrawerHeader';
+import Drawer from '@/components/ui/Drawer';
+import Button from '@/components/Button';
+import EmptyState from '@/components/ui/EmptyState';
+import { GroupedSection, ListRow, OptionRow, SearchRow } from '@/components/drawers/GroupedList';
 import { useZealTheme, useAppContext, type PlannedWorkout, type MuscleReadinessItem } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { WORKOUT_STYLE_COLORS, TRAINING_SPLITS } from '@/constants/colors';
 import { type WorkoutExercise } from '@/services/workoutEngine';
 import { generateWorkoutAsync } from '@/services/aiWorkoutGenerator';
 import { getZealExerciseDatabase, type ZealExercise } from '@/mocks/exerciseDatabase';
-import { FONT } from '@/constants/typography';
+import type { AppIconName } from '@/constants/iconMap';
+import { withAlpha } from '@/theme/color';
+import { drawerNative } from '@/theme/drawer';
+import { radius, space } from '@/theme/shape';
+import { text } from '@/theme/type';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -87,7 +85,7 @@ interface Props {
 type Step = 'existing' | 'style' | 'split' | 'confirm' | 'workout';
 
 export default function PlanWorkoutSheet({ visible, targetDate, onClose }: Props) {
-  const { colors, accent, isDark } = useZealTheme();
+  const { colors, accent } = useZealTheme();
   const ctx = useAppContext();
   const { hasPro } = useSubscription();
 
@@ -95,7 +93,6 @@ export default function PlanWorkoutSheet({ visible, targetDate, onClose }: Props
   const [selectedStyle, setSelectedStyle] = useState<string>('');
   const [selectedSplit, setSelectedSplit] = useState<string>('');
   const fadeAnim = useRef(new Animated.Value(1)).current;
-  const durationAnim = useRef(new Animated.Value(1)).current;
 
   const [genExercises, setGenExercises] = useState<WorkoutExercise[]>([]);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
@@ -170,13 +167,6 @@ export default function PlanWorkoutSheet({ visible, targetDate, onClose }: Props
       setSelectedSplit(recommendedSplit);
     }
   }, [step, selectedStyle, selectedSplit, recommendedSplit]);
-
-  useEffect(() => {
-    Animated.sequence([
-      Animated.timing(durationAnim, { toValue: 1.06, duration: 90, useNativeDriver: true }),
-      Animated.timing(durationAnim, { toValue: 1, duration: 130, useNativeDriver: true }),
-    ]).start();
-  }, [genExercises.length, durationAnim]);
 
   const transitionStep = useCallback((nextStep: Step, nextSplit?: string) => {
     Animated.timing(fadeAnim, {
@@ -375,1312 +365,284 @@ export default function PlanWorkoutSheet({ visible, targetDate, onClose }: Props
 
   const dateLabel = targetDate ? formatDateLabel(targetDate) : '';
 
+  const toolButton = (icon: AppIconName, label: string, active: boolean, onPress: () => void) => (
+    <Pressable
+      onPress={onPress}
+      hitSlop={4}
+      style={[styles.tool, active && { backgroundColor: withAlpha(styleColor, 0.14) }]}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: active }}
+    >
+      <PlatformIcon name={icon} size={14} color={active ? styleColor : colors.textSecondary} strokeWidth={2} />
+    </Pressable>
+  );
+
   const renderExerciseRow = (ex: WorkoutExercise, index: number, total: number) => {
     const isSwapTarget = swapTargetId === ex.id;
     const isEditTarget = editTargetId === ex.id;
     const isReorderActive = reorderActiveId === ex.id;
-    const rowAccent = isSwapTarget || isEditTarget || isReorderActive ? styleColor : colors.border;
+    const inputStyle = [styles.editInput, { color: colors.text, backgroundColor: colors.cardSecondary }];
 
     return (
-      <View
-        key={ex.id}
-        style={[
-          styles.exRow,
-          { borderColor: rowAccent, backgroundColor: (isSwapTarget || isEditTarget || isReorderActive) ? `${styleColor}06` : 'transparent' },
-        ]}
-      >
-        <View style={styles.exRowMain}>
-          <TouchableOpacity
-            style={styles.reorderHandle}
-            onPress={() => {
-              setReorderActiveId(isReorderActive ? null : ex.id);
-              setSwapTargetId(null);
-              setEditTargetId(null);
-            }}
-            activeOpacity={0.6}
-          >
-            <PlatformIcon name="arrow-up-down" size={13} color={isReorderActive ? styleColor : `${colors.border}80`} strokeWidth={2} />
-          </TouchableOpacity>
-
-          <View style={[styles.indexBubble, { backgroundColor: `${styleColor}14` }]}>
-            <Text style={[styles.indexText, { color: styleColor }]}>{index + 1}</Text>
+      <View key={ex.id} style={styles.exRow}>
+        <View style={styles.exMain}>
+          {toolButton('arrow-up-down', `Reorder ${ex.name}`, isReorderActive, () => {
+            setReorderActiveId(isReorderActive ? null : ex.id);
+            setSwapTargetId(null);
+            setEditTargetId(null);
+          })}
+          <View style={styles.exText}>
+            <Text style={[text.body, { color: colors.text }]} numberOfLines={1}>{ex.name}</Text>
+            <Text style={[text.footnote, { color: colors.textSecondary }]} numberOfLines={1}>
+              {[ex.muscleGroup, ex.rest ? `${ex.rest} rest` : null].filter(Boolean).join(' · ')}
+            </Text>
           </View>
-
-          <Text style={[styles.exName, { color: colors.text }]} numberOfLines={1}>{ex.name}</Text>
-
-          <TouchableOpacity
-            style={[styles.setsRepsBadge, { backgroundColor: isEditTarget ? `${styleColor}20` : `${styleColor}12` }]}
+          <Pressable
             onPress={() => handleEditTap(ex)}
-            activeOpacity={0.7}
+            style={[styles.setsReps, { backgroundColor: withAlpha(styleColor, isEditTarget ? 0.2 : 0.12) }]}
+            accessibilityRole="button"
+            accessibilityLabel={`Edit sets and reps for ${ex.name}`}
           >
             <Text style={[styles.setsRepsText, { color: styleColor }]}>{ex.sets}×{ex.reps}</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.exActionBtn, isSwapTarget && { backgroundColor: `${styleColor}14`, borderRadius: 8 }]}
-            onPress={() => handleSwapTap(ex)}
-            activeOpacity={0.7}
-          >
-            <PlatformIcon name="repeat" size={14} color={isSwapTarget ? styleColor : colors.textMuted} strokeWidth={2} />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.exActionBtn}
-            onPress={() => handleRemoveExercise(ex.id)}
-            activeOpacity={0.7}
-          >
-            <PlatformIcon name="trash" size={14} color={colors.textMuted} strokeWidth={1.8} />
-          </TouchableOpacity>
+          </Pressable>
+          {toolButton('repeat', `Swap ${ex.name}`, isSwapTarget, () => handleSwapTap(ex))}
+          {toolButton('trash', `Remove ${ex.name}`, false, () => handleRemoveExercise(ex.id))}
         </View>
 
-        <View style={styles.exMetaRow}>
-          <Text style={[styles.exMeta, { color: colors.textMuted }]}>{ex.muscleGroup}</Text>
-          {ex.rest ? (
-            <Text style={[styles.exMeta, { color: colors.textMuted }]}>{ex.rest} rest</Text>
-          ) : null}
-        </View>
-
-        {isEditTarget && (
-          <View style={[styles.editRow, { borderTopColor: `${colors.border}60` }]}>
-            <Text style={[styles.editLabel, { color: colors.textSecondary }]}>Sets</Text>
+        {isEditTarget ? (
+          <View style={styles.panel}>
+            <Text style={[text.footnote, { color: colors.textSecondary }]}>Sets</Text>
+            <TextInput style={inputStyle} value={editSets} onChangeText={setEditSets} keyboardType="number-pad" maxLength={2} selectTextOnFocus />
+            <Text style={[text.footnote, { color: colors.textSecondary }]}>Reps</Text>
             <TextInput
-              style={[styles.editInput, { color: colors.text, backgroundColor: isDark ? '#1a1a1a' : '#f0f0f0', borderColor: `${colors.border}80` }]}
-              value={editSets}
-              onChangeText={setEditSets}
-              keyboardType="number-pad"
-              maxLength={2}
-              selectTextOnFocus
-            />
-            <Text style={[styles.editLabel, { color: colors.textSecondary }]}>Reps</Text>
-            <TextInput
-              style={[styles.editInput, styles.editInputReps, { color: colors.text, backgroundColor: isDark ? '#1a1a1a' : '#f0f0f0', borderColor: `${colors.border}80` }]}
+              style={[inputStyle, styles.editInputReps]}
               value={editReps}
               onChangeText={setEditReps}
-              keyboardType="default"
               maxLength={8}
               placeholder="e.g. 8-10"
               placeholderTextColor={colors.textMuted}
               selectTextOnFocus
             />
-            <TouchableOpacity
-              style={[styles.editConfirmBtn, { backgroundColor: styleColor }]}
-              onPress={handleEditConfirm}
-              activeOpacity={0.8}
-            >
-              <PlatformIcon name="check-circle" size={14} color="#fff" strokeWidth={2.5} />
-            </TouchableOpacity>
+            <View style={styles.panelEnd}>
+              <Button label="Done" size="sm" onPress={handleEditConfirm} />
+            </View>
           </View>
-        )}
+        ) : null}
 
-        {isReorderActive && (
-          <View style={[styles.reorderRow, { borderTopColor: `${colors.border}60` }]}>
-            <TouchableOpacity
-              style={[styles.moveBtn, { borderColor: colors.border, opacity: index === 0 ? 0.3 : 1 }]}
-              onPress={() => handleMoveUp(ex.id)}
-              disabled={index === 0}
-              activeOpacity={0.7}
-            >
-              <PlatformIcon name="arrow-up" size={13} color={colors.textSecondary} strokeWidth={2} />
-              <Text style={[styles.moveBtnText, { color: colors.textSecondary }]}>Up</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.moveBtn, { borderColor: colors.border, opacity: index === total - 1 ? 0.3 : 1 }]}
-              onPress={() => handleMoveDown(ex.id)}
-              disabled={index === total - 1}
-              activeOpacity={0.7}
-            >
-              <PlatformIcon name="arrow-down" size={13} color={colors.textSecondary} strokeWidth={2} />
-              <Text style={[styles.moveBtnText, { color: colors.textSecondary }]}>Down</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setReorderActiveId(null)}
-              style={[styles.moveDoneBtn, { backgroundColor: `${styleColor}14` }]}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.moveDoneText, { color: styleColor }]}>Done</Text>
-            </TouchableOpacity>
+        {isReorderActive ? (
+          <View style={styles.panel}>
+            <Button label="Up" icon="arrow-up" size="sm" variant="secondary" disabled={index === 0} onPress={() => handleMoveUp(ex.id)} />
+            <Button label="Down" icon="arrow-down" size="sm" variant="secondary" disabled={index === total - 1} onPress={() => handleMoveDown(ex.id)} />
+            <View style={styles.panelEnd}>
+              <Button label="Done" size="sm" onPress={() => setReorderActiveId(null)} />
+            </View>
           </View>
-        )}
+        ) : null}
 
-        {isSwapTarget && (
-          <View style={[styles.swapPanel, { borderTopColor: `${colors.border}60`, backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)' }]}>
-            <Text style={[styles.swapPanelTitle, { color: colors.textSecondary }]}>SWAP WITH</Text>
-            {swapAlts.length === 0 ? (
-              <Text style={[styles.swapNoAlts, { color: colors.textMuted }]}>No alternatives found</Text>
-            ) : (
-              swapAlts.map(alt => (
-                <TouchableOpacity
-                  key={alt.id}
-                  style={[styles.swapAltRow, { borderBottomColor: `${colors.border}50` }]}
-                  onPress={() => handleSwapConfirm(alt)}
-                  activeOpacity={0.7}
-                >
-                  <View style={[styles.swapAltDot, { backgroundColor: styleColor }]} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.swapAltName, { color: colors.text }]}>{alt.name}</Text>
-                    <Text style={[styles.swapAltMuscle, { color: colors.textMuted }]}>
-                      {alt.primary_muscles[0]?.replace(/_/g, ' ')}
-                    </Text>
-                  </View>
-                  <PlatformIcon name="chevron-right" size={14} color={colors.textMuted} />
-                </TouchableOpacity>
-              ))
-            )}
-            <TouchableOpacity
-              style={styles.swapCancelBtn}
-              onPress={() => { setSwapTargetId(null); setSwapAlts([]); }}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.swapCancelText, { color: colors.textSecondary }]}>Cancel</Text>
-            </TouchableOpacity>
+        {isSwapTarget ? (
+          <View>
+            <Text style={[styles.swapTitle, { color: colors.textSecondary }]}>
+              {swapAlts.length === 0 ? 'No alternatives found' : 'Swap with'}
+            </Text>
+            {swapAlts.map(alt => (
+              <ListRow key={alt.id} label={alt.name} subtitle={alt.primary_muscles[0]?.replace(/_/g, ' ')} chevron onPress={() => handleSwapConfirm(alt)} />
+            ))}
+            <ListRow label="Cancel" onPress={() => { setSwapTargetId(null); setSwapAlts([]); }} />
           </View>
-        )}
+        ) : null}
       </View>
     );
   };
 
-  const headerContent = (
-    <>
-      <DrawerHeader title={existingPlan && step === 'existing' ? 'Planned Workout' : 'Plan Workout'} onClose={onClose} />
-      <Text style={[styles.headerDate, { color: colors.textSecondary, textAlign: 'center', marginTop: -6, marginBottom: 10 }]}>{dateLabel}</Text>
-    </>
+  const isConflicting = (sp: string) => conflictingSplits.some(c =>
+    c.toLowerCase().includes(sp.toLowerCase()) || sp.toLowerCase().includes(c.toLowerCase())
   );
 
+  const primaryButton = (label: string, onPress: () => void, disabled?: boolean) => (
+    <Button label={label} onPress={onPress} disabled={disabled} size="lg" fullWidth />
+  );
+
+  const onBack = step === 'split' ? () => transitionStep('style')
+    : step === 'confirm' ? () => transitionStep('split')
+    : step === 'workout' ? () => transitionStep('confirm')
+    : undefined;
+
+  const stepTitle = step === 'style' ? 'Step 1 of 4 · Choose a style'
+    : step === 'split' ? 'Step 2 of 4 · Choose a focus'
+    : step === 'confirm' ? 'Step 3 of 4 · Confirm plan'
+    : 'Step 4 of 4 · Build your workout';
+
   return (
-    <BaseDrawer visible={visible} onClose={onClose} header={headerContent} hasTextInput>
-      <View style={styles.container}>
+    <Drawer
+      visible={visible}
+      onClose={onClose}
+      onBack={onBack}
+      title={existingPlan && step === 'existing' ? 'Planned Workout' : 'Plan Workout'}
+      headerExtra={
+        <Text style={[text.footnote, styles.headerDate, { color: colors.textSecondary }]}>
+          {step === 'existing' ? dateLabel : `${dateLabel} · ${stepTitle}`}
+        </Text>
+      }
+      hasTextInput
+      groupedBackground
+    >
+      <Animated.View style={{ opacity: fadeAnim }}>
+        {step === 'existing' && existingPlan ? (
+          <>
+            <GroupedSection title={existingPlan.split}>
+              <ListRow label="Style" value={existingPlan.style} />
+              <ListRow label="Duration" value={`${existingPlan.duration} min`} />
+              {existingPlan.muscles.length > 0 ? <ListRow label="Muscles" value={existingPlan.muscles.slice(0, 2).join(', ')} /> : null}
+            </GroupedSection>
 
-        <Animated.View style={[styles.stepContainer, { opacity: fadeAnim }]}>
-
-          {step === 'existing' && existingPlan && (
-            <View style={styles.existingContainer}>
-              <View style={styles.existingStyleBadge}>
-                <View style={[styles.existingStyleDot, { backgroundColor: accent }]} />
-                <Text style={[styles.existingStyleBadgeText, { color: colors.textSecondary }]}>{existingPlan.style.toUpperCase()}</Text>
-              </View>
-
-              <Text style={[styles.existingSplitText, { color: colors.text }]}>{existingPlan.split}</Text>
-              <Text style={[styles.existingDateText, { color: colors.textSecondary }]}>{dateLabel}</Text>
-
-              <View style={styles.existingStatsRow}>
-                <View style={[styles.existingStatPill, { backgroundColor: isDark ? '#1e1e1e' : '#f0f0f0' }]}>
-                  <PlatformIcon name="clock" size={13} color={colors.textSecondary} />
-                  <Text style={[styles.existingStatText, { color: colors.text }]}>{existingPlan.duration} min</Text>
-                </View>
-                {existingPlan.muscles.length > 0 && (
-                  <View style={[styles.existingStatPill, { backgroundColor: isDark ? '#1e1e1e' : '#f0f0f0' }]}>
-                    <PlatformIcon name="dumbbell" size={13} color={colors.textSecondary} />
-                    <Text style={[styles.existingStatText, { color: colors.text }]}>
-                      {existingPlan.muscles.slice(0, 2).join(', ')}
-                    </Text>
-                  </View>
-                )}
-                {existingPlan.exercises && existingPlan.exercises.length > 0 && (
-                  <View style={[styles.existingStatPill, { backgroundColor: isDark ? '#1e1e1e' : '#f0f0f0' }]}>
-                    <Text style={[styles.existingStatText, { color: colors.text }]}>
-                      {existingPlan.exercises.length} exercises
-                    </Text>
-                  </View>
-                )}
-              </View>
-
-              {existingPlan.exercises && existingPlan.exercises.length > 0 && (
-                <View style={[styles.existingExSection, { borderColor: colors.border, backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)' }]}>
-                  <Text style={[styles.existingExLabel, { color: colors.textSecondary }]}>EXERCISES</Text>
-                  {existingPlan.exercises.slice(0, 6).map((ex, i) => (
-                    <View key={ex.id} style={[styles.existingExRow, { borderBottomColor: `${colors.border}50` }]}>
-                      <Text style={[styles.existingExNum, { color: colors.textMuted }]}>{String(i + 1).padStart(2, '0')}</Text>
-                      <Text style={[styles.existingExName, { color: colors.text }]} numberOfLines={1}>{ex.name}</Text>
-                      <Text style={[styles.existingExSets, { color: colors.textSecondary }]}>{ex.sets}×{ex.reps}</Text>
-                    </View>
-                  ))}
-                  {existingPlan.exercises.length > 6 && (
-                    <Text style={[styles.existingExMore, { color: colors.textMuted }]}>
-                      +{existingPlan.exercises.length - 6} more exercises
-                    </Text>
-                  )}
-                </View>
-              )}
-
-              <TouchableOpacity
-                style={[styles.modifyBtn, { borderColor: colors.border, backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)' }]}
-                onPress={() => transitionStep('style')}
-                activeOpacity={0.8}
+            {existingPlan.exercises && existingPlan.exercises.length > 0 ? (
+              <GroupedSection
+                title="Exercises"
+                footer={existingPlan.exercises.length > 6 ? `+${existingPlan.exercises.length - 6} more exercises` : undefined}
               >
-                <Text style={[styles.modifyBtnText, { color: colors.text }]}>Change Workout Plan</Text>
-                <PlatformIcon name="chevron-right" size={16} color={colors.textMuted} />
-              </TouchableOpacity>
+                {existingPlan.exercises.slice(0, 6).map((ex) => (
+                  <ListRow key={ex.id} label={ex.name} value={`${ex.sets}×${ex.reps}`} />
+                ))}
+              </GroupedSection>
+            ) : null}
 
-              <TouchableOpacity
-                style={[styles.deleteBtn, { backgroundColor: 'rgba(239,68,68,0.1)', borderColor: 'rgba(239,68,68,0.3)' }]}
-                onPress={handleDelete}
-                activeOpacity={0.8}
+            <GroupedSection>
+              <ListRow label="Change Workout Plan" chevron onPress={() => transitionStep('style')} />
+              <ListRow label="Remove Plan" icon="trash" destructive onPress={handleDelete} />
+            </GroupedSection>
+          </>
+        ) : null}
+
+        {step === 'style' ? (
+          <>
+            <GroupedSection footer={topMuscles.length > 0 ? `Freshest muscles: ${topMuscles.join(', ')}` : undefined}>
+              {STYLE_OPTIONS.map((s) => (
+                <OptionRow
+                  key={s}
+                  label={s}
+                  detail={s === ctx.workoutStyle ? 'Recommended' : undefined}
+                  selected={selectedStyle === s}
+                  onPress={() => handleStyleSelect(s)}
+                />
+              ))}
+            </GroupedSection>
+            {primaryButton('Next', handleStyleNext, !selectedStyle)}
+          </>
+        ) : null}
+
+        {step === 'split' ? (
+          <>
+            <GroupedSection footer={conflictingSplits.length > 0 ? `An adjacent day has ${conflictingSplits.join(', ')}.` : undefined}>
+              {splitOptions.map((sp) => (
+                <OptionRow
+                  key={sp}
+                  label={sp}
+                  detail={isConflicting(sp) ? 'Similar to an adjacent day' : sp === recommendedSplit ? 'Recommended' : undefined}
+                  selected={selectedSplit === sp || (!selectedSplit && sp === recommendedSplit)}
+                  onPress={() => setSelectedSplit(sp)}
+                />
+              ))}
+            </GroupedSection>
+            {primaryButton('Next', handleSplitNext)}
+          </>
+        ) : null}
+
+        {step === 'confirm' ? (
+          <>
+            <GroupedSection footer="Next you'll preview and customize the generated exercise list">
+              <ListRow label="Date" value={dateLabel} />
+              <ListRow label="Style" value={selectedStyle} />
+              <ListRow label="Focus" value={selectedSplit || recommendedSplit} />
+              <ListRow label="Duration" value={`${ctx.targetDuration} min`} />
+              {topMuscles.length > 0 ? <ListRow label="Target muscles" subtitle={topMuscles.join(', ')} /> : null}
+            </GroupedSection>
+            {primaryButton('Build Workout', handleConfirmNext)}
+          </>
+        ) : null}
+
+        {step === 'workout' ? (
+          <>
+            {isGenerating ? (
+              <View style={styles.loading}>
+                <ActivityIndicator color={styleColor} />
+                <Text style={[text.footnote, { color: colors.textSecondary }]}>Generating workout…</Text>
+              </View>
+            ) : isGenError ? (
+              <EmptyState
+                icon="alert-circle"
+                title="Generation failed"
+                message="Couldn't reach the AI. Check your connection and try again."
+                actionLabel="Try Again"
+                onAction={() => doGenerate(genSeedOffset + 1)}
+              />
+            ) : showAddPanel ? (
+              <GroupedSection
+                title="Add exercise"
+                footer={addQuery.length === 0 ? 'Type to search exercises' : addFilteredExercises.length === 0 ? 'No exercises found' : undefined}
               >
-                <PlatformIcon name="trash" size={16} color="#ef4444" />
-                <Text style={styles.deleteBtnText}>Remove Plan</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
-          {step === 'style' && (
-            <View style={styles.stepContent}>
-              <Text style={[styles.stepLabel, { color: colors.textSecondary }]}>STEP 1 OF 4</Text>
-              <Text style={[styles.stepTitle, { color: colors.text }]}>Choose a style</Text>
-
-              {topMuscles.length > 0 && (
-                <View style={[styles.suggestBanner, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)', borderColor: colors.border }]}>
-                  <PlatformIcon name="alert-circle" size={13} color={colors.textSecondary} strokeWidth={2} />
-                  <Text style={[styles.suggestText, { color: colors.textSecondary }]}>
-                    Freshest muscles: <Text style={{ color: colors.text, ...FONT.semibold }}>{topMuscles.join(', ')}</Text>
-                  </Text>
-                </View>
-              )}
-
-              <View style={styles.styleGrid}>
-                {STYLE_OPTIONS.map((s) => {
-                  const sColor = WORKOUT_STYLE_COLORS[s] ?? accent;
-                  const isSelected = selectedStyle === s;
-                  const isRecommended = s === ctx.workoutStyle;
-                  return (
-                    <TouchableOpacity
-                      key={s}
-                      style={[
-                        styles.styleChip,
-                        { borderColor: isSelected ? sColor : colors.border },
-                        isSelected && { backgroundColor: `${sColor}18` },
-                      ]}
-                      onPress={() => handleStyleSelect(s)}
-                      activeOpacity={0.7}
-                    >
-                      <View style={[styles.styleDot, { backgroundColor: sColor }]} />
-                      <Text style={[styles.styleChipText, { color: isSelected ? sColor : colors.text }]}>{s}</Text>
-                      {isRecommended && (
-                        <View style={[styles.recBadge, { backgroundColor: `${sColor}22` }]}>
-                          <Text style={[styles.recBadgeText, { color: sColor }]}>REC</Text>
-                        </View>
-                      )}
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              <TouchableOpacity
-                style={[styles.nextBtn, { backgroundColor: selectedStyle ? styleColor : colors.border }]}
-                onPress={handleStyleNext}
-                disabled={!selectedStyle}
-                activeOpacity={0.85}
-              >
-                <Text style={[styles.nextBtnText, { color: selectedStyle ? '#fff' : colors.textSecondary }]}>Next</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
-          {step === 'split' && (
-            <View style={styles.stepContent}>
-              <Text style={[styles.stepLabel, { color: colors.textSecondary }]}>STEP 2 OF 4</Text>
-              <Text style={[styles.stepTitle, { color: colors.text }]}>Choose a focus</Text>
-
-              {conflictingSplits.length > 0 && (
-                <View style={[styles.conflictBanner, { backgroundColor: 'rgba(239,68,68,0.08)', borderColor: 'rgba(239,68,68,0.25)' }]}>
-                  <PlatformIcon name="alert-circle" size={13} color="#ef4444" strokeWidth={2} />
-                  <Text style={[styles.conflictText, { color: '#ef4444' }]}>
-                    Adjacent day has: <Text style={{ ...FONT.semibold }}>{conflictingSplits.join(', ')}</Text> — similar splits highlighted
-                  </Text>
-                </View>
-              )}
-
-              <View style={styles.splitGrid}>
-                {splitOptions.map((sp) => {
-                  const isSelected = selectedSplit === sp || (!selectedSplit && sp === recommendedSplit);
-                  const isConflict = conflictingSplits.some(c =>
-                    c.toLowerCase().includes(sp.toLowerCase()) || sp.toLowerCase().includes(c.toLowerCase())
-                  );
-                  const isRec = sp === recommendedSplit;
-                  return (
-                    <TouchableOpacity
-                      key={sp}
-                      style={[
-                        styles.splitChip,
-                        { borderColor: isSelected ? styleColor : isConflict ? 'rgba(239,68,68,0.4)' : colors.border },
-                        isSelected && { backgroundColor: `${styleColor}18` },
-                        isConflict && !isSelected && { backgroundColor: 'rgba(239,68,68,0.06)' },
-                      ]}
-                      onPress={() => setSelectedSplit(sp)}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={[
-                        styles.splitChipText,
-                        { color: isSelected ? styleColor : isConflict ? '#ef4444' : colors.text },
-                      ]}>
-                        {sp}
-                      </Text>
-                      {isRec && !isConflict && (
-                        <View style={[styles.recBadge, { backgroundColor: `${styleColor}22` }]}>
-                          <Text style={[styles.recBadgeText, { color: styleColor }]}>REC</Text>
-                        </View>
-                      )}
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              <View style={styles.navRow}>
-                <TouchableOpacity
-                  style={[styles.backBtn, { borderColor: colors.border }]}
-                  onPress={() => transitionStep('style')}
-                  activeOpacity={0.7}
-                >
-                  <Text style={[styles.backBtnText, { color: colors.textSecondary }]}>Back</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.nextBtnFlex, { backgroundColor: styleColor }]}
-                  onPress={handleSplitNext}
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.nextBtnText}>Next</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          )}
-
-          {step === 'confirm' && (
-            <View style={styles.stepContent}>
-              <Text style={[styles.stepLabel, { color: colors.textSecondary }]}>STEP 3 OF 4</Text>
-              <Text style={[styles.stepTitle, { color: colors.text }]}>Confirm plan</Text>
-
-              <View style={[styles.confirmCard, { backgroundColor: colors.cardSecondary, borderColor: `${styleColor}30` }]}>
-                <View style={[styles.confirmAccentBar, { backgroundColor: styleColor }]} />
-                <View style={styles.confirmCardInner}>
-                  <View style={styles.confirmRow}>
-                    <Text style={[styles.confirmLabel, { color: colors.textSecondary }]}>DATE</Text>
-                    <Text style={[styles.confirmValue, { color: colors.text }]}>{dateLabel}</Text>
-                  </View>
-                  <View style={[styles.confirmRowDivider, { backgroundColor: colors.border }]} />
-                  <View style={styles.confirmRow}>
-                    <Text style={[styles.confirmLabel, { color: colors.textSecondary }]}>STYLE</Text>
-                    <View style={styles.confirmStyleRow}>
-                      <View style={[styles.styleDot, { backgroundColor: styleColor }]} />
-                      <Text style={[styles.confirmValue, { color: styleColor }]}>{selectedStyle}</Text>
-                    </View>
-                  </View>
-                  <View style={[styles.confirmRowDivider, { backgroundColor: colors.border }]} />
-                  <View style={styles.confirmRow}>
-                    <Text style={[styles.confirmLabel, { color: colors.textSecondary }]}>FOCUS</Text>
-                    <Text style={[styles.confirmValue, { color: colors.text }]}>{selectedSplit || recommendedSplit}</Text>
-                  </View>
-                  <View style={[styles.confirmRowDivider, { backgroundColor: colors.border }]} />
-                  <View style={styles.confirmRow}>
-                    <Text style={[styles.confirmLabel, { color: colors.textSecondary }]}>DURATION</Text>
-                    <Text style={[styles.confirmValue, { color: colors.text }]}>{ctx.targetDuration} min</Text>
-                  </View>
-                </View>
-              </View>
-
-              {topMuscles.length > 0 && (
-                <View style={[styles.muscleRow, { backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)' }]}>
-                  <Text style={[styles.muscleRowLabel, { color: colors.textSecondary }]}>Target muscles</Text>
-                  <View style={styles.muscleChips}>
-                    {topMuscles.map(m => (
-                      <View key={m} style={[styles.muscleChip, { backgroundColor: `${styleColor}18`, borderColor: `${styleColor}30` }]}>
-                        <Text style={[styles.muscleChipText, { color: styleColor }]}>{m}</Text>
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              )}
-
-              <View style={[styles.nextWorkoutHint, { backgroundColor: `${styleColor}0c`, borderColor: `${styleColor}25` }]}>
-                <Text style={[styles.nextWorkoutHintText, { color: colors.textSecondary }]}>
-                  Next you'll preview and customize the generated exercise list
-                </Text>
-              </View>
-
-              <View style={styles.navRow}>
-                <TouchableOpacity
-                  style={[styles.backBtn, { borderColor: colors.border }]}
-                  onPress={() => transitionStep('split')}
-                  activeOpacity={0.7}
-                >
-                  <Text style={[styles.backBtnText, { color: colors.textSecondary }]}>Back</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.nextBtnFlex, { backgroundColor: styleColor }]}
-                  onPress={handleConfirmNext}
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.nextBtnText}>Build Workout</Text>
-                  <PlatformIcon name="chevron-right" size={16} color="#fff" strokeWidth={2.5} />
-                </TouchableOpacity>
-              </View>
-            </View>
-          )}
-
-          {step === 'workout' && (
-            <View style={styles.stepContent}>
-              <View style={styles.workoutStepHeader}>
-                <View>
-                  <Text style={[styles.stepLabel, { color: colors.textSecondary }]}>STEP 4 OF 4</Text>
-                  <Text style={[styles.stepTitle, { color: colors.text }]}>Build your workout</Text>
-                </View>
-                <TouchableOpacity
-                  style={[styles.regenBtn, { borderColor: colors.border }]}
-                  onPress={handleRegeneratePress}
-                  activeOpacity={0.7}
-                  disabled={isGenerating}
-                >
-                  <PlatformIcon name="refresh" size={13} color={isGenerating ? colors.textMuted : colors.textSecondary} strokeWidth={2} />
-                  <Text style={[styles.regenBtnText, { color: isGenerating ? colors.textMuted : colors.textSecondary }]}>
-                    Regenerate
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              <Animated.View style={[styles.durationPill, { backgroundColor: `${styleColor}12`, borderColor: `${styleColor}25`, transform: [{ scale: durationAnim }] }]}>
-                <PlatformIcon name="clock" size={13} color={styleColor} strokeWidth={2} />
-                <Text style={[styles.durationPillText, { color: styleColor }]}>
-                  ~{estimateDuration(genExercises.length, ctx.targetDuration)} min
-                </Text>
-                <View style={[styles.durationDivider, { backgroundColor: `${styleColor}30` }]} />
-                <Text style={[styles.durationCountText, { color: `${styleColor}b0` }]}>
-                  {genExercises.length} {genExercises.length === 1 ? 'exercise' : 'exercises'}
-                </Text>
-              </Animated.View>
-
-              {isGenerating ? (
-                <View style={styles.loadingContainer}>
-                  {[0, 1, 2, 3, 4].map(i => (
-                    <View
-                      key={i}
-                      style={[styles.skeletonRow, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)', width: `${85 - i * 8}%` }]}
-                    />
-                  ))}
-                  <ActivityIndicator color={styleColor} style={{ marginTop: 8 }} />
-                  <Text style={[styles.loadingText, { color: colors.textMuted }]}>Generating workout…</Text>
-                </View>
-              ) : isGenError ? (
-                <View style={{ alignItems: 'center', paddingVertical: 24, gap: 12 }}>
-                  <Text style={{ fontSize: 28 }}>⚠️</Text>
-                  <Text style={{ fontSize: 14, ...FONT.semibold, color: colors.text }}>Generation failed</Text>
-                  <Text style={{ fontSize: 13, ...FONT.regular, color: colors.textSecondary, textAlign: 'center' }}>
-                    Couldn't reach the AI. Check your connection and try again.
-                  </Text>
-                  <TouchableOpacity
-                    style={{ backgroundColor: styleColor, borderRadius: 14, paddingHorizontal: 24, paddingVertical: 12 }}
-                    onPress={() => doGenerate(genSeedOffset + 1)}
-                    activeOpacity={0.8}
+                <SearchRow value={addQuery} onChangeText={setAddQuery} placeholder="Search by name or muscle…" autoFocus />
+                {addFilteredExercises.map(ze => (
+                  <ListRow
+                    key={ze.id}
+                    label={ze.name}
+                    subtitle={`${ze.primary_muscles[0]?.replace(/_/g, ' ')} · ${(ze.equipment_required[0] ?? 'bodyweight').replace(/_/g, ' ')}`}
+                    trailing={<PlatformIcon name="plus" size={16} color={styleColor} strokeWidth={2.5} />}
+                    onPress={() => handleAddExercise(ze)}
+                  />
+                ))}
+                <ListRow label="Cancel" onPress={() => { setShowAddPanel(false); setAddQuery(''); }} />
+              </GroupedSection>
+            ) : (
+              <>
+                {genExercises.length > 0 ? (
+                  <GroupedSection
+                    title={`~${estimateDuration(genExercises.length, ctx.targetDuration)} min · ${genExercises.length} ${genExercises.length === 1 ? 'exercise' : 'exercises'}`}
                   >
-                    <Text style={{ fontSize: 14, ...FONT.bold, color: '#fff' }}>Try Again</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : showAddPanel ? (
-                <View style={[styles.addPanel, { backgroundColor: isDark ? '#1a1a1a' : '#f8f8f8', borderColor: colors.border }]}>
-                  <View style={styles.addPanelHeader}>
-                    <Text style={[styles.addPanelTitle, { color: colors.text }]}>Add Exercise</Text>
-                    <TouchableOpacity onPress={() => { setShowAddPanel(false); setAddQuery(''); }} activeOpacity={0.7}>
-                      <PlatformIcon name="x" size={18} color={colors.textSecondary} />
-                    </TouchableOpacity>
-                  </View>
-                  <View style={[styles.searchRow, { backgroundColor: isDark ? '#111' : '#ececec', borderColor: colors.border }]}>
-                    <PlatformIcon name="search" size={14} color={colors.textMuted} />
-                    <TextInput
-                      style={[styles.searchInput, { color: colors.text }]}
-                      value={addQuery}
-                      onChangeText={setAddQuery}
-                      placeholder="Search by name or muscle…"
-                      placeholderTextColor={colors.textMuted}
-                      autoFocus
-                    />
-                    {addQuery.length > 0 && (
-                      <TouchableOpacity onPress={() => setAddQuery('')} activeOpacity={0.7}>
-                        <PlatformIcon name="x" size={14} color={colors.textMuted} />
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                  {addQuery.length === 0 && (
-                    <Text style={[styles.searchHint, { color: colors.textMuted }]}>Type to search exercises</Text>
-                  )}
-                  {addQuery.length > 0 && addFilteredExercises.length === 0 && (
-                    <Text style={[styles.searchHint, { color: colors.textMuted }]}>No exercises found</Text>
-                  )}
-                  {addFilteredExercises.map(ze => (
-                    <TouchableOpacity
-                      key={ze.id}
-                      style={[styles.addResultRow, { borderBottomColor: `${colors.border}50` }]}
-                      onPress={() => handleAddExercise(ze)}
-                      activeOpacity={0.7}
-                    >
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.addResultName, { color: colors.text }]}>{ze.name}</Text>
-                        <Text style={[styles.addResultMeta, { color: colors.textMuted }]}>
-                          {ze.primary_muscles[0]?.replace(/_/g, ' ')} · {(ze.equipment_required[0] ?? 'bodyweight').replace(/_/g, ' ')}
-                        </Text>
-                      </View>
-                      <View style={[styles.addResultIcon, { backgroundColor: `${styleColor}14` }]}>
-                        <PlatformIcon name="plus" size={14} color={styleColor} strokeWidth={2.5} />
-                      </View>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              ) : (
-                <>
-                  {genExercises.length === 0 ? (
-                    <View style={styles.emptyExState}>
-                      <PlatformIcon name="dumbbell" size={28} color={colors.textMuted} strokeWidth={1.5} />
-                      <Text style={[styles.emptyExText, { color: colors.textMuted }]}>No exercises — tap Add or Regenerate</Text>
-                    </View>
-                  ) : (
-                    genExercises.map((ex, i) => renderExerciseRow(ex, i, genExercises.length))
-                  )}
-                  <TouchableOpacity
-                    style={[styles.addExBtn, { borderColor: `${styleColor}40`, backgroundColor: `${styleColor}08` }]}
-                    onPress={() => { setShowAddPanel(true); setAddQuery(''); }}
-                    activeOpacity={0.7}
-                  >
-                    <PlatformIcon name="plus" size={15} color={styleColor} strokeWidth={2.5} />
-                    <Text style={[styles.addExBtnText, { color: styleColor }]}>Add Exercise</Text>
-                  </TouchableOpacity>
-                </>
-              )}
-
-              <View style={styles.navRow}>
-                <TouchableOpacity
-                  style={[styles.backBtn, { borderColor: colors.border }]}
-                  onPress={() => transitionStep('confirm')}
-                  activeOpacity={0.7}
-                >
-                  <Text style={[styles.backBtnText, { color: colors.textSecondary }]}>Back</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.planItBtn, { backgroundColor: styleColor }]}
-                  onPress={handlePlanIt}
-                  activeOpacity={0.85}
-                >
-                  <PlatformIcon name="check-circle" size={18} color="#fff" strokeWidth={2} />
-                  <Text style={styles.planItBtnText}>Plan It</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          )}
-
-        </Animated.View>
-        <View style={{ height: 24 }} />
-      </View>
-    </BaseDrawer>
+                    {genExercises.map((ex, i) => renderExerciseRow(ex, i, genExercises.length))}
+                  </GroupedSection>
+                ) : (
+                  <EmptyState icon="dumbbell" title="No exercises" message="Tap Add or Regenerate" />
+                )}
+                <GroupedSection>
+                  <ListRow label="Add Exercise" icon="plus" onPress={() => { setShowAddPanel(true); setAddQuery(''); }} />
+                  <ListRow label="Regenerate" icon="refresh" onPress={handleRegeneratePress} />
+                </GroupedSection>
+              </>
+            )}
+            {primaryButton('Plan It', handlePlanIt)}
+          </>
+        ) : null}
+      </Animated.View>
+    </Drawer>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: 20,
-  },
-  header: {
+  headerDate: { textAlign: 'center', paddingHorizontal: drawerNative.gutter },
+  loading: { alignItems: 'center', gap: space[3], paddingVertical: space[6] },
+  exRow: { minHeight: drawerNative.rowMinHeight },
+  exMain: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 16,
+    gap: space[2],
+    paddingLeft: space[3],
+    paddingRight: space[3],
+    paddingVertical: space[2],
   },
-  headerLeft: {
+  exText: { flex: 1 },
+  tool: { width: 30, height: 30, borderRadius: radius.meta, alignItems: 'center', justifyContent: 'center' },
+  setsReps: { borderRadius: radius.meta, paddingHorizontal: space[2], paddingVertical: space[1] },
+  setsRepsText: { ...text.footnote, fontWeight: '700' },
+  panel: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-  },
-  headerIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 17,
-    ...FONT.bold,
-    letterSpacing: -0.3,
-  },
-  headerDate: {
-    fontSize: 13,
-    marginTop: 1,
-    ...FONT.regular,
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  divider: {
-    height: 1,
-    marginBottom: 20,
-  },
-  stepContainer: {
-    flex: 1,
-  },
-  stepContent: {
-    gap: 16,
-  },
-  stepLabel: {
-    fontSize: 11,
-    ...FONT.semibold,
-    letterSpacing: 1,
-  },
-  stepTitle: {
-    fontSize: 22,
-    ...FONT.bold,
-    letterSpacing: -0.5,
-    marginTop: -6,
-  },
-  suggestBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  suggestText: {
-    fontSize: 13,
-    flex: 1,
-    lineHeight: 18,
-  },
-  conflictBanner: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  conflictText: {
-    fontSize: 12,
-    flex: 1,
-    lineHeight: 17,
-  },
-  styleGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  styleChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    borderWidth: 1.5,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-  },
-  styleDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  styleChipText: {
-    fontSize: 14,
-    ...FONT.medium,
-    letterSpacing: -0.1,
-  },
-  recBadge: {
-    borderRadius: 4,
-    paddingHorizontal: 5,
-    paddingVertical: 2,
-  },
-  recBadgeText: {
-    fontSize: 9,
-    ...FONT.bold,
-    letterSpacing: 0.5,
-  },
-  splitGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  splitChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1.5,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-  },
-  splitChipText: {
-    fontSize: 14,
-    ...FONT.medium,
-  },
-  nextBtn: {
-    borderRadius: 14,
-    paddingVertical: 16,
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  nextBtnFlex: {
-    flex: 1,
-    borderRadius: 14,
-    paddingVertical: 16,
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  nextBtnText: {
-    fontSize: 16,
-    ...FONT.bold,
-    color: '#fff',
-    letterSpacing: -0.2,
-  },
-  navRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 4,
-  },
-  backBtn: {
-    borderRadius: 14,
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-    borderWidth: 1.5,
-    alignItems: 'center',
-  },
-  backBtnText: {
-    fontSize: 15,
-    ...FONT.semibold,
-  },
-  confirmCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  confirmAccentBar: {
-    height: 4,
-    width: '100%',
-  },
-  confirmCardInner: {
-    padding: 16,
-    gap: 0,
-  },
-  confirmRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-  },
-  confirmRowDivider: {
-    height: 1,
-  },
-  confirmLabel: {
-    fontSize: 11,
-    ...FONT.semibold,
-    letterSpacing: 0.8,
-  },
-  confirmValue: {
-    fontSize: 14,
-    ...FONT.semibold,
-    letterSpacing: -0.1,
-  },
-  confirmStyleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  muscleRow: {
-    borderRadius: 12,
-    padding: 14,
-    gap: 10,
-  },
-  muscleRowLabel: {
-    fontSize: 11,
-    ...FONT.semibold,
-    letterSpacing: 0.8,
-  },
-  muscleChips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  muscleChip: {
-    borderRadius: 8,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  muscleChipText: {
-    fontSize: 12,
-    ...FONT.semibold,
-  },
-  nextWorkoutHint: {
-    borderRadius: 10,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-  },
-  nextWorkoutHintText: {
-    fontSize: 13,
-    lineHeight: 18,
-    ...FONT.regular,
-    textAlign: 'center' as const,
-  },
-  planItBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderRadius: 14,
-    paddingVertical: 16,
-  },
-  planItBtnText: {
-    fontSize: 16,
-    ...FONT.bold,
-    color: '#fff',
-    letterSpacing: -0.2,
-  },
-  existingContainer: {
-    gap: 14,
-  },
-  existingStyleBadge: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-  },
-  existingStyleDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  existingStyleBadgeText: {
-    fontSize: 10,
-    fontWeight: '800' as const,
-    letterSpacing: 0.7,
-  },
-  existingSplitText: {
-    fontSize: 24,
-    ...FONT.bold,
-    letterSpacing: -0.5,
-    marginTop: 2,
-  },
-  existingDateText: {
-    fontSize: 13,
-    marginBottom: 4,
-  },
-  existingStatsRow: {
-    flexDirection: 'row',
-    gap: 8,
-    flexWrap: 'wrap',
-    marginBottom: 4,
-  },
-  existingStatPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  existingStatText: {
-    fontSize: 12,
-    fontWeight: '600' as const,
-  },
-  existingExSection: {
-    borderRadius: 12,
-    borderWidth: 1,
-    overflow: 'hidden',
-    paddingHorizontal: 12,
-    paddingTop: 10,
-    paddingBottom: 4,
-  },
-  existingExLabel: {
-    fontSize: 10,
-    ...FONT.semibold,
-    letterSpacing: 0.8,
-    marginBottom: 8,
-  },
-  existingExRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-  },
-  existingExNum: {
-    width: 22,
-    fontSize: 11,
-    fontWeight: '700' as const,
-  },
-  existingExName: {
-    fontSize: 14,
-    ...FONT.medium,
-    flex: 1,
-  },
-  existingExSets: {
-    fontSize: 13,
-    fontWeight: '600' as const,
-    flexShrink: 0,
-  },
-  existingExMore: {
-    fontSize: 12,
-    paddingVertical: 8,
-    textAlign: 'center' as const,
-  },
-  modifyBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingVertical: 14,
-    marginTop: 4,
-  },
-  modifyBtnText: {
-    fontSize: 14,
-    ...FONT.semibold,
-  },
-  deleteBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingVertical: 14,
-  },
-  deleteBtnText: {
-    fontSize: 14,
-    ...FONT.semibold,
-    color: '#ef4444',
-  },
-  workoutStepHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-  },
-  regenBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    marginTop: 2,
-  },
-  regenBtnText: {
-    fontSize: 12,
-    ...FONT.medium,
-  },
-  durationPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    alignSelf: 'flex-start' as const,
-  },
-  durationPillText: {
-    fontSize: 14,
-    ...FONT.bold,
-    letterSpacing: -0.2,
-  },
-  durationDivider: {
-    width: 1,
-    height: 12,
-    marginHorizontal: 2,
-  },
-  durationCountText: {
-    fontSize: 12,
-    ...FONT.medium,
-  },
-  loadingContainer: {
-    gap: 10,
-    paddingVertical: 12,
-    alignItems: 'center' as const,
-  },
-  skeletonRow: {
-    height: 44,
-    borderRadius: 10,
-  },
-  loadingText: {
-    fontSize: 13,
-    marginTop: 4,
-    ...FONT.regular,
-  },
-  emptyExState: {
-    alignItems: 'center' as const,
-    gap: 10,
-    paddingVertical: 24,
-  },
-  emptyExText: {
-    fontSize: 14,
-    textAlign: 'center' as const,
-  },
-  exRow: {
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 10,
-    paddingTop: 10,
-    paddingBottom: 8,
-    gap: 4,
-  },
-  exRowMain: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  reorderHandle: {
-    width: 22,
-    height: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  indexBubble: {
-    width: 24,
-    height: 24,
-    borderRadius: 7,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  indexText: {
-    fontSize: 11,
-    fontWeight: '700' as const,
-  },
-  exName: {
-    fontSize: 14,
-    ...FONT.semibold,
-    flex: 1,
-    letterSpacing: -0.2,
-  },
-  setsRepsBadge: {
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    flexShrink: 0,
-  },
-  setsRepsText: {
-    fontSize: 13,
-    fontWeight: '700' as const,
-    letterSpacing: -0.2,
-  },
-  exActionBtn: {
-    width: 28,
-    height: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  exMetaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingLeft: 29,
-    paddingRight: 4,
-  },
-  exMeta: {
-    fontSize: 11,
-    ...FONT.regular,
-    textTransform: 'capitalize' as const,
-  },
-  editRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    marginTop: 4,
-    paddingLeft: 4,
-  },
-  editLabel: {
-    fontSize: 12,
-    ...FONT.semibold,
-    letterSpacing: 0.3,
-  },
-  editInput: {
-    width: 44,
-    height: 34,
-    borderRadius: 8,
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    textAlign: 'center' as const,
-    fontSize: 15,
-    fontWeight: '700' as const,
-  },
-  editInputReps: {
-    width: 70,
-  },
-  editConfirmBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 'auto' as any,
-  },
-  reorderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    marginTop: 4,
-  },
-  moveBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  moveBtnText: {
-    fontSize: 12,
-    ...FONT.medium,
-  },
-  moveDoneBtn: {
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    marginLeft: 'auto' as any,
-  },
-  moveDoneText: {
-    fontSize: 12,
-    ...FONT.bold,
-  },
-  swapPanel: {
-    marginTop: 8,
-    borderTopWidth: 1,
-    paddingTop: 10,
-    gap: 2,
-  },
-  swapPanelTitle: {
-    fontSize: 10,
-    ...FONT.semibold,
-    letterSpacing: 0.8,
-    marginBottom: 4,
-  },
-  swapNoAlts: {
-    fontSize: 13,
-    textAlign: 'center' as const,
-    paddingVertical: 8,
-  },
-  swapAltRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 9,
-    borderBottomWidth: 1,
-  },
-  swapAltDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    flexShrink: 0,
-  },
-  swapAltName: {
-    fontSize: 14,
-    ...FONT.medium,
-  },
-  swapAltMuscle: {
-    fontSize: 11,
-    textTransform: 'capitalize' as const,
-  },
-  swapCancelBtn: {
-    alignSelf: 'flex-end' as const,
-    paddingVertical: 6,
-    paddingHorizontal: 4,
-    marginTop: 2,
-  },
-  swapCancelText: {
-    fontSize: 13,
-    ...FONT.medium,
-  },
-  addExBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-    borderWidth: 1.5,
-    borderRadius: 12,
-    borderStyle: 'dashed' as const,
-    paddingVertical: 13,
-    marginTop: 4,
-  },
-  addExBtnText: {
-    fontSize: 14,
-    ...FONT.semibold,
-  },
-  addPanel: {
-    borderRadius: 16,
-    borderWidth: 1,
-    overflow: 'hidden',
-    minHeight: 200,
-  },
-  addPanelHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  addPanelTitle: {
-    fontSize: 16,
-    ...FONT.bold,
-    letterSpacing: -0.2,
-  },
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginHorizontal: 14,
-    marginBottom: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 9,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    ...FONT.regular,
-    padding: 0,
-  },
-  searchHint: {
-    fontSize: 13,
-    textAlign: 'center' as const,
-    paddingVertical: 16,
-    paddingHorizontal: 14,
-  },
-  addResultRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderBottomWidth: 1,
-  },
-  addResultName: {
-    fontSize: 14,
-    ...FONT.semibold,
-    letterSpacing: -0.1,
-  },
-  addResultMeta: {
-    fontSize: 11,
-    marginTop: 1,
-    textTransform: 'capitalize' as const,
-  },
-  addResultIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
+    gap: space[2],
+    paddingHorizontal: drawerNative.rowPaddingH,
+    paddingBottom: space[3],
+  },
+  panelEnd: { flex: 1, alignItems: 'flex-end' },
+  editInput: { ...text.body, lineHeight: undefined, minWidth: 44, borderRadius: radius.meta, paddingHorizontal: space[2], paddingVertical: space[1], textAlign: 'center' },
+  editInputReps: { minWidth: 76 },
+  swapTitle: { ...text.footnote, paddingHorizontal: drawerNative.rowPaddingH, paddingTop: space[2] },
 });

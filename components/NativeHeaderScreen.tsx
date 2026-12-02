@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ScreenStack,
@@ -8,8 +8,10 @@ import {
   ScreenStackHeaderCenterView,
 } from 'react-native-screens';
 import { NativeHeaderContext } from '@/components/nativeHeaderContext';
+import { useNavBarPhoto } from '@/components/useNavBarPhoto';
 import { useAppContext, useZealTheme } from '@/context/AppContext';
 import { IS_IOS_27 } from '@/constants/platform';
+import { text } from '@/theme/type';
 
 // Standard iOS navigation bar height (below the status bar), used until the
 // real height is reported.
@@ -18,6 +20,15 @@ const DEFAULT_BAR_HEIGHT = 54;
 // Space between the bar and the content below it, as the old in-content header had.
 const BAR_CONTENT_GAP = 6;
 
+// Where the system puts the leading bar button: its side margin (wider on large phones) and size.
+const BAR_MARGIN = 16;
+const BAR_MARGIN_WIDE = 20;
+const WIDE_SCREEN = 414;
+const BAR_BUTTON = 44;
+const TITLE_GAP = 10;
+// Room kept clear for the trailing controls.
+const TITLE_RIGHT_ROOM = 150;
+
 interface NativeHeaderScreenProps {
   /** Title shown in the navigation bar. */
   title: string;
@@ -25,7 +36,7 @@ interface NativeHeaderScreenProps {
   onAvatarPress?: () => void;
   /** Trailing custom items. Use native views here (React touch handling is unreliable in a bar item). */
   right?: React.ReactNode;
-  /** Pins this text on the leading edge, beside the avatar, instead of centering `title`. */
+  /** Puts this text on the leading edge, right after the avatar, instead of centering `title`. */
   leftTitle?: string;
   /** Replaces the title with a custom view (e.g. a live timer). Same native-view caveat as `right`. */
   center?: React.ReactNode;
@@ -50,6 +61,10 @@ export default function NativeHeaderScreen({ title, onAvatarPress, leftTitle, ri
   const { colors } = useZealTheme();
   const { userPhotoUri } = useAppContext();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  // The bar can't size or round a photo itself, so it gets a small round copy.
+  const barPhoto = useNavBarPhoto(userPhotoUri, IS_IOS_27);
+  const barPhotoUri = barPhoto.source?.uri;
   const [headerHeight, setHeaderHeight] = useState(0);
 
   // Stable press handler + memoized items: a new array/closure every render makes the native
@@ -61,23 +76,10 @@ export default function NativeHeaderScreen({ title, onAvatarPress, leftTitle, ri
     () =>
       hasAvatar
         ? [
-            ...(leftTitle
-              ? [
-                  {
-                    type: 'button' as const,
-                    title: leftTitle,
-                    onPress: () => {},
-                    titleStyle: { fontSize: 20, fontWeight: '800' as const, color: colors.text },
-                    tintColor: colors.text,
-                    hidesSharedBackground: true,
-                    accessibilityLabel: leftTitle,
-                  },
-                ]
-              : []),
             {
               type: 'button' as const,
-              icon: userPhotoUri
-                ? { type: 'imageSource' as const, imageSource: { uri: userPhotoUri } }
+              icon: barPhoto.source
+                ? { type: 'imageSource' as const, imageSource: barPhoto.source }
                 : { type: 'sfSymbol' as const, name: 'person.crop.circle' as const },
               onPress: () => avatarPressRef.current?.(),
               tintColor: colors.textSecondary,
@@ -85,7 +87,9 @@ export default function NativeHeaderScreen({ title, onAvatarPress, leftTitle, ri
             },
           ]
         : undefined,
-    [hasAvatar, leftTitle, userPhotoUri, colors.text, colors.textSecondary],
+    // barPhoto.source is a new object every render; its uri says when it really changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hasAvatar, barPhotoUri, colors.textSecondary],
   );
 
   if (!IS_IOS_27) return <>{children}</>;
@@ -98,6 +102,7 @@ export default function NativeHeaderScreen({ title, onAvatarPress, leftTitle, ri
 
   return (
     <NativeHeaderContext.Provider value>
+      <View style={styles.stack}>
       <ScreenStack style={styles.stack}>
         <ScreenStackItem
           screenId="zeal-tab-root"
@@ -114,8 +119,6 @@ export default function NativeHeaderScreen({ title, onAvatarPress, leftTitle, ri
             translucent: true,
             // Keep the theme's own background behind the bar (bar items stay glass).
             backgroundColor: colors.background,
-            // The bar lays leading items out last-to-first, so the avatar goes last to sit
-            // at the far left with the title right after it.
             headerLeftBarButtonItems: leftItems,
             // Keyed by title: when the title changes the bar rebuilds its items, and
             // remounting this gives it fresh native layout.
@@ -133,9 +136,27 @@ export default function NativeHeaderScreen({ title, onAvatarPress, leftTitle, ri
         >
           <View style={[styles.content, { backgroundColor: colors.background, paddingTop: barExtra + BAR_CONTENT_GAP }]}>
             {children}
+            {barPhoto.node}
           </View>
         </ScreenStackItem>
       </ScreenStack>
+      {leftTitle ? (
+        // Drawn over the bar rather than as a bar item: the system leaves a wide gap between items.
+        <View
+          pointerEvents="none"
+          style={[styles.leftTitle, {
+            top: insets.top,
+            height: BAR_BUTTON,
+            left: (width >= WIDE_SCREEN ? BAR_MARGIN_WIDE : BAR_MARGIN) + (hasAvatar ? BAR_BUTTON + TITLE_GAP : 0),
+            right: TITLE_RIGHT_ROOM,
+          }]}
+        >
+          <Text style={[text.tabTitle, { color: colors.text }]} numberOfLines={1} accessibilityRole="header">
+            {leftTitle}
+          </Text>
+        </View>
+      ) : null}
+      </View>
     </NativeHeaderContext.Provider>
   );
 }
@@ -146,5 +167,9 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
+  },
+  leftTitle: {
+    position: 'absolute',
+    justifyContent: 'center',
   },
 });

@@ -3,14 +3,10 @@ import {
   View,
   Text,
   StyleSheet,
-  Pressable,
-  LayoutAnimation,
-  Platform,
-  UIManager,
 } from 'react-native';
+import { drawerNative } from '@/theme/drawer';
 import ZealSwitch from '@/components/ZealSwitch';
-import { PlatformIcon } from '@/components/PlatformIcon';
-import { showProGate, PRO_GOLD, PRO_LOCKED_OPACITY, PRO_STYLES_SET } from '@/services/proGate';
+import { showProGate, PRO_STYLES_SET } from '@/services/proGate';
 import { recommendTodaysSplit } from '@/utils/training';
 import { useZealTheme, useAppContext, type WorkoutOverride, type LastModifyState } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
@@ -21,28 +17,16 @@ import {
   clampDurationToStyle,
   showRestSlider,
   MUSCLE_CHIPS,
+  slotTitle,
 } from '@/services/workoutConfig';
 import { SPLIT_TO_MUSCLES } from '@/services/engineConstants';
 import CustomSlider from '@/components/CustomSlider';
 import { ALL_EQUIPMENT_IDS } from '@/mocks/equipmentData';
-import BaseDrawer from '@/components/drawers/BaseDrawer';
-import DrawerHeader from '@/components/drawers/DrawerHeader';
-import { GroupedSection, ListRow, ExpandRow, OptionRow } from '@/components/drawers/GroupedList';
+import { Drawer } from '@/components/ui';
+import { GroupedSection, ListRow, OptionRow, MenuRow } from '@/components/drawers/GroupedList';
 import { FONT, IOS_TEXT } from '@/constants/typography';
 import PartnerDrawer from '@/components/drawers/PartnerDrawer';
 import { usePartnerStore, type Partner } from '@/services/partners';
-
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
-
-// Smooth, non-disruptive accordion animation
-const ACCORDION_ANIM = {
-  duration: 220,
-  create: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
-  update: { type: LayoutAnimation.Types.easeInEaseOut },
-  delete: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
-};
 
 const WORKOUT_STYLES = [
   'Strength', 'Bodybuilding', 'CrossFit', 'Hyrox',
@@ -68,7 +52,6 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
   const [selectedMuscles, setSelectedMuscles] = useState<string[]>([]);
   const [musclesAutoFrom, setMusclesAutoFrom] = useState('');
   const [gymPreset, setGymPreset] = useState<'commercial' | 'no_equipment' | string>('commercial');
-  const [savedGymsOpen, setSavedGymsOpen] = useState(false);
 
   // ── Added components ─────────────────────────────────────────────
   const [localWarmUp, setLocalWarmUp] = useState(ctx.warmUp);
@@ -77,8 +60,8 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
   const [localCardio, setLocalCardio] = useState(ctx.addCardio);
   const [localCoreFinisher, setLocalCoreFinisher] = useState(ctx.coreFinisher);
 
-  // ── Accordion state (only bottom sections are collapsible) ───────
-  const [open, setOpen] = useState<null | 'style' | 'split' | 'muscles' | 'equipment' | 'partner'>(null);
+  // Muscles is a multi-select, so it opens as a second page inside the same sheet.
+  const [page, setPage] = useState<'main' | 'muscles'>('main');
   const partners = usePartnerStore((st) => st.partners);
   const activePartnerId = usePartnerStore((st) => st.activeId);
   const setActivePartner = usePartnerStore((st) => st.setActive);
@@ -146,8 +129,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
       setLocalRecovery(c.recovery);
       setLocalCardio(c.addCardio);
       setLocalCoreFinisher(c.coreFinisher);
-      setSavedGymsOpen(false);
-      setOpen(null);
+      setPage('main');
     }
   }, [visible]);
 
@@ -208,11 +190,6 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
     setLocalDuration(closest);
   }, [durationSteps]);
 
-  const handleSelectNoEquipment = useCallback(() => { setGymPreset('no_equipment'); setSavedGymsOpen(false); }, []);
-  const handleSelectCommercial = useCallback(() => { setGymPreset('commercial'); setSavedGymsOpen(false); }, []);
-  const handleToggleSavedGyms = useCallback(() => setSavedGymsOpen(v => !v), []);
-  const handleSelectGym = useCallback((gymId: string) => { setGymPreset(gymId); setSavedGymsOpen(false); }, []);
-
   const handleApply = useCallback(() => {
     const effectiveSplit = localSplit === '' ? (config.slot_options[0] ?? 'Full Body') : localSplit;
     const c = ctxRef.current;
@@ -263,38 +240,14 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
   const durationMin = config.duration_min;
   const durationMax = config.duration_max;
 
-  const activeGymLabel = useMemo(() => {
-    if (gymPreset === 'no_equipment') return 'No Equipment';
-    if (gymPreset === 'commercial') return 'Commercial Gym';
-    return ctx.savedGyms.find(g => g.id === gymPreset)?.name ?? 'Commercial Gym';
-  }, [gymPreset, ctx.savedGyms]);
-
-  const savedGymsBtnLabel = useMemo(() => {
-    if (gymPreset && gymPreset !== 'commercial' && gymPreset !== 'no_equipment') {
-      return ctx.savedGyms.find(g => g.id === gymPreset)?.name ?? 'Saved Gyms';
-    }
-    return 'Saved Gyms';
-  }, [gymPreset, ctx.savedGyms]);
-
-  const componentsActiveCount = [localWarmUp, localCoolDown, localRecovery, localCardio, localCoreFinisher].filter(Boolean).length;
   const componentsAddedMin = (localWarmUp ? 5 : 0) + (localCoolDown ? 5 : 0) + (localRecovery ? 10 : 0) + (localCardio ? 20 : 0);
 
   const musclesSummary = selectedMuscles.length > 0
     ? selectedMuscles.slice(0, 2).join(', ') + (selectedMuscles.length > 2 ? ` +${selectedMuscles.length - 2}` : '')
     : 'None';
-  const componentsSummary = componentsActiveCount > 0
-    ? `${componentsActiveCount} active`
-    : 'None';
 
-  const toggleOpen = useCallback((key: 'style' | 'split' | 'muscles' | 'equipment' | 'partner') => {
-    LayoutAnimation.configureNext(ACCORDION_ANIM);
-    setOpen(cur => (cur === key ? null : key));
-  }, []);
-
-  const splitLabel = config.slot_label.charAt(0) + config.slot_label.slice(1).toLowerCase();
-  const musclesLabel = 'Muscles';
+  const splitLabel = slotTitle(config.slot_label);
   const restWord = localRest <= 0.3 ? 'Shorter' : localRest <= 0.55 ? 'Standard' : localRest <= 0.8 ? 'Longer' : 'Max';
-  const splitValue = musclesOverrideSplit ? 'Custom' : (localSplit || 'Custom');
   const autoRec = localSplit === 'Auto' && /^(Strength|Bodybuilding)$/.test(localStyle) && !musclesOverrideSplit
     ? recommendTodaysSplit(ctx.muscleReadiness)
     : null;
@@ -307,32 +260,51 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
     { label: 'Core finisher', detail: 'Short core block', val: localCoreFinisher, set: setLocalCoreFinisher },
   ];
 
-  const updateButton = (
-    <View style={[styles.footer, { backgroundColor: colors.background }]}>
-      <Pressable
-        onPress={handleApply}
-        testID="modify-apply"
-        accessibilityRole="button"
-        accessibilityLabel="Update Workout"
-        style={({ pressed }) => [styles.updateBtn, { backgroundColor: styleAccent }, pressed && { opacity: 0.85 }]}
-      >
-        <Text style={styles.updateBtnText}>Update Workout</Text>
-      </Pressable>
-    </View>
-  );
+  const equipmentOptions = [
+    { id: 'no_equipment', title: 'No Equipment' },
+    { id: 'commercial', title: 'Commercial Gym' },
+    ...ctx.savedGyms.map((gym) => {
+      const count = Object.values(gym.equipment).filter(v => v > 0).length;
+      return { id: gym.id, title: gym.name, subtitle: `${count} item${count !== 1 ? 's' : ''}` };
+    }),
+  ];
+  // An unknown (deleted) gym falls back to Commercial Gym.
+  const equipmentIndex = equipmentOptions.findIndex(o => o.id === gymPreset);
 
   return (
     <>
-    <BaseDrawer
+    <Drawer
       visible={visible}
       onClose={onClose}
-      header={<DrawerHeader title="Change Workout" onClose={onClose} />}
+      title={page === 'main' ? 'Change Workout' : 'Muscles'}
+      onBack={page === 'main' ? undefined : () => setPage('main')}
+      onDone={page === 'main' ? handleApply : () => setPage('main')}
+      doneTestID={page === 'main' ? 'modify-apply' : 'modify-muscles-done'}
+      scrollResetKey={page}
       stackBehavior="push"
       snapPoints={['90%']}
-      backgroundColor={colors.background}
-      pinnedFooter={updateButton}
+      resizable
     >
-      <View style={styles.content}>
+      {page === 'muscles' ? (
+        <>
+          <GroupedSection footer={config.slot_is_format ? undefined : 'Picking muscles replaces the split.'}>
+            {MUSCLE_CHIPS.map(({ display }) => (
+              <OptionRow
+                key={display}
+                label={display}
+                selected={selectedMuscles.includes(display)}
+                onPress={() => handleMuscleToggle(display)}
+              />
+            ))}
+          </GroupedSection>
+          {selectedMuscles.length > 0 ? (
+            <GroupedSection>
+              <ListRow label="Clear selection" onPress={handleClearMuscles} destructive />
+            </GroupedSection>
+          ) : null}
+        </>
+      ) : (
+        <>
         <GroupedSection
           title="Workout"
           footer={
@@ -361,38 +333,22 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
             />
           </View>
 
-          <ExpandRow label="Style" value={localStyle} expanded={open === 'style'} onToggle={() => toggleOpen('style')} testID="modify-style">
-            {WORKOUT_STYLES.map(s => {
-              const locked = !hasPro && PRO_STYLES_SET.has(s);
-              const selected = localStyle === s;
-              return (
-                <Pressable
-                  key={s}
-                  onPress={() => { handleStyleSelect(s); if (!locked) toggleOpen('style'); }}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  style={({ pressed }) => [styles.styleRow, pressed && { backgroundColor: `${colors.border}55` }]}
-                >
-                  <View style={[styles.styleDot, { backgroundColor: WORKOUT_STYLE_COLORS[s] ?? '#f87116' }]} />
-                  <Text style={[styles.rowLabel, { color: colors.text, opacity: locked ? PRO_LOCKED_OPACITY : 1 }]}>{s}</Text>
-                  <View style={{ flex: 1 }} />
-                  {locked ? <PlatformIcon name="crown" size={13} color={PRO_GOLD} strokeWidth={2} /> : null}
-                  {selected ? <PlatformIcon name="check" size={16} color={styleAccent} strokeWidth={3} /> : null}
-                </Pressable>
-              );
-            })}
-          </ExpandRow>
+          <MenuRow
+            label="Style"
+            options={WORKOUT_STYLES.map(st => ({ title: st, subtitle: !hasPro && PRO_STYLES_SET.has(st) ? 'Pro' : undefined }))}
+            selectedIndex={WORKOUT_STYLES.indexOf(localStyle)}
+            onSelect={(i) => handleStyleSelect(WORKOUT_STYLES[i])}
+            testID="modify-style"
+          />
 
-          <ExpandRow label={splitLabel} value={splitValue} expanded={open === 'split'} onToggle={() => toggleOpen('split')} testID="modify-split">
-            {config.slot_options.map(sp => (
-              <OptionRow
-                key={sp}
-                label={sp}
-                selected={localSplit === sp && !musclesOverrideSplit}
-                onPress={() => { handleSlotSelect(sp); toggleOpen('split'); }}
-              />
-            ))}
-          </ExpandRow>
+          <MenuRow
+            label={splitLabel}
+            placeholder="Custom"
+            options={config.slot_options.map(sp => ({ title: sp }))}
+            selectedIndex={musclesOverrideSplit ? -1 : config.slot_options.indexOf(localSplit)}
+            onSelect={(i) => handleSlotSelect(config.slot_options[i])}
+            testID="modify-split"
+          />
 
           {showRestSlider(localStyle, localSplit) ? (
             <View style={styles.sliderRow}>
@@ -417,37 +373,17 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
 
         <GroupedSection title="Focus">
           {config.show_specific_muscles ? (
-            <ExpandRow label={musclesLabel} value={musclesSummary} expanded={open === 'muscles'} onToggle={() => toggleOpen('muscles')} testID="modify-muscles">
-              {MUSCLE_CHIPS.map(({ display }) => (
-                <OptionRow
-                  key={display}
-                  label={display}
-                  selected={selectedMuscles.includes(display)}
-                  onPress={() => handleMuscleToggle(display)}
-                />
-              ))}
-              {selectedMuscles.length > 0 ? (
-                <ListRow label="Clear selection" onPress={handleClearMuscles} destructive />
-              ) : null}
-            </ExpandRow>
+            <ListRow label="Muscles" value={musclesSummary} chevron onPress={() => setPage('muscles')} testID="modify-muscles" />
           ) : null}
 
-          <ExpandRow label="Equipment" value={activeGymLabel} expanded={open === 'equipment'} onToggle={() => toggleOpen('equipment')} testID="modify-equipment">
-            <OptionRow label="No Equipment" selected={gymPreset === 'no_equipment'} onPress={() => { handleSelectNoEquipment(); toggleOpen('equipment'); }} />
-            <OptionRow label="Commercial Gym" selected={gymPreset === 'commercial'} onPress={() => { handleSelectCommercial(); toggleOpen('equipment'); }} />
-            {ctx.savedGyms.map(gym => {
-              const count = Object.values(gym.equipment).filter(v => v > 0).length;
-              return (
-                <OptionRow
-                  key={gym.id}
-                  label={gym.name}
-                  detail={`${count} item${count !== 1 ? 's' : ''}`}
-                  selected={gymPreset === gym.id}
-                  onPress={() => { handleSelectGym(gym.id); toggleOpen('equipment'); }}
-                />
-              );
-            })}
-          </ExpandRow>
+          <MenuRow
+            label="Equipment"
+            placeholder="Commercial Gym"
+            options={equipmentOptions}
+            selectedIndex={equipmentIndex}
+            onSelect={(i) => setGymPreset(equipmentOptions[i].id)}
+            testID="modify-equipment"
+          />
         </GroupedSection>
 
         <GroupedSection
@@ -461,7 +397,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
               onPress={() => item.set(v => !v)}
               trailing={
                 <>
-                  <Text style={[styles.rowDetail, { color: colors.textMuted }]}>{item.detail}</Text>
+                  <Text style={[styles.rowDetail, { color: colors.textSecondary }]}>{item.detail}</Text>
                   <ZealSwitch
                     value={item.val}
                     onValueChange={v => item.set(v)}
@@ -479,35 +415,34 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
           title="Partner"
           footer={activePartner ? `${activePartner.name} gets their own weight and rest timer on every set.` : 'Training with someone? Add them to get their weights and rest timer.'}
         >
-          <ExpandRow label="Training with" value={activePartner?.name ?? 'Just me'} expanded={open === 'partner'} onToggle={() => toggleOpen('partner')} testID="modify-partner">
-            <OptionRow label="Just me" selected={!activePartner} onPress={() => { setActivePartner(null); toggleOpen('partner'); }} />
-            {partners.map(pt => (
-              <OptionRow key={pt.id} label={pt.name} detail={`${pt.level.charAt(0).toUpperCase()}${pt.level.slice(1)}`} selected={activePartnerId === pt.id} onPress={() => { setActivePartner(pt.id); toggleOpen('partner'); }} />
-            ))}
-            {activePartner ? (
-              <ListRow label={`Edit ${activePartner.name}`} chevron onPress={() => setPartnerSheet({ open: true, editing: activePartner })} />
-            ) : null}
-            <ListRow label="Add partner" icon="plus" onPress={() => setPartnerSheet({ open: true, editing: null })} testID="modify-add-partner" />
-          </ExpandRow>
+          <MenuRow
+            label="Training with"
+            options={[
+              { title: 'Just me' },
+              ...partners.map(pt => ({ title: pt.name, subtitle: `${pt.level.charAt(0).toUpperCase()}${pt.level.slice(1)}` })),
+            ]}
+            selectedIndex={partners.findIndex(pt => pt.id === activePartnerId) + 1}
+            onSelect={(i) => setActivePartner(i === 0 ? null : partners[i - 1].id)}
+            testID="modify-partner"
+          />
+          {activePartner ? (
+            <ListRow label={`Edit ${activePartner.name}`} chevron onPress={() => setPartnerSheet({ open: true, editing: activePartner })} />
+          ) : null}
+          <ListRow label="Add partner" icon="plus" onPress={() => setPartnerSheet({ open: true, editing: null })} testID="modify-add-partner" />
         </GroupedSection>
-      </View>
-    </BaseDrawer>
+        </>
+      )}
+    </Drawer>
     <PartnerDrawer visible={partnerSheet.open} partner={partnerSheet.editing} onClose={() => setPartnerSheet(st => ({ ...st, open: false }))} />
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 },
   rowLabel: { ...IOS_TEXT.body, ...FONT.regular },
   rowValue: { ...IOS_TEXT.body, ...FONT.regular },
   rowDetail: { ...IOS_TEXT.footnote, ...FONT.regular, marginRight: 12 },
-  sliderRow: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 6 },
+  sliderRow: { paddingHorizontal: drawerNative.rowPaddingH, paddingTop: 12, paddingBottom: 6 },
   sliderHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   slider: { marginTop: 4 },
-  styleRow: { minHeight: 46, paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row', alignItems: 'center' },
-  styleDot: { width: 10, height: 10, borderRadius: 5, marginRight: 12 },
-  footer: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 24 },
-  updateBtn: { height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-  updateBtnText: { ...IOS_TEXT.headline, ...FONT.semibold, color: '#fff' },
 });

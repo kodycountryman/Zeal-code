@@ -157,7 +157,6 @@ export default function RunSettingsDrawer({ visible, onClose }: Props) {
       onBack={page === 'audio' ? () => setPage('main') : undefined}
       onDone={page === 'main' ? handleClose : undefined}
       scrollResetKey={page}
-      look="native"
       resizable
       hasTextInput
     >

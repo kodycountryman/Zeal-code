@@ -1,15 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Platform,
-} from 'react-native';
+import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import BaseDrawer from '@/components/drawers/BaseDrawer';
-import DrawerHeader from '@/components/drawers/DrawerHeader';
-import GlassCard from '@/components/GlassCard';
+import { useIsFocused } from '@react-navigation/native';
+import Drawer from '@/components/ui/Drawer';
+import Pill from '@/components/ui/Pill';
+import Stat from '@/components/ui/Stat';
+import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import Chip from '@/components/Chip';
 import Button from '@/components/Button';
 import { PlatformIcon } from '@/components/PlatformIcon';
@@ -21,7 +17,9 @@ import { getWorkoutComparison } from '@/services/workoutComparison';
 import { captureAndShareWorkout } from '@/services/workoutShareService';
 import PostWorkoutShareCard from '@/components/PostWorkoutShareCard';
 import type { View as RNView } from 'react-native';
-import { FONT } from '@/constants/typography';
+import { withAlpha } from '@/theme/color';
+import { drawerNative } from '@/theme/drawer';
+import { radius, space } from '@/theme/shape';
 
 type Mood = 'rough' | 'low' | 'neutral' | 'good' | 'great';
 
@@ -80,10 +78,12 @@ function triggerHaptic(kind: 'select' | 'success' | 'light' | 'medium') {
  *   - Soreness selections feed AppContext.applySoreness on Save.
  */
 export default function PostWorkoutSheet() {
-  const { colors, accent, isDark } = useZealTheme();
+  const { colors, accent } = useZealTheme();
   const tracking = useWorkoutTracking();
 
-  const visible = tracking.postWorkoutStep === 'feedback';
+  // Mounted on both Home and Workout; only the tab in front presents it.
+  const isFocused = useIsFocused();
+  const visible = isFocused && tracking.postWorkoutStep === 'feedback';
   const log = useMemo(
     () => tracking.workoutHistory.find(l => l.id === tracking.lastSavedLogId) ?? null,
     [tracking.workoutHistory, tracking.lastSavedLogId],
@@ -199,208 +199,128 @@ export default function PostWorkoutSheet() {
 
   // ─── Render ─────────────────────────────────────────────────────────────
 
-  const header = <DrawerHeader title="Workout Complete" onClose={handleClose} />;
+  const prs = tracking.confirmedPRs;
+  const stats = [
+    { label: 'Time', value: `${log.duration}m` },
+    { label: 'Sets', value: String(log.totalSets) },
+    { label: 'Volume', value: formatVolume(log.totalVolume) },
+    { label: 'Score', value: String(log.trainingScore), color: accent },
+  ];
 
-  const footer = (
-    <View style={[styles.footer, { borderTopColor: colors.border, backgroundColor: colors.background }]}>
-      <Button
-        label={touched ? 'Save Feedback' : 'Skip'}
-        variant="primary"
-        size="lg"
-        fullWidth
-        onPress={handleClose}
-        testID="post-workout-footer-button"
-      />
-    </View>
+  const chipGroup = (title: string, items: string[], selected: string[], onToggle: (item: string) => void) => (
+    <GroupedSection title={title}>
+      <View style={styles.chipGrid}>
+        {items.map((item) => (
+          <Chip key={item} label={item} variant="selectable" selected={selected.includes(item)} onPress={() => onToggle(item)} />
+        ))}
+      </View>
+    </GroupedSection>
   );
 
   return (<>
-    <BaseDrawer visible={visible} onClose={handleClose} header={header} footer={footer}>
-      <View style={styles.content}>
-        {/* ── Hero card: style badge, name, 4-stat strip ── */}
-        <GlassCard style={styles.heroCard}>
-          <View style={[styles.styleBadge, { backgroundColor: styleColor }]}>
-            <Text style={styles.styleBadgeText}>{log.workoutStyle.toUpperCase()}</Text>
-          </View>
-          <Text style={[styles.workoutName, { color: colors.text }]}>{log.workoutName}</Text>
-
+    <Drawer
+      visible={visible}
+      onClose={handleClose}
+      title="Workout Complete"
+      groupedBackground
+      footer={
+        <View style={styles.footer}>
+          <Button
+            label={touched ? 'Save Feedback' : 'Skip'}
+            variant="primary"
+            size="lg"
+            fullWidth
+            onPress={handleClose}
+            testID="post-workout-footer-button"
+          />
+        </View>
+      }
+    >
+      <GroupedSection title={log.workoutName} footer={comparison ?? undefined}>
+        <View style={styles.hero}>
+          <Pill text={log.workoutStyle} color={styleColor} />
           <View style={styles.statRow}>
-            <View style={styles.statCell}>
-              <PlatformIcon name="clock" size={14} color={colors.textSecondary} />
-              <Text style={[styles.statValue, { color: colors.text }]}>{log.duration}m</Text>
-              <Text style={[styles.statLabel, { color: colors.textMuted }]}>Time</Text>
-            </View>
-            <View style={styles.statCell}>
-              <PlatformIcon name="dumbbell" size={14} color={colors.textSecondary} />
-              <Text style={[styles.statValue, { color: colors.text }]}>{log.totalSets}</Text>
-              <Text style={[styles.statLabel, { color: colors.textMuted }]}>Sets</Text>
-            </View>
-            <View style={styles.statCell}>
-              <PlatformIcon name="zap" size={14} color={colors.textSecondary} />
-              <Text style={[styles.statValue, { color: colors.text }]}>{formatVolume(log.totalVolume)}</Text>
-              <Text style={[styles.statLabel, { color: colors.textMuted }]}>Volume</Text>
-            </View>
-            <View style={styles.statCell}>
-              <PlatformIcon name="trophy" size={14} color={accent} />
-              <Text style={[styles.statValue, { color: accent }]}>{log.trainingScore}</Text>
-              <Text style={[styles.statLabel, { color: colors.textMuted }]}>Score</Text>
-            </View>
-          </View>
-
-          {comparison && (
-            <View style={styles.comparisonRow}>
-              <PlatformIcon name="trending-up" size={13} color={accent} />
-              <Text style={[styles.comparisonText, { color: colors.textSecondary }]}>
-                {comparison}
-              </Text>
-            </View>
-          )}
-        </GlassCard>
-
-        {/* ── PR celebration (only when fresh PRs from this session) ── */}
-        {tracking.confirmedPRs.length > 0 && (
-          <GlassCard style={[styles.prCard, { borderColor: `${accent}55` }]}>
-            <View style={styles.prHeader}>
-              <PlatformIcon name="trophy" size={20} color={accent} />
-              <Text style={[styles.prTitle, { color: accent }]}>
-                {tracking.confirmedPRs.length === 1 ? 'New Personal Record!' : `${tracking.confirmedPRs.length} New Personal Records!`}
-              </Text>
-            </View>
-            {tracking.confirmedPRs.map((pr, i) => (
-              <View key={`${pr.exerciseName}-${pr.type}-${i}`} style={styles.prRow}>
-                <Text style={[styles.prExerciseName, { color: colors.text }]} numberOfLines={1}>
-                  {pr.exerciseName}
-                </Text>
-                <Text style={[styles.prValue, { color: accent }]}>
-                  {pr.type === 'weight' && `${pr.value} lbs`}
-                  {pr.type === 'reps' && `${pr.value} reps`}
-                  {pr.type === 'volume' && `${pr.value} lbs vol`}
-                </Text>
-              </View>
+            {stats.map((stat) => (
+              <Stat key={stat.label} value={stat.value} label={stat.label} color={stat.color} />
             ))}
-          </GlassCard>
-        )}
-
-        {/* ── Mood emoji ── */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>How did it feel mentally?</Text>
-          <View style={styles.moodRow}>
-            {MOOD_OPTIONS.map(opt => {
-              const selected = mood === opt.id;
-              return (
-                <TouchableOpacity
-                  key={opt.id}
-                  onPress={() => handleMoodPress(opt.id)}
-                  activeOpacity={0.7}
-                  style={[
-                    styles.moodCell,
-                    {
-                      backgroundColor: selected ? `${accent}20` : colors.cardSecondary,
-                      borderColor: selected ? accent : colors.border,
-                    },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={opt.label}
-                  accessibilityState={{ selected }}
-                >
-                  <Text style={[styles.moodEmoji, selected && styles.moodEmojiSelected]}>{opt.emoji}</Text>
-                </TouchableOpacity>
-              );
-            })}
           </View>
         </View>
+      </GroupedSection>
 
-        {/* ── Star rating ── */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Rate the workout</Text>
-          <View style={styles.starRow}>
-            {[1, 2, 3, 4, 5].map(n => (
-              <TouchableOpacity
-                key={n}
-                onPress={() => handleStarPress(n)}
-                activeOpacity={0.7}
-                style={styles.starButton}
+      {prs.length > 0 ? (
+        <GroupedSection title={prs.length === 1 ? 'New Personal Record!' : `${prs.length} New Personal Records!`}>
+          {prs.map((pr, i) => (
+            <ListRow
+              key={`${pr.exerciseName}-${pr.type}-${i}`}
+              label={pr.exerciseName}
+              icon="trophy"
+              value={`${pr.value} ${pr.type === 'weight' ? 'lbs' : pr.type === 'reps' ? 'reps' : 'lbs vol'}`}
+            />
+          ))}
+        </GroupedSection>
+      ) : null}
+
+      <GroupedSection title="How did it feel mentally?">
+        <View style={styles.moodRow}>
+          {MOOD_OPTIONS.map(opt => {
+            const selected = mood === opt.id;
+            return (
+              <Pressable
+                key={opt.id}
+                onPress={() => handleMoodPress(opt.id)}
+                style={[styles.moodCell, selected && { backgroundColor: withAlpha(accent, 0.13), borderColor: accent }]}
                 accessibilityRole="button"
-                accessibilityLabel={`${n} star${n === 1 ? '' : 's'}`}
-                accessibilityState={{ selected: stars === n }}
+                accessibilityLabel={opt.label}
+                accessibilityState={{ selected }}
               >
-                <PlatformIcon
-                  name="star"
-                  size={32}
-                  color={n <= stars ? accent : (isDark ? '#444' : '#d1d5db')}
-                />
-              </TouchableOpacity>
-            ))}
-          </View>
+                <Text style={styles.moodEmoji}>{opt.emoji}</Text>
+              </Pressable>
+            );
+          })}
         </View>
+      </GroupedSection>
 
-        {/* ── RPE chips ── */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Effort (RPE)</Text>
-          <View style={styles.chipGrid}>
-            {RPE_VALUES.map(v => (
-              <Chip
-                key={v}
-                label={String(v)}
-                variant="selectable"
-                selected={rpe === v}
-                onPress={() => handleRpePress(v)}
-              />
-            ))}
-          </View>
+      <GroupedSection title="Rate the workout">
+        <View style={styles.starRow}>
+          {[1, 2, 3, 4, 5].map(n => (
+            <Pressable
+              key={n}
+              onPress={() => handleStarPress(n)}
+              style={styles.starButton}
+              accessibilityRole="button"
+              accessibilityLabel={`${n} star${n === 1 ? '' : 's'}`}
+              accessibilityState={{ selected: stars === n }}
+            >
+              <PlatformIcon name="star" size={32} color={n <= stars ? accent : colors.border} />
+            </Pressable>
+          ))}
         </View>
+      </GroupedSection>
 
-        {/* ── What went well ── */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>What went well?</Text>
-          <View style={styles.chipGrid}>
-            {WHAT_WENT_WELL_CHIPS.map(c => (
-              <Chip
-                key={c}
-                label={c}
-                variant="selectable"
-                selected={chips.includes(c)}
-                onPress={() => handleChipToggle(c)}
-              />
-            ))}
-          </View>
+      <GroupedSection title="Effort (RPE)">
+        <View style={styles.chipGrid}>
+          {RPE_VALUES.map(v => (
+            <Chip key={v} label={String(v)} variant="selectable" selected={rpe === v} onPress={() => handleRpePress(v)} />
+          ))}
         </View>
+      </GroupedSection>
 
-        {/* ── Body soreness ── */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Anything sore? (helps us plan tomorrow)</Text>
-          <View style={styles.chipGrid}>
-            {MUSCLE_GROUPS.map(m => (
-              <Chip
-                key={m}
-                label={m}
-                variant="selectable"
-                selected={sore.includes(m)}
-                onPress={() => handleSoreToggle(m)}
-              />
-            ))}
-          </View>
-        </View>
+      {chipGroup('What went well?', WHAT_WENT_WELL_CHIPS, chips, handleChipToggle)}
+      {chipGroup('Anything sore? (helps us plan tomorrow)', [...MUSCLE_GROUPS], sore, handleSoreToggle)}
 
-        {/* ── Share button (Phase 4 wires up the actual share) ── */}
-        <TouchableOpacity
-          style={[styles.shareButton, { borderColor: colors.border, backgroundColor: colors.cardSecondary }]}
+      <GroupedSection>
+        <ListRow
+          label="Share Workout Card"
+          icon="image"
           onPress={handleShareTap}
-          activeOpacity={0.85}
           testID="post-workout-share-button"
-          accessibilityRole="button"
           accessibilityLabel="Share workout card"
-        >
-          <PlatformIcon name="image" size={16} color={accent} />
-          <Text style={[styles.shareButtonText, { color: accent }]}>Share Workout Card</Text>
-        </TouchableOpacity>
-
-        <View style={{ height: 16 }} />
-      </View>
-    </BaseDrawer>
+        />
+      </GroupedSection>
+    </Drawer>
 
     {/* Off-screen render target for the share card. CRITICAL: this lives as
-        a SIBLING of BaseDrawer (in the regular React tree, not inside the
+        a SIBLING of the drawer (in the regular React tree, not inside the
         BottomSheetModal portal). view-shot cannot reliably capture refs
         that live inside the bottom-sheet portal — that was the bug behind
         "share didn't work like in run mode". The run flow does the same
@@ -413,162 +333,31 @@ export default function PostWorkoutSheet() {
 }
 
 const styles = StyleSheet.create({
-  content: {
-    paddingHorizontal: 20,
-    paddingTop: 4,
-    gap: 18,
-  },
-  heroCard: {
-    padding: 18,
-    gap: 12,
-  },
-  styleBadge: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  styleBadgeText: {
-    fontSize: 10,
-    ...FONT.bold,
-    letterSpacing: 1.0,
-    color: '#fff',
-  },
-  workoutName: {
-    fontSize: 22,
-    ...FONT.bold,
-    letterSpacing: -0.4,
-  },
-  statRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingTop: 4,
-  },
-  statCell: {
-    alignItems: 'center',
-    gap: 3,
-    flex: 1,
-  },
-  statValue: {
-    fontSize: 18,
-    ...FONT.bold,
-    letterSpacing: -0.3,
-  },
-  statLabel: {
-    fontSize: 11,
-    ...FONT.medium,
-    letterSpacing: 0.2,
-  },
-  comparisonRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 4,
-  },
-  comparisonText: {
-    flex: 1,
-    fontSize: 12,
-    ...FONT.medium,
-  },
-  prCard: {
-    padding: 16,
-    gap: 10,
-    borderWidth: 1.5,
-  },
-  prHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  prTitle: {
-    fontSize: 16,
-    ...FONT.bold,
-    letterSpacing: -0.2,
-  },
-  prRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  prExerciseName: {
-    flex: 1,
-    fontSize: 14,
-    ...FONT.semibold,
-  },
-  prValue: {
-    fontSize: 14,
-    ...FONT.bold,
-  },
-  section: {
-    gap: 10,
-  },
-  sectionLabel: {
-    fontSize: 12,
-    ...FONT.semibold,
-    letterSpacing: 0,
-  },
-  moodRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  moodCell: {
-    flex: 1,
-    aspectRatio: 1,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  moodEmoji: {
-    fontSize: 28,
-  },
-  moodEmojiSelected: {
-    transform: [{ scale: 1.1 }],
-  },
-  starRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingVertical: 4,
-  },
-  starButton: {
-    padding: 4,
-  },
+  hero: { paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: space[4], gap: space[4] },
+  statRow: { flexDirection: 'row' },
   chipGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: space[2],
+    paddingHorizontal: drawerNative.rowPaddingH,
+    paddingVertical: space[4],
   },
-  shareButton: {
-    flexDirection: 'row',
+  moodRow: { flexDirection: 'row', gap: space[2], padding: space[3] },
+  moodCell: {
+    flex: 1,
+    aspectRatio: 1,
+    borderRadius: radius.sub,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 14,
-    borderWidth: 1,
   },
-  shareButtonText: {
-    fontSize: 14,
-    ...FONT.bold,
-    letterSpacing: 0.2,
-  },
-  footer: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 20,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
+  moodEmoji: { fontSize: 28 }, // theme-ignore: emoji size, not text
+  starRow: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: space[3] },
+  starButton: { padding: space[1] },
+  footer: { paddingHorizontal: drawerNative.gutter, paddingTop: space[3], paddingBottom: space[5] },
   // Off-screen render container — mirrors components/run/RunSummary.tsx's
-  // `offscreen` style. Sits at -9999/-9999 with opacity 0 and pointerEvents
-  // none. Lives in the regular React tree (sibling of BaseDrawer), NOT
-  // inside the bottom-sheet portal — view-shot can't reliably capture refs
-  // that live in the portal.
-  shareCardHost: {
-    position: 'absolute',
-    left: -9999,
-    top: -9999,
-    opacity: 0,
-  },
+  // `offscreen` style. Lives in the regular React tree (sibling of the drawer), NOT
+  // inside the bottom-sheet portal.
+  shareCardHost: { position: 'absolute', left: -9999, top: -9999, opacity: 0 },
 });

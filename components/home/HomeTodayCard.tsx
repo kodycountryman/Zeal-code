@@ -65,7 +65,7 @@ function HomeTodayCard({ mode, styleName, title, duration, exerciseCount, format
 
   const chips: string[] =
     mode === 'done' && done
-      ? [`${done.minutes} min`, done.volume > 0 ? `${fmtNum(done.volume)} lb` : '', done.prs > 0 ? `${done.prs} PR${done.prs === 1 ? '' : 's'}` : '', done.score > 0 ? `+${done.score} pts` : ''].filter(Boolean)
+      ? [`${done.minutes} min`, done.volume > 0 ? `${fmtNum(done.volume)} lb` : '', done.prs > 0 ? `${done.prs} PR${done.prs === 1 ? '' : 's'}` : '', done.score > 0 ? `+${done.score} ${done.score === 1 ? 'pt' : 'pts'}` : ''].filter(Boolean)
     : mode === 'rest'
       ? [readinessPct != null ? `Readiness ${readinessPct}%` : '', restNote ?? ''].filter(Boolean)
       : [duration, exerciseCount ? `${exerciseCount} exercises` : '', formatLabel ?? ''].filter(Boolean);
@@ -96,7 +96,7 @@ function HomeTodayCard({ mode, styleName, title, duration, exerciseCount, format
         </Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill="url(#sun)" />
       </Svg>
-      <Text style={[styles.title, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{heading}</Text>
+      <Text style={[styles.title, { color: mode === 'done' ? colors.textSecondary : colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{heading}</Text>
 
       {chips.length > 0 ? (
         <View style={styles.chipRow}>

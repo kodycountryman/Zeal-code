@@ -1,29 +1,20 @@
 import { create } from 'zustand';
 
-// The Run tab's primary actions live in the bottom bar (where "+" is elsewhere):
-// Play before a run, Pause/Resume and a hold-to-end button during one. The screen
-// that owns the logic registers its handlers here and the bar just calls them.
+// While a run is live the bottom bar swaps "+" for Pause/Resume and a hold-to-end button.
+// The Run screen owns the logic: it says when a run is live and registers the End handler.
 
 interface RunDockState {
-  start: (() => void) | null;
   end: (() => void) | null;
-  /** Starting the Advent run: the Play button gets a candy-cane look so you know which run you're starting. */
-  candy: boolean;
-  setCandy: (candy: boolean) => void;
-  /** Run-type menu pill shown left of Play before a run (null = hidden). */
-  typePill: { label: string; color: string; onPress: () => void } | null;
-  setTypePill: (pill: { label: string; color: string; onPress: () => void } | null) => void;
-  register: (handlers: { start: () => void; end: () => void }) => void;
+  live: boolean;
+  setLive: (live: boolean) => void;
+  register: (handlers: { end: () => void }) => void;
   clear: () => void;
 }
 
 export const useRunDock = create<RunDockState>((set) => ({
-  start: null,
   end: null,
-  candy: false,
-  setCandy: (candy) => set({ candy }),
-  typePill: null,
-  setTypePill: (typePill) => set({ typePill }),
-  register: ({ start, end }) => set({ start, end }),
-  clear: () => set({ start: null, end: null }),
+  live: false,
+  setLive: (live) => set({ live }),
+  register: ({ end }) => set({ end }),
+  clear: () => set({ end: null }),
 }));

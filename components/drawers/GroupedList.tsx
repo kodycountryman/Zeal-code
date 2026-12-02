@@ -1,5 +1,6 @@
 // SHARED UI: grouped lists for drawers. Sizes live in theme/drawer.ts: edit there to change every drawer.
-import React, { Children, Fragment, isValidElement, useRef, useState } from 'react';
+import React, { Children, Fragment, isValidElement, useEffect, useId, useRef, useState } from 'react';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import {
   View,
   Text,
@@ -8,6 +9,7 @@ import {
   TextInput,
   ActionSheetIOS,
   findNodeHandle,
+  Platform,
   type TextInputProps,
   type StyleProp,
   type ViewStyle,
@@ -17,8 +19,13 @@ import { IS_IOS_27 } from '@/constants/platform';
 import { useZealTheme } from '@/context/AppContext';
 import { FONT, IOS_TEXT } from '@/constants/typography';
 import type { AppIconName } from '@/constants/iconMap';
-import { drawer as drawerTheme, drawerNative } from '@/theme/drawer';
+import { drawer as drawerTheme, drawerNative, DEFAULT_PICKER_STYLE } from '@/theme/drawer';
+import { useDrawerPickerHost } from '@/components/drawers/drawerPicker';
+import SheetTextInput from '@/components/drawers/SheetTextInput';
 import { useDrawerLook } from '@/components/drawers/drawerLook';
+import ZealSwitch from '@/components/ZealSwitch';
+import CustomSlider from '@/components/CustomSlider';
+import { SEMANTIC, withAlpha } from '@/theme/color';
 import { MenuButton, isMenuButtonAvailable } from '@/modules/zeal-native-sheet/src';
 
 // ─────────────────────────────────────────────────────────────────
@@ -34,7 +41,7 @@ import { MenuButton, isMenuButtonAvailable } from '@/modules/zeal-native-sheet/s
 // Accent color is only used for selection (checkmarks), links and the primary
 // action; everything else is neutral. See the "Drawer design language" notes.
 //
-// Inside a drawer with look="native" these draw like Apple's own sheets (theme/drawer.ts
+// Inside a drawer (native look by default) these draw like Apple's own sheets (theme/drawer.ts
 // drawerNative); everywhere else they keep the classic look.
 // ─────────────────────────────────────────────────────────────────
 
@@ -48,6 +55,8 @@ function useListLook() {
     group: native ? surface.group : colors.card,
     divider: native ? surface.divider : colors.border,
     pressed: native ? surface.pressed : `${colors.border}55`,
+    // Footers and row details: the muted grey is too faint on the glass sheet.
+    note: native ? colors.textSecondary : colors.textMuted,
     rowStyle: native ? styles.rowNative : null,
   };
 }
@@ -95,7 +104,7 @@ export function GroupedSection({ title, footer, children, style }: GroupedSectio
         ))}
       </View>
       {footer ? (
-        <Text style={[styles.sectionFooter, look.native && styles.sectionFooterNative, { color: colors.textMuted }]}>
+        <Text style={[styles.sectionFooter, look.native && styles.sectionFooterNative, { color: look.note }]}>
           {footer}
         </Text>
       ) : null}
@@ -110,6 +119,10 @@ interface ListRowProps {
   /** Show a trailing chevron (a row that navigates or expands). */
   chevron?: boolean | 'down' | 'up';
   icon?: AppIconName;
+  /** Smaller second line under the label. */
+  subtitle?: string;
+  /** Icon color. Default: the accent. */
+  iconColor?: string;
   onPress?: () => void;
   destructive?: boolean;
   /** Custom trailing content (replaces value/chevron). */
@@ -124,6 +137,8 @@ export function ListRow({
   value,
   chevron,
   icon,
+  subtitle,
+  iconColor,
   onPress,
   destructive,
   trailing,
@@ -137,14 +152,14 @@ export function ListRow({
 
   const content = (
     <View style={[styles.row, look.rowStyle]}>
-      {icon ? <PlatformIcon name={icon} size={18} color={destructive ? '#ef4444' : accent} /> : null}
-      <Text
-        style={[styles.rowLabel, { color: destructive ? '#ef4444' : colors.text }, icon ? { marginLeft: 12 } : null]}
-        numberOfLines={1}
-      >
-        {label}
-      </Text>
-      <View style={{ flex: 1 }} />
+      {icon ? <PlatformIcon name={icon} size={18} color={destructive ? SEMANTIC.danger : iconColor ?? accent} /> : null}
+      <View style={[styles.labelWrap, icon ? { marginLeft: 12 } : null]}>
+        <Text style={[styles.rowLabel, { color: destructive ? SEMANTIC.danger : colors.text }]} numberOfLines={1}>
+          {label}
+        </Text>
+        {subtitle ? <Text style={[styles.optionDetail, { color: look.note }]}>{subtitle}</Text> : null}
+      </View>
+      <View style={styles.spacer} />
       {trailing ?? (
         <>
           {value ? (
@@ -165,7 +180,7 @@ export function ListRow({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? (value ? `${label}, ${value}` : label)}
+      accessibilityLabel={accessibilityLabel ?? [label, value, subtitle].filter(Boolean).join(', ')}
       testID={testID}
       style={({ pressed }) => (pressed ? { backgroundColor: look.pressed } : null)}
     >
@@ -208,10 +223,11 @@ interface OptionRowProps {
   onPress: () => void;
   /** Smaller secondary text under the label. */
   detail?: string;
+  testID?: string;
 }
 
 /** A choice row: checkmark on the right when selected. */
-export function OptionRow({ label, selected, onPress, detail }: OptionRowProps) {
+export function OptionRow({ label, selected, onPress, detail, testID }: OptionRowProps) {
   const { colors, accent } = useZealTheme();
   const look = useListLook();
   return (
@@ -219,14 +235,81 @@ export function OptionRow({ label, selected, onPress, detail }: OptionRowProps) 
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
+      testID={testID}
       style={({ pressed }) => [styles.optionRow, look.rowStyle, pressed && { backgroundColor: look.pressed }]}
     >
       <View style={{ flex: 1 }}>
         <Text style={[styles.rowLabel, { color: colors.text }]}>{label}</Text>
-        {detail ? <Text style={[styles.optionDetail, { color: colors.textMuted }]}>{detail}</Text> : null}
+        {detail ? <Text style={[styles.optionDetail, { color: look.note }]}>{detail}</Text> : null}
       </View>
       {selected ? <PlatformIcon name="check" size={16} color={accent} strokeWidth={3} /> : null}
     </Pressable>
+  );
+}
+
+interface SwitchRowProps {
+  label: string;
+  subtitle?: string;
+  icon?: AppIconName;
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+  testID?: string;
+}
+
+/** A setting that is on or off. */
+export function SwitchRow({ label, subtitle, icon, value, onValueChange, testID }: SwitchRowProps) {
+  const { colors, accent } = useZealTheme();
+  return (
+    <ListRow
+      label={label}
+      subtitle={subtitle}
+      icon={icon}
+      trailing={
+        <ZealSwitch
+          value={value}
+          onValueChange={onValueChange}
+          trackColor={{ false: colors.border, true: withAlpha(accent, 0.6) }}
+          ios_backgroundColor={colors.border}
+          accessibilityLabel={label}
+          testID={testID}
+        />
+      }
+    />
+  );
+}
+
+interface SliderRowProps {
+  label: string;
+  /** The current value in words, e.g. "45 min". */
+  valueText: string;
+  value: number;
+  minimumValue: number;
+  maximumValue: number;
+  step?: number;
+  onValueChange: (value: number) => void;
+  /** Track and thumb color. Default: the accent. */
+  tint?: string;
+}
+
+/** A label and its value over a full-width slider. */
+export function SliderRow({ label, valueText, tint, ...slider }: SliderRowProps) {
+  const { colors, accent } = useZealTheme();
+  const look = useListLook();
+  const color = tint ?? accent;
+  return (
+    <View style={[styles.sliderRow, look.native && styles.sliderRowNative]}>
+      <View style={styles.sliderHead}>
+        <Text style={[styles.rowLabel, { color: colors.text }]}>{label}</Text>
+        <Text style={[styles.rowValue, { color: colors.textSecondary }]}>{valueText}</Text>
+      </View>
+      <CustomSlider
+        {...slider}
+        minimumTrackColor={color}
+        maximumTrackColor={colors.border}
+        thumbColor={color}
+        style={styles.slider}
+      />
+    </View>
   );
 }
 
@@ -275,25 +358,67 @@ interface MenuRowProps {
   options: MenuOption[];
   selectedIndex: number;
   onSelect: (index: number) => void;
+  /** Shown when nothing is selected (selectedIndex -1). */
+  placeholder?: string;
   testID?: string;
 }
 
 /**
- * A choice shown as its current value; tapping it pops the system menu out of the row.
- * Builds with the native menu view get a UIMenu; other iOS 27 builds get the system
- * action sheet anchored to the value; Android and older iOS expand under the row.
+ * A choice from a short list, shown as its current value. Every picker row in the app is this one.
+ * Inside a drawer it follows DEFAULT_PICKER_STYLE (theme/drawer.ts): 'page' slides the options in.
+ * Otherwise it pops the system menu out of the row: builds with the native menu view get a UIMenu,
+ * other iOS 27 builds the system action sheet, Android and older iOS expand under the row.
  */
-export function MenuRow({ label, options, selectedIndex, onSelect, testID }: MenuRowProps) {
+export function MenuRow(props: MenuRowProps) {
+  const host = useDrawerPickerHost();
+  return DEFAULT_PICKER_STYLE === 'page' && host ? <PageMenuRow {...props} /> : <PopupMenuRow {...props} />;
+}
+
+/** Chevron row; the drawer around it shows the options. */
+function PageMenuRow({ label, options, selectedIndex, onSelect, placeholder, testID }: MenuRowProps) {
+  const host = useDrawerPickerHost()!;
+  const id = useId();
+  const value = options[selectedIndex]?.title ?? placeholder;
+  const onSelectRef = useRef(onSelect);
+  onSelectRef.current = onSelect;
+  const spec = () => ({ id, title: label, options, selectedIndex, onSelect: (i: number) => onSelectRef.current(i) });
+  const shown = host.shownId === id;
+
+  // Keep an open page current (the check moves, a list that loads late fills in).
+  const signature = JSON.stringify([label, selectedIndex, options]);
+  useEffect(() => {
+    if (shown) host.update(spec());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown, signature]);
+
+  // A row that goes away takes its page with it.
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
+  const closeRef = useRef(host.close);
+  closeRef.current = host.close;
+  useEffect(() => () => { if (shownRef.current) closeRef.current(); }, []);
+
+  return <ListRow label={label} value={value} chevron onPress={() => host.open(spec())} testID={testID} />;
+}
+
+function PopupMenuRow({ label, options, selectedIndex, onSelect, placeholder, testID }: MenuRowProps) {
   const { colors } = useZealTheme();
   const look = useListLook();
   const [expanded, setExpanded] = useState(false);
   const anchorRef = useRef<View>(null);
-  const value = options[selectedIndex]?.title;
+  const value = options[selectedIndex]?.title ?? placeholder;
 
   const openSystemSheet = () => {
     ActionSheetIOS.showActionSheetWithOptions(
       {
-        options: [...options.map((o, i) => (i === selectedIndex ? `✓ ${o.title}` : o.title)), 'Cancel'],
+        // The sheet has no second line, so the description goes after the title.
+        options: [
+          ...options.map((o, i) => {
+            const title = o.subtitle ? `${o.title} (${o.subtitle})` : o.title;
+            return i === selectedIndex ? `✓ ${title}` : title;
+          }),
+          'Cancel',
+        ],
         cancelButtonIndex: options.length,
         anchor: findNodeHandle(anchorRef.current) ?? undefined,
       },
@@ -361,11 +486,94 @@ export function MenuRow({ label, options, selectedIndex, onSelect, testID }: Men
   );
 }
 
+interface DateRowProps {
+  label: string;
+  value: Date;
+  onChange: (date: Date) => void;
+  maximumDate?: Date;
+  /** 'time' shows the compact time pill. */
+  mode?: 'date' | 'time';
+  testID?: string;
+}
+
+/** A date or time: Apple's compact pill on iOS, the system dialog on Android. */
+export function DateRow({ label, value, onChange, maximumDate, mode = 'date', testID }: DateRowProps) {
+  const { colors, accent, isDark } = useZealTheme();
+  const look = useListLook();
+  const [dialogOpen, setDialogOpen] = useState(false);
+
+  if (Platform.OS !== 'ios') {
+    return (
+      <View testID={testID}>
+        <ListRow
+          label={label}
+          value={mode === 'time'
+            ? value.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+            : value.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+          chevron
+          onPress={() => setDialogOpen(true)}
+        />
+        {dialogOpen ? (
+          <DateTimePicker
+            value={value}
+            mode={mode}
+            display={mode === 'time' ? 'default' : 'calendar'}
+            maximumDate={maximumDate}
+            onChange={(_e, d) => { setDialogOpen(false); if (d) onChange(d); }}
+          />
+        ) : null}
+      </View>
+    );
+  }
+
+  return (
+    <View style={[styles.row, look.rowStyle]} testID={testID}>
+      <Text style={[styles.rowLabel, { color: colors.text }]} numberOfLines={1}>{label}</Text>
+      <View style={{ flex: 1 }} />
+      <DateTimePicker
+        value={value}
+        mode={mode}
+        display="compact"
+        maximumDate={maximumDate}
+        accentColor={accent}
+        themeVariant={isDark ? 'dark' : 'light'}
+        onChange={(_e, d) => { if (d) onChange(d); }}
+      />
+    </View>
+  );
+}
+
+/** A search field as a row: magnifier, text, and a clear button once there is text. */
+export function SearchRow({ value, onChangeText, ...inputProps }: Omit<TextInputProps, 'style' | 'value' | 'onChangeText'> & { value: string; onChangeText: (value: string) => void }) {
+  const { colors } = useZealTheme();
+  const look = useListLook();
+  return (
+    <View style={[styles.row, look.rowStyle]}>
+      <PlatformIcon name="search" size={16} color={colors.textSecondary} />
+      <SheetTextInput
+        {...inputProps}
+        value={value}
+        onChangeText={onChangeText}
+        style={[styles.searchInput, { color: colors.text }]}
+        placeholderTextColor={colors.textMuted}
+        selectionColor={colors.text}
+        autoCorrect={false}
+      />
+      {value ? (
+        <Pressable onPress={() => onChangeText('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear search">
+          <PlatformIcon name="x" size={14} color={colors.textSecondary} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 /** A multi-line notes field that fills its row. */
 export function NotesRow({ ...inputProps }: Omit<TextInputProps, 'style' | 'multiline'>) {
   const { colors } = useZealTheme();
+  const look = useListLook();
   return (
-    <View style={styles.notesWrap}>
+    <View style={[styles.notesWrap, look.native && styles.notesWrapNative]}>
       <TextInput
         {...inputProps}
         multiline
@@ -439,6 +647,12 @@ const styles = StyleSheet.create({
     minWidth: 80,
     paddingVertical: 4,
   },
+  labelWrap: { flexShrink: 1 },
+  spacer: { flex: 1, minWidth: 10 },
+  sliderRow: { paddingHorizontal: ROW_PADDING_H, paddingTop: 12, paddingBottom: 6 },
+  sliderRowNative: { paddingHorizontal: drawerNative.rowPaddingH },
+  sliderHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  slider: { marginTop: 4 },
   menuValue: { flexDirection: 'row', alignItems: 'center' },
   menuChevron: { marginLeft: 6 },
   menuOverlay: {
@@ -464,11 +678,20 @@ const styles = StyleSheet.create({
     paddingLeft: drawerNative.rowPaddingH,
     paddingRight: drawerNative.rowPaddingH,
   },
+  searchInput: {
+    ...IOS_TEXT.body,
+    ...FONT.regular,
+    lineHeight: undefined,
+    flex: 1,
+    marginHorizontal: 10,
+    padding: 0,
+  },
   notesWrap: {
     paddingHorizontal: ROW_PADDING_H,
     paddingVertical: 10,
     minHeight: 96,
   },
+  notesWrapNative: { paddingHorizontal: drawerNative.rowPaddingH },
   notesInput: {
     ...IOS_TEXT.body,
     ...FONT.regular,

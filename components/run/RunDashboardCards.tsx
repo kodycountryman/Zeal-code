@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { Card, CardTitle } from '@/components/ui';
+import { Card } from '@/components/ui';
 import RunMap from '@/components/run/RunMap';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
@@ -175,18 +175,16 @@ function Stat({ label, value, big }: { label: string; value: string; big?: boole
   );
 }
 
-// ─── PRs and pace trend ──────────────────────────────────────────────────
+// ─── Weekly trend and PRs ──────────────────────────────────────────────────
 
-export function RunTrendsCard({
+export function RunWeekTrend({
   runs,
-  prs,
   units,
-  onPressPRs,
+  onPress,
 }: {
   runs: RunLog[];
-  prs: RunPR[];
   units: RunUnits;
-  onPressPRs?: () => void;
+  onPress?: () => void;
 }) {
   const { colors } = useZealTheme();
 
@@ -216,6 +214,42 @@ export function RunTrendsCard({
   const peak = Math.max(...weeks, 0.1);
   const hasAny = weeks.some((w) => w > 0);
 
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} style={styles.trend}>
+        <View style={styles.trendHead}>
+          <Text style={[styles.trendTitle, { color: colors.text }]} numberOfLines={1}>
+            {hasAny ? 'Last 8 weeks' : 'No runs yet'}
+          </Text>
+          <Text style={[styles.goalSub, { color: colors.textMuted, marginTop: 0 }]} numberOfLines={1}>
+            {hasAny
+              ? (Math.abs(delta) < 0.05 ? 'Same as last week' : `${delta > 0 ? '+' : '−'}${Math.abs(delta).toFixed(1)} ${unitLabel} vs last wk`)
+              : ''}
+          </Text>
+        </View>
+        <View style={styles.barsRow}>
+          {weeks.map((w, i) => {
+            const isNow = i === weeks.length - 1;
+            return (
+              <View key={i} style={styles.barCol}>
+                <View style={styles.barTrack}>
+                  <View
+                    style={{
+                      height: Math.max(w > 0 ? 4 : 3, (w / peak) * 26),
+                      borderRadius: 4,
+                      backgroundColor: w > 0 ? (isNow ? RUN_ORANGE : 'rgba(248,113,22,0.45)') : colors.glass.controlStrong,
+                    }}
+                  />
+                </View>
+              </View>
+            );
+          })}
+        </View>
+    </Pressable>
+  );
+}
+
+export function RunPRCards({ prs, units, onPress }: { prs: RunPR[]; units: RunUnits; onPress?: () => void }) {
+  const { colors } = useZealTheme();
   const cells: { type: string; label: string }[] = [
     { type: 'fastest_mile', label: 'Fastest mile' },
     { type: 'fastest_5k', label: 'Fastest 5K' },
@@ -223,57 +257,20 @@ export function RunTrendsCard({
   ];
 
   return (
-    <View style={styles.trendsWrap}>
-      <CardTitle title="PRs and trends" />
-
-      <Pressable onPress={onPressPRs} disabled={!onPressPRs}>
-        <Card padded={false} style={styles.trendCard}>
-          <View style={styles.trendHead}>
-            <Text style={[styles.trendTitle, { color: colors.text }]} numberOfLines={1}>
-              {hasAny ? `${thisWeek.toFixed(1)} ${unitLabel} this week` : 'No runs yet'}
-            </Text>
-            <Text style={[styles.goalSub, { color: colors.textMuted, marginTop: 0 }]} numberOfLines={1}>
-              {hasAny
-                ? (Math.abs(delta) < 0.05 ? 'Same as last week' : `${delta > 0 ? '+' : '−'}${Math.abs(delta).toFixed(1)} ${unitLabel} vs last wk`)
-                : 'Last 8 weeks'}
-            </Text>
-          </View>
-          <View style={styles.barsRow}>
-            {weeks.map((w, i) => {
-              const isNow = i === weeks.length - 1;
-              return (
-                <View key={i} style={styles.barCol}>
-                  <View style={styles.barTrack}>
-                    <View
-                      style={{
-                        height: Math.max(w > 0 ? 4 : 3, (w / peak) * 26),
-                        borderRadius: 4,
-                        backgroundColor: w > 0 ? (isNow ? RUN_ORANGE : 'rgba(248,113,22,0.45)') : colors.glass.controlStrong,
-                      }}
-                    />
-                  </View>
-                </View>
-              );
-            })}
-          </View>
-        </Card>
-      </Pressable>
-
-      <View style={styles.prRow}>
-        {cells.map((c) => {
-          const pr = prs.find((p) => p.type === c.type);
-          return (
-            <Pressable key={c.type} onPress={onPressPRs} disabled={!onPressPRs} style={{ flex: 1 }}>
-              <Card padded={false} style={styles.prCard}>
-                <Text style={[styles.statLabel, { color: colors.textMuted, textAlign: 'center' }]} numberOfLines={1}>{c.label}</Text>
-                <Text style={[styles.prValue, { color: colors.text, textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                  {pr ? (pr.unit === 'seconds' ? fmtTime(pr.value) : fmtDist(pr.value, units, 2)) : '—'}
-                </Text>
-              </Card>
-            </Pressable>
-          );
-        })}
-      </View>
+    <View style={styles.prRow}>
+      {cells.map((c) => {
+        const pr = prs.find((p) => p.type === c.type);
+        return (
+          <Pressable key={c.type} onPress={onPress} disabled={!onPress} style={{ flex: 1 }}>
+            <Card padded={false} style={styles.prCard}>
+              <Text style={[styles.statLabel, { color: colors.textMuted, textAlign: 'center' }]} numberOfLines={1}>{c.label}</Text>
+              <Text style={[styles.prValue, { color: colors.text, textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                {pr ? (pr.unit === 'seconds' ? fmtTime(pr.value) : fmtDist(pr.value, units, 2)) : '—'}
+              </Text>
+            </Card>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -303,8 +300,7 @@ const styles = StyleSheet.create({
   trendTitle: { ...IOS_TEXT.headline },
   prGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
   prCell: { width: '48.5%', borderRadius: 14, borderCurve: 'continuous', padding: 12 },
-  trendsWrap: { gap: 8, marginBottom: 16 },
-  trendCard: { paddingVertical: 12, paddingHorizontal: 16 },
+  trend: { paddingVertical: 12, paddingHorizontal: 16 },
   trendHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
   barsRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginTop: 8, height: 26 },
   barCol: { flex: 1 },

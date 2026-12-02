@@ -1,9 +1,7 @@
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, Pressable, Platform } from 'react-native';
+import { View, Text, StyleSheet, TextInput, Pressable } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import BaseDrawer from '@/components/drawers/BaseDrawer';
-import DrawerHeader from '@/components/drawers/DrawerHeader';
-import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
+import { Drawer } from '@/components/ui';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import {
   GroupedSection,
@@ -12,6 +10,8 @@ import {
   OptionRow,
   FieldRow,
   NotesRow,
+  MenuRow,
+  DateRow,
 } from '@/components/drawers/GroupedList';
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
@@ -27,7 +27,7 @@ import { FONT, IOS_TEXT } from '@/constants/typography';
 // Required: activity + duration. Everything else is optional: how it felt,
 // exercises (counts toward volume/PRs), and a "More details" group (muscles,
 // times, distance, calories, heart rate, notes). One screen, grouped-list
-// layout; exercises open as a second step inside the same sheet.
+// layout; exercises and muscles open as a second step inside the same sheet.
 // ─────────────────────────────────────────────────────────────────
 
 interface Props {
@@ -35,10 +35,8 @@ interface Props {
   onClose: () => void;
 }
 
-type View_ = 'main' | 'exercises' | 'pick';
+type View_ = 'main' | 'exercises' | 'pick' | 'muscles';
 type Effort = 'easy' | 'good' | 'hard';
-type DateMode = 'today' | 'yesterday' | 'custom';
-type OpenRow = 'activity' | 'date' | 'duration' | 'muscles' | 'start' | 'end' | null;
 
 interface SetEntry { weight: string; reps: string }
 interface ExerciseEntry { key: string; name: string; muscle: string; sets: SetEntry[] }
@@ -55,21 +53,11 @@ function toYmd(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function daysAgo(n: number): Date {
-  const d = new Date();
-  d.setHours(12, 0, 0, 0);
-  d.setDate(d.getDate() - n);
-  return d;
-}
-
-function formatDate(mode: DateMode, d: Date): string {
-  if (mode === 'today') return 'Today';
-  if (mode === 'yesterday') return 'Yesterday';
-  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-}
-
-function formatTime(d: Date): string {
-  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+/** Midday, so a date never slips a day when converted. */
+function atMidday(d: Date): Date {
+  const out = new Date(d);
+  out.setHours(12, 0, 0, 0);
+  return out;
 }
 
 function formatDuration(min: number): string {
@@ -112,12 +100,11 @@ export default function LogWorkoutDrawer({ visible, onClose }: Props) {
   const run = useRun();
 
   const [view, setView] = useState<View_>('main');
-  const [open, setOpen] = useState<OpenRow>(null);
+  const [durationOpen, setDurationOpen] = useState(false);
   const [showMore, setShowMore] = useState(false);
 
   const [style, setStyle] = useState<string | null>(null);
-  const [dateMode, setDateMode] = useState<DateMode>('today');
-  const [customDate, setCustomDate] = useState<Date>(() => new Date());
+  const [date, setDate] = useState<Date>(() => atMidday(new Date()));
   const [durationMin, setDurationMin] = useState<number>(45);
   const [effort, setEffort] = useState<Effort | null>(null);
   const [exercises, setExercises] = useState<ExerciseEntry[]>([]);
@@ -136,11 +123,10 @@ export default function LogWorkoutDrawer({ visible, onClose }: Props) {
   useEffect(() => {
     if (!visible) {
       setView('main');
-      setOpen(null);
+      setDurationOpen(false);
       setShowMore(false);
       setStyle(null);
-      setDateMode('today');
-      setCustomDate(new Date());
+      setDate(atMidday(new Date()));
       setDurationMin(45);
       setEffort(null);
       setExercises([]);
@@ -156,19 +142,10 @@ export default function LogWorkoutDrawer({ visible, onClose }: Props) {
     }
   }, [visible]);
 
-  const date = useMemo(
-    () => (dateMode === 'today' ? daysAgo(0) : dateMode === 'yesterday' ? daysAgo(1) : customDate),
-    [dateMode, customDate],
-  );
-
   const distanceUnit: 'mi' | 'km' = run.preferences.units === 'metric' ? 'km' : 'mi';
   const metersPerUnit = distanceUnit === 'km' ? METERS_PER_KM : METERS_PER_MILE;
 
   const canSave = !!style && durationMin > 0;
-  const toggleOpen = useCallback((row: Exclude<OpenRow, null>) => {
-    setOpen((cur) => (cur === row ? null : row));
-  }, []);
-
   const handleSave = useCallback(() => {
     if (!canSave || !style) return;
 
@@ -239,93 +216,57 @@ export default function LogWorkoutDrawer({ visible, onClose }: Props) {
     ? 'Optional'
     : `${exercises.length} ${exercises.length === 1 ? 'exercise' : 'exercises'}`;
 
-  // ── Header ──
-  const saveButton = (
-    <DrawerHeaderButton title="Log it" kind="primary" tint={accent} onPress={handleSave} disabled={!canSave} testID="log-workout-save">
-      <TouchableOpacity
-        onPress={handleSave}
-        disabled={!canSave}
-        activeOpacity={0.8}
-        style={[styles.fallbackAction, { backgroundColor: accent, opacity: canSave ? 1 : 0.4 }]}
-      >
-        <Text style={styles.fallbackActionText}>Log it</Text>
-      </TouchableOpacity>
-    </DrawerHeaderButton>
-  );
-  const doneButton = (
-    <DrawerHeaderButton title="Done" kind="primary" tint={accent} onPress={() => setView('main')}>
-      <TouchableOpacity onPress={() => setView('main')} activeOpacity={0.8} style={[styles.fallbackAction, { backgroundColor: accent }]}>
-        <Text style={styles.fallbackActionText}>Done</Text>
-      </TouchableOpacity>
-    </DrawerHeaderButton>
-  );
-
-  const header =
-    view === 'main' ? (
-      <DrawerHeader title="Log a Workout" onClose={onClose} rightContent={saveButton} />
-    ) : view === 'exercises' ? (
-      <DrawerHeader title="Exercises" onBack={() => setView('main')} rightContent={doneButton} />
-    ) : (
-      <DrawerHeader title="Add Exercise" onBack={() => { setSearch(''); setView('exercises'); }} />
-    );
+  // ── Header ── (X / back on the left, checkmark on the right)
+  const title = view === 'main' ? 'Log a Workout' : view === 'exercises' ? 'Exercises' : view === 'pick' ? 'Add Exercise' : 'Muscles';
+  const onBack =
+    view === 'main' ? undefined
+      : view === 'pick' ? () => { setSearch(''); setView('exercises'); }
+        : () => setView('main');
+  const onDone = view === 'main' ? handleSave : view === 'pick' ? undefined : () => setView('main');
 
   const pickerTheme = isDark ? 'dark' : 'light';
 
   return (
-    <BaseDrawer visible={visible} onClose={onClose} header={header} hasTextInput expand backgroundColor={colors.background}>
-      <View style={styles.content}>
+    <Drawer
+      visible={visible}
+      onClose={onClose}
+      title={title}
+      onBack={onBack}
+      onDone={onDone}
+      doneDisabled={view === 'main' && !canSave}
+      doneTestID={view === 'main' ? 'log-workout-save' : 'log-workout-done'}
+      scrollResetKey={view}
+      hasTextInput
+      expand
+    >
         {view === 'main' && (
           <>
             <GroupedSection
               title="Workout"
               footer={!style ? 'Choose an activity to log this workout.' : undefined}
             >
-              <ExpandRow
+              <MenuRow
                 label="Activity"
-                value={style ?? 'Choose'}
-                expanded={open === 'activity'}
-                onToggle={() => toggleOpen('activity')}
+                placeholder="Choose"
+                options={WORKOUT_STYLE_KEYS.map((k) => ({ title: k }))}
+                selectedIndex={style ? WORKOUT_STYLE_KEYS.indexOf(style) : -1}
+                onSelect={(i) => setStyle(WORKOUT_STYLE_KEYS[i])}
                 testID="log-workout-activity"
-              >
-                {WORKOUT_STYLE_KEYS.map((s) => (
-                  <OptionRow
-                    key={s}
-                    label={s}
-                    selected={style === s}
-                    onPress={() => { setStyle(s); setOpen(null); }}
-                  />
-                ))}
-              </ExpandRow>
+              />
 
-              <ExpandRow
+              <DateRow
                 label="Date"
-                value={formatDate(dateMode, customDate)}
-                expanded={open === 'date'}
-                onToggle={() => toggleOpen('date')}
-              >
-                <OptionRow label="Today" selected={dateMode === 'today'} onPress={() => { setDateMode('today'); setOpen(null); }} />
-                <OptionRow label="Yesterday" selected={dateMode === 'yesterday'} onPress={() => { setDateMode('yesterday'); setOpen(null); }} />
-                <OptionRow label="Choose a date…" selected={dateMode === 'custom'} onPress={() => setDateMode('custom')} />
-                {dateMode === 'custom' && (
-                  <View style={styles.pickerWrap}>
-                    <DateTimePicker
-                      value={customDate}
-                      mode="date"
-                      display={Platform.OS === 'ios' ? 'inline' : 'default'}
-                      maximumDate={new Date()}
-                      accentColor={accent}
-                      themeVariant={pickerTheme}
-                      onChange={(_e, d) => { if (d) setCustomDate(d); }}
-                    />
-                  </View>
-                )}
-              </ExpandRow>
+                value={date}
+                onChange={(d) => setDate(atMidday(d))}
+                maximumDate={new Date()}
+                testID="log-workout-date"
+              />
 
               <ExpandRow
                 label="Duration"
                 value={formatDuration(durationMin)}
-                expanded={open === 'duration'}
-                onToggle={() => toggleOpen('duration')}
+                expanded={durationOpen}
+                onToggle={() => setDurationOpen((v) => !v)}
                 testID="log-workout-duration"
               >
                 <View style={styles.quickRow}>
@@ -389,56 +330,26 @@ export default function LogWorkoutDrawer({ visible, onClose }: Props) {
             {showMore && (
               <>
                 <GroupedSection title="Muscles trained">
-                  <ExpandRow
+                  <ListRow
                     label="Muscles"
                     value={muscles.length === 0 ? 'None' : muscles.length <= 2 ? muscles.join(', ') : `${muscles.length} selected`}
-                    expanded={open === 'muscles'}
-                    onToggle={() => toggleOpen('muscles')}
-                  >
-                    {MUSCLE_GROUPS.map((m) => (
-                      <OptionRow
-                        key={m}
-                        label={m}
-                        selected={muscles.includes(m)}
-                        onPress={() => setMuscles((cur) => (cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m]))}
-                      />
-                    ))}
-                  </ExpandRow>
+                    chevron
+                    onPress={() => setView('muscles')}
+                    testID="log-workout-muscles"
+                  />
                 </GroupedSection>
 
                 <GroupedSection title="Time" footer="Optional. Duration above is what counts.">
-                  <ExpandRow
-                    label="Start"
-                    value={startTime ? formatTime(startTime) : 'None'}
-                    expanded={open === 'start'}
-                    onToggle={() => { toggleOpen('start'); if (!startTime) setStartTime(new Date()); }}
-                  >
-                    <View style={styles.pickerWrap}>
-                      <DateTimePicker
-                        value={startTime ?? new Date()}
-                        mode="time"
-                        display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                        themeVariant={pickerTheme}
-                        onChange={(_e, d) => { if (d) setStartTime(d); }}
-                      />
-                    </View>
-                  </ExpandRow>
-                  <ExpandRow
-                    label="End"
-                    value={endTime ? formatTime(endTime) : 'None'}
-                    expanded={open === 'end'}
-                    onToggle={() => { toggleOpen('end'); if (!endTime) setEndTime(new Date()); }}
-                  >
-                    <View style={styles.pickerWrap}>
-                      <DateTimePicker
-                        value={endTime ?? new Date()}
-                        mode="time"
-                        display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                        themeVariant={pickerTheme}
-                        onChange={(_e, d) => { if (d) setEndTime(d); }}
-                      />
-                    </View>
-                  </ExpandRow>
+                  {startTime ? (
+                    <DateRow label="Start" mode="time" value={startTime} onChange={setStartTime} />
+                  ) : (
+                    <ListRow label="Start" value="Add" onPress={() => setStartTime(new Date())} />
+                  )}
+                  {endTime ? (
+                    <DateRow label="End" mode="time" value={endTime} onChange={setEndTime} />
+                  ) : (
+                    <ListRow label="End" value="Add" onPress={() => setEndTime(new Date())} />
+                  )}
                 </GroupedSection>
 
                 <GroupedSection title="Numbers">
@@ -459,7 +370,7 @@ export default function LogWorkoutDrawer({ visible, onClose }: Props) {
         {view === 'exercises' && (
           <>
             {exercises.length === 0 && (
-              <Text style={[styles.empty, { color: colors.textMuted }]}>
+              <Text style={[styles.empty, { color: colors.textSecondary }]}>
                 No exercises yet. Add what you did and it will count toward your volume and personal records.
               </Text>
             )}
@@ -549,13 +460,24 @@ export default function LogWorkoutDrawer({ visible, onClose }: Props) {
             </GroupedSection>
           </>
         )}
-      </View>
-    </BaseDrawer>
+
+        {view === 'muscles' && (
+          <GroupedSection footer="Pick any that you trained.">
+            {MUSCLE_GROUPS.map((m) => (
+              <OptionRow
+                key={m}
+                label={m}
+                selected={muscles.includes(m)}
+                onPress={() => setMuscles((cur) => (cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m]))}
+              />
+            ))}
+          </GroupedSection>
+        )}
+    </Drawer>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 24 },
   pickerWrap: { paddingHorizontal: 8, paddingBottom: 8, alignItems: 'center' },
   quickRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 },
   quickPill: { minWidth: 48, height: 34, paddingHorizontal: 12, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
@@ -567,6 +489,4 @@ const styles = StyleSheet.create({
   setUnit: { ...IOS_TEXT.subheadline, ...FONT.regular },
   searchRow: { minHeight: 48, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
   searchInput: { flex: 1, ...IOS_TEXT.body, ...FONT.regular, paddingVertical: 10 },
-  fallbackAction: { height: 32, paddingHorizontal: 14, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  fallbackActionText: { color: '#fff', ...IOS_TEXT.subheadline, ...FONT.semibold },
 });

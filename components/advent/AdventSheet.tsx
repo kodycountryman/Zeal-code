@@ -2,13 +2,15 @@ import React, { useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, Pressable, Share, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle } from 'react-native-svg';
-import BaseDrawer from '@/components/drawers/BaseDrawer';
+import Drawer from '@/components/ui/Drawer';
+import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
 import AdventMedal from '@/components/advent/AdventMedal';
 import { LightString, Snowfall } from '@/components/advent/ChristmasEffects';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import MedalShareCard from '@/components/medals/MedalShareCard';
 import { captureAndShareCard } from '@/services/medalShare';
 import { FONT, IOS_TEXT } from '@/constants/typography';
+import { drawerNative } from '@/theme/drawer';
 import {
   MEDAL_TIERS,
   daysToChristmas,
@@ -22,6 +24,8 @@ import {
 const RED = '#d6282f';
 const GREEN = '#1f8a4c';
 const GOLD = '#ffd54a';
+const WHITE = '#fff';
+const DEEP_RED = '#7a1018';
 const fmtMiles = (m: number) => (Number.isInteger(m) ? String(m) : m.toFixed(1));
 
 interface Props {
@@ -51,21 +55,26 @@ export default function AdventSheet({ visible, onClose, advent, onStartRun }: Pr
     }).catch(() => {});
   };
 
-  const header = (
-    <View style={styles.header}>
-      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={styles.closeBtn}>
-        <PlatformIcon name="x" size={18} color="#fff" />
-      </Pressable>
-      <Text style={styles.headerTitle}>Advent Run</Text>
+  const shareButton = (
+    <DrawerHeaderButton title="Share" kind="secondary" onPress={share} testID="advent-share">
       <Pressable onPress={share} accessibilityRole="button" accessibilityLabel="Share progress" style={styles.shareBtn}>
         <Text style={styles.shareText}>Share</Text>
       </Pressable>
-    </View>
+    </DrawerHeaderButton>
   );
 
   const tierName = MEDAL_TIERS.find((t) => t.tier === bestTier)?.label ?? '';
   return (
-    <BaseDrawer visible={visible} onClose={onClose} expand header={header} backgroundColor="#7a1018">
+    <Drawer
+      visible={visible}
+      onClose={onClose}
+      expand
+      title="Advent Run"
+      titleColor={WHITE}
+      sheetColor={DEEP_RED}
+      rightContent={shareButton}
+      bleed
+    >
       {bestTier ? (
         <View style={{ position: 'absolute', left: -2000, top: 0 }} pointerEvents="none">
           <MedalShareCard
@@ -81,7 +90,7 @@ export default function AdventSheet({ visible, onClose, advent, onStartRun }: Pr
         </View>
       ) : null}
       <View style={styles.root}>
-        <LinearGradient colors={['#7a1018', '#143d27', '#0d2a1b', '#7a1018']} locations={[0, 0.4, 0.88, 1]} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={[DEEP_RED, '#143d27', '#0d2a1b', DEEP_RED]} locations={[0, 0.4, 0.88, 1]} style={StyleSheet.absoluteFill} />
         <Snowfall height={900} count={26} />
 
         <View style={styles.content}>
@@ -121,7 +130,7 @@ export default function AdventSheet({ visible, onClose, advent, onStartRun }: Pr
           ) : null}
 
           {/* Doors */}
-          <Text style={styles.sectionTitle}>THE 24 DOORS</Text>
+          <Text style={styles.sectionTitle}>The 24 doors</Text>
           <View style={styles.doors}>
             {advent.days.map((d) => (
               <Door key={d.day} day={d} />
@@ -132,7 +141,7 @@ export default function AdventSheet({ visible, onClose, advent, onStartRun }: Pr
           </Text>
 
           {/* Medals */}
-          <Text style={styles.sectionTitle}>YOUR {advent.year} MEDALS</Text>
+          <Text style={styles.sectionTitle}>Your {advent.year} medals</Text>
           <View style={styles.medalRow}>
             {MEDAL_TIERS.map((m) => {
               const got = earned.includes(m.tier);
@@ -158,7 +167,7 @@ export default function AdventSheet({ visible, onClose, advent, onStartRun }: Pr
           )}
         </View>
       </View>
-    </BaseDrawer>
+    </Drawer>
   );
 }
 
@@ -214,11 +223,8 @@ function SleighTrail({ width, fraction }: { width: number; fraction: number }) {
 const styles = StyleSheet.create({
   root: { flex: 1, minHeight: 700 },
   content: { paddingHorizontal: 20, paddingBottom: 90 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8, backgroundColor: '#7a1018' },
-  closeBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
   shareBtn: { height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
   shareText: { color: '#fff', ...IOS_TEXT.subheadline, ...FONT.semibold },
-  headerTitle: { color: '#fff', ...IOS_TEXT.headline },
   hero: { alignItems: 'center', paddingTop: 22, paddingBottom: 6 },
   eyebrow: { color: GOLD, ...IOS_TEXT.footnote, ...FONT.bold, letterSpacing: 1.4, marginTop: 6 },
   bigNumber: { color: '#fff', fontSize: 52, lineHeight: 60, ...FONT.bold, marginTop: 4 },
@@ -226,11 +232,11 @@ const styles = StyleSheet.create({
   countdown: { color: 'rgba(255,255,255,0.85)', ...IOS_TEXT.subheadline, ...FONT.medium, marginTop: 2 },
   sleigh: { position: 'absolute', fontSize: 26 },
   star: { position: 'absolute', fontSize: 20 },
-  todayCard: { marginTop: 14, padding: 16, borderRadius: 22, borderCurve: 'continuous', backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' },
+  todayCard: { marginTop: 14, padding: 16, borderRadius: drawerNative.groupRadius, borderCurve: 'continuous', backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' },
   todayLabel: { color: GOLD, ...IOS_TEXT.caption1, ...FONT.bold, letterSpacing: 0.8 },
   todayMiles: { color: '#fff', fontSize: 30, lineHeight: 36, ...FONT.bold, marginTop: 2 },
   todaySub: { color: 'rgba(255,255,255,0.75)', ...IOS_TEXT.footnote, ...FONT.regular, marginTop: 2 },
-  sectionTitle: { color: 'rgba(255,255,255,0.7)', ...IOS_TEXT.footnote, ...FONT.semibold, letterSpacing: 0.6, marginTop: 24, marginBottom: 10 },
+  sectionTitle: { color: '#fff', ...IOS_TEXT.headline, ...FONT.semibold, marginTop: 24, marginBottom: 10 },
   doors: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   doorWrap: { width: '23.5%' },
   door: { height: 64, borderRadius: 14, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)' },

@@ -17,7 +17,7 @@ export const drawer = {
 } as const;
 
 /**
- * The iOS 27 look (opt-in per drawer: `look="native"`). Numbers measured from Apple's own
+ * The iOS 27 look, used by every drawer (see DEFAULT_DRAWER_LOOK below). Numbers measured from Apple's own
  * sheet, see docs/design-system-spec.md section 11.
  */
 export const drawerNative = {
@@ -32,12 +32,15 @@ export const drawerNative = {
   headerButton: 44,
   dark: {
     sheet: '#1C1C1E',
+    /** Solid version of `group`, for fades drawn over a group (wheel pickers). */
+    groupSolid: '#2C2C2E',
     group: 'rgba(255,255,255,0.07)',
     divider: 'rgba(255,255,255,0.12)',
     pressed: 'rgba(255,255,255,0.08)',
   },
   light: {
     sheet: '#F2F2F7',
+    groupSolid: '#FFFFFF',
     group: '#FFFFFF',
     divider: 'rgba(60,60,67,0.18)',
     pressed: 'rgba(60,60,67,0.08)',
@@ -45,3 +48,14 @@ export const drawerNative = {
 } as const;
 
 export type DrawerLook = 'classic' | 'native';
+
+/** The look every drawer gets unless it passes `look`. One switch for the whole app. */
+export const DEFAULT_DRAWER_LOOK: DrawerLook = 'native';
+
+/**
+ * How a row that picks from a list behaves inside a drawer. One switch for every picker row.
+ * 'page' = chevron, the options slide in inside the drawer (like iOS Settings).
+ * 'menu' = up-and-down arrows, the system pop-up menu.
+ */
+export type PickerStyle = 'page' | 'menu';
+export const DEFAULT_PICKER_STYLE: PickerStyle = 'page';

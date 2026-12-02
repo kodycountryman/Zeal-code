@@ -190,3 +190,8 @@ export function expandMuscleDisplayToEnums(displayNames: string[]): string[] {
 }
 
 
+
+/** A style's slot label ("SPLIT", "WOD STYLE") in sentence case, keeping the WOD acronym. */
+export function slotTitle(label: string): string {
+  return (label.charAt(0) + label.slice(1).toLowerCase()).replace(/^Wod\b/, 'WOD');
+}
