@@ -929,6 +929,60 @@ export const [RunProvider, useRun] = createContextHook(() => {
   }, [runHistory, runPRs]);
 
   /** Immediately persists the run to history with isTentative=true. Call when RunSummary mounts. */
+  /**
+   * Add runs pulled from Apple Health / Health Connect (a watch's runs). They have no GPS route
+   * here, so they count toward history and totals but not route-based PRs, and they are never
+   * written back to Health.
+   */
+  const importHealthRuns = useCallback((items: {
+    id: string;
+    startDate: string;
+    endDate: string;
+    durationSeconds: number;
+    distanceMeters: number;
+    calories?: number;
+    source: string;
+  }[]): number => {
+    if (items.length === 0) return 0;
+    const logs: RunLog[] = items.map((it) => {
+      const pace = it.distanceMeters > 0 ? it.durationSeconds / it.distanceMeters : 0;
+      return {
+        id: `health_${it.id}`,
+        date: dateStrFromISO(it.startDate),
+        startTime: it.startDate,
+        endTime: it.endDate,
+        durationSeconds: it.durationSeconds,
+        pausedSeconds: 0,
+        distanceMeters: it.distanceMeters,
+        averagePaceSecondsPerMeter: pace,
+        bestPaceSecondsPerMeter: pace,
+        elevationGainMeters: 0,
+        elevationLossMeters: 0,
+        route: [],
+        splits: [],
+        splitUnit: preferences.units,
+        calories: it.calories ?? null,
+        averageHeartRate: null,
+        maxHeartRate: null,
+        runType: 'free',
+        source: 'manual',
+        rating: null,
+        feelingLevel: null,
+        notes: '',
+        isManualLog: true,
+        importedFrom: it.source,
+      };
+    });
+    setRunHistory((prev) => {
+      const have = new Set(prev.map((r) => r.id));
+      const fresh = logs.filter((l) => !have.has(l.id));
+      const updated = [...fresh, ...prev].sort((a, b) => (a.startTime < b.startTime ? 1 : -1));
+      void persistRunHistory(updated);
+      return updated;
+    });
+    return logs.length;
+  }, [preferences.units]);
+
   const saveRunTentative = useCallback(async (run: RunLog): Promise<void> => {
     const tentative: RunLog = { ...run, isTentative: true };
     setRunHistory(prev => {
@@ -1250,6 +1304,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
     resumeRun,
     stopRun,
     saveRun,
+    importHealthRuns,
     discardRun,
 
     // Actions — recovery
@@ -1277,7 +1332,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
     lastSavedRun, lastNewPRs, lastNewBadges,
     intervalSnapshot, skipIntervalSegment, getIntervalSegments,
     setTreadmillSpeed, setTreadmillIncline,
-    startRun, pauseRun, resumeRun, stopRun, saveRun, discardRun, discardPendingRun, recoverPendingRun,
+    startRun, pauseRun, resumeRun, stopRun, saveRun, importHealthRuns, discardRun, discardPendingRun, recoverPendingRun,
     updatePreferences, deleteRun, updateRun,
     saveRunTentative, completeTentativeSave, deleteTentativeRun,
     scheduleRunReminderForDay, clearRunReminder,

@@ -26,7 +26,7 @@
         ]
       },
       "infoPlist": {
-        "NSHealthShareUsageDescription": "Zeal reads your steps, active calories, and heart rate from Apple Health to calculate your daily training readiness score and display fitness insights on your dashboard.",
+        "NSHealthShareUsageDescription": "Zeal reads your workouts, steps, active calories, heart rate, sleep and weight from Apple Health to add workouts you tracked on your watch, calculate your daily training readiness, and show fitness insights. Workouts Zeal already has are never duplicated.",
         "NSHealthUpdateUsageDescription": "Zeal saves your completed workouts and runs to Apple Health so your exercise history stays in sync across your health apps.",
         "NSLocationWhenInUseUsageDescription": "Zeal uses your GPS location while you run to draw your route on a map, measure your distance in real time, and calculate your pace per mile or kilometer.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Zeal tracks your GPS location in the background during an active run so your route, distance, and pace continue updating accurately when you lock your screen or switch to another app mid-run.",

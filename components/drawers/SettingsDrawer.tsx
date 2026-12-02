@@ -4,6 +4,7 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
+  ActionSheetIOS,
   Alert,
   Platform,
   Animated,
@@ -32,6 +33,8 @@ import { showProGate, PRO_GOLD, PRO_LOCKED_OPACITY, PRO_STYLES, PRO_STYLES_SET }
 import { useZealTheme, useAppContext, type NotifPrefs } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { healthService } from '@/services/healthService';
+import { useHealthSyncStatus } from '@/services/healthSync';
+import { useSyncHealthNow } from '@/components/HealthAutoSync';
 import {
   WORKOUT_STYLE_COLORS,
   WORKOUT_STYLE_DESCRIPTIONS,
@@ -72,6 +75,17 @@ const WORKOUT_STYLES = [
 
 
 const SAVE_BTN_COLOR = '#f87116';
+
+/** "Last synced 2 h ago", for the Health row. */
+function healthSyncedLabel(lastSyncAt: number | null): string {
+  if (!lastSyncAt) return 'Connected · tap to sync now';
+  const mins = Math.max(0, Math.round((Date.now() - lastSyncAt) / 60000));
+  if (mins < 2) return 'Last synced just now';
+  if (mins < 60) return `Last synced ${mins} min ago`;
+  const hrs = Math.round(mins / 60);
+  if (hrs < 24) return `Last synced ${hrs} h ago`;
+  return `Last synced ${Math.round(hrs / 24)} d ago`;
+}
 
 function buildDisplaySplitOptions(raw: string[]): string[] {
   const PPL = ['Push', 'Pull', 'Legs'];
@@ -313,13 +327,54 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
     }
   }, [ctx.healthConnected, healthPulse]);
 
+  const syncHealthNow = useSyncHealthNow();
+  const healthSyncing = useHealthSyncStatus((s) => s.syncing);
+  const healthLastSyncAt = useHealthSyncStatus((s) => s.lastSyncAt);
+
+  const runHealthSyncNow = useCallback(async () => {
+    const added = await syncHealthNow();
+    Alert.alert(
+      added > 0 ? 'Synced' : 'Up to date',
+      added > 0
+        ? `Added ${added} new ${added === 1 ? 'workout' : 'workouts'} from ${Platform.OS === 'ios' ? 'Apple Health' : 'Health Connect'}.`
+        : 'No new workouts found. Anything Zeal already has is skipped.',
+      [{ text: 'OK' }],
+    );
+  }, [syncHealthNow]);
+
+  const disconnectHealth = useCallback(() => {
+    const c = ctxRef.current;
+    c.setHealthSyncEnabled(false);
+    c.setHealthConnected(false);
+    c.saveState();
+  }, []);
+
   const handleHealthToggle = useCallback(async () => {
     if (!hasPro) { showProGate('healthSync', openPaywall); return; }
     const c = ctxRef.current;
     if (c.healthConnected) {
-      c.setHealthSyncEnabled(false);
-      c.setHealthConnected(false);
-      c.saveState();
+      const name = Platform.OS === 'ios' ? 'Apple Health' : 'Health Connect';
+      if (Platform.OS === 'ios') {
+        ActionSheetIOS.showActionSheetWithOptions(
+          {
+            title: name,
+            message: 'Zeal adds new workouts from your watch automatically and skips ones it already has.',
+            options: ['Sync now', 'Disconnect', 'Cancel'],
+            destructiveButtonIndex: 1,
+            cancelButtonIndex: 2,
+          },
+          (i) => {
+            if (i === 0) void runHealthSyncNow();
+            else if (i === 1) disconnectHealth();
+          },
+        );
+      } else {
+        Alert.alert(name, 'Zeal adds new workouts automatically and skips ones it already has.', [
+          { text: 'Sync now', onPress: () => void runHealthSyncNow() },
+          { text: 'Disconnect', style: 'destructive', onPress: disconnectHealth },
+          { text: 'Cancel', style: 'cancel' },
+        ]);
+      }
       return;
     }
     if (!healthService.isAvailable()) {
@@ -342,10 +397,12 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
         Alert.alert(
           'Connected!',
           Platform.OS === 'ios'
-            ? 'Apple Health is now connected. Workouts will sync automatically.'
-            : 'Health Connect is now connected. Workouts will sync automatically.',
+            ? 'Apple Health is connected. New workouts from your watch are added when you open Zeal, and your Zeal workouts are saved to Health.'
+            : 'Health Connect is connected. New workouts are added when you open Zeal, and your Zeal workouts are saved to Health Connect.',
           [{ text: 'Great!' }]
         );
+        // First pull right away so the last 7 days show up.
+        void syncHealthNow();
       } else {
         Alert.alert(
           'Permission Denied',
@@ -356,7 +413,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
     } finally {
       setHealthConnecting(false);
     }
-  }, [hasPro, openPaywall]);
+  }, [hasPro, openPaywall, runHealthSyncNow, disconnectHealth, syncHealthNow]);
 
   useEffect(() => {
     if (visible && Platform.OS !== 'web') {
@@ -806,13 +863,13 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
                   {!hasPro
                     ? 'Sync workouts to Health'
                     : ctx.healthConnected
-                      ? 'Syncing steps, calories & workouts'
+                      ? (healthSyncing ? 'Syncing…' : healthSyncedLabel(healthLastSyncAt))
                       : healthConnecting
                         ? 'Requesting permissions...'
                         : 'Tap to connect & enable sync'}
                 </Text>
               </View>
-              {healthConnecting
+              {healthConnecting || healthSyncing
                 ? <ActivityIndicator size="small" color={colors.textSecondary} />
                 : !hasPro
                   ? <PlatformIcon name="crown" size={14} color={PRO_GOLD} strokeWidth={2} />

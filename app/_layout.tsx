@@ -14,6 +14,7 @@ import { SubscriptionProvider, useSubscription } from "@/context/SubscriptionCon
 import { WorkoutTrackingProvider, useWorkoutTracking } from "@/context/WorkoutTrackingContext";
 import { SeventyFiveHardProvider } from "@/context/SeventyFiveHardContext";
 import { NutritionProvider } from "@/context/NutritionContext";
+import HealthAutoSync from "@/components/HealthAutoSync";
 import { RunProvider } from "@/context/RunContext";
 import LiveActivitySync from "@/components/LiveActivitySync";
 import { TrainProvider } from "@/context/TrainContext";
@@ -273,6 +274,7 @@ export default function RootLayout() {
                         <BottomSheetModalProvider>
                           <NotificationHandler />
                           <AutoGenerateTodayWorkout />
+                          <HealthAutoSync />
                           <WalkthroughPromptHandler />
                           <LiveActivitySync />
                           <RootLayoutNav />

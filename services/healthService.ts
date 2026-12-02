@@ -61,11 +61,40 @@ export interface HealthWorkoutSession {
   activityType: string;
   calories?: number;
   sourceName?: string;
+  /** Bundle id of the app that recorded it (iOS). Used to tell Zeal's own writes from a watch's. */
+  sourceId?: string;
+  /** Distance in meters, when the workout has one (runs, rides, walks). */
+  distanceMeters?: number;
+  /** True when the user typed it into Health by hand instead of a device recording it. */
+  userEntered?: boolean;
 }
 
 function loadAppleHealthKit(): any {
   try {
-    return require('react-native-health').default;
+    // react-native-health builds its export with Object.assign({}, NativeModules.AppleHealthKit),
+    // which copies nothing when React Native hands back the native module lazily (the new
+    // architecture), and its CommonJS export has no `.default`. Either way the old code ended up
+    // with an object that had no methods and Apple Health looked "not available" even in a native
+    // build. So: use the library export if it actually has methods, otherwise talk to the native
+    // module directly and attach the library's constants.
+    const mod = require('react-native-health');
+    const exported = mod?.default ?? mod;
+    if (exported && typeof exported.initHealthKit === 'function') return exported;
+
+    const { NativeModules } = require('react-native');
+    const native = NativeModules?.AppleHealthKit;
+    if (!native || typeof native.initHealthKit !== 'function') {
+      __DEV__ && console.log('[HealthService] AppleHealthKit native module is missing from this build');
+      return null;
+    }
+    const Constants = exported?.Constants ?? require('react-native-health/src/constants');
+    return new Proxy({ Constants }, {
+      get(target: any, prop: string | symbol) {
+        if (prop === 'Constants') return target.Constants;
+        const value = native[prop as string];
+        return typeof value === 'function' ? value.bind(native) : value;
+      },
+    });
   } catch {
     __DEV__ && console.log('[HealthService] react-native-health not available (Expo Go / web)');
     return null;
@@ -451,32 +480,41 @@ class HealthService {
 
     if (Platform.OS === 'ios' && this._appleHealthKit) {
       return new Promise((resolve) => {
+        // react-native-health has no "getWorkoutSamples"; workouts come from the anchored query.
+        // Each item: { id, activityName, calories (kcal), distance (miles), start, end,
+        // duration (seconds), sourceName, sourceId, device, tracked }.
         const options = {
           startDate: since.toISOString(),
           endDate: now.toISOString(),
-          ascending: false,
-          limit: 50,
+          limit: 100,
         };
-        this._appleHealthKit.getWorkoutSamples(options, (err: any, results: any[]) => {
-          if (err || !Array.isArray(results)) {
-            __DEV__ && console.log('[HealthService] getWorkoutSamples error:', err);
+        this._appleHealthKit.getAnchoredWorkouts(options, (err: any, results: any) => {
+          const rows: any[] = Array.isArray(results?.data) ? results.data : [];
+          if (err || !Array.isArray(results?.data)) {
+            __DEV__ && console.log('[HealthService] getAnchoredWorkouts error:', err);
             resolve([]);
             return;
           }
-          const sessions: HealthWorkoutSession[] = results.map((r: any, idx: number) => {
-            const start = new Date(r.start ?? r.startDate ?? since);
-            const end = new Date(r.end ?? r.endDate ?? now);
-            const durationMin = Math.round((end.getTime() - start.getTime()) / 60000) || Math.round((r.duration ?? 0) / 60);
+          const sessions: HealthWorkoutSession[] = rows.map((r: any, idx: number) => {
+            const start = new Date(r.start ?? since);
+            const end = new Date(r.end ?? now);
+            const seconds = typeof r.duration === 'number' && r.duration > 0 ? r.duration : (end.getTime() - start.getTime()) / 1000;
+            const miles = typeof r.distance === 'number' ? r.distance : 0;
             return {
               id: r.id ?? `ahk_${idx}_${start.getTime()}`,
               startDate: start,
               endDate: end,
-              duration: durationMin,
-              activityType: r.activityName ?? r.activityType ?? 'Workout',
-              calories: r.calories ?? r.totalEnergyBurned ?? undefined,
-              sourceName: r.sourceName ?? r.device ?? undefined,
+              duration: Math.round(seconds / 60),
+              activityType: r.activityName ?? 'Workout',
+              calories: typeof r.calories === 'number' && r.calories > 0 ? Math.round(r.calories) : undefined,
+              sourceName: r.sourceName ?? undefined,
+              sourceId: r.sourceId ?? undefined,
+              distanceMeters: miles > 0 ? Math.round(miles * 1609.344) : undefined,
+              userEntered: r.tracked === false,
             };
           }).filter(s => s.duration > 0);
+          // Newest first, like the Android path.
+          sessions.sort((x, y) => y.startDate.getTime() - x.startDate.getTime());
           __DEV__ && console.log('[HealthService] iOS workouts found:', sessions.length);
           resolve(sessions);
         });

@@ -108,6 +108,8 @@ export interface RunLog {
   isManualLog?: boolean;
   steps?: number;
   isTentative?: boolean;
+  /** Set when the run was pulled in from Apple Health / Health Connect, e.g. "Apple Watch". */
+  importedFrom?: string;
 }
 
 // ─── Active Run State ──────────────────────────────────────────────────────

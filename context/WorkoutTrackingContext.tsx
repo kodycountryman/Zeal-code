@@ -156,6 +156,8 @@ export interface WorkoutLog {
    *  undefined means "saved with defaults — show Add Feedback CTA in
    *  WorkoutLogDetail". True means the user touched at least one input. */
   feedbackComplete?: boolean;
+  /** Set when the log was pulled in from Apple Health / Health Connect, e.g. "Apple Watch". */
+  importedFrom?: string;
   /** Set when generation honored an adaptive-deload override (rolling RPE
    *  elevated or muscle readiness depleted). Used by maybeAdaptiveDeload()
    *  to enforce its cooldown — don't auto-deload two sessions in a row.
@@ -191,7 +193,7 @@ export interface TrainingScoreBreakdown {
   finalScore: number;
 }
 
-function mapHealthActivityToZealStyle(activityType: string): string {
+export function mapHealthActivityToZealStyle(activityType: string): string {
   const s = activityType.toLowerCase();
   if (s.includes('pilates')) return 'Pilates';
   if (s.includes('hyrox')) return 'Hyrox';
@@ -840,66 +842,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     }
   }, [ctx.newUserResetToken, resetTrackingData]);
 
-  useEffect(() => {
-    if (!historyLoaded) return;
-    if (!ctx.healthConnected || !ctx.healthSyncEnabled) return;
-    if (Platform.OS === 'web') return;
-    if (hasScanedHealthRef.current) return;
-    hasScanedHealthRef.current = true;
-
-    __DEV__ && console.log('[HealthImport] Starting initial health scan...');
-
-    void AsyncStorage.getItem(SEEN_HEALTH_IMPORTS_KEY).then(seenRaw => {
-      const seen = new Set<string>(seenRaw ? (JSON.parse(seenRaw) as string[]) : []);
-
-      healthService.getRecentWorkouts(7).then(sessions => {
-        __DEV__ && console.log('[HealthImport] Found', sessions.length, 'health sessions');
-        const newImports: HealthImportItem[] = [];
-        const newDups: DuplicateCandidate[] = [];
-
-        for (const session of sessions) {
-          if (seen.has(session.id)) continue;
-
-          const sd = session.startDate;
-          const dateStr = `${sd.getFullYear()}-${String(sd.getMonth() + 1).padStart(2, '0')}-${String(sd.getDate()).padStart(2, '0')}`;
-          const suggestedStyle = mapHealthActivityToZealStyle(session.activityType);
-
-          const item: HealthImportItem = {
-            id: session.id,
-            startDate: session.startDate.toISOString(),
-            endDate: session.endDate.toISOString(),
-            duration: session.duration,
-            activityType: session.activityType,
-            calories: session.calories,
-            sourceName: session.sourceName,
-            suggestedStyle,
-            dateStr,
-          };
-
-          const zealLogsForDay = workoutHistory.filter(l => l.date === dateStr);
-          let foundDup = false;
-
-          for (const zealLog of zealLogsForDay) {
-            if (zealLog.startTime) {
-              if (doTimesOverlap(session.startDate, session.endDate, zealLog.startTime, zealLog.duration)) {
-                newDups.push({ id: `dup_${session.id}_${zealLog.id}`, healthImport: item, zealLog });
-                foundDup = true;
-              }
-            } else if (Math.abs(zealLog.duration - session.duration) <= 20) {
-              newDups.push({ id: `dup_${session.id}_${zealLog.id}`, healthImport: item, zealLog });
-              foundDup = true;
-            }
-          }
-
-          if (!foundDup) newImports.push(item);
-        }
-
-        setPendingHealthImports(newImports);
-        setDuplicateCandidates(newDups);
-        __DEV__ && console.log('[HealthImport] Pending imports:', newImports.length, 'Duplicates:', newDups.length);
-      }).catch(e => __DEV__ && console.log('[HealthImport] getRecentWorkouts error:', e));
-    }).catch(e => __DEV__ && console.log('[HealthImport] AsyncStorage error:', e));
-  }, [historyLoaded, ctx.healthConnected, ctx.healthSyncEnabled]);
+  // Apple Health reads now run through services/healthSync.ts (see HealthAutoSync), which adds new
+  // watch workouts silently and skips anything Zeal already has.
 
   // (workoutElapsed is now ref-only — no state sync needed)
 
@@ -1893,6 +1837,70 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     __DEV__ && console.log('[HealthImport] Accepted:', importItem.id, style, muscleGroups);
   }, [workoutHistory, markImportSeen, ctx]);
 
+  /**
+   * Add workouts pulled from Apple Health / Health Connect. All of them land in one history update
+   * (several calls to logPreviousWorkout in a row would each overwrite the last).
+   */
+  const importHealthWorkouts = useCallback((items: {
+    id: string;
+    style: string;
+    startDate: string;
+    endDate: string;
+    duration: number;
+    calories?: number;
+    distanceMeters?: number;
+    source: string;
+  }[]): number => {
+    if (items.length === 0) return 0;
+    let scoreTotal = 0;
+    const logs: WorkoutLog[] = items.map((it) => {
+      const sd = new Date(it.startDate);
+      const date = `${sd.getFullYear()}-${String(sd.getMonth() + 1).padStart(2, '0')}-${String(sd.getDate()).padStart(2, '0')}`;
+      const score = Math.min(50, Math.max(1, Math.round(it.duration / 6)));
+      scoreTotal += score;
+      return {
+        id: generateId(),
+        date,
+        workoutName: `${it.style} Session`,
+        workoutStyle: it.style,
+        split: '',
+        duration: it.duration,
+        exercises: [],
+        totalSets: 0,
+        totalVolume: 0,
+        prsHit: 0,
+        trainingScore: score,
+        difficulty: 'moderate',
+        starRating: 3,
+        rpe: 6,
+        whatWentWell: [],
+        isManualLog: true,
+        muscleGroups: [],
+        calories: it.calories,
+        startTime: it.startDate,
+        endTime: it.endDate,
+        distanceMeters: it.distanceMeters ?? null,
+        feedbackComplete: true,
+        importedFrom: it.source,
+      };
+    });
+    setWorkoutHistory((hist) => {
+      const updated = [...logs, ...hist].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+      AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(updated.slice(0, 100))).catch(console.warn);
+      return updated;
+    });
+    ctx.setTargetDone(ctx.targetDone + scoreTotal);
+    ctx.saveState();
+    items.forEach((it) => markImportSeen(it.id));
+    setLastLoggedWorkout({
+      id: logs[0].id,
+      summary: logs.length === 1
+        ? `${logs[0].workoutStyle} · ${logs[0].duration} min · from ${items[0].source}`
+        : `${logs.length} workouts added from ${items[0].source}`,
+    });
+    return logs.length;
+  }, [ctx, markImportSeen]);
+
   const dismissHealthImport = useCallback((importId: string) => {
     markImportSeen(importId);
     setPendingHealthImports(prev => prev.filter(i => i.id !== importId));
@@ -2197,6 +2205,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     mergeDuplicate,
     keepBothDuplicate,
     dismissDuplicate,
+    importHealthWorkouts,
+    historyLoaded,
     resetTrackingData,
   }), [
     isWorkoutActive, isPaused, isRestActive,
@@ -2219,6 +2229,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     getExerciseSuggestion, getLastSetsForExercise, previewSets, applyExternalSetLogs,
     pendingHealthImports, duplicateCandidates, healthImportReviewVisible, setHealthImportReviewVisible,
     acceptHealthImport, dismissHealthImport, mergeDuplicate, keepBothDuplicate, dismissDuplicate,
+    importHealthWorkouts, historyLoaded,
     resetTrackingData,
   
     updateWorkoutLog,
