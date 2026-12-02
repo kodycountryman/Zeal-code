@@ -312,6 +312,6 @@ const styles = StyleSheet.create({
   barAxis: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
   axisText: { ...IOS_TEXT.caption1, ...FONT.regular },
   prRow: { flexDirection: 'row', gap: 10 },
-  prCard: { paddingVertical: 14, paddingHorizontal: 8, gap: 4, alignItems: 'center' },
+  prCard: { paddingVertical: 9, paddingHorizontal: 8, gap: 1, alignItems: 'center' },
   prValue: { fontSize: 20, lineHeight: 24, ...FONT.bold },
 });

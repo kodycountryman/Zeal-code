@@ -49,6 +49,8 @@ import { AdventRunWrap, AdventDoorFinish } from '@/components/advent/AdventRunWr
 import { useAdventRunWrap } from '@/services/adventRunWrap';
 import { RunTrendsCard } from '@/components/run/RunDashboardCards';
 import RunGroupedList, { type RunListRow } from '@/components/run/RunGroupedList';
+import { CardTitle } from '@/components/ui';
+import { space } from '@/theme';
 import Button from '@/components/Button';
 import FrostReveal from '@/components/train/FrostReveal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -855,6 +857,9 @@ export default function RunScreen() {
             onGpsPress={() => setRunSettingsVisible(true)}
           />
 
+          <View style={{ marginBottom: space[2] }}>
+            <CardTitle title="Overview" />
+          </View>
           <AdventChallengeCard />
 
           <RunGroupedList rows={groupedRows} />
