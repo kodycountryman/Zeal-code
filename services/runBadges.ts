@@ -358,7 +358,8 @@ export function computeAllRunBadges(history: RunLog[]): RunBadge[] {
     return {
       ...def,
       unlocked: result.unlocked,
-      current: result.current ?? def.target,
+      // One-shot badges have no running count: show 0 until earned (it used to show 1/1 while locked).
+      current: result.current ?? (result.unlocked ? def.target : 0),
       target: result.target ?? def.target,
     };
   });

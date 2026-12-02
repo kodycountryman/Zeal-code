@@ -249,6 +249,14 @@ Built: `components/home/HomeTodayCard.tsx` (one tinted glass card, four states, 
 ### Streak rule (owner request 2026-12-01, built with Phase 12)
 Every calendar day since the streak started counts, rest days included, so it rises by one each day, starting at one. It ends only after 3 days in a row with no logged workout or run, then restarts at one. Derived from logged workouts and runs (`services/streakMath.ts`, `hooks/useStreak.ts`); the start date is persisted, and an existing login streak is carried over as the starting point. Seen: Home shows the derived streak (85 on the test profile). Unit-checked: new user, rest days, 3-day reset, counting up after a reset, carry-over.
 
+## Phase 13: Insights drawer rebuild
+Status: **BUILT, awaiting owner sign-off** (2026-12-01; audit in `docs/insights-drawer-audit.md`)
+
+- [x] Insights is now a thin shell (`InsightsDrawer.tsx`) with a segmented control (Overview, Awards, Stats, Running); each tab is its own file in `components/insights/` and only computes while showing
+- [x] Same drawer language as About Me / Settings: grouped lists, muted titles, footers instead of info popups, theme colors only (light theme works)
+- [x] Fixed: partial week or month judged against full ones (Deload false alarm, -75% week, -100% month, volume vs 4 weeks ago), Sunday/Monday week start, free-tier gating applied once to every analytic, scroll resets per tab, "1/1" on locked one-shot run badges, unformatted numbers, truncated labels, radar label overlap, Sunday streak mismatch (now the shared `calcCurrentStreak`)
+- [ ] Not yet seen on screen: light theme, Android, free (non-Pro) view
+
 ## Parking lot (not scheduled; promote only when the owner says so)
 
 Rule: nothing leaves this list unless it was built (move it to a phase) or the owner drops it. Review it at every phase end.

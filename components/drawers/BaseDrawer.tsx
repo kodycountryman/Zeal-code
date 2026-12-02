@@ -47,6 +47,8 @@ interface BaseDrawerProps {
   backgroundColor?: string;
   /** iOS 27+: always open at the full-height detent (for content that changes height, e.g. forms with expanding rows). */
   expand?: boolean;
+  /** Scrolls the content back to the top whenever this value changes (e.g. a tab switch). */
+  scrollResetKey?: string | number;
 }
 
 /**
@@ -76,12 +78,15 @@ function NativeSheetDrawer({
   hasTextInput = false,
   backgroundColor,
   expand = false,
+  scrollResetKey,
 }: BaseDrawerProps) {
   const { colors } = useZealTheme();
   const insets = useSafeAreaInsets();
   const [headerHeight, setHeaderHeight] = useState(0);
   const [contentHeight, setContentHeight] = useState(0);
   const [pinnedHeight, setPinnedHeight] = useState(0);
+  const scrollRef = useRef<ScrollView>(null);
+  useEffect(() => { scrollRef.current?.scrollTo({ y: 0, animated: false }); }, [scrollResetKey]);
 
   // One sizing language for every drawer (callers' maxHeight / snapPoints no
   // longer apply on iOS 27+): a drawer opens straight to its own full size,
@@ -126,6 +131,7 @@ function NativeSheetDrawer({
         <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>{header}</View>
       ) : null}
       <ScrollView
+        ref={scrollRef}
         showsVerticalScrollIndicator={false}
         bounces={false}
         keyboardShouldPersistTaps="handled"
@@ -189,6 +195,7 @@ function GorhomDrawer({
   stackBehavior,
   snapPoints,
   backgroundColor,
+  scrollResetKey,
 }: BaseDrawerProps) {
   const { colors } = useZealTheme();
   const insets = useSafeAreaInsets();
@@ -197,6 +204,8 @@ function GorhomDrawer({
   const ref = sheetRef ?? internalRef;
   const dismissingRef = useRef(false);
   const [headerHeight, setHeaderHeight] = useState(0);
+  const gorhomScrollRef = useRef<any>(null);
+  useEffect(() => { gorhomScrollRef.current?.scrollTo?.({ y: 0, animated: false }); }, [scrollResetKey]);
 
   const maxContentSize = maxHeight ?? SCREEN_HEIGHT * 0.88;
 
@@ -264,6 +273,7 @@ function GorhomDrawer({
         </View>
       ) : null}
       <BottomSheetScrollView
+        ref={gorhomScrollRef}
         showsVerticalScrollIndicator={false}
         bounces={false}
         keyboardShouldPersistTaps="handled"

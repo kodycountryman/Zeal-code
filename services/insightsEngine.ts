@@ -95,11 +95,16 @@ function daysAgo(n: number): Date {
   return d;
 }
 
+/** Monday of the current week (the whole app counts weeks from Monday; the Run tab always did). */
 function getWeekStartDate(): Date {
   const d = new Date();
-  const day = d.getDay();
-  const diff = d.getDate() - day;
-  return new Date(d.getFullYear(), d.getMonth(), diff);
+  const sinceMonday = (d.getDay() + 6) % 7;
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - sinceMonday);
+}
+
+/** How many days of the current week have started (Monday = 1 ... Sunday = 7). */
+function daysIntoWeek(): number {
+  return ((new Date().getDay() + 6) % 7) + 1;
 }
 
 // ─── AI Coach: Pattern Detection ────────────────────────────
@@ -321,6 +326,8 @@ export interface TrainingLoadData {
   rollingAverage: number[];
   currentStatus: LoadStatus;
   statusLabel: string;
+  /** True when the status was judged on last week because this week has barely started. */
+  basedOnLastWeek: boolean;
 }
 
 export function getTrainingLoadTrend(history: WorkoutLog[], weekCount: number = 8): TrainingLoadData {
@@ -359,20 +366,23 @@ export function getTrainingLoadTrend(history: WorkoutLog[], weekCount: number = 
     }
   }
 
-  // Determine status based on current week vs rolling average
-  const currentVol = weeks[weeks.length - 1]?.totalVolume ?? 0;
-  const lastAvg = rollingAverage[rollingAverage.length - 1];
+  // Judge a finished week. For the first days of a new week the current week is far from
+  // complete, so comparing it with full weeks called every Monday a "deload": use last week then.
+  const basedOnLastWeek = daysIntoWeek() < 4 && weeks.length >= 3;
+  const idx = basedOnLastWeek ? weeks.length - 2 : weeks.length - 1;
+  const currentVol = weeks[idx]?.totalVolume ?? 0;
+  const lastAvg = rollingAverage[idx] ?? 0;
   let currentStatus: LoadStatus = 'on_track';
-  let statusLabel = 'On Track';
+  let statusLabel = 'On track';
 
   if (lastAvg > 0) {
     const ratio = currentVol / lastAvg;
-    if (ratio < 0.7) { currentStatus = 'deload'; statusLabel = 'Deload Week'; }
+    if (ratio < 0.7) { currentStatus = 'deload'; statusLabel = 'Deload week'; }
     else if (ratio > 1.3) { currentStatus = 'overreaching'; statusLabel = 'Overreaching'; }
     else if (ratio > 1.1) { currentStatus = 'building'; statusLabel = 'Building'; }
   }
 
-  return { weeks, rollingAverage, currentStatus, statusLabel };
+  return { weeks, rollingAverage, currentStatus, statusLabel, basedOnLastWeek };
 }
 
 // ─── This Week Bar Chart ────────────────────────────────────
@@ -856,8 +866,9 @@ export function getProgressiveOverload(history: WorkoutLog[]): OverloadData {
   const thisWeekStart = getMondayOfWeek(now);
   const lastMonthStart = new Date(thisWeekStart);
   lastMonthStart.setDate(lastMonthStart.getDate() - 28);
+  // Same number of days as this week has had so far, so a Tuesday isn't compared with a whole week.
   const lastMonthEnd = new Date(lastMonthStart);
-  lastMonthEnd.setDate(lastMonthEnd.getDate() + 7);
+  lastMonthEnd.setDate(lastMonthEnd.getDate() + daysIntoWeek());
 
   const thisWeekLogs = history.filter(l => {
     const d = new Date(l.date + 'T00:00:00');
@@ -1154,8 +1165,9 @@ export function getSelfComparison(
   let thisWeekVsFirst: SelfComparison['thisWeekVsFirst'] = null;
   if (sorted.length >= 2) {
     const firstDate = new Date(sorted[0].date + 'T00:00:00');
+    // Same number of days as this week has had so far (Monday morning is not "week 1, all seven days").
     const firstWeekEnd = new Date(firstDate);
-    firstWeekEnd.setDate(firstWeekEnd.getDate() + 7);
+    firstWeekEnd.setDate(firstWeekEnd.getDate() + daysIntoWeek());
 
     const weekStart = getWeekStartDate();
     const firstWeekLogs = sorted.filter(l => {
@@ -1186,15 +1198,17 @@ export function getSelfComparison(
   const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
 
   const thisMonthLogs = history.filter(l => new Date(l.date + 'T00:00:00') >= thisMonthStart);
+  // Compare the same stretch of each month (1st to today's date), not a part month against a whole one.
+  const lastMonthSamePoint = new Date(now.getFullYear(), now.getMonth() - 1, Math.min(now.getDate(), lastMonthEnd.getDate()));
   const lastMonthLogs = history.filter(l => {
     const d = new Date(l.date + 'T00:00:00');
-    return d >= lastMonthStart && d <= lastMonthEnd;
+    return d >= lastMonthStart && d <= lastMonthSamePoint;
   });
 
   const thisMonthPRs = prHistory.filter(p => new Date(p.date + 'T00:00:00') >= thisMonthStart).length;
   const lastMonthPRs = prHistory.filter(p => {
     const d = new Date(p.date + 'T00:00:00');
-    return d >= lastMonthStart && d <= lastMonthEnd;
+    return d >= lastMonthStart && d <= lastMonthSamePoint;
   }).length;
 
   const thisMonthVsLast: SelfComparison['thisMonthVsLast'] = {

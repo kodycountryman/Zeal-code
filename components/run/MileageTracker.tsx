@@ -84,7 +84,7 @@ export default function MileageTracker({ runHistory, units, weeklyGoalMeters, on
         }
       }
       bars.push({
-        label: w === 0 ? 'This wk' : `${w}w ago`,
+        label: w === 0 ? 'Now' : `${w}w`,
         meters,
         isCurrent: w === 0,
         weekStart,

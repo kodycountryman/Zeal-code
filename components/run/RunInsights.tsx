@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import Svg, { Path, Defs, LinearGradient, Stop, Circle, Line } from 'react-native-svg';
-import GlassCard from '@/components/GlassCard';
+import { GroupedSection } from '@/components/drawers/GroupedList';
+import { Block } from '@/components/insights/parts';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useRun } from '@/context/RunContext';
@@ -597,9 +598,9 @@ function BadgesCard({ history }: { history: RunLog[] }) {
                 >
                   {b.label}
                 </Text>
-                {b.target !== undefined && b.current !== undefined && !b.unlocked && (
+                {b.target !== undefined && b.target > 1 && b.current !== undefined && !b.unlocked && (
                   <Text style={[styles.badgeProgress, { color: colors.textMuted }]}>
-                    {Math.round(b.current)}/{b.target}
+                    {Math.round(b.current).toLocaleString('en-US')}/{b.target.toLocaleString('en-US')}
                   </Text>
                 )}
               </TouchableOpacity>
@@ -654,112 +655,56 @@ export default function RunInsights({ onOpenRun }: Props) {
     );
   }
 
+  // Flat grouped sections (same look as the other Insights tabs); the drawer owns the scrolling.
   return (
-    <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-      {/* ── Aggregate stats strip ─────────────────────────────────── */}
-      <GlassCard style={styles.card}>
-        <AggregateStatsStrip history={history} units={units} />
-      </GlassCard>
+    <>
+      <GroupedSection title="Totals">
+        <Block><AggregateStatsStrip history={history} units={units} /></Block>
+      </GroupedSection>
 
-      {/* ── Mileage tracker (goal + Last 8 weeks + month/year) ────────
-          Moved here from the pre-run idle screen; carries the goal-setting
-          UI + monthly/yearly totals in one place. Replaces the old 12-week
-          mileage-only chart since this view is a superset. */}
-      <GlassCard style={styles.card}>
-        <View style={styles.cardHeader}>
-          <PlatformIcon name="bar-chart-3" size={14} color={accent} />
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Mileage</Text>
-        </View>
-        <MileageTracker
-          runHistory={history}
-          units={units}
-          weeklyGoalMeters={run.preferences.weeklyMileageGoalMeters}
-          onUpdateGoal={(meters) => run.updatePreferences({ weeklyMileageGoalMeters: meters })}
-        />
-      </GlassCard>
+      <GroupedSection title="Mileage" footer="Your weekly goal, the last 8 weeks and month and year totals.">
+        <Block>
+          <MileageTracker
+            runHistory={history}
+            units={units}
+            weeklyGoalMeters={run.preferences.weeklyMileageGoalMeters}
+            onUpdateGoal={(meters) => run.updatePreferences({ weeklyMileageGoalMeters: meters })}
+          />
+        </Block>
+      </GroupedSection>
 
-      {/* ── Pace trend ────────────────────────────────────────────── */}
-      <GlassCard style={styles.card}>
-        <View style={styles.cardHeader}>
-          <PlatformIcon name="trending-up" size={14} color={accent} />
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Pace trend</Text>
-        </View>
-        <Text style={[styles.cardSub, { color: colors.textMuted }]}>Average pace per week</Text>
-        <PaceTrendChart buckets={weeklyTrend} units={units} />
-      </GlassCard>
+      <GroupedSection title="Pace trend" footer="Average pace per week.">
+        <Block><PaceTrendChart buckets={weeklyTrend} units={units} /></Block>
+      </GroupedSection>
 
-      {/* ── Pace by run type ──────────────────────────────────────── */}
-      <GlassCard style={styles.card}>
-        <View style={styles.cardHeader}>
-          <PlatformIcon name="activity" size={14} color={accent} />
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Pace by run type</Text>
-        </View>
-        <PaceByTypeList units={units} history={history} />
-      </GlassCard>
+      <GroupedSection title="Pace by run type">
+        <Block><PaceByTypeList units={units} history={history} /></Block>
+      </GroupedSection>
 
-      {/* ── Race predictions ──────────────────────────────────────── */}
-      <GlassCard style={styles.card}>
-        <View style={styles.cardHeader}>
-          <PlatformIcon name="trophy" size={14} color={accent} />
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Race predictions</Text>
-        </View>
-        <Text style={[styles.cardSub, { color: colors.textMuted }]}>Estimated finish times based on recent efforts</Text>
-        <RacePredictionsCard history={history} />
-      </GlassCard>
+      <GroupedSection title="Race predictions" footer="Estimated finish times based on your recent efforts.">
+        <Block><RacePredictionsCard history={history} /></Block>
+      </GroupedSection>
 
-      {/* ── Training load ─────────────────────────────────────────── */}
-      <GlassCard style={styles.card}>
-        <View style={styles.cardHeader}>
-          <PlatformIcon name="zap" size={14} color={accent} />
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Training load</Text>
-        </View>
-        <Text style={[styles.cardSub, { color: colors.textMuted }]}>7-day vs 28-day workload</Text>
-        <TrainingLoadCard history={history} units={units} />
-      </GlassCard>
+      <GroupedSection title="Training load" footer="Your last 7 days of running compared with the last 28.">
+        <Block><TrainingLoadCard history={history} units={units} /></Block>
+      </GroupedSection>
 
-      {/* ── Pace distribution ─────────────────────────────────────── */}
-      <GlassCard style={styles.card}>
-        <View style={styles.cardHeader}>
-          <PlatformIcon name="bar-chart" size={14} color={accent} />
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Pace distribution</Text>
-        </View>
-        <Text style={[styles.cardSub, { color: colors.textMuted }]}>How your runs cluster by pace</Text>
-        <PaceHistogramBars history={history} units={units} />
-      </GlassCard>
+      <GroupedSection title="Pace distribution" footer="How your runs cluster by pace.">
+        <Block><PaceHistogramBars history={history} units={units} /></Block>
+      </GroupedSection>
 
-      {/* ── Fastest splits ────────────────────────────────────────── */}
-      <GlassCard style={styles.card}>
-        <View style={styles.cardHeader}>
-          <PlatformIcon name="award" size={14} color={accent} />
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Fastest splits</Text>
-        </View>
-        <Text style={[styles.cardSub, { color: colors.textMuted }]}>Top 10 single-mile/km splits</Text>
-        <FastestSplitsTable history={history} units={units} onOpenRun={onOpenRun} />
-      </GlassCard>
+      <GroupedSection title="Fastest splits" footer="Your top 10 single mile or kilometer splits.">
+        <Block><FastestSplitsTable history={history} units={units} onOpenRun={onOpenRun} /></Block>
+      </GroupedSection>
 
-      {/* ── Run badges ────────────────────────────────────────────── */}
-      <GlassCard style={styles.card}>
-        <View style={styles.cardHeader}>
-          <PlatformIcon name="medal" size={14} color={accent} />
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Run badges</Text>
-        </View>
-        <Text style={[styles.cardSub, { color: colors.textMuted }]}>
-          Tap any badge for details and progress
-        </Text>
-        <BadgesCard history={history} />
-      </GlassCard>
+      <GroupedSection title="Run badges" footer="Tap any badge for details and progress.">
+        <Block><BadgesCard history={history} /></Block>
+      </GroupedSection>
 
-      {/* ── HR zones ──────────────────────────────────────────────── */}
-      <GlassCard style={styles.card}>
-        <View style={styles.cardHeader}>
-          <PlatformIcon name="heart-pulse" size={14} color={accent} />
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Heart rate zones</Text>
-        </View>
-        <HRZonesCard history={history} age={age} />
-      </GlassCard>
-
-      <View style={{ height: 40 }} />
-    </ScrollView>
+      <GroupedSection title="Heart rate zones">
+        <Block><HRZonesCard history={history} age={age} /></Block>
+      </GroupedSection>
+    </>
   );
 }
 
