@@ -12,6 +12,8 @@ export const card = {
   padding: 16,
   /** Translucent fill of the glass shell. */
   shellFill: { dark: 'rgba(255,255,255,0.06)', light: 'rgba(255,255,255,0.62)' },
+  /** Fixed wash over the system glass of a shell card, so its tone does not flip lighter after you leave and return to a screen (seen going Home > Train > Run > Home). Light has none yet (not verified). */
+  glassTint: { dark: 'rgba(24,24,24,0.55)', light: undefined as string | undefined },
   /** Blur strength behind a glass card. */
   blur: { dark: 70, light: 55 },
   /** Gap between stacked cards. */

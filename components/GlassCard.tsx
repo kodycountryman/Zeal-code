@@ -65,6 +65,7 @@ export default function GlassCard({
       <GlassView
         intensity={blurIntensity}
         tint={isDark ? 'dark' : 'light'}
+        tintColor={shell ? (isDark ? cardTheme.glassTint.dark : cardTheme.glassTint.light) : undefined}
         style={StyleSheet.absoluteFill}
       />
       {/* Dark glass alone renders darker than the theme card color; this layer pins the
