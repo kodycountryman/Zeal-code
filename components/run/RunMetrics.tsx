@@ -190,25 +190,8 @@ export default function RunMetrics({
         </View>
       </View>
 
-      {/* HR + Elevation row */}
+      {/* Elevation + Splits row (no heart rate: Zeal doesn't record it during a run) */}
       <View style={styles.row}>
-        <View
-          style={[styles.tile, { backgroundColor: tileBg, borderColor: tileBorder }]}
-          accessible
-          accessibilityRole="text"
-          accessibilityLabel={heartRate ? `Heart rate ${heartRate} beats per minute` : 'Heart rate unavailable'}
-        >
-          <View style={styles.tileLabelRow}>
-            <PlatformIcon name="heart" size={11} color="#ef4444" />
-            <Text style={[styles.tileLabel, { color: colors.textMuted }]}>HEART RATE</Text>
-          </View>
-          <View style={styles.tileValueRow}>
-            <Text style={[styles.tileValue, { color: heartRate ? colors.text : colors.textMuted }]}>
-              {heartRate ?? '—'}
-            </Text>
-            <Text style={[styles.tileUnit, { color: colors.textMuted }]}>bpm</Text>
-          </View>
-        </View>
         <View
           style={[styles.tile, { backgroundColor: tileBg, borderColor: tileBorder }]}
           accessible
@@ -222,6 +205,21 @@ export default function RunMetrics({
           <View style={styles.tileValueRow}>
             <Text style={[styles.tileValue, { color: colors.text }]}>{elevation.value}</Text>
             <Text style={[styles.tileUnit, { color: colors.textMuted }]}>{elevation.unit}</Text>
+          </View>
+        </View>
+        <View
+          style={[styles.tile, { backgroundColor: tileBg, borderColor: tileBorder }]}
+          accessible
+          accessibilityRole="text"
+          accessibilityLabel={`${splitCount} ${splitCount === 1 ? 'split' : 'splits'} completed`}
+        >
+          <View style={styles.tileLabelRow}>
+            <PlatformIcon name="flag" size={11} color={accent} />
+            <Text style={[styles.tileLabel, { color: colors.textMuted }]}>SPLITS</Text>
+          </View>
+          <View style={styles.tileValueRow}>
+            <Text style={[styles.tileValue, { color: colors.text }]}>{splitCount}</Text>
+            <Text style={[styles.tileUnit, { color: colors.textMuted }]}>{splitCount === 1 ? 'split' : 'splits'}</Text>
           </View>
         </View>
       </View>

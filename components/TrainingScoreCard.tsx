@@ -263,6 +263,18 @@ function TrainingScoreCard({
 
   return (
     <>
+      <View style={styles.cardWithTitle}>
+      {/* The title lives above the card, left-aligned (like the Settings group headers). */}
+      <View style={styles.titleAbove}>
+        <Text style={[styles.label, { color: colors.textSecondary }]}>
+          Training Score
+        </Text>
+        {onInfoPress ? (
+          <Pressable onPress={onInfoPress} hitSlop={10} accessibilityRole="button" accessibilityLabel="What moves your Training Score" testID="score-info">
+            <PlatformIcon name="info" size={15} color={colors.textMuted} />
+          </Pressable>
+        ) : null}
+      </View>
       <GlassCard
         shell
         radius={28}
@@ -271,22 +283,9 @@ function TrainingScoreCard({
         testID="training-score-card"
         variant={variant}
       >
-        <View style={styles.headerRow}>
-          <View style={styles.titleWithInfo}>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>
-              Training Score
-            </Text>
-            {onInfoPress ? (
-              <Pressable onPress={onInfoPress} hitSlop={10} accessibilityRole="button" accessibilityLabel="What moves your Training Score" testID="score-info">
-                <PlatformIcon name="info" size={15} color={colors.textMuted} />
-              </Pressable>
-            ) : null}
-          </View>
-          <PlatformIcon name="chevron-right" size={13} color={colors.textMuted} strokeWidth={1.8} />
-        </View>
-
+        <PlatformIcon name="chevron-right" size={14} color={colors.textMuted} strokeWidth={1.8} style={styles.chevron} />
         <View style={styles.tierRow}>
-          <Text style={[styles.tierLabel, { color: colors.text, fontSize: 24, letterSpacing: -0.4 }]}>{tier}</Text>
+          <Text style={[styles.tierLabel, { color: colors.text, fontSize: 30, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.6, lineHeight: 34 }]}>{tier}</Text>
         </View>
 
         <View style={styles.ringRow}>
@@ -366,6 +365,7 @@ function TrainingScoreCard({
           })}
         </View>
       </GlassCard>
+      </View>
 
       <MetricPickerSheet
         visible={pickerSlotIndex !== null}
@@ -403,10 +403,13 @@ const styles = StyleSheet.create({
   trendAxis: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 2, marginTop: 1 },
   trendAxisText: { fontSize: 10.5 },
   titleWithInfo: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  cardWithTitle: { gap: 8 },
+  chevron: { position: 'absolute', top: 16, right: 16, zIndex: 1 },
+  titleAbove: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 6 },
   card: {
     borderRadius: 28,
     paddingHorizontal: 20,
-    paddingTop: 18,
+    paddingTop: 14,
     paddingBottom: 14,
     gap: 10,
     overflow: 'hidden',

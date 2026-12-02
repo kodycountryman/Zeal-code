@@ -77,7 +77,14 @@ function HomeTodayCard({ mode, styleName, title, duration, exerciseCount, format
   };
 
   return (
+    <View style={styles.cardWithTitle}>
+    {/* Title lives above the card, left-aligned. */}
+    <View style={styles.labelRow}>
+      <View style={[styles.dot, { backgroundColor: mode === 'done' ? '#34c759' : tintBase }]} />
+      <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
+    </View>
     <GlassCard shell radius={28} variant={variant} onPress={onPressCard} activeOpacity={onPressCard ? 0.85 : 1} style={styles.card} testID="home-today-card">
+      {onPressCard ? <PlatformIcon name="chevron-right" size={14} color={colors.textMuted} strokeWidth={2} style={styles.chevron} /> : null}
       {/* A soft "sun spot" of the style colour in the top-left corner; the rest of the card stays clear glass. */}
       <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%">
         <Defs>
@@ -89,13 +96,6 @@ function HomeTodayCard({ mode, styleName, title, duration, exerciseCount, format
         </Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill="url(#sun)" />
       </Svg>
-      <View style={styles.labelRow}>
-        <View style={[styles.dot, { backgroundColor: mode === 'done' ? '#34c759' : tintBase }]} />
-        <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
-        <View style={{ flex: 1 }} />
-        {onPressCard ? <PlatformIcon name="chevron-right" size={13} color={colors.textMuted} strokeWidth={2} /> : null}
-      </View>
-
       <Text style={[styles.title, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{heading}</Text>
 
       {chips.length > 0 ? (
@@ -137,14 +137,17 @@ function HomeTodayCard({ mode, styleName, title, duration, exerciseCount, format
         </Pressable>
       ) : null}
     </GlassCard>
+    </View>
   );
 }
 
 export default memo(HomeTodayCard);
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 28, borderCurve: 'continuous', padding: 18, gap: 10, overflow: 'hidden' },
-  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  cardWithTitle: { gap: 8 },
+  chevron: { position: 'absolute', top: 16, right: 16 },
+  card: { borderRadius: 28, borderCurve: 'continuous', padding: 18, paddingTop: 14, gap: 10, overflow: 'hidden' },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 6 },
   dot: { width: 7, height: 7, borderRadius: 4 },
   label: { ...IOS_TEXT.footnote, ...FONT.medium },
   title: { fontSize: 30, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.6, lineHeight: 34 },

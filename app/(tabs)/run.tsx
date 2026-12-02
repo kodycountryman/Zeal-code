@@ -566,6 +566,15 @@ export default function RunScreen() {
     return () => useRunDock.getState().setCandy(false);
   }, [adventStart]);
 
+  // Run-type pill, drawn by the bottom bar left of Play (before a run only).
+  const pillLabel = adventLook && adventTarget ? `${runTypeLabel} · ${adventTarget} mi` : runTypeLabel;
+  const showTypePill = run.status === 'idle' && !runFrosted && Platform.OS === 'ios';
+  const pillColor = RUN_TYPE_COLORS[selectedRunType] ?? colors.textMuted;
+  useEffect(() => {
+    useRunDock.getState().setTypePill(showTypePill ? { label: pillLabel, color: pillColor, onPress: pickRunType } : null);
+    return () => useRunDock.getState().setTypePill(null);
+  }, [showTypePill, pillLabel, pillColor, pickRunType]);
+
   const gpsStatus = useMemo<{ icon: AppIconName; label: string }>(() => {
     if (run.isTreadmillMode) return { icon: 'activity', label: 'Treadmill Ready' };
     if (permissionStatus === 'denied') return { icon: 'alert-triangle', label: 'Location Required' };
@@ -930,25 +939,6 @@ export default function RunScreen() {
           <View style={{ height: 240 }} />
         </ScrollView>
 
-        {/* Before a run: a small glass menu pill for the run type floats above the dock's Play
-            button. Play itself is drawn by the bottom bar (RunDockControls). */}
-        {run.status === 'idle' && !runFrosted && Platform.OS === 'ios' && (
-          <View style={styles.floatingPillSlot} pointerEvents="box-none">
-            <Pressable
-              onPress={pickRunType}
-              accessibilityRole="button"
-              accessibilityLabel={`Run type: ${runTypeLabel}`}
-            >
-              <GlassView interactive intensity={isDark ? 70 : 55} tint={isDark ? 'dark' : 'light'} style={styles.floatingPill}>
-                <View style={[styles.runTypeDot, { backgroundColor: RUN_TYPE_COLORS[selectedRunType] ?? colors.textMuted }]} />
-                <Text style={[styles.floatingPillText, { color: colors.text }]} numberOfLines={1}>
-                  {adventLook && adventTarget ? `${runTypeLabel} · ${adventTarget} mi` : runTypeLabel}
-                </Text>
-                <PlatformIcon name="chevron-down" size={13} color={colors.textMuted} />
-              </GlassView>
-            </Pressable>
-          </View>
-        )}
       </SafeAreaView>
 
       {/* Plan type chooser — tap "Start a Plan" opens this; selection routes

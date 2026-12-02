@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   runOnJS,
@@ -38,6 +38,8 @@ export default function RunDockControls({ size = 62 }: { size?: number }) {
   const start = useRunDock((s) => s.start);
   const end = useRunDock((s) => s.end);
   const candy = useRunDock((s) => s.candy);
+  const typePill = useRunDock((s) => s.typePill);
+  const { colors } = useZealTheme();
   const progress = useSharedValue(0);
 
   const isIdle = run.status === 'idle';
@@ -86,6 +88,24 @@ export default function RunDockControls({ size = 62 }: { size?: number }) {
 
   return (
     <View style={[styles.row, { height: size }]} pointerEvents="box-none">
+      {isIdle && typePill && (
+        // Top edge lines up with the tab pill and the Play button; a muted hint sits underneath.
+        <View style={styles.pillCol} pointerEvents="box-none">
+          <Pressable
+            onPress={typePill.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={`Run type: ${typePill.label}`}
+            testID="run-type-pill"
+          >
+            <GlassView interactive intensity={isDark ? 70 : 55} tint={tint} style={styles.typePill}>
+              <View style={[styles.typeDot, { backgroundColor: typePill.color }]} />
+              <Text style={[styles.typePillText, { color: colors.text }]} numberOfLines={1}>{typePill.label}</Text>
+              <PlatformIcon name="chevron-down" size={13} color={colors.textMuted} />
+            </GlassView>
+          </Pressable>
+          <Text style={[styles.hint, { color: colors.textMuted }]}>Tap Play to start run</Text>
+        </View>
+      )}
       {live && (
         <Animated.View entering={ZoomIn.duration(220)} exiting={ZoomOut.duration(160)}>
           <Pressable
@@ -199,6 +219,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
+  pillCol: {
+    alignSelf: 'flex-start',
+    alignItems: 'flex-start',
+    gap: 6,
+  },
+  typePill: {
+    height: 38,
+    borderRadius: 19,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  typeDot: { width: 9, height: 9, borderRadius: 5 },
+  typePillText: { fontSize: 14, fontWeight: '600' },
+  hint: { fontSize: 12, paddingLeft: 6 },
   endWrap: {
     width: END_SIZE + 8,
     height: END_SIZE + 8,

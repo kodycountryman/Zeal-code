@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import Svg, { Circle, Polyline } from 'react-native-svg';
+import Svg, { Circle } from 'react-native-svg';
 import GlassCard from '@/components/GlassCard';
 import RunMap from '@/components/run/RunMap';
 import { PlatformIcon } from '@/components/PlatformIcon';
@@ -190,79 +190,91 @@ export function RunTrendsCard({
 }) {
   const { colors } = useZealTheme();
 
-  const trend = useMemo(() => {
-    const recent = runs
-      .filter((r) => r.distanceMeters > 400 && r.averagePaceSecondsPerMeter > 0)
-      .slice(0, 8)
-      .reverse();
-    if (recent.length < 3) return null;
-    const paces = recent.map((r) => r.averagePaceSecondsPerMeter);
-    const half = Math.floor(paces.length / 2);
-    const early = paces.slice(0, half).reduce((a, b) => a + b, 0) / half;
-    const late = paces.slice(half).reduce((a, b) => a + b, 0) / (paces.length - half);
-    const diffSecPerUnit = (late - early) * (units === 'metric' ? METERS_PER_KM : METERS_PER_MILE);
-    return { paces, diffSecPerUnit };
+  // Weekly distance for the last 8 weeks (weeks start Monday); the last bar is this week.
+  const weeks = useMemo(() => {
+    const monday = new Date();
+    monday.setHours(0, 0, 0, 0);
+    monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+    const unitM = units === 'metric' ? METERS_PER_KM : METERS_PER_MILE;
+    const out: number[] = [];
+    for (let w = 7; w >= 0; w--) {
+      const start = new Date(monday);
+      start.setDate(monday.getDate() - w * 7);
+      const end = new Date(start);
+      end.setDate(start.getDate() + 7);
+      const s = ymd(start);
+      const e = ymd(end);
+      out.push(runs.filter((r) => r.date >= s && r.date < e).reduce((sum, r) => sum + r.distanceMeters, 0) / unitM);
+    }
+    return out;
   }, [runs, units]);
 
-  const shown = prs
-    .filter((p) => ['fastest_mile', 'fastest_5k', 'fastest_10k', 'longest_distance'].includes(p.type))
-    .slice(0, 4);
+  const unitLabel = units === 'metric' ? 'km' : 'mi';
+  const thisWeek = weeks[weeks.length - 1];
+  const lastWeek = weeks[weeks.length - 2];
+  const delta = thisWeek - lastWeek;
+  const peak = Math.max(...weeks, 0.1);
+  const hasAny = weeks.some((w) => w > 0);
 
-  if (!trend && shown.length === 0) return null;
-
-  const W = 120;
-  const H = 40;
-  let points = '';
-  if (trend) {
-    const min = Math.min(...trend.paces);
-    const max = Math.max(...trend.paces);
-    points = trend.paces
-      .map((p, i) => {
-        const x = (i / (trend.paces.length - 1)) * W;
-        // faster pace (lower number) plots higher
-        const y = max === min ? H / 2 : ((p - min) / (max - min)) * (H - 6) + 3;
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(' ');
-  }
-
-  const faster = trend ? trend.diffSecPerUnit < 0 : false;
+  const cells: { type: string; label: string }[] = [
+    { type: 'fastest_mile', label: 'Fastest mile' },
+    { type: 'fastest_5k', label: 'Fastest 5K' },
+    { type: 'longest_distance', label: 'Longest run' },
+  ];
 
   return (
-    <Pressable onPress={onPressPRs} disabled={!onPressPRs}>
-      <GlassCard style={styles.card}>
-        <Text style={[styles.label, { color: colors.textSecondary }]}>PRS AND TRENDS</Text>
+    <View style={styles.trendsWrap}>
+      <Text style={[styles.titleAbove, { color: colors.textSecondary }]}>PRs and trends</Text>
 
-        {trend ? (
-          <View style={styles.trendRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.trendTitle, { color: colors.text }]}>
-                {Math.abs(Math.round(trend.diffSecPerUnit)) < 2
-                  ? 'Pace is steady'
-                  : `${Math.abs(Math.round(trend.diffSecPerUnit))}s/${units === 'metric' ? 'km' : 'mi'} ${faster ? 'faster' : 'slower'}`}
-              </Text>
-              <Text style={[styles.goalSub, { color: colors.textMuted }]}>Last {trend.paces.length} runs</Text>
-            </View>
-            <Svg width={W} height={H}>
-              <Polyline points={points} fill="none" stroke={faster ? '#22c55e' : RUN_ORANGE} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-            </Svg>
+      <Pressable onPress={onPressPRs} disabled={!onPressPRs}>
+        <GlassCard style={styles.trendCard}>
+          <View style={styles.trendHead}>
+            <Text style={[styles.trendTitle, { color: colors.text }]} numberOfLines={1}>
+              {hasAny ? `${thisWeek.toFixed(1)} ${unitLabel} this week` : 'No runs yet'}
+            </Text>
+            <Text style={[styles.goalSub, { color: colors.textMuted, marginTop: 0 }]} numberOfLines={1}>
+              {hasAny
+                ? (Math.abs(delta) < 0.05 ? 'Same as last week' : `${delta > 0 ? '+' : '−'}${Math.abs(delta).toFixed(1)} ${unitLabel} vs last wk`)
+                : 'Last 8 weeks'}
+            </Text>
           </View>
-        ) : null}
+          <View style={styles.barsRow}>
+            {weeks.map((w, i) => {
+              const isNow = i === weeks.length - 1;
+              return (
+                <View key={i} style={styles.barCol}>
+                  <View style={styles.barTrack}>
+                    <View
+                      style={{
+                        height: Math.max(w > 0 ? 4 : 3, (w / peak) * 26),
+                        borderRadius: 4,
+                        backgroundColor: w > 0 ? (isNow ? RUN_ORANGE : 'rgba(248,113,22,0.45)') : colors.glass.controlStrong,
+                      }}
+                    />
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        </GlassCard>
+      </Pressable>
 
-        {shown.length > 0 ? (
-          <View style={styles.prGrid}>
-            {shown.map((p) => (
-              <View key={p.type} style={[styles.prCell, { backgroundColor: colors.cardSecondary }]}>
-                <Text style={[styles.statLabel, { color: colors.textMuted }]}>{prTypeLabel(p.type)}</Text>
-                <Text style={[styles.statValue, { color: colors.text }]}>
-                  {p.unit === 'seconds' ? fmtTime(p.value) : fmtDist(p.value, units, 2)}
+      <View style={styles.prRow}>
+        {cells.map((c) => {
+          const pr = prs.find((p) => p.type === c.type);
+          return (
+            <Pressable key={c.type} onPress={onPressPRs} disabled={!onPressPRs} style={{ flex: 1 }}>
+              <GlassCard style={styles.prCard}>
+                <Text style={[styles.statLabel, { color: colors.textMuted, textAlign: 'center' }]} numberOfLines={1}>{c.label}</Text>
+                <Text style={[styles.prValue, { color: colors.text, textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                  {pr ? (pr.unit === 'seconds' ? fmtTime(pr.value) : fmtDist(pr.value, units, 2)) : '—'}
                 </Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
-      </GlassCard>
-    </Pressable>
+              </GlassCard>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
   );
 }
 
@@ -291,4 +303,16 @@ const styles = StyleSheet.create({
   trendTitle: { ...IOS_TEXT.headline },
   prGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
   prCell: { width: '48.5%', borderRadius: 14, borderCurve: 'continuous', padding: 12 },
+  trendsWrap: { gap: 8, marginBottom: 16 },
+  titleAbove: { ...IOS_TEXT.footnote, ...FONT.medium, paddingHorizontal: 6 },
+  trendCard: { paddingVertical: 12, paddingHorizontal: 16 },
+  trendHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
+  barsRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginTop: 8, height: 26 },
+  barCol: { flex: 1 },
+  barTrack: { height: 26, justifyContent: 'flex-end' },
+  barAxis: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
+  axisText: { ...IOS_TEXT.caption1, ...FONT.regular },
+  prRow: { flexDirection: 'row', gap: 10 },
+  prCard: { paddingVertical: 14, paddingHorizontal: 8, gap: 4, alignItems: 'center' },
+  prValue: { fontSize: 20, lineHeight: 24, ...FONT.bold },
 });
