@@ -27,6 +27,8 @@ final class ZealTabBarView: ExpoView {
     var tintHex: String = "#f87116" { didSet { applyColors() } }
     /// Color of the "+" button (always the brand orange; the tab tint follows the style accent).
     var plusTintHex: String = "#f87116" { didSet { applyColors() } }
+    /// Hides the "+" so JS can draw a different round action in its place (the Run tab).
+    var plusHidden: Bool = false { didSet { plusButton.isHidden = plusHidden } }
 
     private let horizontalInset: CGFloat = 20
     private let itemWidth: CGFloat = 82

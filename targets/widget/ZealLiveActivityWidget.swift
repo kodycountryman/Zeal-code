@@ -309,20 +309,17 @@ private struct RunLockScreenView: View {
                 .foregroundStyle(accent)
             VStack(alignment: .leading, spacing: 2) {
                 Text(state.title)
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(.white)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.65))
                 Text(state.subtitle)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.7))
+                    .font(.system(size: 28, weight: .bold).monospacedDigit())
+                    .foregroundStyle(.white)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
                 RunClock(state: state)
-                    .font(.system(size: 24, weight: .bold).monospacedDigit())
+                    .font(.system(size: 28, weight: .bold).monospacedDigit())
                     .foregroundStyle(accent)
-                Text(state.detail)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.7))
             }
         }
         .padding(16)

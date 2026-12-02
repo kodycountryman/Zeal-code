@@ -83,6 +83,8 @@ interface TabBarProps {
   tint?: string;
   /** "#RRGGBB": the "+" button. */
   plusTint?: string;
+  /** Hide the "+" so the caller can draw its own round action there. */
+  plusHidden?: boolean;
   onSelectTab: (key: string) => void;
   onSelectAction: (key: string) => void;
   /** Row height in points; the pill and the "+" circle are this tall. */
@@ -95,6 +97,7 @@ interface NativeTabBarProps {
   actions: TabBarAction[];
   tint: string;
   plusTint: string;
+  plusHidden: boolean;
   onSelectTab: (event: { nativeEvent: { key: string } }) => void;
   onSelectAction: (event: { nativeEvent: { key: string } }) => void;
   style: object;
@@ -110,6 +113,7 @@ export function TabBar({
   actions,
   tint = '#f87116',
   plusTint = '#f87116',
+  plusHidden = false,
   onSelectTab,
   onSelectAction,
   height = 62,
@@ -122,6 +126,7 @@ export function TabBar({
       actions={actions}
       tint={tint}
       plusTint={plusTint}
+      plusHidden={plusHidden}
       onSelectTab={(event) => onSelectTab(event.nativeEvent.key)}
       onSelectAction={(event) => onSelectAction(event.nativeEvent.key)}
       style={{ height, alignSelf: 'stretch' }}

@@ -81,7 +81,7 @@ const RADIUS_BY_VARIANT: Record<ButtonVariant, number> = {
  * The single button component for Zeal+. See STYLE.md § Buttons.
  *
  * Per-screen exceptions (DO NOT migrate these):
- * - components/run/RunControls.tsx — bespoke circular Start/Pause/Stop with pulse animation.
+ * - components/run/RunDockControls.tsx — the Run tab Play / Pause / hold-to-end buttons.
  *
  * Variant cheat-sheet:
  *   primary   → "Start Workout", "Save Run", post-run save

@@ -24,7 +24,8 @@ import { useRun } from '@/context/RunContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { showProGate } from '@/services/proGate';
 import RunMetrics from '@/components/run/RunMetrics';
-import RunControls from '@/components/run/RunControls';
+import { GlassView } from '@/modules/zeal-glass-view/src';
+import { useRunDock } from '@/services/runDock';
 import SleepScreenOverlay from '@/components/run/SleepScreenOverlay';
 import SplitTable from '@/components/run/SplitTable';
 import RunMap from '@/components/run/RunMap';
@@ -52,7 +53,6 @@ import Button from '@/components/Button';
 import FrostReveal from '@/components/train/FrostReveal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { nextPlannedSession } from '@/services/workoutSession';
-import { LinearGradient } from 'expo-linear-gradient';
 import ModeToggleIcons from '@/components/train/ModeToggleIcons';
 import IntervalRunner from '@/components/run/IntervalRunner';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
@@ -388,23 +388,18 @@ export default function RunScreen() {
     }
   }, [run, selectedRunType, ctx, advent]);
 
-  const handleStop = useCallback(async () => {
-    Alert.alert(
-      'End Run?',
-      'Are you sure you want to end this run?',
-      [
-        { text: 'Keep Running', style: 'cancel' },
-        {
-          text: 'End Run',
-          style: 'destructive',
-          onPress: async () => {
-            const log = await run.stopRun({ bodyweightLbs: ctx.weight ?? undefined });
-            if (log) setPendingRunLog(log);
-          },
-        },
-      ],
-    );
+  // Ending is a press-and-hold on the dock's End button (the hold is the confirmation),
+  // so there is no alert here.
+  const handleEnd = useCallback(async () => {
+    const log = await run.stopRun({ bodyweightLbs: ctx.weight ?? undefined });
+    if (log) setPendingRunLog(log);
   }, [run, ctx.weight]);
+
+  // Hand the Play / End actions to the bottom bar, which draws the round buttons.
+  useEffect(() => {
+    useRunDock.getState().register({ start: () => { void handleStart(); }, end: () => { void handleEnd(); } });
+    return () => useRunDock.getState().clear();
+  }, [handleStart, handleEnd]);
 
   const handleSaveRun = useCallback(async () => {
     if (!pendingRunLog || isSavingRun) return;
@@ -555,8 +550,6 @@ export default function RunScreen() {
     !isPlanRunToday && advent.phase === 'active' && advent.targetDay
       ? (Number.isInteger(advent.targetDay.miles) ? String(advent.targetDay.miles) : advent.targetDay.miles.toFixed(1))
       : null;
-  const baseStartLabel = isPlanRunToday && (!planRunToday?.run_type || planRunToday.run_type === selectedRunType) ? 'Start Plan Run' : 'Start Run';
-  const startLabel = adventLook && adventTarget ? `${baseStartLabel} · ${adventTarget} mi` : baseStartLabel;
   const runTypeLabel = RUN_TYPE_OPTIONS.find((o) => o.value === selectedRunType)?.label ?? 'Free Run';
   const pickRunType = useCallback(() => {
     const labels = RUN_TYPE_OPTIONS.map((o) => o.label);
@@ -565,6 +558,13 @@ export default function RunScreen() {
       (i) => { if (i < labels.length) setSelectedRunType(RUN_TYPE_OPTIONS[i].value); },
     );
   }, []);
+
+  // Advent run armed: tell the dock so Play wears the candy-cane look.
+  const adventStart = run.status === 'idle' && !!(adventLook && adventTarget);
+  useEffect(() => {
+    useRunDock.getState().setCandy(adventStart);
+    return () => useRunDock.getState().setCandy(false);
+  }, [adventStart]);
 
   const gpsStatus = useMemo<{ icon: AppIconName; label: string }>(() => {
     if (run.isTreadmillMode) return { icon: 'activity', label: 'Treadmill Ready' };
@@ -713,6 +713,7 @@ export default function RunScreen() {
               isPaused={isPaused}
               winter={wrapActive}
               doorTargetMiles={wrapActive ? wrapTarget : null}
+              goalMeters={run.liveMetrics.goalMeters}
             />
 
             {/* Treadmill mode: show speed/incline controls in place of the map. */}
@@ -750,32 +751,22 @@ export default function RunScreen() {
             <View style={{ height: 200 }} />
           </ScrollView>
 
-          {/* Fixed bottom controls */}
-          <View style={[styles.controlsContainer, { backgroundColor: isDark ? 'rgba(20,20,20,0.92)' : 'rgba(255,255,255,0.92)', borderTopColor: colors.border }]}>
-            {/* Phase 10: small sleep-screen toggle, only when actively running */}
-            {run.status === 'running' && (
-              <TouchableOpacity
+          {/* Sleep-screen toggle floats over the content, above the dock's Pause / End */}
+          {run.status === 'running' && (
+            <View style={styles.floatingPillSlot} pointerEvents="box-none">
+              <Pressable
                 onPress={() => setSleepActive(true)}
-                style={[styles.sleepBtn, {
-                  backgroundColor: isDark ? 'rgba(20,20,20,0.92)' : 'rgba(255,255,255,0.92)',
-                  borderColor: colors.border,
-                }]}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 testID="run-sleep-screen-btn"
+                accessibilityRole="button"
                 accessibilityLabel="Sleep screen — large stats, taps blocked"
               >
-                <PlatformIcon name="moon" size={16} color={accent} />
-                <Text style={[styles.sleepBtnText, { color: colors.text }]}>Sleep screen</Text>
-              </TouchableOpacity>
-            )}
-            <RunControls
-              status={run.status}
-              onStart={handleStart}
-              onPause={run.pauseRun}
-              onResume={run.resumeRun}
-              onStop={handleStop}
-            />
-          </View>
+                <GlassView interactive intensity={isDark ? 70 : 55} tint={isDark ? 'dark' : 'light'} style={styles.floatingPill}>
+                  <PlatformIcon name="moon" size={15} color={accent} />
+                  <Text style={[styles.floatingPillText, { color: colors.text }]}>Sleep screen</Text>
+                </GlassView>
+              </Pressable>
+            </View>
+          )}
 
           {/* Phase 10: full-screen sleep overlay */}
           <SleepScreenOverlay
@@ -939,51 +930,23 @@ export default function RunScreen() {
           <View style={{ height: 240 }} />
         </ScrollView>
 
-        {/* Bottom controls — idle: GPS + Start Run side-by-side row (mirrors Plan + Start Workout layout).
-            Active/paused: full-width RunControls with pause/resume/stop. */}
-        {run.status === 'idle' && runFrosted ? null : run.status === 'idle' ? (
-          <View style={styles.idleControlsContainer} pointerEvents="box-none">
-            {/* Scrim fades the background out so buttons read cleanly */}
-            <LinearGradient
-              colors={['transparent', colors.background]}
-              locations={[0, 0.55]}
-              style={StyleSheet.absoluteFillObject}
-              pointerEvents="none"
-            />
-            <View style={styles.idleButtonRow}>
-              {Platform.OS === 'ios' && (
-                <Pressable
-                  onPress={pickRunType}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Run type: ${runTypeLabel}`}
-                  style={[styles.runTypeBtn, { backgroundColor: colors.cardSecondary }]}
-                >
-                  <View style={[styles.runTypeDot, { backgroundColor: RUN_TYPE_COLORS[selectedRunType] ?? colors.textMuted }]} />
-                  <Text style={[styles.runTypeBtnText, { color: colors.text }]} numberOfLines={1}>{runTypeLabel}</Text>
-                  <PlatformIcon name="chevron-down" size={13} color={colors.textMuted} />
-                </Pressable>
-              )}
-              <Pressable
-                onPress={handleStart}
-                testID="run-start-button"
-                accessibilityRole="button"
-                accessibilityLabel={startLabel}
-                style={({ pressed }) => [styles.startRunBtn, pressed && { opacity: 0.88, transform: [{ scale: 0.985 }] }]}
-              >
-                <PlatformIcon name="play" size={20} color="#fff" />
-                <Text style={styles.startRunText}>{startLabel}</Text>
-              </Pressable>
-            </View>
-          </View>
-        ) : (
-          <View style={styles.idleControlsContainer} pointerEvents="box-none">
-            <RunControls
-              status={run.status}
-              onStart={handleStart}
-              onPause={run.pauseRun}
-              onResume={run.resumeRun}
-              onStop={handleStop}
-            />
+        {/* Before a run: a small glass menu pill for the run type floats above the dock's Play
+            button. Play itself is drawn by the bottom bar (RunDockControls). */}
+        {run.status === 'idle' && !runFrosted && Platform.OS === 'ios' && (
+          <View style={styles.floatingPillSlot} pointerEvents="box-none">
+            <Pressable
+              onPress={pickRunType}
+              accessibilityRole="button"
+              accessibilityLabel={`Run type: ${runTypeLabel}`}
+            >
+              <GlassView interactive intensity={isDark ? 70 : 55} tint={isDark ? 'dark' : 'light'} style={styles.floatingPill}>
+                <View style={[styles.runTypeDot, { backgroundColor: RUN_TYPE_COLORS[selectedRunType] ?? colors.textMuted }]} />
+                <Text style={[styles.floatingPillText, { color: colors.text }]} numberOfLines={1}>
+                  {adventLook && adventTarget ? `${runTypeLabel} · ${adventTarget} mi` : runTypeLabel}
+                </Text>
+                <PlatformIcon name="chevron-down" size={13} color={colors.textMuted} />
+              </GlassView>
+            </Pressable>
           </View>
         )}
       </SafeAreaView>
@@ -1115,11 +1078,11 @@ function runBadgeToAchievement(b: RunBadge): Achievement {
 }
 
 const styles = StyleSheet.create({
-  runTypeBtn: { flex: 1, height: 56, borderRadius: 28, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
   runTypeDot: { width: 9, height: 9, borderRadius: 5 },
-  runTypeBtnText: { flex: 1, fontSize: 15, ...FONT.semibold },
-  startRunBtn: { flex: 2, height: 56, borderRadius: 28, backgroundColor: '#f87116', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  startRunText: { color: '#fff', fontSize: 18, ...FONT.bold },
+  // Glass pill that floats over the content just above the bottom bar's round button.
+  floatingPillSlot: { position: 'absolute', right: 20, bottom: 98, zIndex: 10 },
+  floatingPill: { height: 38, borderRadius: 19, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  floatingPillText: { fontSize: 14, ...FONT.semibold },
   root: {
     flex: 1,
     position: 'relative',
@@ -1418,40 +1381,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     ...FONT.medium,
-  },
-  controlsContainer: {
-    position: 'absolute',
-    bottom: 100,
-    left: 0,
-    right: 0,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  // Phase 10: small 'Sleep screen' toggle above the run controls
-  sleepBtn: {
-    position: 'absolute',
-    top: -42,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 18,
-    borderWidth: 1,
-  },
-  sleepBtnText: {
-    fontSize: 12,
-    ...FONT.semibold,
-    letterSpacing: 0.2,
-  },
-  // Bottom controls area — sits above gradient layers (zIndex: 10) so buttons
-  // are never obscured. Idle: GPS + Start Run row with scrim. Active: RunControls.
-  idleControlsContainer: {
-    position: 'absolute',
-    bottom: 100,
-    left: 0,
-    right: 0,
-    zIndex: 10,
   },
   // GPS (secondary) + Start Run (primary) side-by-side row — mirrors the
   // Plan + Start Workout layout on the Workout tab.

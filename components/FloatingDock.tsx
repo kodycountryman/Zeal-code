@@ -36,6 +36,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { BreakerGlass } from '@/components/BreakerGlass';
 import { BlurView } from 'expo-blur';
 import { useRouter, usePathname } from 'expo-router';
+import RunDockControls from '@/components/run/RunDockControls';
+import { useTrain } from '@/context/TrainContext';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import type { AppIconName } from '@/constants/iconMap';
 import { PRO_GOLD, PRO_LOCKED_OPACITY } from '@/services/proGate';
@@ -69,6 +71,7 @@ export default function FloatingDock() {
   const insets = useSafeAreaInsets();
   const { colors, accent, isDark } = useZealTheme();
   const tracking = useWorkoutTracking();
+  const { mode: trainMode } = useTrain();
 
   // ── Live-track session detection ──────────────────────────────────────────
   const isLiveSession = tracking.isWorkoutActive && tracking.activeWorkout?.style === 'Freestyle';
@@ -389,6 +392,10 @@ export default function FloatingDock() {
             </GestureDetector>
           </View>
 
+          {TABS[activeIndex]?.key === 'train' && trainMode === 'run' ? (
+            <RunDockControls size={54} />
+          ) : (
+            <>
           {/* ───── Right: Glass pill FAB — matches tab pill height ───── */}
           <TouchableOpacity
             ref={tourPlusRef as any}
@@ -413,6 +420,8 @@ export default function FloatingDock() {
               )}
             </BreakerGlass>
           </TouchableOpacity>
+            </>
+          )}
         </View>
       </View>
 

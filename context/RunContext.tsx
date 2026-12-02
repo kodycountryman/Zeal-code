@@ -47,17 +47,6 @@ function fmtDistance(meters: number, units: string): string {
   return `${(meters / 1609.344).toFixed(2)} mi`;
 }
 
-// Format pace (sec/meter) for Live Activity label
-// The distance label already carries the unit ("2.10 mi"), so the pace does
-// not repeat it.
-function fmtPace(secPerMeter: number, units: string): string {
-  if (!secPerMeter || !isFinite(secPerMeter)) return '--:-- pace';
-  const secPerUnit = units === 'metric' ? secPerMeter * 1000 : secPerMeter * 1609.344;
-  const mins = Math.floor(secPerUnit / 60);
-  const secs = Math.round(secPerUnit % 60);
-  return `${mins}:${String(secs).padStart(2, '0')} pace`;
-}
-
 /** Live Activity run clock: ticks natively from this start date. */
 function clockStart(): number {
   return Date.now() / 1000 - runTrackingService.getElapsedSeconds();
@@ -264,6 +253,10 @@ export const [RunProvider, useRun] = createContextHook(() => {
   const halfwayAnnouncedRef = useRef<boolean>(false);
   /** Target distance in meters when set via plan day (drives halfway cue). */
   const targetDistanceMetersRef = useRef<number | null>(null);
+  /** Same target as state, so the UI can show goal progress. */
+  const [goalMeters, setGoalMeters] = useState<number | null>(null);
+  /** Whether the "goal reached" cue has fired this run (once; the run keeps tracking after). */
+  const goalAnnouncedRef = useRef<boolean>(false);
   /** Target pace in seconds-per-meter (drives pace alerts). */
   const targetPaceSecPerMeterRef = useRef<number | null>(null);
   const prevResetTokenRef = useRef<number>(app.newUserResetToken);
@@ -314,7 +307,9 @@ export const [RunProvider, useRun] = createContextHook(() => {
     autoPauseDetectorRef.current.reset();
     lastSpokenSplitRef.current = 0;
     halfwayAnnouncedRef.current = false;
+    goalAnnouncedRef.current = false;
     targetDistanceMetersRef.current = null;
+    setGoalMeters(null);
     targetPaceSecPerMeterRef.current = null;
   }, []);
 
@@ -491,11 +486,6 @@ export const [RunProvider, useRun] = createContextHook(() => {
         void runAudioService.speakSplit(newest.index, paceSecPerUnit, preferences.units);
         lastSpokenSplitRef.current = newSplitCount;
 
-        // Update Live Activity on every split with fresh distance + pace
-        void updateActivity('run', {
-          subtitle: fmtDistance(snap.totalDistanceMeters, preferences.units),
-          detail: fmtPace(newest.paceSecondsPerMeter, preferences.units),
-        });
       }
 
       // Halfway cue — fires once when distance crosses 50% of target
@@ -508,6 +498,18 @@ export const [RunProvider, useRun] = createContextHook(() => {
       ) {
         halfwayAnnouncedRef.current = true;
         void runAudioService.speakHalfway(snap.totalDistanceMeters, preferences.units);
+      }
+
+      // Goal reached — cheer once, then keep tracking so a longer run is recorded in full
+      if (
+        target !== null &&
+        target > 0 &&
+        !goalAnnouncedRef.current &&
+        snap.totalDistanceMeters >= target
+      ) {
+        goalAnnouncedRef.current = true;
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        void runAudioService.speakGoalReached(snap.totalDistanceMeters, preferences.units);
       }
 
       // Pace alert — compares current instantaneous pace vs target
@@ -541,17 +543,17 @@ export const [RunProvider, useRun] = createContextHook(() => {
     return () => clearInterval(interval);
   }, [status, snapshot?.totalDistanceMeters]);
 
-  // ─── Live Activity periodic update every 30s ──────────────────────────
-  // Keeps distance + pace fresh between mile splits on the Dynamic Island.
+  // ─── Live Activity distance, updated every few seconds ────────────────
+  // The elapsed clock ticks natively; distance is pushed here so the Lock Screen
+  // and Dynamic Island total stays live.
   useEffect(() => {
-    if (status !== 'running') return;
-    const interval = setInterval(() => {
+    if (status !== 'running' && status !== 'paused') return;
+    const push = () => {
       const snap = runTrackingService.getSnapshot();
-      void updateActivity('run', {
-        subtitle: fmtDistance(snap.totalDistanceMeters, preferences.units),
-        detail: fmtPace(snap.currentPaceSecondsPerMeter ?? 0, preferences.units),
-      });
-    }, 30_000);
+      void updateActivity('run', { subtitle: fmtDistance(snap.totalDistanceMeters, preferences.units) });
+    };
+    push();
+    const interval = setInterval(push, 4_000);
     return () => clearInterval(interval);
   }, [status, preferences.units]);
 
@@ -695,7 +697,9 @@ export const [RunProvider, useRun] = createContextHook(() => {
     // Reset audio cue state for the new run
     lastSpokenSplitRef.current = 0;
     halfwayAnnouncedRef.current = false;
+    goalAnnouncedRef.current = false;
     targetDistanceMetersRef.current = options?.targetDistanceMeters ?? null;
+    setGoalMeters(options?.targetDistanceMeters ?? null);
     targetPaceSecPerMeterRef.current = options?.targetPaceSecondsPerMeter ?? null;
 
     // Load interval workout if the prescription includes one
@@ -708,7 +712,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
       type: 'run',
       title: 'Active Run',
       subtitle: fmtDistance(0, preferences.units),
-      detail: fmtPace(0, preferences.units),
+      detail: '',
       runStart: Date.now() / 1000,
       runFrozen: null,
     });
@@ -804,6 +808,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
     // Final cue + clear targets so leftover speech doesn't fire
     void runAudioService.speakRunComplete(log.distanceMeters, preferences.units, log.durationSeconds);
     targetDistanceMetersRef.current = null;
+    setGoalMeters(null);
     targetPaceSecPerMeterRef.current = null;
     intervalEngine.reset();
 
@@ -963,6 +968,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
     await persistActiveRun(null);
     void runAudioService.stopAll();
     targetDistanceMetersRef.current = null;
+    setGoalMeters(null);
     targetPaceSecPerMeterRef.current = null;
     setActiveRunId(null);
     setActiveRunStartTime(null);
@@ -1149,10 +1155,11 @@ export const [RunProvider, useRun] = createContextHook(() => {
       elevationLossMeters: snapshot?.totalElevationLossMeters ?? 0,
       splits: snapshot?.splits ?? [],
       routePointCount: snapshot?.routePointCount ?? 0,
+      goalMeters,
     };
   // tick is intentionally a dep so elapsed seconds updates every second
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [snapshot, status, tick]);
+  }, [snapshot, status, tick, goalMeters]);
 
   // ─── Stats ─────────────────────────────────────────────────────────────
 

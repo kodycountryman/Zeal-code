@@ -257,6 +257,7 @@ Rule: nothing leaves this list unless it was built (move it to a phase) or the o
 - **Friends, workout partners and Community** (owner note 2026-11-30): Strava-style friends, shared plans and progress, activity feed, shared runs. Build a workout and send it to a group; everyone can start it right away and see who finished. Possibly a Community tab. Needs Supabase tables and privacy controls; keep data shareable (route, splits, PRs, summary cards). Ask before building.
 - **Plans overhaul** (workout and run plans): the look, the drawers once started, what starting one looks like, the steps, the toasts. All iOS native looking.
 - **App-wide visual refresh** (owner note 2026-12-01; ideas first): Exercise catalog drawer (new look, better browsing), equipment selection (more equipment, new look, rethink picking), Athlete profile redesign, Home page cards (cleaner still).
+- **Wearables** (owner note 2026-12-01, wants this relatively soon): (1) Apple Watch app (watchOS) and (2) an Amazfit app on Zepp OS (partner with Amazfit). Both should track workouts and runs, with heart rate, and sync back to Zeal+. Needs a spec first: what the watch shows live, how data syncs (HealthKit on Apple, the Zepp phone-app bridge on Amazfit), and whether the watch can start a run without the phone.
 - **Original exercise art** (Option A, owner note 2026-12-01): ChatGPT draws 3 frames per exercise in one locked 3D style. See `docs/gif-cleanup-worksheet.md` Step 0. Keep the 168 ExerciseDB GIFs for now.
 
 ### Finishing touches on built things
@@ -275,6 +276,7 @@ Rule: nothing leaves this list unless it was built (move it to a phase) or the o
 
 ### Run tab
 - Run tab extras: shoe tracking, goal chips, audio and auto-pause shortcuts.
+- Run recovery gap (found 2026-12-01): if the OS kills location updates for a while, the route draws a straight line between the last and next point. Could fill the gap from Apple Health / Health Connect distance samples.
 
 ### Dev tools
 - Native iOS tab bar pill can't be switched off by the breaker; fonts and header text only change on reload.

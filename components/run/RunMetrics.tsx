@@ -23,6 +23,8 @@ interface Props {
   winter?: boolean;
   /** Advent run: today's door distance in miles; shows progress inside the Distance tile. */
   doorTargetMiles?: number | null;
+  /** Any run goal in meters (plan day target, etc.). Shows progress, then "Goal reached" while the run keeps going. */
+  goalMeters?: number | null;
 }
 
 function formatDuration(totalSeconds: number): string {
@@ -75,6 +77,7 @@ export default function RunMetrics({
   isCompact = false,
   winter = false,
   doorTargetMiles = null,
+  goalMeters = null,
 }: Props) {
   const { colors, accent, isDark } = useZealTheme();
 
@@ -96,10 +99,13 @@ export default function RunMetrics({
 
   const tileBg = winter ? 'rgba(170,205,255,0.10)' : isDark ? 'rgba(38,38,38,0.55)' : 'rgba(255,255,255,0.55)';
   const tileBorder = winter ? 'rgba(200,225,255,0.28)' : isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)';
-  const doorMiles = distanceMeters / METERS_PER_MILE;
-  const doorFrac = doorTargetMiles ? Math.min(1, doorMiles / doorTargetMiles) : 0;
-  const doorDone = !!doorTargetMiles && doorMiles >= doorTargetMiles;
-  const doorLabel = doorTargetMiles ? (Number.isInteger(doorTargetMiles) ? String(doorTargetMiles) : doorTargetMiles.toFixed(1)) : '';
+  // Advent door (miles) takes precedence; otherwise any run goal. Shown in the runner's units.
+  const goalM = doorTargetMiles ? doorTargetMiles * METERS_PER_MILE : goalMeters && goalMeters > 0 ? goalMeters : null;
+  const goalFrac = goalM ? Math.min(1, distanceMeters / goalM) : 0;
+  const goalDone = !!goalM && distanceMeters >= goalM;
+  const goalInUnits = goalM ? goalM / (units === 'metric' ? METERS_PER_KM : METERS_PER_MILE) : 0;
+  const goalLabel = goalM ? (Number.isInteger(Math.round(goalInUnits * 10) / 10) ? String(Math.round(goalInUnits * 10) / 10) : goalInUnits.toFixed(1)) : '';
+  const goalUnit = units === 'metric' ? 'km' : 'mi';
 
   if (isCompact) {
     return (
@@ -167,13 +173,15 @@ export default function RunMetrics({
             <Text style={[styles.tileValue, { color: colors.text }]}>{distance.value}</Text>
             <Text style={[styles.tileUnit, { color: colors.textMuted }]}>{distance.unit}</Text>
           </View>
-          {doorTargetMiles ? (
+          {goalM ? (
             <>
-              <Text style={[styles.tileSubLabel, { color: doorDone ? '#22c55e' : colors.textMuted }]}>
-                {doorDone ? `🎁 Door opened · ${doorLabel} mi` : `of ${doorLabel} mi · today's door`}
+              <Text style={[styles.tileSubLabel, { color: goalDone ? '#22c55e' : colors.textMuted }]}>
+                {doorTargetMiles
+                  ? (goalDone ? `🎁 Door opened · ${goalLabel} mi` : `of ${goalLabel} mi · today's door`)
+                  : (goalDone ? `Goal reached · ${goalLabel} ${goalUnit}` : `of ${goalLabel} ${goalUnit} goal`)}
               </Text>
               <View style={styles.doorTrack}>
-                <View style={[styles.doorFill, { width: `${doorFrac * 100}%`, backgroundColor: doorDone ? '#22c55e' : '#ffd54a' }]} />
+                <View style={[styles.doorFill, { width: `${goalFrac * 100}%`, backgroundColor: goalDone ? '#22c55e' : doorTargetMiles ? '#ffd54a' : accent }]} />
               </View>
             </>
           ) : (

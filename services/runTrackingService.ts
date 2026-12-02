@@ -515,11 +515,13 @@ class RunTrackingService {
    * Silently bails if the background permission was not granted.
    */
   private async _startBackgroundTask(): Promise<void> {
+    // A run the user starts in the foreground is allowed to keep tracking in the background
+    // with only "While Using" location access (iOS shows the blue location pill, Android runs
+    // a foreground service). "Always" is not required, so never skip the task for lack of it —
+    // that left the app deaf the moment you switched to another app. If the OS refuses, the
+    // catch below logs it.
     const hasBg = await this.hasBackgroundPermission();
-    if (!hasBg) {
-      __DEV__ && console.log('[RunTracking] Background permission missing — skipping task registration');
-      return;
-    }
+    __DEV__ && !hasBg && console.log('[RunTracking] No "Always" permission — starting background task with While Using access');
     try {
       const alreadyRunning = await Location.hasStartedLocationUpdatesAsync(RUN_TRACKING_TASK_NAME);
       if (alreadyRunning) {

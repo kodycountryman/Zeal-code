@@ -7,6 +7,8 @@ import { BreakerGlass } from '@/components/BreakerGlass';
 import { TabBar, type TabBarTab } from '@/modules/zeal-native-sheet/src';
 import { ResumeWorkoutAccessory, useIsLiveSession } from '@/components/dock/NativeTabBarExtras';
 import { useDockQuickActions } from '@/components/dock/useDockQuickActions';
+import RunDockControls from '@/components/run/RunDockControls';
+import { useTrain } from '@/context/TrainContext';
 
 // iOS 27+ bottom bar, laid out like the Photos app: Home and Train in a glass
 // pill pinned leading, the "+" quick-actions menu as a round glass button
@@ -34,6 +36,9 @@ export default function ZealTabBar() {
 
   // Legacy /workout and /run paths are redirect shims into Train.
   const activeKey = ['/train', '/workout', '/run'].includes(pathname) ? 'train' : 'home';
+  // On the Run tab the round button on the right is Play / Pause + End, not "+".
+  const { mode } = useTrain();
+  const runMode = activeKey === 'train' && mode === 'run';
 
   return (
     <View
@@ -51,6 +56,7 @@ export default function ZealTabBar() {
         selectedKey={activeKey}
         tint={accent}
         plusTint={BRAND_ORANGE}
+        plusHidden={runMode}
         actions={actions.map((a) => ({ key: a.key, title: a.label, symbol: a.sfSymbol }))}
         onSelectTab={(key) => {
           const tab = TABS.find((t) => t.key === key);
@@ -58,6 +64,11 @@ export default function ZealTabBar() {
         }}
         onSelectAction={(key) => actions.find((a) => a.key === key)?.onPress()}
       />
+      {runMode && (
+        <View style={styles.runDock} pointerEvents="box-none">
+          <RunDockControls size={BAR_HEIGHT} />
+        </View>
+      )}
     </View>
   );
 }
@@ -67,6 +78,14 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
+  },
+  // Sits exactly where the native "+" is (trailing, bar-height tall).
+  runDock: {
+    position: 'absolute',
+    right: 20,
+    bottom: 0,
+    height: BAR_HEIGHT,
+    justifyContent: 'center',
   },
   // The live-session "resume" pill, floating just above the bar.
   accessory: {

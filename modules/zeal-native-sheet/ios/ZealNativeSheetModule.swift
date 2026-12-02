@@ -45,6 +45,9 @@ public class ZealNativeSheetModule: Module {
             Prop("plusTint") { (view: ZealTabBarView, hex: String) in
                 view.plusTintHex = hex
             }
+            Prop("plusHidden") { (view: ZealTabBarView, hidden: Bool) in
+                view.plusHidden = hidden
+            }
         }
 
         View(ZealGlassButtonView.self) {
