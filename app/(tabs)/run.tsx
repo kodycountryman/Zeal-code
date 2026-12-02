@@ -50,7 +50,7 @@ import { useAdventRunWrap } from '@/services/adventRunWrap';
 import { RunTrendsCard } from '@/components/run/RunDashboardCards';
 import RunGroupedList, { type RunListRow } from '@/components/run/RunGroupedList';
 import { CardTitle } from '@/components/ui';
-import { useLogRun } from '@/services/logRun';
+import NextRunCard from '@/components/run/NextRunCard';
 import { space } from '@/theme';
 import Button from '@/components/Button';
 import FrostReveal from '@/components/train/FrostReveal';
@@ -520,7 +520,10 @@ export default function RunScreen() {
 
   const isActive = run.status === 'running' || run.status === 'paused';
   const isPaused = run.status === 'paused';
-  const runFrosted = isRunRestDay && run.status === 'idle' && runRestRevealDate !== todayDateStr;
+  const nextRun = isRunRestDay ? nextPlannedSession(ctx.runPlanSchedule, todayDateStr) : null;
+  // Only frost when there is something behind it (Android also has the run-type chips there).
+  const runFrosted = isRunRestDay && run.status === 'idle' && runRestRevealDate !== todayDateStr
+    && (Platform.OS !== 'ios' || !!nextRun);
   const showPostRun = pendingRunLog !== null;
   const lastRun = run.runHistory[0] ?? null;
   const hasRunHistory = run.runHistory.length > 0;
@@ -630,13 +633,6 @@ export default function RunScreen() {
         onPress: () => setLastRunLogVisible(true),
       });
     }
-    rows.push({
-      key: 'log-run',
-      icon: 'plus',
-      title: 'Log a run',
-      value: 'Add one you did without Zeal',
-      onPress: () => useLogRun.getState().open(),
-    });
     return rows;
   })();
 
@@ -878,6 +874,9 @@ export default function RunScreen() {
 
           {/* Run type selector — the floating Start pill is the single idle CTA. */}
           <View style={runFrosted ? styles.frostedSetup : undefined}>
+          {nextRun && run.status === 'idle' && (
+            <NextRunCard day={nextRun} units={run.preferences.units} tall={runFrosted} />
+          )}
           {Platform.OS !== 'ios' && (
           <GlassCard style={styles.runTypeCard}>
             <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Run Type</Text>

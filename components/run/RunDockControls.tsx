@@ -44,7 +44,7 @@ export default function RunDockControls({ size = 62 }: { size?: number }) {
   const { width: screenW } = useWindowDimensions();
   // Room between the tab pill (left edge 20 + ~172 wide) and the Play button, so the type pill never covers the tabs.
   const pillRoom = Math.max(70, screenW - 20 - 172 - 8 - size - 12 - 20);
-  const tight = pillRoom < 150;
+  const tight = pillRoom < 130; // 430 pt+ phones keep the dot and hint
 
   const isIdle = run.status === 'idle';
   const isPaused = run.status === 'paused';
