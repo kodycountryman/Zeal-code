@@ -275,6 +275,7 @@ Rule: nothing leaves this list unless it was built (move it to a phase) or the o
 - Sled/carry and other small oddities found later go here first.
 
 ### Run tab
+- **Route planner** (owner note 2026-12-01, its own wave, big build-out): tap the pre-run map to open "Plan Route". Quick options generated from where you are (1 mi, 5K, 10K, 10 mi and so on) that loop back to the start, plus custom pin drops. Needs a routing source (Apple Maps / MapKit directions or a routing API), a loop generator, route preview on the map, and follow-the-route guidance during the run. Spec first.
 - Run tab extras: shoe tracking, goal chips, audio and auto-pause shortcuts.
 - Run recovery gap (found 2026-12-01): if the OS kills location updates for a while, the route draws a straight line between the last and next point. Could fill the gap from Apple Health / Health Connect distance samples.
 
