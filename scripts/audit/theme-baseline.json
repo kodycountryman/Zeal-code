@@ -1,10 +1,10 @@
 {
  "app/(tabs)/index.tsx": {
-  "total": 60,
+  "total": 58,
   "hex": 12,
   "rgba": 5,
   "radius": 19,
-  "fontSize": 24
+  "fontSize": 22
  },
  "app/(tabs)/nutrition.tsx": {
   "total": 5,
@@ -106,10 +106,10 @@
   "fontSize": 3
  },
  "components/CalendarCard.tsx": {
-  "total": 15,
+  "total": 13,
   "hex": 2,
   "rgba": 4,
-  "radius": 6,
+  "radius": 4,
   "fontSize": 3
  },
  "components/Chip.tsx": {
@@ -303,10 +303,10 @@
   "fontSize": 1
  },
  "components/TrainingScoreCard.tsx": {
-  "total": 22,
+  "total": 21,
   "hex": 2,
   "rgba": 4,
-  "radius": 4,
+  "radius": 3,
   "fontSize": 12
  },
  "components/WalkthroughMode.tsx": {
@@ -671,15 +671,15 @@
   "fontSize": 1
  },
  "components/home/FinishProfileCard.tsx": {
-  "total": 15,
-  "radius": 7,
+  "total": 14,
+  "radius": 6,
   "fontSize": 8
  },
  "components/home/HomeTodayCard.tsx": {
-  "total": 12,
+  "total": 10,
   "hex": 5,
   "rgba": 2,
-  "radius": 4,
+  "radius": 2,
   "fontSize": 1
  },
  "components/insights/AwardsTab.tsx": {

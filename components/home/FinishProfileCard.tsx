@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DeviceEventEmitter, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from 'expo-router';
-import GlassCard from '@/components/GlassCard';
+import { Card } from '@/components/ui';
+import { radius } from '@/theme';
 import Button from '@/components/Button';
 import WheelPicker from '@/components/WheelPicker';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
@@ -98,7 +99,7 @@ export default function FinishProfileCard({ variant }: { variant: 'glass' | 'sol
   return (
     <>
       {hiddenToday ? null : (
-        <GlassCard variant={variant} style={styles.slim} onPress={() => setOpen(true)} testID="finish-profile-card">
+        <Card padded={false} radius={radius.group} style={styles.slim} onPress={() => setOpen(true)} testID="finish-profile-card">
           <View style={styles.slimRow}>
             <PlatformIcon name="sparkles" size={16} color={accent} />
             <Text style={[styles.slimText, { color: colors.text }]} numberOfLines={1}>
@@ -114,7 +115,7 @@ export default function FinishProfileCard({ variant }: { variant: 'glass' | 'sol
               <PlatformIcon name="x" size={14} color={colors.textMuted} strokeWidth={2.4} />
             </TouchableOpacity>
           </View>
-        </GlassCard>
+        </Card>
       )}
 
       <FinishProfileSheet
@@ -293,7 +294,7 @@ function FinishProfileSheet({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   card: { padding: 16, gap: 12 },
-  slim: { borderRadius: 20, borderCurve: 'continuous' },
+  slim: {},
   slimRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 12 },
   slimText: { flex: 1, fontSize: 14, ...FONT.semibold },
   cardRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },

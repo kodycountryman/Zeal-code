@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import RunMap from '@/components/run/RunMap';
-import GlassCard from '@/components/GlassCard';
+import { Card } from '@/components/ui';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { FONT, IOS_TEXT } from '@/constants/typography';
@@ -26,11 +26,11 @@ export default function RunIdleHero({ gpsIcon, gpsLabel, gpsTone, treadmill, onG
   return (
     <View style={styles.wrap}>
       {treadmill ? (
-        <GlassCard style={styles.treadmill}>
+        <Card padded={false} style={styles.treadmill}>
           <PlatformIcon name="activity" size={34} color={colors.textSecondary} />
           <Text style={[styles.treadmillTitle, { color: colors.text }]}>Treadmill run</Text>
           <Text style={[styles.treadmillSub, { color: colors.textMuted }]}>No GPS needed. Set your speed once you start.</Text>
-        </GlassCard>
+        </Card>
       ) : (
         <View style={[styles.mapShell, { backgroundColor: colors.card }]}>
           <RunMap key={gpsTone} route={[]} idle style={styles.map} />

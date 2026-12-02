@@ -279,6 +279,21 @@ Status: **BUILT, awaiting owner sign-off** (2026-12-01). No screen migrated; the
 - [x] Everything in the Design gallery; `theme/README.md` lists the kit
 - [x] `npm run audit:theme` still passes (new files have zero hardcoded values)
 
+## Phase 14C: Design system, Home and Run cards
+Status: **BUILT, awaiting owner sign-off** (2026-12-01)
+
+- [x] `card.defaultVariant` flipped to the Home glass shell; `Card` gained `chevron` and `radius`, `CardTitle` an inline `accessory`, `CardSection` a `cardStyle`
+- [x] Home on `Card` / `CardSection`: Today card, Training Score, Calendar, Finish-your-profile banner, "No insights yet" (now `EmptyState`)
+- [x] Run on `Card` / `CardTitle`: This week / plan / last run list, PRs and trends (title, trend card, 3 PR cards), treadmill panel, plus the unused-but-kept ring and last-run cards
+- [x] Proof: changing `radius.card` once changed Home and Run together (tested at 12, reverted to 28)
+- Left for later phases: Home's Outdoor / 75 Hard cards and Run's in-run section cards (`run.tsx`), Nutrition, Workout tab (Phase D)
+
+## Phase 15 (proposed): Real iOS glass for drawers and toasts
+Status: **PROPOSED, not started.** Owner likes the native Liquid Glass sheet look.
+- Drawers: clear sheet background so system glass shows, translucent section fills, solid-enough text rows; tune per theme in the Design gallery
+- Toasts: lower the 94% fill so the glass layer shows; optional native Swift glass toast (merged shapes, press response, morph from the tab bar)
+- Watch: contrast over busy backgrounds (Light, Earth), no glass-on-glass stacking, Reduce Transparency fallback, older iOS and Android keep today's look
+
 ## Parking lot (not scheduled; promote only when the owner says so)
 
 Rule: nothing leaves this list unless it was built (move it to a phase) or the owner drops it. Review it at every phase end.

@@ -4,8 +4,8 @@
 import { radius } from './shape';
 
 export const card = {
-  /** Which look `<Card>` uses when no variant is given. Phase C flips this to 'shell' (the Home glass look). */
-  defaultVariant: 'glass' as 'shell' | 'glass' | 'solid',
+  /** Which look `<Card>` uses when no variant is given: the Home glass shell (flipped from 'glass' in Phase 14C). */
+  defaultVariant: 'shell' as 'shell' | 'glass' | 'solid',
   /** Corner radius of a card. */
   radius: radius.card,
   /** Inner padding most cards use. */
@@ -22,4 +22,6 @@ export const card = {
   titleGap: 8,
   titleInset: 6,
   titleDot: 7,
+  /** The chevron in the top-right of a tappable card. */
+  chevron: { top: 16, right: 16, size: 14, stroke: 2 },
 } as const;

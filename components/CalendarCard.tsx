@@ -11,7 +11,7 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { getContrastTextColor, WORKOUT_STYLE_COLORS } from '@/constants/colors';
 import type { PlannedWorkout } from '@/context/AppContext';
-import GlassCard from '@/components/GlassCard';
+import { Card } from '@/components/ui';
 import { FONT } from '@/constants/typography';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -251,15 +251,14 @@ export default function CalendarCard({
   );
 
   return (
-    <GlassCard shell radius={28} style={[styles.card, { borderRadius: 28 }, cardShadow]} variant={variant}>
+    <Card padded={false} style={[styles.card, cardShadow]}>
       {CardContent}
-    </GlassCard>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 26,
     paddingHorizontal: 0,
     paddingTop: 0,
     paddingBottom: 0,

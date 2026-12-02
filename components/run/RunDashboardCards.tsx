@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import GlassCard from '@/components/GlassCard';
+import { Card, CardTitle } from '@/components/ui';
 import RunMap from '@/components/run/RunMap';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
@@ -68,7 +68,7 @@ export function WeeklyMileageCard({
   const frac = Math.min(1, weekMeters / Math.max(goal, 1));
 
   return (
-    <GlassCard style={styles.card}>
+    <Card padded={false} style={styles.card}>
       <Text style={[styles.label, { color: colors.textSecondary }]}>THIS WEEK</Text>
       <View style={styles.ringRow}>
         <View style={{ width: SIZE, height: SIZE }}>
@@ -119,7 +119,7 @@ export function WeeklyMileageCard({
           </View>
         </View>
       </View>
-    </GlassCard>
+    </Card>
   );
 }
 
@@ -141,7 +141,7 @@ export function LastRunCard({
 
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Open last run">
-      <GlassCard style={[styles.card, { padding: 0 }]}>
+      <Card padded={false} style={[styles.card, { padding: 0 }]}>
         {hasRoute ? (
           <View pointerEvents="none">
             <RunMap route={run.route} compact fitRoute followRunner={false} style={styles.thumb} />
@@ -158,7 +158,7 @@ export function LastRunCard({
             <Stat label="Pace" value={`${fmtPace(run.averagePaceSecondsPerMeter, units)} /${units === 'metric' ? 'km' : 'mi'}`} />
           </View>
         </View>
-      </GlassCard>
+      </Card>
     </Pressable>
   );
 }
@@ -224,10 +224,10 @@ export function RunTrendsCard({
 
   return (
     <View style={styles.trendsWrap}>
-      <Text style={[styles.titleAbove, { color: colors.textSecondary }]}>PRs and trends</Text>
+      <CardTitle title="PRs and trends" />
 
       <Pressable onPress={onPressPRs} disabled={!onPressPRs}>
-        <GlassCard style={styles.trendCard}>
+        <Card padded={false} style={styles.trendCard}>
           <View style={styles.trendHead}>
             <Text style={[styles.trendTitle, { color: colors.text }]} numberOfLines={1}>
               {hasAny ? `${thisWeek.toFixed(1)} ${unitLabel} this week` : 'No runs yet'}
@@ -256,7 +256,7 @@ export function RunTrendsCard({
               );
             })}
           </View>
-        </GlassCard>
+        </Card>
       </Pressable>
 
       <View style={styles.prRow}>
@@ -264,12 +264,12 @@ export function RunTrendsCard({
           const pr = prs.find((p) => p.type === c.type);
           return (
             <Pressable key={c.type} onPress={onPressPRs} disabled={!onPressPRs} style={{ flex: 1 }}>
-              <GlassCard style={styles.prCard}>
+              <Card padded={false} style={styles.prCard}>
                 <Text style={[styles.statLabel, { color: colors.textMuted, textAlign: 'center' }]} numberOfLines={1}>{c.label}</Text>
                 <Text style={[styles.prValue, { color: colors.text, textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                   {pr ? (pr.unit === 'seconds' ? fmtTime(pr.value) : fmtDist(pr.value, units, 2)) : '—'}
                 </Text>
-              </GlassCard>
+              </Card>
             </Pressable>
           );
         })}
@@ -304,7 +304,6 @@ const styles = StyleSheet.create({
   prGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
   prCell: { width: '48.5%', borderRadius: 14, borderCurve: 'continuous', padding: 12 },
   trendsWrap: { gap: 8, marginBottom: 16 },
-  titleAbove: { ...IOS_TEXT.footnote, ...FONT.medium, paddingHorizontal: 6 },
   trendCard: { paddingVertical: 12, paddingHorizontal: 16 },
   trendHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
   barsRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginTop: 8, height: 26 },

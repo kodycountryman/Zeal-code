@@ -3,6 +3,8 @@
 import React from 'react';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import GlassCard from '@/components/GlassCard';
+import { PlatformIcon } from '@/components/PlatformIcon';
+import { useZealTheme } from '@/context/AppContext';
 import { card } from '@/theme';
 
 export type CardVariant = 'shell' | 'glass' | 'solid';
@@ -14,11 +16,16 @@ interface CardProps {
   /** Apply the standard inner padding (default true). */
   padded?: boolean;
   onPress?: () => void;
+  /** Show the small chevron in the top-right corner (tappable cards). */
+  chevron?: boolean;
+  /** Corner radius override (default `card.radius`). */
+  radius?: number;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
-export default function Card({ children, variant = card.defaultVariant, padded = true, onPress, style, testID }: CardProps) {
+export default function Card({ children, variant = card.defaultVariant, padded = true, onPress, chevron = false, radius, style, testID }: CardProps) {
+  const { colors } = useZealTheme();
   return (
     <GlassCard
       shell={variant === 'shell'}
@@ -26,13 +33,19 @@ export default function Card({ children, variant = card.defaultVariant, padded =
       onPress={onPress}
       activeOpacity={onPress ? 0.85 : 1}
       testID={testID}
-      style={[padded ? styles.padded : null, style]}
+      radius={radius}
+      style={[styles.base, padded ? styles.padded : null, style]}
     >
+      {chevron ? (
+        <PlatformIcon name="chevron-right" size={card.chevron.size} color={colors.textMuted} strokeWidth={card.chevron.stroke} style={styles.chevron} />
+      ) : null}
       {children}
     </GlassCard>
   );
 }
 
 const styles = StyleSheet.create({
+  base: { borderCurve: 'continuous' },
   padded: { padding: card.padding },
+  chevron: { position: 'absolute', top: card.chevron.top, right: card.chevron.right, zIndex: 1 },
 });

@@ -25,7 +25,7 @@ import TrainingScoreSheet from '@/components/drawers/TrainingScoreSheet';
 import StreakBottomSheet from '@/components/StreakBottomSheet';
 import ZealBackground from '@/components/ZealBackground';
 import Animated, { FadeInUp } from 'react-native-reanimated';
-import GlassCard from '@/components/GlassCard';
+import { Card, EmptyState } from '@/components/ui';
 import LoggedTodayRows from '@/components/LoggedTodayRows';
 import AthleteProfileDrawer from '@/components/drawers/AthleteProfileDrawer';
 import AboutMeDrawer from '@/components/drawers/AboutMeDrawer';
@@ -814,17 +814,9 @@ export default function HomeScreen() {
                 variant={isDark ? 'glass' : 'solid'}
               />
             ) : (
-              <GlassCard
-                onPress={() => setInsightsVisible(true)}
-                variant={isDark ? 'glass' : 'solid'}
-                style={{ padding: 22, alignItems: 'center' as const, opacity: 0.65 }}
-              >
-                <PlatformIcon name="bar-chart-3" size={28} color={colors.textMuted} />
-                <Text style={{ ...FONT.bold, fontSize: 16, color: colors.text, marginTop: 10 }}>No insights yet</Text>
-                <Text style={{ ...FONT.regular, fontSize: 13, color: colors.textSecondary, marginTop: 4, textAlign: 'center' as const, lineHeight: 18 }}>
-                  Log a workout to see your training score, analytics, and more.
-                </Text>
-              </GlassCard>
+              <Card onPress={() => setInsightsVisible(true)}>
+                <EmptyState icon="bar-chart-3" title="No insights yet" message="Log a workout to see your training score, analytics, and more." />
+              </Card>
             )}
           </Animated.View>
 
@@ -869,7 +861,6 @@ export default function HomeScreen() {
               readinessPct={readiness}
               restNote={homeToday.restNote}
               run={homeToday.runRow}
-              variant={isDark ? 'glass' : 'solid'}
               onPressCard={
                 homeToday.mode === 'done'
                   ? handleViewTodayLog

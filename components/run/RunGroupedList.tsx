@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import GlassCard from '@/components/GlassCard';
+import { Card } from '@/components/ui';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import type { AppIconName } from '@/constants/iconMap';
 import { useZealTheme } from '@/context/AppContext';
@@ -22,7 +22,7 @@ export default function RunGroupedList({ rows }: { rows: RunListRow[] }) {
   const { colors, accent } = useZealTheme();
   if (rows.length === 0) return null;
   return (
-    <GlassCard style={styles.card}>
+    <Card padded={false} style={styles.card}>
       {rows.map((r, i) => (
         <Pressable
           key={r.key}
@@ -54,7 +54,7 @@ export default function RunGroupedList({ rows }: { rows: RunListRow[] }) {
           {r.onPress ? <PlatformIcon name="chevron-right" size={16} color={colors.textMuted} /> : null}
         </Pressable>
       ))}
-    </GlassCard>
+    </Card>
   );
 }
 
