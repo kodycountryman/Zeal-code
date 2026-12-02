@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import type { SFSymbol } from 'sf-symbols-typescript';
 import type { AppIconName } from '@/constants/iconMap';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
+import { useLogRun } from '@/services/logRun';
 
 export interface DockQuickAction {
   key: string;
@@ -88,6 +89,17 @@ export function useDockQuickActions(closeMenu: () => void, openDelayMs: number):
       onPress: () => {
         closeMenu();
         setTimeout(() => tracking.setLogPreviousVisible(true), openDelayMs);
+      },
+      locked: false,
+    },
+    {
+      key: 'log-run',
+      label: 'Log a Run',
+      iconName: 'figure-run',
+      sfSymbol: 'figure.run',
+      onPress: () => {
+        closeMenu();
+        setTimeout(() => useLogRun.getState().open(), openDelayMs);
       },
       locked: false,
     },

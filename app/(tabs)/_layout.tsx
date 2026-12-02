@@ -9,6 +9,8 @@ import PlanMedalHost from '@/components/medals/PlanMedalHost';
 import ZealTipBanner from '@/components/ZealTipBanner';
 import LoggedWorkoutToast from '@/components/LoggedWorkoutToast';
 import { ToastHost } from '@/components/ui';
+import LogRunDrawer from '@/components/drawers/LogRunDrawer';
+import { useLogRun } from '@/services/logRun';
 import { AppTourProvider } from '@/context/AppTourContext';
 import { IS_IOS_27 } from '@/constants/platform';
 import { useNativeUI } from '@/services/breakers';
@@ -56,8 +58,15 @@ function TabsWithPaywall() {
       <ZealTipBanner />
       <LoggedWorkoutToast />
       <ToastHost />
+      <LogRunSheet />
     </>
   );
+}
+
+function LogRunSheet() {
+  const visible = useLogRun((s) => s.visible);
+  const close = useLogRun((s) => s.close);
+  return <LogRunDrawer visible={visible} onClose={close} />;
 }
 
 export default function TabLayout() {

@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
   runOnJS,
@@ -41,6 +41,10 @@ export default function RunDockControls({ size = 62 }: { size?: number }) {
   const typePill = useRunDock((s) => s.typePill);
   const { colors } = useZealTheme();
   const progress = useSharedValue(0);
+  const { width: screenW } = useWindowDimensions();
+  // Room between the tab pill (left edge 20 + ~172 wide) and the Play button, so the type pill never covers the tabs.
+  const pillRoom = Math.max(70, screenW - 20 - 172 - 8 - size - 12 - 20);
+  const tight = pillRoom < 150;
 
   const isIdle = run.status === 'idle';
   const isPaused = run.status === 'paused';
@@ -90,20 +94,20 @@ export default function RunDockControls({ size = 62 }: { size?: number }) {
     <View style={[styles.row, { height: size }]} pointerEvents="box-none">
       {isIdle && typePill && (
         // Top edge lines up with the tab pill and the Play button; a muted hint sits underneath.
-        <View style={styles.pillCol} pointerEvents="box-none">
+        <View style={[styles.pillCol, { maxWidth: pillRoom }]} pointerEvents="box-none">
           <Pressable
             onPress={typePill.onPress}
             accessibilityRole="button"
             accessibilityLabel={`Run type: ${typePill.label}`}
             testID="run-type-pill"
           >
-            <GlassView interactive intensity={isDark ? 70 : 55} tint={tint} style={styles.typePill}>
-              <View style={[styles.typeDot, { backgroundColor: typePill.color }]} />
-              <Text style={[styles.typePillText, { color: colors.text }]} numberOfLines={1}>{typePill.label}</Text>
+            <GlassView interactive intensity={isDark ? 70 : 55} tint={tint} style={[styles.typePill, tight && styles.typePillTight]}>
+              {!tight && <View style={[styles.typeDot, { backgroundColor: typePill.color }]} />}
+              <Text style={[styles.typePillText, { color: colors.text, flexShrink: 1 }]} numberOfLines={1} ellipsizeMode="tail">{typePill.label}</Text>
               <PlatformIcon name="chevron-down" size={13} color={colors.textMuted} />
             </GlassView>
           </Pressable>
-          <Text style={[styles.hint, { color: colors.textMuted }]}>Tap Play to start run</Text>
+          {!tight && <Text style={[styles.hint, { color: colors.textMuted }]} numberOfLines={1}>Tap Play to start run</Text>}
         </View>
       )}
       {live && (
@@ -232,6 +236,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  typePillTight: { paddingHorizontal: 10, gap: 6 },
   typeDot: { width: 9, height: 9, borderRadius: 5 },
   typePillText: { fontSize: 14, fontWeight: '600' },
   hint: { fontSize: 12, paddingLeft: 6 },

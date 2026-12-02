@@ -50,6 +50,7 @@ import { useAdventRunWrap } from '@/services/adventRunWrap';
 import { RunTrendsCard } from '@/components/run/RunDashboardCards';
 import RunGroupedList, { type RunListRow } from '@/components/run/RunGroupedList';
 import { CardTitle } from '@/components/ui';
+import { useLogRun } from '@/services/logRun';
 import { space } from '@/theme';
 import Button from '@/components/Button';
 import FrostReveal from '@/components/train/FrostReveal';
@@ -629,6 +630,13 @@ export default function RunScreen() {
         onPress: () => setLastRunLogVisible(true),
       });
     }
+    rows.push({
+      key: 'log-run',
+      icon: 'plus',
+      title: 'Log a run',
+      value: 'Add one you did without Zeal',
+      onPress: () => useLogRun.getState().open(),
+    });
     return rows;
   })();
 

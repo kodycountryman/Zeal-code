@@ -330,6 +330,8 @@ export const TRAINING_SPLITS: Record<string, string[]> = {
 
 /** Fixed brand orange: tab bar, Play, FAB, Pro surfaces. Never follows the accent pick. */
 export const BRAND_ORANGE = Colors.brand.primary;
+/** White for text and icons on accent / brand fills (buttons, the Play circle). */
+export const ON_ACCENT = '#ffffff';
 /** Pro gold. */
 export const BRAND_PRO = Colors.brand.pro;
 /** Semantic colors (same in every theme except neon, which overrides in its own set). */
