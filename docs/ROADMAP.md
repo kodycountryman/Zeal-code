@@ -326,6 +326,8 @@ Rule: nothing leaves this list unless it was built (move it to a phase) or the o
 - **Xcode 27 / iOS 27 SDK by April 2027.** Apple warning 90725 on build 43: builds made with the iOS 26 SDK still upload today, but from April 2027 App Store Connect will reject them. `eas.json` still pins the `macos-sequoia-15.5-xcode-26.0` image. When Expo offers an Xcode 27 image, switch the production profile, then re-check the native sheets, tab bar and glass (iOS 27 behaviors can change once the app links the new SDK) and run the device checklist before shipping.
 - **Rest timers and the workout time slider: dialed-in output** (owner note 2026-12-02): rest timers and the workout length slider should produce output that matches what was asked (rest lengths that fit the style and set, a workout that really fits the chosen time). Needs a look at how rest is chosen per style and how the slider feeds `getTargetExerciseCount` before changing anything.
 
+- **"Run setup" button on the Run map** (owner idea 2026-12-02, "not now"): a small glass button on the map that opens a short sheet (run type, outdoor or treadmill, optional distance goal, Start run). Play stays the one-tap quick start. If it works well, the run type pill and "Tap Play to start run" hint (which overlaps scrolling cards) could go.
+
 ### Finishing touches on built things
 - Plan medals: PR medals (dropped for now, can return); past plans can't be backfilled.
 - Not seen on screen yet: door-opened state in an Advent run.
