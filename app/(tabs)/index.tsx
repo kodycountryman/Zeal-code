@@ -24,6 +24,7 @@ import { computeTrainingScore } from '@/services/trainingScore';
 import TrainingScoreSheet from '@/components/drawers/TrainingScoreSheet';
 import StreakBottomSheet from '@/components/StreakBottomSheet';
 import ZealBackground from '@/components/ZealBackground';
+import HomeSnow from '@/components/advent/HomeSnow';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import { Card, EmptyState } from '@/components/ui';
 import LoggedTodayRows from '@/components/LoggedTodayRows';
@@ -693,6 +694,7 @@ export default function HomeScreen() {
     >
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       {isZeal && <ZealBackground />}
+      <HomeSnow />
 
       <SafeAreaView edges={['top']} style={{ backgroundColor: 'transparent' }}>
         <TabHeader

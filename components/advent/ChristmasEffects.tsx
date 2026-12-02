@@ -91,17 +91,17 @@ function Flake({ x, size, duration, delay, sway, height, subtle }: { x: number; 
 }
 
 /** Gentle falling snow over a fixed-height area. */
-export function Snowfall({ height, count = 22, style, subtle = false }: { height: number; count?: number; style?: StyleProp<ViewStyle>; subtle?: boolean }) {
+export function Snowfall({ height, count = 22, style, subtle = false, slow = 1 }: { height: number; count?: number; style?: StyleProp<ViewStyle>; subtle?: boolean; /** Multiplies fall time (2 = half speed). */ slow?: number }) {
   const flakes = useMemo(
     () =>
       Array.from({ length: count }, (_, i) => ({
-        x: (i * 97) % 100,
+        x: ((i * 0.618034) % 1) * 100, // spread evenly across the full width
         size: subtle ? 2 + ((i * 7) % 2) : 2 + ((i * 7) % 4),
-        duration: (subtle ? 3600 : 5200) + ((i * 523) % 4200),
+        duration: ((subtle ? 3600 : 5200) + ((i * 523) % 4200)) * slow,
         delay: (i * 380) % 4000,
         sway: 6 + ((i * 5) % 12),
       })),
-    [count],
+    [count, subtle, slow],
   );
   return (
     <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, style]} pointerEvents="none">
