@@ -250,7 +250,7 @@ Built: `components/home/HomeTodayCard.tsx` (one tinted glass card, four states, 
 Every calendar day since the streak started counts, rest days included, so it rises by one each day, starting at one. It ends only after 3 days in a row with no logged workout or run, then restarts at one. Derived from logged workouts and runs (`services/streakMath.ts`, `hooks/useStreak.ts`); the start date is persisted, and an existing login streak is carried over as the starting point. Seen: Home shows the derived streak (85 on the test profile). Unit-checked: new user, rest days, 3-day reset, counting up after a reset, carry-over.
 
 ## Phase 13: Insights drawer rebuild
-Status: **BUILT, awaiting owner sign-off** (2026-12-01; audit in `docs/insights-drawer-audit.md`)
+Status: **SIGNED OFF** (owner, 2026-12-02; light theme, Android and free view still not seen on screen)
 
 - [x] Insights is now a thin shell (`InsightsDrawer.tsx`) with a segmented control (Overview, Awards, Stats, Running); each tab is its own file in `components/insights/` and only computes while showing
 - [x] Same drawer language as About Me / Settings: grouped lists, muted titles, footers instead of info popups, theme colors only (light theme works)
@@ -258,7 +258,7 @@ Status: **BUILT, awaiting owner sign-off** (2026-12-01; audit in `docs/insights-
 - [ ] Not yet seen on screen: light theme, Android, free (non-Pro) view
 
 ## Phase 14: Design system, Phase A (foundation)
-Status: **BUILT, awaiting owner sign-off** (started 2026-12-01; spec in `docs/design-system-spec.md`). Phases B to H follow only after sign-off.
+Status: **SIGNED OFF** (owner, 2026-12-02)
 
 Done when:
 - [x] `theme/` exists with color, type, shape, card, drawer, toast, motion tokens, `index.ts` and a README map; old `constants/colors|typography|animation` paths re-export from it
@@ -270,7 +270,7 @@ Done when:
 - [x] Screens look identical before and after (screenshots), tsc and check:release clean
 
 ## Phase 14B: Design system, shared components
-Status: **BUILT, awaiting owner sign-off** (2026-12-01). No screen migrated; the app looks the same.
+Status: **SIGNED OFF** (owner, 2026-12-02)
 
 - [x] `components/ui/`: Card (shell/glass/solid), CardTitle + CardSection, Drawer shell, Pill, Stat, EmptyState, ToastView + ToastHost, index that also re-exports Section/Row/Button/Chip
 - [x] `toast.show()` with one queue and kinds (success, info, warning, error, action); `LoggedWorkoutToast` renders through the same `ToastView`
@@ -280,7 +280,7 @@ Status: **BUILT, awaiting owner sign-off** (2026-12-01). No screen migrated; the
 - [x] `npm run audit:theme` still passes (new files have zero hardcoded values)
 
 ## Phase 14C: Design system, Home and Run cards
-Status: **BUILT, awaiting owner sign-off** (2026-12-01)
+Status: **SIGNED OFF** (owner, 2026-12-02)
 
 - [x] `card.defaultVariant` flipped to the Home glass shell; `Card` gained `chevron` and `radius`, `CardTitle` an inline `accessory`, `CardSection` a `cardStyle`
 - [x] Home on `Card` / `CardSection`: Today card, Training Score, Calendar, Finish-your-profile banner, "No insights yet" (now `EmptyState`)
@@ -295,7 +295,7 @@ Status: **PROPOSED, not started.** Owner likes the native Liquid Glass sheet loo
 - Watch: contrast over busy backgrounds (Light, Earth), no glass-on-glass stacking, Reduce Transparency fallback, older iOS and Android keep today's look
 
 ## Phase 14D: Design system, Train and Workout (first pass)
-Status: **BUILT, awaiting owner sign-off** (2026-12-01). Layout and look unchanged.
+Status: **SIGNED OFF** (owner, 2026-12-02)
 
 - [x] Brand orange and semantic colors in the Workout tab and its parts now come from `theme/` (`BRAND_ORANGE`, `SEMANTIC.*`): 63 exact-match swaps across `workout.tsx`, `ModeToggleIcons`, `RestTimerBar`, `WorkoutTimerCard`, `WorkoutOverviewCard`, `SwipeableSetRow`, `WorkoutLogDetail` (values identical, so no visual change)
 - [x] Screen checked on the simulator: Workout tab looks the same
