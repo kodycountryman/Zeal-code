@@ -811,6 +811,15 @@ export default function WorkoutScreen() {
   const [addSheetMuscleFilter, setAddSheetMuscleFilter] = useState<string>('');
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
   const [scrollEnabled, setScrollEnabled] = useState<boolean>(true);
+  // Safety net: the list may only stay locked while a row is actually being dragged (or a hold
+  // is about to arm). If it is still locked with no drag after a few seconds, unlock it.
+  useEffect(() => {
+    if (scrollEnabled) return;
+    const t = setTimeout(() => {
+      if (activeDragIdRef.current === null) setScrollEnabled(true);
+    }, 2500);
+    return () => clearTimeout(t);
+  }, [scrollEnabled]);
   const [activePanel, setActivePanel] = useState<0 | 1 | 2>(1);
   const activePanelRef = useRef<0 | 1 | 2>(1);
   const tab0Anim = useRef(new RNAnimated.Value(0)).current;
@@ -2268,6 +2277,7 @@ export default function WorkoutScreen() {
     let armed = false;
     let armTimer: ReturnType<typeof setTimeout> | null = null;
     let lockedScroll = false;
+    let touchStart: { x: number; y: number } | null = null;
     const disarm = () => {
       armed = false;
       if (armTimer) { clearTimeout(armTimer); armTimer = null; }
@@ -2291,11 +2301,12 @@ export default function WorkoutScreen() {
       setDragGhostItems([]);
     };
 
-    return PanResponder.create({
+    const responder = PanResponder.create({
       onStartShouldSetPanResponder: () => !lift,
-      onStartShouldSetPanResponderCapture: () => {
+      onStartShouldSetPanResponderCapture: (evt) => {
         if (!lift) return true;
         disarm();
+        touchStart = { x: evt.nativeEvent.pageX, y: evt.nativeEvent.pageY };
         armTimer = setTimeout(() => {
           armed = true;
           // Lock the list now (the finger is still), so the native scroll can't steal the drag.
@@ -2395,6 +2406,23 @@ export default function WorkoutScreen() {
         resetDrag();
       },
     });
+
+    // Raw touch events reach the row even when the responder was never granted (a tap, or a
+    // scroll that took over). Without these, the 320 ms hold timer kept running through a
+    // scroll or after a lifted finger, locked the list, and nothing ever unlocked it: the list
+    // would stop scrolling after a few uses.
+    (responder as any).touchGuards = {
+      onTouchMove: (evt: any) => {
+        if (!lift || armed || !armTimer || !touchStart) return;
+        const dx = evt.nativeEvent.pageX - touchStart.x;
+        const dy = evt.nativeEvent.pageY - touchStart.y;
+        // Finger is travelling: that's a scroll, not a press-and-hold.
+        if (dx * dx + dy * dy > 64) disarm();
+      },
+      onTouchEnd: () => { if (lift && activeDragIdRef.current === null) disarm(); },
+      onTouchCancel: () => { if (lift && activeDragIdRef.current === null) disarm(); },
+    };
+    return responder;
   }, [dragGhostAnim]);
 
   // Press-and-hold anywhere on a row to lift it (see createDragPanResponder).
@@ -2404,13 +2432,15 @@ export default function WorkoutScreen() {
     if (!groupLiftMap.current.has(exId)) {
       groupLiftMap.current.set(exId, createDragPanResponder(exId, true, true));
     }
-    return groupLiftMap.current.get(exId)!.panHandlers;
+    const r = groupLiftMap.current.get(exId)!;
+    return { ...r.panHandlers, ...(r as any).touchGuards };
   }, [createDragPanResponder]);
   const getLiftHandlers = useCallback((exId: string) => {
     if (!liftResponderMap.current.has(exId)) {
       liftResponderMap.current.set(exId, createDragPanResponder(exId, false, true));
     }
-    return liftResponderMap.current.get(exId)!.panHandlers;
+    const r = liftResponderMap.current.get(exId)!;
+    return { ...r.panHandlers, ...(r as any).touchGuards };
   }, [createDragPanResponder]);
 
   const renderGripDots = useCallback((ex: WorkoutExercise) => {
