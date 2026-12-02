@@ -8,6 +8,7 @@ import { ConnectedPaywallModal } from '@/components/PaywallModal';
 import PlanMedalHost from '@/components/medals/PlanMedalHost';
 import ZealTipBanner from '@/components/ZealTipBanner';
 import LoggedWorkoutToast from '@/components/LoggedWorkoutToast';
+import { ToastHost } from '@/components/ui';
 import { AppTourProvider } from '@/context/AppTourContext';
 import { IS_IOS_27 } from '@/constants/platform';
 import { useNativeUI } from '@/services/breakers';
@@ -54,6 +55,7 @@ function TabsWithPaywall() {
       <PlanMedalHost />
       <ZealTipBanner />
       <LoggedWorkoutToast />
+      <ToastHost />
     </>
   );
 }

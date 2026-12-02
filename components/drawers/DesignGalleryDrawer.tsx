@@ -6,10 +6,9 @@ import { View, Text, StyleSheet } from 'react-native';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
 import DrawerHeader from '@/components/drawers/DrawerHeader';
 import { GroupedSection, ListRow, OptionRow } from '@/components/drawers/GroupedList';
-import GlassCard from '@/components/GlassCard';
+import { Card, CardSection, EmptyState, Pill, Stat, ToastView, confirm } from '@/components/ui';
 import Button from '@/components/Button';
 import Chip from '@/components/Chip';
-import { PlatformIcon } from '@/components/PlatformIcon';
 import { useAppContext, useZealTheme, type AppTheme } from '@/context/AppContext';
 import {
   BRAND_ORANGE,
@@ -20,7 +19,6 @@ import {
   haptic,
   radius,
   text,
-  toast as toastTheme,
 } from '@/theme';
 
 interface Props {
@@ -137,15 +135,24 @@ export default function DesignGalleryDrawer({ visible, onClose }: Props) {
 
         <GroupedSection title="Card" footer="Look is set in theme/card.ts. Change it once and every card follows.">
           <View style={styles.block}>
-            <GlassCard shell style={{ padding: 16 }}>
-              <Text style={[text.headline, { color: colors.text }]}>Shell card</Text>
+            <Card variant="shell">
+              <Text style={[text.headline, { color: colors.text }]}>Shell</Text>
               <Text style={[text.footnote, { color: colors.textMuted }]}>The Home glass look</Text>
-            </GlassCard>
+            </Card>
             <View style={{ height: 12 }} />
-            <GlassCard style={{ padding: 16 }}>
-              <Text style={[text.headline, { color: colors.text }]}>Standard card</Text>
+            <Card variant="glass">
+              <Text style={[text.headline, { color: colors.text }]}>Glass</Text>
               <Text style={[text.footnote, { color: colors.textMuted }]}>Glass card used in older screens</Text>
-            </GlassCard>
+            </Card>
+            <View style={{ height: 12 }} />
+            <Card variant="solid">
+              <Text style={[text.headline, { color: colors.text }]}>Solid</Text>
+              <Text style={[text.footnote, { color: colors.textMuted }]}>Plain card color</Text>
+            </Card>
+            <View style={{ height: 16 }} />
+            <CardSection title="Title above a card" dotColor={accent}>
+              <Text style={[text.body, { color: colors.text }]}>CardSection = CardTitle + Card</Text>
+            </CardSection>
           </View>
         </GroupedSection>
 
@@ -169,29 +176,33 @@ export default function DesignGalleryDrawer({ visible, onClose }: Props) {
           </View>
         </GroupedSection>
 
-        <GroupedSection title="Toast" footer="Look and timing are set in theme/toast.ts.">
-          <View style={styles.block}>
-            <View
-              style={[
-                styles.toast,
-                {
-                  backgroundColor: isDark ? toastTheme.fill.dark : toastTheme.fill.light,
-                  borderRadius: toastTheme.radius,
-                  paddingHorizontal: toastTheme.paddingH,
-                  paddingVertical: toastTheme.paddingV,
-                  gap: toastTheme.gap,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <PlatformIcon name="check-circle" size={20} color={SEMANTIC.success} />
-              <View style={{ flex: 1 }}>
-                <Text style={[text.row, { color: colors.text }]}>Logged</Text>
-                <Text style={[text.footnote, { color: colors.textSecondary }]}>Strength · 45 min</Text>
-              </View>
-              <Text style={[text.row, { color: accent }]}>Undo</Text>
-            </View>
+        <GroupedSection title="Toast" footer="Look and timing are set in theme/toast.ts. Fire one with toast.show({ kind, title }).">
+          <View style={[styles.block, { gap: 10 }]}>
+            <ToastView kind="success" title="Logged" message="Strength · 45 min" actionLabel="Undo" onAction={() => {}} />
+            <ToastView kind="info" title="Heads up" message="Info message" />
+            <ToastView kind="warning" title="Careful" message="Warning message" />
+            <ToastView kind="error" title="Something failed" message="Error message" />
           </View>
+        </GroupedSection>
+
+        <GroupedSection title="Pill, Stat, Empty state">
+          <View style={[styles.block, { gap: 16 }]}>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Pill text="Pro" color={BRAND_PRO} />
+              <Pill text="+12%" color={SEMANTIC.success} />
+              <Pill text="-8%" color={SEMANTIC.danger} />
+            </View>
+            <View style={{ flexDirection: 'row' }}>
+              <Stat value="1,234" label="Volume" />
+              <Stat value="85" label="Streak" color={accent} />
+              <Stat value="4.8 h" label="Time" />
+            </View>
+            <EmptyState icon="info" title="Nothing here yet" message="Log a workout to fill this in." actionLabel="Log a workout" onAction={() => {}} />
+          </View>
+        </GroupedSection>
+
+        <GroupedSection title="Confirm" footer="One confirm() / notice() for every alert in the app.">
+          <ListRow label="Confirm" onPress={() => { void confirm({ title: 'Delete this workout?', message: 'This cannot be undone.', confirmLabel: 'Delete', destructive: true }); }} />
         </GroupedSection>
 
         <GroupedSection title="Haptics" footer="Tap to feel each one.">
@@ -213,5 +224,4 @@ const styles = StyleSheet.create({
   swatchRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 14, padding: 16 },
   swatchWrap: { alignItems: 'center', gap: 6, minWidth: 52 },
   swatch: { width: 44, height: 44, borderRadius: radius.sub, borderWidth: StyleSheet.hairlineWidth },
-  toast: { flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth },
 });

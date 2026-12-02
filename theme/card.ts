@@ -4,6 +4,8 @@
 import { radius } from './shape';
 
 export const card = {
+  /** Which look `<Card>` uses when no variant is given. Phase C flips this to 'shell' (the Home glass look). */
+  defaultVariant: 'glass' as 'shell' | 'glass' | 'solid',
   /** Corner radius of a card. */
   radius: radius.card,
   /** Inner padding most cards use. */
@@ -14,4 +16,8 @@ export const card = {
   blur: { dark: 70, light: 55 },
   /** Gap between stacked cards. */
   gap: 12,
+  /** Title above a card ("Training Score"): gap to the card, side inset, dot size. */
+  titleGap: 8,
+  titleInset: 6,
+  titleDot: 7,
 } as const;

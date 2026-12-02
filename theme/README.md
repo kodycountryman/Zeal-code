@@ -19,6 +19,24 @@ Why: one edit here restyles the whole app. Spec and roadmap: `docs/design-system
 
 Old import paths `@/constants/colors`, `@/constants/typography`, `@/constants/animation` still work (they re-export from here). New code imports `@/theme`.
 
+## The shared UI kit: `@/components/ui`
+
+Build screens from these (import from `@/components/ui`), not from raw `View`s with hardcoded styles:
+
+| Component | Use for | Look comes from |
+| --- | --- | --- |
+| `Card` (`variant: shell / glass / solid`, `padded`, `onPress`) | Every card | `theme/card.ts` (`defaultVariant` picks the app-wide look) |
+| `CardTitle`, `CardSection` | The muted title above a card (dot, right accessory) | `theme/card.ts`, `theme/type.ts` |
+| `Drawer` (title, back/close, `headerExtra`, content padding) | Every new drawer | `theme/drawer.ts` |
+| `Section`, `Row`, `OptionRow`, `FieldRow`, `ExpandRow` | Grouped lists in drawers | `theme/drawer.ts` |
+| `Button`, `Chip`, `Pill` | Actions, selectors, small tinted labels | `theme/` tokens |
+| `Stat`, `EmptyState` | Big number + label; "nothing here yet" | `theme/type.ts`, `theme/shape.ts` |
+| `toast.show({ kind, title, message, actionLabel, onAction })` | Every toast (one queue; `ToastHost` is mounted in `app/(tabs)/_layout.tsx`) | `theme/toast.ts` |
+| `confirm({ title, message, destructive })`, `notice(...)` | Every "are you sure?" and message alert | `services/confirm.ts` |
+
+Note: `toast` from `@/components/ui` is the imperative API; the toast look tokens are `toast` in `@/theme` (import as `toast as toastTheme`).
+Old components (`GlassCard`, `GroupedList`, `LoggedWorkoutToast`) still exist and now share the same tokens; new code uses the kit.
+
 ## Checking a change
 
 1. Open **Settings > Breaker Panel > Design gallery**: every token and shared component in every theme (dev builds only).

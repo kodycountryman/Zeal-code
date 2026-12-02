@@ -269,6 +269,16 @@ Done when:
 - [x] CLAUDE.md and STYLE.md point to `theme/README.md`
 - [x] Screens look identical before and after (screenshots), tsc and check:release clean
 
+## Phase 14B: Design system, shared components
+Status: **BUILT, awaiting owner sign-off** (2026-12-01). No screen migrated; the app looks the same.
+
+- [x] `components/ui/`: Card (shell/glass/solid), CardTitle + CardSection, Drawer shell, Pill, Stat, EmptyState, ToastView + ToastHost, index that also re-exports Section/Row/Button/Chip
+- [x] `toast.show()` with one queue and kinds (success, info, warning, error, action); `LoggedWorkoutToast` renders through the same `ToastView`
+- [x] `confirm()` / `notice()` wrapper (one place to restyle the 79 alerts later)
+- [x] `theme/card.ts defaultVariant` is the one switch for the app-wide card look (Phase C flips it to the Home shell)
+- [x] Everything in the Design gallery; `theme/README.md` lists the kit
+- [x] `npm run audit:theme` still passes (new files have zero hardcoded values)
+
 ## Parking lot (not scheduled; promote only when the owner says so)
 
 Rule: nothing leaves this list unless it was built (move it to a phase) or the owner drops it. Review it at every phase end.

@@ -11,4 +11,7 @@ export const drawer = {
   rowPaddingH: 16,
   /** Side gutter of drawer content. */
   gutter: 16,
+  /** Space above the first section and below the last one. */
+  contentTop: 4,
+  contentBottom: 24,
 } as const;
