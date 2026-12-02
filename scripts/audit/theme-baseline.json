@@ -27,8 +27,8 @@
   "fontSize": 3
  },
  "app/(tabs)/workout.tsx": {
-  "total": 484,
-  "hex": 99,
+  "total": 443,
+  "hex": 58,
   "rgba": 139,
   "radius": 97,
   "fontSize": 143,
@@ -257,8 +257,8 @@
   "radius": 2
  },
  "components/RestTimerBar.tsx": {
-  "total": 53,
-  "hex": 34,
+  "total": 43,
+  "hex": 24,
   "rgba": 9,
   "radius": 4,
   "fontSize": 6
@@ -292,8 +292,7 @@
   "rgba": 6
  },
  "components/SwipeableSetRow.tsx": {
-  "total": 6,
-  "hex": 1,
+  "total": 5,
   "rgba": 3,
   "radius": 2
  },
@@ -328,14 +327,13 @@
   "hex": 1
  },
  "components/WorkoutLogDetail.tsx": {
-  "total": 6,
-  "hex": 2,
+  "total": 5,
+  "hex": 1,
   "radius": 2,
   "alert": 2
  },
  "components/WorkoutOverviewCard.tsx": {
-  "total": 22,
-  "hex": 1,
+  "total": 21,
   "rgba": 8,
   "radius": 3,
   "fontSize": 10
@@ -348,8 +346,8 @@
   "fontSize": 14
  },
  "components/WorkoutTimerCard.tsx": {
-  "total": 27,
-  "hex": 14,
+  "total": 20,
+  "hex": 7,
   "rgba": 4,
   "radius": 3,
   "fontSize": 6
@@ -940,8 +938,7 @@
   "fontSize": 2
  },
  "components/train/ModeToggleIcons.tsx": {
-  "total": 9,
-  "hex": 2,
+  "total": 7,
   "rgba": 4,
   "radius": 3
  },

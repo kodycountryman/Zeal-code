@@ -24,6 +24,7 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking, useRestTimeRemaining } from '@/context/WorkoutTrackingContext';
 import { FONT } from '@/constants/typography';
+import { SEMANTIC } from '@/theme';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -148,7 +149,7 @@ function WorkoutTimerCard({ accent }: { accent: string }) {
     const color = interpolateColor(
       progressShared.value,
       [0, 0.125, 0.5, 1],
-      ['#ef4444', '#ef4444', '#eab308', '#22c55e'],
+      [SEMANTIC.danger, SEMANTIC.danger, SEMANTIC.warning, SEMANTIC.success],
     );
     return {
       backgroundColor: color,
@@ -200,7 +201,7 @@ function WorkoutTimerCard({ accent }: { accent: string }) {
     tracking.setAutoRestTimer(value);
   }, [tracking]);
 
-  const countdownColor = isUrgent ? '#ef4444' : colors.text;
+  const countdownColor = isUrgent ? SEMANTIC.danger : colors.text;
 
   return (
     <View>
@@ -234,7 +235,7 @@ function WorkoutTimerCard({ accent }: { accent: string }) {
           activeOpacity={0.7}
           disabled={!isActive}
         >
-          <Text style={[styles.presetBtnText, { color: '#ef4444' }]}>-15s</Text>
+          <Text style={[styles.presetBtnText, { color: SEMANTIC.danger }]}>-15s</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -243,7 +244,7 @@ function WorkoutTimerCard({ accent }: { accent: string }) {
           activeOpacity={0.7}
           disabled={!isActive}
         >
-          <Text style={[styles.presetBtnText, { color: '#22c55e' }]}>+15s</Text>
+          <Text style={[styles.presetBtnText, { color: SEMANTIC.success }]}>+15s</Text>
         </TouchableOpacity>
       </View>
 

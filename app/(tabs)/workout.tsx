@@ -101,7 +101,7 @@ import { FONT } from '@/constants/typography';
 const WEIGHT_TIP_KEY = '@zeal_weight_chip_tip_seen_v1';
 /** Date (YYYY-MM-DD) the rest-day workout was revealed; it stays revealed for that day. */
 const REST_REVEAL_KEY = '@zeal_rest_reveal_v1';
-const ZEAL_ORANGE = '#f87116';
+const ZEAL_ORANGE = BRAND_ORANGE;
 
 
 const SPRING_BTN = { damping: 15, stiffness: 400, mass: 0.5 } as const;
@@ -112,6 +112,7 @@ const CHIP_SPRING = { damping: 22, stiffness: 280, mass: 0.8 } as const;
 import { PRO_STYLES_SET, showProGate } from '@/services/proGate';
 import { PHASE_COLORS, PHASE_DISPLAY_NAMES } from '@/services/planConstants';
 import type { PlanPhase } from '@/services/planConstants';
+import { BRAND_ORANGE, SEMANTIC } from '@/theme';
 
 const WEIGHT_VALUES = Array.from({ length: 201 }, (_, i) => i * 5);
 const DUMBBELL_WEIGHT_VALUES = Array.from({ length: 401 }, (_, i) => i * 2.5);
@@ -2861,7 +2862,7 @@ export default function WorkoutScreen() {
                           hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
                           activeOpacity={0.6}
                         >
-                          <PlatformIcon name="minus" size={15} color="#ef4444" />
+                          <PlatformIcon name="minus" size={15} color={SEMANTIC.danger} />
                         </TouchableOpacity>
                       ) : (
                         <View style={styles.trackSetDoneBtn} />
@@ -3083,12 +3084,12 @@ export default function WorkoutScreen() {
               </View>
             </View>
             <TouchableOpacity
-              style={[styles.trackSaveBtn, { backgroundColor: '#8b5cf6' }]}
+              style={[styles.trackSaveBtn, { backgroundColor: SEMANTIC.recovery }]}
               onPress={() => handleMarkExerciseDone(ex.id, ex)}
               activeOpacity={0.8}
             >
-              <PlatformIcon name="check" size={12} color={getContrastTextColor('#8b5cf6')} />
-              <Text style={[styles.trackDoneBtnText, { color: getContrastTextColor('#8b5cf6') }]}>Save</Text>
+              <PlatformIcon name="check" size={12} color={getContrastTextColor(SEMANTIC.recovery)} />
+              <Text style={[styles.trackDoneBtnText, { color: getContrastTextColor(SEMANTIC.recovery) }]}>Save</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -3113,12 +3114,12 @@ export default function WorkoutScreen() {
               />
             </View>
             <TouchableOpacity
-              style={[styles.trackSaveBtn, { backgroundColor: '#eab308' }]}
+              style={[styles.trackSaveBtn, { backgroundColor: SEMANTIC.warning }]}
               onPress={() => handleMarkExerciseDone(ex.id, ex)}
               activeOpacity={0.8}
             >
-              <PlatformIcon name="check" size={12} color={getContrastTextColor('#eab308')} />
-              <Text style={[styles.trackDoneBtnText, { color: getContrastTextColor('#eab308') }]}>Save</Text>
+              <PlatformIcon name="check" size={12} color={getContrastTextColor(SEMANTIC.warning)} />
+              <Text style={[styles.trackDoneBtnText, { color: getContrastTextColor(SEMANTIC.warning) }]}>Save</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -3260,7 +3261,7 @@ export default function WorkoutScreen() {
       <>
         <View style={[styles.exerciseInfo, isCompleted && { opacity: 0.5 }]}>
           <TouchableOpacity activeOpacity={0.7} onPress={() => handleExerciseTap(ex)} hitSlop={{ top: 4, bottom: 4, left: 0, right: 16 }} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            {isCompleted && <PlatformIcon name="check" size={14} color="#22c55e" strokeWidth={2.5} />}
+            {isCompleted && <PlatformIcon name="check" size={14} color={SEMANTIC.success} strokeWidth={2.5} />}
             <Text style={[styles.exerciseName, { color: isCompleted ? colors.textMuted : colors.text, ...(isCompleted ? FONT.medium : (isExpanded ? FONT.bold : FONT.semibold)) }]}>{ex.name}</Text>
           </TouchableOpacity>
           {!isCompleted && (
@@ -3297,7 +3298,7 @@ export default function WorkoutScreen() {
       <>
         <View style={[styles.exerciseInfo, isCompleted && { opacity: 0.5 }]}>
           <TouchableOpacity activeOpacity={0.7} onPress={() => handleExerciseTap(ex)} hitSlop={{ top: 4, bottom: 4, left: 0, right: 16 }} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            {isCompleted && <PlatformIcon name="check" size={14} color="#22c55e" strokeWidth={2.5} />}
+            {isCompleted && <PlatformIcon name="check" size={14} color={SEMANTIC.success} strokeWidth={2.5} />}
             <Text style={[styles.exerciseName, { color: isCompleted ? colors.textMuted : colors.text, ...(isCompleted ? FONT.medium : (isExpanded ? FONT.bold : FONT.semibold)) }]}>{ex.name}</Text>
           </TouchableOpacity>
           {!isCompleted && (
@@ -3333,7 +3334,7 @@ export default function WorkoutScreen() {
       <>
         <View style={[styles.exerciseInfo, isCompleted && { opacity: 0.5 }]}>
           <TouchableOpacity activeOpacity={0.7} onPress={() => handleExerciseTap(ex)} hitSlop={{ top: 4, bottom: 4, left: 0, right: 16 }} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            {isCompleted && <PlatformIcon name="check" size={14} color="#22c55e" strokeWidth={2.5} />}
+            {isCompleted && <PlatformIcon name="check" size={14} color={SEMANTIC.success} strokeWidth={2.5} />}
             <Text style={[styles.exerciseName, { color: isCompleted ? colors.textMuted : colors.text, ...(isCompleted ? FONT.medium : (isExpanded ? FONT.bold : FONT.semibold)) }]}>{ex.name}</Text>
           </TouchableOpacity>
           {!isCompleted && (
@@ -3435,7 +3436,7 @@ export default function WorkoutScreen() {
               <TouchableOpacity
                 onPress={() => handleDeleteExercise(ex.id)}
                 hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
-                style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: '#ef4444', alignItems: 'center', justifyContent: 'center', marginRight: 12 }}
+                style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: SEMANTIC.danger, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}
                 accessibilityLabel={`Delete ${ex.name}`}
               >
                 <PlatformIcon name="minus" size={13} color="#fff" strokeWidth={3} />
@@ -4734,10 +4735,10 @@ export default function WorkoutScreen() {
             backgroundColor: isDark ? 'rgba(248,113,22,0.06)' : 'rgba(248,113,22,0.05)',
             borderColor: isDark ? 'rgba(248,113,22,0.18)' : 'rgba(248,113,22,0.15)',
           }]}>
-            <View style={[styles.checklistAccentBar, { backgroundColor: '#f87116' }]} />
+            <View style={[styles.checklistAccentBar, { backgroundColor: BRAND_ORANGE }]} />
             <View style={[styles.checklistSectionHeader, warmupChecked.size === (workout?.warmup?.length ?? 0) && warmupChecked.size > 0 && { opacity: 0.5 }]}>
               <View style={[styles.checklistSectionIconBadge, { backgroundColor: 'rgba(248,113,22,0.15)' }]}>
-                <PlatformIcon name="flame" size={13} color="#f87116" />
+                <PlatformIcon name="flame" size={13} color={BRAND_ORANGE} />
               </View>
               <Text style={[styles.checklistSectionLabel, { color: colors.text }]}>WARM-UP</Text>
               <View style={{ flex: 1 }} />
@@ -4768,10 +4769,10 @@ export default function WorkoutScreen() {
                 >
                   <View style={[
                     styles.checklistCheckbox,
-                    { borderColor: isChecked ? '#f87116' : isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.2)' },
+                    { borderColor: isChecked ? BRAND_ORANGE : isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.2)' },
                     isChecked && { backgroundColor: 'rgba(248,113,22,0.15)' },
                   ]}>
-                    {isChecked && <PlatformIcon name="check" size={11} color="#f87116" strokeWidth={3} />}
+                    {isChecked && <PlatformIcon name="check" size={11} color={BRAND_ORANGE} strokeWidth={3} />}
                   </View>
                   <View style={styles.checklistRowInfo}>
                     <Text style={[
@@ -4784,7 +4785,7 @@ export default function WorkoutScreen() {
                     </Text>
                   </View>
                   <TouchableOpacity
-                    onPress={() => setItemDetail({ name: item.name, description: item.description, color: '#f87116', type: 'warmup' })}
+                    onPress={() => setItemDetail({ name: item.name, description: item.description, color: BRAND_ORANGE, type: 'warmup' })}
                     activeOpacity={0.7}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
@@ -4886,7 +4887,7 @@ export default function WorkoutScreen() {
           ]}>
             <View style={[styles.cardioStandaloneHeader, { borderBottomWidth: 1, borderBottomColor: 'rgba(139,92,246,0.2)' }]}>
               <View style={[styles.cardioStandaloneIconBadge, { backgroundColor: 'rgba(139,92,246,0.15)' }]}>
-                <PlatformIcon name="activity" size={13} color="#8b5cf6" />
+                <PlatformIcon name="activity" size={13} color={SEMANTIC.recovery} />
               </View>
               <TouchableOpacity onPress={() => setInfoLabel('Cardio')} activeOpacity={0.7}>
                 <Text style={[styles.cardioStandaloneLabel, { color: colors.text }]}>Cardio</Text>
@@ -5049,10 +5050,10 @@ export default function WorkoutScreen() {
             backgroundColor: isDark ? 'rgba(139,92,246,0.06)' : 'rgba(139,92,246,0.05)',
             borderColor: isDark ? 'rgba(139,92,246,0.18)' : 'rgba(139,92,246,0.15)',
           }]}>
-            <View style={[styles.checklistAccentBar, { backgroundColor: '#8b5cf6' }]} />
+            <View style={[styles.checklistAccentBar, { backgroundColor: SEMANTIC.recovery }]} />
             <View style={[styles.checklistSectionHeader, recoveryChecked.size === workout.recovery.length && recoveryChecked.size > 0 && { opacity: 0.5 }]}>
               <View style={[styles.checklistSectionIconBadge, { backgroundColor: 'rgba(139,92,246,0.15)' }]}>
-                <PlatformIcon name="heart" size={13} color="#8b5cf6" />
+                <PlatformIcon name="heart" size={13} color={SEMANTIC.recovery} />
               </View>
               <Text style={[styles.checklistSectionLabel, { color: colors.text }]}>Recovery</Text>
               <View style={{ flex: 1 }} />
@@ -5085,10 +5086,10 @@ export default function WorkoutScreen() {
                 >
                   <View style={[
                     styles.checklistCheckbox,
-                    { borderColor: isChecked ? '#8b5cf6' : isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.2)' },
+                    { borderColor: isChecked ? SEMANTIC.recovery : isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.2)' },
                     isChecked && { backgroundColor: 'rgba(139,92,246,0.15)' },
                   ]}>
-                    {isChecked && <PlatformIcon name="check" size={11} color="#8b5cf6" strokeWidth={3} />}
+                    {isChecked && <PlatformIcon name="check" size={11} color={SEMANTIC.recovery} strokeWidth={3} />}
                   </View>
                   <View style={styles.checklistRowInfo}>
                     <Text style={[
@@ -5101,7 +5102,7 @@ export default function WorkoutScreen() {
                     </Text>
                   </View>
                   <TouchableOpacity
-                    onPress={() => setItemDetail({ name: item.name, description: item.description, color: '#8b5cf6', benefit: item.benefit, type: 'recovery' })}
+                    onPress={() => setItemDetail({ name: item.name, description: item.description, color: SEMANTIC.recovery, benefit: item.benefit, type: 'recovery' })}
                     activeOpacity={0.7}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
@@ -5374,8 +5375,8 @@ export default function WorkoutScreen() {
                   activeOpacity={0.8}
                   testID="ss-just-remove"
                 >
-                  <PlatformIcon name="trash" size={15} color="#ef4444" />
-                  <Text style={[styles.ssPromptOptionText, { color: '#ef4444' }]}>Just Remove</Text>
+                  <PlatformIcon name="trash" size={15} color={SEMANTIC.danger} />
+                  <Text style={[styles.ssPromptOptionText, { color: SEMANTIC.danger }]}>Just Remove</Text>
                 </TouchableOpacity>
               </>
             )}
@@ -5545,11 +5546,11 @@ export default function WorkoutScreen() {
           <View style={[styles.warmupModalSheet, { backgroundColor: colors.card }]}>
             <View style={[styles.infoHandle, { backgroundColor: colors.border }]} />
             <View style={styles.warmupModalHeader}>
-              <PlatformIcon name="flame" size={18} color="#f87116" />
+              <PlatformIcon name="flame" size={18} color={BRAND_ORANGE} />
               <Text style={[styles.infoTitle, { color: colors.text }]}>Warm-Up</Text>
               <View style={{ flex: 1 }} />
               <TouchableOpacity onPress={() => setInfoLabel('Warm-Up')} activeOpacity={0.7} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <PlatformIcon name="info" size={16} color="#f87116" />
+                <PlatformIcon name="info" size={16} color={BRAND_ORANGE} />
               </TouchableOpacity>
             </View>
             <ScrollView style={styles.warmupModalScroll} showsVerticalScrollIndicator={false}>
@@ -5564,10 +5565,10 @@ export default function WorkoutScreen() {
                   >
                     <View style={[
                       styles.warmupModalCheckbox,
-                      { borderColor: isChecked ? '#22c55e' : colors.border },
+                      { borderColor: isChecked ? SEMANTIC.success : colors.border },
                       isChecked && { backgroundColor: 'rgba(34,197,94,0.15)' },
                     ]}>
-                      {isChecked && <PlatformIcon name="check" size={14} color="#22c55e" />}
+                      {isChecked && <PlatformIcon name="check" size={14} color={SEMANTIC.success} />}
                     </View>
                     <View style={styles.warmupModalItemInfo}>
                       <Text style={[
@@ -5580,7 +5581,7 @@ export default function WorkoutScreen() {
                       </Text>
                     </View>
                     <TouchableOpacity
-                      onPress={() => setItemDetail({ name: item.name, description: item.description, color: '#f87116', type: 'warmup' })}
+                      onPress={() => setItemDetail({ name: item.name, description: item.description, color: BRAND_ORANGE, type: 'warmup' })}
                       activeOpacity={0.7}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     >
@@ -5591,7 +5592,7 @@ export default function WorkoutScreen() {
               })}
             </ScrollView>
             <TouchableOpacity
-              style={[styles.warmupModalDoneBtn, { backgroundColor: warmupChecked.size === (workout?.warmup.length ?? 0) ? '#22c55e' : '#f87116' }]}
+              style={[styles.warmupModalDoneBtn, { backgroundColor: warmupChecked.size === (workout?.warmup.length ?? 0) ? SEMANTIC.success : BRAND_ORANGE }]}
               onPress={handleWarmupDone}
               activeOpacity={0.85}
             >
@@ -5641,10 +5642,10 @@ export default function WorkoutScreen() {
                   >
                     <View style={[
                       styles.warmupModalCheckbox,
-                      { borderColor: isChecked ? '#22c55e' : colors.border },
+                      { borderColor: isChecked ? SEMANTIC.success : colors.border },
                       isChecked && { backgroundColor: 'rgba(34,197,94,0.15)' },
                     ]}>
-                      {isChecked && <PlatformIcon name="check" size={14} color="#22c55e" />}
+                      {isChecked && <PlatformIcon name="check" size={14} color={SEMANTIC.success} />}
                     </View>
                     <View style={styles.warmupModalItemInfo}>
                       <Text style={[
@@ -5668,7 +5669,7 @@ export default function WorkoutScreen() {
               })}
             </ScrollView>
             <TouchableOpacity
-              style={[styles.warmupModalDoneBtn, { backgroundColor: cooldownChecked.size === (workout?.cooldown.length ?? 0) ? '#22c55e' : '#06b6d4' }]}
+              style={[styles.warmupModalDoneBtn, { backgroundColor: cooldownChecked.size === (workout?.cooldown.length ?? 0) ? SEMANTIC.success : '#06b6d4' }]}
               onPress={() => { setCooldownComplete(cooldownChecked.size === (workout?.cooldown.length ?? 0)); setCooldownModalVisible(false); }}
               activeOpacity={0.85}
             >
@@ -5694,11 +5695,11 @@ export default function WorkoutScreen() {
           <View style={[styles.warmupModalSheet, { backgroundColor: colors.card }]}>
             <View style={[styles.infoHandle, { backgroundColor: colors.border }]} />
             <View style={styles.warmupModalHeader}>
-              <PlatformIcon name="heart" size={18} color="#ef4444" />
+              <PlatformIcon name="heart" size={18} color={SEMANTIC.danger} />
               <Text style={[styles.infoTitle, { color: colors.text }]}>Recovery</Text>
               <View style={{ flex: 1 }} />
               <TouchableOpacity onPress={() => { setRecoveryModalVisible(false); setInfoLabel('Recovery'); }} activeOpacity={0.7} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <PlatformIcon name="info" size={16} color="#ef4444" />
+                <PlatformIcon name="info" size={16} color={SEMANTIC.danger} />
               </TouchableOpacity>
             </View>
             <ScrollView style={styles.warmupModalScroll} showsVerticalScrollIndicator={false}>
@@ -5717,7 +5718,7 @@ export default function WorkoutScreen() {
                     ) : null}
                   </View>
                   <TouchableOpacity
-                    onPress={() => setItemDetail({ name: item.name, description: item.description, color: '#ef4444', benefit: item.benefit, type: 'recovery' })}
+                    onPress={() => setItemDetail({ name: item.name, description: item.description, color: SEMANTIC.danger, benefit: item.benefit, type: 'recovery' })}
                     activeOpacity={0.7}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
@@ -5727,7 +5728,7 @@ export default function WorkoutScreen() {
               ))}
             </ScrollView>
             <TouchableOpacity
-              style={[styles.warmupModalDoneBtn, { backgroundColor: '#ef4444' }]}
+              style={[styles.warmupModalDoneBtn, { backgroundColor: SEMANTIC.danger }]}
               onPress={() => setRecoveryModalVisible(false)}
               activeOpacity={0.85}
             >
@@ -6930,7 +6931,7 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: '#22c55e',
+    backgroundColor: SEMANTIC.success,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
@@ -7000,7 +7001,7 @@ const styles = StyleSheet.create({
   },
   recoveryBenefit: {
     fontSize: 13,
-    color: '#ef4444',
+    color: SEMANTIC.danger,
     fontWeight: '500' as const,
   },
   infoBackdrop: {

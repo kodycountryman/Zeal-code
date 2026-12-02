@@ -16,6 +16,7 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking, useRestTimeRemaining } from '@/context/WorkoutTrackingContext';
 import { SWIFT_REANIMATED_SPRING } from '@/constants/animation';
+import { BRAND_ORANGE, SEMANTIC } from '@/theme';
 
 function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -127,7 +128,7 @@ function RestTimerBar() {
     const color = interpolateColor(
       progressShared.value,
       [0, 0.125, 0.5, 1],
-      ['#ef4444', '#ef4444', '#eab308', '#22c55e'],
+      [SEMANTIC.danger, SEMANTIC.danger, SEMANTIC.warning, SEMANTIC.success],
     );
     const widthPct = interpolate(progressShared.value, [0, 1], [0, 100]);
     return {
@@ -144,7 +145,7 @@ function RestTimerBar() {
 
   const cardBg = isDark ? 'rgba(22,22,22,0.98)' : 'rgba(255,255,255,0.98)';
   const chipBg = isDark ? '#2a2a2a' : '#d8d8d8';
-  const countdownColor = isUrgent ? '#ef4444' : (isDark ? '#ffffff' : '#111111');
+  const countdownColor = isUrgent ? SEMANTIC.danger : (isDark ? '#ffffff' : '#111111');
   const dividerColor = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)';
 
   if (!shouldRender) return null;
@@ -212,7 +213,7 @@ function RestTimerBar() {
                 value={tracking.autoRestTimer}
                 onValueChange={handleAutoRestToggle}
                 trackColor={{ false: isDark ? '#3a3a3a' : '#d1d1d6', true: 'rgba(248,113,22,0.4)' }}
-                thumbColor={tracking.autoRestTimer ? '#f87116' : (isDark ? '#888' : '#aaa')}
+                thumbColor={tracking.autoRestTimer ? BRAND_ORANGE : (isDark ? '#888' : '#aaa')}
                 ios_backgroundColor={isDark ? '#3a3a3a' : '#d1d1d6'}
                 style={styles.autoRestSwitch}
               />
@@ -239,7 +240,7 @@ function RestTimerBar() {
                 <Text
                   style={[
                     styles.btnText,
-                    { color: isPresetActive ? '#f87116' : (isDark ? '#ccc' : '#444') },
+                    { color: isPresetActive ? BRAND_ORANGE : (isDark ? '#ccc' : '#444') },
                     isPresetActive && styles.btnTextActive,
                   ]}
                   numberOfLines={1}
@@ -259,14 +260,14 @@ function RestTimerBar() {
             onPress={() => handleAdjust(-15)}
             activeOpacity={0.7}
           >
-            <Text style={[styles.btnText, { color: '#f87116' }]} numberOfLines={1}>-15s</Text>
+            <Text style={[styles.btnText, { color: BRAND_ORANGE }]} numberOfLines={1}>-15s</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.btn, { backgroundColor: chipBg }]}
             onPress={() => handleAdjust(15)}
             activeOpacity={0.7}
           >
-            <Text style={[styles.btnText, { color: '#22c55e' }]} numberOfLines={1}>+15s</Text>
+            <Text style={[styles.btnText, { color: SEMANTIC.success }]} numberOfLines={1}>+15s</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -394,7 +395,7 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   btnActive: {
-    borderColor: '#f87116',
+    borderColor: BRAND_ORANGE,
   },
   btnText: {
     fontSize: 14,

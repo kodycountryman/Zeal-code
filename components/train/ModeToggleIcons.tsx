@@ -18,6 +18,7 @@ import { IS_IOS_27 } from '@/constants/platform';
 import { useNativeUI } from '@/services/breakers';
 import { SegmentedControl, isSegmentedControlAvailable } from '@/modules/zeal-native-sheet/src';
 import { GlassView } from '@/modules/zeal-glass-view/src';
+import { SEMANTIC } from '@/theme';
 
 /**
  * The Train tab's mode-switcher. One pill containing two icons
@@ -263,7 +264,7 @@ function StatusDotOverlay({
 
   if (state === 'none') return null;
   if (state === 'done') {
-    return <View pointerEvents="none" style={[styles.dot, style, { backgroundColor: '#22c55e' }]} />;
+    return <View pointerEvents="none" style={[styles.dot, style, { backgroundColor: SEMANTIC.success }]} />;
   }
   return (
     <Animated.View
@@ -351,7 +352,7 @@ function ModeSlot({
       {statusDot === 'active' && (
         <Animated.View style={[styles.dot, { backgroundColor: accentColor }, pulseStyle]} />
       )}
-      {statusDot === 'done' && <View style={[styles.dot, { backgroundColor: '#22c55e' }]} />}
+      {statusDot === 'done' && <View style={[styles.dot, { backgroundColor: SEMANTIC.success }]} />}
     </TouchableOpacity>
   );
 }

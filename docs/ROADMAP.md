@@ -294,6 +294,13 @@ Status: **PROPOSED, not started.** Owner likes the native Liquid Glass sheet loo
 - Toasts: lower the 94% fill so the glass layer shows; optional native Swift glass toast (merged shapes, press response, morph from the tab bar)
 - Watch: contrast over busy backgrounds (Light, Earth), no glass-on-glass stacking, Reduce Transparency fallback, older iOS and Android keep today's look
 
+## Phase 14D: Design system, Train and Workout (first pass)
+Status: **BUILT, awaiting owner sign-off** (2026-12-01). Layout and look unchanged.
+
+- [x] Brand orange and semantic colors in the Workout tab and its parts now come from `theme/` (`BRAND_ORANGE`, `SEMANTIC.*`): 63 exact-match swaps across `workout.tsx`, `ModeToggleIcons`, `RestTimerBar`, `WorkoutTimerCard`, `WorkoutOverviewCard`, `SwipeableSetRow`, `WorkoutLogDetail` (values identical, so no visual change)
+- [x] Screen checked on the simulator: Workout tab looks the same
+- Still hardcoded in these files (next passes, only with owner OK on the look): greys, white, cyan, ~150 rgba values, radii and font sizes in `workout.tsx` (484 values), and the Workout cards still use the older glass card (not the Home shell) because the Workout tab is meant to stay as it is
+
 ## Parking lot (not scheduled; promote only when the owner says so)
 
 Rule: nothing leaves this list unless it was built (move it to a phase) or the owner drops it. Review it at every phase end.

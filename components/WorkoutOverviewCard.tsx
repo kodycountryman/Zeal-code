@@ -21,6 +21,7 @@ import type { WorkoutLog } from '@/context/WorkoutTrackingContext';
 import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
 import GlassCard from '@/components/GlassCard';
 import { FONT } from '@/constants/typography';
+import { SEMANTIC } from '@/theme';
 
 const DYNAMIC_LABELS = [
   "Today's Focus",
@@ -138,7 +139,7 @@ function WorkoutOverviewCard({
           onPressOut={(e) => (e.target as any)?.setNativeProps?.({ style: { backgroundColor: 'transparent' } })}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: activePlan ? 0 : 26 }}
         >
-          <View style={[styles.pulseDot, { backgroundColor: '#22c55e' }]} />
+          <View style={[styles.pulseDot, { backgroundColor: SEMANTIC.success }]} />
           <Text style={{ ...FONT.medium, fontSize: 13, color: colors.textSecondary }}>Completed Today —</Text>
           <Text style={{ ...FONT.bold, fontSize: 15, color: colors.text, flex: 1 }} numberOfLines={1}>
             {completedLog.workoutName}

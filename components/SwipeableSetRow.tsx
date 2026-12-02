@@ -15,6 +15,7 @@ import Animated, {
   useSharedValue,
   type SharedValue,
 } from 'react-native-reanimated';
+import { BRAND_ORANGE } from '@/theme';
 
 const BTN_W = 64;
 const BTN_PAD = 8;
@@ -90,7 +91,7 @@ function LogReveal({ progress, color }: { progress: SharedValue<number>; color: 
   );
 }
 
-function SwipeableSetRow({ id, isOpen, onOpen, onDelete, onLog, logColor = '#f87116', waitForGesture, children }: Props) {
+function SwipeableSetRow({ id, isOpen, onOpen, onDelete, onLog, logColor = BRAND_ORANGE, waitForGesture, children }: Props) {
   const swipeableRef = useRef<SwipeableMethods>(null);
   const progressRef = useRef<SharedValue<number> | null>(null);
 

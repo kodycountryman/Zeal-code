@@ -11,6 +11,7 @@ import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
 import { useRun } from '@/context/RunContext';
 import { METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
 import { FONT, IOS_TEXT } from '@/constants/typography';
+import { BRAND_ORANGE } from '@/theme';
 
 // ─────────────────────────────────────────────────────────────────
 // Saved-workout detail, in the grouped-list drawer language: a native sheet
@@ -134,7 +135,7 @@ export default function WorkoutLogDetail() {
     return <BaseDrawer visible={false} onClose={close}>{null}</BaseDrawer>;
   }
 
-  const styleColor = WORKOUT_STYLE_COLORS[log.workoutStyle] ?? '#f87116';
+  const styleColor = WORKOUT_STYLE_COLORS[log.workoutStyle] ?? BRAND_ORANGE;
   const dateText = new Date(log.date + 'T12:00:00').toLocaleDateString('en-US', {
     weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
   });
