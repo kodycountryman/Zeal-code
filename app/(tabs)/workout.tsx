@@ -3419,7 +3419,7 @@ export default function WorkoutScreen() {
           onInfo={() => handleExerciseTap(ex)}
           onSwap={() => handleSwapExercise(ex)}
           onDelete={() => handleDeleteExercise(ex.id)}
-          rowBg={colors.card}
+          rowBg="transparent"
 
           enabled={activeDragId === null}
         >
@@ -3487,7 +3487,7 @@ export default function WorkoutScreen() {
                     onInfo={() => handleExerciseTap(ex)}
                     onSwap={() => handleSwapExercise(ex)}
                     onDelete={() => handleDeleteExercise(ex.id)}
-                    rowBg={colors.card}
+                    rowBg="transparent"
           
                     enabled={activeDragId === null}
                   >
@@ -3581,7 +3581,7 @@ export default function WorkoutScreen() {
                     onInfo={() => handleExerciseTap(ex)}
                     onSwap={() => handleSwapExercise(ex)}
                     onDelete={() => handleDeleteExercise(ex.id)}
-                    rowBg={colors.card}
+                    rowBg="transparent"
           
                     enabled={activeDragId === null}
                   >
@@ -3667,7 +3667,7 @@ export default function WorkoutScreen() {
                 onInfo={() => handleExerciseTap(ex)}
                 onSwap={() => handleSwapExercise(ex)}
                 onDelete={() => handleDeleteExercise(ex.id)}
-                rowBg={colors.card}
+                rowBg="transparent"
       
                 enabled={activeDragId === null}
               >
@@ -3725,7 +3725,7 @@ export default function WorkoutScreen() {
               onInfo={() => handleExerciseTap(ex)}
               onSwap={() => handleSwapExercise(ex)}
               onDelete={() => handleDeleteExercise(ex.id)}
-              rowBg={colors.card}
+              rowBg="transparent"
     
               enabled={activeDragId === null}
             >
@@ -3778,7 +3778,7 @@ export default function WorkoutScreen() {
                     onInfo={() => handleExerciseTap(ex)}
                     onSwap={() => handleSwapExercise(ex)}
                     onDelete={() => handleDeleteExercise(ex.id)}
-                    rowBg={colors.card}
+                    rowBg="transparent"
           
                     enabled={activeDragId === null}
                   >
@@ -3839,7 +3839,7 @@ export default function WorkoutScreen() {
                 onInfo={() => handleExerciseTap(ex)}
                 onSwap={() => handleSwapExercise(ex)}
                 onDelete={() => handleDeleteExercise(ex.id)}
-                rowBg={colors.card}
+                rowBg="transparent"
       
                 enabled={activeDragId === null}
               >
@@ -3900,7 +3900,7 @@ export default function WorkoutScreen() {
                 onInfo={() => handleExerciseTap(ex)}
                 onSwap={() => handleSwapExercise(ex)}
                 onDelete={() => handleDeleteExercise(ex.id)}
-                rowBg={colors.card}
+                rowBg="transparent"
       
                 enabled={activeDragId === null}
               >
@@ -3965,7 +3965,7 @@ export default function WorkoutScreen() {
                     onInfo={() => handleExerciseTap(ex)}
                     onSwap={() => handleSwapExercise(ex)}
                     onDelete={() => handleDeleteExercise(ex.id)}
-                    rowBg={colors.card}
+                    rowBg="transparent"
           
                     enabled={activeDragId === null}
                   >
@@ -4835,7 +4835,7 @@ export default function WorkoutScreen() {
                     onInfo={() => handleExerciseTap(ex)}
                     onSwap={() => handleSwapExercise(ex)}
                     onDelete={() => handleDeleteExercise(ex.id)}
-                    rowBg={colors.card}
+                    rowBg="transparent"
                     enabled={activeDragId === null}
                   >
                     <TouchableOpacity
@@ -4925,7 +4925,7 @@ export default function WorkoutScreen() {
                       if (!workout) return;
                       setWorkout({ ...workout, cardio: workout.cardio.filter((_, i) => i !== idx) });
                     }}
-                    rowBg={colors.card}
+                    rowBg="transparent"
                     enabled={activeDragId === null}
                   >
                     <Pressable
