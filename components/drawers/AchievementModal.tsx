@@ -7,6 +7,7 @@ import type { AppIconName } from '@/constants/iconMap';
 import { useZealTheme } from '@/context/AppContext';
 import { withAlpha } from '@/theme/color';
 import { drawerNative } from '@/theme/drawer';
+import { circle, radius } from '@/theme/shape';
 import { text } from '@/theme/type';
 
 const ACHIEVEMENT_ICON_NAMES: Record<string, AppIconName> = {
@@ -37,65 +38,6 @@ export interface Achievement {
   current?: number;
   target?: number;
 }
-
-export const ACHIEVEMENTS: Achievement[] = [
-  {
-    id: 'first_step',
-    iconName: 'footprints',
-    label: 'FIRST STEP',
-    description: 'Complete your first workout.',
-    unlocked: true,
-  },
-  {
-    id: 'hot_streak',
-    iconName: 'flame',
-    label: 'HOT STREAK',
-    description: 'Work out 7 days in a row.',
-    unlocked: false,
-  },
-  {
-    id: 'flex_warrior',
-    iconName: 'zap',
-    label: 'FLEX WARRIOR',
-    description: 'Complete 10 Mobility or Pilates workouts.',
-    unlocked: false,
-  },
-  {
-    id: 'strong_month',
-    iconName: 'dumbbell',
-    label: 'STRONG MONTH',
-    description: 'Work out 20 or more days in one month.',
-    unlocked: false,
-  },
-  {
-    id: 'pr_machine',
-    iconName: 'trophy',
-    label: 'PR MACHINE',
-    description: 'Log 5 personal records in one week.',
-    unlocked: false,
-  },
-  {
-    id: 'variety_seeker',
-    iconName: 'target',
-    label: 'VARIETY SEEKER',
-    description: 'Try every workout style in Zeal.',
-    unlocked: false,
-  },
-  {
-    id: 'century',
-    iconName: 'medal',
-    label: 'CENTURY',
-    description: 'Complete 100 total workouts.',
-    unlocked: false,
-  },
-  {
-    id: 'iron_will',
-    iconName: 'shield',
-    label: 'IRON WILL',
-    description: 'Train consistently for 75 days straight.',
-    unlocked: false,
-  },
-];
 
 interface Props {
   visible: boolean;
@@ -151,13 +93,13 @@ export default function AchievementModal({ visible, achievement, onClose }: Prop
 
 const styles = StyleSheet.create({
   hero: { alignItems: 'center', gap: 12, paddingTop: 8, marginBottom: drawerNative.sectionGap },
-  iconCircle: { width: 80, height: 80, borderRadius: 40, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  iconCircle: { ...circle(80), borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   status: { ...text.headline },
   description: { ...text.subhead, textAlign: 'center' },
   progressRow: { paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: 16, gap: 10 },
   progressTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   progressTitle: { ...text.body },
   progressValue: { ...text.body },
-  track: { height: 8, borderRadius: 4, overflow: 'hidden' },
-  fill: { height: 8, borderRadius: 4 },
+  track: { height: 8, borderRadius: radius.bar, overflow: 'hidden' },
+  fill: { height: 8, borderRadius: radius.bar },
 });

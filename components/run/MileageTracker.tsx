@@ -1,11 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import Drawer from '@/components/ui/Drawer';
 import { GroupedSection, FieldRow, ListRow } from '@/components/drawers/GroupedList';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { RunLog, RunUnits, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
-import { FONT } from '@/constants/typography';
+import ProgressRing from '@/components/ui/ProgressRing';
+import { Bars, StatTiles } from '@/components/insights/parts';
+import { drawerNative } from '@/theme/drawer';
+import { space } from '@/theme/shape';
+import { FONT, text } from '@/theme/type';
 
 interface Props {
   runHistory: RunLog[];
@@ -60,7 +64,7 @@ function parseGoalInput(input: string, units: RunUnits): number | null {
 }
 
 export default function MileageTracker({ runHistory, units, weeklyGoalMeters, onUpdateGoal }: Props) {
-  const { colors, accent, isDark } = useZealTheme();
+  const { colors } = useZealTheme();
   const [goalModalVisible, setGoalModalVisible] = useState(false);
   const [goalInput, setGoalInput] = useState(() => {
     if (!weeklyGoalMeters) return '';
@@ -111,12 +115,6 @@ export default function MileageTracker({ runHistory, units, weeklyGoalMeters, on
   }, [runHistory]);
 
   const currentWeekMeters = weekBars[weekBars.length - 1]?.meters ?? 0;
-  const chartMax = Math.max(
-    weeklyGoalMeters ?? 0,
-    ...weekBars.map(b => b.meters),
-    1, // avoid div-by-zero
-  );
-
   const goalPct = weeklyGoalMeters && weeklyGoalMeters > 0
     ? Math.min(1, currentWeekMeters / weeklyGoalMeters)
     : 0;
@@ -136,135 +134,40 @@ export default function MileageTracker({ runHistory, units, weeklyGoalMeters, on
     setGoalModalVisible(false);
   };
 
-  // ── Goal ring — simple dashed progress circle ─────────────────────────
-  const ringSize = 72;
-  const ringStrokeWidth = 7;
-  const ringRadius = (ringSize - ringStrokeWidth) / 2;
-  const ringCircumference = 2 * Math.PI * ringRadius;
+  const unit = unitSuffix(units);
 
   return (
-    <View style={styles.container}>
-      {/* ── Goal + current week ring ─────────────────────────────────── */}
-      {weeklyGoalMeters ? (
-        <View style={[styles.goalCard, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
-          <View style={styles.ringWrap}>
-            <View style={[styles.ringBackground, { width: ringSize, height: ringSize, borderRadius: ringSize / 2, borderColor: colors.border }]} />
-            <View
-              style={[
-                styles.ringFill,
-                {
-                  width: ringSize,
-                  height: ringSize,
-                  borderRadius: ringSize / 2,
-                  borderColor: accent,
-                  // We can't do a true partial ring with borders — use a simple pct text overlay instead.
-                  opacity: goalPct > 0 ? 1 : 0,
-                  transform: [{ rotate: '-90deg' }],
-                },
-              ]}
-            />
-            <View style={styles.ringCenter}>
-              <Text style={[styles.ringPct, { color: accent }]}>{goalPercent}%</Text>
-            </View>
-          </View>
-          <View style={styles.goalBody}>
-            <Text style={[styles.goalLabel, { color: colors.textMuted }]}>WEEKLY GOAL</Text>
-            <Text style={[styles.goalProgress, { color: colors.text }]}>
-              {formatDist(currentWeekMeters, units, 1)} / {formatDist(weeklyGoalMeters, units, 0)} {unitSuffix(units)}
-            </Text>
-            <TouchableOpacity onPress={() => setGoalModalVisible(true)} activeOpacity={0.7}>
-              <Text style={[styles.goalEditLink, { color: accent }]}>Edit goal</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      ) : (
-        <TouchableOpacity
-          style={[styles.setGoalCard, { borderColor: colors.border, backgroundColor: colors.cardSecondary }]}
-          onPress={() => setGoalModalVisible(true)}
-          activeOpacity={0.75}
-        >
-          <View style={[styles.setGoalIcon, { backgroundColor: `${accent}20` }]}>
-            <PlatformIcon name="target" size={16} color={accent} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.setGoalTitle, { color: colors.text }]}>Set a weekly mileage goal</Text>
-            <Text style={[styles.setGoalSub, { color: colors.textSecondary }]}>
-              Track progress toward a target each week
-            </Text>
-          </View>
-          <PlatformIcon name="chevron-right" size={18} color={colors.textMuted} />
-        </TouchableOpacity>
-      )}
-
-      {/* ── 8-week bar chart ─────────────────────────────────────────── */}
-      <View style={[styles.chartCard, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
-        <View style={styles.chartHeader}>
-          <Text style={[styles.chartLabel, { color: colors.textMuted }]}>LAST 8 WEEKS</Text>
-          <Text style={[styles.chartMax, { color: colors.textMuted }]}>
-            max {formatDist(chartMax, units, 0)} {unitSuffix(units)}
-          </Text>
-        </View>
-        <View style={styles.barsRow}>
-          {weekBars.map((bar, i) => {
-            const heightPct = (bar.meters / chartMax) * 100;
-            const barColor = bar.isCurrent ? accent : (isDark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.14)');
-            const showGoalLine = weeklyGoalMeters && weeklyGoalMeters <= chartMax;
-            const goalHeightPct = showGoalLine ? (weeklyGoalMeters! / chartMax) * 100 : 0;
-            return (
-              <View key={i} style={styles.barColumn}>
-                <View style={styles.barTrack}>
-                  {showGoalLine && (
-                    <View
-                      style={[
-                        styles.barGoalLine,
-                        {
-                          bottom: `${goalHeightPct}%`,
-                          backgroundColor: isDark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.2)',
-                        },
-                      ]}
-                    />
-                  )}
-                  <View
-                    style={[
-                      styles.bar,
-                      {
-                        height: `${Math.max(heightPct, bar.meters > 0 ? 4 : 0)}%`,
-                        backgroundColor: barColor,
-                      },
-                    ]}
-                  />
-                </View>
-                <Text
-                  style={[
-                    styles.barLabel,
-                    { color: bar.isCurrent ? accent : colors.textMuted, ...(bar.isCurrent ? FONT.bold : FONT.medium) },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {bar.label}
+    <>
+      <GroupedSection title="Mileage">
+        {weeklyGoalMeters ? (
+          <Pressable onPress={() => setGoalModalVisible(true)} accessibilityRole="button" accessibilityLabel="Edit weekly goal" testID="mileage-goal">
+            <View style={styles.goalRow}>
+              <ProgressRing progress={goalPct} done={goalPct >= 1} size={64} strokeWidth={6}>
+                <Text style={[text.footnote, FONT.semibold, { color: colors.text }]}>{goalPercent}%</Text>
+              </ProgressRing>
+              <View style={styles.goalBody}>
+                <Text style={[text.footnote, { color: colors.textSecondary }]}>Weekly goal</Text>
+                <Text style={[text.statNumber, { color: colors.text }]}>
+                  {formatDist(currentWeekMeters, units, 1)} / {formatDist(weeklyGoalMeters, units, 0)} {unit}
                 </Text>
               </View>
-            );
-          })}
-        </View>
-      </View>
+              <PlatformIcon name="chevron-right" size={13} color={colors.textMuted} strokeWidth={2.6} />
+            </View>
+          </Pressable>
+        ) : (
+          <ListRow label="Set a weekly goal" icon="target" chevron onPress={() => setGoalModalVisible(true)} testID="mileage-goal" />
+        )}
+        <StatTiles
+          items={[
+            { label: `${unit} this month`, value: formatDist(monthlyMeters, units, 1) },
+            { label: `${unit} this year`, value: formatDist(yearlyMeters, units, 0) },
+          ]}
+        />
+      </GroupedSection>
 
-      {/* ── Monthly + yearly totals ──────────────────────────────────── */}
-      <View style={[styles.totalsCard, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
-        <View style={styles.totalBox}>
-          <Text style={[styles.totalLabel, { color: colors.textMuted }]}>THIS MONTH</Text>
-          <Text style={[styles.totalValue, { color: colors.text }]}>
-            {formatDist(monthlyMeters, units, 1)} <Text style={[styles.totalUnit, { color: colors.textMuted }]}>{unitSuffix(units)}</Text>
-          </Text>
-        </View>
-        <View style={[styles.totalDivider, { backgroundColor: colors.border }]} />
-        <View style={styles.totalBox}>
-          <Text style={[styles.totalLabel, { color: colors.textMuted }]}>THIS YEAR</Text>
-          <Text style={[styles.totalValue, { color: colors.text }]}>
-            {formatDist(yearlyMeters, units, 0)} <Text style={[styles.totalUnit, { color: colors.textMuted }]}>{unitSuffix(units)}</Text>
-          </Text>
-        </View>
-      </View>
+      <GroupedSection title="Last 8 weeks" footer={`Biggest week: ${formatDist(Math.max(...weekBars.map((w) => w.meters)), units, 1)} ${unit}.`}>
+        <Bars values={weekBars.map((w) => w.meters)} labels={weekBars.map((w) => w.label)} height={88} minValue={weeklyGoalMeters ?? 0} />
+      </GroupedSection>
 
       {/* ── Goal editor ──────────────────────────────────────────────── */}
       <Drawer
@@ -294,179 +197,11 @@ export default function MileageTracker({ runHistory, units, weeklyGoalMeters, on
           </GroupedSection>
         ) : null}
       </Drawer>
-    </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    gap: 10,
-  },
-  goalCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    padding: 16,
-    borderRadius: 18,
-    borderWidth: 1,
-  },
-  ringWrap: {
-    width: 72,
-    height: 72,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ringBackground: {
-    position: 'absolute',
-    borderWidth: 7,
-  },
-  ringFill: {
-    position: 'absolute',
-    borderWidth: 7,
-    // A full ring of accent color, softly overlaid on the background. The % is
-    // the source of truth; we use the background+text for visual feedback.
-    borderTopColor: 'transparent',
-    borderRightColor: 'transparent',
-  },
-  ringCenter: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ringPct: {
-    fontSize: 15,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -0.3,
-  },
-  goalBody: {
-    flex: 1,
-    gap: 2,
-  },
-  goalLabel: {
-    fontSize: 10,
-    ...FONT.bold,
-    letterSpacing: 0.8,
-  },
-  goalProgress: {
-    fontSize: 18,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -0.3,
-  },
-  goalEditLink: {
-    fontSize: 12,
-    ...FONT.semibold,
-    marginTop: 2,
-  },
-  setGoalCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  setGoalIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  setGoalTitle: {
-    fontSize: 14,
-    ...FONT.bold,
-  },
-  setGoalSub: {
-    fontSize: 12,
-    ...FONT.regular,
-    marginTop: 2,
-  },
-  chartCard: {
-    padding: 16,
-    borderRadius: 18,
-    borderWidth: 1,
-    gap: 12,
-  },
-  chartHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  chartLabel: {
-    fontSize: 10,
-    ...FONT.bold,
-    letterSpacing: 0.8,
-  },
-  chartMax: {
-    fontSize: 10,
-    ...FONT.medium,
-  },
-  barsRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 6,
-    height: 100,
-  },
-  barColumn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 6,
-    height: '100%',
-  },
-  barTrack: {
-    width: '100%',
-    flex: 1,
-    justifyContent: 'flex-end',
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  bar: {
-    width: '100%',
-    borderRadius: 6,
-    minHeight: 1,
-  },
-  barGoalLine: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    height: 1,
-    zIndex: 1,
-  },
-  barLabel: {
-    fontSize: 9,
-    letterSpacing: 0.3,
-  },
-  totalsCard: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    padding: 16,
-    borderRadius: 18,
-    borderWidth: 1,
-  },
-  totalBox: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  totalDivider: {
-    width: StyleSheet.hairlineWidth,
-    marginVertical: 4,
-  },
-  totalLabel: {
-    fontSize: 10,
-    ...FONT.bold,
-    letterSpacing: 0.8,
-  },
-  totalValue: {
-    fontSize: 22,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -0.5,
-  },
-  totalUnit: {
-    fontSize: 12,
-    ...FONT.medium,
-  },
-  // Modal
+  goalRow: { flexDirection: 'row', alignItems: 'center', gap: space[4], paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: space[4] },
+  goalBody: { flex: 1, gap: 2 },
 });

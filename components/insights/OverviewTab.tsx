@@ -27,20 +27,9 @@ import {
 } from '@/services/insightsEngine';
 import { FONT, IOS_TEXT } from '@/constants/typography';
 import { space } from '@/theme/shape';
+import { BRAND_ORANGE, SEMANTIC, readinessColor } from '@/theme/color';
 
-// Red -> amber -> green for readiness.
-function readinessColor(value: number): string {
-  const t = Math.max(0, Math.min(100, value)) / 100;
-  const mix = (a: number, b: number, s: number) => Math.round(a + (b - a) * s);
-  if (t <= 0.5) {
-    const s = t / 0.5;
-    return `rgb(${mix(239, 234, s)},${mix(68, 179, s)},${mix(68, 8, s)})`;
-  }
-  const s = (t - 0.5) / 0.5;
-  return `rgb(${mix(234, 34, s)},${mix(179, 197, s)},${mix(8, 94, s)})`;
-}
-
-const SPLIT_COLORS: Record<string, string> = { Push: '#f87116', Pull: '#3b82f6', Legs: '#22c55e' };
+const SPLIT_COLORS: Record<string, string> = { Push: BRAND_ORANGE, Pull: SEMANTIC.info, Legs: SEMANTIC.success };
 
 function mondayStart(): Date {
   const d = new Date();
@@ -204,7 +193,7 @@ export default function OverviewTab() {
               trailing={
                 <View style={styles.liftRight}>
                   <Text style={[styles.liftValue, { color: accent }]}>{fmtNum(lift.e1rm)} lb</Text>
-                  <PlatformIcon name={lift.trend === 'up' ? 'trending-up' : lift.trend === 'down' ? 'trending-down' : 'minus'} size={14} color={lift.trend === 'up' ? '#34c759' : lift.trend === 'down' ? '#ff453a' : colors.textMuted} />
+                  <PlatformIcon name={lift.trend === 'up' ? 'trending-up' : lift.trend === 'down' ? 'trending-down' : 'minus'} size={14} color={lift.trend === 'up' ? SEMANTIC.success : lift.trend === 'down' ? SEMANTIC.danger : colors.textMuted} />
                 </View>
               }
             />
@@ -217,7 +206,7 @@ export default function OverviewTab() {
                 label={m.muscle}
                 value={Math.min(m.sets / Math.max(m.recommended[1], 1), 1)}
                 valueText={`${m.sets}/${m.recommended[0]}-${m.recommended[1]}`}
-                color={m.sets < m.recommended[0] ? '#ff453a' : accent}
+                color={m.sets < m.recommended[0] ? SEMANTIC.danger : accent}
               />
             ))
           : null}
@@ -290,7 +279,7 @@ export default function OverviewTab() {
       {split.splits.some((s) => s.sets > 0) ? (
         <GroupedSection title="Training split this month" footer="Where your sets went, so you can spot an imbalance early.">
           {split.splits.filter((s) => s.sets > 0).map((s) => (
-            <MeterRow key={s.name} label={s.name} value={s.pct / 100} valueText={`${s.pct}%`} color={SPLIT_COLORS[s.name] ?? '#a855f7'} />
+            <MeterRow key={s.name} label={s.name} value={s.pct / 100} valueText={`${s.pct}%`} color={SPLIT_COLORS[s.name] ?? SEMANTIC.recovery} />
           ))}
         </GroupedSection>
       ) : null}
@@ -298,7 +287,7 @@ export default function OverviewTab() {
       {/* ─── Calories ─── */}
       {healthOn && calories.weeklyTotals.some((w) => w.calories > 0) ? (
         <GroupedSection title="Weekly calories burned" footer="Estimated from your logged workouts, week by week.">
-          <Spark values={calories.weeklyTotals.map((w) => w.calories)} color="#f87116" height={48} />
+          <Spark values={calories.weeklyTotals.map((w) => w.calories)} color={BRAND_ORANGE} height={48} />
         </GroupedSection>
       ) : null}
 

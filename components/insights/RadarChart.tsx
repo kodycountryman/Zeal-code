@@ -4,17 +4,18 @@ import Svg, { G, Path, Line, Polygon, Circle as SvgCircle } from 'react-native-s
 import { useZealTheme } from '@/context/AppContext';
 import { text } from '@/theme/type';
 import type { RadarCategory, RadarPercentileResult, RadarScoreSource } from '@/constants/strengthStandards';
+import { RADAR_AREA_COLORS } from '@/theme/color';
 
 // Fitness profile: a straight-edged hexagon through the six scores, its colour flowing from one area to the next.
 
 const RADAR_AXES: RadarCategory[] = ['upper_push', 'upper_pull', 'lower_body', 'core', 'conditioning', 'cardio'];
 export const RADAR_CATEGORY_COLORS: Record<RadarCategory, string> = {
-  upper_push: '#ef4444',
-  upper_pull: '#8b5cf6',
-  lower_body: '#22c55e',
-  core: '#3b82f6',
-  conditioning: '#f59e0b',
-  cardio: '#06b6d4',
+  upper_push: RADAR_AREA_COLORS.upper_push,
+  upper_pull: RADAR_AREA_COLORS.upper_pull,
+  lower_body: RADAR_AREA_COLORS.lower_body,
+  core: RADAR_AREA_COLORS.core,
+  conditioning: RADAR_AREA_COLORS.conditioning,
+  cardio: RADAR_AREA_COLORS.cardio,
 };
 export const RADAR_SOURCE_LABELS: Record<RadarScoreSource, string> = {
   benchmark: 'Benchmark',

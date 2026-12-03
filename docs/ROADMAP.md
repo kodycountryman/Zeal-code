@@ -533,9 +533,11 @@ Progress 2026-12-02: 20B-a to 20B-h built.
 - Not verified, needs the owner's phone: calories in the Health app, heart rate and calories merged into a run and a workout, one entry each in Apple Health
 
 ### Phase 21: Design system, the rest
-Status: **ACTIVE** (owner asked to start 2026-12-02; one step at a time, each signed off; now on 21a)
+Status: **ACTIVE** (owner asked to start 2026-12-02; one step at a time, each signed off; 21a signed off 2026-12-02, now on 21b)
 
 - 21a Insights, Athlete Profile, Awards on shared pieces; one Awards source (Athlete Profile lists milestones only, Insights adds badges); radar done in Phase 20
+  - DONE 2026-12-02 (owner sign-off): one awards list (`services/awards.ts`) in both places; shared `AwardRow` and `ProgressRing`; Running tab and mileage tracker moved off nested cards onto grouped rows; every 21a file reads zero hardcoded values (audit 1680)
+  - Fixed on the way: pace trend drew almost flat with its labels swapped; the weekly goal ring did not follow the real percentage; run badge names are no longer all capitals
 - 21b Onboarding, Paywall, Login and the rest
 - 21c System alerts to `confirm()` / `notice()`, toasts to `toast.show()`
 - 21d Workout tab second pass (owner OK for look changes); Run finished screen moved to the drawer look in Phase 20

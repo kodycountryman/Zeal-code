@@ -30,6 +30,9 @@ export const space = {
   6: 24,
 } as const;
 
+/** A round view of the given diameter. */
+export const circle = (size: number) => ({ width: size, height: size, borderRadius: size / 2 }) as const;
+
 /** Side gutter for screens and drawers. */
 export const GUTTER = 16;
 /** Minimum touch target. */

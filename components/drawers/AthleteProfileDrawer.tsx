@@ -7,34 +7,34 @@ import {
   TextInput,
   Image,
   Platform,
-  ActionSheetIOS,
-  Alert,
   ScrollView,
   DeviceEventEmitter,
 } from 'react-native';
-import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import * as ImagePicker from 'expo-image-picker';
 import { CLOSE_DRAWERS_EVENT } from '@/components/drawers/BaseDrawer';
 import Drawer from '@/components/ui/Drawer';
-import { notice } from '@/services/confirm';
+import { askChoice, notice } from '@/services/confirm';
 import { drawerNative } from '@/theme/drawer';
 import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
-import AchievementModal, { Achievement, getAchievementIcon } from '@/components/drawers/AchievementModal';
+import AchievementModal, { type Achievement } from '@/components/drawers/AchievementModal';
+import AwardRow, { AwardRing, toAchievement } from '@/components/insights/AwardRow';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import AdventMedal from '@/components/advent/AdventMedal';
 import PlanMedalArt from '@/components/medals/PlanMedalArt';
 import MedalShareCard from '@/components/medals/MedalShareCard';
-import { PLAN_SHARE_GRADIENTS } from '@/components/medals/shareStyles';
+import { ADVENT_SHARE, PLAN_SHARE_GRADIENTS } from '@/components/medals/shareStyles';
 import { captureAndShareCard } from '@/services/medalShare';
 import { MEDAL_TIERS, useMedalStore, type MedalTier } from '@/services/adventChallenge';
 import { tierLabel, usePlanMedalStore, type PlanMedal } from '@/services/planMedals';
 import { showProGate, PRO_GOLD } from '@/services/proGate';
 import { removeAvatarPhoto, saveAvatarPhoto } from '@/services/avatarPhoto';
-import { MILESTONES, computeMilestoneProgress, calcCurrentStreak } from '@/services/milestonesData';
+import { computeAwards, type Award } from '@/services/awards';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
-import { FONT, IOS_TEXT } from '@/constants/typography';
+import { withAlpha } from '@/theme/color';
+import { circle, iconSize, space, TOUCH_MIN } from '@/theme/shape';
+import { FONT, text } from '@/theme/type';
 
 interface Props {
   visible: boolean;
@@ -48,33 +48,9 @@ type SharePick =
   | { kind: 'plan'; medal: PlanMedal }
   | { kind: 'advent'; tier: MedalTier; year: number };
 
-function AchievementBadge({ icon, done, progress, size = 44 }: { icon: string; done: boolean; progress: number; size?: number }) {
-  const { colors, accent } = useZealTheme();
-  const r = size / 2 - 3;
-  const c = 2 * Math.PI * r;
-  return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <SvgCircle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={colors.border} strokeWidth={2.5} />
-        <SvgCircle
-          cx={size / 2} cy={size / 2} r={r} fill="none"
-          stroke={done ? accent : `${accent}66`} strokeWidth={2.5} strokeLinecap="round"
-          strokeDasharray={`${c * Math.min(1, Math.max(0, progress))} ${c}`}
-          transform={`rotate(-90 ${size / 2} ${size / 2})`}
-        />
-      </Svg>
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          {getAchievementIcon(icon, done ? accent : colors.textMuted, size * 0.36)}
-        </View>
-      </View>
-    </View>
-  );
-}
-
 export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, onOpenInsights, onOpenSettings }: Props) {
   const { colors, accent } = useZealTheme();
-  const { userName, setUserName, userPhotoUri, setUserPhotoUri, saveState } = useAppContext();
+  const { userName, setUserName, userPhotoUri, setUserPhotoUri, saveState, weight } = useAppContext();
   const christmasMedals = useMedalStore((st) => st.medals);
   const planMedals = usePlanMedalStore((st) => st.medals);
   const { hasPro, openPaywall } = useSubscription();
@@ -102,15 +78,8 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
     }
   }, [visible, userName]);
 
-  const milestones = useMemo(() => {
-    const streak = calcCurrentStreak(workoutHistory.map((l) => l.date));
-    const all = computeMilestoneProgress(workoutHistory.length, prHistory.length, streak);
-    return [...all].sort((a, b) => {
-      if (a.completed !== b.completed) return a.completed ? -1 : 1;
-      return b.current / b.target - a.current / a.target;
-    });
-  }, [workoutHistory, prHistory]);
-  const doneCount = milestones.filter((m) => m.completed).length;
+  // The same list Insights > Awards shows.
+  const awards = useMemo(() => computeAwards(workoutHistory, prHistory, weight), [workoutHistory, prHistory, weight]);
 
   // saveState() writes the values of the render it was made in, so save after the
   // new name or photo has rendered rather than right after setting it.
@@ -156,26 +125,20 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
   // With a photo already set, ask whether to change it or take it off.
   const handlePhotoPress = () => {
     if (!userPhotoUri) { void pickPhoto(); return; }
-    if (Platform.OS === 'ios') {
-      ActionSheetIOS.showActionSheetWithOptions(
-        { options: ['Choose new photo', 'Remove photo', 'Cancel'], destructiveButtonIndex: 1, cancelButtonIndex: 2 },
-        (i) => {
-          if (i === 0) void pickPhoto();
-          else if (i === 1) removePhoto();
-        },
-      );
-    } else {
-      Alert.alert('Profile photo', undefined, [
-        { text: 'Choose new photo', onPress: () => void pickPhoto() },
-        { text: 'Remove photo', style: 'destructive', onPress: removePhoto },
-        { text: 'Cancel', style: 'cancel' },
-      ]);
-    }
+    askChoice(
+      'Profile photo',
+      undefined,
+      [
+        { label: 'Choose new photo', onPress: () => void pickPhoto() },
+        { label: 'Remove photo', destructive: true, onPress: removePhoto },
+      ],
+      () => {},
+    );
   };
 
-  const openAchievement = (m: (typeof milestones)[number]) => {
+  const openAchievement = (a: Award) => {
     if (!hasPro) { showProGate('achievements', openPaywall); return; }
-    setSelectedAchievement({ id: m.id, iconName: m.icon, label: m.name, description: m.description, unlocked: m.completed, current: m.current, target: m.target });
+    setSelectedAchievement(toAchievement(a));
     setAchievementModalVisible(true);
   };
 
@@ -199,7 +162,7 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
   }, [planMedals, christmasMedals]);
 
   const lockedRow = (gate: 'aboutMe' | 'insights') => (hasPro ? undefined : () => showProGate(gate, openPaywall));
-  const crown = <PlatformIcon name="crown" size={14} color={PRO_GOLD} strokeWidth={2} />;
+  const crown = <PlatformIcon name="crown" size={iconSize.sm} color={PRO_GOLD} strokeWidth={2} />;
 
   // The off-screen poster for the medal being shared.
   const poster = sharePick ? (
@@ -219,8 +182,8 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
         <MedalShareCard
           ref={cardRef}
           art={<AdventMedal tier={sharePick.tier} size={170} />}
-          gradient={['#5a0f16', '#1d3a2a', '#0a1a12']}
-          glow="#ffd54a"
+          gradient={ADVENT_SHARE.gradient}
+          glow={ADVENT_SHARE.glow}
           eyebrow={`ADVENT RUN ${sharePick.year}`}
           title={`${MEDAL_TIERS.find((t) => t.tier === sharePick.tier)?.label ?? ''} Medal`}
           name="Christmas run challenge"
@@ -301,16 +264,16 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
                 onPress={() => (hasPro ? setView('achievements') : showProGate('achievements', openPaywall))}
                 accessibilityRole="button"
                 testID="profile-achievements"
-                style={({ pressed }) => [styles.achSummary, pressed && { backgroundColor: `${colors.border}55` }]}
+                style={({ pressed }) => [styles.achSummary, pressed && { backgroundColor: withAlpha(colors.border, 0.33) }]}
               >
                 <View style={styles.achTop}>
-                  <Text style={[styles.rowLabel, { color: colors.text }]}>{hasPro ? `${doneCount} of ${milestones.length} earned` : 'Achievements and milestones'}</Text>
+                  <Text style={[styles.rowLabel, { color: colors.text }]}>{hasPro ? `${awards.earned} of ${awards.total} earned` : 'Achievements and milestones'}</Text>
                   <View style={{ flex: 1 }} />
                   {hasPro ? <PlatformIcon name="chevron-right" size={13} color={colors.textMuted} strokeWidth={2.6} /> : crown}
                 </View>
                 <View style={[styles.achPreview, !hasPro && { opacity: 0.4 }]}>
-                  {milestones.slice(0, 5).map((m) => (
-                    <AchievementBadge key={m.id} icon={m.icon} done={m.completed} progress={m.target > 0 ? m.current / m.target : 0} size={44} />
+                  {awards.closest.slice(0, 5).map((a) => (
+                    <AwardRing key={a.id} item={a} size={TOUCH_MIN} />
                   ))}
                 </View>
               </Pressable>
@@ -334,26 +297,13 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
             ) : null}
           </>
         ) : (
-            <GroupedSection footer="Tap one to see what it takes.">
-              {milestones.map((m) => (
-                <Pressable
-                  key={m.id}
-                  onPress={() => openAchievement(m)}
-                  accessibilityRole="button"
-                  testID={`achievement-${m.id}`}
-                  style={({ pressed }) => [styles.achRow, pressed && { backgroundColor: `${colors.border}55` }]}
-                >
-                  <AchievementBadge icon={m.icon} done={m.completed} progress={m.target > 0 ? m.current / m.target : 0} size={40} />
-                  <View style={{ flex: 1, marginLeft: 12 }}>
-                    <Text style={[styles.rowLabel, { color: colors.text }]} numberOfLines={1}>{m.name}</Text>
-                    <Text style={[styles.rowSub, { color: colors.textSecondary }]} numberOfLines={1}>{m.description}</Text>
-                  </View>
-                  {m.completed
-                    ? <PlatformIcon name="check" size={16} color={accent} strokeWidth={3} />
-                    : <Text style={[styles.rowSub, { color: colors.textSecondary }]}>{m.current}/{m.target}</Text>}
-                </Pressable>
+          awards.groups.map((g) => (
+            <GroupedSection key={g.key} title={g.label}>
+              {g.items.map((a) => (
+                <AwardRow key={a.id} item={a} onPress={() => openAchievement(a)} testID={`achievement-${a.id}`} />
               ))}
             </GroupedSection>
+          ))
         )}
       </Drawer>
 
@@ -364,24 +314,22 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
 
 const styles = StyleSheet.create({
   offscreen: { position: 'absolute', left: -2000, top: 0 },
-  identity: { alignItems: 'center', paddingTop: 4, paddingBottom: 24 },
-  avatar: { width: 92, height: 92, borderRadius: 46, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  avatarImage: { width: 92, height: 92 },
-  photoAction: { ...IOS_TEXT.subheadline, ...FONT.medium, marginTop: 8 },
-  name: { ...IOS_TEXT.title2, ...FONT.bold, marginTop: 12, textAlign: 'center', maxWidth: 320 },
-  nameEdit: { marginTop: 12, alignItems: 'center', gap: 6 },
-  nameInput: { ...IOS_TEXT.title2, ...FONT.bold, minWidth: 180, textAlign: 'center', paddingVertical: 2, borderBottomWidth: 1.5 },
-  nameDone: { ...IOS_TEXT.subheadline, ...FONT.semibold },
-  plan: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
-  planText: { ...IOS_TEXT.subheadline, ...FONT.medium },
-  rowLabel: { ...IOS_TEXT.body, ...FONT.regular },
-  rowSub: { ...IOS_TEXT.footnote, ...FONT.regular, marginTop: 1 },
-  achSummary: { paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: 14, gap: 12 },
+  identity: { alignItems: 'center', paddingTop: space[1], paddingBottom: space[6] },
+  avatar: { ...circle(92), alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  avatarImage: { ...circle(92) },
+  photoAction: { ...text.subhead, ...FONT.medium, marginTop: space[2] },
+  name: { ...text.title, marginTop: space[3], textAlign: 'center', maxWidth: 320 },
+  nameEdit: { marginTop: space[3], alignItems: 'center', gap: space[2] },
+  nameInput: { ...text.title, minWidth: 180, textAlign: 'center', paddingVertical: 2, borderBottomWidth: 1.5 },
+  nameDone: { ...text.subhead, ...FONT.semibold },
+  plan: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginTop: space[2] },
+  planText: { ...text.subhead, ...FONT.medium },
+  rowLabel: { ...text.body },
+  achSummary: { paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: space[4], gap: space[3] },
   achTop: { flexDirection: 'row', alignItems: 'center' },
   achPreview: { flexDirection: 'row', justifyContent: 'space-between' },
-  achRow: { minHeight: 58, paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: 9, flexDirection: 'row', alignItems: 'center' },
-  shelf: { paddingHorizontal: 12, paddingVertical: 14, gap: 4 },
+  shelf: { paddingHorizontal: space[3], paddingVertical: space[4], gap: space[1] },
   medal: { width: 92, alignItems: 'center' },
-  medalLabel: { ...IOS_TEXT.footnote, ...FONT.semibold, marginTop: 4 },
-  medalSub: { ...IOS_TEXT.caption1, ...FONT.regular, marginTop: 1, maxWidth: 86, textAlign: 'center' },
+  medalLabel: { ...text.footnote, ...FONT.semibold, marginTop: space[1] },
+  medalSub: { ...text.caption, marginTop: 1, maxWidth: 86, textAlign: 'center' },
 });

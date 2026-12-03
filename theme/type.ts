@@ -60,5 +60,7 @@ export const text = {
   bigNumber: { fontSize: 30, lineHeight: 34, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.6 },
   /** The one headline figure at the top of a run or workout log. */
   heroNumber: { fontSize: 48, lineHeight: 56, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -1.5 },
+  /** Axis labels under bars and on charts. */
+  chartLabel: { fontSize: 11, lineHeight: 14, ...FONT.medium },
   statNumber: { fontSize: 22, lineHeight: 26, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.4 },
 } as const;

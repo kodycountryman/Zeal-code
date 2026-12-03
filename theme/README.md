@@ -35,6 +35,7 @@ Build screens from these (import from `@/components/ui`), not from raw `View`s w
 | `SwitchRow`, `SliderRow` (from `components/drawers/GroupedList`; `ListRow` also takes `subtitle` and `iconColor`) | An on/off setting, or a value on a slider, inside a grouped list | `theme/drawer.ts` |
 | `DateRow` (from `components/drawers/GroupedList`) | A date, or a time with `mode="time"`: Apple's compact pill on iOS, system dialog on Android | `theme/drawer.ts` |
 | `Button`, `Chip`, `Pill` | Actions, selectors, small tinted labels | `theme/` tokens |
+| `ProgressRing` (`components/ui/ProgressRing`) | A ring that fills to a share (awards, run badges, weekly goal) | `theme/color.ts` |
 | `PopupCard` | The one centered pop-up (record, medal, Pro intro): art, title, short line, one big button | `theme/` tokens; anything with a list or a field is a `Drawer` instead |
 | `ChoicePrompt` | A question with a few answers: system alert on iOS, `PopupCard` elsewhere | system |
 | `Stat`, `EmptyState` | Big number + label; "nothing here yet" | `theme/type.ts`, `theme/shape.ts` |

@@ -12,6 +12,7 @@ import Trinket, { TRINKETS } from '@/components/advent/Trinket';
 import { useAdventDoors } from '@/services/adventDoors';
 import { adventColor } from '@/theme/advent';
 import { space, text } from '@/theme';
+import { ADVENT_SHARE } from '@/components/medals/shareStyles';
 import MedalShareCard from '@/components/medals/MedalShareCard';
 import { captureAndShareCard } from '@/services/medalShare';
 import { FONT, IOS_TEXT } from '@/constants/typography';
@@ -93,8 +94,8 @@ export default function AdventSheet({ visible, onClose, advent, onStartRun }: Pr
           <MedalShareCard
             ref={cardRef}
             art={<AdventMedal tier={bestTier} size={170} />}
-            gradient={['#5a0f16', '#1d3a2a', '#0a1a12']}
-            glow="#ffd54a"
+            gradient={ADVENT_SHARE.gradient}
+            glow={ADVENT_SHARE.glow}
             eyebrow={`ADVENT RUN ${advent.year}`}
             title={`${tierName} Medal`}
             name="Christmas run challenge"

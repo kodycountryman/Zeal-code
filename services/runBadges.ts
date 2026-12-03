@@ -194,39 +194,39 @@ function computeLongestRunStreak(sortedDates: string[]): number {
 
 export const RUN_BADGES_DEFINITIONS: Omit<RunBadge, 'unlocked' | 'current'>[] = [
   // ─── Distance Milestones ────
-  { id: 'run_first_mile',     iconName: 'footprints', category: 'distance', label: 'FIRST MILE',     description: 'Cover your first mile in a single run.', target: 1 },
-  { id: 'run_first_5k',       iconName: 'medal',      category: 'distance', label: 'FIRST 5K',       description: 'Run your first 5K (3.1 miles).',        target: 1 },
-  { id: 'run_first_10k',      iconName: 'medal',      category: 'distance', label: 'FIRST 10K',      description: 'Run your first 10K (6.2 miles).',       target: 1 },
-  { id: 'run_first_half',     iconName: 'trophy',     category: 'distance', label: 'FIRST HALF',     description: 'Complete your first half marathon.',    target: 1 },
-  { id: 'run_first_marathon', iconName: 'trophy',     category: 'distance', label: 'FIRST MARATHON', description: 'Complete your first marathon.',          target: 1 },
-  { id: 'run_100_mi_club',    iconName: 'medal',      category: 'distance', label: '100-MILE CLUB',  description: 'Run 100 cumulative miles.',              target: 100 },
-  { id: 'run_500_mi_club',    iconName: 'trophy',     category: 'distance', label: '500-MILE CLUB',  description: 'Run 500 cumulative miles.',              target: 500 },
-  { id: 'run_1000_mi_club',   iconName: 'trophy',     category: 'distance', label: '1000-MILE CLUB', description: 'Run 1000 cumulative miles.',             target: 1000 },
+  { id: 'run_first_mile',     iconName: 'footprints', category: 'distance', label: 'First Mile',     description: 'Cover your first mile in a single run.', target: 1 },
+  { id: 'run_first_5k',       iconName: 'medal',      category: 'distance', label: 'First 5K',       description: 'Run your first 5K (3.1 miles).',        target: 1 },
+  { id: 'run_first_10k',      iconName: 'medal',      category: 'distance', label: 'First 10K',      description: 'Run your first 10K (6.2 miles).',       target: 1 },
+  { id: 'run_first_half',     iconName: 'trophy',     category: 'distance', label: 'First Half',     description: 'Complete your first half marathon.',    target: 1 },
+  { id: 'run_first_marathon', iconName: 'trophy',     category: 'distance', label: 'First Marathon', description: 'Complete your first marathon.',          target: 1 },
+  { id: 'run_100_mi_club',    iconName: 'medal',      category: 'distance', label: '100-Mile Club',  description: 'Run 100 cumulative miles.',              target: 100 },
+  { id: 'run_500_mi_club',    iconName: 'trophy',     category: 'distance', label: '500-Mile Club',  description: 'Run 500 cumulative miles.',              target: 500 },
+  { id: 'run_1000_mi_club',   iconName: 'trophy',     category: 'distance', label: '1000-Mile Club', description: 'Run 1000 cumulative miles.',             target: 1000 },
 
   // ─── Pace Achievements ──────
-  { id: 'run_sub_30_5k',  iconName: 'zap', category: 'pace', label: 'SUB-30 5K',  description: 'Run a 5K in under 30 minutes.' },
-  { id: 'run_sub_25_5k',  iconName: 'zap', category: 'pace', label: 'SUB-25 5K',  description: 'Run a 5K in under 25 minutes.' },
-  { id: 'run_sub_20_5k',  iconName: 'zap', category: 'pace', label: 'SUB-20 5K',  description: 'Run a 5K in under 20 minutes.' },
-  { id: 'run_sub_2h_half',  iconName: 'zap',    category: 'pace', label: 'SUB-2H HALF',     description: 'Run a half marathon in under 2:00:00.' },
-  { id: 'run_sub_145_half', iconName: 'zap',    category: 'pace', label: 'SUB-1:45 HALF',   description: 'Run a half marathon in under 1:45:00.' },
-  { id: 'run_sub_4h_mara',  iconName: 'trophy', category: 'pace', label: 'SUB-4H MARATHON', description: 'Finish a marathon in under 4:00:00.' },
-  { id: 'run_sub_330_mara', iconName: 'trophy', category: 'pace', label: 'SUB-3:30 MARATHON', description: 'Finish a marathon in under 3:30:00.' },
+  { id: 'run_sub_30_5k',  iconName: 'zap', category: 'pace', label: 'Sub-30 5K',  description: 'Run a 5K in under 30 minutes.' },
+  { id: 'run_sub_25_5k',  iconName: 'zap', category: 'pace', label: 'Sub-25 5K',  description: 'Run a 5K in under 25 minutes.' },
+  { id: 'run_sub_20_5k',  iconName: 'zap', category: 'pace', label: 'Sub-20 5K',  description: 'Run a 5K in under 20 minutes.' },
+  { id: 'run_sub_2h_half',  iconName: 'zap',    category: 'pace', label: 'Sub-2h Half',     description: 'Run a half marathon in under 2:00:00.' },
+  { id: 'run_sub_145_half', iconName: 'zap',    category: 'pace', label: 'Sub-1:45 Half',   description: 'Run a half marathon in under 1:45:00.' },
+  { id: 'run_sub_4h_mara',  iconName: 'trophy', category: 'pace', label: 'Sub-4h Marathon', description: 'Finish a marathon in under 4:00:00.' },
+  { id: 'run_sub_330_mara', iconName: 'trophy', category: 'pace', label: 'Sub-3:30 Marathon', description: 'Finish a marathon in under 3:30:00.' },
 
   // ─── Consistency ────────────
-  { id: 'run_streak_7',     iconName: 'flame',  category: 'consistency', label: 'RUN STREAK 7',  description: 'Run 7 days in a row.',  target: 7 },
-  { id: 'run_streak_30',    iconName: 'flame',  category: 'consistency', label: 'RUN STREAK 30', description: 'Run 30 days in a row.', target: 30 },
-  { id: 'run_4wk_consistency', iconName: 'shield', category: 'consistency', label: 'CONSISTENT', description: 'Run at least 4 days a week for 4 straight weeks.', target: 4 },
+  { id: 'run_streak_7',     iconName: 'flame',  category: 'consistency', label: '7-Day Run Streak',  description: 'Run 7 days in a row.',  target: 7 },
+  { id: 'run_streak_30',    iconName: 'flame',  category: 'consistency', label: '30-Day Run Streak', description: 'Run 30 days in a row.', target: 30 },
+  { id: 'run_4wk_consistency', iconName: 'shield', category: 'consistency', label: 'Consistent', description: 'Run at least 4 days a week for 4 straight weeks.', target: 4 },
 
   // ─── Variety ────────────────
-  { id: 'run_trail_blazer', iconName: 'compass', category: 'variety', label: 'TRAIL BLAZER',  description: 'Start runs from 5 distinct locations.', target: 5 },
-  { id: 'run_speed_demon',  iconName: 'zap',     category: 'variety', label: 'SPEED DEMON',   description: 'Complete 10 interval workouts.',         target: 10 },
-  { id: 'run_long_hauler',  iconName: 'medal',   category: 'variety', label: 'LONG HAULER',   description: 'Complete 10 long runs over 10 miles.',   target: 10 },
-  { id: 'run_early_riser',  iconName: 'zap',     category: 'variety', label: 'EARLY RISER',   description: 'Start 10 runs before 7 AM.',             target: 10 },
+  { id: 'run_trail_blazer', iconName: 'compass', category: 'variety', label: 'Trail Blazer',  description: 'Start runs from 5 distinct locations.', target: 5 },
+  { id: 'run_speed_demon',  iconName: 'zap',     category: 'variety', label: 'Speed Demon',   description: 'Complete 10 interval workouts.',         target: 10 },
+  { id: 'run_long_hauler',  iconName: 'medal',   category: 'variety', label: 'Long Hauler',   description: 'Complete 10 long runs over 10 miles.',   target: 10 },
+  { id: 'run_early_riser',  iconName: 'zap',     category: 'variety', label: 'Early Riser',   description: 'Start 10 runs before 7 AM.',             target: 10 },
 
   // ─── Special ────────────────
-  { id: 'run_negative_split', iconName: 'trophy', category: 'special', label: 'NEGATIVE SPLIT', description: 'Run the second half faster than the first.' },
-  { id: 'run_even_steven',    iconName: 'shield', category: 'special', label: 'EVEN STEVEN',    description: 'Hit every split within 15 seconds of your average.' },
-  { id: 'run_pr_crusher',     iconName: 'trophy', category: 'special', label: 'PR CRUSHER',     description: 'Set 3 run PRs in a single calendar month.', target: 3 },
+  { id: 'run_negative_split', iconName: 'trophy', category: 'special', label: 'Negative Split', description: 'Run the second half faster than the first.' },
+  { id: 'run_even_steven',    iconName: 'shield', category: 'special', label: 'Even Steven',    description: 'Hit every split within 15 seconds of your average.' },
+  { id: 'run_pr_crusher',     iconName: 'trophy', category: 'special', label: 'PR Crusher',     description: 'Set 3 run PRs in a single calendar month.', target: 3 },
 ];
 
 // ─── Per-Badge Compute Logic ───────────────────────────────────────────

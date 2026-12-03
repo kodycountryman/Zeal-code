@@ -25,6 +25,7 @@ import {
   type PRCategory,
 } from '@/services/insightsEngine';
 import { FONT, IOS_TEXT } from '@/constants/typography';
+import { BRAND_ORANGE, SEMANTIC } from '@/theme/color';
 
 const formatDate = (dateStr: string) => {
   try {
@@ -35,10 +36,10 @@ const formatDate = (dateStr: string) => {
 };
 
 const DIFFICULTY: { key: 'easy' | 'moderate' | 'hard' | 'brutal'; label: string; color: string }[] = [
-  { key: 'easy', label: 'Easy', color: '#34c759' },
-  { key: 'moderate', label: 'Moderate', color: '#ffb340' },
-  { key: 'hard', label: 'Hard', color: '#f87116' },
-  { key: 'brutal', label: 'Brutal', color: '#ff453a' },
+  { key: 'easy', label: 'Easy', color: SEMANTIC.success },
+  { key: 'moderate', label: 'Moderate', color: SEMANTIC.warning },
+  { key: 'hard', label: 'Hard', color: BRAND_ORANGE },
+  { key: 'brutal', label: 'Brutal', color: SEMANTIC.danger },
 ];
 
 export default function StatsTab() {

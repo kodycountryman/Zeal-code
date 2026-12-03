@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Animated, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useZealTheme } from '@/context/AppContext';
-import { FONT } from '@/constants/typography';
+import { SEGMENT_CAPSULE } from '@/theme/color';
+import { FONT, text } from '@/theme/type';
 
 /**
  * Text segmented control (iOS style): a rounded track with a sliding selected capsule.
@@ -21,6 +22,7 @@ export default function InsightsSegments<K extends string>({
   testIDPrefix?: string;
 }) {
   const { colors, isDark } = useZealTheme();
+  const capsule = SEGMENT_CAPSULE[isDark ? 'dark' : 'light'];
   const [width, setWidth] = useState(0);
   const index = Math.max(0, items.findIndex((i) => i.key === value));
   const slide = useRef(new Animated.Value(index)).current;
@@ -45,8 +47,8 @@ export default function InsightsSegments<K extends string>({
             styles.capsule,
             {
               width: segW,
-              backgroundColor: isDark ? 'rgba(255,255,255,0.16)' : '#ffffff',
-              borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)',
+              backgroundColor: capsule.fill,
+              borderColor: capsule.border,
               transform: [{ translateX: slide.interpolate({ inputRange: items.map((_, i) => i), outputRange: items.map((_, i) => i * segW) }) }],
             },
           ]}
@@ -76,9 +78,12 @@ export default function InsightsSegments<K extends string>({
   );
 }
 
+const TRACK = 38;
+const INSET = 3;
+
 const styles = StyleSheet.create({
-  track: { height: 38, borderRadius: 19, padding: 3, flexDirection: 'row', marginHorizontal: 16 },
-  capsule: { position: 'absolute', top: 3, left: 3, bottom: 3, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth },
+  track: { height: TRACK, borderRadius: TRACK / 2, padding: INSET, flexDirection: 'row', marginHorizontal: 16 },
+  capsule: { position: 'absolute', top: INSET, left: INSET, bottom: INSET, borderRadius: TRACK / 2 - INSET, borderWidth: StyleSheet.hairlineWidth },
   seg: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  label: { fontSize: 14 },
+  label: { fontSize: text.subhead.fontSize },
 });
