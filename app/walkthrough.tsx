@@ -16,11 +16,15 @@ import * as Haptics from 'expo-haptics';
 import WalkthroughPage from '@/components/walkthrough/WalkthroughPage';
 import type { AppIconName } from '@/constants/iconMap';
 import { setWalkthroughPromptState } from '@/services/walkthroughPrompt';
-import { FONT } from '@/constants/typography';
+import BrandButton from '@/components/ui/BrandButton';
+import { ACCENT_CHOICES, BRAND_ORANGE, SEMANTIC } from '@/theme/color';
+import { brandScreen, onDark } from '@/theme/brand';
+import { radius, space, circle } from '@/theme/shape';
+import { text, FONT } from '@/theme/type';
+import { card } from '@/theme/card';
 
 const { width: SW } = Dimensions.get('window');
-const ACCENT = '#f87116';
-const BG = '#0e0e0e';
+const [, CYAN, PINK, GREEN, VIOLET] = ACCENT_CHOICES;
 
 interface Page {
   icon: AppIconName;
@@ -32,43 +36,43 @@ interface Page {
 const PAGES: Page[] = [
   {
     icon: 'zap',
-    iconAccent: ACCENT,
+    iconAccent: BRAND_ORANGE,
     title: 'Welcome to Zeal+',
     body: 'A training studio in your pocket — workouts and runs that adapt to you, day by day.',
   },
   {
     icon: 'dumbbell',
-    iconAccent: '#3b82f6',
+    iconAccent: SEMANTIC.info,
     title: 'Today\'s Workout',
     body: 'Open Train and your session is already built — sets, reps, rest, all dialed in.',
   },
   {
     icon: 'calendar',
-    iconAccent: '#22c55e',
+    iconAccent: GREEN,
     title: 'Workout & Running Plans',
     body: 'Run a workout plan and a running plan side by side. Hybrid days mix both into one session.',
   },
   {
     icon: 'figure-run',
-    iconAccent: '#06b6d4',
+    iconAccent: CYAN,
     title: 'Outdoor Runs',
     body: 'Track every step with GPS, real-time pace, splits, and a route that keeps drawing — even when your screen is locked.',
   },
   {
     icon: 'trending-up',
-    iconAccent: '#8b5cf6',
+    iconAccent: VIOLET,
     title: 'Streaks & 75 Hard',
     body: 'Build streaks that stick. Tackle 75 Hard with the full checklist: workouts, water, reading, photo.',
   },
   {
     icon: 'user',
-    iconAccent: '#ec4899',
+    iconAccent: PINK,
     title: 'Your Profile, Your Pace',
     body: 'Tweak your goals, themes, and equipment in Settings. Replay this walkthrough anytime.',
   },
   {
     icon: 'party-popper',
-    iconAccent: '#22c55e',
+    iconAccent: GREEN,
     title: 'You\'re Ready',
     body: 'That\'s the tour. Let\'s go build something great.',
   },
@@ -111,8 +115,8 @@ export default function WalkthroughScreen() {
   return (
     <View style={styles.root}>
       <LinearGradient
-        colors={['#1a0a00', '#0e0e0e', '#0e0e0e']}
-        locations={[0, 0.4, 1]}
+        colors={brandScreen.wash}
+        locations={brandScreen.washStops}
         style={StyleSheet.absoluteFill}
       />
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
@@ -162,21 +166,7 @@ export default function WalkthroughScreen() {
             ))}
           </View>
 
-          <TouchableOpacity
-            style={styles.ctaBtn}
-            onPress={handleNext}
-            activeOpacity={0.88}
-            testID="walkthrough-cta"
-          >
-            <LinearGradient
-              colors={['#ff8c35', '#f87116', '#d96010']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.ctaGradient}
-            >
-              <Text style={styles.ctaText}>{isLastPage ? 'Get Started' : 'Next'}</Text>
-            </LinearGradient>
-          </TouchableOpacity>
+          <BrandButton label={isLastPage ? 'Get Started' : 'Next'} onPress={handleNext} testID="walkthrough-cta" />
         </View>
       </SafeAreaView>
     </View>
@@ -186,7 +176,7 @@ export default function WalkthroughScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: BG,
+    backgroundColor: brandScreen.bg,
   },
   safe: {
     flex: 1,
@@ -194,51 +184,35 @@ const styles = StyleSheet.create({
   topBar: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
-    paddingHorizontal: 24,
-    paddingTop: 8,
+    paddingHorizontal: space[6],
+    paddingTop: space[2],
     height: 36,
   },
   skipText: {
-    fontSize: 15,
+    ...text.subhead,
     ...FONT.medium,
-    color: 'rgba(255,255,255,0.55)',
+    color: onDark(0.55),
   },
   pager: {
     flex: 1,
   },
   bottomBlock: {
     paddingHorizontal: 28,
-    paddingBottom: 8,
-    gap: 24,
+    paddingBottom: space[2],
+    gap: space[6],
   },
   dots: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 8,
+    gap: space[2],
   },
   dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: 'rgba(255,255,255,0.18)',
+    ...circle(card.titleDot),
+    backgroundColor: onDark(0.18),
   },
   dotActive: {
     width: 22,
-    backgroundColor: ACCENT,
-  },
-  ctaBtn: {
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  ctaGradient: {
-    height: 56,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ctaText: {
-    fontSize: 17,
-    ...FONT.bold,
-    color: '#ffffff',
-    letterSpacing: 0.3,
+    borderRadius: radius.bar,
+    backgroundColor: BRAND_ORANGE,
   },
 });

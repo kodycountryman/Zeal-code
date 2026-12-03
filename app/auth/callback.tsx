@@ -4,6 +4,8 @@ import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
 import { useAppContext } from '@/context/AppContext';
 import { completeOAuthSignIn, getOrCreateProfile } from '@/services/supabase';
+import { BRAND_ORANGE } from '@/theme/color';
+import { brandScreen } from '@/theme/brand';
 
 export default function AuthCallbackScreen() {
   const router = useRouter();
@@ -41,7 +43,7 @@ export default function AuthCallbackScreen() {
 
   return (
     <View style={styles.root}>
-      <ActivityIndicator color="#f87116" />
+      <ActivityIndicator color={BRAND_ORANGE} />
     </View>
   );
 }
@@ -51,6 +53,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#0e0e0e',
+    backgroundColor: brandScreen.bg,
   },
 });

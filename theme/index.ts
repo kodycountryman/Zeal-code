@@ -7,3 +7,4 @@ export * from './card';
 export * from './drawer';
 export * from './toast';
 export * from './motion';
+export * from './brand';

@@ -7,7 +7,6 @@ import {
   Animated,
   Modal,
   ActivityIndicator,
-  Alert,
   Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,12 +16,13 @@ import type { AppIconName } from '@/constants/iconMap';
 import { useSubscription, PaywallVersion } from '@/context/SubscriptionContext';
 import { PRO_GOLD } from '@/services/proGate';
 import { SWIFT_REANIMATED_SPRING } from '@/constants/animation';
-import { FONT } from '@/constants/typography';
+import { notice } from '@/services/confirm';
+import { BRAND_ORANGE, ON_ACCENT } from '@/theme/color';
+import { brandType, onDark, paywallLook } from '@/theme/brand';
+import { radius, space, circle, GUTTER } from '@/theme/shape';
+import { FONT, IOS_TEXT, text } from '@/theme/type';
 
-const ORANGE = '#f87116';
-const BG = '#0c0c0f';
 const GOLD = PRO_GOLD;
-const WHITE = '#ffffff';
 
 const TERMS_URL = 'https://zealplus.app/terms-of-service.html';
 const PRIVACY_URL = 'https://zealplus.app/privacy-policy.html';
@@ -103,11 +103,11 @@ export default function PaywallModal({
   }, [visible]);
 
   useEffect(() => {
-    if (purchaseError) Alert.alert('Purchase Failed', purchaseError);
+    if (purchaseError) void notice('Purchase Failed', purchaseError);
   }, [purchaseError]);
 
   useEffect(() => {
-    if (restoreError) Alert.alert('Restore Failed', restoreError);
+    if (restoreError) void notice('Restore Failed', restoreError);
   }, [restoreError]);
 
   return (
@@ -135,7 +135,7 @@ export default function PaywallModal({
               activeOpacity={0.7}
               testID="paywall-close"
             >
-              <PlatformIcon name="x" size={16} color="rgba(255,255,255,0.45)" strokeWidth={2.5} />
+              <PlatformIcon name="x" size={16} color={onDark(0.45)} strokeWidth={2.5} />
             </TouchableOpacity>
 
             {/* ── Hero ── */}
@@ -154,7 +154,7 @@ export default function PaywallModal({
                 <View key={label}>
                   <View style={styles.featureDivider} />
                   <View style={styles.featureRow}>
-                    <PlatformIcon name={icon} size={15} color={WHITE} strokeWidth={1.75} />
+                    <PlatformIcon name={icon} size={15} color={ON_ACCENT} strokeWidth={1.75} />
                     <Text style={styles.featureLabel}>{label}</Text>
                     <Text style={styles.featureSub}>{sub}</Text>
                   </View>
@@ -172,7 +172,7 @@ export default function PaywallModal({
                     <Text style={styles.priceMo}>free</Text>
                   </View>
                   <Text style={styles.priceSubProminent}>
-                    Then {priceString ?? ''}/month, auto-renews monthly until canceled.
+                    Then {priceString ?? ''}/month,{'\n'}auto-renews monthly until canceled.
                   </Text>
                 </>
               ) : (
@@ -201,7 +201,7 @@ export default function PaywallModal({
                   testID="paywall-cta"
                 >
                   {isPurchasing
-                    ? <ActivityIndicator color="#fff" size="small" />
+                    ? <ActivityIndicator color={ON_ACCENT} size="small" />
                     : (
                       <View style={{ alignItems: 'center', gap: 2 }}>
                         <Text style={styles.ctaBtnText}>
@@ -233,7 +233,7 @@ export default function PaywallModal({
                   testID="paywall-restore"
                 >
                   {isRestoring
-                    ? <ActivityIndicator color="rgba(255,255,255,0.3)" size="small" />
+                    ? <ActivityIndicator color={onDark(0.3)} size="small" />
                     : <Text style={styles.footerLinkText}>Restore Purchases</Text>
                   }
                 </TouchableOpacity>
@@ -293,14 +293,14 @@ export function ConnectedPaywallModal() {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.82)',
+    backgroundColor: paywallLook.scrim,
     justifyContent: 'flex-end',
   },
   container: {
     height: '97%',
-    backgroundColor: BG,
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
+    backgroundColor: paywallLook.bg,
+    borderTopLeftRadius: paywallLook.radius,
+    borderTopRightRadius: paywallLook.radius,
     overflow: 'hidden',
   },
   safeArea: {
@@ -308,13 +308,11 @@ const styles = StyleSheet.create({
   },
   closeBtn: {
     position: 'absolute',
-    top: 16,
-    right: 16,
+    top: space[4],
+    right: space[4],
     zIndex: 10,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    ...circle(32),
+    backgroundColor: onDark(0.08),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -332,25 +330,20 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   zealProLabel: {
-    fontSize: 11,
+    ...text.chartLabel,
     ...FONT.bold,
     color: GOLD,
     letterSpacing: 4,
   },
   headline: {
-    fontSize: 38,
-    fontFamily: 'Outfit_800ExtraBold',
-    fontStyle: 'italic',
-    color: WHITE,
+    ...brandType.paywallHeadline,
+    color: ON_ACCENT,
     textAlign: 'center',
-    lineHeight: 44,
-    letterSpacing: -1,
     marginTop: 14,
   },
   subtext: {
-    fontSize: 15,
-    ...FONT.regular,
-    color: 'rgba(255,255,255,0.5)',
+    ...text.subhead,
+    color: onDark(0.5),
     textAlign: 'center',
     lineHeight: 22,
     marginTop: 10,
@@ -365,7 +358,7 @@ const styles = StyleSheet.create({
   },
   featureDivider: {
     height: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: onDark(0.1),
   },
   featureRow: {
     flexDirection: 'row',
@@ -375,14 +368,13 @@ const styles = StyleSheet.create({
   },
   featureLabel: {
     flex: 1,
-    fontSize: 14,
+    ...brandType.paywallRow,
     ...FONT.medium,
-    color: WHITE,
+    color: ON_ACCENT,
   },
   featureSub: {
-    fontSize: 12,
-    ...FONT.regular,
-    color: 'rgba(255,255,255,0.4)',
+    ...text.caption,
+    color: onDark(0.4),
     textAlign: 'right',
     flexShrink: 1,
   },
@@ -400,33 +392,32 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   priceAmount: {
-    fontSize: 48,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: WHITE,
-    letterSpacing: -1,
+    ...text.heroNumber,
     lineHeight: 52,
+    letterSpacing: -1,
+    color: ON_ACCENT,
     paddingRight: 2,
   },
   priceMo: {
-    fontSize: 16,
+    ...IOS_TEXT.callout,
     ...FONT.regular,
-    color: 'rgba(255,255,255,0.5)',
+    color: onDark(0.5),
     marginBottom: 8,
   },
   // Phase 12B: prominent variant for trial post-trial billing line
   priceSubProminent: {
-    fontSize: 14,
+    ...brandType.paywallRow,
     ...FONT.semibold,
-    color: 'rgba(255,255,255,0.78)',
+    color: onDark(0.78),
     marginTop: 6,
+    paddingHorizontal: GUTTER,
     textAlign: 'center',
     letterSpacing: 0.1,
   },
   priceSub: {
-    fontSize: 13,
-    ...FONT.regular,
-    color: 'rgba(255,255,255,0.35)',
-    marginTop: 4,
+    ...text.footnote,
+    color: onDark(0.35),
+    marginTop: space[1],
     textAlign: 'center',
     paddingHorizontal: 28,
   },
@@ -441,12 +432,12 @@ const styles = StyleSheet.create({
   },
   ctaBtn: {
     width: '100%',
-    backgroundColor: ORANGE,
-    borderRadius: 18,
+    backgroundColor: BRAND_ORANGE,
+    borderRadius: radius.button,
     paddingVertical: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: ORANGE,
+    shadowColor: BRAND_ORANGE,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 12,
@@ -456,24 +447,23 @@ const styles = StyleSheet.create({
     opacity: 0.75,
   },
   ctaBtnText: {
-    color: WHITE,
-    fontSize: 17,
+    ...text.headline,
+    color: ON_ACCENT,
     ...FONT.bold,
     letterSpacing: -0.2,
   },
   // Phase 12B: post-trial price line directly inside the CTA button so the
   // billing terms are visible at the moment of decision (App Store guideline 3.1.2c).
   ctaBtnSubText: {
-    color: 'rgba(255,255,255,0.85)',
-    fontSize: 12,
+    ...text.caption,
+    color: onDark(0.85),
     ...FONT.medium,
     letterSpacing: 0.2,
   },
   disclosureText: {
-    fontSize: 10,
-    lineHeight: 14,
+    ...brandType.legalSmall,
     ...FONT.regular,
-    color: 'rgba(255,255,255,0.35)',
+    color: onDark(0.35),
     textAlign: 'center',
     paddingHorizontal: 4,
   },
@@ -483,12 +473,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   footerLinkText: {
-    fontSize: 12,
-    ...FONT.regular,
-    color: 'rgba(255,255,255,0.3)',
+    ...text.caption,
+    color: onDark(0.3),
   },
   footerDot: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.2)',
+    ...text.caption,
+    color: onDark(0.2),
   },
 });

@@ -533,12 +533,15 @@ Progress 2026-12-02: 20B-a to 20B-h built.
 - Not verified, needs the owner's phone: calories in the Health app, heart rate and calories merged into a run and a workout, one entry each in Apple Health
 
 ### Phase 21: Design system, the rest
-Status: **ACTIVE** (owner asked to start 2026-12-02; one step at a time, each signed off; 21a signed off 2026-12-02, now on 21b)
+Status: **ACTIVE** (owner asked to start 2026-12-02; one step at a time, each signed off; 21a signed off 2026-12-02, 21b 2026-12-03, now on 21c)
 
 - 21a Insights, Athlete Profile, Awards on shared pieces; one Awards source (Athlete Profile lists milestones only, Insights adds badges); radar done in Phase 20
   - DONE 2026-12-02 (owner sign-off): one awards list (`services/awards.ts`) in both places; shared `AwardRow` and `ProgressRing`; Running tab and mileage tracker moved off nested cards onto grouped rows; every 21a file reads zero hardcoded values (audit 1680)
   - Fixed on the way: pace trend drew almost flat with its labels swapped; the weekly goal ring did not follow the real percentage; run badge names are no longer all capitals
 - 21b Onboarding, Paywall, Login and the rest
+  - DONE 2026-12-03 (owner sign-off, built 2026-12-02): Login, walkthrough, Paywall, onboarding, auth callback, not-found and error screens read zero hardcoded values (audit 1680 to 1528); new `theme/brand.ts` and shared `BrandButton`; their 6 system alerts already use `confirm()` / `notice()`; unused template `app/modal.tsx` removed
+  - Fixed on the way: Login was cramped for a returning user; walkthrough glow showed hard edges; Paywall price line ran to the screen edges
+  - Left for 21d to 21f: component leftovers (share cards, run pieces, in-workout walk-through and others)
 - 21c System alerts to `confirm()` / `notice()`, toasts to `toast.show()`
 - 21d Workout tab second pass (owner OK for look changes); Run finished screen moved to the drawer look in Phase 20
 - 21e Leftover cards: Home Outdoor / 75 Hard, in-run section cards

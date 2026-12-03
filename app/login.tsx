@@ -8,7 +8,6 @@ import {
   Linking,
   Dimensions,
   Image,
-  Alert,
   ActivityIndicator,
   Platform,
   ScrollView,
@@ -24,14 +23,17 @@ import { useAppContext } from '@/context/AppContext';
 // the native binary). expo-web-browser is fine to import statically.
 import * as WebBrowser from 'expo-web-browser';
 import { supabase, getOrCreateProfile, completeOAuthSignIn } from '@/services/supabase';
-import { FONT } from '@/constants/typography';
+import BrandButton from '@/components/ui/BrandButton';
+import { confirm, notice } from '@/services/confirm';
+import { BRAND_ORANGE, ON_ACCENT, withAlpha } from '@/theme/color';
+import { brandScreen, brandType, onDark } from '@/theme/brand';
+import { radius, space } from '@/theme/shape';
+import { FONT, IOS_TEXT, text } from '@/theme/type';
 
 WebBrowser.maybeCompleteAuthSession();
 
 const { width, height } = Dimensions.get('window');
 const COMPACT = height < 700;
-const ACCENT = '#f87116';
-const BG = '#0e0e0e';
 const OAUTH_REDIRECT_TO = 'zeal-plus://auth/callback';
 
 const BULLETS: { icon: AppIconName; text: string }[] = [
@@ -99,7 +101,7 @@ export default function LoginScreen() {
       }
     } catch (err: any) {
       if (err?.code !== 'ERR_REQUEST_CANCELED') {
-        Alert.alert('Sign In Failed', 'Could not sign in with Apple. Please try again.');
+        void notice('Sign In Failed', 'Could not sign in with Apple. Please try again.');
         __DEV__ && console.error('[Login] Apple sign in error:', err);
       }
     } finally {
@@ -143,7 +145,7 @@ export default function LoginScreen() {
         return;
       }
     } catch (err: any) {
-      Alert.alert('Sign In Failed', 'Could not sign in with Google. Please try again.');
+      void notice('Sign In Failed', 'Could not sign in with Google. Please try again.');
       __DEV__ && console.error('[Login] Google sign in error:', err);
     } finally {
       setGoogleLoading(false);
@@ -181,17 +183,15 @@ export default function LoginScreen() {
     });
   };
 
-  const handleGetStarted = () => {
+  const handleGetStarted = async () => {
     if (hasExistingAccount) {
-      Alert.alert(
-        'Start Over?',
-        `You already have a profile${displayName ? ` as ${displayName}` : ''}. Going through setup again will overwrite your current settings and preferences.`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Continue Anyway', style: 'destructive', onPress: proceedToOnboarding },
-        ],
-      );
-      return;
+      const ok = await confirm({
+        title: 'Start Over?',
+        message: `You already have a profile${displayName ? ` as ${displayName}` : ''}. Going through setup again will overwrite your current settings and preferences.`,
+        confirmLabel: 'Continue Anyway',
+        destructive: true,
+      });
+      if (!ok) return;
     }
     proceedToOnboarding();
   };
@@ -208,8 +208,8 @@ export default function LoginScreen() {
   return (
     <View style={styles.root}>
       <LinearGradient
-        colors={['#1a0a00', '#0e0e0e', '#0e0e0e']}
-        locations={[0, 0.4, 1]}
+        colors={brandScreen.wash}
+        locations={brandScreen.washStops}
         style={StyleSheet.absoluteFill}
       />
 
@@ -250,7 +250,7 @@ export default function LoginScreen() {
               {BULLETS.map(({ icon, text }, i) => (
                 <View key={i} style={styles.bulletRow}>
                   <View style={styles.bulletIconWrap}>
-                    <PlatformIcon name={icon} size={16} color={ACCENT} strokeWidth={2.5} />
+                    <PlatformIcon name={icon} size={16} color={BRAND_ORANGE} strokeWidth={2.5} />
                   </View>
                   <Text style={styles.bulletText} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>{text}</Text>
                 </View>
@@ -271,21 +271,7 @@ export default function LoginScreen() {
                 without linking would lose or skip that, so only Apple/Google show. */}
             {!isGuest && (<>
             <Animated.View style={{ transform: [{ scale: btnScale }] }}>
-              <TouchableOpacity
-                style={styles.ctaBtn}
-                onPress={handleGetStarted}
-                activeOpacity={0.88}
-                testID="get-started-btn"
-              >
-                <LinearGradient
-                  colors={['#ff8c35', '#f87116', '#d96010']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.ctaGradient}
-                >
-                  <Text style={styles.ctaText}>Get Started</Text>
-                </LinearGradient>
-              </TouchableOpacity>
+              <BrandButton label="Get Started" onPress={handleGetStarted} testID="get-started-btn" />
             </Animated.View>
 
             <View style={styles.orRow}>
@@ -305,10 +291,10 @@ export default function LoginScreen() {
                 testID="apple-signin-btn"
               >
                 {appleLoading ? (
-                  <ActivityIndicator size="small" color="rgba(255,255,255,0.7)" />
+                  <ActivityIndicator size="small" color={onDark(0.7)} />
                 ) : (
                   <>
-                    <PlatformIcon name="apple" size={18} color="#ffffff" />
+                    <PlatformIcon name="apple" size={18} color={ON_ACCENT} />
                     <Text style={styles.socialBtnText}>Continue with Apple</Text>
                   </>
                 )}
@@ -324,12 +310,10 @@ export default function LoginScreen() {
               testID="google-signin-btn"
             >
               {googleLoading ? (
-                <ActivityIndicator size="small" color="rgba(255,255,255,0.7)" />
+                <ActivityIndicator size="small" color={onDark(0.7)} />
               ) : (
                 <>
-                  <View style={styles.googleIconWrap}>
-                    <Text style={[styles.googleIconText, { fontSize: 18 }]}>G</Text>
-                  </View>
+                  <Text style={styles.googleIconText}>G</Text>
                   <Text style={styles.socialBtnText}>Continue with Google</Text>
                 </>
               )}
@@ -394,7 +378,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: BG,
+    backgroundColor: brandScreen.bg,
   },
   safe: {
     flex: 1,
@@ -402,16 +386,18 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
   },
+  // flexGrow (not flex) so a short screen scrolls instead of squeezing the blocks together.
   container: {
-    flex: 1,
+    flexGrow: 1,
     paddingHorizontal: 28,
     justifyContent: 'space-between',
-    paddingTop: 32,
-    paddingBottom: 16,
+    paddingTop: space[2],
+    paddingBottom: space[4],
+    gap: space[4],
   },
   logoBlock: {
     alignItems: 'center',
-    gap: 28,
+    gap: space[3],
   },
   logoWrap: {
     width: 140,
@@ -424,12 +410,9 @@ const styles = StyleSheet.create({
     height: 80,
   },
   headline: {
-    fontSize: 30,
-    ...FONT.bold,
-    color: '#ffffff',
+    ...brandType.headline,
+    color: ON_ACCENT,
     textAlign: 'center',
-    lineHeight: 38,
-    letterSpacing: -0.5,
   },
   bullets: {
     gap: 14,
@@ -442,69 +425,52 @@ const styles = StyleSheet.create({
   bulletIconWrap: {
     width: 36,
     height: 36,
-    borderRadius: 10,
-    backgroundColor: 'rgba(248,113,22,0.12)',
+    borderRadius: radius.sub,
+    backgroundColor: withAlpha(BRAND_ORANGE, 0.12),
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
   bulletText: {
     flex: 1,
-    fontSize: 15,
-    ...FONT.regular,
-    color: 'rgba(255,255,255,0.75)',
+    ...text.subhead,
+    color: onDark(0.75),
     lineHeight: 22,
   },
   taglineBlock: {
     alignItems: 'center',
-    gap: 4,
+    gap: space[1],
   },
   taglineWord: {
-    fontSize: 13,
+    ...IOS_TEXT.footnote,
     fontFamily: 'Outfit_800ExtraBold',
-    color: ACCENT,
+    color: BRAND_ORANGE,
     textTransform: 'lowercase',
     letterSpacing: -1.2,
   },
   tagline: {
-    fontSize: 13,
-    ...FONT.regular,
-    color: 'rgba(255,255,255,0.35)',
+    ...text.footnote,
+    color: onDark(0.35),
     textAlign: 'center',
     fontStyle: 'italic',
     lineHeight: 20,
   },
   bottomBlock: {
-    gap: 12,
-  },
-  ctaBtn: {
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  ctaGradient: {
-    height: 56,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ctaText: {
-    fontSize: 17,
-    ...FONT.bold,
-    color: '#ffffff',
-    letterSpacing: 0.3,
+    gap: space[3],
   },
   returnBtn: {
-    borderRadius: 16,
+    borderRadius: radius.button,
     borderWidth: 1.5,
-    borderColor: 'rgba(248,113,22,0.4)',
+    borderColor: withAlpha(BRAND_ORANGE, 0.4),
     height: 54,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(248,113,22,0.07)',
+    backgroundColor: withAlpha(BRAND_ORANGE, 0.07),
   },
   returnBtnText: {
-    fontSize: 16,
+    ...IOS_TEXT.callout,
     ...FONT.semibold,
-    color: 'rgba(248,113,22,0.9)',
+    color: withAlpha(BRAND_ORANGE, 0.9),
     letterSpacing: 0.2,
   },
   orRow: {
@@ -516,42 +482,36 @@ const styles = StyleSheet.create({
   orLine: {
     flex: 1,
     height: 1,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: onDark(0.1),
   },
   orText: {
-    fontSize: 12,
-    ...FONT.regular,
-    color: 'rgba(255,255,255,0.3)',
+    ...text.caption,
+    color: onDark(0.3),
     letterSpacing: 1,
   },
   socialBtn: {
-    borderRadius: 16,
+    borderRadius: radius.button,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
+    borderColor: onDark(0.15),
     height: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: onDark(0.06),
   },
   socialBtnDisabled: {
     opacity: 0.6,
   },
-  googleIconWrap: {
-    borderRadius: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   googleIconText: {
+    ...IOS_TEXT.headline,
     ...FONT.bold,
-    color: '#ffffff',
-    lineHeight: 22,
+    color: ON_ACCENT,
   },
   socialBtnText: {
-    fontSize: 15,
+    ...text.subhead,
     ...FONT.semibold,
-    color: 'rgba(255,255,255,0.85)',
+    color: onDark(0.85),
     letterSpacing: 0.2,
   },
   skipBtn: {
@@ -560,24 +520,23 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   skipBtnText: {
-    fontSize: 15,
+    ...text.subhead,
     ...FONT.semibold,
-    color: 'rgba(255,255,255,0.6)',
+    color: onDark(0.6),
   },
   legalRow: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 8,
+    gap: space[2],
     paddingTop: 2,
   },
   legalText: {
-    fontSize: 12,
-    ...FONT.regular,
-    color: 'rgba(255,255,255,0.3)',
+    ...text.caption,
+    color: onDark(0.3),
   },
   legalDot: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.2)',
+    ...text.caption,
+    color: onDark(0.2),
   },
 });

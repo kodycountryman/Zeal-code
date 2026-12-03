@@ -131,7 +131,6 @@ function RootLayoutNav() {
         name="walkthrough"
         options={{ presentation: 'modal', animation: 'slide_from_bottom', gestureEnabled: false }}
       />
-      <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
       <Stack.Screen
         name="live-track"
         options={{ presentation: 'modal', animation: 'slide_from_bottom', gestureEnabled: false }}

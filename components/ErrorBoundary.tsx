@@ -1,5 +1,8 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Colors, ON_ACCENT } from '@/theme/color';
+import { radius, space } from '@/theme/shape';
+import { text, FONT } from '@/theme/type';
 
 interface Props {
   children: React.ReactNode;
@@ -46,38 +49,38 @@ export default class ErrorBoundary extends React.Component<Props, State> {
   }
 }
 
+// Fixed dark tokens: this screen shows when the app (and its theme provider) may have crashed.
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a0a0a',
+    backgroundColor: Colors.dark.background,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 32,
   },
-  emoji: { fontSize: 48, marginBottom: 16 },
+  emoji: { fontSize: text.heroNumber.fontSize, marginBottom: space[4] },
   title: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#fff',
-    marginBottom: 8,
+    ...text.title,
+    color: Colors.dark.text,
+    marginBottom: space[2],
     textAlign: 'center',
   },
   message: {
-    fontSize: 15,
-    color: '#999',
+    ...text.subhead,
+    color: Colors.dark.textSecondary,
     textAlign: 'center',
     lineHeight: 22,
     marginBottom: 32,
   },
   button: {
-    backgroundColor: '#fff',
-    borderRadius: 14,
+    backgroundColor: ON_ACCENT,
+    borderRadius: radius.button,
     paddingVertical: 14,
     paddingHorizontal: 40,
   },
   buttonText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#0a0a0a',
+    ...text.subhead,
+    ...FONT.bold,
+    color: Colors.dark.background,
   },
 });

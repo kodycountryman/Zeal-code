@@ -27,18 +27,9 @@
   "fontSize": 115,
   "alert": 6
  },
- "app/+not-found.tsx": {
-  "total": 3,
-  "hex": 1,
-  "fontSize": 2
- },
  "app/_layout.tsx": {
   "total": 2,
   "alert": 2
- },
- "app/auth/callback.tsx": {
-  "total": 2,
-  "hex": 2
  },
  "app/live-track.tsx": {
   "total": 39,
@@ -47,35 +38,6 @@
   "radius": 10,
   "fontSize": 14,
   "alert": 4
- },
- "app/login.tsx": {
-  "total": 48,
-  "hex": 12,
-  "rgba": 16,
-  "radius": 5,
-  "fontSize": 12,
-  "alert": 3
- },
- "app/modal.tsx": {
-  "total": 6,
-  "hex": 2,
-  "rgba": 1,
-  "radius": 2,
-  "fontSize": 1
- },
- "app/onboarding.tsx": {
-  "total": 19,
-  "hex": 2,
-  "radius": 5,
-  "fontSize": 11,
-  "alert": 1
- },
- "app/walkthrough.tsx": {
-  "total": 21,
-  "hex": 15,
-  "rgba": 2,
-  "radius": 2,
-  "fontSize": 2
  },
  "components/AdventChallengeCard.tsx": {
   "total": 16,
@@ -108,12 +70,6 @@
  "components/CustomSlider.tsx": {
   "total": 1,
   "hex": 1
- },
- "components/ErrorBoundary.tsx": {
-  "total": 10,
-  "hex": 5,
-  "radius": 1,
-  "fontSize": 4
  },
  "components/ExerciseAnimationView.tsx": {
   "total": 7,
@@ -176,14 +132,6 @@
   "total": 3,
   "hex": 2,
   "radius": 1
- },
- "components/PaywallModal.tsx": {
-  "total": 36,
-  "hex": 4,
-  "rgba": 14,
-  "radius": 2,
-  "fontSize": 14,
-  "alert": 2
  },
  "components/PlatformIcon.tsx": {
   "total": 1,
@@ -569,13 +517,6 @@
   "total": 7,
   "rgba": 4,
   "radius": 3
- },
- "components/walkthrough/WalkthroughPage.tsx": {
-  "total": 7,
-  "hex": 1,
-  "rgba": 2,
-  "radius": 2,
-  "fontSize": 2
  },
  "context/SeventyFiveHardContext.tsx": {
   "total": 1,

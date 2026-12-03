@@ -27,7 +27,6 @@ const RULES = [
       'components/PaywallModal.tsx': [1, 'paywall'],
       'components/ui/PopupCard.tsx': [1, 'the shared centered pop-up'],
       'components/drawers/SheetCompat.tsx': [1, 'unused shell'],
-      'app/modal.tsx': [1, 'leftover template screen'],
     },
   },
   {

@@ -8,6 +8,7 @@ import DrawerHeader from '@/components/drawers/DrawerHeader';
 import { DateRow, GroupedSection, ListRow, MenuRow, OptionRow, SliderRow, SwitchRow } from '@/components/drawers/GroupedList';
 import { Card, CardSection, EmptyState, Pill, Stat, ToastView, confirm } from '@/components/ui';
 import Button from '@/components/Button';
+import BrandButton from '@/components/ui/BrandButton';
 import Chip from '@/components/Chip';
 import { useAppContext, useZealTheme, type AppTheme } from '@/context/AppContext';
 import {
@@ -176,6 +177,7 @@ export default function DesignGalleryDrawer({ visible, onClose }: Props) {
             <Button label="Secondary" onPress={() => {}} variant="secondary" fullWidth />
             <Button label="Tertiary" onPress={() => {}} variant="tertiary" />
             <Button label="Destructive" onPress={() => {}} variant="primary" destructive fullWidth />
+            <BrandButton label="Brand (Login, walkthrough)" onPress={() => {}} />
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
               <Chip label="Neutral" />
               <Chip label="Selected" variant="selectable" selected onPress={() => {}} />

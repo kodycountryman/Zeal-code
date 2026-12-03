@@ -3,9 +3,13 @@ import { View, Text, StyleSheet, Dimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import type { AppIconName } from '@/constants/iconMap';
-import { FONT } from '@/constants/typography';
+import { ON_ACCENT, withAlpha } from '@/theme/color';
+import { brandType, onDark } from '@/theme/brand';
+import { circle, space } from '@/theme/shape';
+import { FONT, IOS_TEXT } from '@/theme/type';
 
 const { width: SW } = Dimensions.get('window');
+const PAGE_PAD = 28;
 
 interface Props {
   icon: AppIconName;
@@ -26,10 +30,10 @@ export default function WalkthroughPage({ icon, iconAccent, title, body }: Props
     <View style={[styles.page, { width: SW }]}>
       <View style={styles.artBlock}>
         <LinearGradient
-          colors={[`${iconAccent}24`, `${iconAccent}06`, 'transparent']}
+          colors={['transparent', withAlpha(iconAccent, 0.12), 'transparent']}
           style={styles.glow}
         />
-        <View style={[styles.iconWrap, { borderColor: `${iconAccent}40` }]}>
+        <View style={[styles.iconWrap, { borderColor: withAlpha(iconAccent, 0.25) }]}>
           <PlatformIcon name={icon} size={68} color={iconAccent} strokeWidth={1.6} />
         </View>
       </View>
@@ -45,7 +49,7 @@ export default function WalkthroughPage({ icon, iconAccent, title, body }: Props
 const styles = StyleSheet.create({
   page: {
     flex: 1,
-    paddingHorizontal: 28,
+    paddingHorizontal: PAGE_PAD,
     justifyContent: 'space-between',
   },
   artBlock: {
@@ -54,21 +58,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
   },
+  // Fades out top and bottom and runs to the screen edges, so it never shows a hard edge.
   glow: {
     position: 'absolute',
     top: 0,
-    left: 0,
-    right: 0,
+    left: -PAGE_PAD,
+    right: -PAGE_PAD,
     bottom: 0,
-    borderRadius: 9999,
-    transform: [{ scale: 1.4 }],
   },
   iconWrap: {
-    width: 160,
-    height: 160,
-    borderRadius: 80,
+    ...circle(160),
     borderWidth: 1.5,
-    backgroundColor: 'rgba(255,255,255,0.03)',
+    backgroundColor: onDark(0.03),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -79,19 +80,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   title: {
-    fontSize: 30,
-    ...FONT.bold,
-    color: '#ffffff',
+    ...brandType.headline,
+    color: ON_ACCENT,
     textAlign: 'center',
-    lineHeight: 38,
-    letterSpacing: -0.5,
   },
   body: {
-    fontSize: 16,
+    ...IOS_TEXT.callout,
     ...FONT.regular,
-    color: 'rgba(255,255,255,0.65)',
+    color: onDark(0.65),
     textAlign: 'center',
     lineHeight: 24,
-    paddingHorizontal: 8,
+    paddingHorizontal: space[2],
   },
 });

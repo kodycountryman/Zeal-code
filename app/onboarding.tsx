@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   TextInput,
   Animated,
-  Alert,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
@@ -21,7 +20,11 @@ import { useAppContext, useZealTheme } from '@/context/AppContext';
 import type { FitnessLevel } from '@/context/AppContext';
 import { EQUIPMENT_CATEGORIES, EQUIPMENT_SETUP_OPTIONS, type EquipmentSetupKey } from '@/mocks/equipmentData';
 import { type TrainingGoal as Goal } from '@/constants/fitnessGoals';
-import { FONT } from '@/constants/typography';
+import { notice } from '@/services/confirm';
+import { BRAND_ORANGE, ON_ACCENT, withAlpha } from '@/theme/color';
+import { brandType } from '@/theme/brand';
+import { radius, space, circle, TOUCH_MIN, iconSize } from '@/theme/shape';
+import { FONT, IOS_TEXT, text } from '@/theme/type';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { PROFILE_SETUP_KEY } from '@/components/home/FinishProfileCard';
 
@@ -35,8 +38,6 @@ import { PROFILE_SETUP_KEY } from '@/components/home/FinishProfileCard';
 // weight, notifications, Health) is asked later, in context, so people reach
 // Home quickly; the sensible defaults below are used until then.
 // ─────────────────────────────────────────────────────────────────
-
-const ACCENT = '#f87116';
 
 const DEFAULT_PROFILE = {
   dateOfBirth: '1995-06-01',
@@ -149,7 +150,7 @@ export default function OnboardingScreen() {
     } catch (e) {
       console.error('[Onboarding] Failed to save profile:', e);
       setGenerating(false);
-      Alert.alert('Something went wrong', "We couldn't save your profile. Please try again.", [{ text: 'OK' }]);
+      void notice('Something went wrong', "We couldn't save your profile. Please try again.");
     }
   }, [ctx, name, goal, level, setup, customEquip, router]);
 
@@ -183,7 +184,7 @@ export default function OnboardingScreen() {
   if (generating) {
     return (
       <View style={[styles.generating, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={ACCENT} />
+        <ActivityIndicator size="large" color={BRAND_ORANGE} />
         <Text style={[styles.generatingTitle, { color: colors.text }]}>
           Building your first workout, {name.trim()}...
         </Text>
@@ -281,7 +282,7 @@ function ChoiceCard({
     <TouchableOpacity
       style={[
         styles.choice,
-        { backgroundColor: colors.card, borderColor: selected ? ACCENT : 'transparent' },
+        { backgroundColor: colors.card, borderColor: selected ? BRAND_ORANGE : 'transparent' },
         style,
       ]}
       onPress={onPress}
@@ -312,7 +313,7 @@ function NameStep({ name, onChange, onSubmit }: { name: string; onChange: (v: st
         autoFocus
         autoCapitalize="words"
         autoCorrect={false}
-        selectionColor={ACCENT}
+        selectionColor={BRAND_ORANGE}
       />
     </View>
   );
@@ -328,7 +329,7 @@ function GoalStep({ value, onChange }: { value: Goal | null; onChange: (v: Goal)
           const selected = value === g.key;
           return (
             <ChoiceCard key={g.key} selected={selected} onPress={() => onChange(g.key)} style={styles.goalCard}>
-              <PlatformIcon name={g.icon} size={26} color={selected ? ACCENT : colors.textSecondary} strokeWidth={2} />
+              <PlatformIcon name={g.icon} size={26} color={selected ? BRAND_ORANGE : colors.textSecondary} strokeWidth={2} />
               <Text style={[styles.goalLabel, { color: colors.text }]}>{g.key}</Text>
             </ChoiceCard>
           );
@@ -350,7 +351,7 @@ function LevelStep({ value, onChange }: { value: FitnessLevel | null; onChange: 
               <Text style={[styles.choiceTitle, { color: colors.text }]}>{l.label}</Text>
               <Text style={[styles.choiceDesc, { color: colors.textSecondary }]}>{l.desc}</Text>
             </View>
-            {value === l.key && <PlatformIcon name="check" size={20} color={ACCENT} strokeWidth={3} />}
+            {value === l.key && <PlatformIcon name="check" size={iconSize.md} color={BRAND_ORANGE} strokeWidth={3} />}
           </ChoiceCard>
         ))}
       </View>
@@ -368,14 +369,14 @@ function SetupStep({ value, onChange }: { value: EquipmentSetupKey | null; onCha
           const selected = value === o.key;
           return (
             <ChoiceCard key={o.key} selected={selected} onPress={() => onChange(o.key)}>
-              <View style={[styles.iconWrap, { backgroundColor: selected ? `${ACCENT}22` : colors.background }]}>
-                <PlatformIcon name={o.icon} size={20} color={selected ? ACCENT : colors.textSecondary} strokeWidth={2} />
+              <View style={[styles.iconWrap, { backgroundColor: selected ? withAlpha(BRAND_ORANGE, 0.13) : colors.background }]}>
+                <PlatformIcon name={o.icon} size={20} color={selected ? BRAND_ORANGE : colors.textSecondary} strokeWidth={2} />
               </View>
               <View style={styles.flex}>
                 <Text style={[styles.choiceTitle, { color: colors.text }]}>{o.label}</Text>
                 <Text style={[styles.choiceDesc, { color: colors.textSecondary }]} numberOfLines={2}>{o.desc}</Text>
               </View>
-              {selected && <PlatformIcon name="check" size={20} color={ACCENT} strokeWidth={3} />}
+              {selected && <PlatformIcon name="check" size={iconSize.md} color={BRAND_ORANGE} strokeWidth={3} />}
             </ChoiceCard>
           );
         })}
@@ -427,8 +428,8 @@ function CustomEquipmentStep({
                     activeOpacity={0.6}
                   >
                     <Text style={[styles.itemName, { color: on ? colors.text : colors.textSecondary }]}>{item.name}</Text>
-                    <View style={[styles.checkbox, { borderColor: on ? ACCENT : colors.border, backgroundColor: on ? ACCENT : 'transparent' }]}>
-                      {on && <PlatformIcon name="check" size={12} color="#fff" strokeWidth={3} />}
+                    <View style={[styles.checkbox, { borderColor: on ? BRAND_ORANGE : colors.border, backgroundColor: on ? BRAND_ORANGE : 'transparent' }]}>
+                      {on && <PlatformIcon name="check" size={12} color={ON_ACCENT} strokeWidth={3} />}
                     </View>
                   </TouchableOpacity>
                 );
@@ -446,26 +447,26 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   flex: { flex: 1 },
   progressTrack: { height: 2 },
-  progressFill: { height: 2, backgroundColor: ACCENT },
-  navRow: { height: 44, paddingHorizontal: 16, justifyContent: 'center' },
+  progressFill: { height: 2, backgroundColor: BRAND_ORANGE },
+  navRow: { height: TOUCH_MIN, paddingHorizontal: space[4], justifyContent: 'center' },
   backBtn: { width: 36, height: 36, alignItems: 'flex-start', justifyContent: 'center' },
-  step: { flex: 1, paddingHorizontal: 20, paddingTop: 4, gap: 24 },
-  heading: { gap: 8 },
-  title: { fontSize: 32, lineHeight: 38, letterSpacing: -0.5, ...FONT.bold },
-  subtitle: { fontSize: 16, lineHeight: 22, ...FONT.regular },
-  nameInput: { height: 58, borderRadius: 18, paddingHorizontal: 18, fontSize: 20, ...FONT.medium },
+  step: { flex: 1, paddingHorizontal: space[5], paddingTop: space[1], gap: space[6] },
+  heading: { gap: space[2] },
+  title: brandType.question,
+  subtitle: { ...IOS_TEXT.callout, lineHeight: 22, ...FONT.regular },
+  nameInput: { height: 58, borderRadius: radius.group, paddingHorizontal: 18, fontSize: IOS_TEXT.title3.fontSize, ...FONT.medium },
   list: { gap: 10 },
   choice: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    padding: 16,
-    borderRadius: 20,
+    padding: space[4],
+    borderRadius: radius.group,
     borderWidth: 1.5,
   },
-  choiceTitle: { fontSize: 17, ...FONT.semibold },
-  choiceDesc: { fontSize: 14, lineHeight: 19, marginTop: 2, ...FONT.regular },
-  iconWrap: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  choiceTitle: text.headline,
+  choiceDesc: { ...text.subhead, marginTop: 2 },
+  iconWrap: { ...circle(42), alignItems: 'center', justifyContent: 'center' },
   goalGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   goalCard: {
     width: '48%',
@@ -475,31 +476,31 @@ const styles = StyleSheet.create({
     gap: 14,
     paddingVertical: 18,
   },
-  goalLabel: { fontSize: 16, ...FONT.semibold },
-  customList: { gap: 10, paddingBottom: 16 },
-  category: { borderRadius: 18, overflow: 'hidden' },
+  goalLabel: { ...IOS_TEXT.callout, ...FONT.semibold },
+  customList: { gap: 10, paddingBottom: space[4] },
+  category: { borderRadius: radius.group, overflow: 'hidden' },
   categoryHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: space[4],
     paddingVertical: 15,
   },
-  categoryName: { fontSize: 16, ...FONT.semibold },
-  categoryRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  categoryCount: { color: ACCENT, fontSize: 14, ...FONT.semibold },
+  categoryName: { ...IOS_TEXT.callout, ...FONT.semibold },
+  categoryRight: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  categoryCount: { ...text.subhead, color: BRAND_ORANGE, ...FONT.semibold },
   itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: space[4],
     paddingVertical: 13,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  itemName: { fontSize: 15, ...FONT.regular, flex: 1, paddingRight: 12 },
-  checkbox: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  bottomBar: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12 },
+  itemName: { ...text.subhead, flex: 1, paddingRight: space[3] },
+  checkbox: { ...circle(22), borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  bottomBar: { paddingHorizontal: space[5], paddingTop: space[2], paddingBottom: space[3] },
   generating: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 32 },
-  generatingTitle: { fontSize: 22, textAlign: 'center', ...FONT.bold },
-  generatingSub: { fontSize: 15, textAlign: 'center', ...FONT.regular },
+  generatingTitle: { ...text.title, textAlign: 'center' },
+  generatingSub: { ...text.subhead, textAlign: 'center' },
 });
