@@ -3,7 +3,7 @@ import { AppState, Platform } from 'react-native';
 import { useAppContext } from '@/context/AppContext';
 import { mapHealthActivityToZealStyle, useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useRun } from '@/context/RunContext';
-import { syncFromHealth, useHealthSyncStatus } from '@/services/healthSync';
+import { flushPendingHealthWrites, mergeFromHealth, syncFromHealth, useHealthSyncStatus } from '@/services/healthSync';
 
 // Pulls new workouts from Apple Health / Health Connect when the app opens or returns to the
 // foreground (at most every few hours; see healthSync). Renders nothing.
@@ -34,16 +34,37 @@ export default function HealthAutoSync() {
     );
   }, []);
 
+  const merge = useCallback((force = false) => {
+    const { tracking: t, run: r } = latest.current;
+    return mergeFromHealth(
+      { workouts: t.workoutHistory, runs: r.runHistory, applyWorkouts: t.applyHealthData, applyRuns: r.applyHealthRunData },
+      { force },
+    );
+  }, []);
+
   useEffect(() => { void useHealthSyncStatus.getState().hydrate(); }, []);
 
   useEffect(() => {
     if (!enabled || !ready) return;
-    void sync(false);
+    const refresh = () => {
+      void flushPendingHealthWrites();
+      void sync(false);
+      void merge(false);
+    };
+    refresh();
     const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'active') void sync(false);
+      if (next === 'active') refresh();
     });
     return () => sub.remove();
-  }, [enabled, ready, sync]);
+  }, [enabled, ready, sync, merge]);
+
+  // A session just saved or imported: look for its Health data straight away.
+  const count = tracking.workoutHistory.length + run.runHistory.length;
+  useEffect(() => {
+    if (!enabled || !ready) return;
+    const timer = setTimeout(() => { void merge(true); }, 3000);
+    return () => clearTimeout(timer);
+  }, [enabled, ready, count, merge]);
 
   return null;
 }
@@ -52,14 +73,22 @@ export default function HealthAutoSync() {
 export function useSyncHealthNow() {
   const tracking = useWorkoutTracking();
   const run = useRun();
-  return useCallback(() => syncFromHealth(
-    {
-      workouts: tracking.workoutHistory,
-      runs: run.runHistory,
-      importWorkouts: tracking.importHealthWorkouts,
-      importRuns: run.importHealthRuns,
-      mapStyle: mapHealthActivityToZealStyle,
-    },
-    { force: true },
-  ), [tracking, run]);
+  return useCallback(async () => {
+    await flushPendingHealthWrites();
+    const added = await syncFromHealth(
+      {
+        workouts: tracking.workoutHistory,
+        runs: run.runHistory,
+        importWorkouts: tracking.importHealthWorkouts,
+        importRuns: run.importHealthRuns,
+        mapStyle: mapHealthActivityToZealStyle,
+      },
+      { force: true },
+    );
+    await mergeFromHealth(
+      { workouts: tracking.workoutHistory, runs: run.runHistory, applyWorkouts: tracking.applyHealthData, applyRuns: run.applyHealthRunData },
+      { force: true },
+    );
+    return added;
+  }, [tracking, run]);
 }

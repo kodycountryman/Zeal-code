@@ -7,6 +7,8 @@ import { useAppContext } from '@/context/AppContext';
 import * as CloudSync from '@/services/cloudSync';
 import type { GeneratedWorkout, WorkoutExercise } from '@/services/workoutEngine';
 import { healthService } from '@/services/healthService';
+import { saveSessionToHealth } from '@/services/healthSync';
+import type { HealthPatch } from '@/services/healthMerge';
 import { generateWorkoutAsync } from '@/services/aiWorkoutGenerator';
 import { generateWorkout, generateCoreFinisherFromEngine } from '@/services/workoutEngine';
 import { buildTrainingLog, buildFeedbackData } from '@/services/feedbackProjection';
@@ -158,6 +160,10 @@ export interface WorkoutLog {
   feedbackComplete?: boolean;
   /** Set when the log was pulled in from Apple Health / Health Connect, e.g. "Apple Watch". */
   importedFrom?: string;
+  /** Health workout whose data was merged into this session. */
+  healthWorkoutId?: string;
+  /** Where merged heart rate or calories came from, e.g. "Apple Watch". */
+  healthSource?: string;
   /** Set when generation honored an adaptive-deload override (rolling RPE
    *  elevated or muscle readiness depleted). Used by maybeAdaptiveDeload()
    *  to enforce its cooldown — don't auto-deload two sessions in a row.
@@ -1411,6 +1417,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       muscleGroups,
       muscleSetCounts,
       startTime: sessionStartISO,
+      endTime: new Date().toISOString(),
       feedbackComplete: false,
       // Persist the adaptive-deload marker so future days' override
       // cooldown check has a signal to read. Cleared after stamping.
@@ -1502,16 +1509,15 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       const endDate = new Date();
       const startDate = new Date(endDate.getTime() - durationSec * 1000);
       const estimatedCalories = Math.round(durationSec / 60 * 7);
-      healthService.writeWorkout({
-        startDate,
-        endDate,
-        activityType: activeWorkout?.style ?? 'Strength',
-        calories: estimatedCalories,
-        duration: Math.round(durationSec / 60),
-      }).then((success) => {
-        __DEV__ && console.log('[Tracking] Health write result:', success);
-      }).catch((e) => {
-        __DEV__ && console.log('[Tracking] Health write error:', e);
+      void saveSessionToHealth({
+        kind: 'workout',
+        data: {
+          startDate,
+          endDate,
+          activityType: activeWorkout?.style ?? 'Strength',
+          calories: estimatedCalories,
+          duration: Math.round(durationSec / 60),
+        },
       });
     }
 
@@ -1970,6 +1976,15 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     });
   }, []);
 
+  /** Heart rate, calories and source merged in from Apple Health, keyed by log id. */
+  const applyHealthData = useCallback((patches: Record<string, HealthPatch>) => {
+    setWorkoutHistory(hist => {
+      const updated = hist.map(l => (patches[l.id] ? { ...l, ...patches[l.id] } : l));
+      AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(updated.slice(0, 100))).catch(console.warn);
+      return updated;
+    });
+  }, []);
+
   const dismissDuplicate = useCallback((dupId: string) => {
     setDuplicateCandidates(prev => {
       const dup = prev.find(d => d.id === dupId);
@@ -2213,6 +2228,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     keepBothDuplicate,
     dismissDuplicate,
     importHealthWorkouts,
+    applyHealthData,
     historyLoaded,
     resetTrackingData,
   }), [
@@ -2236,7 +2252,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     getExerciseSuggestion, getLastSetsForExercise, previewSets, applyExternalSetLogs,
     pendingHealthImports, duplicateCandidates, healthImportReviewVisible, setHealthImportReviewVisible,
     acceptHealthImport, dismissHealthImport, mergeDuplicate, keepBothDuplicate, dismissDuplicate,
-    importHealthWorkouts, historyLoaded,
+    importHealthWorkouts, applyHealthData, historyLoaded,
     resetTrackingData,
   
     updateWorkoutLog,

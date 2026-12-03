@@ -12,7 +12,7 @@ import {
   RADAR_SOURCE_LABELS,
 } from '@/components/insights/RadarChart';
 import { useZealTheme } from '@/context/AppContext';
-import { getNextTierTarget, TIER_COLORS, type RadarCategory, type RadarPercentileResult } from '@/constants/strengthStandards';
+import { findStandard, getNextTierTarget, TIER_COLORS, type RadarCategory, type RadarPercentileResult } from '@/constants/strengthStandards';
 import { drawerNative } from '@/theme/drawer';
 import { space } from '@/theme/shape';
 import { text } from '@/theme/type';
@@ -54,7 +54,7 @@ export default function AxisDrawer({ category, data, sex, bodyweight, onClose }:
                 }
               />
               {area.drivingExercise ? (
-                <ListRow label={area.drivingExercise} subtitle="Based on your best lift" value={`${fmtNum(area.drivingE1RM ?? 0)} lb`} />
+                <ListRow label={area.drivingExercise} subtitle={findStandard(area.drivingExercise)?.exerciseName === 'Pull-Up' ? 'Best lift, including bodyweight' : 'Based on your best lift'} value={`${fmtNum(area.drivingE1RM ?? 0)} lb`} />
               ) : (
                 <ListRow label="Based on" value={RADAR_SOURCE_LABELS[area.source]} />
               )}

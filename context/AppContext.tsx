@@ -245,7 +245,7 @@ function rollLoginStreak(savedStreak: number, savedDate: string): { streak: numb
   return { streak: 1, date: today };
 }
 
-function getAgeFromDateOfBirth(dateOfBirth: string): number | null {
+export function getAgeFromDateOfBirth(dateOfBirth: string): number | null {
   if (!dateOfBirth) return null;
   const dob = new Date(dateOfBirth);
   if (Number.isNaN(dob.getTime())) return null;

@@ -20,7 +20,7 @@ export const RADAR_SOURCE_LABELS: Record<RadarScoreSource, string> = {
   benchmark: 'Benchmark',
   volume_estimate: 'Volume estimate',
   core_volume: 'Core volume',
-  training_mix: 'Training mix',
+  training_mix: 'Hard minutes',
   recent_runs: 'Recent runs',
   missing: 'Needs data',
 };
@@ -28,7 +28,7 @@ export const RADAR_SOURCE_COPY: Record<RadarScoreSource, string> = {
   benchmark: 'Compared against bodyweight-normalized compound lift standards.',
   volume_estimate: 'Estimated from recent logged sets because no benchmark lift is available.',
   core_volume: 'Estimated from core exercise volume over the last 4 weeks.',
-  training_mix: 'Estimated from conditioning sessions and metcon-style exercises.',
+  training_mix: 'Hard minutes a week over the last 4 weeks: HIIT, CrossFit, Hyrox, hard runs and anything at a high heart rate.',
   recent_runs: 'Built from recent runs: volume, frequency, and pace.',
   missing: 'Not enough logged data yet.',
 };
@@ -44,8 +44,8 @@ export const RADAR_IMPROVE_COPY: Record<RadarCategory, string> = {
   upper_push: 'Log bench press or overhead press for the cleanest score.',
   upper_pull: 'Log rows or pull-ups; weighted pull-ups improve precision.',
   lower_body: 'Log squats or deadlifts for the best lower-body benchmark.',
-  core: 'Log planks, weighted core work, carries, and anti-rotation moves.',
-  conditioning: 'Log HIIT, CrossFit, Hyrox, sled, rower, or interval sessions.',
+  core: 'Log planks, weighted core work and anti-rotation moves.',
+  conditioning: 'Add HIIT, CrossFit, Hyrox, interval or tempo runs. About 75 hard minutes a week scores around 60.',
   cardio: 'Log outdoor or treadmill runs; consistent weekly mileage improves this axis.',
 };
 

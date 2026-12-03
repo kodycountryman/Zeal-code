@@ -17,6 +17,8 @@ import {
   DEFAULT_RUN_PREFERENCES,
 } from '@/types/run';
 import { runTrackingService, TrackingSnapshot, downsampleRoute } from '@/services/runTrackingService';
+import { saveSessionToHealth } from '@/services/healthSync';
+import type { HealthPatch } from '@/services/healthMerge';
 import { healthService } from '@/services/healthService';
 import { detectNewPRs, mergePRs, prTypeLabel } from '@/services/runPRService';
 import { withElevation, withElevationPR } from '@/services/runElevation';
@@ -907,13 +909,16 @@ export const [RunProvider, useRun] = createContextHook(() => {
       const startDate = new Date(run.startTime);
       const endDate = new Date(run.endTime);
       const durationMin = Math.round(run.durationSeconds / 60);
-      void healthService.writeRunWorkout({
-        startDate,
-        endDate,
-        distanceMeters: run.distanceMeters,
-        duration: durationMin,
-        calories: run.calories ?? undefined,
-        runType: 'running',
+      void saveSessionToHealth({
+        kind: 'run',
+        data: {
+          startDate,
+          endDate,
+          distanceMeters: run.distanceMeters,
+          duration: durationMin,
+          calories: run.calories ?? undefined,
+          runType: 'running',
+        },
       });
     }
 
@@ -1007,6 +1012,15 @@ export const [RunProvider, useRun] = createContextHook(() => {
     });
     return logs.length;
   }, [preferences.units]);
+
+  /** Heart rate, calories and source merged in from Apple Health, keyed by run id. */
+  const applyHealthRunData = useCallback((patches: Record<string, HealthPatch & { splits?: RunLog['splits'] }>) => {
+    setRunHistory(prev => {
+      const updated = prev.map(l => (patches[l.id] ? { ...l, ...patches[l.id] } : l));
+      persistRunHistory(updated).catch(() => {});
+      return updated;
+    });
+  }, []);
 
   const saveRunTentative = useCallback(async (run: RunLog): Promise<void> => {
     const tentative: RunLog = { ...run, isTentative: true };
@@ -1330,6 +1344,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
     stopRun,
     saveRun,
     importHealthRuns,
+    applyHealthRunData,
     discardRun,
 
     // Actions — recovery
@@ -1357,7 +1372,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
     lastSavedRun, lastNewPRs, lastNewBadges,
     intervalSnapshot, skipIntervalSegment, getIntervalSegments,
     setTreadmillSpeed, setTreadmillIncline,
-    startRun, pauseRun, resumeRun, stopRun, saveRun, importHealthRuns, discardRun, discardPendingRun, recoverPendingRun,
+    startRun, pauseRun, resumeRun, stopRun, saveRun, importHealthRuns, applyHealthRunData, discardRun, discardPendingRun, recoverPendingRun,
     updatePreferences, deleteRun, updateRun,
     saveRunTentative, completeTentativeSave, deleteTentativeRun,
     scheduleRunReminderForDay, clearRunReminder,

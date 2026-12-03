@@ -316,7 +316,7 @@ export default function WorkoutLogDetail() {
 
             {/* Details: only rows that have data */}
             {(log.rpe > 0 || hasNumbers || (log.muscleGroups?.length ?? 0) > 0 || (!log.isManualLog && log.whatWentWell.length > 0)) && (
-              <GroupedSection title="Details">
+              <GroupedSection title="Details" footer={log.healthSource ? `Heart rate and calories added from ${log.healthSource}.` : undefined}>
                 {(log.muscleGroups?.length ?? 0) > 0 && <ListRow label="Muscles" value={log.muscleGroups!.join(', ')} />}
                 {log.isManualLog && log.rpe > 0 && <ListRow label="How it felt" value={feltLabel} />}
                 {!log.isManualLog && log.rpe > 0 && <ListRow label="Effort" value={`${log.rpe} / 10`} />}

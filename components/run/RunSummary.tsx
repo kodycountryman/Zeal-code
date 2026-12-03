@@ -35,9 +35,9 @@ type Mode = 'post_run' | 'log_view';
 const WINTER_GROUP = { backgroundColor: 'rgba(170,205,255,0.10)', borderColor: 'rgba(200,225,255,0.28)', borderWidth: 1 } as const;
 
 /** One titled block of the summary, drawn like a section of any other drawer. */
-function Block({ winter, title, children }: { winter: boolean; title?: string; children: React.ReactNode }) {
+function Block({ winter, title, footer, children }: { winter: boolean; title?: string; footer?: string; children: React.ReactNode }) {
   return (
-    <GroupedSection title={title} style={styles.flush} groupStyle={winter ? WINTER_GROUP : undefined}>
+    <GroupedSection title={title} footer={footer} style={styles.flush} groupStyle={winter ? WINTER_GROUP : undefined}>
       <View style={styles.blockBody}>{children}</View>
     </GroupedSection>
   );
@@ -289,7 +289,7 @@ export default function RunSummary({
 
       {/* ─── Heart rate ──────────────────────────────────────────────── */}
       {(log.averageHeartRate || log.splits.some(s => s.averageHeartRate)) && (
-        <Block winter={winter} title="Heart rate">
+        <Block winter={winter} title="Heart rate" footer={log.healthSource ? `Added from ${log.healthSource}.` : undefined}>
           <HeartRateChart
             splits={log.splits}
             averageHeartRate={log.averageHeartRate}

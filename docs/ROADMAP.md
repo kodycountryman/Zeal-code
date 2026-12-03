@@ -509,7 +509,7 @@ Added by the owner 2026-12-02 (done, same commit):
 - Noticed, not changed: Insights > Running > Pace trend is a nearly flat line too
 
 ### Phase 20B: Apple Health merge and radar scores
-Status: **ACTIVE** (owner added and started it 2026-12-02)
+Status: **BUILT 2026-12-02 and committed, phone check open** (owner moved on to Phase 21 the same day)
 
 Apple Health (built first):
 - 20B-a Fix the unit Zeal saves calories in (check a Zeal workout in the Health app before and after)
@@ -525,8 +525,15 @@ Radar scores:
 
 Done when: matching and scoring have unit tests; a run and a workout recorded on a watch at the same time show heart rate and calories on the phone, once each in Apple Health; the sample lifts from the 2026-12-02 audit score in the right areas.
 
+Progress 2026-12-02: 20B-a to 20B-h built.
+- Tests: `npm run audit:health` (11 matching + 13 merge) and `npm run audit:radar` (9) pass; engine sweep 972 of 972 ok
+- Radar seen in the simulator: Conditioning now scores from the test account's runs
+- Saving to Health: once a watch workout has been seen, Zeal's copy waits 30 minutes (written at the next app open) and is dropped if the watch recorded the session
+- Past sessions: the first merge looks back 90 days
+- Not verified, needs the owner's phone: calories in the Health app, heart rate and calories merged into a run and a workout, one entry each in Apple Health
+
 ### Phase 21: Design system, the rest
-Status: **LATER** (one step at a time, each signed off)
+Status: **ACTIVE** (owner asked to start 2026-12-02; one step at a time, each signed off; now on 21a)
 
 - 21a Insights, Athlete Profile, Awards on shared pieces; one Awards source (Athlete Profile lists milestones only, Insights adds badges); radar done in Phase 20
 - 21b Onboarding, Paywall, Login and the rest

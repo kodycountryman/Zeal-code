@@ -8,7 +8,7 @@ import { Block, Bars, EmptyRow, MeterRow, ProRow, Spark, StatTiles, Trend, fmtDu
 import { RadarChart } from '@/components/insights/RadarChart';
 import AxisDrawer from '@/components/insights/AxisDrawer';
 import { useInsightsSource } from '@/components/insights/useInsightsSource';
-import { useZealTheme } from '@/context/AppContext';
+import { useZealTheme, getAgeFromDateOfBirth } from '@/context/AppContext';
 import { showProGate } from '@/services/proGate';
 import { healthService } from '@/services/healthService';
 import { calcCurrentStreak } from '@/services/milestonesData';
@@ -76,8 +76,8 @@ export default function OverviewTab() {
   const bodyweight = ctx.weight || 160;
 
   const radar = useMemo(
-    () => getRadarPercentiles(sex, bodyweight, prHistory, history, runHistory),
-    [sex, bodyweight, prHistory, history, runHistory],
+    () => getRadarPercentiles(sex, bodyweight, prHistory, history, runHistory, getAgeFromDateOfBirth(ctx.dateOfBirth)),
+    [sex, bodyweight, prHistory, history, runHistory, ctx.dateOfBirth],
   );
   const scored = radar.filter((d) => d.percentile !== null).length;
 

@@ -467,7 +467,16 @@ class HealthService {
     return { steps, activeCalories, restingHeartRate: restingBpm ?? recentHeartRate, hrvMs, sleepHours, bodyWeightLbs };
   }
 
-  async getRecentWorkouts(days: number = 7): Promise<HealthWorkoutSession[]> {
+  /** Every heart rate reading between two times. iOS only. */
+  async getHeartRateSamples(start: Date, end: Date): Promise<{ t: number; bpm: number; sourceName?: string }[]> {
+    const samples = await this._ahk(
+      (ahk, done) => ahk.getHeartRateSamples({ startDate: start.toISOString(), endDate: end.toISOString(), ascending: true }, done),
+      (res: any[]) => res.map((r) => ({ t: new Date(r.startDate).getTime(), bpm: r.value as number, sourceName: r.sourceName as string | undefined })),
+    );
+    return samples ?? [];
+  }
+
+  async getRecentWorkouts(days: number = 7, limit: number = 100): Promise<HealthWorkoutSession[]> {
     await this._waitForPendingInit();
     if (!this._initialized || !this._permissionsGranted) {
       __DEV__ && console.log('[HealthService] getRecentWorkouts skipped — not connected');
@@ -486,7 +495,7 @@ class HealthService {
         const options = {
           startDate: since.toISOString(),
           endDate: now.toISOString(),
-          limit: 100,
+          limit,
         };
         this._appleHealthKit.getAnchoredWorkouts(options, (err: any, results: any) => {
           const rows: any[] = Array.isArray(results?.data) ? results.data : [];
@@ -570,7 +579,8 @@ class HealthService {
           startDate: data.startDate.toISOString(),
           endDate: data.endDate.toISOString(),
           duration: data.duration,
-          energyBurned: data.calories ?? 0,
+          // The library only knows small calories; 1 kcal is 1000 of them.
+          energyBurned: (data.calories ?? 0) * 1000,
           energyBurnedUnit: 'calorie',
         };
         this._appleHealthKit.saveWorkout(options, (err: any, result: any) => {
@@ -629,7 +639,7 @@ class HealthService {
           startDate: data.startDate.toISOString(),
           endDate: data.endDate.toISOString(),
           duration: data.duration,
-          energyBurned: data.calories ?? 0,
+          energyBurned: (data.calories ?? 0) * 1000,
           energyBurnedUnit: 'calorie',
           distance: data.distanceMeters,
           distanceUnit: 'meter',

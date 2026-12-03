@@ -13,6 +13,9 @@
  *   elite     → 80-95th+  (competitive)
  */
 
+import { getZealExerciseDatabase } from '@/mocks/exerciseDatabase';
+import { estimateMaxHR } from '@/services/runHRZones';
+
 export type RadarCategory =
   | 'upper_push'
   | 'upper_pull'
@@ -304,10 +307,11 @@ interface LogEntry {
   workoutStyle?: string;
   duration: number;
   date: string;
+  averageHeartRate?: number | null;
   exercises?: Array<{
     exerciseName: string;
     muscleGroup?: string;
-    sets: Array<{ weight: number; reps: number }>;
+    sets: Array<{ weight: number; reps: number; done?: boolean }>;
   }>;
 }
 
@@ -316,7 +320,48 @@ interface RunHistoryEntry {
   distanceMeters: number;
   durationSeconds: number;
   averagePaceSecondsPerMeter?: number | null;
+  runType?: string;
+  averageHeartRate?: number | null;
 }
+
+// ─── Which area an exercise trains ────────────────────────────────────────────
+export type StrengthArea = 'upper_push' | 'upper_pull' | 'lower_body' | 'core';
+
+function areaForMuscle(muscle: string): StrengthArea | null {
+  const m = muscle.toLowerCase().replace(/[ -]/g, '_');
+  const has = (...parts: string[]) => parts.some((p) => m.includes(p));
+  if (has('rear_delt')) return 'upper_pull';
+  if (has('lower_back', 'quad', 'ham', 'glute', 'hip', 'adductor', 'abductor', 'calf', 'calves', 'leg')) return 'lower_body';
+  if (has('core', 'oblique', 'transverse', 'pelvic', 'abdom') || m === 'abs') return 'core';
+  if (has('chest', 'pec', 'delt', 'shoulder', 'tricep')) return 'upper_push';
+  if (has('lats', 'back', 'rhomboid', 'trap', 'bicep', 'forearm', 'neck') || m === 'lat') return 'upper_pull';
+  return null;
+}
+
+let areaByName: Map<string, StrengthArea | null> | null = null;
+
+/**
+ * The area an exercise counts toward, from its main muscle in the exercise database (cardio
+ * moves count toward none). Exercises not in the database use the muscle saved with the log.
+ */
+export function areaForExercise(name: string, muscleGroup?: string): StrengthArea | null {
+  if (!areaByName) {
+    const entries = getZealExerciseDatabase().map((e) => ({
+      names: [e.name, ...(e.aliases ?? [])],
+      area: e.movement_pattern === 'cardio' ? null : areaForMuscle(e.primary_muscles[0] ?? ''),
+    }));
+    areaByName = new Map();
+    // Real names win over another exercise's alias.
+    for (const e of entries) for (const n of e.names.slice(1)) areaByName.set(n.toLowerCase(), e.area);
+    for (const e of entries) areaByName.set(e.names[0].toLowerCase(), e.area);
+  }
+  const known = areaByName.get(name.toLowerCase());
+  if (known !== undefined) return known;
+  return muscleGroup ? areaForMuscle(muscleGroup) : null;
+}
+
+/** Sets past this are endurance work; estimating a max from them overshoots badly. */
+const MAX_ESTIMATE_REPS = 12;
 
 // ─── Volume-to-percentile helper ──────────────────────────────────────────────
 // Maps a scalar `value` against 4 linear breakpoints that correspond to the
@@ -374,6 +419,7 @@ export function getRadarPercentiles(
   prHistory: PREntry[],
   workoutHistory: LogEntry[],
   runHistory: RunHistoryEntry[] = [],
+  age: number | null = null,
 ): RadarPercentileResult[] {
   const categories: RadarCategory[] = ['upper_push', 'upper_pull', 'lower_body', 'core', 'conditioning', 'cardio'];
   const isFemale = sex === 'female';
@@ -382,15 +428,18 @@ export function getRadarPercentiles(
   // ── Layer A: Compound-lift percentile ────────────────────────────────────
   // Build best e1RM per exercise from PRs and workout logs
   const best1RM = new Map<string, { e1rm: number; exerciseName: string }>();
+  // Pull-ups move the lifter too, so their load is bodyweight plus anything added.
+  const addedTo = (std: StrengthStandard) => (std.exerciseName === 'Pull-Up' ? bw : 0);
+  const keep = (exerciseName: string, e1rm: number) => {
+    const key = exerciseName.toLowerCase();
+    const existing = best1RM.get(key);
+    if (!existing || e1rm > existing.e1rm) best1RM.set(key, { e1rm, exerciseName });
+  };
+
   for (const pr of prHistory) {
     if (pr.type !== 'weight') continue;
     const std = findStandard(pr.exerciseName);
-    if (!std) continue;
-    const e1rm = pr.value;
-    const existing = best1RM.get(pr.exerciseName.toLowerCase());
-    if (!existing || e1rm > existing.e1rm) {
-      best1RM.set(pr.exerciseName.toLowerCase(), { e1rm, exerciseName: pr.exerciseName });
-    }
+    if (std) keep(pr.exerciseName, pr.value + addedTo(std));
   }
 
   for (const log of workoutHistory) {
@@ -399,13 +448,9 @@ export function getRadarPercentiles(
       const std = findStandard(ex.exerciseName);
       if (!std) continue;
       for (const set of ex.sets) {
-        if (set.weight > 0 && set.reps > 0) {
-          const e1rm = est1RM(set.weight, set.reps);
-          const key = ex.exerciseName.toLowerCase();
-          const existing = best1RM.get(key);
-          if (!existing || e1rm > existing.e1rm) {
-            best1RM.set(key, { e1rm, exerciseName: ex.exerciseName });
-          }
+        const load = set.weight + addedTo(std);
+        if (set.done !== false && load > 0 && set.reps > 0 && set.reps <= MAX_ESTIMATE_REPS) {
+          keep(ex.exerciseName, est1RM(load, set.reps));
         }
       }
     }
@@ -435,14 +480,6 @@ export function getRadarPercentiles(
   }
 
   // ── Layer B: Volume-based fallback ───────────────────────────────────────
-  // Muscle group patterns per axis. Checked against muscleGroup field first,
-  // then exercise name as a fallback.
-  const AXIS_MUSCLE_PATTERNS: Record<'upper_push' | 'upper_pull' | 'lower_body', string[]> = {
-    upper_push: ['chest', 'pec', 'shoulder', 'delt', 'tricep', 'front delt', 'anterior delt', 'press', 'push'],
-    upper_pull: ['back', 'lat', 'lats', 'bicep', 'rear delt', 'rhomboid', 'trap', 'row', 'pull', 'rear'],
-    lower_body: ['quad', 'hamstring', 'glute', 'calf', 'leg', 'hip', 'adductor', 'abductor', 'lunge', 'squat', 'deadlift', 'hinge'],
-  };
-
   // Gender-normalised breakpoints for relative volume (sets × reps × weight / bw)
   // [p20, p40, p60, p80] thresholds; female thresholds are lower (÷ gender factor)
   const VOL_BREAKPOINTS: Record<'upper_push' | 'upper_pull' | 'lower_body', { male: [number,number,number,number]; femaleDiv: number }> = {
@@ -466,16 +503,11 @@ export function getRadarPercentiles(
     if (!log.exercises) continue;
 
     for (const ex of log.exercises) {
-      const haystack = ((ex.muscleGroup ?? '') + ' ' + ex.exerciseName).toLowerCase();
-
-      for (const axis of ['upper_push', 'upper_pull', 'lower_body'] as const) {
-        if (AXIS_MUSCLE_PATTERNS[axis].some(p => haystack.includes(p))) {
-          for (const set of ex.sets) {
-            if (set.weight > 0 && set.reps > 0) {
-              axisVolume[axis] += (set.reps * set.weight) / bw;
-            }
-          }
-          break; // count each exercise toward at most one axis
+      const area = areaForExercise(ex.exerciseName, ex.muscleGroup);
+      if (!area || area === 'core') continue;
+      for (const set of ex.sets) {
+        if (set.done !== false && set.weight > 0 && set.reps > 0) {
+          axisVolume[area] += (set.reps * set.weight) / bw;
         }
       }
     }
@@ -492,49 +524,55 @@ export function getRadarPercentiles(
     return linearBreakpointPct(vol, thresholds);
   }
 
-  // ── Conditioning: session-count + cardio-exercise-count heuristic ─────────
+  // ── Conditioning: hard minutes a week ─────────────────────────────────────
+  // Whole sessions count when the style or run type is hard, or the heart rate says so.
+  // Easy distance stays on the Cardio axis.
   const CONDITIONING_EXERCISE_PATTERNS = [
-    'sprint', 'jog', 'rowing', 'assault bike', 'ski erg', 'jump rope',
-    'double under', 'battle rope', 'burpee', 'box jump', 'treadmill',
-    'elliptical', 'stair', 'sled push', 'sled pull', 'sled drag',
+    'sprint', 'rowing', 'assault bike', 'ski erg', 'jump rope',
+    'double under', 'battle rope', 'burpee', 'box jump', 'sled push', 'sled pull', 'sled drag',
     'wall ball', 'thruster', 'kettlebell swing', 'kb swing',
     'farmer carry', 'sandbag carry', 'bear crawl', 'shuttle run',
     'air bike', 'echo bike', 'rower', 'metcon',
   ];
-  const CONDITIONING_WORKOUT_STYLES = ['HIIT', 'CrossFit', 'Hyrox', 'Low-Impact', 'Cardio'];
+  const HARD_STYLES = ['HIIT', 'CrossFit', 'Hyrox'];
+  const HARD_RUNS = ['interval', 'tempo', 'race', 'fartlek', 'hill_repeats'];
+  /** Minutes credited for each conditioning move inside an otherwise ordinary session. */
+  const MINUTES_PER_MOVE = 5;
+  const maxHR = estimateMaxHR(age);
+  const hardHeart = (bpm?: number | null) => maxHR !== null && !!bpm && bpm >= maxHR * 0.75;
 
-  let conditioningScore = 0;
+  let hardMinutes = 0;
   for (const log of workoutHistory) {
     if (new Date(log.date + 'T00:00:00') < fourWeeksAgo) continue;
-    if (CONDITIONING_WORKOUT_STYLES.includes(log.workoutStyle ?? '')) {
-      conditioningScore += 3;
+    if (HARD_STYLES.includes(log.workoutStyle ?? '') || hardHeart(log.averageHeartRate)) {
+      hardMinutes += log.duration;
       continue;
     }
-    if (log.exercises) {
-      let cardioExInSession = 0;
-      for (const ex of log.exercises) {
-        const name = ex.exerciseName.toLowerCase();
-        if (CONDITIONING_EXERCISE_PATTERNS.some(p => name.includes(p))) {
-          conditioningScore += 1;
-          if (++cardioExInSession >= 2) break;
-        }
-      }
+    const moves = (log.exercises ?? []).filter((ex) => {
+      const name = ex.exerciseName.toLowerCase();
+      return CONDITIONING_EXERCISE_PATTERNS.some((p) => name.includes(p));
+    }).length;
+    hardMinutes += Math.min(2, moves) * MINUTES_PER_MOVE;
+  }
+  for (const run of runHistory) {
+    if (new Date(run.date + 'T00:00:00') < fourWeeksAgo) continue;
+    if (HARD_RUNS.includes(run.runType ?? '') || hardHeart(run.averageHeartRate)) {
+      hardMinutes += run.durationSeconds / 60;
     }
   }
-  const conditioningPct = conditioningScore === 0
+  const conditioningPct = hardMinutes <= 0
     ? null
-    : Math.min(99, Math.round((conditioningScore / 60) * 99));
+    : Math.max(1, linearBreakpointPct(hardMinutes / 4, [20, 45, 75, 120]));
 
   // ── Core: rep-volume heuristic ────────────────────────────────────────────
+  // Core by main muscle, plus moves that are core work whatever the database lists first.
   const CORE_EXERCISE_PATTERNS = [
     'sit-up', 'situp', 'sit up', 'crunch', 'leg raise', 'knee raise',
     'hanging leg', 'hanging knee', 'toes-to-bar', 'toes to bar', 't2b',
     'ab wheel', 'rollout', 'roll out', 'russian twist', 'plank',
     'hollow body', 'hollow hold', 'dragon flag', 'l-sit', 'l sit',
-    'cable crunch', 'decline crunch', 'bicycle crunch', 'flutter kick',
-    'mountain climber', 'woodchop', 'wood chop', 'pallof',
-    'dead bug', 'bird dog', 'hyperextension', 'back extension',
-    'ab pulldown', 'ab pull-down', 'oblique', 'side bend',
+    'flutter kick', 'mountain climber', 'woodchop', 'wood chop', 'pallof',
+    'dead bug', 'bird dog', 'ab pulldown', 'ab pull-down', 'oblique', 'side bend',
     'windshield wiper', 'v-up', 'v up',
   ];
 
@@ -544,8 +582,8 @@ export function getRadarPercentiles(
     if (!log.exercises) continue;
     for (const ex of log.exercises) {
       const name = ex.exerciseName.toLowerCase();
-      if (CORE_EXERCISE_PATTERNS.some(p => name.includes(p))) {
-        for (const set of ex.sets) coreReps += (set.reps ?? 0);
+      if (areaForExercise(ex.exerciseName, ex.muscleGroup) === 'core' || CORE_EXERCISE_PATTERNS.some(p => name.includes(p))) {
+        for (const set of ex.sets) if (set.done !== false) coreReps += (set.reps ?? 0);
       }
     }
   }

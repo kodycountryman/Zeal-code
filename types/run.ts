@@ -110,6 +110,10 @@ export interface RunLog {
   isTentative?: boolean;
   /** Set when the run was pulled in from Apple Health / Health Connect, e.g. "Apple Watch". */
   importedFrom?: string;
+  /** Health workout whose data was merged into this session. */
+  healthWorkoutId?: string;
+  /** Where merged heart rate or calories came from, e.g. "Apple Watch". */
+  healthSource?: string;
 }
 
 // ─── Active Run State ──────────────────────────────────────────────────────
