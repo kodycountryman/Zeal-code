@@ -1,6 +1,6 @@
 import { usePlanFinish } from '@/components/medals/usePlanFinish';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert, ActivityIndicator, Image, Modal, Pressable, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, Image, Modal, Pressable, Dimensions } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
@@ -31,6 +31,7 @@ import { BRAND_ORANGE, SEMANTIC } from '@/theme/color';
 import { drawerNative } from '@/theme/drawer';
 import { radius, space } from '@/theme/shape';
 import { text } from '@/theme/type';
+import { confirm, notice } from '@/services/confirm';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
@@ -207,7 +208,7 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       exitEditMode();
     } catch (e) {
-      Alert.alert('Error', 'Failed to save changes. Please try again.');
+      void notice('Error', 'Failed to save changes. Please try again.');
       __DEV__ && console.error('[ActivePlanDrawer] Save edits error:', e);
     } finally {
       setIsSaving(false);
@@ -243,24 +244,20 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
   }, [ctx, plan, schedule]);
 
   const handleCancelPlan = useCallback(() => {
-    Alert.alert(
-      'Cancel Plan',
-      'Are you sure you want to cancel your current workout plan? This cannot be undone.',
-      [
-        { text: 'Keep Plan', style: 'cancel' },
-        {
-          text: 'Cancel Plan',
-          style: 'destructive',
-          onPress: () => {
-            onClose();
-            setTimeout(() => {
-              ctx.saveActivePlan(null, null);
-              if (plan?.is75Hard) sfHard.endChallenge();
-            }, 400);
-          },
-        },
-      ]
-    );
+    void confirm({
+      title: 'Cancel Plan',
+      message: 'Are you sure you want to cancel your current workout plan? This cannot be undone.',
+      cancelLabel: 'Keep Plan',
+      confirmLabel: 'Cancel Plan',
+      destructive: true,
+    }).then((yes) => {
+      if (!yes) return;
+      onClose();
+      setTimeout(() => {
+        ctx.saveActivePlan(null, null);
+        if (plan?.is75Hard) sfHard.endChallenge();
+      }, 400);
+    });
   }, [ctx, onClose]);
 
   const finishPlan = usePlanFinish();
@@ -378,17 +375,15 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
   }, [sfHard.state, plan?.is75Hard]);
 
   const handleSfEndChallenge = useCallback(() => {
-    Alert.alert('End 75 Hard?', 'This will clear all progress. This cannot be undone.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'End Challenge', style: 'destructive', onPress: () => { sfHard.endChallenge(); onClose(); } },
-    ]);
+    void confirm({ title: 'End 75 Hard?', message: 'This will clear all progress. This cannot be undone.', confirmLabel: 'End Challenge', destructive: true }).then((yes) => {
+      if (yes) { sfHard.endChallenge(); onClose(); }
+    });
   }, [sfHard, onClose]);
 
   const handleSfReset = useCallback(() => {
-    Alert.alert('Reset to Day 1?', "Your progress will be cleared and you'll start fresh. Reset history will be preserved.", [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Reset', style: 'destructive', onPress: sfHard.resetChallenge },
-    ]);
+    void confirm({ title: 'Reset to Day 1?', message: "Your progress will be cleared and you'll start fresh. Reset history will be preserved.", confirmLabel: 'Reset', destructive: true }).then((yes) => {
+      if (yes) sfHard.resetChallenge();
+    });
   }, [sfHard]);
 
   if (!plan) return null;

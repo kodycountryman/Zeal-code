@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { PlatformIcon } from '@/components/PlatformIcon';
@@ -12,6 +12,7 @@ import {
   type OutdoorActivity,
 } from '@/services/seventyFiveHardTypes';
 import { FONT } from '@/constants/typography';
+import { confirm } from '@/services/confirm';
 
 // Phase 11: activities that benefit from GPS tracking go through the Run engine.
 const GPS_ACTIVITIES = new Set<OutdoorActivity>(['Walk', 'Run', 'Hike', 'Bike']);
@@ -115,29 +116,19 @@ export default function OutdoorWorkoutCard({ variant }: Props) {
   };
 
   const handleUnlog = () => {
-    Alert.alert(
-      'Remove Outdoor Workout?',
-      'This will unmark your second workout for today.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: () => {
-            if (intervalRef.current) { clearInterval(intervalRef.current); intervalRef.current = null; }
-            unmarkOutdoorComplete();
-            setSelectedActivity(null);
-            setSelectedDuration(45);
-            setMode(null);
-            setElapsed(0);
-            setLogDistance('');
-            setLogHeartRate('');
-            setLogCalories('');
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-          },
-        },
-      ],
-    );
+    void confirm({ title: 'Remove Outdoor Workout?', message: 'This will unmark your second workout for today.', confirmLabel: 'Remove', destructive: true }).then((yes) => {
+      if (!yes) return;
+      if (intervalRef.current) { clearInterval(intervalRef.current); intervalRef.current = null; }
+      unmarkOutdoorComplete();
+      setSelectedActivity(null);
+      setSelectedDuration(45);
+      setMode(null);
+      setElapsed(0);
+      setLogDistance('');
+      setLogHeartRate('');
+      setLogCalories('');
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    });
   };
 
   // ── Completed state ──

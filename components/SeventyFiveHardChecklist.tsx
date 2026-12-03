@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActionSheetIOS, Platform, Alert, Modal, Image, SafeAreaView } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ActionSheetIOS, Platform, Modal, Image, SafeAreaView } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { PlatformIcon } from '@/components/PlatformIcon';
@@ -8,6 +8,7 @@ import { useZealTheme } from '@/context/AppContext';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import type { ChecklistItem } from '@/services/seventyFiveHardTypes';
 import { FONT } from '@/constants/typography';
+import { askChoice } from '@/services/confirm';
 
 interface Props {
   variant: 'glass' | 'solid';
@@ -76,11 +77,10 @@ export default function SeventyFiveHardChecklist({ variant }: Props) {
         },
       );
     } else {
-      Alert.alert('Progress Photo', undefined, [
-        { text: 'Retake Photo', onPress: handleTakePhoto },
-        { text: 'View Photo', onPress: () => setViewingPhoto(true) },
-        { text: 'Remove Photo', style: 'destructive', onPress: () => { toggleItem('photoComplete'); } },
-        { text: 'Cancel', style: 'cancel' },
+      askChoice('Progress Photo', undefined, [
+        { label: 'Retake Photo', onPress: handleTakePhoto },
+        { label: 'View Photo', onPress: () => setViewingPhoto(true) },
+        { label: 'Remove Photo', destructive: true, onPress: () => { toggleItem('photoComplete'); } },
       ]);
     }
   };

@@ -1,5 +1,5 @@
 // SHARED TOKENS: toast look and timing. Edit here to restyle every toast.
-// Used by: components/LoggedWorkoutToast.tsx (future: the shared toast host).
+// Used by: components/ui/ToastView and ToastHost.
 import { radius } from './shape';
 import { FONT, IOS_TEXT } from './type';
 

@@ -16,7 +16,7 @@ Why: one edit here restyles the whole app. Spec and roadmap: `docs/design-system
 | **Drawer and grouped-list look** | `theme/drawer.ts` | `components/drawers/GroupedList.tsx`, DrawerHeader, BaseDrawer |
 | **iOS 27 drawer look** (every drawer by default via `DEFAULT_DRAWER_LOOK`; sizes measured from Apple's sheet) | `drawerNative` in `theme/drawer.ts` | Header checkmark: `onDone` / `doneDisabled`. A drawer with its own art paints the sheet with `sheetColor` (Advent only) |
 | **Tab header title** (the name beside the profile button on Home, Workout, Run) | `text.tabTitle` in `theme/type.ts` | `components/NativeHeaderScreen.tsx` |
-| **Toast look and timing** | `theme/toast.ts` | `components/LoggedWorkoutToast.tsx` |
+| **Toast look and timing** | `theme/toast.ts` | `components/ui/ToastView.tsx` |
 | First-run and sales screens (always-dark Login, walkthrough, Paywall) | `theme/brand.ts` | `app/login.tsx`, `app/walkthrough.tsx`, `PaywallModal`, onboarding headings |
 | Springs, durations, haptics (`haptic.success()` etc.) | `theme/motion.ts` | animations everywhere |
 
@@ -45,7 +45,7 @@ Build screens from these (import from `@/components/ui`), not from raw `View`s w
 | `confirm({ title, message, destructive })`, `notice(...)` | Every "are you sure?" and message alert | `services/confirm.ts` |
 
 Note: `toast` from `@/components/ui` is the imperative API; the toast look tokens are `toast` in `@/theme` (import as `toast as toastTheme`).
-Old components (`GlassCard`, `GroupedList`, `LoggedWorkoutToast`) still exist and now share the same tokens; new code uses the kit.
+Old components (`GlassCard`, `GroupedList`) still exist and now share the same tokens; new code uses the kit.
 
 ## Checking a change
 

@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect, useRef } from "react";
-import { Platform, Alert } from "react-native";
+import { Platform } from "react-native";
 import Constants from "expo-constants";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
@@ -41,6 +41,7 @@ import {
   PlayfairDisplay_600SemiBold,
   PlayfairDisplay_700Bold,
 } from "@expo-google-fonts/playfair-display";
+import { askChoice, notice } from '@/services/confirm';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -171,29 +172,11 @@ function WalkthroughPromptHandler() {
       const should = await shouldPromptWalkthrough();
       if (!should) return;
 
-      const { Alert } = await import('react-native');
-      Alert.alert(
-        'Want a quick tour?',
-        'Take a 60-second walkthrough so you know exactly what Zeal+ can do.',
-        [
-          {
-            text: 'Don\'t show again',
-            style: 'destructive',
-            onPress: () => { void setWalkthroughPromptState('never'); },
-          },
-          {
-            text: 'Skip for now',
-            style: 'cancel',
-            // Leaves state as 'pending' — re-prompts on next login
-          },
-          {
-            text: 'Take the tour',
-            style: 'default',
-            onPress: () => router.push('/walkthrough'),
-          },
-        ],
-        { cancelable: false },
-      );
+      askChoice('Want a quick tour?', 'Take a 60-second walkthrough so you know exactly what Zeal+ can do.', [
+        { label: 'Don\'t show again', destructive: true, onPress: () => { void setWalkthroughPromptState('never'); } },
+        { label: 'Take the tour', onPress: () => router.push('/walkthrough') },
+        // Skipping leaves the state as 'pending', so it asks again on the next login.
+      ], undefined, 'Skip for now');
     }, 800);
 
     return () => clearTimeout(timer);
@@ -249,10 +232,7 @@ export default function RootLayout() {
     const zealError = (global as any).__zealFatalError;
     if (zealError) {
       (global as any).__zealFatalError = null;
-      Alert.alert(
-        'Startup Error (Diagnostic)',
-        zealError.message + '\n\n' + String(zealError.stack).substring(0, 500),
-      );
+      void notice('Startup Error (Diagnostic)', zealError.message + '\n\n' + String(zealError.stack).substring(0, 500));
     }
   }, []);
 

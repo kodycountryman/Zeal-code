@@ -2,7 +2,6 @@ import React, { useRef, useCallback, useEffect, useMemo, useState } from 'react'
 import {
   View,
   ActionSheetIOS,
-  Alert,
   Platform,
   ActivityIndicator,
   Linking,
@@ -20,7 +19,7 @@ const TestPanelSection: React.ComponentType<{ onCloseSettings: () => void }> | n
 import { useRouter } from 'expo-router';
 import Drawer from '@/components/ui/Drawer';
 import { DateRow, GroupedSection, ListRow, MenuRow, SliderRow, SwitchRow } from '@/components/drawers/GroupedList';
-import { confirm, notice } from '@/services/confirm';
+import { confirm, notice, askChoice } from '@/services/confirm';
 import RunSettingsDrawer from '@/components/drawers/RunSettingsDrawer';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { showProGate, PRO_GOLD, PRO_STYLES_SET } from '@/services/proGate';
@@ -295,10 +294,9 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
           },
         );
       } else {
-        Alert.alert(name, 'Zeal adds new workouts automatically and skips ones it already has.', [
-          { text: 'Sync now', onPress: () => void runHealthSyncNow() },
-          { text: 'Disconnect', style: 'destructive', onPress: disconnectHealth },
-          { text: 'Cancel', style: 'cancel' },
+        askChoice(name, 'Zeal adds new workouts automatically and skips ones it already has.', [
+          { label: 'Sync now', onPress: () => void runHealthSyncNow() },
+          { label: 'Disconnect', destructive: true, onPress: disconnectHealth },
         ]);
       }
       return;

@@ -1,5 +1,5 @@
 // SHARED UI: how one toast looks (icon, title, message, optional action). Look and sizes: theme/toast.ts.
-// Rendered by ToastHost (toast.show) and by LoggedWorkoutToast.
+// Rendered by ToastHost (toast.show).
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { BreakerGlass } from '@/components/BreakerGlass';

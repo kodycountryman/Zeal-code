@@ -7,12 +7,11 @@
   "fontSize": 18
  },
  "app/(tabs)/run.tsx": {
-  "total": 83,
-  "hex": 20,
+  "total": 75,
+  "hex": 18,
   "rgba": 3,
-  "radius": 21,
-  "fontSize": 35,
-  "alert": 4
+  "radius": 20,
+  "fontSize": 34
  },
  "app/(tabs)/train.tsx": {
   "total": 7,
@@ -20,24 +19,18 @@
   "fontSize": 3
  },
  "app/(tabs)/workout.tsx": {
-  "total": 364,
+  "total": 358,
   "hex": 45,
   "rgba": 119,
   "radius": 79,
-  "fontSize": 115,
-  "alert": 6
- },
- "app/_layout.tsx": {
-  "total": 2,
-  "alert": 2
+  "fontSize": 115
  },
  "app/live-track.tsx": {
-  "total": 39,
+  "total": 35,
   "hex": 9,
   "rgba": 2,
   "radius": 10,
-  "fontSize": 14,
-  "alert": 4
+  "fontSize": 14
  },
  "components/AdventChallengeCard.tsx": {
   "total": 16,
@@ -122,11 +115,10 @@
   "fontSize": 5
  },
  "components/OutdoorWorkoutCard.tsx": {
-  "total": 28,
+  "total": 27,
   "hex": 9,
   "radius": 6,
-  "fontSize": 12,
-  "alert": 1
+  "fontSize": 12
  },
  "components/PartnerRestPill.tsx": {
   "total": 3,
@@ -162,12 +154,11 @@
   "fontSize": 1
  },
  "components/SeventyFiveHardChecklist.tsx": {
-  "total": 14,
+  "total": 13,
   "hex": 4,
   "rgba": 1,
   "radius": 5,
-  "fontSize": 3,
-  "alert": 1
+  "fontSize": 3
  },
  "components/StartAnotherWorkoutSheet.tsx": {
   "total": 2,
@@ -205,10 +196,6 @@
  "components/WheelPicker.tsx": {
   "total": 1,
   "hex": 1
- },
- "components/WorkoutLogDetail.tsx": {
-  "total": 1,
-  "alert": 1
  },
  "components/WorkoutOverviewCard.tsx": {
   "total": 21,
@@ -270,10 +257,6 @@
   "hex": 1,
   "radius": 1
  },
- "components/dock/useDockQuickActions.ts": {
-  "total": 1,
-  "alert": 1
- },
  "components/drawers/AboutMeDrawer.tsx": {
   "total": 17,
   "hex": 13,
@@ -281,12 +264,11 @@
   "radius": 2
  },
  "components/drawers/ActivePlanDrawer.tsx": {
-  "total": 16,
+  "total": 12,
   "hex": 6,
   "rgba": 4,
   "radius": 1,
-  "fontSize": 1,
-  "alert": 4
+  "fontSize": 1
  },
  "components/drawers/BaseDrawer.tsx": {
   "total": 1,
@@ -331,21 +313,12 @@
   "total": 1,
   "fontSize": 1
  },
- "components/drawers/RunPlanBuilderDrawer.tsx": {
-  "total": 1,
-  "alert": 1
- },
- "components/drawers/SettingsDrawer.tsx": {
-  "total": 1,
-  "alert": 1
- },
  "components/drawers/SeventyFiveHardProgressDrawer.tsx": {
-  "total": 46,
+  "total": 44,
   "hex": 11,
   "rgba": 10,
   "radius": 11,
-  "fontSize": 12,
-  "alert": 2
+  "fontSize": 12
  },
  "components/drawers/TestPanelSection.tsx": {
   "total": 7,
@@ -387,14 +360,6 @@
  "components/medals/PlanMedalArt.tsx": {
   "total": 18,
   "hex": 18
- },
- "components/medals/PlanMedalHost.tsx": {
-  "total": 1,
-  "alert": 1
- },
- "components/medals/usePlanFinish.ts": {
-  "total": 2,
-  "alert": 2
  },
  "components/run/HeartRateChart.tsx": {
   "total": 14,
@@ -468,11 +433,10 @@
   "fontSize": 6
  },
  "components/run/RunSummary.tsx": {
-  "total": 17,
+  "total": 14,
   "rgba": 4,
   "radius": 3,
-  "fontSize": 7,
-  "alert": 3
+  "fontSize": 7
  },
  "components/run/ShareCard.tsx": {
   "total": 49,
@@ -517,9 +481,5 @@
   "total": 7,
   "rgba": 4,
   "radius": 3
- },
- "context/SeventyFiveHardContext.tsx": {
-  "total": 1,
-  "alert": 1
  }
 }

@@ -28,6 +28,7 @@ import {
 } from '@/utils/muscleReadiness';
 import { resolvePushPullLegs, isAutoPPL } from '@/utils/training';
 import { useAffinityStore } from '@/services/exerciseAffinity';
+import { toast } from '@/services/toast';
 import { registerWeeklyVolumeProvider } from '@/services/workoutEngine';
 import { weeklySetsByMuscle } from '@/utils/weeklyVolume';
 import { suggestLoad, setLoadFactor, minLoadFor, roundLoad, roleFromExercise, type LoadRole, type LoggedSet } from '@/services/loadSuggestion';
@@ -653,8 +654,19 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
   // Visibility for the Log Previous Workout drawer (FAB menu entry). Lives
   // in context so the FAB in FloatingDock can trigger a drawer mounted on Home.
   const [logPreviousVisible, setLogPreviousVisible] = useState<boolean>(false);
-  // The most recent manual "Log a Workout" save, so a toast can offer Undo.
-  const [lastLoggedWorkout, setLastLoggedWorkout] = useState<{ id: string; summary: string } | null>(null);
+  // "Logged: ..." toast with Undo, after Log a Workout or a Health import saves. A new one replaces the old.
+  // Undo goes through a ref so it removes from the history as it is when tapped, not as it was when saved.
+  const removeWorkoutLogRef = useRef<(logId: string) => void>(() => {});
+  const loggedToastRef = useRef<number | null>(null);
+  const showLoggedToast = useCallback((logId: string, summary: string) => {
+    if (loggedToastRef.current !== null) toast.dismiss(loggedToastRef.current);
+    loggedToastRef.current = toast.show({
+      title: 'Logged',
+      message: summary,
+      actionLabel: 'Undo',
+      onAction: () => removeWorkoutLogRef.current(logId),
+    });
+  }, []);
   const [calendarModalVisible, setCalendarModalVisible] = useState<boolean>(false);
   const [workoutLogDetailVisible, setWorkoutLogDetailVisible] = useState<boolean>(false);
   const [buildWorkoutVisible, setBuildWorkoutVisible] = useState<boolean>(false);
@@ -1802,7 +1814,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     }
     ctx.saveState();
 
-    setLastLoggedWorkout({ id, summary: `${input.style} · ${input.duration} min` });
+    showLoggedToast(id, `${input.style} · ${input.duration} min`);
     return id;
   }, [workoutHistory, prHistory, weeklyHoursMin, ctx]);
 
@@ -1905,12 +1917,12 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     ctx.setTargetDone(ctx.targetDone + scoreTotal);
     ctx.saveState();
     items.forEach((it) => markImportSeen(it.id));
-    setLastLoggedWorkout({
-      id: logs[0].id,
-      summary: logs.length === 1
+    showLoggedToast(
+      logs[0].id,
+      logs.length === 1
         ? `${logs[0].workoutStyle} · ${logs[0].duration} min · from ${items[0].source}`
         : `${logs.length} workouts added from ${items[0].source}`,
-    });
+    );
     return logs.length;
   }, [ctx, markImportSeen]);
 
@@ -2053,6 +2065,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     ctx.saveState();
     __DEV__ && console.log('[Tracking] Recalculated muscle readiness after deletion');
   }, [workoutHistory, prHistory, ctx, weeklyHoursMin]);
+  removeWorkoutLogRef.current = removeWorkoutLog;
 
   const getLogForDate = useCallback((date: string): WorkoutLog | undefined => {
     return workoutHistory.find(l => l.date === date);
@@ -2154,8 +2167,6 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     ensureTodayWorkoutGenerated,
     logPreviousVisible,
     setLogPreviousVisible,
-    lastLoggedWorkout,
-    setLastLoggedWorkout,
     calendarModalVisible,
     setCalendarModalVisible,
     workoutLogDetailVisible,
@@ -2236,7 +2247,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     restTimeTotal, showRestTimer, isTimerMinimized, setIsTimerMinimized, autoRestTimer, handleSetAutoRestTimer, exerciseLogs, expandedExercise,
     postWorkoutStep, selectedDifficulty, selectedStarRating, selectedRpe, whatWentWell,
     sessionScoreBreakdown, sessionPRs, confirmedPRs, workoutHistory, prHistory, activeWorkout,
-    logPreviousVisible, lastLoggedWorkout, todayManualLogs, calendarModalVisible, workoutLogDetailVisible,
+    logPreviousVisible, todayManualLogs, calendarModalVisible, workoutLogDetailVisible,
     buildWorkoutVisible, workoutPlanVisible, planChooserVisible, exerciseCatalogVisible, activePlanVisible,
     selectedLogId, selectedLog, completedExerciseCount, liveTrainingScore,
     readinessPercent, weeklyHoursMin, todayLogs,

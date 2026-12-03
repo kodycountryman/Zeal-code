@@ -8,7 +8,6 @@ import { ConnectedPaywallModal } from '@/components/PaywallModal';
 import PlanMedalHost from '@/components/medals/PlanMedalHost';
 import PlanSheets from '@/components/plan/PlanSheets';
 import ZealTipBanner from '@/components/ZealTipBanner';
-import LoggedWorkoutToast from '@/components/LoggedWorkoutToast';
 import { ToastHost } from '@/components/ui';
 import LogRunDrawer from '@/components/drawers/LogRunDrawer';
 import LogWorkoutDrawer from '@/components/drawers/LogWorkoutDrawer';
@@ -57,7 +56,6 @@ function TabsWithPaywall() {
       <ConnectedPaywallModal />
       <PlanMedalHost />
       <ZealTipBanner />
-      <LoggedWorkoutToast />
       <ToastHost />
       <LogRunSheet />
       <LogWorkoutSheet />

@@ -6,7 +6,6 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  Alert,
   Platform,
   Pressable,
   Animated,
@@ -73,6 +72,8 @@ import { openWorkoutProfileDrawer } from './workout';
 import { runTrackingService } from '@/services/runTrackingService';
 import { prTypeLabel } from '@/services/runPRService';
 import { FONT } from '@/constants/typography';
+import { askChoice, notice } from '@/services/confirm';
+import { toast } from '@/services/toast';
 
 /** Share of the screen height the live map takes. */
 const LIVE_MAP_HEIGHT = 0.38;
@@ -217,7 +218,6 @@ export default function RunScreen() {
   const [planDayPreviewVisible, setPlanDayPreviewVisible] = useState(false);
   const [planDayPreviewDay, setPlanDayPreviewDay] = useState<DayPrescription | null>(null);
   const [isSavingRun, setIsSavingRun] = useState(false);
-  const [healthSavedToastVisible, setHealthSavedToastVisible] = useState(false);
   // Phase 10: sleep-screen overlay during active runs
   const [sleepActive, setSleepActive] = useState(false);
   const [historyDrawerVisible, setHistoryDrawerVisible] = useState(false);
@@ -371,13 +371,9 @@ export default function RunScreen() {
       // show the location alert when we actually needed GPS.
       if (!isTreadmill) {
         setPermissionStatus('denied');
-        Alert.alert(
-          'Location Required',
-          'Zeal+ needs location access to track your run. Please enable it in Settings.',
-          [{ text: 'OK' }],
-        );
+        void notice('Location Required', 'Zeal+ needs location access to track your run. Please enable it in Settings.');
       } else {
-        Alert.alert('Couldn\'t Start', 'Could not start treadmill tracking. Please try again.');
+        void notice('Couldn\'t Start', 'Could not start treadmill tracking. Please try again.');
       }
     } else if (!isTreadmill) {
       setPermissionStatus('granted');
@@ -438,8 +434,7 @@ export default function RunScreen() {
 
       // Health sync toast — only when the service actually attempted a write
       if (healthConnected) {
-        setHealthSavedToastVisible(true);
-        setTimeout(() => setHealthSavedToastVisible(false), 2400);
+        toast.show({ title: 'Saved to Apple Health', durationMs: 2400 });
       }
 
       // Queue newly-earned badges (will fire one-by-one after the PR modal closes,
@@ -470,30 +465,16 @@ export default function RunScreen() {
   }, [run]);
 
   const handleResumePending = useCallback(async () => {
-    Alert.alert(
-      'Previous Run Found',
-      'A run was in progress when the app closed. Would you like to resume it or discard?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Discard',
-          style: 'destructive',
-          onPress: () => run.discardPendingRun(),
+    askChoice('Previous Run Found', 'A run was in progress when the app closed. Would you like to resume it or discard?', [
+      { label: 'Discard', destructive: true, onPress: () => run.discardPendingRun() },
+      {
+        label: 'Resume',
+        onPress: async () => {
+          const ok = await run.recoverPendingRun();
+          if (!ok) void notice('Resume Failed', 'Could not resume the previous run. Please discard and start a new run.');
         },
-        {
-          text: 'Resume',
-          onPress: async () => {
-            const ok = await run.recoverPendingRun();
-            if (!ok) {
-              Alert.alert(
-                'Resume Failed',
-                'Could not resume the previous run. Please discard and start a new run.',
-              );
-            }
-          },
-        },
-      ],
-    );
+      },
+    ]);
   }, [run]);
 
   const handlePreviewRunPlanDay = useCallback((day: DayPrescription) => {
@@ -731,14 +712,6 @@ export default function RunScreen() {
             />
             <View style={{ height: 120 }} />
           </ScrollView>
-
-          {/* Saved-to-Health toast */}
-          {healthSavedToastVisible && (
-            <View style={[styles.healthToast, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
-              <PlatformIcon name="check-circle" size={16} color="#22c55e" />
-              <Text style={[styles.healthToastText, { color: colors.text }]}>Saved to Apple Health</Text>
-            </View>
-          )}
         </SafeAreaView>
       </View>
     );
@@ -1510,28 +1483,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0,
   },
   // Post-run summary
-  healthToast: {
-    position: 'absolute',
-    bottom: 48,
-    left: 24,
-    right: 24,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 10,
-  },
-  healthToastText: {
-    fontSize: 14,
-    ...FONT.semibold,
-  },
   heroSummary: {
     alignItems: 'center',
     padding: 24,

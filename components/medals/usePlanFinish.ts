@@ -1,9 +1,9 @@
 import { useCallback } from 'react';
-import { Alert } from 'react-native';
 import { useAppContext, type WorkoutPlan } from '@/context/AppContext';
 import { useRun } from '@/context/RunContext';
 import { PLAN_MEDAL_FAKE_PCT } from '@/constants/devFlags';
 import { PLAN_MEDAL_TIERS, planProgress, tierForPct, tierLabel, usePlanMedalStore, type PlanMedalMode } from '@/services/planMedals';
+import { confirm, notice } from '@/services/confirm';
 
 /** Progress of a plan using the same rules the medal uses. */
 export function usePlanProgressFn() {
@@ -42,34 +42,34 @@ export function usePlanFinish() {
       const body = tier
         ? `You've done ${done} of ${total} days (${pct}%). That earns a ${tierLabel(tier)} medal.`
         : `You've done ${done} of ${total} days (${pct}%). Finish 70% next time to earn a Bronze medal.`;
-      Alert.alert(tier ? 'Finish plan and claim your medal?' : 'End this plan?', body, [
-        { text: 'Keep going', style: 'cancel' },
-        {
-          text: tier ? 'Finish plan' : 'End plan',
-          onPress: () => {
-            afterEnd?.();
-            setTimeout(() => {
-              if (tier) {
-                award({
-                  planId: plan.id,
-                  planName: plan.name,
-                  mode,
-                  tier,
-                  daysDone: done,
-                  daysTotal: total,
-                  pct,
-                  finishedAt: new Date().toISOString(),
-                });
-              } else {
-                Alert.alert('Plan ended', `Nice effort. Finish ${PLAN_MEDAL_TIERS[0].minPct}% of a plan to earn a Bronze medal.`);
-              }
-              // Run plans live in their own slot; saveActivePlan(null) would clear the workout plan instead.
-              if (plan.mode === 'run') ctx.saveActiveRunPlan(null, null);
-              else ctx.saveActivePlan(null, null);
-            }, 450);
-          },
-        },
-      ]);
+      void confirm({
+        title: tier ? 'Finish plan and claim your medal?' : 'End this plan?',
+        message: body,
+        cancelLabel: 'Keep going',
+        confirmLabel: tier ? 'Finish plan' : 'End plan',
+      }).then((yes) => {
+        if (!yes) return;
+        afterEnd?.();
+        setTimeout(() => {
+          if (tier) {
+            award({
+              planId: plan.id,
+              planName: plan.name,
+              mode,
+              tier,
+              daysDone: done,
+              daysTotal: total,
+              pct,
+              finishedAt: new Date().toISOString(),
+            });
+          } else {
+            void notice('Plan ended', `Nice effort. Finish ${PLAN_MEDAL_TIERS[0].minPct}% of a plan to earn a Bronze medal.`);
+          }
+          // Run plans live in their own slot; saveActivePlan(null) would clear the workout plan instead.
+          if (plan.mode === 'run') ctx.saveActiveRunPlan(null, null);
+          else ctx.saveActivePlan(null, null);
+        }, 450);
+      });
     },
     [ctx, progressOf, award],
   );

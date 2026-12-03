@@ -11,7 +11,6 @@ import {
   ScrollView,
   TouchableOpacity,
   Pressable,
-  Alert,
   ActionSheetIOS,
   LayoutAnimation,
   Platform,
@@ -117,6 +116,7 @@ import { PHASE_COLORS, PHASE_DISPLAY_NAMES } from '@/services/planConstants';
 import type { PlanPhase } from '@/services/planConstants';
 import { BRAND_ORANGE, SEMANTIC } from '@/theme';
 import { minutesLabel } from '@/utils/duration';
+import { confirm, askChoice } from '@/services/confirm';
 
 const WEIGHT_VALUES = Array.from({ length: 201 }, (_, i) => i * 5);
 const DUMBBELL_WEIGHT_VALUES = Array.from({ length: 401 }, (_, i) => i * 2.5);
@@ -1475,23 +1475,13 @@ export default function WorkoutScreen() {
   }, [doGenerate]);
 
   const handleRegenerate = useCallback(() => {
-    Alert.alert(
-      'Generate New Workout?',
-      'This will replace your current workout plan.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Generate',
-          style: 'destructive',
-          onPress: () => {
-            const next = regenCounter + 1;
-            setRegenCounter(next);
-            __DEV__ && console.log(`[WorkoutScreen] Regenerate pressed, seedOffset=${next}`);
-            doGenerate(undefined, undefined, undefined, undefined, undefined, next);
-          },
-        },
-      ]
-    );
+    void confirm({ title: 'Generate New Workout?', message: 'This will replace your current workout plan.', confirmLabel: 'Generate', destructive: true }).then((yes) => {
+      if (!yes) return;
+      const next = regenCounter + 1;
+      setRegenCounter(next);
+      __DEV__ && console.log(`[WorkoutScreen] Regenerate pressed, seedOffset=${next}`);
+      doGenerate(undefined, undefined, undefined, undefined, undefined, next);
+    });
   }, [doGenerate, regenCounter]);
 
   const handlePullRefresh = useCallback(() => {
@@ -1502,25 +1492,14 @@ export default function WorkoutScreen() {
     // The pull leaves the native spinner running. It only stops when `refreshing`
     // goes from true to false, so claim it before asking.
     setIsRefreshing(true);
-    Alert.alert(
-      'Generate New Workout?',
-      'This will replace your current workout plan.',
-      [
-        { text: 'Cancel', style: 'cancel', onPress: () => { setIsRefreshing(false); } },
-        {
-          text: 'Generate',
-          style: 'destructive',
-          onPress: () => {
-            const next = regenCounter + 1;
-            setRegenCounter(next);
-            __DEV__ && console.log(`[WorkoutScreen] Pull-to-refresh, seedOffset=${next}`);
-            doGenerate(undefined, undefined, undefined, undefined, undefined, next);
-            setTimeout(() => setIsRefreshing(false), 600);
-          },
-        },
-      ],
-      { cancelable: true, onDismiss: () => setIsRefreshing(false) },
-    );
+    void confirm({ title: 'Generate New Workout?', message: 'This will replace your current workout plan.', confirmLabel: 'Generate', destructive: true }).then((yes) => {
+      if (!yes) { setIsRefreshing(false); return; }
+      const next = regenCounter + 1;
+      setRegenCounter(next);
+      __DEV__ && console.log(`[WorkoutScreen] Pull-to-refresh, seedOffset=${next}`);
+      doGenerate(undefined, undefined, undefined, undefined, undefined, next);
+      setTimeout(() => setIsRefreshing(false), 600);
+    });
   }, [doGenerate, regenCounter, tracking.isWorkoutActive]);
 
 
@@ -1991,12 +1970,11 @@ export default function WorkoutScreen() {
         },
       );
     } else {
-      Alert.alert(ex.name, undefined, [
-        { text: 'Swap', onPress: () => handleSwapExercise(ex) },
-        { text: 'Delete', style: 'destructive', onPress: () => handleDeleteExercise(ex.id) },
-        { text: moreLabel, onPress: () => applyPref('liked') },
-        { text: lessLabel, onPress: () => applyPref('disliked') },
-        { text: 'Cancel', style: 'cancel' },
+      askChoice(ex.name, undefined, [
+        { label: 'Swap', onPress: () => handleSwapExercise(ex) },
+        { label: 'Delete', destructive: true, onPress: () => handleDeleteExercise(ex.id) },
+        { label: moreLabel, onPress: () => applyPref('liked') },
+        { label: lessLabel, onPress: () => applyPref('disliked') },
       ]);
     }
   }, [ctx, hasPro, openPaywall, handleSwapExercise, handleDeleteExercise]);
@@ -2205,26 +2183,10 @@ export default function WorkoutScreen() {
   }, [workout, tracking]);
 
   const handleCompleteWorkout = useCallback(() => {
-    Alert.alert(
-      'Finish Workout?',
-      'Save this session, or discard it without logging anything.',
-      [
-        { text: 'Keep Going', style: 'cancel' },
-        {
-          text: 'Discard Workout',
-          style: 'destructive',
-          onPress: () => {
-            tracking.resetWorkout();
-          },
-        },
-        {
-          text: 'Finish & Save',
-          onPress: () => {
-            tracking.beginPostWorkout();
-          },
-        },
-      ],
-    );
+    askChoice('Finish Workout?', 'Save this session, or discard it without logging anything.', [
+      { label: 'Discard Workout', destructive: true, onPress: () => tracking.resetWorkout() },
+      { label: 'Finish & Save', onPress: () => tracking.beginPostWorkout() },
+    ], undefined, 'Keep Going');
   }, [tracking]);
 
   const trackedCount = trackedExercises.size;
@@ -4118,21 +4080,10 @@ export default function WorkoutScreen() {
                   if (!tracking.isPaused) {
                     tracking.pauseWorkout();
                   }
-                  Alert.alert(
-                    'Workout Paused',
-                    'Your workout timer is paused.',
-                    [
-                      {
-                        text: 'End',
-                        style: 'destructive',
-                        onPress: tracking.resetWorkout,
-                      },
-                      {
-                        text: 'Resume',
-                        onPress: tracking.pauseWorkout,
-                      },
-                    ]
-                  );
+                  void confirm({ title: 'Workout Paused', message: 'Your workout timer is paused.', cancelLabel: 'Resume', confirmLabel: 'End', destructive: true }).then((end) => {
+                    if (end) tracking.resetWorkout();
+                    else tracking.pauseWorkout();
+                  });
                 }}
               >
                 <TopBarElapsedTimer elapsed={workoutElapsed} isPaused={tracking.isPaused} />
@@ -4434,10 +4385,9 @@ export default function WorkoutScreen() {
                               }
                             );
                           } else {
-                            Alert.alert('Workout Options', undefined, [
-                              { text: 'Modify Workout', onPress: () => setModifyVisible(true) },
-                              { text: 'View Workout Plan', onPress: () => tracking.setActivePlanVisible(true) },
-                              { text: 'Cancel', style: 'cancel' },
+                            askChoice('Workout Options', undefined, [
+                              { label: 'Modify Workout', onPress: () => setModifyVisible(true) },
+                              { label: 'View Workout Plan', onPress: () => tracking.setActivePlanVisible(true) },
                             ]);
                           }
                         }}

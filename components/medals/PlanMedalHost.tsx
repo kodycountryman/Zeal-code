@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Alert, View, Share, StyleSheet } from 'react-native';
+import { View, Share, StyleSheet } from 'react-native';
 import PopupCard from '@/components/ui/PopupCard';
 import MedalShareCard from '@/components/medals/MedalShareCard';
 import { captureAndShareCard } from '@/services/medalShare';
@@ -9,6 +9,7 @@ import { Snowfall } from '@/components/advent/ChristmasEffects';
 import { useAppContext } from '@/context/AppContext';
 import { usePlanFinish, usePlanProgressFn } from '@/components/medals/usePlanFinish';
 import { tierLabel, usePlanMedalStore } from '@/services/planMedals';
+import { confirm } from '@/services/confirm';
 
 /**
  * Mounted once in the tab layout: shows the full-screen medal celebration, and asks
@@ -34,10 +35,9 @@ export default function PlanMedalHost() {
       const { done, total } = progressOf(p);
       if (total > 0 && done >= total) {
         markPrompted(p.id);
-        Alert.alert('Plan complete!', `You finished every planned day of ${p.name}.`, [
-          { text: 'Later', style: 'cancel' },
-          { text: 'Finish plan', onPress: () => finish(p) },
-        ]);
+        void confirm({ title: 'Plan complete!', message: `You finished every planned day of ${p.name}.`, cancelLabel: 'Later', confirmLabel: 'Finish plan' }).then((yes) => {
+          if (yes) finish(p);
+        });
         break;
       }
     }

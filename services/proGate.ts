@@ -1,4 +1,4 @@
-import { Alert } from 'react-native';
+import { confirm } from '@/services/confirm';
 
 export const PRO_GOLD = '#d4a93e';
 export const PRO_GOLD_DIM = `${PRO_GOLD}40`;
@@ -90,12 +90,7 @@ export function showProGate(
 
   __DEV__ && console.log('[proGate] Showing gate for:', featureKey);
 
-  Alert.alert(
-    info.title,
-    info.message,
-    [
-      { text: 'Maybe Later', style: 'cancel' },
-      { text: 'See Pro', onPress: openPaywall },
-    ],
-  );
+  void confirm({ title: info.title, message: info.message, cancelLabel: 'Maybe Later', confirmLabel: 'See Pro' }).then((yes) => {
+    if (yes) openPaywall();
+  });
 }

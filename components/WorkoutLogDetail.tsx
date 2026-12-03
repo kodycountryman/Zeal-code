@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text, StyleSheet, Pressable, TouchableOpacity, Alert, ActionSheetIOS, Platform } from 'react-native';
+import { View, Text, StyleSheet, Pressable, TouchableOpacity, ActionSheetIOS, Platform } from 'react-native';
 import Drawer from '@/components/ui/Drawer';
-import { confirm } from '@/services/confirm';
+import { confirm, askChoice } from '@/services/confirm';
 import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import Button from '@/components/Button';
@@ -112,10 +112,9 @@ export default function WorkoutLogDetail() {
         },
       );
     } else {
-      Alert.alert('Workout', undefined, [
-        { text: 'Edit details', onPress: () => setEditing(true) },
-        { text: 'Delete workout', style: 'destructive', onPress: handleRemove },
-        { text: 'Cancel', style: 'cancel' },
+      askChoice('Workout', undefined, [
+        { label: 'Edit details', onPress: () => setEditing(true) },
+        { label: 'Delete workout', destructive: true, onPress: handleRemove },
       ]);
     }
   }, [handleRemove]);

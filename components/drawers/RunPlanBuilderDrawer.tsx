@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, Alert } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import Drawer from '@/components/ui/Drawer';
 import Button from '@/components/Button';
 import Chip from '@/components/Chip';
@@ -21,6 +21,7 @@ import { generateRunPlanSchedule, type GenerateRunPlanInput } from '@/services/p
 import { drawerNative } from '@/theme/drawer';
 import { radius, space } from '@/theme/shape';
 import { text } from '@/theme/type';
+import { notice } from '@/services/confirm';
 
 interface Props {
   visible: boolean;
@@ -181,7 +182,7 @@ export default function RunPlanBuilderDrawer({ visible, onClose }: Props) {
       handleClose();
     } catch (e) {
       __DEV__ && console.error('[RunPlanBuilderDrawer] Failed to generate plan:', e);
-      Alert.alert('Error', 'Failed to create your run plan. Please try again.');
+      void notice('Error', 'Failed to create your run plan. Please try again.');
       setIsSaving(false);
     }
   }, [selectedGoal, cfg, experienceLevel, daysPerWeek, targetPaceSecPerMile, ctx, handleClose]);

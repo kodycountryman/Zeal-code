@@ -533,7 +533,7 @@ Progress 2026-12-02: 20B-a to 20B-h built.
 - Not verified, needs the owner's phone: calories in the Health app, heart rate and calories merged into a run and a workout, one entry each in Apple Health
 
 ### Phase 21: Design system, the rest
-Status: **ACTIVE** (owner asked to start 2026-12-02; one step at a time, each signed off; 21a signed off 2026-12-02, 21b 2026-12-03, now on 21c)
+Status: **ACTIVE** (owner asked to start 2026-12-02; one step at a time, each signed off; 21a signed off 2026-12-02, 21b and 21c 2026-12-03, now on 21d)
 
 - 21a Insights, Athlete Profile, Awards on shared pieces; one Awards source (Athlete Profile lists milestones only, Insights adds badges); radar done in Phase 20
   - DONE 2026-12-02 (owner sign-off): one awards list (`services/awards.ts`) in both places; shared `AwardRow` and `ProgressRing`; Running tab and mileage tracker moved off nested cards onto grouped rows; every 21a file reads zero hardcoded values (audit 1680)
@@ -543,6 +543,9 @@ Status: **ACTIVE** (owner asked to start 2026-12-02; one step at a time, each si
   - Fixed on the way: Login was cramped for a returning user; walkthrough glow showed hard edges; Paywall price line ran to the screen edges
   - Left for 21d to 21f: component leftovers (share cards, run pieces, in-workout walk-through and others)
 - 21c System alerts to `confirm()` / `notice()`, toasts to `toast.show()`
+  - DONE 2026-12-03 (owner sign-off): every system alert goes through `services/confirm.ts` (new `askText`); the Logged (Undo) and Apple Health toasts go through `toast.show()`; `LoggedWorkoutToast` removed (audit 1528 to 1489)
+  - Seen in the simulator: Logged toast and Undo, one notice, the Live Track finish, remove and save-template pop-ups. Not seen: the other pop-ups, the Health toast, the Android branches
+  - Left as is: the inline "Apply X lb to remaining sets?" button (21d candidate); the Zeal Tip and Health import banners are tappable cards, not toasts
 - 21d Workout tab second pass (owner OK for look changes); Run finished screen moved to the drawer look in Phase 20
 - 21e Leftover cards: Home Outdoor / 75 Hard, in-run section cards
 - 21f Lock down: old shims removed, theme audit at zero
@@ -677,6 +680,8 @@ Rule: nothing leaves this list unless it was built (move it to a phase) or the o
 - Remaining breaker panels: Generation, Features, Motion and haptics, Debug overlays, Health and sensors.
 
 ### Bugs noticed
+- **Deleting or undoing a workout does not keep the Weekly Target lower** (found 2026-12-03): `removeWorkoutLog` writes to the old `@zeal_app_state_v3` key and then saves the old total, so the removed score returns after a restart.
+- **Android pop-ups stop at three buttons** (seen in code 2026-12-03): the exercise menu and Live Track finish offer more; Save Template uses an iOS-only text prompt.
 - **Home and Workout Preview disagree on today's workout** (seen 2026-12-02): Home card says 60 min, 8 exercises; Workout Preview says 50 min, 9; Workout tab says 9.
 - **Insights bodybuilding weekly sets count every style** (seen 2026-12-02): `getStyleInsights` counts all workouts in 7 days, the Bodybuilding Tracker only Bodybuilding logs (Quads 7 vs 0).
 - **Small text oddities** (seen 2026-12-02): live tracking shows "+ + Add Set"; a superset header on the Workout tab shows "None" as its rest time.

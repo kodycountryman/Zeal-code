@@ -1,7 +1,6 @@
 import createContextHook from '@nkzw/create-context-hook';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Alert } from 'react-native';
 import {
   type SeventyFiveHardState,
   type SeventyFiveHardDay,
@@ -13,6 +12,7 @@ import {
 } from '@/services/seventyFiveHardTypes';
 import { useAppContext } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
+import { confirm } from '@/services/confirm';
 
 function getTodayStr(): string {
   const d = new Date();
@@ -155,24 +155,15 @@ export const [SeventyFiveHardProvider, useSeventyFiveHard] = createContextHook((
       if (yesterdayData && isDayFullyComplete(yesterdayData)) return;
 
       // Yesterday was incomplete — prompt user
-      Alert.alert(
-        '75 Hard — Missed Items',
-        'You didn\'t complete all items yesterday. What would you like to do?',
-        [
-          {
-            text: 'Keep Going',
-            style: 'cancel',
-            onPress: () => {
-              __DEV__ && console.log('[75Hard] User chose to keep going after missed day');
-            },
-          },
-          {
-            text: 'Reset to Day 1',
-            style: 'destructive',
-            onPress: () => resetChallenge(),
-          },
-        ],
-      );
+      void confirm({
+        title: '75 Hard — Missed Items',
+        message: 'You didn\'t complete all items yesterday. What would you like to do?',
+        cancelLabel: 'Keep Going',
+        confirmLabel: 'Reset to Day 1',
+        destructive: true,
+      }).then((reset) => {
+        if (reset) resetChallenge();
+      });
     }).catch(() => { /* ignore storage errors */ });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state?.active, loaded, state?.startDate]);

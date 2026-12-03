@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert, ScrollView, Image, Modal, Pressable, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image, Modal, Pressable, Dimensions } from 'react-native';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
 import DrawerHeader from '@/components/drawers/DrawerHeader';
 import { PlatformIcon } from '@/components/PlatformIcon';
@@ -7,6 +7,7 @@ import { useZealTheme } from '@/context/AppContext';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import { isDayFullyComplete } from '@/services/seventyFiveHardTypes';
 import { FONT } from '@/constants/typography';
+import { confirm } from '@/services/confirm';
 
 interface Props {
   visible: boolean;
@@ -91,33 +92,15 @@ export default function SeventyFiveHardProgressDrawer({ visible, onClose }: Prop
   }, [state]);
 
   const handleEndChallenge = () => {
-    Alert.alert(
-      'End 75 Hard?',
-      'This will clear all progress. This cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'End Challenge',
-          style: 'destructive',
-          onPress: () => { endChallenge(); onClose(); },
-        },
-      ],
-    );
+    void confirm({ title: 'End 75 Hard?', message: 'This will clear all progress. This cannot be undone.', confirmLabel: 'End Challenge', destructive: true }).then((yes) => {
+      if (yes) { endChallenge(); onClose(); }
+    });
   };
 
   const handleReset = () => {
-    Alert.alert(
-      'Reset to Day 1?',
-      'Your progress will be cleared and you\'ll start fresh. Reset history will be preserved.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Reset',
-          style: 'destructive',
-          onPress: resetChallenge,
-        },
-      ],
-    );
+    void confirm({ title: 'Reset to Day 1?', message: 'Your progress will be cleared and you\'ll start fresh. Reset history will be preserved.', confirmLabel: 'Reset', destructive: true }).then((yes) => {
+      if (yes) resetChallenge();
+    });
   };
 
   const fullyComplete = stats?.fullyComplete ?? 0;

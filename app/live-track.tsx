@@ -29,7 +29,6 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -55,6 +54,7 @@ import type { WorkoutExercise, GeneratedWorkout } from '@/services/workoutEngine
 import { saveTemplate } from '@/services/workoutTemplateService';
 import { SWIFT_REANIMATED_SPRING } from '@/constants/animation';
 import { FONT } from '@/constants/typography';
+import { askChoice, askText, confirm, notice } from '@/services/confirm';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -316,36 +316,27 @@ export default function LiveTrackScreen() {
         Date.now() - lastActivityRef.current > INACTIVITY_MS
       ) {
         inactivityAlertShownRef.current = true;
-        Alert.alert(
-          'Still working out?',
-          'Your Live Track session has been inactive for 45 minutes.',
-          [
-            {
-              text: 'Keep Going',
-              style: 'cancel',
-              onPress: () => {
-                lastActivityRef.current = Date.now();
-                inactivityAlertShownRef.current = false;
-              },
+        askChoice('Still working out?', 'Your Live Track session has been inactive for 45 minutes.', [
+          {
+            label: 'Finish & Save',
+            onPress: () => {
+              tracking.beginPostWorkout();
+              router.back();
+              router.navigate('/(tabs)/workout' as any);
             },
-            {
-              text: 'Finish & Save',
-              onPress: () => {
-                tracking.beginPostWorkout();
-                router.back();
-                router.navigate('/(tabs)/workout' as any);
-              },
+          },
+          {
+            label: 'Discard',
+            destructive: true,
+            onPress: () => {
+              tracking.resetWorkout();
+              router.back();
             },
-            {
-              text: 'Discard',
-              style: 'destructive',
-              onPress: () => {
-                tracking.resetWorkout();
-                router.back();
-              },
-            },
-          ],
-        );
+          },
+        ], () => {
+          lastActivityRef.current = Date.now();
+          inactivityAlertShownRef.current = false;
+        }, 'Keep Going');
       }
     }, 60_000);
     return () => clearInterval(id);
@@ -378,7 +369,7 @@ export default function LiveTrackScreen() {
   // ── Finish ────────────────────────────────────────────────────────────────
   const handleFinish = useCallback(() => {
     if (exercises.length === 0) {
-      Alert.alert('Nothing logged', 'Add at least one exercise before finishing.', [{ text: 'OK' }]);
+      void notice('Nothing logged', 'Add at least one exercise before finishing.');
       return;
     }
 
@@ -393,46 +384,26 @@ export default function LiveTrackScreen() {
       router.back();
     };
 
-    Alert.alert(
-      'Finish Workout?',
-      'Your session will be saved and you can rate it.',
-      [
-        { text: 'Keep Going', style: 'cancel' },
-        {
-          text: 'Save as Template',
-          style: 'default',
-          onPress: () => {
-            Alert.prompt(
-              'Save Template',
-              'Name this template so you can reload it next time.',
-              [
-                { text: 'Cancel', style: 'cancel', onPress: doFinish },
-                {
-                  text: 'Save',
-                  onPress: (name?: string) => {
-                    const templateName = (name ?? '').trim() || title;
-                    void saveTemplate(templateName, exercises);
-                    doFinish();
-                  },
-                },
-              ],
-              'plain-text',
-              title,
-            );
-          },
+    askChoice('Finish Workout?', 'Your session will be saved and you can rate it.', [
+      {
+        label: 'Save as Template',
+        onPress: () => {
+          askText({
+            title: 'Save Template',
+            message: 'Name this template so you can reload it next time.',
+            confirmLabel: 'Save',
+            defaultValue: title,
+            onCancel: doFinish,
+            onSubmit: (name) => {
+              void saveTemplate(name.trim() || title, exercises);
+              doFinish();
+            },
+          });
         },
-        {
-          text: 'Finish',
-          style: 'default',
-          onPress: doFinish,
-        },
-        {
-          text: 'Discard Workout',
-          style: 'destructive',
-          onPress: doDiscard,
-        },
-      ],
-    );
+      },
+      { label: 'Finish', onPress: doFinish },
+      { label: 'Discard Workout', destructive: true, onPress: doDiscard },
+    ], undefined, 'Keep Going');
   }, [exercises, title, tracking, router]);
 
   // ── Minimize (dismiss modal, session stays alive) ─────────────────────────
@@ -554,14 +525,9 @@ export default function LiveTrackScreen() {
                   </View>
                   <TouchableOpacity
                     onPress={() => {
-                      Alert.alert('Remove Exercise', `Remove "${exercise.name}" from this workout?`, [
-                        { text: 'Cancel', style: 'cancel' },
-                        {
-                          text: 'Remove',
-                          style: 'destructive',
-                          onPress: () => setExercises(prev => prev.filter((_, i) => i !== exIdx)),
-                        },
-                      ]);
+                      void confirm({ title: 'Remove Exercise', message: `Remove "${exercise.name}" from this workout?`, confirmLabel: 'Remove', destructive: true }).then((yes) => {
+                        if (yes) setExercises(prev => prev.filter((_, i) => i !== exIdx));
+                      });
                     }}
                     activeOpacity={0.7}
                     hitSlop={10}

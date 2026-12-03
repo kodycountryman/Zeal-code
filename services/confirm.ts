@@ -39,14 +39,37 @@ export interface ChoiceOption {
   destructive?: boolean;
 }
 
-/** A question with several answers plus Cancel. iOS only: Android alerts stop at three buttons. */
-export function askChoice(title: string, message: string | undefined, options: ChoiceOption[], onCancel: () => void): void {
+/** A question with several answers plus a cancel button. iOS only for more than two answers: Android alerts stop at three buttons. */
+export function askChoice(title: string, message: string | undefined, options: ChoiceOption[], onCancel?: () => void, cancelLabel = 'Cancel'): void {
   Alert.alert(title, message, [
     ...options.map((o) => ({
       text: o.label,
       style: o.destructive ? ('destructive' as const) : ('default' as const),
       onPress: o.onPress,
     })),
-    { text: 'Cancel', style: 'cancel' as const, onPress: onCancel },
+    { text: cancelLabel, style: 'cancel' as const, onPress: onCancel },
   ]);
+}
+
+export interface TextPromptOptions {
+  title: string;
+  message?: string;
+  confirmLabel?: string;
+  defaultValue?: string;
+  onSubmit: (value: string) => void;
+  onCancel?: () => void;
+}
+
+/** A question answered by typing. iOS only: Android has no system text prompt. */
+export function askText(opts: TextPromptOptions): void {
+  Alert.prompt(
+    opts.title,
+    opts.message,
+    [
+      { text: 'Cancel', style: 'cancel', onPress: () => opts.onCancel?.() },
+      { text: opts.confirmLabel ?? 'OK', onPress: (value?: string) => opts.onSubmit(value ?? '') },
+    ],
+    'plain-text',
+    opts.defaultValue,
+  );
 }

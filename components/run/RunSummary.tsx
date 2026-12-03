@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
@@ -28,6 +27,7 @@ import { DrawerLookContext } from '@/components/drawers/drawerLook';
 import { RunLog, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
 import { FONT } from '@/constants/typography';
+import { confirm, notice } from '@/services/confirm';
 
 type Mode = 'post_run' | 'log_view';
 
@@ -143,7 +143,7 @@ export default function RunSummary({
     });
     setIsSharing(false);
     if (!ok && Platform.OS !== 'web') {
-      Alert.alert('Share unavailable', 'Could not open the share sheet. Please try again.');
+      void notice('Share unavailable', 'Could not open the share sheet. Please try again.');
     }
   };
 
@@ -416,21 +416,11 @@ export default function RunSummary({
           />
           <TouchableOpacity
             onPress={() => {
-              Alert.alert(
-                'Discard run?',
-                'This run will not be saved.',
-                [
-                  { text: 'Keep run', style: 'cancel' },
-                  {
-                    text: 'Discard',
-                    style: 'destructive',
-                    onPress: () => {
-                      run?.deleteTentativeRun(log.id);
-                      onDiscard?.();
-                    },
-                  },
-                ],
-              );
+              void confirm({ title: 'Discard run?', message: 'This run will not be saved.', cancelLabel: 'Keep run', confirmLabel: 'Discard', destructive: true }).then((yes) => {
+                if (!yes) return;
+                run?.deleteTentativeRun(log.id);
+                onDiscard?.();
+              });
             }}
             disabled={isSaving}
             style={{ alignItems: 'center', paddingVertical: 8 }}
@@ -470,14 +460,9 @@ export default function RunSummary({
           fullWidth
           destructive
           onPress={() => {
-            Alert.alert(
-              'Delete Run?',
-              'This run will be permanently removed from your history.',
-              [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Delete', style: 'destructive', onPress: onDelete },
-              ],
-            );
+            void confirm({ title: 'Delete Run?', message: 'This run will be permanently removed from your history.', confirmLabel: 'Delete', destructive: true }).then((yes) => {
+              if (yes) onDelete?.();
+            });
           }}
         />
       )}

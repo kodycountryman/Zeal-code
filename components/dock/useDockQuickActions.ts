@@ -1,9 +1,9 @@
-import { Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { SFSymbol } from 'sf-symbols-typescript';
 import type { AppIconName } from '@/constants/iconMap';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useLogRun } from '@/services/logRun';
+import { notice } from '@/services/confirm';
 
 export interface DockQuickAction {
   key: string;
@@ -40,11 +40,7 @@ export function useDockQuickActions(closeMenu: () => void, openDelayMs: number):
         // Guard: a planned (non-Freestyle) workout is already active —
         // don't clobber it. Prompt the user instead.
         if (tracking.isWorkoutActive && !isLiveSession) {
-          setTimeout(() => Alert.alert(
-            'Workout in Progress',
-            'Finish your current workout before starting a new Live Track session.',
-            [{ text: 'OK' }],
-          ), openDelayMs);
+          setTimeout(() => void notice('Workout in Progress', 'Finish your current workout before starting a new Live Track session.'), openDelayMs);
           return;
         }
         setTimeout(() => router.push('/live-track' as any), openDelayMs);
