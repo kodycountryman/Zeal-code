@@ -30,6 +30,7 @@ Fact that drives the order: the public App Store listing still shows **1.0** (ch
 | 3 | 18. Advent trinkets | December (ends Dec 24) | Trinket art style and the four choices |
 | 4 | 19. Remaining bugs and never-seen screens | late December | nothing |
 | 5 | 20. Finish the drawers (rest of 14E) | January | Look for centered pop-ups |
+| 5b | 20B. Apple Health merge and radar scores | right after 20 | Phase 20 signed off and committed; a phone with watch data |
 | 6 | 21. Design system, the rest | January | OK for any Workout tab look change |
 | 7 | 22. iOS 27 SDK | by Feb 2027 (Apple rejects iOS 26 SDK builds from April) | nothing, waits on an Expo image |
 | 8 | 23. Workout engine accuracy | after 21 | Does the time slider mean total or working time? |
@@ -480,7 +481,7 @@ No longer applies: there is no "Start Plan Run" label in the app (the plan card 
 
 
 ### Phase 20: Finish the drawers (rest of 14E)
-Status: **ACTIVE** (owner asked to start 2026-12-02)
+Status: **DONE** (owner signed off and committed 2026-12-02; the "Not seen" items below stay on the phone checklist)
 
 - See Exercise Catalog, Plan Workout, Workout Preview, Start Another Workout, Style Tracker, Zeal Tip, Health import, Finish Profile
 - Run summary inside Run Log moves to the new look
@@ -490,13 +491,47 @@ Status: **ACTIVE** (owner asked to start 2026-12-02)
 
 Done when: every reachable drawer has a screenshot in the new look and the check passes.
 
+Result 2026-12-02:
+- Seen in the new look: Exercise Catalog, Plan Workout, Workout Preview, Start Another Workout, Style Tracker, Zeal Tip, Health import, Finish Profile, Run Log
+- Moved to the new look: Run Log summary, exercise and section info panels, walk-through How to, live-track Add Exercise
+- Removed: four hand-built Workout tab panels nothing could open
+- Fixed on the way: blank Core icon, "None rest" in Workout Preview, Connected accounts hidden for guests
+- Check added: `npm run audit:drawers` (passes)
+- Saving Settings works. Owner to try on a phone: reminder time pills (notifications are off in the simulator) and account linking (needs a real sign-in). Older-iOS and Android versions of these sheets not seen
+- Pop-ups decided and applied: one shared glass card (`PopupCard`) for the run record, Advent medal, plan medal and Pro style intro; interval segment list and weekly mileage goal are drawers; superset question is the system alert (`ChoicePrompt`). Paywall unchanged. Seen on screen: record, Advent medal, goal drawer, superset alert. Not seen: plan medal, Pro intro, interval list
+
+Added by the owner 2026-12-02 (done, same commit):
+- Radar redrawn: straight-edged colored hexagon (owner changed from the smooth blob), no chips; tapping a name opens a half-height glass drawer with the score and how to improve; areas with no data dimmed
+- Run screen (just finished and Run Log) in the drawer look; "Keep this run" row replaces the unsaved-draft banner
+- Pace graph redrawn as a heat line with fastest and slowest marked
+- Elevation worked out from smoothed altitude, saved runs and the elevation record recalculated
+- Not seen: the just-finished "Run Complete" screen and its Advent version (need a real run)
+- Noticed, not changed: Insights > Running > Pace trend is a nearly flat line too
+
+### Phase 20B: Apple Health merge and radar scores
+Status: **ACTIVE** (owner added and started it 2026-12-02)
+
+Apple Health (built first):
+- 20B-a Fix the unit Zeal saves calories in (check a Zeal workout in the Health app before and after)
+- 20B-b A Health workout that overlaps a Zeal run or workout is merged into it: average and max heart rate, measured calories, source. Zeal's own distance, route and sets stay
+- 20B-c Runs also get heart rate per split, so the chart and zones work
+- 20B-d Heart rate is read for the session's time window even without a Health workout
+- 20B-e Checked again later for data that arrives late; past sessions filled in once
+- 20B-f Zeal does not save its own copy to Health when a watch already recorded that session
+
+Radar scores:
+- 20B-g Lifts matched by muscle data, not by words in the name; pull-ups count bodyweight; max estimated only from sets of 12 reps or fewer
+- 20B-h Conditioning scored on weekly hard minutes, including interval, tempo and race runs; easy distance stays in Cardio
+
+Done when: matching and scoring have unit tests; a run and a workout recorded on a watch at the same time show heart rate and calories on the phone, once each in Apple Health; the sample lifts from the 2026-12-02 audit score in the right areas.
+
 ### Phase 21: Design system, the rest
 Status: **LATER** (one step at a time, each signed off)
 
-- 21a Insights, Athlete Profile, Awards on shared pieces; one Awards source (Athlete Profile lists milestones only, Insights adds badges); radar gradient without the hard line
+- 21a Insights, Athlete Profile, Awards on shared pieces; one Awards source (Athlete Profile lists milestones only, Insights adds badges); radar done in Phase 20
 - 21b Onboarding, Paywall, Login and the rest
 - 21c System alerts to `confirm()` / `notice()`, toasts to `toast.show()`
-- 21d Workout tab second pass (owner OK for look changes); Run tab finished screen matching the Workout one
+- 21d Workout tab second pass (owner OK for look changes); Run finished screen moved to the drawer look in Phase 20
 - 21e Leftover cards: Home Outdoor / 75 Hard, in-run section cards
 - 21f Lock down: old shims removed, theme audit at zero
 - 21g Real iOS glass for drawers and toasts (Phase 15)
@@ -572,6 +607,12 @@ Done when: the spec, including data and privacy, is approved.
 
 Rule: nothing leaves this list unless it was built (move it to a phase) or the owner drops it. Review it at every phase end. The game plan above says which phase each note belongs to; the notes stay here as the detail.
 
+### Radar score ideas left out of Phase 20B (audit 2026-12-02)
+- Only 10 barbell and machine lifts are benchmarks; add dumbbell and machine lifts.
+- Best lifts never age out; consider fading them after about 6 months and showing the change over a month.
+- Free accounts score 28-day areas from 7 days of history.
+- Android has no heart rate or distance read from Health Connect.
+
 ### Advent: doors that open onto a trinket (owner idea 2026-12-02, built the same day, see Phase 18)
 - Every finished Advent day opens its door, and a Christmas trinket sits in the doorway (24 doors, so up to 24 trinkets to collect). Today a finished door in the Advent sheet only turns gold with a check mark.
 - To decide first: the 24 trinkets and their art style (our own art only); when the door-opening animation plays (Run Complete, the next time the Advent sheet opens, or both); what tapping an open door shows (the trinket larger, with its name, date and distance); whether collected trinkets also appear on the Athlete Profile.
@@ -592,7 +633,6 @@ Rule: nothing leaves this list unless it was built (move it to a phase) or the o
 
 ### Owner notes 2026-12-01 (small)
 - **Run tab section header:** add a header above the Advent run card that covers it and the This week / Last run card.
-- **Fitness profile radar gradient:** the fill has a hard line; it should flow and blend softly (smooth radial/angular gradient, no visible seam).
 - **Awards mismatch:** Insights > Awards does not line up with what Athlete Profile shows (counts and items differ). Pick one source of truth (`computeMilestoneProgress` + `computeBadges`) and use it in both.
 
 ### Deadlines (owner heads-up 2026-12-01)
@@ -625,6 +665,10 @@ Rule: nothing leaves this list unless it was built (move it to a phase) or the o
 - Remaining breaker panels: Generation, Features, Motion and haptics, Debug overlays, Health and sensors.
 
 ### Bugs noticed
+- **Home and Workout Preview disagree on today's workout** (seen 2026-12-02): Home card says 60 min, 8 exercises; Workout Preview says 50 min, 9; Workout tab says 9.
+- **Insights bodybuilding weekly sets count every style** (seen 2026-12-02): `getStyleInsights` counts all workouts in 7 days, the Bodybuilding Tracker only Bodybuilding logs (Quads 7 vs 0).
+- **Small text oddities** (seen 2026-12-02): live tracking shows "+ + Add Set"; a superset header on the Workout tab shows "None" as its rest time.
+- **Unused files** (seen 2026-12-02): `components/drawers/SheetCompat.tsx`, `components/drawers/SeventyFiveHardProgressDrawer.tsx`, `app/modal.tsx`.
 - **Build 47 has the doubled-run, hybrid switch and Change Workout saving bugs** (found 2026-12-02, fixed in Phase 19): ship a new build before submitting for review.
 - **Dev test-account storage keys repeat their prefix** (seen 2026-12-02, dev only): keys like `zeal_test_account::zeal_test_account::...` pile up in the simulator.
 - (fixed in Phase 16) **Change Workout opens on the wrong split** (seen 2026-12-02): today's card said Lower, the drawer opened showing Push; tapping the checkmark untouched would rebuild today as Push. The starting-value logic predates the drawer rebuild.

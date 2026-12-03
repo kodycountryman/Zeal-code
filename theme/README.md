@@ -35,6 +35,8 @@ Build screens from these (import from `@/components/ui`), not from raw `View`s w
 | `SwitchRow`, `SliderRow` (from `components/drawers/GroupedList`; `ListRow` also takes `subtitle` and `iconColor`) | An on/off setting, or a value on a slider, inside a grouped list | `theme/drawer.ts` |
 | `DateRow` (from `components/drawers/GroupedList`) | A date, or a time with `mode="time"`: Apple's compact pill on iOS, system dialog on Android | `theme/drawer.ts` |
 | `Button`, `Chip`, `Pill` | Actions, selectors, small tinted labels | `theme/` tokens |
+| `PopupCard` | The one centered pop-up (record, medal, Pro intro): art, title, short line, one big button | `theme/` tokens; anything with a list or a field is a `Drawer` instead |
+| `ChoicePrompt` | A question with a few answers: system alert on iOS, `PopupCard` elsewhere | system |
 | `Stat`, `EmptyState` | Big number + label; "nothing here yet" | `theme/type.ts`, `theme/shape.ts` |
 | `toast.show({ kind, title, message, actionLabel, onAction })` | Every toast (one queue; `ToastHost` is mounted in `app/(tabs)/_layout.tsx`) | `theme/toast.ts` |
 | `confirm({ title, message, destructive })`, `notice(...)` | Every "are you sure?" and message alert | `services/confirm.ts` |
@@ -46,6 +48,7 @@ Old components (`GlassCard`, `GroupedList`, `LoggedWorkoutToast`) still exist an
 
 1. Open **Settings > Breaker Panel > Design gallery**: every token and shared component in every theme (dev builds only).
 2. Run `npm run audit:theme`. It fails if any file gets MORE hardcoded values than `scripts/audit/theme-baseline.json` (new files must have none). The baseline only goes down: after migrating a screen run `npm run audit:theme -- --update` to lock the lower number in.
+3. Run `npm run audit:drawers` after adding a sheet or pop-up. It fails when a file uses a raw `Modal`, `BaseDrawer`, `DrawerHeader` or the bottom-sheet library outside the listed exceptions in `scripts/audit/drawer-check.js`.
 
 ## Adding to the system
 

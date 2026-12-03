@@ -32,3 +32,21 @@ export function notice(title: string, message?: string): Promise<void> {
     Alert.alert(title, message, [{ text: 'OK', onPress: () => resolve() }], { cancelable: true, onDismiss: () => resolve() });
   });
 }
+
+export interface ChoiceOption {
+  label: string;
+  onPress: () => void;
+  destructive?: boolean;
+}
+
+/** A question with several answers plus Cancel. iOS only: Android alerts stop at three buttons. */
+export function askChoice(title: string, message: string | undefined, options: ChoiceOption[], onCancel: () => void): void {
+  Alert.alert(title, message, [
+    ...options.map((o) => ({
+      text: o.label,
+      style: o.destructive ? ('destructive' as const) : ('default' as const),
+      onPress: o.onPress,
+    })),
+    { text: 'Cancel', style: 'cancel' as const, onPress: onCancel },
+  ]);
+}

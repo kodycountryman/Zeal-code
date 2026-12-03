@@ -8,6 +8,8 @@ export { default as EmptyState } from './EmptyState';
 export { default as Stat } from './Stat';
 export { default as ToastView } from './ToastView';
 export { default as ToastHost } from './ToastHost';
+export { default as PopupCard } from './PopupCard';
+export { default as ChoicePrompt } from './ChoicePrompt';
 
 // Existing shared components, re-exported so there is one import place.
 export { default as Button } from '@/components/Button';

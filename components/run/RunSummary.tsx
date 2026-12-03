@@ -4,15 +4,15 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  TextInput,
   ActivityIndicator,
   Alert,
 } from 'react-native';
-import ZealSwitch from '@/components/ZealSwitch';
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
-import GlassCard from '@/components/GlassCard';
+import { GroupedSection, ListRow, FieldRow, NotesRow, SwitchRow } from '@/components/drawers/GroupedList';
+import { drawerNative } from '@/theme/drawer';
+import { space } from '@/theme/shape';
 import Button from '@/components/Button';
 import { useZealTheme } from '@/context/AppContext';
 import { useRun } from '@/context/RunContext';
@@ -24,19 +24,22 @@ import PaceChart from '@/components/run/PaceChart';
 import HeartRateChart from '@/components/run/HeartRateChart';
 import ShareCard, { type ShareCardFormat } from '@/components/run/ShareCard';
 import { captureAndShareRun } from '@/services/runShareService';
+import { DrawerLookContext } from '@/components/drawers/drawerLook';
 import { RunLog, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
 import { FONT } from '@/constants/typography';
 
 type Mode = 'post_run' | 'log_view';
 
-/** A summary card; frosted winter glass on Advent runs, the normal glass card otherwise. */
-function SummaryCard({ winter, style, children }: { winter: boolean; style?: React.ComponentProps<typeof GlassCard>['style']; children: React.ReactNode }) {
-  if (!winter) return <GlassCard style={style}>{children}</GlassCard>;
+/** Frosted winter glass for the groups of an Advent run. */
+const WINTER_GROUP = { backgroundColor: 'rgba(170,205,255,0.10)', borderColor: 'rgba(200,225,255,0.28)', borderWidth: 1 } as const;
+
+/** One titled block of the summary, drawn like a section of any other drawer. */
+function Block({ winter, title, children }: { winter: boolean; title?: string; children: React.ReactNode }) {
   return (
-    <GlassCard variant="solid" style={[style, { backgroundColor: 'rgba(170,205,255,0.10)', borderColor: 'rgba(200,225,255,0.28)', borderWidth: 1 }]}>
-      {children}
-    </GlassCard>
+    <GroupedSection title={title} style={styles.flush} groupStyle={winter ? WINTER_GROUP : undefined}>
+      <View style={styles.blockBody}>{children}</View>
+    </GroupedSection>
   );
 }
 
@@ -203,121 +206,21 @@ export default function RunSummary({
     }
   };
 
-  return (
-    <View style={styles.container}>
-      {/* ─── Hero distance ────────────────────────────────────────────── */}
-      <View style={[styles.hero, { borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }]}>
-        <Text style={[styles.heroLabel, { color: colors.textMuted }]}>DISTANCE</Text>
-        <Text style={[styles.heroValue, { color: colors.text }]}>{distanceDisplay}</Text>
-      </View>
+  const stats = [
+    { label: 'Time', value: timeDisplay },
+    { label: 'Avg pace', value: paceDisplay },
+    { label: 'Calories', value: log.calories != null ? String(log.calories) : '—' },
+    ...(log.averageHeartRate ? [{ label: 'Avg HR', value: `${log.averageHeartRate} bpm` }] : []),
+    ...(log.maxHeartRate ? [{ label: 'Max HR', value: `${log.maxHeartRate} bpm` }] : []),
+    ...(log.steps ? [
+      { label: 'Steps', value: log.steps.toLocaleString() },
+      { label: 'Cadence', value: `${Math.round(log.steps / (log.durationSeconds / 60) / 2)} spm` },
+    ] : []),
+  ];
 
-      {/* ─── Route map ────────────────────────────────────────────────── */}
-      {log.route.length >= 2 && (
-        <RouteReview route={log.route} splits={log.splits} units={log.splitUnit} />
-      )}
-
-      {/* ─── Elevation ───────────────────────────────────────────────── */}
-      {log.route.length >= 4 && log.elevationGainMeters > 0 && (
-        <SummaryCard winter={winter} style={styles.sectionCard}>
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>ELEVATION</Text>
-          <ElevationChart route={log.route} units={log.splitUnit} />
-        </SummaryCard>
-      )}
-
-      {/* ─── Pace over time ──────────────────────────────────────────── */}
-      {log.route.length >= 10 && (
-        <SummaryCard winter={winter} style={styles.sectionCard}>
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>PACE</Text>
-          <PaceChart
-            route={log.route}
-            units={log.splitUnit}
-            averagePaceSecondsPerMeter={log.averagePaceSecondsPerMeter}
-          />
-        </SummaryCard>
-      )}
-
-      {/* ─── Heart rate ──────────────────────────────────────────────── */}
-      {(log.averageHeartRate || log.splits.some(s => s.averageHeartRate)) && (
-        <SummaryCard winter={winter} style={styles.sectionCard}>
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>HEART RATE</Text>
-          <HeartRateChart
-            splits={log.splits}
-            averageHeartRate={log.averageHeartRate}
-            maxHeartRate={log.maxHeartRate}
-          />
-        </SummaryCard>
-      )}
-
-      {/* ─── HR Zones ─────────────────────────────────────────────────── */}
-      {(() => {
-        const zones = computeHRZones(log.splits);
-        if (zones.length === 0) return null;
-        return (
-          <SummaryCard winter={winter} style={styles.sectionCard}>
-            <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>HEART RATE ZONES</Text>
-            <View style={{ gap: 6 }}>
-              {zones.map(zone => (
-                <View key={zone.label} style={{ gap: 3 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={{ ...FONT.semibold, fontSize: 12, color: zone.color }}>{zone.label}</Text>
-                    <Text style={{ ...FONT.medium, fontSize: 11, color: colors.textMuted }}>
-                      {formatZoneDuration(zone.durationSeconds)} · {Math.round(zone.percentage * 100)}%
-                    </Text>
-                  </View>
-                  <View style={{ height: 6, borderRadius: 3, backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)', overflow: 'hidden' }}>
-                    <View style={{ width: `${Math.round(zone.percentage * 100)}%`, height: 6, borderRadius: 3, backgroundColor: zone.color }} />
-                  </View>
-                </View>
-              ))}
-            </View>
-          </SummaryCard>
-        );
-      })()}
-
-      {/* ─── Stats grid ──────────────────────────────────────────────── */}
-      <SummaryCard winter={winter} style={styles.statsCard}>
-        <View style={styles.statsGrid}>
-          {[
-            { label: 'TIME', value: timeDisplay },
-            { label: 'AVG PACE', value: paceDisplay },
-            { label: 'CALORIES', value: log.calories != null ? String(log.calories) : '—' },
-            ...(log.averageHeartRate ? [{ label: 'AVG HR', value: `${log.averageHeartRate} bpm` }] : []),
-            ...(log.maxHeartRate ? [{ label: 'MAX HR', value: `${log.maxHeartRate} bpm` }] : []),
-            ...(log.steps ? [
-              { label: 'STEPS', value: log.steps.toLocaleString() },
-              { label: 'CADENCE', value: `${Math.round(log.steps / (log.durationSeconds / 60) / 2)} spm` },
-            ] : []),
-          ].map((stat, i, arr) => (
-            <React.Fragment key={stat.label}>
-              <View style={styles.statBox}>
-                <Text style={[styles.statLabel, { color: colors.textMuted }]}>{stat.label}</Text>
-                <Text style={[styles.statValue, { color: colors.text }]}>{stat.value}</Text>
-              </View>
-              {i < arr.length - 1 && <View style={[styles.statDivider, { backgroundColor: colors.border }]} />}
-            </React.Fragment>
-          ))}
-        </View>
-      </SummaryCard>
-
-      {/* ─── Splits ──────────────────────────────────────────────────── */}
-      {log.splits.length > 0 && (
-        <SummaryCard winter={winter} style={styles.sectionCard}>
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>SPLITS</Text>
-          <SplitTable splits={log.splits} units={log.splitUnit} />
-        </SummaryCard>
-      )}
-
-      {/* ─── Rating ──────────────────────────────────────────────────── */}
-      <SummaryCard winter={winter} style={styles.sectionCard}>
-        <View style={styles.cardHeaderRow}>
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>HOW DID IT FEEL?</Text>
-          {mode === 'log_view' && editable && !isEditing && (
-            <TouchableOpacity onPress={handleStartEdit} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <PlatformIcon name="pencil" size={14} color={colors.textSecondary} />
-            </TouchableOpacity>
-          )}
-        </View>
-        <View style={styles.ratingRow}>
+  const ratingBody = (
+    <>
+      <View style={styles.ratingRow}>
           {[1, 2, 3, 4, 5].map((value) => {
             const selected = effectiveRating === value;
             return (
@@ -344,94 +247,138 @@ export default function RunSummary({
           <Text style={[styles.ratingLegendText, { color: colors.textMuted }]}>Easy</Text>
           <Text style={[styles.ratingLegendText, { color: colors.textMuted }]}>Brutal</Text>
         </View>
-      </SummaryCard>
+    </>
+  );
+
+  const group = winter ? WINTER_GROUP : undefined;
+
+  return (
+    // The full-screen summary is not inside a drawer, so it asks for the drawer look itself.
+    <DrawerLookContext.Provider value="native">
+    <View style={styles.container}>
+      {/* ─── Hero distance ────────────────────────────────────────────── */}
+      <GroupedSection style={styles.flush} groupStyle={group}>
+        <View style={styles.hero}>
+          <Text style={[styles.heroValue, { color: colors.text }]}>{distanceDisplay}</Text>
+        </View>
+      </GroupedSection>
+
+      {/* ─── Route map ────────────────────────────────────────────────── */}
+      {log.route.length >= 2 && (
+        <RouteReview route={log.route} splits={log.splits} units={log.splitUnit} />
+      )}
+
+      {/* ─── Elevation ───────────────────────────────────────────────── */}
+      {log.source === 'gps' && log.route.filter((p) => p.altitude !== null).length >= 4 && (
+        <Block winter={winter} title="Elevation">
+          <ElevationChart route={log.route} units={log.splitUnit} gain={log.elevationGainMeters} loss={log.elevationLossMeters} />
+        </Block>
+      )}
+
+      {/* ─── Pace over time ──────────────────────────────────────────── */}
+      {log.route.length >= 10 && (
+        <Block winter={winter} title="Pace">
+          <PaceChart
+            route={log.route}
+            units={log.splitUnit}
+            distanceMeters={log.distanceMeters}
+            averagePaceSecondsPerMeter={log.averagePaceSecondsPerMeter}
+          />
+        </Block>
+      )}
+
+      {/* ─── Heart rate ──────────────────────────────────────────────── */}
+      {(log.averageHeartRate || log.splits.some(s => s.averageHeartRate)) && (
+        <Block winter={winter} title="Heart rate">
+          <HeartRateChart
+            splits={log.splits}
+            averageHeartRate={log.averageHeartRate}
+            maxHeartRate={log.maxHeartRate}
+          />
+        </Block>
+      )}
+
+      {/* ─── HR Zones ─────────────────────────────────────────────────── */}
+      {(() => {
+        const zones = computeHRZones(log.splits);
+        if (zones.length === 0) return null;
+        return (
+          <Block winter={winter} title="Heart rate zones">
+            <View style={{ gap: 6 }}>
+              {zones.map(zone => (
+                <View key={zone.label} style={{ gap: 3 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ ...FONT.semibold, fontSize: 12, color: zone.color }}>{zone.label}</Text>
+                    <Text style={{ ...FONT.medium, fontSize: 11, color: colors.textMuted }}>
+                      {formatZoneDuration(zone.durationSeconds)} · {Math.round(zone.percentage * 100)}%
+                    </Text>
+                  </View>
+                  <View style={{ height: 6, borderRadius: 3, backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)', overflow: 'hidden' }}>
+                    <View style={{ width: `${Math.round(zone.percentage * 100)}%`, height: 6, borderRadius: 3, backgroundColor: zone.color }} />
+                  </View>
+                </View>
+              ))}
+            </View>
+          </Block>
+        );
+      })()}
+
+      {/* ─── Stats ───────────────────────────────────────────────────── */}
+      <GroupedSection style={styles.flush} groupStyle={group}>
+        {stats.map((stat) => (
+          <ListRow key={stat.label} label={stat.label} value={stat.value} />
+        ))}
+      </GroupedSection>
+
+      {/* ─── Splits ──────────────────────────────────────────────────── */}
+      {log.splits.length > 0 && (
+        <Block winter={winter} title="Splits">
+          <SplitTable splits={log.splits} units={log.splitUnit} />
+        </Block>
+      )}
+
+      {/* ─── Rating ──────────────────────────────────────────────────── */}
+      <Block winter={winter} title="How did it feel?">{ratingBody}</Block>
 
       {/* ─── Notes ───────────────────────────────────────────────────── */}
-      <SummaryCard winter={winter} style={styles.sectionCard}>
-        <View style={styles.cardHeaderRow}>
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>NOTES</Text>
-          {mode === 'log_view' && editable && !isEditing && log.notes && (
-            <TouchableOpacity onPress={handleStartEdit} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <PlatformIcon name="pencil" size={14} color={colors.textSecondary} />
-            </TouchableOpacity>
-          )}
-        </View>
+      <GroupedSection title="Notes" style={styles.flush} groupStyle={group}>
         {notesAreInteractive ? (
-          <TextInput
-            value={effectiveNotes}
-            onChangeText={onNotesUpdate}
-            placeholder="How was the run?"
-            placeholderTextColor={colors.textMuted}
-            multiline
-            style={[styles.notesInput, { color: colors.text, borderColor: colors.border }]}
-          />
+          <NotesRow value={effectiveNotes} onChangeText={onNotesUpdate} placeholder="How was the run?" />
         ) : (
-          <Text style={[styles.notesReadOnly, { color: effectiveNotes ? colors.text : colors.textMuted }]}>
-            {effectiveNotes || 'No notes for this run.'}
-          </Text>
+          <View style={styles.blockBody}>
+            <Text style={[styles.notesReadOnly, { color: effectiveNotes ? colors.text : colors.textMuted }]}>
+              {effectiveNotes || 'No notes for this run.'}
+            </Text>
+          </View>
         )}
-      </SummaryCard>
+      </GroupedSection>
 
       {/* ─── Heart rate (edit mode) — backfill wearable metrics ───────── */}
       {mode === 'log_view' && isEditing && (
-        <SummaryCard winter={winter} style={styles.sectionCard}>
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>HEART RATE</Text>
-          <View style={styles.hrEditRow}>
-            <View style={styles.hrEditField}>
-              <Text style={[styles.hrEditLabel, { color: colors.textMuted }]}>Avg HR (bpm)</Text>
-              <TextInput
-                value={editAvgHr}
-                onChangeText={setEditAvgHr}
-                keyboardType="number-pad"
-                placeholder="—"
-                placeholderTextColor={colors.textMuted}
-                maxLength={3}
-                style={[styles.hrEditInput, { color: colors.text, borderColor: colors.border }]}
-                testID="run-edit-avg-hr"
-              />
-            </View>
-            <View style={styles.hrEditField}>
-              <Text style={[styles.hrEditLabel, { color: colors.textMuted }]}>Max HR (bpm)</Text>
-              <TextInput
-                value={editMaxHr}
-                onChangeText={setEditMaxHr}
-                keyboardType="number-pad"
-                placeholder="—"
-                placeholderTextColor={colors.textMuted}
-                maxLength={3}
-                style={[styles.hrEditInput, { color: colors.text, borderColor: colors.border }]}
-              />
-            </View>
-          </View>
-        </SummaryCard>
+        <GroupedSection title="Heart rate" style={styles.flush} groupStyle={group}>
+          <FieldRow label="Average" unit="bpm" value={editAvgHr} onChangeText={setEditAvgHr} keyboardType="number-pad" placeholder="—" maxLength={3} testID="run-edit-avg-hr" />
+          <FieldRow label="Max" unit="bpm" value={editMaxHr} onChangeText={setEditMaxHr} keyboardType="number-pad" placeholder="—" maxLength={3} />
+        </GroupedSection>
+      )}
+
+      {mode === 'log_view' && editable && !isEditing && (
+        <GroupedSection style={styles.flush} groupStyle={group}>
+          <ListRow label="Edit rating and notes" icon="pencil" onPress={handleStartEdit} testID="run-edit" />
+        </GroupedSection>
       )}
 
       {/* ─── Share buttons (both modes) ──────────────────────────────── */}
       {log.route.length >= 2 && (
-        <View style={[styles.shareOptions, { borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }]}>
-          <View style={styles.shareOptionRow}>
-            <Text style={[styles.shareMapLabel, { color: colors.textSecondary }]}>Map background</Text>
-            <ZealSwitch
-              value={shareShowMap}
-              onValueChange={setShareShowMap}
-              trackColor={{ false: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', true: accent }}
-              thumbColor="#fff"
+        <GroupedSection title="Share image" style={styles.flush} groupStyle={group}>
+          <SwitchRow label="Map background" value={shareShowMap} onValueChange={setShareShowMap} />
+          {log.splits.length > 0 ? (
+            <SwitchRow
+              label={`Split markers (${log.splitUnit === 'metric' ? '1 km' : '1 mi'})`}
+              value={shareShowSplits}
+              onValueChange={setShareShowSplits}
             />
-          </View>
-          {log.splits.length > 0 && (
-            <View style={[styles.shareOptionRow, { borderTopColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)', borderTopWidth: StyleSheet.hairlineWidth }]}>
-              <Text style={[styles.shareMapLabel, { color: colors.textSecondary }]}>
-                Split markers ({log.splitUnit === 'metric' ? '1 km' : '1 mi'})
-              </Text>
-              <ZealSwitch
-                value={shareShowSplits}
-                onValueChange={setShareShowSplits}
-                trackColor={{ false: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)', true: accent }}
-                thumbColor="#fff"
-              />
-            </View>
-          )}
-        </View>
+          ) : null}
+        </GroupedSection>
       )}
       <View style={styles.shareRow}>
         <View style={{ flex: 1 }}>
@@ -560,76 +507,25 @@ export default function RunSummary({
         />
       </View>
     </View>
+    </DrawerLookContext.Provider>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    gap: 12,
-  },
-  hero: {
-    alignItems: 'center',
-    padding: 24,
-    borderRadius: 22,
-    borderWidth: 1,
-    backgroundColor: 'transparent',
-    gap: 6,
-  },
-  heroLabel: {
-    fontSize: 11,
-    ...FONT.bold,
-    letterSpacing: 1.2,
-  },
+  container: { gap: drawerNative.sectionGap },
+  hero: { alignItems: 'center', paddingVertical: space[5] },
   heroValue: {
     fontSize: 48,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -1.5,
   },
-  sectionCard: {
-    padding: 14,
-    gap: 10,
+  flush: {
+    marginBottom: 0,
   },
-  sectionLabel: {
-    fontSize: 11,
-    ...FONT.bold,
-    letterSpacing: 0.8,
-  },
-  cardHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  statsCard: {
-    padding: 14,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'stretch',
-  },
-  statBox: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  statDivider: {
-    width: StyleSheet.hairlineWidth,
-    marginVertical: 2,
-  },
-  statLabel: {
-    fontSize: 9,
-    ...FONT.bold,
-    letterSpacing: 0.8,
-  },
-  statValue: {
-    fontSize: 16,
-    ...FONT.bold,
-    letterSpacing: -0.3,
+  blockBody: {
+    paddingHorizontal: drawerNative.rowPaddingH,
+    paddingVertical: space[4],
+    gap: space[3],
   },
   ratingRow: {
     flexDirection: 'row',
@@ -658,57 +554,11 @@ const styles = StyleSheet.create({
     ...FONT.medium,
     letterSpacing: 0.3,
   },
-  hrEditRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  hrEditField: {
-    flex: 1,
-    gap: 4,
-  },
-  hrEditLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 0.3,
-  },
-  hrEditInput: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  notesInput: {
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    minHeight: 80,
-    fontSize: 14,
-    ...FONT.regular,
-    textAlignVertical: 'top',
-  },
   notesReadOnly: {
     fontSize: 14,
     ...FONT.regular,
     lineHeight: 20,
     paddingVertical: 6,
-  },
-  shareOptions: {
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  shareOptionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 10,
-  },
-  shareMapLabel: {
-    fontSize: 13,
-    ...FONT.medium,
   },
   shareRow: {
     flexDirection: 'row',

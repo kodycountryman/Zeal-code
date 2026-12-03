@@ -1,19 +1,16 @@
 /**
- * ExercisePicker — bottom-sheet modal for adding exercises in Live Track.
+ * ExercisePicker — page-sheet modal for adding exercises in Live Track.
  *
  * Three sources:
  *   Recents  — unique exercises from the last 30 days of workout history
  *   Search   — full ZealExercise DB, filtered by name as you type
  *   Custom   — free-text exercise (any name, Phase 2 auto-fill will back-fill DB lookup)
  */
-import React, { useState, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
-  TouchableOpacity,
-  TextInput,
-  FlatList,
+  ScrollView,
   Modal,
   Pressable,
   KeyboardAvoidingView,
@@ -24,6 +21,12 @@ import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import DrawerHeader from '@/components/drawers/DrawerHeader';
+import { DrawerLookContext } from '@/components/drawers/drawerLook';
+import { FieldRow, GroupedSection, ListRow, SearchRow } from '@/components/drawers/GroupedList';
+import InsightsSegments from '@/components/insights/InsightsSegments';
+import EmptyState from '@/components/ui/EmptyState';
+import { drawerNative } from '@/theme/drawer';
+import { space } from '@/theme/shape';
 import type { WorkoutExercise } from '@/services/workoutEngine';
 import { getZealExerciseDatabase, type ZealExercise } from '@/mocks/exerciseDatabase';
 import {
@@ -31,7 +34,6 @@ import {
   deleteTemplate,
   type WorkoutTemplate,
 } from '@/services/workoutTemplateService';
-import { FONT } from '@/constants/typography';
 
 interface Props {
   visible: boolean;
@@ -42,6 +44,12 @@ interface Props {
 }
 
 type Tab = 'recents' | 'search' | 'templates';
+
+const TABS: { key: Tab; label: string }[] = [
+  { key: 'recents', label: 'Recents' },
+  { key: 'search', label: 'Search' },
+  { key: 'templates', label: 'Templates' },
+];
 
 // ─── Converters ──────────────────────────────────────────────────────────────
 
@@ -99,7 +107,7 @@ function customToWorkoutExercise(name: string): WorkoutExercise {
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export default function ExercisePicker({ visible, onClose, onSelect, onLoadTemplate }: Props) {
-  const { colors, accent, isDark } = useZealTheme();
+  const { colors, accent } = useZealTheme();
   const { workoutHistory } = useWorkoutTracking();
   const insets = useSafeAreaInsets();
 
@@ -107,7 +115,6 @@ export default function ExercisePicker({ visible, onClose, onSelect, onLoadTempl
   const [query, setQuery] = useState('');
   const [customText, setCustomText] = useState('');
   const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
-  const searchInputRef = useRef<TextInput>(null);
 
   // Load templates when the sheet opens
   React.useEffect(() => {
@@ -209,6 +216,8 @@ export default function ExercisePicker({ visible, onClose, onSelect, onLoadTempl
     ).catch(() => {});
   }, []);
 
+  const handleTab = useCallback((tab: Tab) => setActiveTab(tab), []);
+
   const handleClose = useCallback(() => {
     setQuery('');
     setCustomText('');
@@ -217,7 +226,11 @@ export default function ExercisePicker({ visible, onClose, onSelect, onLoadTempl
   }, [onClose]);
 
   // ── Render ────────────────────────────────────────────────────────────────
-  const sheetBg = isDark ? '#1a1a1a' : '#fff';
+  const addIcon = <PlatformIcon name="plus" size={18} color={accent} />;
+
+  const emptyNote = (title: string, message: string, icon: 'clock' | 'bookmark') => (
+    <EmptyState icon={icon} title={title} message={message} />
+  );
 
   return (
     <Modal
@@ -227,334 +240,122 @@ export default function ExercisePicker({ visible, onClose, onSelect, onLoadTempl
       allowSwipeDismissal
       onRequestClose={handleClose}
     >
-      <KeyboardAvoidingView
-        style={[styles.root, { backgroundColor: sheetBg }]}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <View style={{ paddingTop: 18 }}>
-          <DrawerHeader title="Add Exercise" onClose={handleClose} />
-        </View>
+      <DrawerLookContext.Provider value="native">
+        <KeyboardAvoidingView
+          style={[styles.root, { backgroundColor: colors.background }]}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <View style={styles.header}>
+            <DrawerHeader title="Add Exercise" onClose={handleClose} />
+            <InsightsSegments items={TABS} value={activeTab} onChange={handleTab} testIDPrefix="picker-tab" />
+          </View>
 
-        {/* Tab bar */}
-        <View style={[styles.tabBar, { borderBottomColor: colors.border }]}>
-          {([
-            { key: 'recents', label: 'Recents' },
-            { key: 'search', label: 'Search' },
-            { key: 'templates', label: 'Templates' },
-          ] as { key: Tab; label: string }[]).map(({ key, label }) => (
-            <TouchableOpacity
-              key={key}
-              style={[styles.tab, activeTab === key && { borderBottomColor: accent, borderBottomWidth: 2 }]}
-              onPress={() => {
-                setActiveTab(key);
-                if (key === 'search') setTimeout(() => searchInputRef.current?.focus(), 100);
-              }}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.tabLabel, { color: activeTab === key ? accent : colors.textSecondary }]}>
-                {label}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {/* Recents tab */}
-        {activeTab === 'recents' && (
-          <>
-            {recentExercises.length === 0 ? (
-              <View style={styles.emptyState}>
-                <PlatformIcon name="clock" size={32} color={colors.textMuted} />
-                <Text style={[styles.emptyText, { color: colors.textMuted }]}>
-                  No recent exercises yet.{'\n'}Search or add a custom exercise below.
-                </Text>
-              </View>
-            ) : (
-              <FlatList
-                data={recentExercises}
-                keyExtractor={item => item.name}
-                renderItem={({ item }) => (
-                  <TouchableOpacity
-                    style={[styles.row, { borderBottomColor: colors.border }]}
-                    onPress={() => handleSelectRecent(item.name, item.muscleGroup)}
-                    activeOpacity={0.7}
-                  >
-                    <View style={styles.rowLeft}>
-                      <Text style={[styles.rowName, { color: colors.text }]}>{item.name}</Text>
-                      <Text style={[styles.rowMeta, { color: colors.textMuted }]}>{item.muscleGroup}</Text>
-                    </View>
-                    <PlatformIcon name="plus" size={18} color={accent} />
-                  </TouchableOpacity>
-                )}
-                contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
-              />
-            )}
-          </>
-        )}
-
-        {/* Search tab */}
-        {activeTab === 'search' && (
-          <>
-            <View style={[styles.searchBar, { backgroundColor: colors.cardSecondary, borderColor: colors.border }]}>
-              <PlatformIcon name="search" size={15} color={colors.textMuted} />
-              <TextInput
-                ref={searchInputRef}
-                style={[styles.searchInput, { color: colors.text }]}
-                placeholder="Search exercises or muscle..."
-                placeholderTextColor={colors.textMuted}
-                value={query}
-                onChangeText={setQuery}
-                autoCorrect={false}
-                returnKeyType="search"
-              />
-              {query.length > 0 && (
-                <TouchableOpacity onPress={() => setQuery('')} activeOpacity={0.7}>
-                  <PlatformIcon name="x" size={14} color={colors.textMuted} />
-                </TouchableOpacity>
-              )}
-            </View>
-            <FlatList
-              data={searchResults}
-              keyExtractor={item => item.id}
-              keyboardShouldPersistTaps="handled"
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  style={[styles.row, { borderBottomColor: colors.border }]}
-                  onPress={() => handleSelectDB(item)}
-                  activeOpacity={0.7}
-                >
-                  <View style={styles.rowLeft}>
-                    <Text style={[styles.rowName, { color: colors.text }]}>{item.name}</Text>
-                    <Text style={[styles.rowMeta, { color: colors.textMuted }]}>
-                      {item.primary_muscles[0]} · {item.equipment_required[0] ?? 'Bodyweight'}
-                    </Text>
-                  </View>
-                  <PlatformIcon name="plus" size={18} color={accent} />
-                </TouchableOpacity>
-              )}
-              contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}
-            />
-          </>
-        )}
-
-        {/* Templates tab */}
-        {activeTab === 'templates' && (
-          <>
-            {templates.length === 0 ? (
-              <View style={styles.emptyState}>
-                <PlatformIcon name="bookmark" size={32} color={colors.textMuted} />
-                <Text style={[styles.emptyText, { color: colors.textMuted }]}>
-                  No saved templates yet.{'\n'}Finish a Live Track session and save it as a template.
-                </Text>
-              </View>
-            ) : (
-              <FlatList
-                data={templates}
-                keyExtractor={item => item.id}
-                renderItem={({ item }) => (
-                  <View style={[styles.templateCard, { borderBottomColor: colors.border }]}>
-                    <View style={styles.rowLeft}>
-                      <Text style={[styles.rowName, { color: colors.text }]}>{item.name}</Text>
-                      <Text style={[styles.rowMeta, { color: colors.textMuted }]}>
-                        {item.exerciseCount} exercise{item.exerciseCount !== 1 ? 's' : ''}
-                        {item.muscleGroups.length > 0 ? ` · ${item.muscleGroups.slice(0, 3).join(', ')}` : ''}
-                      </Text>
-                    </View>
-                    <View style={styles.templateActions}>
-                      <TouchableOpacity
-                        onPress={() => handleDeleteTemplate(item.id)}
-                        activeOpacity={0.7}
-                        hitSlop={8}
-                        style={[styles.templateDeleteBtn, { borderColor: colors.border }]}
-                      >
-                        <PlatformIcon name="trash" size={14} color={colors.textMuted} />
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={() => handleLoadTemplate(item)}
-                        activeOpacity={0.7}
-                        style={[styles.templateLoadBtn, { backgroundColor: accent }]}
-                      >
-                        <Text style={styles.templateLoadText}>Load</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                )}
-                contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
-              />
-            )}
-          </>
-        )}
-
-        {/* Custom exercise input — always visible at bottom */}
-        <View style={[styles.customRow, { borderTopColor: colors.border, backgroundColor: sheetBg, paddingBottom: insets.bottom + 8 }]}>
-          <TextInput
-            style={[styles.customInput, { backgroundColor: colors.cardSecondary, borderColor: colors.border, color: colors.text }]}
-            placeholder="Add custom exercise..."
-            placeholderTextColor={colors.textMuted}
-            value={customText}
-            onChangeText={setCustomText}
-            returnKeyType="done"
-            onSubmitEditing={handleAddCustom}
-          />
-          <TouchableOpacity
-            style={[styles.customAddBtn, { backgroundColor: customText.trim() ? accent : colors.cardSecondary }]}
-            onPress={handleAddCustom}
-            activeOpacity={0.8}
-            disabled={!customText.trim()}
+          <ScrollView
+            style={styles.list}
+            contentContainerStyle={styles.listContent}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
           >
-            <PlatformIcon name="plus" size={18} color={customText.trim() ? '#fff' : colors.textMuted} />
-          </TouchableOpacity>
-        </View>
-      </KeyboardAvoidingView>
+            {activeTab === 'recents' &&
+              (recentExercises.length === 0 ? (
+                emptyNote('No recent exercises yet', 'Search or add a custom exercise below.', 'clock')
+              ) : (
+                <GroupedSection title="Last 30 days">
+                  {recentExercises.map(item => (
+                    <ListRow
+                      key={item.name}
+                      label={item.name}
+                      subtitle={item.muscleGroup}
+                      trailing={addIcon}
+                      onPress={() => handleSelectRecent(item.name, item.muscleGroup)}
+                    />
+                  ))}
+                </GroupedSection>
+              ))}
+
+            {activeTab === 'search' && (
+              <>
+                <GroupedSection>
+                  <SearchRow
+                    plain
+                    value={query}
+                    onChangeText={setQuery}
+                    placeholder="Search exercises or muscle"
+                    returnKeyType="search"
+                    autoFocus
+                  />
+                </GroupedSection>
+                {searchResults.length > 0 ? (
+                  <GroupedSection>
+                    {searchResults.map(item => (
+                      <ListRow
+                        key={item.id}
+                        label={item.name}
+                        subtitle={`${item.primary_muscles[0]} · ${item.equipment_required[0] ?? 'bodyweight'}`.replace(/_/g, ' ')}
+                        trailing={addIcon}
+                        onPress={() => handleSelectDB(item)}
+                      />
+                    ))}
+                  </GroupedSection>
+                ) : null}
+              </>
+            )}
+
+            {activeTab === 'templates' &&
+              (templates.length === 0 ? (
+                emptyNote('No saved templates yet', 'Finish a Live Track session and save it as a template.', 'bookmark')
+              ) : (
+                <GroupedSection footer="Tap a template to load it.">
+                  {templates.map(item => (
+                    <ListRow
+                      key={item.id}
+                      label={item.name}
+                      subtitle={[
+                        `${item.exerciseCount} exercise${item.exerciseCount !== 1 ? 's' : ''}`,
+                        item.muscleGroups.slice(0, 3).join(', '),
+                      ].filter(Boolean).join(' · ')}
+                      trailing={
+                        <Pressable
+                          onPress={() => handleDeleteTemplate(item.id)}
+                          hitSlop={space[3]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Delete ${item.name}`}
+                        >
+                          <PlatformIcon name="trash" size={16} color={colors.textSecondary} />
+                        </Pressable>
+                      }
+                      onPress={() => handleLoadTemplate(item)}
+                    />
+                  ))}
+                </GroupedSection>
+              ))}
+          </ScrollView>
+
+          {/* Custom exercise: always visible at the bottom */}
+          <View style={[styles.custom, { paddingBottom: insets.bottom }]}>
+            <GroupedSection style={styles.customSection}>
+              <FieldRow
+                label="Custom"
+                value={customText}
+                onChangeText={setCustomText}
+                placeholder="Exercise name"
+                returnKeyType="done"
+                onSubmitEditing={handleAddCustom}
+              />
+              {customText.trim() ? <ListRow label="Add custom exercise" icon="plus" onPress={handleAddCustom} /> : null}
+            </GroupedSection>
+          </View>
+        </KeyboardAvoidingView>
+      </DrawerLookContext.Provider>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
-  handleRow: {
-    alignItems: 'center',
-    paddingTop: 10,
-    paddingBottom: 4,
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  headerTitle: {
-    fontSize: 17,
-    ...FONT.bold,
-    letterSpacing: -0.2,
-  },
-  tabBar: {
-    flexDirection: 'row',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  tab: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
-  },
-  tabLabel: {
-    fontSize: 13,
-    ...FONT.semibold,
-    letterSpacing: 0,
-  },
-  emptyState: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-    padding: 32,
-  },
-  emptyText: {
-    fontSize: 14,
-    ...FONT.regular,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  rowLeft: {
-    flex: 1,
-    gap: 2,
-  },
-  rowName: {
-    fontSize: 15,
-    ...FONT.semibold,
-  },
-  rowMeta: {
-    fontSize: 12,
-    ...FONT.regular,
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    margin: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    ...FONT.regular,
-  },
-  customRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  customInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    fontSize: 14,
-    ...FONT.regular,
-  },
-  customAddBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  templateCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 12,
-  },
-  templateActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  templateDeleteBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  templateLoadBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  templateLoadText: {
-    fontSize: 13,
-    ...FONT.bold,
-    color: '#fff',
-    letterSpacing: 0.2,
-  },
+  root: { flex: 1 },
+  header: { paddingTop: space[4], paddingBottom: space[3], gap: space[3] },
+  list: { flex: 1 },
+  listContent: { paddingHorizontal: drawerNative.gutter, paddingTop: drawerNative.contentTop },
+  custom: { paddingHorizontal: drawerNative.gutter, paddingTop: space[2] },
+  customSection: { marginBottom: space[2] },
 });

@@ -1,224 +1,81 @@
-import React, { useMemo } from 'react';
+// Height along the route, with the climb and drop totals. Altitude is smoothed in services/runElevation.
+import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Path, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { useZealTheme } from '@/context/AppContext';
-import { RoutePoint, RunUnits, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
-import { FONT } from '@/constants/typography';
+import { RoutePoint, RunUnits } from '@/types/run';
+import { elevationProfile } from '@/services/runElevation';
+import { SEMANTIC } from '@/theme/color';
+import { space } from '@/theme/shape';
+import { text } from '@/theme/type';
 
 interface Props {
   route: RoutePoint[];
   units: RunUnits;
+  /** The run's saved totals, in meters. */
+  gain: number;
+  loss: number;
   height?: number;
 }
 
-/**
- * Apply a rolling-average smoothing window to noisy GPS altitude readings.
- */
-function smoothAltitudes(altitudes: number[], window = 5): number[] {
-  if (altitudes.length === 0) return [];
-  const smoothed: number[] = [];
-  for (let i = 0; i < altitudes.length; i++) {
-    const start = Math.max(0, i - Math.floor(window / 2));
-    const end = Math.min(altitudes.length, i + Math.ceil(window / 2));
-    let sum = 0;
-    let count = 0;
-    for (let j = start; j < end; j++) {
-      sum += altitudes[j];
-      count++;
-    }
-    smoothed.push(count > 0 ? sum / count : altitudes[i]);
-  }
-  return smoothed;
-}
+/** A chart shorter than this many meters of height would turn a flat road into mountains. */
+const MIN_SPAN_M = 20;
+const EDGE = 4;
 
-/**
- * Compute cumulative distance (meters) at each route point.
- */
-function cumulativeDistances(route: RoutePoint[]): number[] {
-  if (route.length === 0) return [];
-  const distances = [0];
-  for (let i = 1; i < route.length; i++) {
-    const a = route[i - 1];
-    const b = route[i];
-    const toRad = (deg: number) => (deg * Math.PI) / 180;
-    const φ1 = toRad(a.latitude);
-    const φ2 = toRad(b.latitude);
-    const Δφ = toRad(b.latitude - a.latitude);
-    const Δλ = toRad(b.longitude - a.longitude);
-    const ha = Math.sin(Δφ / 2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ / 2) ** 2;
-    const c = 2 * Math.atan2(Math.sqrt(ha), Math.sqrt(1 - ha));
-    distances.push(distances[i - 1] + 6371000 * c);
-  }
-  return distances;
-}
+export default function ElevationChart({ route, units, gain, loss, height = 90 }: Props) {
+  const { colors, accent } = useZealTheme();
+  const [width, setWidth] = useState(0);
+  const profile = useMemo(() => elevationProfile(route), [route]);
 
-export default function ElevationChart({ route, units, height = 100 }: Props) {
-  const { colors, accent, isDark } = useZealTheme();
+  const paths = useMemo(() => {
+    const total = profile[profile.length - 1]?.distance ?? 0;
+    if (profile.length < 2 || total <= 0 || width <= 0) return null;
+    const heights = profile.map((p) => p.altitude);
+    const low = Math.min(...heights);
+    const high = Math.max(...heights);
+    const span = Math.max(high - low, MIN_SPAN_M);
+    const bottom = (low + high) / 2 - span / 2;
+    const line = profile
+      .map((p, i) => {
+        const x = (p.distance / total) * width;
+        const y = EDGE + (1 - (p.altitude - bottom) / span) * (height - EDGE * 2);
+        return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
+      })
+      .join(' ');
+    return { line, area: `${line} L ${width} ${height} L 0 ${height} Z` };
+  }, [profile, width, height]);
 
-  const data = useMemo(() => {
-    if (route.length < 2) return null;
-    const altitudes: number[] = [];
-    const indices: number[] = [];
-    for (let i = 0; i < route.length; i++) {
-      const alt = route[i].altitude;
-      if (alt !== null) {
-        altitudes.push(alt);
-        indices.push(i);
-      }
-    }
-    if (altitudes.length < 2) return null;
-
-    const smoothed = smoothAltitudes(altitudes, 5);
-    const distances = cumulativeDistances(route);
-    const subDistances = indices.map(i => distances[i]);
-    const totalDistance = subDistances[subDistances.length - 1];
-    if (totalDistance < 100) return null; // need at least 100m to draw
-
-    const minAlt = Math.min(...smoothed);
-    const maxAlt = Math.max(...smoothed);
-    const range = Math.max(1, maxAlt - minAlt);
-
-    return { smoothed, subDistances, totalDistance, minAlt, maxAlt, range };
-  }, [route]);
-
-  if (!data) {
-    return (
-      <View style={[styles.empty, { height, borderColor: colors.border }]}>
-        <Text style={[styles.emptyText, { color: colors.textMuted }]}>
-          Elevation data unavailable
-        </Text>
-      </View>
-    );
-  }
-
-  const PADDING_X = 8;
-  const PADDING_Y = 6;
-  const VIEW_W = 320;
-  const VIEW_H = height;
-  const CHART_W = VIEW_W - PADDING_X * 2;
-  const CHART_H = VIEW_H - PADDING_Y * 2;
-
-  // Generate the SVG path for the elevation line
-  const pathPoints = data.smoothed.map((alt, i) => {
-    const x = PADDING_X + (data.subDistances[i] / data.totalDistance) * CHART_W;
-    const normalizedY = (alt - data.minAlt) / data.range;
-    const y = PADDING_Y + (1 - normalizedY) * CHART_H;
-    return { x, y };
-  });
-
-  // Smooth the path with simple line segments (could upgrade to bezier later)
-  const linePath = pathPoints
-    .map((p, i) => (i === 0 ? `M ${p.x.toFixed(2)} ${p.y.toFixed(2)}` : `L ${p.x.toFixed(2)} ${p.y.toFixed(2)}`))
-    .join(' ');
-
-  // Closed area path for gradient fill
-  const areaPath = `${linePath} L ${pathPoints[pathPoints.length - 1].x.toFixed(2)} ${VIEW_H - PADDING_Y} L ${pathPoints[0].x.toFixed(2)} ${VIEW_H - PADDING_Y} Z`;
-
-  // Display gain/loss
-  let gain = 0;
-  let loss = 0;
-  for (let i = 1; i < data.smoothed.length; i++) {
-    const delta = data.smoothed[i] - data.smoothed[i - 1];
-    if (delta > 0) gain += delta;
-    else loss += -delta;
-  }
-
-  const gainDisplay = units === 'metric' ? `${Math.round(gain)} m` : `${Math.round(gain * 3.28084)} ft`;
-  const lossDisplay = units === 'metric' ? `${Math.round(loss)} m` : `${Math.round(loss * 3.28084)} ft`;
-  const minAltDisplay = units === 'metric' ? `${Math.round(data.minAlt)} m` : `${Math.round(data.minAlt * 3.28084)} ft`;
-  const maxAltDisplay = units === 'metric' ? `${Math.round(data.maxAlt)} m` : `${Math.round(data.maxAlt * 3.28084)} ft`;
+  const shown = (meters: number) => (units === 'metric' ? `${Math.round(meters)} m` : `${Math.round(meters * 3.28084)} ft`);
 
   return (
     <View style={styles.container}>
-      <View style={[styles.chartBox, { borderColor: colors.border, height: VIEW_H }]}>
-        <Svg width="100%" height={VIEW_H} viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} preserveAspectRatio="none">
-          <Defs>
-            <LinearGradient id="elevGradient" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={accent} stopOpacity={0.45} />
-              <Stop offset="1" stopColor={accent} stopOpacity={0.02} />
-            </LinearGradient>
-          </Defs>
-          <Path d={areaPath} fill="url(#elevGradient)" />
-          <Path d={linePath} stroke={accent} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
-        </Svg>
-
-        {/* Min/max axis labels */}
-        <Text style={[styles.axisLabel, styles.axisLabelTop, { color: colors.textMuted }]}>{maxAltDisplay}</Text>
-        <Text style={[styles.axisLabel, styles.axisLabelBottom, { color: colors.textMuted }]}>{minAltDisplay}</Text>
+      <View style={{ height }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        {paths ? (
+          <Svg width={width} height={height}>
+            <Defs>
+              <LinearGradient id="elevationFill" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={accent} stopOpacity={0.4} />
+                <Stop offset="1" stopColor={accent} stopOpacity={0} />
+              </LinearGradient>
+            </Defs>
+            <Path d={paths.area} fill="url(#elevationFill)" />
+            <Path d={paths.line} stroke={accent} strokeWidth={2.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+          </Svg>
+        ) : null}
       </View>
-
-      {/* Gain / Loss summary */}
-      <View style={styles.statsRow}>
-        <View style={styles.statItem}>
-          <Text style={[styles.statLabel, { color: colors.textMuted }]}>GAIN</Text>
-          <Text style={[styles.statValue, { color: '#22c55e' }]}>+{gainDisplay}</Text>
-        </View>
-        <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
-        <View style={styles.statItem}>
-          <Text style={[styles.statLabel, { color: colors.textMuted }]}>LOSS</Text>
-          <Text style={[styles.statValue, { color: '#ef4444' }]}>−{lossDisplay}</Text>
-        </View>
+      <View style={styles.totals}>
+        <Text style={[text.footnote, { color: colors.textSecondary }]}>
+          Gain <Text style={{ color: SEMANTIC.success }}>{shown(gain)}</Text>
+        </Text>
+        <Text style={[text.footnote, { color: colors.textSecondary }]}>
+          Loss <Text style={{ color: SEMANTIC.danger }}>{shown(loss)}</Text>
+        </Text>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    gap: 8,
-  },
-  chartBox: {
-    borderRadius: 12,
-    borderWidth: 1,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  empty: {
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyText: {
-    fontSize: 11,
-    ...FONT.medium,
-  },
-  axisLabel: {
-    position: 'absolute',
-    fontSize: 9,
-    ...FONT.medium,
-    paddingHorizontal: 4,
-    paddingVertical: 2,
-  },
-  axisLabelTop: {
-    top: 4,
-    left: 6,
-  },
-  axisLabelBottom: {
-    bottom: 4,
-    left: 6,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-  },
-  statItem: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 2,
-  },
-  statLabel: {
-    fontSize: 9,
-    ...FONT.bold,
-    letterSpacing: 0.6,
-  },
-  statValue: {
-    fontSize: 14,
-    ...FONT.bold,
-  },
-  statDivider: {
-    width: StyleSheet.hairlineWidth,
-    height: 24,
-  },
+  container: { gap: space[2] },
+  totals: { flexDirection: 'row', justifyContent: 'space-between' },
 });

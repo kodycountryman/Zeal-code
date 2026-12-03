@@ -1,12 +1,9 @@
 import React, { useCallback, useMemo } from 'react';
-import { View, StyleSheet, Text } from 'react-native';
 import Drawer from '@/components/ui/Drawer';
 import { useRun } from '@/context/RunContext';
 import RunSummary from '@/components/run/RunSummary';
+import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import { RunLog } from '@/types/run';
-import { SEMANTIC, withAlpha } from '@/theme/color';
-import { radius, space } from '@/theme/shape';
-import { text } from '@/theme/type';
 
 interface Props {
   visible: boolean;
@@ -62,11 +59,9 @@ export default function RunLogDrawer({ visible, onClose, runId }: Props) {
       {log ? (
         <>
           {log.isTentative && (
-            <View style={styles.draft}>
-              <Text style={[text.footnote, { color: SEMANTIC.warning }]}>
-                Unsaved draft — this run was auto-saved. Tap ··· to complete or delete it.
-              </Text>
-            </View>
+            <GroupedSection footer="This run was saved automatically. Keep it, or delete it below.">
+              <ListRow label="Keep this run" icon="check" onPress={() => void run.completeTentativeSave(log.id, {})} />
+            </GroupedSection>
           )}
           <RunSummary
             log={log}
@@ -80,12 +75,3 @@ export default function RunLogDrawer({ visible, onClose, runId }: Props) {
     </Drawer>
   );
 }
-
-const styles = StyleSheet.create({
-  draft: {
-    backgroundColor: withAlpha(SEMANTIC.warning, 0.12),
-    borderRadius: radius.sub,
-    padding: space[3],
-    marginBottom: space[3],
-  },
-});

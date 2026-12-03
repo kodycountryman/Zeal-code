@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, Pressable, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import Drawer from '@/components/ui/Drawer';
+import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import Svg, { Circle } from 'react-native-svg';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
@@ -212,63 +214,25 @@ export default function IntervalRunner() {
         </TouchableOpacity>
       </GlassCard>
 
-      {/* Workout list modal */}
-      <Modal
-        visible={listVisible}
-        animationType="fade"
-        transparent
-        onRequestClose={() => setListVisible(false)}
-      >
-        <Pressable style={styles.modalBackdrop} onPress={() => setListVisible(false)}>
-          <Pressable style={[styles.modalCard, { backgroundColor: isDark ? '#1a1a1a' : '#fff', borderColor: colors.border }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.text }]}>Workout segments</Text>
-              <TouchableOpacity onPress={() => setListVisible(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                <PlatformIcon name="x" size={18} color={colors.textSecondary} />
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={{ maxHeight: 400 }} showsVerticalScrollIndicator={false}>
-              {segments.map((s) => {
-                const isCurrent = s.index === snap.currentSegmentIndex;
-                const isComplete = s.index < snap.currentSegmentIndex;
-                const segColor = SEGMENT_COLORS[s.type];
-                return (
-                  <View
-                    key={s.index}
-                    style={[
-                      styles.segmentListRow,
-                      {
-                        backgroundColor: isCurrent ? `${segColor}15` : 'transparent',
-                        borderColor: isCurrent ? `${segColor}40` : colors.border,
-                      },
-                    ]}
-                  >
-                    <View style={[styles.segmentListDot, { backgroundColor: segColor, opacity: isComplete ? 0.3 : 1 }]} />
-                    <View style={{ flex: 1 }}>
-                      <Text
-                        style={[
-                          styles.segmentListLabel,
-                          {
-                            color: isCurrent ? segColor : isComplete ? colors.textMuted : colors.text,
-                            textDecorationLine: isComplete ? 'line-through' : 'none',
-                          },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {s.label}
-                      </Text>
-                      <Text style={[styles.segmentListType, { color: colors.textMuted }]}>
-                        {SEGMENT_LABELS[s.type]}
-                      </Text>
-                    </View>
-                    {isComplete && <PlatformIcon name="check" size={14} color={colors.textMuted} />}
-                  </View>
-                );
-              })}
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      {/* Workout segment list */}
+      <Drawer visible={listVisible} onClose={() => setListVisible(false)} title="Workout segments">
+        <GroupedSection>
+          {segments.map((s) => {
+            const isCurrent = s.index === snap.currentSegmentIndex;
+            const isDone = s.index < snap.currentSegmentIndex;
+            return (
+              <ListRow
+                key={s.index}
+                icon={isDone ? 'check-circle' : isCurrent ? 'play' : 'circle'}
+                iconColor={isDone ? colors.textMuted : SEGMENT_COLORS[s.type]}
+                label={s.label}
+                subtitle={SEGMENT_LABELS[s.type]}
+                value={isCurrent ? 'Now' : undefined}
+              />
+            );
+          })}
+        </GroupedSection>
+      </Drawer>
     </>
   );
 }
@@ -421,54 +385,5 @@ const styles = StyleSheet.create({
   completeSub: {
     fontSize: 12,
     ...FONT.regular,
-  },
-  // Modal
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  modalCard: {
-    width: '100%',
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 18,
-    gap: 12,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  modalTitle: {
-    fontSize: 17,
-    ...FONT.bold,
-    letterSpacing: -0.2,
-  },
-  segmentListRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginVertical: 3,
-  },
-  segmentListDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  segmentListLabel: {
-    fontSize: 14,
-    ...FONT.semibold,
-  },
-  segmentListType: {
-    fontSize: 11,
-    ...FONT.medium,
-    marginTop: 1,
   },
 });

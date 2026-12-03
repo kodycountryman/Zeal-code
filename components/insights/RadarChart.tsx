@@ -1,12 +1,12 @@
-import React from 'react';
-import Svg, { Polygon, Line, Circle as SvgCircle, Defs, LinearGradient, Stop } from 'react-native-svg';
+import React, { useState } from 'react';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import Svg, { G, Path, Line, Polygon, Circle as SvgCircle } from 'react-native-svg';
+import { useZealTheme } from '@/context/AppContext';
+import { text } from '@/theme/type';
 import type { RadarCategory, RadarPercentileResult, RadarScoreSource } from '@/constants/strengthStandards';
 
-// ─── Radar Chart (SVG) ─────────────────────────────────────
+// Fitness profile: a straight-edged hexagon through the six scores, its colour flowing from one area to the next.
 
-export const RADAR_SIZE = 280;
-const RADAR_CENTER = RADAR_SIZE / 2;
-const RADAR_RADIUS = 105;
 const RADAR_AXES: RadarCategory[] = ['upper_push', 'upper_pull', 'lower_body', 'core', 'conditioning', 'cardio'];
 export const RADAR_CATEGORY_COLORS: Record<RadarCategory, string> = {
   upper_push: '#ef4444',
@@ -49,143 +49,163 @@ export const RADAR_IMPROVE_COPY: Record<RadarCategory, string> = {
   cardio: 'Log outdoor or treadmill runs; consistent weekly mileage improves this axis.',
 };
 
-function polarToCartesian(angleDeg: number, radius: number): { x: number; y: number } {
-  const angleRad = ((angleDeg - 90) * Math.PI) / 180;
-  return { x: RADAR_CENTER + radius * Math.cos(angleRad), y: RADAR_CENTER + radius * Math.sin(angleRad) };
+/** Short enough to sit beside the chart. */
+export const RADAR_POINT_TITLES: Record<RadarCategory, string> = {
+  upper_push: 'Upper Push',
+  upper_pull: 'Upper Pull',
+  lower_body: 'Lower Body',
+  core: 'Core',
+  conditioning: 'Conditioning',
+  cardio: 'Cardio',
+};
+
+const HEIGHT = 288;
+const RADIUS = 96;
+const LABEL_WIDTH = 108;
+/** Where an area with no data sits, as a share of the radius. */
+const EMPTY_VALUE = 0.14;
+/** Slices along each edge. Enough that the colour reads as continuous. */
+const SLICES = 30;
+
+const channel = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+function mix(from: string, to: string, share: number): string {
+  const part = (i: number) => Math.round(channel(from, i) + (channel(to, i) - channel(from, i)) * share).toString(16).padStart(2, '0');
+  return `#${part(0)}${part(1)}${part(2)}`;
 }
 
-export function RadarChart({ data, colors: themeColors, size = 260 }: { data: RadarPercentileResult[]; colors: any; size?: number }) {
-  const gridLevels = [0.25, 0.5, 0.75, 1.0];
-  const angleStep = 360 / RADAR_AXES.length;
-
-  const axisPoints = data.map((d, i) => {
-    const angle = i * angleStep;
-    const val = d.percentile !== null ? d.percentile / 100 : 0;
-    return {
-      ...d,
-      angle,
-      value: val,
-      outer: polarToCartesian(angle, RADAR_RADIUS),
-      data: polarToCartesian(angle, RADAR_RADIUS * Math.max(val, 0.02)),
-    };
+export function RadarChart({
+  data,
+  selected = null,
+  onSelect,
+}: {
+  data: RadarPercentileResult[];
+  selected?: RadarCategory | null;
+  onSelect?: (category: RadarCategory) => void;
+}) {
+  const { colors } = useZealTheme();
+  const [width, setWidth] = useState(0);
+  const cx = width / 2;
+  const cy = HEIGHT / 2;
+  const step = (Math.PI * 2) / RADAR_AXES.length;
+  const at = (angle: number, radius: number) => ({
+    x: cx + radius * Math.sin(angle),
+    y: cy - radius * Math.cos(angle),
   });
 
-  const segments = axisPoints.flatMap((point, index) => {
-    const next = axisPoints[(index + 1) % axisPoints.length];
-    if (point.percentile === null || next.percentile === null) return [];
-    return [{ point, next, index }];
+  const areas = RADAR_AXES.map((category, i) => {
+    const result = data.find((d) => d.category === category);
+    const scored = result != null && result.percentile !== null;
+    const value = scored ? Math.max(result.percentile! / 100, EMPTY_VALUE) : EMPTY_VALUE;
+    return { category, scored, value, angle: i * step, color: scored ? RADAR_CATEGORY_COLORS[category] : null };
   });
 
-  const glowPasses = [
-    { strokeWidth: 26, opacity: 0.07 },
-    { strokeWidth: 16, opacity: 0.13 },
-    { strokeWidth: 8,  opacity: 0.22 },
-    { strokeWidth: 4,  opacity: 0.32 },
-  ];
+  // The outline: straight edges from one score to the next, cut into slices so the colour can blend.
+  const outline = areas.flatMap((area, i) => {
+    const next = areas[(i + 1) % areas.length];
+    const from = at(area.angle, RADIUS * area.value);
+    const to = at(next.angle, RADIUS * next.value);
+    return Array.from({ length: SLICES }, (_, k) => {
+      const t = k / SLICES;
+      return {
+        x: from.x + (to.x - from.x) * t,
+        y: from.y + (to.y - from.y) * t,
+        color: mix(RADAR_CATEGORY_COLORS[area.category], RADAR_CATEGORY_COLORS[next.category], t),
+      };
+    });
+  });
+  const wrap = (i: number) => outline[i % outline.length];
 
   return (
-    <Svg width={size} height={size} viewBox={`0 0 ${RADAR_SIZE} ${RADAR_SIZE}`}>
-      <Defs>
-        {/* Edge stroke gradients: point A → point B */}
-        {segments.map(({ point, next, index }) => (
-          <LinearGradient
-            key={`grad-${index}`}
-            id={`grad-${index}`}
-            x1={point.data.x}
-            y1={point.data.y}
-            x2={next.data.x}
-            y2={next.data.y}
-            gradientUnits="userSpaceOnUse"
-          >
-            <Stop offset="0%"   stopColor={RADAR_CATEGORY_COLORS[point.category]} stopOpacity="1" />
-            <Stop offset="100%" stopColor={RADAR_CATEGORY_COLORS[next.category]}  stopOpacity="1" />
-          </LinearGradient>
-        ))}
-      </Defs>
+    <View style={styles.chart} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {width > 0 ? (
+        <Svg width={width} height={HEIGHT}>
+          {[0.25, 0.5, 0.75, 1].map((level) => (
+            <Polygon
+              key={level}
+              points={areas.map((a) => { const p = at(a.angle, RADIUS * level); return `${p.x},${p.y}`; }).join(' ')}
+              fill="none"
+              stroke={colors.border}
+              strokeWidth={0.8}
+              opacity={0.6}
+            />
+          ))}
+          {areas.map((a) => {
+            const end = at(a.angle, RADIUS);
+            return <Line key={a.category} x1={cx} y1={cy} x2={end.x} y2={end.y} stroke={colors.border} strokeWidth={0.6} opacity={0.5} />;
+          })}
 
-      {/* Grid */}
-      {gridLevels.map((level) => {
-        const pts = Array.from({ length: RADAR_AXES.length }, (_, i) => {
-          const p = polarToCartesian(i * angleStep, RADAR_RADIUS * level);
-          return `${p.x},${p.y}`;
-        }).join(' ');
-        return <Polygon key={`grid-${level}`} points={pts} fill="none" stroke={themeColors.border} strokeWidth={0.8} opacity={0.5} />;
-      })}
+          {/* Fill: solid slices that overlap, faded as one layer so no seams show. */}
+          <G opacity={0.34}>
+            {outline.map((p, i) => (
+              <Path key={i} d={`M ${cx} ${cy} L ${p.x} ${p.y} L ${wrap(i + 1).x} ${wrap(i + 1).y} L ${wrap(i + 2).x} ${wrap(i + 2).y} Z`} fill={p.color} />
+            ))}
+          </G>
+          <G opacity={0.22}>
+            {outline.map((p, i) => (
+              <Line key={i} x1={p.x} y1={p.y} x2={wrap(i + 1).x} y2={wrap(i + 1).y} stroke={p.color} strokeWidth={11} strokeLinecap="round" />
+            ))}
+          </G>
+          {outline.map((p, i) => (
+            <Line key={i} x1={p.x} y1={p.y} x2={wrap(i + 1).x} y2={wrap(i + 1).y} stroke={p.color} strokeWidth={3} strokeLinecap="round" />
+          ))}
 
-      {/* Axis lines */}
-      {axisPoints.map((p) => (
-        <Line key={`axis-${p.category}`} x1={RADAR_CENTER} y1={RADAR_CENTER} x2={p.outer.x} y2={p.outer.y} stroke={themeColors.border} strokeWidth={0.6} opacity={0.4} />
-      ))}
+          {areas.map((a) => {
+            const p = at(a.angle, RADIUS * a.value);
+            const color = a.color ?? colors.textMuted;
+            const on = selected === a.category;
+            return (
+              <G key={a.category}>
+                {on ? <SvgCircle cx={p.x} cy={p.y} r={13} fill={color} fillOpacity={0.3} /> : null}
+                <SvgCircle cx={p.x} cy={p.y} r={on ? 6.5 : 4} fill={color} stroke={on ? colors.text : undefined} strokeWidth={on ? 2 : 0} />
+              </G>
+            );
+          })}
+        </Svg>
+      ) : null}
 
-      {/* Fill triangles — same A→B gradient as stroke so each wedge transitions hue correctly */}
-      {segments.map(({ point, next, index }) => (
-        <Polygon
-          key={`fill-${index}`}
-          points={`${RADAR_CENTER},${RADAR_CENTER} ${point.data.x},${point.data.y} ${next.data.x},${next.data.y}`}
-          fill={`url(#grad-${index})`}
-          fillOpacity={0.28}
-        />
-      ))}
-
-      {/* Glow passes — wide→narrow, soft→intense, radiate inward from boundary */}
-      {glowPasses.map(({ strokeWidth, opacity }, pass) =>
-        segments.map(({ point, next, index }) => (
-          <Line
-            key={`glow-${pass}-${index}`}
-            x1={point.data.x}
-            y1={point.data.y}
-            x2={next.data.x}
-            y2={next.data.y}
-            stroke={`url(#grad-${index})`}
-            strokeWidth={strokeWidth}
-            strokeLinecap="round"
-            opacity={opacity}
-          />
-        ))
-      )}
-
-      {/* Crisp outer stroke */}
-      {segments.map(({ point, next, index }) => (
-        <Line
-          key={`stroke-${index}`}
-          x1={point.data.x}
-          y1={point.data.y}
-          x2={next.data.x}
-          y2={next.data.y}
-          stroke={`url(#grad-${index})`}
-          strokeWidth={2.4}
-          strokeLinecap="round"
-        />
-      ))}
-
-      {/* Dot glow rings */}
-      {axisPoints.filter((p) => p.percentile !== null).map((p) => (
-        <SvgCircle
-          key={`glow-${p.category}`}
-          cx={p.data.x}
-          cy={p.data.y}
-          r={9}
-          fill={RADAR_CATEGORY_COLORS[p.category]}
-          fillOpacity={0.18}
-        />
-      ))}
-
-      {/* Dots */}
-      {axisPoints.map((p) => p.percentile !== null ? (
-        <SvgCircle key={`dot-${p.category}`} cx={p.data.x} cy={p.data.y} r={3.8} fill={RADAR_CATEGORY_COLORS[p.category]} />
-      ) : (
-        <SvgCircle
-          key={`dot-${p.category}`}
-          cx={polarToCartesian(p.angle, RADAR_RADIUS * 0.2).x}
-          cy={polarToCartesian(p.angle, RADAR_RADIUS * 0.2).y}
-          r={2.5}
-          fill="none"
-          stroke={themeColors.textMuted}
-          strokeWidth={1}
-          opacity={0.35}
-        />
-      ))}
-    </Svg>
+      {/* Each point's name, outside its own end of the chart. */}
+      {width > 0
+        ? areas.map((a) => {
+            const p = at(a.angle, RADIUS + 10);
+            const side = Math.sin(a.angle);
+            const middle = Math.abs(side) < 0.1;
+            // Side names take the room between their point and the card edge, so they never sit on the chart.
+            const room = middle ? LABEL_WIDTH : Math.min(LABEL_WIDTH, side > 0 ? width - p.x : p.x);
+            const left = middle ? p.x - room / 2 : side > 0 ? p.x : p.x - room;
+            const top = middle ? (a.angle === 0 ? p.y - 20 : p.y - 4) : p.y - 12;
+            return (
+              <Pressable
+                key={a.category}
+                onPress={onSelect ? () => onSelect(a.category) : undefined}
+                hitSlop={14}
+                testID={`radar-title-${a.category}`}
+                accessibilityRole="button"
+                style={[styles.label, { left, width: room, top }]}
+              >
+                <Text
+                  style={[
+                    styles.labelText,
+                    { color: a.color ?? colors.textMuted, textAlign: middle ? 'center' : side > 0 ? 'left' : 'right' },
+                    selected === a.category && styles.labelOn,
+                  ]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                >
+                  {RADAR_POINT_TITLES[a.category]}
+                </Text>
+              </Pressable>
+            );
+          })
+        : null}
+    </View>
   );
 }
 
+const styles = StyleSheet.create({
+  chart: { height: HEIGHT, alignSelf: 'stretch' },
+  label: { position: 'absolute' },
+  labelText: { ...text.footnote, fontWeight: '600' },
+  // Underline, not a heavier weight: the selected name must not get wider.
+  labelOn: { textDecorationLine: 'underline' },
+});

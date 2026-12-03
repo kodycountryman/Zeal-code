@@ -5,7 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PlatformIcon } from '@/components/PlatformIcon';
@@ -55,7 +54,7 @@ import type { DayPrescription } from '@/services/planEngine';
 import * as Haptics from 'expo-haptics';
 import { mockBibleVerse } from '@/mocks/homeData';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { LinearGradient } from 'expo-linear-gradient';
+import PopupCard from '@/components/ui/PopupCard';
 import { PRO_GOLD } from '@/services/proGate';
 import StartAnotherWorkoutSheet from '@/components/StartAnotherWorkoutSheet';
 import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
@@ -1050,48 +1049,23 @@ export default function HomeScreen() {
         runId={selectedRunId}
       />
 
-      {/* Pro style onboarding modal */}
-      <Modal
+      {/* Pro style intro, once, for a Pro style picked during onboarding */}
+      <PopupCard
         visible={proStyleModalVisible}
-        transparent
-        animationType="fade"
-        statusBarTranslucent
-      >
-        <View style={styles.proModalOverlay}>
-          <View style={[styles.proModalCard, { backgroundColor: isDark ? '#1a1a1a' : '#fff' }]}>
-            <View style={styles.proModalIconWrap}>
-              <PlatformIcon name="crown" size={28} color={PRO_GOLD} />
-            </View>
-            <View style={styles.proModalTitleRow}>
-              <Text style={[styles.proModalTitle, { color: colors.text }]}>Pro Training Style</Text>
-            </View>
-            <Text style={[styles.proModalBody, { color: colors.textSecondary }]}>
-              You selected{' '}
-              <Text style={{ color: accent, fontFamily: 'Outfit_800ExtraBold' }}>{ctx.workoutStyle}</Text>
-              {' '}— a Zeal Pro training style.{'\n\n'}
-              Start a free trial to train in this style. If you close without upgrading, we'll automatically switch you to{' '}
-              <Text style={{ color: colors.text, ...FONT.bold }}>Strength</Text>.
-            </Text>
-            <TouchableOpacity
-              style={styles.proModalTrialBtn}
-              onPress={() => { setProStyleModalVisible(false); openPaywall(); }}
-              activeOpacity={0.85}
-            >
-              <LinearGradient
-                colors={['#ff8c35', '#f87116', '#d96010']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.proModalTrialGradient}
-              >
-                <Text style={styles.proModalTrialText}>Start Free Trial</Text>
-              </LinearGradient>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={handleProStyleDismiss} activeOpacity={0.7} style={styles.proModalDismiss}>
-              <Text style={[styles.proModalDismissText, { color: colors.textMuted }]}>Switch me to Strength</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+        onClose={handleProStyleDismiss}
+        dismissOnBackdrop={false}
+        art={<PlatformIcon name="crown" size={48} color={PRO_GOLD} />}
+        title="Pro Training Style"
+        message={
+          <>
+            You selected <Text style={{ color: accent, ...FONT.bold }}>{ctx.workoutStyle}</Text>, a Zeal Pro training style.
+            {'\n\n'}Start a free trial to train in it. If you close without upgrading, we'll switch you to{' '}
+            <Text style={{ color: colors.text, ...FONT.bold }}>Strength</Text>.
+          </>
+        }
+        actions={[{ label: 'Start Free Trial', onPress: () => { setProStyleModalVisible(false); openPaywall(); } }]}
+        link={{ label: 'Switch me to Strength', onPress: handleProStyleDismiss }}
+      />
     </View>
     </NativeHeaderScreen>
   );
@@ -1398,73 +1372,5 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     ...FONT.bold,
-  },
-  proModalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.72)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  proModalCard: {
-    width: '100%',
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-    padding: 28,
-    alignItems: 'center',
-    gap: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.5,
-    shadowRadius: 24,
-    elevation: 12,
-  },
-  proModalIconWrap: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: `${PRO_GOLD}18`,
-    borderWidth: 1,
-    borderColor: `${PRO_GOLD}40`,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  proModalTitleRow: {
-    alignItems: 'center',
-  },
-  proModalTitle: {
-    fontSize: 20,
-    ...FONT.bold,
-    textAlign: 'center',
-  },
-  proModalBody: {
-    fontSize: 14,
-    ...FONT.regular,
-    textAlign: 'center',
-    lineHeight: 22,
-  },
-  proModalTrialBtn: {
-    width: '100%',
-    borderRadius: 16,
-    overflow: 'hidden',
-    marginTop: 4,
-  },
-  proModalTrialGradient: {
-    height: 54,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  proModalTrialText: {
-    fontSize: 16,
-    ...FONT.bold,
-    color: '#fff',
-  },
-  proModalDismiss: {
-    paddingVertical: 8,
-  },
-  proModalDismissText: {
-    fontSize: 14,
-    ...FONT.medium,
   },
 });

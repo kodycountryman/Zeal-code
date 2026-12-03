@@ -1,18 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, Platform, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Platform, StyleSheet } from 'react-native';
 import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import MuscleReadinessDrawer from '@/components/drawers/MuscleReadinessDrawer';
 import StyleTrackerDrawer from '@/components/drawers/StyleTrackerDrawer';
 import { PlatformIcon } from '@/components/PlatformIcon';
-import { Block, Bars, EmptyRow, MeterRow, Pill, ProRow, Spark, StatTiles, Trend, fmtDuration, fmtNum } from '@/components/insights/parts';
-import {
-  RadarChart,
-  RADAR_CATEGORY_COLORS,
-  RADAR_IMPROVE_COPY,
-  RADAR_MISSING_PROMPTS,
-  RADAR_SOURCE_COPY,
-  RADAR_SOURCE_LABELS,
-} from '@/components/insights/RadarChart';
+import { Block, Bars, EmptyRow, MeterRow, ProRow, Spark, StatTiles, Trend, fmtDuration, fmtNum } from '@/components/insights/parts';
+import { RadarChart } from '@/components/insights/RadarChart';
+import AxisDrawer from '@/components/insights/AxisDrawer';
 import { useInsightsSource } from '@/components/insights/useInsightsSource';
 import { useZealTheme } from '@/context/AppContext';
 import { showProGate } from '@/services/proGate';
@@ -20,9 +14,6 @@ import { healthService } from '@/services/healthService';
 import { calcCurrentStreak } from '@/services/milestonesData';
 import {
   getRadarPercentiles,
-  getNextTierTarget,
-  TIER_COLORS,
-  RADAR_CATEGORY_LABELS,
   type RadarCategory,
 } from '@/constants/strengthStandards';
 import {
@@ -35,6 +26,7 @@ import {
   getCalorieTrend,
 } from '@/services/insightsEngine';
 import { FONT, IOS_TEXT } from '@/constants/typography';
+import { space } from '@/theme/shape';
 
 // Red -> amber -> green for readiness.
 function readinessColor(value: number): string {
@@ -139,39 +131,15 @@ export default function OverviewTab() {
       {/* ─── Fitness profile ─── */}
       <GroupedSection
         title="Fitness profile"
-        footer={`Your strength and cardio across six areas, scored against standards for your bodyweight.${hasPro ? " Tap an area for how it's calculated." : ''}`}
+        footer={`Your strength and cardio across six areas, scored against standards for your bodyweight.${hasPro ? " Tap a name for how it's calculated." : ''}`}
       >
         <Block style={styles.radarBlock}>
-          <View style={!hasPro ? styles.locked : undefined}>
-            <RadarChart data={radar} colors={colors} size={250} />
+          <View style={[styles.radarWrap, !hasPro && styles.locked]}>
+            <RadarChart data={radar} selected={axis} onSelect={hasPro ? setAxis : undefined} />
           </View>
         </Block>
         {!hasPro ? <ProRow text="See your fitness profile with Pro" onPress={() => showProGate('insights', openPaywall)} /> : null}
         {hasPro && scored < 3 ? <EmptyRow text="Log a few lifts and runs to see your profile take shape." /> : null}
-        {hasPro
-          ? radar.map((d) => {
-              const open = axis === d.category;
-              return (
-                <View key={d.category}>
-                  <Pressable onPress={() => setAxis(open ? null : d.category)} style={styles.axisRow} accessibilityRole="button">
-                    <View style={[styles.axisDot, { backgroundColor: RADAR_CATEGORY_COLORS[d.category] }]} />
-                    <Text style={[styles.axisLabel, { color: colors.text }]} numberOfLines={1}>{d.label}</Text>
-                    <View style={{ flex: 1 }} />
-                    {d.percentile !== null && d.tier ? (
-                      <>
-                        <Text style={[styles.axisValue, { color: TIER_COLORS[d.tier] }]}>{d.percentile}%</Text>
-                        <Pill text={d.tier} color={TIER_COLORS[d.tier]} />
-                      </>
-                    ) : (
-                      <Text style={[styles.axisMissing, { color: colors.textMuted }]} numberOfLines={1}>{RADAR_MISSING_PROMPTS[d.category]}</Text>
-                    )}
-                    <PlatformIcon name={open ? 'chevron-up' : 'chevron-down'} size={13} color={colors.textMuted} strokeWidth={2.6} style={{ marginLeft: 8 }} />
-                  </Pressable>
-                  {open ? <AxisDetail category={d.category} data={d} sex={sex} bodyweight={bodyweight} /> : null}
-                </View>
-              );
-            })
-          : null}
       </GroupedSection>
 
       {/* ─── Muscle readiness ─── */}
@@ -334,56 +302,17 @@ export default function OverviewTab() {
         </GroupedSection>
       ) : null}
 
+      <AxisDrawer category={axis} data={radar} sex={sex} bodyweight={bodyweight} onClose={() => setAxis(null)} />
       <MuscleReadinessDrawer visible={readinessOpen} onClose={() => setReadinessOpen(false)} />
       <StyleTrackerDrawer visible={trackerOpen} onClose={() => setTrackerOpen(false)} />
     </>
   );
 }
 
-function AxisDetail({
-  category,
-  data,
-  sex,
-  bodyweight,
-}: {
-  category: RadarCategory;
-  data: ReturnType<typeof getRadarPercentiles>[number];
-  sex: 'male' | 'female';
-  bodyweight: number;
-}) {
-  const { colors } = useZealTheme();
-  const next = data.drivingExercise
-    ? getNextTierTarget(sex, data.drivingExercise, bodyweight, data.percentile ?? 0)
-    : null;
-  const confidence = data.confidence === 'none' ? 'No confidence yet' : `${data.confidence[0].toUpperCase()}${data.confidence.slice(1)} confidence`;
-  return (
-    <View style={[styles.detail, { borderTopColor: colors.border }]}>
-      <Text style={[styles.detailText, { color: colors.textSecondary }]}>
-        {RADAR_CATEGORY_LABELS[category]} · {RADAR_SOURCE_LABELS[data.source]}. {confidence}. {RADAR_SOURCE_COPY[data.source]}
-      </Text>
-      {data.drivingExercise ? (
-        <Text style={[styles.detailText, { color: colors.textSecondary }]}>
-          Based on {data.drivingExercise} (est. 1RM {fmtNum(data.drivingE1RM ?? 0)} lb).
-        </Text>
-      ) : null}
-      {next ? (
-        <Text style={[styles.detailText, { color: colors.textSecondary }]}>Hit {fmtNum(next.target1RM)} lb to reach {next.tier}.</Text>
-      ) : null}
-      <Text style={[styles.detailText, { color: colors.textSecondary }]}>How to improve: {RADAR_IMPROVE_COPY[category]}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  radarBlock: { alignItems: 'center', paddingVertical: 2 },
+  radarBlock: { alignItems: 'center', paddingVertical: space[2] },
+  radarWrap: { alignSelf: 'stretch' },
   locked: { opacity: 0.3 },
-  axisRow: { minHeight: 50, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  axisDot: { width: 10, height: 10, borderRadius: 5 },
-  axisLabel: { ...IOS_TEXT.body, ...FONT.regular, flexShrink: 1 },
-  axisValue: { ...IOS_TEXT.body, ...FONT.semibold },
-  axisMissing: { ...IOS_TEXT.footnote, ...FONT.regular, flexShrink: 1, textAlign: 'right' },
-  detail: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingVertical: 12, gap: 6 },
-  detailText: { ...IOS_TEXT.footnote, ...FONT.regular },
   liftRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   liftValue: { ...IOS_TEXT.body, ...FONT.semibold },
   statusText: { ...IOS_TEXT.body, ...FONT.semibold },

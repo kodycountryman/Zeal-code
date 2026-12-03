@@ -72,10 +72,12 @@ interface GroupedSectionProps {
   footer?: string;
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
+  /** Fill or border of the rounded group itself (seasonal looks). */
+  groupStyle?: StyleProp<ViewStyle>;
 }
 
 /** A rounded group of rows with hairline dividers between them. */
-export function GroupedSection({ title, footer, children, style }: GroupedSectionProps) {
+export function GroupedSection({ title, footer, children, style, groupStyle }: GroupedSectionProps) {
   const { colors } = useZealTheme();
   const look = useListLook();
   const rows = Children.toArray(children);
@@ -94,7 +96,7 @@ export function GroupedSection({ title, footer, children, style }: GroupedSectio
           {look.native ? title : title.toUpperCase()}
         </Text>
       ) : null}
-      <View style={[styles.group, look.native && styles.groupNative, { backgroundColor: look.group }]}>
+      <View style={[styles.group, look.native && styles.groupNative, { backgroundColor: look.group }, groupStyle]}>
         {rows.map((row, i) => (
           <Fragment key={isValidElement(row) && row.key != null ? String(row.key) : i}>
             {i > 0 ? (
@@ -544,13 +546,19 @@ export function DateRow({ label, value, onChange, maximumDate, mode = 'date', te
 }
 
 /** A search field as a row: magnifier, text, and a clear button once there is text. */
-export function SearchRow({ value, onChangeText, ...inputProps }: Omit<TextInputProps, 'style' | 'value' | 'onChangeText'> & { value: string; onChangeText: (value: string) => void }) {
+export function SearchRow({ value, onChangeText, plain, ...inputProps }: Omit<TextInputProps, 'style' | 'value' | 'onChangeText'> & {
+  value: string;
+  onChangeText: (value: string) => void;
+  /** For a sheet that is not the shared drawer (a plain Modal), where the bottom-sheet input would throw. */
+  plain?: boolean;
+}) {
   const { colors } = useZealTheme();
   const look = useListLook();
+  const Input = plain ? TextInput : SheetTextInput;
   return (
     <View style={[styles.row, look.rowStyle]}>
       <PlatformIcon name="search" size={16} color={colors.textSecondary} />
-      <SheetTextInput
+      <Input
         {...inputProps}
         value={value}
         onChangeText={onChangeText}

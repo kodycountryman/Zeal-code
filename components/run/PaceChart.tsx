@@ -1,340 +1,154 @@
-import React, { useMemo, useState, useRef, useCallback } from 'react';
+// Pace along the run as a heat line: up is faster, colour follows speed, fastest and slowest marked.
+// Drag across it to read the pace at any point.
+import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Path, Defs, LinearGradient, Stop, Line, Circle } from 'react-native-svg';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { runOnJS } from 'react-native-reanimated';
 import { useZealTheme } from '@/context/AppContext';
-import { RoutePoint, RunUnits } from '@/types/run';
-import { paceToSecondsPerMile, paceToSecondsPerKm, formatPace } from '@/services/runTrackingService';
-import { FONT } from '@/constants/typography';
+import { RoutePoint, RunUnits, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
+import { formatPace } from '@/services/runTrackingService';
+import { paceSeries } from '@/services/runPaceSeries';
+import { SEMANTIC } from '@/theme/color';
+import { space } from '@/theme/shape';
+import { text } from '@/theme/type';
 
 interface Props {
   route: RoutePoint[];
   units: RunUnits;
-  /** Optional average pace line overlay (sec/meter). */
+  /** The run's saved distance; the route's own length can differ a little. */
+  distanceMeters: number;
+  /** Average pace reference line (sec/meter). */
   averagePaceSecondsPerMeter?: number | null;
   height?: number;
 }
 
-interface CursorInfo {
-  /** Screen-space X offset relative to chartBox left edge, clamped to chart range. */
-  screenX: number;
-  /** Formatted pace string e.g. "5:32/km" */
-  paceStr: string;
-  /** Formatted elapsed time e.g. "12:45" */
-  elapsedStr: string;
-}
+/** Room above and below the line for the fastest and slowest labels. */
+const EDGE = 22;
+const SIDE = 6;
 
-/** Rolling average over pace values to reduce GPS-jitter spikes. */
-function smoothPaces(paces: (number | null)[], window = 7): number[] {
-  const cleaned = paces.map(p => (p === null || !isFinite(p) || p <= 0 ? NaN : p));
-  const smoothed: number[] = [];
-  for (let i = 0; i < cleaned.length; i++) {
-    const start = Math.max(0, i - Math.floor(window / 2));
-    const end = Math.min(cleaned.length, i + Math.ceil(window / 2));
-    let sum = 0;
-    let count = 0;
-    for (let j = start; j < end; j++) {
-      if (!isNaN(cleaned[j])) {
-        sum += cleaned[j];
-        count++;
-      }
+export default function PaceChart({ route, units, distanceMeters, averagePaceSecondsPerMeter, height = 180 }: Props) {
+  const { colors } = useZealTheme();
+  const [width, setWidth] = useState(0);
+  const [cursor, setCursor] = useState<number | null>(null);
+  const series = useMemo(() => paceSeries(route), [route]);
+
+  const unitMeters = units === 'metric' ? METERS_PER_KM : METERS_PER_MILE;
+  const unit = units === 'metric' ? 'km' : 'mi';
+  const paceText = (secondsPerMeter: number) => `${formatPace(secondsPerMeter * unitMeters)}/${unit}`;
+
+  const shape = useMemo(() => {
+    if (!series || width <= 0) return null;
+    const { points, fastest, slowest } = series;
+    // A window at least 8% of the pace wide keeps a very even run from looking like wild swings.
+    const middle = (points[fastest].pace + points[slowest].pace) / 2;
+    const half = Math.max(points[slowest].pace - points[fastest].pace, middle * 0.08) / 2;
+    const top = middle - half;
+    const x = (i: number) => SIDE + (i / (points.length - 1)) * (width - SIDE * 2);
+    const y = (pace: number) => EDGE + ((pace - top) / (half * 2)) * (height - EDGE * 2);
+    const xy = points.map((p, i) => ({ x: x(i), y: y(p.pace) }));
+    // Curves through the midpoints, so the line has no corners.
+    let line = `M ${xy[0].x} ${xy[0].y}`;
+    for (let i = 1; i < xy.length - 1; i++) {
+      line += ` Q ${xy[i].x} ${xy[i].y} ${(xy[i].x + xy[i + 1].x) / 2} ${(xy[i].y + xy[i + 1].y) / 2}`;
     }
-    smoothed.push(count > 0 ? sum / count : NaN);
-  }
-  return smoothed;
-}
+    const end = xy[xy.length - 1];
+    line += ` L ${end.x} ${end.y}`;
+    return { xy, line, area: `${line} L ${end.x} ${height} L ${xy[0].x} ${height} Z`, y };
+  }, [series, width, height]);
 
-export default function PaceChart({ route, units, averagePaceSecondsPerMeter, height = 120 }: Props) {
-  const { colors, accent, isDark } = useZealTheme();
-
-  const [cursorInfo, setCursorInfo] = useState<CursorInfo | null>(null);
-  const chartWidthRef = useRef(0);
-
-  const data = useMemo(() => {
-    if (route.length < 3) return null;
-
-    const paces = route.map(p => p.pace);
-    const smoothed = smoothPaces(paces, 3);
-    const validIndices: number[] = [];
-    const validPaces: number[] = [];
-    for (let i = 0; i < smoothed.length; i++) {
-      if (!isNaN(smoothed[i])) {
-        validIndices.push(i);
-        validPaces.push(smoothed[i]);
-      }
-    }
-    if (validPaces.length < 3) return null;
-
-    // Use the middle band of the run for scaling so one brief GPS spike or
-    // stopped moment cannot flatten the chart. The line is then clamped into
-    // that window, giving pace changes visual contrast closer to elevation.
-    const sorted = [...validPaces].sort((a, b) => a - b);
-    const median = sorted[Math.floor(sorted.length / 2)];
-    const p20 = sorted[Math.floor(sorted.length * 0.2)] ?? sorted[0];
-    const p80 = sorted[Math.floor(sorted.length * 0.8)] ?? sorted[sorted.length - 1];
-    const rangeRaw = Math.max(p80 - p20, median * 0.04);
-    const center = (p20 + p80) / 2;
-    const halfRange = rangeRaw * 0.6;
-    const min = Math.max(median * 0.55, center - halfRange);
-    const max = Math.min(median * 1.65, center + halfRange);
-
-    return { smoothed, validIndices, validPaces, min, max, median };
-  }, [route]);
-
-  const emptyBorderColor = colors.border;
-
-  if (!data) {
+  if (!series) {
     return (
-      <View style={[styles.empty, { height, borderColor: emptyBorderColor }]}>
-        <Text style={[styles.emptyText, { color: colors.textMuted }]}>Pace data unavailable</Text>
+      <View style={[styles.empty, { height }]}>
+        <Text style={[text.footnote, { color: colors.textMuted }]}>Pace data unavailable</Text>
       </View>
     );
   }
 
-  const PADDING_X = 8;
-  const PADDING_Y = 8;
-  const VIEW_W = 320;
-  const VIEW_H = height;
-  const CHART_W = VIEW_W - PADDING_X * 2;
-  const CHART_H = VIEW_H - PADDING_Y * 2;
+  const { points, fastest, slowest, totalMeters } = series;
+  const scale = distanceMeters > 0 ? distanceMeters / totalMeters : 1;
+  const move = (touchX: number) => {
+    const share = Math.min(1, Math.max(0, (touchX - SIDE) / Math.max(1, width - SIDE * 2)));
+    setCursor(Math.round(share * (points.length - 1)));
+  };
+  const clear = () => setCursor(null);
+  const drag = Gesture.Pan()
+    .runOnJS(true)
+    .activeOffsetX([-6, 6])
+    .failOffsetY([-12, 12])
+    .onStart((e) => move(e.x))
+    .onUpdate((e) => move(e.x))
+    .onFinalize(clear);
 
-  const totalPoints = route.length;
-  const { min, max, validIndices, validPaces } = data;
-  const range = Math.max(1, max - min);
+  const average = averagePaceSecondsPerMeter ?? null;
+  const averageY = shape && average ? shape.y(average) : null;
 
-  // Note: lower seconds-per-meter = faster; Y so slower is at top, faster at bottom
-  const points = validPaces.map((p, idx) => {
-    const x = PADDING_X + (validIndices[idx] / Math.max(1, totalPoints - 1)) * CHART_W;
-    const clamped = Math.min(max, Math.max(min, p));
-    const normalizedY = (clamped - min) / range;
-    const y = PADDING_Y + normalizedY * CHART_H;
-    return { x, y };
-  });
-
-  const linePath = points
-    .map((pt, i) => (i === 0 ? `M ${pt.x.toFixed(2)} ${pt.y.toFixed(2)}` : `L ${pt.x.toFixed(2)} ${pt.y.toFixed(2)}`))
-    .join(' ');
-  const areaPath = `${linePath} L ${points[points.length - 1].x.toFixed(2)} ${VIEW_H - PADDING_Y} L ${points[0].x.toFixed(2)} ${VIEW_H - PADDING_Y} Z`;
-
-  // Average pace reference line
-  let avgLineY: number | null = null;
-  if (averagePaceSecondsPerMeter && averagePaceSecondsPerMeter >= min && averagePaceSecondsPerMeter <= max) {
-    const normalized = (averagePaceSecondsPerMeter - min) / range;
-    avgLineY = PADDING_Y + normalized * CHART_H;
-  }
-
-  const paceToDisplay = (secPerMeter: number) => {
-    const perUnit = units === 'metric' ? paceToSecondsPerKm(secPerMeter) : paceToSecondsPerMile(secPerMeter);
-    return formatPace(perUnit);
+  // Fastest sits at the top edge, slowest at the bottom edge; each label stays inside the chart.
+  const marker = (i: number, color: string, above: boolean) => {
+    if (!shape) return null;
+    const left = Math.min(Math.max(0, shape.xy[i].x - 52), Math.max(0, width - 104));
+    return (
+      <Text style={[styles.marker, { left, color, top: above ? shape.xy[i].y - EDGE + 2 : shape.xy[i].y + 6 }]}>
+        {paceText(points[i].pace)}
+      </Text>
+    );
   };
 
-  const unitSuffix = units === 'metric' ? '/km' : '/mi';
-
-  // ─── Cursor logic ─────────────────────────────────────────────────────
-  const computeCursor = useCallback((gestureX: number) => {
-    const actualWidth = chartWidthRef.current;
-    if (actualWidth <= 0) return;
-
-    // Map screen X → SVG X → data progress
-    const svgX = (gestureX / actualWidth) * VIEW_W;
-    const progress = Math.min(1, Math.max(0, (svgX - PADDING_X) / CHART_W));
-    const routeIdx = Math.round(progress * (totalPoints - 1));
-    const clampedRouteIdx = Math.min(routeIdx, route.length - 1);
-
-    // Find closest valid index in smoothed data
-    let closestDataIdx = 0;
-    let bestDist = Math.abs(validIndices[0] - clampedRouteIdx);
-    for (let i = 1; i < validIndices.length; i++) {
-      const d = Math.abs(validIndices[i] - clampedRouteIdx);
-      if (d < bestDist) { bestDist = d; closestDataIdx = i; }
-    }
-
-    const pace = validPaces[closestDataIdx];
-    const perUnit = units === 'metric' ? paceToSecondsPerKm(pace) : paceToSecondsPerMile(pace);
-    const paceStr = formatPace(perUnit) + unitSuffix;
-
-    // Elapsed time from start of run to this route point
-    const elapsedMs = route[clampedRouteIdx].timestamp - route[0].timestamp;
-    const elapsedSec = Math.max(0, Math.floor(elapsedMs / 1000));
-    const mins = Math.floor(elapsedSec / 60);
-    const secs = elapsedSec % 60;
-    const elapsedStr = `${mins}:${String(secs).padStart(2, '0')}`;
-
-    // Clamp screen X to chart area
-    const paddingScreen = (PADDING_X / VIEW_W) * actualWidth;
-    const clampedX = Math.min(actualWidth - paddingScreen, Math.max(paddingScreen, gestureX));
-
-    setCursorInfo({ screenX: clampedX, paceStr, elapsedStr });
-  }, [route, totalPoints, validIndices, validPaces, units, unitSuffix, VIEW_W, CHART_W, PADDING_X]);
-
-  const clearCursor = useCallback(() => setCursorInfo(null), []);
-
-  const pan = Gesture.Pan()
-    .minDistance(0)
-    .activeOffsetX([-4, 4])
-    .onStart((e) => { runOnJS(computeCursor)(e.x); })
-    .onUpdate((e) => { runOnJS(computeCursor)(e.x); })
-    .onEnd(() => { runOnJS(clearCursor)(); })
-    .onFinalize(() => { runOnJS(clearCursor)(); });
-
-  const tap = Gesture.Tap()
-    .onStart((e) => { runOnJS(computeCursor)(e.x); })
-    .onEnd(() => { runOnJS(clearCursor)(); });
-
-  const composed = Gesture.Race(pan, tap);
-
-  // Cursor SVG X (for the SVG line + circle)
-  const cursorSvgX = cursorInfo
-    ? (cursorInfo.screenX / Math.max(1, chartWidthRef.current)) * VIEW_W
-    : null;
-
   return (
-    <View style={styles.container}>
-      <GestureDetector gesture={composed}>
-        <View
-          style={[styles.chartBox, { borderColor: colors.border, height: VIEW_H }]}
-          onLayout={(e) => { chartWidthRef.current = e.nativeEvent.layout.width; }}
-        >
-          <Svg width="100%" height={VIEW_H} viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} preserveAspectRatio="none">
-            <Defs>
-              <LinearGradient id="paceGradient" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor="#ef4444" stopOpacity={0.35} />
-                <Stop offset="0.5" stopColor={accent} stopOpacity={0.25} />
-                <Stop offset="1" stopColor="#22c55e" stopOpacity={0.35} />
-              </LinearGradient>
-            </Defs>
-            <Path d={areaPath} fill="url(#paceGradient)" />
-            <Path d={linePath} stroke={accent} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
-            {avgLineY !== null && !cursorInfo && (
-              <Line
-                x1={PADDING_X}
-                x2={VIEW_W - PADDING_X}
-                y1={avgLineY}
-                y2={avgLineY}
-                stroke={isDark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.35)'}
-                strokeWidth={1}
-                strokeDasharray="4 4"
-              />
-            )}
-            {/* Cursor line */}
-            {cursorSvgX !== null && (
-              <>
-                <Line
-                  x1={cursorSvgX}
-                  x2={cursorSvgX}
-                  y1={PADDING_Y}
-                  y2={VIEW_H - PADDING_Y}
-                  stroke="rgba(255,255,255,0.6)"
-                  strokeWidth={1.5}
-                  strokeDasharray="3 3"
-                />
-                <Circle
-                  cx={cursorSvgX}
-                  cy={VIEW_H / 2}
-                  r={4}
-                  fill="#fff"
-                  opacity={0.8}
-                />
-              </>
-            )}
-          </Svg>
-
-          {/* Axis labels — hide when cursor active */}
-          {!cursorInfo && (
-            <>
-              <Text style={[styles.axisLabel, styles.axisLabelTop, { color: colors.textMuted }]}>
-                {paceToDisplay(max)}{unitSuffix}
-              </Text>
-              <Text style={[styles.axisLabel, styles.axisLabelBottom, { color: colors.textMuted }]}>
-                {paceToDisplay(min)}{unitSuffix}
-              </Text>
-              {averagePaceSecondsPerMeter && avgLineY !== null && (
-                <Text style={[styles.axisLabel, { color: accent, top: avgLineY - 14, right: 6 }]}>
-                  avg {paceToDisplay(averagePaceSecondsPerMeter)}
-                </Text>
-              )}
-            </>
-          )}
-
-          {/* Cursor tooltip */}
-          {cursorInfo && (
-            <View
-              style={[
-                styles.tooltip,
-                {
-                  left: Math.min(
-                    (chartWidthRef.current || 320) - 110,
-                    Math.max(0, cursorInfo.screenX - 48),
-                  ),
-                  backgroundColor: isDark ? 'rgba(28,28,30,0.92)' : 'rgba(255,255,255,0.92)',
-                  borderColor: isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.10)',
-                },
-              ]}
-            >
-              <Text style={[styles.tooltipPace, { color: accent }]}>{cursorInfo.paceStr}</Text>
-              <Text style={[styles.tooltipTime, { color: colors.textMuted }]}>{cursorInfo.elapsedStr}</Text>
-            </View>
-          )}
+    <View>
+      <GestureDetector gesture={drag}>
+        <View style={{ height }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} collapsable={false}>
+          {shape ? (
+            <Svg width={width} height={height}>
+              <Defs>
+                <LinearGradient id="paceLine" x1="0" y1={EDGE} x2="0" y2={height - EDGE} gradientUnits="userSpaceOnUse">
+                  <Stop offset="0" stopColor={SEMANTIC.success} />
+                  <Stop offset="0.5" stopColor={SEMANTIC.warning} />
+                  <Stop offset="1" stopColor={SEMANTIC.danger} />
+                </LinearGradient>
+                <LinearGradient id="paceFill" x1="0" y1={EDGE} x2="0" y2={height} gradientUnits="userSpaceOnUse">
+                  <Stop offset="0" stopColor={SEMANTIC.success} stopOpacity={0.35} />
+                  <Stop offset="0.5" stopColor={SEMANTIC.warning} stopOpacity={0.16} />
+                  <Stop offset="1" stopColor={SEMANTIC.danger} stopOpacity={0} />
+                </LinearGradient>
+              </Defs>
+              <Path d={shape.area} fill="url(#paceFill)" />
+              {averageY !== null && averageY > EDGE && averageY < height - EDGE ? (
+                <Line x1={SIDE} x2={width - SIDE} y1={averageY} y2={averageY} stroke={colors.textMuted} strokeWidth={1} strokeDasharray="4 4" />
+              ) : null}
+              <Path d={shape.line} stroke="url(#paceLine)" strokeWidth={3.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+              <Circle cx={shape.xy[fastest].x} cy={shape.xy[fastest].y} r={4.5} fill={SEMANTIC.success} />
+              <Circle cx={shape.xy[slowest].x} cy={shape.xy[slowest].y} r={4.5} fill={SEMANTIC.danger} />
+              {cursor !== null ? (
+                <>
+                  <Line x1={shape.xy[cursor].x} x2={shape.xy[cursor].x} y1={0} y2={height} stroke={colors.textSecondary} strokeWidth={1} />
+                  <Circle cx={shape.xy[cursor].x} cy={shape.xy[cursor].y} r={5} fill={colors.text} />
+                </>
+              ) : null}
+            </Svg>
+          ) : null}
+          {marker(fastest, SEMANTIC.success, true)}
+          {marker(slowest, SEMANTIC.danger, false)}
         </View>
       </GestureDetector>
+      <View style={styles.axis}>
+        {cursor !== null ? (
+          <Text style={[text.footnote, { color: colors.text }]}>
+            {`${paceText(points[cursor].pace)} at ${((points[cursor].meters * scale) / unitMeters).toFixed(2)} ${unit}`}
+          </Text>
+        ) : (
+          <>
+            <Text style={[text.caption, { color: colors.textMuted }]}>Start</Text>
+            {average ? <Text style={[text.caption, { color: colors.textSecondary }]}>{`Average ${paceText(average)}`}</Text> : null}
+            <Text style={[text.caption, { color: colors.textMuted }]}>{`${((totalMeters * scale) / unitMeters).toFixed(2)} ${unit}`}</Text>
+          </>
+        )}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    gap: 6,
-  },
-  chartBox: {
-    borderRadius: 12,
-    borderWidth: 1,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  empty: {
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyText: {
-    fontSize: 11,
-    ...FONT.medium,
-  },
-  axisLabel: {
-    position: 'absolute',
-    fontSize: 9,
-    ...FONT.semibold,
-    paddingHorizontal: 4,
-    paddingVertical: 2,
-  },
-  axisLabelTop: {
-    top: 4,
-    left: 6,
-  },
-  axisLabelBottom: {
-    bottom: 4,
-    left: 6,
-  },
-  tooltip: {
-    position: 'absolute',
-    top: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    gap: 1,
-    minWidth: 96,
-    alignItems: 'center',
-  },
-  tooltipPace: {
-    fontSize: 13,
-    ...FONT.bold,
-    letterSpacing: -0.2,
-  },
-  tooltipTime: {
-    fontSize: 10,
-    ...FONT.medium,
-  },
+  empty: { alignItems: 'center', justifyContent: 'center' },
+  marker: { ...text.caption, fontWeight: '700', position: 'absolute', width: 104, textAlign: 'center' },
+  axis: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space[1], minHeight: space[5] },
 });

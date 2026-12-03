@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import ChoicePrompt from '@/components/ui/ChoicePrompt';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming, withRepeat, withSequence, cancelAnimation, runOnJS } from 'react-native-reanimated';
 import ExpandingPanel from '@/components/ExpandingPanel';
 import * as Haptics from 'expo-haptics';
@@ -79,6 +80,7 @@ import FrostReveal from '@/components/train/FrostReveal';
 import PostWorkoutSheet from '@/components/drawers/PostWorkoutSheet';
 import HealthImportBanner from '@/components/HealthImportBanner';
 import HealthImportSheet from '@/components/HealthImportSheet';
+import { MoveInfoDrawer, SectionInfoDrawer } from '@/components/drawers/WorkoutInfoDrawers';
 import WorkoutLogDetail from '@/components/WorkoutLogDetail';
 import FullCalendarModal from '@/components/FullCalendarModal';
 import ExerciseCatalogDrawer from '@/components/drawers/ExerciseCatalogDrawer';
@@ -729,13 +731,10 @@ export default function WorkoutScreen() {
 
   const [workout, setWorkout] = useState<GeneratedWorkout | null>(null);
   const [warmupHidden, setWarmupHidden] = useState(false);
-  const [warmupModalVisible, setWarmupModalVisible] = useState(false);
   const [warmupChecked, setWarmupChecked] = useState<Set<number>>(new Set());
   const [warmupComplete, setWarmupComplete] = useState(false);
-  const [cooldownModalVisible, setCooldownModalVisible] = useState(false);
   const [cooldownChecked, setCooldownChecked] = useState<Set<number>>(new Set());
   const [cooldownComplete, setCooldownComplete] = useState(false);
-  const [recoveryModalVisible, setRecoveryModalVisible] = useState(false);
   const [recoveryChecked, setRecoveryChecked] = useState<Set<number>>(new Set());
 
   const [modifyVisible, setModifyVisible] = useState(false);
@@ -784,8 +783,7 @@ export default function WorkoutScreen() {
       if (_openWorkoutFocus === handler) _openWorkoutFocus = null;
     };
   }, []);
-  // In-app prompt for superset membership edits. System Alert buttons are a
-  // no-op on react-native-web, so these flows use a real modal sheet.
+  // Superset membership question, shown by ChoicePrompt.
   const [supersetPrompt, setSupersetPrompt] = useState<
     | { kind: 'replace'; moving: WorkoutExercise; members: WorkoutExercise[]; allowPlaceAbove: boolean }
     | { kind: 'delete'; ex: WorkoutExercise; otherName: string }
@@ -794,7 +792,6 @@ export default function WorkoutScreen() {
   const [startAnotherVisible, setStartAnotherVisible] = useState(false);
   const [postWorkoutDismissed, setPostWorkoutDismissed] = useState(false);
   const wasWorkoutActiveRef = useRef(false);
-  const [planChoiceVisible, setPlanChoiceVisible] = useState(false);
   const [coreStyleBannerDismissed, setCoreStyleBannerDismissed] = useState(false);
   const [planLapseBannerDismissed, setPlanLapseBannerDismissed] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
@@ -1526,10 +1523,6 @@ export default function WorkoutScreen() {
     );
   }, [doGenerate, regenCounter, tracking.isWorkoutActive]);
 
-  const handleWarmupDone = useCallback(() => {
-    setWarmupComplete(true);
-    setWarmupModalVisible(false);
-  }, []);
 
   const handleToggleWarmupItem = useCallback((idx: number) => {
     setWarmupChecked(prev => {
@@ -5273,81 +5266,37 @@ export default function WorkoutScreen() {
         onClose={() => setInsightsVisible(false)}
       />
 
-      {/* Superset membership prompt — in-app sheet (Alert buttons are a no-op on web) */}
-      <Modal
-        visible={supersetPrompt !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSupersetPrompt(null)}
-        statusBarTranslucent
-      >
-        <TouchableOpacity
-          style={styles.ssPromptOverlay}
-          activeOpacity={1}
-          onPress={() => setSupersetPrompt(null)}
-        >
-          <TouchableOpacity activeOpacity={1} style={[styles.ssPromptCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            {supersetPrompt?.kind === 'replace' && (
-              <>
-                <Text style={[styles.ssPromptTitle, { color: colors.text }]}>Add to Superset?</Text>
-                <Text style={[styles.ssPromptSub, { color: colors.textSecondary }]}>
-                  Which movement should {supersetPrompt.moving.name} replace? The replaced movement becomes a standalone below the superset.
-                </Text>
-                {supersetPrompt.members.map(m => (
-                  <TouchableOpacity
-                    key={m.id}
-                    style={[styles.ssPromptOption, { backgroundColor: `${currentAccent}14`, borderColor: `${currentAccent}40` }]}
-                    onPress={() => applySupersetReplace(supersetPrompt.moving, m.id)}
-                    activeOpacity={0.8}
-                    testID={`ss-replace-${m.id}`}
-                  >
-                    <PlatformIcon name="repeat" size={15} color={currentAccent} />
-                    <Text style={[styles.ssPromptOptionText, { color: currentAccent }]} numberOfLines={1}>Replace {m.name}</Text>
-                  </TouchableOpacity>
-                ))}
-                {supersetPrompt.allowPlaceAbove && supersetPrompt.members[0]?.groupId && (
-                  <TouchableOpacity
-                    style={[styles.ssPromptOption, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)', borderColor: colors.border }]}
-                    onPress={() => applySupersetPlaceAbove(supersetPrompt.moving, supersetPrompt.members[0].groupId!)}
-                    activeOpacity={0.8}
-                  >
-                    <PlatformIcon name="arrow-up" size={15} color={colors.textSecondary} />
-                    <Text style={[styles.ssPromptOptionText, { color: colors.text }]}>Place above superset</Text>
-                  </TouchableOpacity>
-                )}
-              </>
-            )}
-            {supersetPrompt?.kind === 'delete' && (
-              <>
-                <Text style={[styles.ssPromptTitle, { color: colors.text }]}>Remove from Superset?</Text>
-                <Text style={[styles.ssPromptSub, { color: colors.textSecondary }]}>
-                  {supersetPrompt.otherName} will become a standalone movement.
-                </Text>
-                <TouchableOpacity
-                  style={[styles.ssPromptOption, { backgroundColor: `${currentAccent}14`, borderColor: `${currentAccent}40` }]}
-                  onPress={() => { const ex = supersetPrompt.ex; setSupersetPrompt(null); handleSwapExercise(ex); }}
-                  activeOpacity={0.8}
-                >
-                  <PlatformIcon name="repeat" size={15} color={currentAccent} />
-                  <Text style={[styles.ssPromptOptionText, { color: currentAccent }]}>Replace Movement…</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.ssPromptOption, { backgroundColor: 'rgba(239,68,68,0.10)', borderColor: 'rgba(239,68,68,0.35)' }]}
-                  onPress={() => { const exId = supersetPrompt.ex.id; setSupersetPrompt(null); performDeleteExercise(exId); }}
-                  activeOpacity={0.8}
-                  testID="ss-just-remove"
-                >
-                  <PlatformIcon name="trash" size={15} color={SEMANTIC.danger} />
-                  <Text style={[styles.ssPromptOptionText, { color: SEMANTIC.danger }]}>Just Remove</Text>
-                </TouchableOpacity>
-              </>
-            )}
-            <TouchableOpacity style={styles.ssPromptCancel} onPress={() => setSupersetPrompt(null)} activeOpacity={0.7}>
-              <Text style={[styles.ssPromptCancelText, { color: colors.textSecondary }]}>Cancel</Text>
-            </TouchableOpacity>
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
+      {/* Superset membership question */}
+      <ChoicePrompt
+        onCancel={() => setSupersetPrompt(null)}
+        choice={
+          supersetPrompt?.kind === 'replace'
+            ? {
+                title: 'Add to Superset?',
+                message: `Which movement should ${supersetPrompt.moving.name} replace? The replaced movement becomes a standalone below the superset.`,
+                actions: [
+                  ...supersetPrompt.members.map((m) => ({
+                    label: `Replace ${m.name}`,
+                    onPress: () => applySupersetReplace(supersetPrompt.moving, m.id),
+                    testID: `ss-replace-${m.id}`,
+                  })),
+                  ...(supersetPrompt.allowPlaceAbove && supersetPrompt.members[0]?.groupId
+                    ? [{ label: 'Place above superset', onPress: () => applySupersetPlaceAbove(supersetPrompt.moving, supersetPrompt.members[0].groupId!) }]
+                    : []),
+                ],
+              }
+            : supersetPrompt?.kind === 'delete'
+              ? {
+                  title: 'Remove from Superset?',
+                  message: `${supersetPrompt.otherName} will become a standalone movement.`,
+                  actions: [
+                    { label: 'Replace Movement…', onPress: () => { setSupersetPrompt(null); handleSwapExercise(supersetPrompt.ex); } },
+                    { label: 'Just Remove', destructive: true, onPress: () => { setSupersetPrompt(null); performDeleteExercise(supersetPrompt.ex.id); } },
+                  ],
+                }
+              : null
+        }
+      />
 
       {workout && (
         <WalkthroughMode
@@ -5424,76 +5373,6 @@ export default function WorkoutScreen() {
         onComplete={() => setPostWorkoutDismissed(true)}
       />
 
-      {/* Plan choice modal — "Build for a future day" vs "Start a workout plan" */}
-      <Modal
-        visible={planChoiceVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPlanChoiceVisible(false)}
-      >
-        <TouchableOpacity
-          style={styles.planChoiceOverlay}
-          activeOpacity={1}
-          onPress={() => setPlanChoiceVisible(false)}
-        >
-          <TouchableOpacity
-            style={[styles.planChoiceSheet, { backgroundColor: colors.card }]}
-            activeOpacity={1}
-            onPress={() => {}}
-          >
-            <View style={[styles.planChoiceHandle, { backgroundColor: colors.border }]} />
-            <Text style={[styles.planChoiceTitle, { color: colors.text }]}>What do you want to do?</Text>
-
-            <TouchableOpacity
-              style={[styles.planChoiceOption, { borderColor: isDark ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.08)' }]}
-              onPress={() => {
-                setPlanChoiceVisible(false);
-                tracking.setBuildWorkoutVisible(true);
-              }}
-              activeOpacity={0.7}
-            >
-              <View style={[styles.planChoiceOptionIcon, { backgroundColor: `${currentAccent}18` }]}>
-                <PlatformIcon name="calendar" size={18} color={currentAccent} />
-              </View>
-              <View style={styles.planChoiceOptionText}>
-                <Text style={[styles.planChoiceOptionTitle, { color: colors.text }]}>Build for a Future Day</Text>
-                <Text style={[styles.planChoiceOptionSub, { color: colors.textSecondary }]}>
-                  Design a one-off workout and schedule it
-                </Text>
-              </View>
-              <PlatformIcon name="chevron-right" size={15} color={colors.textMuted} />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.planChoiceOption, { borderColor: isDark ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.08)' }]}
-              onPress={() => {
-                setPlanChoiceVisible(false);
-                tracking.setWorkoutPlanVisible(true);
-              }}
-              activeOpacity={0.7}
-            >
-              <View style={[styles.planChoiceOptionIcon, { backgroundColor: `${currentAccent}18` }]}>
-                <PlatformIcon name="calendar-range" size={18} color={currentAccent} />
-              </View>
-              <View style={styles.planChoiceOptionText}>
-                <Text style={[styles.planChoiceOptionTitle, { color: colors.text }]}>Start a Training Plan</Text>
-                <Text style={[styles.planChoiceOptionSub, { color: colors.textSecondary }]}>
-                  Set up a multi-week program with a daily schedule
-                </Text>
-              </View>
-              <PlatformIcon name="chevron-right" size={15} color={colors.textMuted} />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.planChoiceCancel}
-              onPress={() => setPlanChoiceVisible(false)}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.planChoiceCancelText, { color: colors.textSecondary }]}>Cancel</Text>
-            </TouchableOpacity>
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
 
       <PostWorkoutSheet />
       <WorkoutLogDetail />
@@ -5510,342 +5389,19 @@ export default function WorkoutScreen() {
       />
 
 
-      <Modal
-        transparent
-        animationType="slide"
-        visible={warmupModalVisible}
-        onRequestClose={() => setWarmupModalVisible(false)}
-        statusBarTranslucent
-      >
-        <TouchableOpacity
-          style={styles.infoBackdrop}
-          onPress={() => setWarmupModalVisible(false)}
-          activeOpacity={1}
-        >
-          <View style={[styles.warmupModalSheet, { backgroundColor: colors.card }]}>
-            <View style={[styles.infoHandle, { backgroundColor: colors.border }]} />
-            <View style={styles.warmupModalHeader}>
-              <PlatformIcon name="flame" size={18} color={BRAND_ORANGE} />
-              <Text style={[styles.infoTitle, { color: colors.text }]}>Warm-Up</Text>
-              <View style={{ flex: 1 }} />
-              <TouchableOpacity onPress={() => setInfoLabel('Warm-Up')} activeOpacity={0.7} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <PlatformIcon name="info" size={16} color={BRAND_ORANGE} />
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={styles.warmupModalScroll} showsVerticalScrollIndicator={false}>
-              {workout?.warmup.map((item, idx) => {
-                const isChecked = warmupChecked.has(idx);
-                return (
-                  <TouchableOpacity
-                    key={idx}
-                    style={[styles.warmupModalItem, { borderBottomColor: `${colors.border}40` }]}
-                    onPress={() => handleToggleWarmupItem(idx)}
-                    activeOpacity={0.7}
-                  >
-                    <View style={[
-                      styles.warmupModalCheckbox,
-                      { borderColor: isChecked ? SEMANTIC.success : colors.border },
-                      isChecked && { backgroundColor: 'rgba(34,197,94,0.15)' },
-                    ]}>
-                      {isChecked && <PlatformIcon name="check" size={14} color={SEMANTIC.success} />}
-                    </View>
-                    <View style={styles.warmupModalItemInfo}>
-                      <Text style={[
-                        styles.warmupModalItemName,
-                        { color: isChecked ? colors.textMuted : colors.text },
-                        isChecked && { textDecorationLine: 'line-through' as const },
-                      ]}>{item.name}</Text>
-                      <Text style={[styles.warmupModalItemDesc, { color: colors.textSecondary }]} numberOfLines={2}>
-                        {item.description}
-                      </Text>
-                    </View>
-                    <TouchableOpacity
-                      onPress={() => setItemDetail({ name: item.name, description: item.description, color: BRAND_ORANGE, type: 'warmup' })}
-                      activeOpacity={0.7}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    >
-                      <PlatformIcon name="info" size={17} color={colors.textMuted} />
-                    </TouchableOpacity>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-            <TouchableOpacity
-              style={[styles.warmupModalDoneBtn, { backgroundColor: warmupChecked.size === (workout?.warmup.length ?? 0) ? SEMANTIC.success : BRAND_ORANGE }]}
-              onPress={handleWarmupDone}
-              activeOpacity={0.85}
-            >
-              <PlatformIcon name="check" size={16} color="#fff" />
-              <Text style={styles.warmupModalDoneBtnText}>Done with Warm-Up</Text>
-            </TouchableOpacity>
-          </View>
-        </TouchableOpacity>
-      </Modal>
 
-      <Modal
-        transparent
-        animationType="slide"
-        visible={cooldownModalVisible}
-        onRequestClose={() => setCooldownModalVisible(false)}
-        statusBarTranslucent
-      >
-        <TouchableOpacity
-          style={styles.infoBackdrop}
-          onPress={() => setCooldownModalVisible(false)}
-          activeOpacity={1}
-        >
-          <View style={[styles.warmupModalSheet, { backgroundColor: colors.card }]}>
-            <View style={[styles.infoHandle, { backgroundColor: colors.border }]} />
-            <View style={styles.warmupModalHeader}>
-              <PlatformIcon name="snowflake" size={18} color="#06b6d4" />
-              <Text style={[styles.infoTitle, { color: colors.text }]}>Cool-Down</Text>
-              <View style={{ flex: 1 }} />
-              <TouchableOpacity onPress={() => { setCooldownModalVisible(false); setInfoLabel('Cool-Down'); }} activeOpacity={0.7} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <PlatformIcon name="info" size={16} color="#06b6d4" />
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={styles.warmupModalScroll} showsVerticalScrollIndicator={false}>
-              {workout?.cooldown.map((item, idx) => {
-                const isChecked = cooldownChecked.has(idx);
-                return (
-                  <TouchableOpacity
-                    key={idx}
-                    style={[styles.warmupModalItem, { borderBottomColor: `${colors.border}40` }]}
-                    onPress={() => {
-                      const next = new Set(cooldownChecked);
-                      if (next.has(idx)) next.delete(idx); else next.add(idx);
-                      setCooldownChecked(next);
-                      if (next.size === (workout?.cooldown.length ?? 0)) setCooldownComplete(true);
-                    }}
-                    activeOpacity={0.7}
-                  >
-                    <View style={[
-                      styles.warmupModalCheckbox,
-                      { borderColor: isChecked ? SEMANTIC.success : colors.border },
-                      isChecked && { backgroundColor: 'rgba(34,197,94,0.15)' },
-                    ]}>
-                      {isChecked && <PlatformIcon name="check" size={14} color={SEMANTIC.success} />}
-                    </View>
-                    <View style={styles.warmupModalItemInfo}>
-                      <Text style={[
-                        styles.warmupModalItemName,
-                        { color: isChecked ? colors.textMuted : colors.text },
-                        isChecked && { textDecorationLine: 'line-through' as const },
-                      ]}>{item.name}</Text>
-                      <Text style={[styles.warmupModalItemDesc, { color: colors.textSecondary }]} numberOfLines={2}>
-                        {item.description}
-                      </Text>
-                    </View>
-                    <TouchableOpacity
-                      onPress={() => setItemDetail({ name: item.name, description: item.description, color: '#06b6d4', type: 'cooldown' })}
-                      activeOpacity={0.7}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    >
-                      <PlatformIcon name="info" size={17} color={colors.textMuted} />
-                    </TouchableOpacity>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-            <TouchableOpacity
-              style={[styles.warmupModalDoneBtn, { backgroundColor: cooldownChecked.size === (workout?.cooldown.length ?? 0) ? SEMANTIC.success : '#06b6d4' }]}
-              onPress={() => { setCooldownComplete(cooldownChecked.size === (workout?.cooldown.length ?? 0)); setCooldownModalVisible(false); }}
-              activeOpacity={0.85}
-            >
-              <PlatformIcon name="check" size={16} color="#fff" />
-              <Text style={styles.warmupModalDoneBtnText}>Done with Cool-Down</Text>
-            </TouchableOpacity>
-          </View>
-        </TouchableOpacity>
-      </Modal>
 
-      <Modal
-        transparent
-        animationType="slide"
-        visible={recoveryModalVisible}
-        onRequestClose={() => setRecoveryModalVisible(false)}
-        statusBarTranslucent
-      >
-        <TouchableOpacity
-          style={styles.infoBackdrop}
-          onPress={() => setRecoveryModalVisible(false)}
-          activeOpacity={1}
-        >
-          <View style={[styles.warmupModalSheet, { backgroundColor: colors.card }]}>
-            <View style={[styles.infoHandle, { backgroundColor: colors.border }]} />
-            <View style={styles.warmupModalHeader}>
-              <PlatformIcon name="heart" size={18} color={SEMANTIC.danger} />
-              <Text style={[styles.infoTitle, { color: colors.text }]}>Recovery</Text>
-              <View style={{ flex: 1 }} />
-              <TouchableOpacity onPress={() => { setRecoveryModalVisible(false); setInfoLabel('Recovery'); }} activeOpacity={0.7} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <PlatformIcon name="info" size={16} color={SEMANTIC.danger} />
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={styles.warmupModalScroll} showsVerticalScrollIndicator={false}>
-              {workout?.recovery.map((item, idx) => (
-                <View
-                  key={idx}
-                  style={[styles.warmupModalItem, { borderBottomColor: `${colors.border}40` }]}
-                >
-                  <View style={styles.warmupModalItemInfo}>
-                    <Text style={[styles.warmupModalItemName, { color: colors.text }]}>{item.name}</Text>
-                    <Text style={[styles.warmupModalItemDesc, { color: colors.textSecondary }]} numberOfLines={2}>
-                      {item.description}
-                    </Text>
-                    {item.benefit ? (
-                      <Text style={styles.recoveryBenefit}>{item.benefit}</Text>
-                    ) : null}
-                  </View>
-                  <TouchableOpacity
-                    onPress={() => setItemDetail({ name: item.name, description: item.description, color: SEMANTIC.danger, benefit: item.benefit, type: 'recovery' })}
-                    activeOpacity={0.7}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <PlatformIcon name="info" size={17} color={colors.textMuted} />
-                  </TouchableOpacity>
-                </View>
-              ))}
-            </ScrollView>
-            <TouchableOpacity
-              style={[styles.warmupModalDoneBtn, { backgroundColor: SEMANTIC.danger }]}
-              onPress={() => setRecoveryModalVisible(false)}
-              activeOpacity={0.85}
-            >
-              <PlatformIcon name="check" size={16} color="#fff" />
-              <Text style={styles.warmupModalDoneBtnText}>Done with Recovery</Text>
-            </TouchableOpacity>
-          </View>
-        </TouchableOpacity>
-      </Modal>
 
-      <Modal
-        transparent
-        animationType="slide"
-        visible={!!itemDetail}
-        onRequestClose={() => setItemDetail(null)}
-        statusBarTranslucent
-      >
-        <View style={styles.infoBackdrop}>
-          <TouchableOpacity style={StyleSheet.absoluteFill} onPress={() => setItemDetail(null)} activeOpacity={1} />
-          {itemDetail && (() => {
-            const itemType = itemDetail.type ?? 'cooldown';
-            const detail = generateItemDetail(itemDetail.name, itemType);
-            return (
-              <View style={[styles.richDetailSheet, { backgroundColor: colors.card }]}>
-                <View style={[styles.infoHandle, { backgroundColor: colors.border }]} />
-                <View style={styles.richDetailHeader}>
-                  <View style={[styles.richDetailIconWrap, { backgroundColor: `${itemDetail.color}20` }]}>
-                    {itemType === 'warmup' ? (
-                      <PlatformIcon name="flame" size={18} color={itemDetail.color} />
-                    ) : itemType === 'cooldown' ? (
-                      <PlatformIcon name="snowflake" size={18} color={itemDetail.color} />
-                    ) : (
-                      <PlatformIcon name="heart" size={18} color={itemDetail.color} />
-                    )}
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.richDetailTypeLabel, { color: itemDetail.color }]}>
-                      {itemType === 'warmup' ? 'WARM-UP' : itemType === 'cooldown' ? 'COOL-DOWN' : 'RECOVERY'}
-                    </Text>
-                    <Text style={[styles.richDetailTitleText, { color: colors.text }]}>{itemDetail.name}</Text>
-                  </View>
-                  <TouchableOpacity
-                    onPress={() => setItemDetail(null)}
-                    style={[styles.richDetailXBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }]}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    activeOpacity={0.7}
-                  >
-                    <PlatformIcon name="x" size={16} color={colors.textMuted} />
-                  </TouchableOpacity>
-                </View>
-                <ScrollView
-                  showsVerticalScrollIndicator={false}
-                  contentContainerStyle={styles.richDetailScrollContent}
-                  bounces={false}
-                >
-                  <Text style={[styles.richDetailDesc, { color: colors.textSecondary }]}>
-                    {itemDetail.description}
-                  </Text>
 
-                  <View style={styles.richDetailSectionRow}>
-                    <PlatformIcon name="target" size={13} color={itemDetail.color} />
-                    <Text style={[styles.richDetailSectionLabel, { color: colors.text }]}>Setup</Text>
-                  </View>
-                  <View style={[styles.richDetailBox, { backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)' }]}>
-                    <Text style={[styles.richDetailBoxText, { color: colors.textSecondary }]}>{detail.setup}</Text>
-                  </View>
-
-                  <View style={styles.richDetailSectionRow}>
-                    <PlatformIcon name="info" size={13} color={itemDetail.color} />
-                    <Text style={[styles.richDetailSectionLabel, { color: colors.text }]}>
-                      {itemType === 'recovery' ? 'HOW TO DO IT' : 'HOW TO PERFORM'}
-                    </Text>
-                  </View>
-                  <View style={[styles.richDetailBox, { backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)' }]}>
-                    {detail.steps.map((step, sIdx) => (
-                      <View key={sIdx} style={styles.richDetailStepRow}>
-                        <View style={[styles.richDetailStepNum, { backgroundColor: itemDetail.color }]}>
-                          <Text style={styles.richDetailStepNumText}>{sIdx + 1}</Text>
-                        </View>
-                        <Text style={[styles.richDetailStepText, { color: colors.text }]}>{step}</Text>
-                      </View>
-                    ))}
-                  </View>
-
-                  {itemDetail.benefit ? (
-                    <>
-                      <View style={styles.richDetailSectionRow}>
-                        <PlatformIcon name="zap" size={13} color={itemDetail.color} />
-                        <Text style={[styles.richDetailSectionLabel, { color: colors.text }]}>WHY IT MATTERS</Text>
-                      </View>
-                      <View style={[styles.richDetailBox, { backgroundColor: `${itemDetail.color}12` }]}>
-                        <Text style={[styles.richDetailBoxText, { color: colors.textSecondary }]}>{itemDetail.benefit}</Text>
-                      </View>
-                    </>
-                  ) : null}
-                </ScrollView>
-              </View>
-            );
-          })()}
-        </View>
-      </Modal>
-
-      <Modal
-        transparent
-        animationType="slide"
-        visible={!!infoLabel}
-        onRequestClose={() => setInfoLabel(null)}
-        statusBarTranslucent
-      >
-        <TouchableOpacity
-          style={styles.infoBackdrop}
-          onPress={() => setInfoLabel(null)}
-          activeOpacity={1}
-        >
-          <View style={[styles.infoSheet, { backgroundColor: colors.card }]}>
-            <View style={[styles.infoHandle, { backgroundColor: colors.border }]} />
-            {infoLabel && (() => {
-              const info = getInfoContent(infoLabel);
-              return (
-                <>
-                  <View style={styles.infoTitleRow}>
-                    <PlatformIcon name="info" size={16} color={colors.textSecondary} />
-                    <Text style={[styles.infoTitle, { color: colors.text }]}>{info.title}</Text>
-                  </View>
-                  <Text style={[styles.infoBody, { color: colors.textSecondary }]}>{info.body}</Text>
-                  <TouchableOpacity
-                    style={[styles.infoDismiss, { backgroundColor: currentAccent }]}
-                    onPress={() => setInfoLabel(null)}
-                    activeOpacity={0.85}
-                  >
-                    <Text style={styles.infoDismissText}>Got it</Text>
-                  </TouchableOpacity>
-                </>
-              );
-            })()}
-          </View>
-        </TouchableOpacity>
-      </Modal>
+      <MoveInfoDrawer
+        move={itemDetail ? {
+          ...itemDetail,
+          type: itemDetail.type ?? 'cooldown',
+          ...generateItemDetail(itemDetail.name, itemDetail.type ?? 'cooldown'),
+        } : null}
+        onClose={() => setItemDetail(null)}
+      />
+      <SectionInfoDrawer info={infoLabel ? getInfoContent(infoLabel) : null} onClose={() => setInfoLabel(null)} />
             {activeDragId !== null && (
         <RNAnimated.View pointerEvents="none" style={[styles.dragGhost, { top: dragGhostAnim, shadowColor: '#000' }]}>
           <GlassView intensity={isDark ? 70 : 60} tint={isDark ? 'dark' : 'light'} style={styles.dragGhostGlass}>
@@ -6984,50 +6540,6 @@ const styles = StyleSheet.create({
     color: SEMANTIC.danger,
     fontWeight: '500' as const,
   },
-  infoBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    justifyContent: 'flex-end',
-  },
-  infoSheet: {
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    padding: 22,
-    paddingBottom: 44,
-    gap: 14,
-  },
-  infoHandle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 2,
-  },
-  infoTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  infoTitle: {
-    fontSize: 19,
-    ...FONT.bold,
-    letterSpacing: -0.3,
-  },
-  infoBody: {
-    fontSize: 15,
-    lineHeight: 23,
-  },
-  infoDismiss: {
-    borderRadius: 13,
-    paddingVertical: 15,
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  infoDismissText: {
-    color: '#fff',
-    fontSize: 15,
-    ...FONT.bold,
-  },
   trackPanelHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -7279,62 +6791,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  warmupModalSheet: {
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    padding: 22,
-    paddingBottom: 44,
-    maxHeight: '80%',
-  },
-  warmupModalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 12,
-  },
-  warmupModalScroll: {
-    maxHeight: 400,
-  },
-  warmupModalItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    gap: 12,
-  },
-  warmupModalCheckbox: {
-    width: 28,
-    height: 28,
-    borderRadius: 7,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  warmupModalItemInfo: {
-    flex: 1,
-    gap: 2,
-  },
-  warmupModalItemName: {
-    fontSize: 16,
-    ...FONT.semibold,
-  },
-  warmupModalItemDesc: {
-    fontSize: 12,
-  },
-  warmupModalDoneBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderRadius: 13,
-    paddingVertical: 15,
-    marginTop: 16,
-  },
-  warmupModalDoneBtnText: {
-    color: '#fff',
-    fontSize: 15,
-    ...FONT.bold,
-  },
   compactMovementRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -7347,101 +6803,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     ...FONT.semibold,
-  },
-  richDetailSheet: {
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    maxHeight: '88%' as any,
-  },
-  richDetailHeader: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingTop: 4,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(128,128,128,0.1)' as any,
-  },
-  richDetailIconWrap: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  },
-  richDetailTypeLabel: {
-    fontSize: 10,
-    fontWeight: '700' as const,
-    letterSpacing: 1,
-    marginBottom: 1,
-  },
-  richDetailTitleText: {
-    fontSize: 18,
-    ...FONT.bold,
-    letterSpacing: -0.3,
-  },
-  richDetailXBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  },
-  richDetailScrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 48,
-    gap: 10,
-  },
-  richDetailDesc: {
-    fontSize: 14,
-    lineHeight: 22,
-    marginBottom: 4,
-  },
-  richDetailSectionRow: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 6,
-    marginTop: 6,
-  },
-  richDetailSectionLabel: {
-    fontSize: 12,
-    ...FONT.semibold,
-    letterSpacing: 0,
-  },
-  richDetailBox: {
-    borderRadius: 12,
-    padding: 14,
-    gap: 10,
-  },
-  richDetailBoxText: {
-    fontSize: 13,
-    lineHeight: 20,
-  },
-  richDetailStepRow: {
-    flexDirection: 'row' as const,
-    alignItems: 'flex-start' as const,
-    gap: 10,
-  },
-  richDetailStepNum: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    marginTop: 1,
-    flexShrink: 0,
-  },
-  richDetailStepNumText: {
-    color: '#fff',
-    fontSize: 11,
-    fontWeight: '700' as const,
-  },
-  richDetailStepText: {
-    flex: 1,
-    fontSize: 13,
-    lineHeight: 20,
   },
   coreFinisherCard: {
     borderTopLeftRadius: 26,
@@ -7566,119 +6927,8 @@ const styles = StyleSheet.create({
   },
 
   /* ── Superset membership prompt ── */
-  ssPromptOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-  },
-  ssPromptCard: {
-    borderRadius: 26,
-    borderWidth: 1,
-    padding: 20,
-    gap: 10,
-  },
-  ssPromptTitle: {
-    fontSize: 18,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -0.4,
-  },
-  ssPromptSub: {
-    fontSize: 13,
-    ...FONT.regular,
-    lineHeight: 18,
-    marginBottom: 4,
-  },
-  ssPromptOption: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    gap: 8,
-    paddingVertical: 14,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  ssPromptOptionText: {
-    fontSize: 14,
-    ...FONT.bold,
-    letterSpacing: -0.1,
-  },
-  ssPromptCancel: {
-    alignItems: 'center' as const,
-    paddingVertical: 10,
-  },
-  ssPromptCancelText: {
-    fontSize: 13,
-    ...FONT.semibold,
-  },
 
   /* ── Plan Choice Modal ── */
-  planChoiceOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    justifyContent: 'flex-end' as const,
-  },
-  planChoiceSheet: {
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 36,
-    gap: 12,
-  },
-  planChoiceHandle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center' as const,
-    marginBottom: 8,
-  },
-  planChoiceTitle: {
-    fontSize: 20,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -0.5,
-    marginBottom: 4,
-  },
-  planChoiceOption: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 14,
-    borderWidth: 1,
-    borderRadius: 18,
-    padding: 16,
-  },
-  planChoiceOptionIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  },
-  planChoiceOptionText: {
-    flex: 1,
-    gap: 3,
-  },
-  planChoiceOptionTitle: {
-    fontSize: 15,
-    ...FONT.semibold,
-    letterSpacing: -0.1,
-  },
-  planChoiceOptionSub: {
-    fontSize: 12,
-    ...FONT.regular,
-    letterSpacing: 0.1,
-  },
-  planChoiceCancel: {
-    alignItems: 'center' as const,
-    paddingVertical: 14,
-    marginTop: 4,
-  },
-  planChoiceCancelText: {
-    fontSize: 15,
-    ...FONT.medium,
-    letterSpacing: 0,
-  },
 });
 
 const hardStyles = StyleSheet.create({

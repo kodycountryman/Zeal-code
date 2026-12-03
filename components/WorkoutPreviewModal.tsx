@@ -104,7 +104,7 @@ function WorkoutPreviewModal({ visible, onClose, onGoToWorkout }: Props) {
                 <ListRow
                   key={ex.id}
                   label={ex.name}
-                  subtitle={[ex.muscleGroup, ex.rest ? `${ex.rest} rest` : null].filter(Boolean).join(' · ')}
+                  subtitle={[ex.muscleGroup, ex.rest && ex.rest !== 'None' ? `${ex.rest} rest` : null].filter(Boolean).join(' · ')}
                   value={`${ex.sets} × ${ex.reps}`}
                 />
               ))}

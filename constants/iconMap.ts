@@ -111,7 +111,7 @@ export const SF_SYMBOL_MAP: Record<AppIconName, string> = {
   'more-horizontal':        'ellipsis',
   'moon':                   'moon',
   'mouse-pointer-click':    'hand.tap',
-  'move':                   'arrow.up.down.left.right',
+  'move':                   'arrow.up.and.down.and.arrow.left.and.right',
   'party-popper':           'party.popper',
   'palette':                'paintpalette',
   'pause':                  'pause',

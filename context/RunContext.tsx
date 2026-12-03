@@ -19,6 +19,7 @@ import {
 import { runTrackingService, TrackingSnapshot, downsampleRoute } from '@/services/runTrackingService';
 import { healthService } from '@/services/healthService';
 import { detectNewPRs, mergePRs, prTypeLabel } from '@/services/runPRService';
+import { withElevation, withElevationPR } from '@/services/runElevation';
 import { detectNewlyEarnedRunBadges, type RunBadge } from '@/services/runBadges';
 import { runAudioService } from '@/services/runAudioService';
 import { intervalEngine, type IntervalSnapshot, type IntervalSegment } from '@/services/intervalEngine';
@@ -347,7 +348,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
         if (cancelled) return;
 
         if (historyRaw) {
-          try { setRunHistory(oneEntryPerRun(JSON.parse(historyRaw))); }
+          try { setRunHistory(oneEntryPerRun(JSON.parse(historyRaw)).map(withElevation)); }
           catch { __DEV__ && console.warn('[RunContext] Failed to parse history'); }
         }
         if (prRaw) {
@@ -389,6 +390,15 @@ export const [RunProvider, useRun] = createContextHook(() => {
     return () => { cancelled = true; };
   }, []);
 
+  // The elevation record follows the corrected runs (also after a cloud merge brings an old one back).
+  useEffect(() => {
+    if (!loaded) return;
+    const fixed = withElevationPR(runPRs, runHistory);
+    if (fixed === runPRs) return;
+    setRunPRs(fixed);
+    AsyncStorage.setItem(RUN_PR_HISTORY_KEY, JSON.stringify(fixed)).catch(() => {});
+  }, [loaded, runPRs, runHistory]);
+
   // ─── Cloud sync (Phase 3): run history, PRs, preferences ──────────────
   // Pulls cross-device run data on sign-in. If cloud is empty but local
   // has data, pushes local up (idempotent first-sync migration).
@@ -419,6 +429,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
         const local = runHistoryRef.current;
         const cloudIds = new Set(cloudHistory.map(r => r.id));
         const merged = oneEntryPerRun([...cloudHistory, ...local.filter(r => !cloudIds.has(r.id))])
+          .map(withElevation)
           .sort((a, b) => (a.startTime < b.startTime ? 1 : a.startTime > b.startTime ? -1 : 0));
         setRunHistory(merged);
         AsyncStorage.setItem(RUN_HISTORY_KEY, JSON.stringify(merged)).catch(() => {});
@@ -785,7 +796,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
     const bodyweightKg = opts?.bodyweightLbs ? opts.bodyweightLbs * 0.453592 : 70;
     const calories = estimateRunCalories(distanceMeters, elapsedSeconds, bodyweightKg);
 
-    const log: RunLog = {
+    const log: RunLog = withElevation({
       id: activeRunId,
       // Anchor to the START date so midnight-crossing runs stay on the right day
       date: dateStrFromISO(activeRunStartTime),
@@ -811,7 +822,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
       notes: opts?.notes ?? '',
       planDayId: activePlanDayId,
       planId: activePlanId,
-    };
+    });
 
     setStatus('completed');
 

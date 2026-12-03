@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { View, Text, StyleSheet, Pressable, Modal, type LayoutChangeEvent } from 'react-native';
+import { View, Text, StyleSheet, Pressable, type LayoutChangeEvent } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import GlassEdge from '@/components/GlassEdge';
+import PopupCard from '@/components/ui/PopupCard';
 import AdventSheet from '@/components/advent/AdventSheet';
 import AdventMedal from '@/components/advent/AdventMedal';
 import GiftIcon from '@/components/advent/GiftIcon';
@@ -12,7 +13,7 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { useAdventRunWrap } from '@/services/adventRunWrap';
 import { useRun } from '@/context/RunContext';
 import { METERS_PER_MILE } from '@/types/run';
-import { FONT, IOS_TEXT } from '@/constants/typography';
+import { FONT } from '@/constants/typography';
 import { ADVENT_FAKE_DATE, ADVENT_FAKE_PROGRESS } from '@/constants/devFlags';
 import {
   ADVENT_MILES,
@@ -146,20 +147,16 @@ function MedalCelebration({ tier, year, onClose }: { tier: MedalTier | null; yea
   if (!tier) return null;
   const meta = MEDAL_TIERS.find((m) => m.tier === tier)!;
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.celebrate}>
-        <Snowfall height={900} count={30} />
-        <View style={styles.celebrateCard}>
-          <Text style={styles.cTitle}>{tier === 'wreath' ? 'All 24 doors opened!' : `${meta.label} medal earned`}</Text>
-          <AdventMedal tier={tier} size={150} />
-          <Text style={styles.cName}>Advent Run {year}</Text>
-          <Text style={styles.cSub}>{meta.blurb}. It's saved in your profile.</Text>
-          <Pressable onPress={onClose} style={styles.cBtn} accessibilityRole="button" testID="advent-celebrate-close">
-            <Text style={styles.cBtnText}>Merry Christmas</Text>
-          </Pressable>
-        </View>
-      </View>
-    </Modal>
+    <PopupCard
+      visible
+      onClose={onClose}
+      art={<AdventMedal tier={tier} size={150} />}
+      title={tier === 'wreath' ? 'All 24 doors opened!' : `${meta.label} medal earned`}
+      message={`Advent Run ${year}\n${meta.blurb}. It's saved in your profile.`}
+      actions={[{ label: 'Merry Christmas', onPress: onClose, testID: 'advent-celebrate-close' }]}
+      backdrop={<Snowfall height={900} count={30} />}
+      dismissOnBackdrop={false}
+    />
   );
 }
 
@@ -207,11 +204,4 @@ const styles = StyleSheet.create({
   title: { color: '#fff', fontSize: 18.5, lineHeight: 24, ...FONT.bold },
   sub: { color: 'rgba(255,255,255,0.92)', fontSize: 12, ...FONT.semibold, marginRight: -2 },
   x: { position: 'absolute', left: 14, top: 0, bottom: 0, justifyContent: 'center', paddingTop: 8 },
-  celebrate: { flex: 1, backgroundColor: 'rgba(8,24,15,0.92)', alignItems: 'center', justifyContent: 'center', padding: 24 },
-  celebrateCard: { alignItems: 'center', gap: 10 },
-  cTitle: { color: '#ffd54a', fontSize: 22, ...FONT.bold, textAlign: 'center', marginBottom: 10 },
-  cName: { color: '#fff', fontSize: 20, ...FONT.bold, marginTop: 6 },
-  cSub: { color: 'rgba(255,255,255,0.75)', ...IOS_TEXT.subheadline, textAlign: 'center' },
-  cBtn: { marginTop: 18, height: 50, paddingHorizontal: 30, borderRadius: 25, backgroundColor: '#d6282f', alignItems: 'center', justifyContent: 'center' },
-  cBtnText: { color: '#fff', ...IOS_TEXT.headline },
 });

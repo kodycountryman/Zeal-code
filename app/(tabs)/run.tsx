@@ -8,7 +8,6 @@ import {
   TextInput,
   Alert,
   Platform,
-  Modal,
   Pressable,
   Animated,
   ActionSheetIOS,
@@ -39,6 +38,7 @@ import RunActivePlanDrawer from '@/components/drawers/RunActivePlanDrawer';
 import PlanDayPreviewDrawer from '@/components/drawers/PlanDayPreviewDrawer';
 import RunHistoryDrawer from '@/components/drawers/RunHistoryDrawer';
 import RunLogDrawer from '@/components/drawers/RunLogDrawer';
+import PopupCard from '@/components/ui/PopupCard';
 import AchievementModal, { type Achievement } from '@/components/drawers/AchievementModal';
 import { type RunBadge } from '@/services/runBadges';
 import RunSettingsDrawer from '@/components/drawers/RunSettingsDrawer';
@@ -1136,35 +1136,16 @@ export default function RunScreen() {
         onClose={() => setLastRunLogVisible(false)}
       />
 
-      {/* PR celebration modal */}
-      <Modal
+      {/* PR celebration */}
+      <PopupCard
         visible={prModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPRModalVisible(false)}
-      >
-        <Pressable style={styles.prOverlay} onPress={() => setPRModalVisible(false)}>
-          <View style={[styles.prCard, { backgroundColor: isDark ? '#1a1a1a' : '#fff', borderColor: accent }]}>
-            <PlatformIcon name="trophy" size={36} color={accent} />
-            <Text style={[styles.prTitle, { color: colors.text }]}>New Personal Record!</Text>
-            <View style={styles.prList}>
-              {run.lastNewPRs.map((pr) => (
-                <View key={pr.type} style={styles.prRow}>
-                  <PlatformIcon name="award" size={14} color={accent} />
-                  <Text style={[styles.prRowText, { color: colors.text }]}>{prTypeLabel(pr.type)}</Text>
-                </View>
-              ))}
-            </View>
-            <TouchableOpacity
-              style={[styles.prCloseButton, { backgroundColor: accent }]}
-              onPress={() => setPRModalVisible(false)}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.prCloseText}>Awesome</Text>
-            </TouchableOpacity>
-          </View>
-        </Pressable>
-      </Modal>
+        onClose={() => setPRModalVisible(false)}
+        art={<PlatformIcon name="trophy" size={56} color={accent} />}
+        title="New Personal Record!"
+        message={run.lastNewPRs.map((pr) => prTypeLabel(pr.type)).join('\n')}
+        actions={[{ label: 'Awesome', onPress: () => setPRModalVisible(false) }]}
+        testID="run-pr-popup"
+      />
 
       {/* Newly-earned badge celebration — pops the queue one at a time */}
       <AchievementModal
@@ -1628,57 +1609,6 @@ const styles = StyleSheet.create({
     ...FONT.bold,
   },
   // PR modal
-  prOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  prCard: {
-    width: '100%',
-    borderRadius: 24,
-    borderWidth: 2,
-    padding: 28,
-    alignItems: 'center',
-    gap: 14,
-  },
-  prTitle: {
-    fontSize: 22,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -0.3,
-    textAlign: 'center',
-  },
-  prList: {
-    width: '100%',
-    gap: 8,
-    marginVertical: 8,
-  },
-  prRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    backgroundColor: 'rgba(128,128,128,0.08)',
-  },
-  prRowText: {
-    fontSize: 14,
-    ...FONT.semibold,
-  },
-  prCloseButton: {
-    width: '100%',
-    paddingVertical: 14,
-    borderRadius: 14,
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  prCloseText: {
-    fontSize: 15,
-    ...FONT.bold,
-    color: '#fff',
-  },
   // Plan progress bar
   planProgressContainer: {
     gap: 5,

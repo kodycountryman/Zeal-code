@@ -34,6 +34,12 @@ import {
 import { FONT } from '@/constants/typography';
 import { restProgressColor } from '@/utils/restColor';
 import { GlassButton, isGlassButtonAvailable } from '@/modules/zeal-native-sheet/src';
+import { useNativeUI } from '@/services/breakers';
+import Drawer from '@/components/ui/Drawer';
+import { GroupedSection } from '@/components/drawers/GroupedList';
+import { drawerNative } from '@/theme/drawer';
+import { space } from '@/theme/shape';
+import { text } from '@/theme/type';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -572,6 +578,37 @@ function HowToSheet({
   const { colors } = useZealTheme();
   const insets = useSafeAreaInsets();
   const cues = (exercise.notes ?? '').split(/\n|(?<=\.)\s+/).map(c => c.trim()).filter(c => c && c.toLowerCase() !== exercise.name.toLowerCase());
+  const nativeSheets = useNativeUI('sheets');
+  const media = exercise.mediaUrl ? (
+    <Image source={{ uri: exercise.mediaUrl }} style={[styles.howToMedia, { backgroundColor: colors.card }]} contentFit="contain" autoplay />
+  ) : (
+    <View style={[styles.howToMedia, styles.howToMediaEmpty, { backgroundColor: colors.card }]}>
+      <PlatformIcon name="play" size={28} color={colors.textMuted} />
+      <Text style={[styles.howToEmptyText, { color: colors.textMuted }]}>Form video coming soon</Text>
+    </View>
+  );
+  const meta = [exercise.muscleGroup, exercise.equipment].filter(Boolean).join('  ·  ');
+
+  if (nativeSheets) {
+    return (
+      <Drawer visible={visible} onClose={onClose} title="How to" expand groupedBackground>
+        <GroupedSection title={exercise.name} footer={meta}>
+          {media}
+        </GroupedSection>
+        {cues.length > 0 ? (
+          <GroupedSection title="Coaching notes">
+            <View style={styles.howToNotes}>
+              {cues.map((c, i) => (
+                <Text key={i} style={[styles.howToNote, { color: colors.text }]}>{c}</Text>
+              ))}
+            </View>
+          </GroupedSection>
+        ) : null}
+      </Drawer>
+    );
+  }
+
+  // Older iOS and Android: their bottom sheet would open behind the full-screen walk-through.
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={[styles.howToRoot, { backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 16) }]}>
@@ -582,16 +619,9 @@ function HowToSheet({
           </TouchableOpacity>
         </View>
         <ScrollView contentContainerStyle={styles.howToBody} showsVerticalScrollIndicator={false}>
-          {exercise.mediaUrl ? (
-            <Image source={{ uri: exercise.mediaUrl }} style={[styles.howToMedia, { backgroundColor: colors.card }]} contentFit="contain" autoplay />
-          ) : (
-            <View style={[styles.howToMedia, styles.howToMediaEmpty, { backgroundColor: colors.card }]}>
-              <PlatformIcon name="play" size={28} color={colors.textMuted} />
-              <Text style={[styles.howToEmptyText, { color: colors.textMuted }]}>Form video coming soon</Text>
-            </View>
-          )}
+          {media}
           <Text style={[styles.howToMeta, { color: accent }]}>
-            {[exercise.muscleGroup, exercise.equipment].filter(Boolean).join('  ·  ').toUpperCase()}
+            {meta.toUpperCase()}
           </Text>
           {cues.map((c, i) => (
             <Text key={i} style={[styles.howToCue, { color: colors.textSecondary }]}>{c}</Text>
@@ -1049,4 +1079,6 @@ const styles = StyleSheet.create({
   howToEmptyText: { fontSize: 14, ...FONT.medium },
   howToMeta: { fontSize: 11, ...FONT.semibold, letterSpacing: 1.2, marginTop: 6 },
   howToCue: { fontSize: 16, lineHeight: 23, ...FONT.regular },
+  howToNotes: { paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: space[3], gap: space[3] },
+  howToNote: { ...text.body },
 });

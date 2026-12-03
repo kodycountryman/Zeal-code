@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, Modal, Pressable } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import Drawer from '@/components/ui/Drawer';
+import { GroupedSection, FieldRow, ListRow } from '@/components/drawers/GroupedList';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { RunLog, RunUnits, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
@@ -264,59 +266,34 @@ export default function MileageTracker({ runHistory, units, weeklyGoalMeters, on
         </View>
       </View>
 
-      {/* ── Goal edit modal ──────────────────────────────────────────── */}
-      <Modal
+      {/* ── Goal editor ──────────────────────────────────────────────── */}
+      <Drawer
         visible={goalModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setGoalModalVisible(false)}
+        onClose={() => setGoalModalVisible(false)}
+        title="Weekly goal"
+        onDone={handleSaveGoal}
+        doneDisabled={parseGoalInput(goalInput, units) === null}
+        doneTestID="mileage-goal-save"
+        stackBehavior="push"
+        hasTextInput
       >
-        <Pressable style={styles.modalBackdrop} onPress={() => setGoalModalVisible(false)}>
-          <Pressable style={[styles.modalCard, { backgroundColor: isDark ? '#1a1a1a' : '#fff', borderColor: colors.border }]}>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>Weekly mileage goal</Text>
-            <Text style={[styles.modalSub, { color: colors.textSecondary }]}>
-              How far do you want to run each week?
-            </Text>
-            <View style={[styles.inputRow, { borderColor: colors.border, backgroundColor: colors.cardSecondary }]}>
-              <TextInput
-                value={goalInput}
-                onChangeText={setGoalInput}
-                placeholder="25"
-                placeholderTextColor={colors.textMuted}
-                keyboardType="decimal-pad"
-                style={[styles.input, { color: colors.text }]}
-                autoFocus
-              />
-              <Text style={[styles.inputSuffix, { color: colors.textMuted }]}>{unitSuffix(units)} / week</Text>
-            </View>
-            <View style={styles.modalActions}>
-              {weeklyGoalMeters && (
-                <TouchableOpacity
-                  style={[styles.modalButton, styles.modalButtonClear, { borderColor: colors.border }]}
-                  onPress={handleClearGoal}
-                  activeOpacity={0.75}
-                >
-                  <Text style={[styles.modalButtonText, { color: colors.textSecondary }]}>Clear</Text>
-                </TouchableOpacity>
-              )}
-              <TouchableOpacity
-                style={[styles.modalButton, styles.modalButtonCancel, { borderColor: colors.border }]}
-                onPress={() => setGoalModalVisible(false)}
-                activeOpacity={0.75}
-              >
-                <Text style={[styles.modalButtonText, { color: colors.textSecondary }]}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.modalButtonSave, { backgroundColor: accent }]}
-                onPress={handleSaveGoal}
-                activeOpacity={0.85}
-              >
-                <Text style={[styles.modalButtonText, { color: '#fff' }]}>Save</Text>
-              </TouchableOpacity>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+        <GroupedSection footer="How far do you want to run each week?">
+          <FieldRow
+            label="Distance"
+            unit={`${unitSuffix(units)} / week`}
+            value={goalInput}
+            onChangeText={setGoalInput}
+            placeholder="25"
+            keyboardType="decimal-pad"
+            autoFocus
+          />
+        </GroupedSection>
+        {weeklyGoalMeters ? (
+          <GroupedSection>
+            <ListRow label="Remove goal" destructive onPress={handleClearGoal} />
+          </GroupedSection>
+        ) : null}
+      </Drawer>
     </View>
   );
 }
@@ -492,73 +469,4 @@ const styles = StyleSheet.create({
     ...FONT.medium,
   },
   // Modal
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  modalCard: {
-    width: '100%',
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 20,
-    gap: 12,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -0.3,
-  },
-  modalSub: {
-    fontSize: 13,
-    ...FONT.regular,
-    lineHeight: 18,
-  },
-  inputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 4,
-    borderRadius: 14,
-    borderWidth: 1,
-    marginTop: 4,
-  },
-  input: {
-    flex: 1,
-    paddingVertical: 14,
-    fontSize: 20,
-    ...FONT.bold,
-    letterSpacing: -0.3,
-  },
-  inputSuffix: {
-    fontSize: 12,
-    ...FONT.medium,
-  },
-  modalActions: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 8,
-  },
-  modalButton: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalButtonClear: {
-    borderWidth: 1,
-  },
-  modalButtonCancel: {
-    borderWidth: 1,
-  },
-  modalButtonSave: {
-    flex: 1.3,
-  },
-  modalButtonText: {
-    fontSize: 13,
-    ...FONT.bold,
-  },
 });

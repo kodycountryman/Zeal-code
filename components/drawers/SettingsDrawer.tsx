@@ -704,23 +704,26 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
         ) : null}
       </GroupedSection>
 
-      <GroupedSection title="Connected accounts">
-        {providers.map(({ id, name }) => {
-          const isLinked = linkedProviders.has(id);
-          const busy = linkingProvider === id;
-          return (
-            <ListRow
-              key={id}
-              label={name}
-              value={isLinked ? 'Connected' : 'Connect'}
-              chevron
-              trailing={busy ? <ActivityIndicator size="small" color={colors.textSecondary} /> : undefined}
-              onPress={busy ? undefined : () => (isLinked ? void handleUnlinkProvider(id) : void handleLinkProvider(id))}
-              testID={`link-${id}-btn`}
-            />
-          );
-        })}
-      </GroupedSection>
+      {/* Guests have no account to attach a provider to: they get "Log in" above instead. */}
+      {ctx.isGuest ? null : (
+        <GroupedSection title="Connected accounts">
+          {providers.map(({ id, name }) => {
+            const isLinked = linkedProviders.has(id);
+            const busy = linkingProvider === id;
+            return (
+              <ListRow
+                key={id}
+                label={name}
+                value={isLinked ? 'Connected' : 'Connect'}
+                chevron
+                trailing={busy ? <ActivityIndicator size="small" color={colors.textSecondary} /> : undefined}
+                onPress={busy ? undefined : () => (isLinked ? void handleUnlinkProvider(id) : void handleLinkProvider(id))}
+                testID={`link-${id}-btn`}
+              />
+            );
+          })}
+        </GroupedSection>
+      )}
 
       <GroupedSection title="Legal">
         <ListRow label="Privacy Policy" chevron onPress={() => void Linking.openURL('https://zealplus.app/privacy-policy.html')} testID="legal-privacy-policy" />
