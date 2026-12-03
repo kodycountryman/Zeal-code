@@ -139,7 +139,7 @@ export default function OverviewTab() {
       {/* ─── Fitness profile ─── */}
       <GroupedSection
         title="Fitness profile"
-        footer="Your strength and cardio across six areas, scored against standards for your bodyweight. Tap an area for how it's calculated."
+        footer={`Your strength and cardio across six areas, scored against standards for your bodyweight.${hasPro ? " Tap an area for how it's calculated." : ''}`}
       >
         <Block style={styles.radarBlock}>
           <View style={!hasPro ? styles.locked : undefined}>

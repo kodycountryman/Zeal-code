@@ -40,7 +40,6 @@ import EquipmentDrawer from '@/components/drawers/EquipmentDrawer';
 import FullCalendarModal from '@/components/FullCalendarModal';
 import PostWorkoutSheet from '@/components/drawers/PostWorkoutSheet';
 import WorkoutLogDetail from '@/components/WorkoutLogDetail';
-import LogWorkoutDrawer from '@/components/drawers/LogWorkoutDrawer';
 import InsightsDrawer from '@/components/drawers/InsightsDrawer';
 import BuildWorkoutDrawer from '@/components/drawers/BuildWorkoutDrawer';
 import ExerciseCatalogDrawer from '@/components/drawers/ExerciseCatalogDrawer';
@@ -77,6 +76,7 @@ import NativeHeaderScreen from '@/components/NativeHeaderScreen';
 import SeventyFiveHardChecklist from '@/components/SeventyFiveHardChecklist';
 import { useTourTarget, useAppTour } from '@/context/AppTourContext';
 import { FONT } from '@/constants/typography';
+import { minutesLabel } from '@/utils/duration';
 
 function getLocalDateStr(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -477,9 +477,7 @@ export default function HomeScreen() {
       const userPrefsUnits = run.preferences?.units ?? 'imperial';
       const events: DayEvent[] = [
         ...workoutLogs.map((log): DayEvent => {
-          const durationMin = log.duration
-            ? `${Math.round(log.duration)} min`
-            : `${log.exercises?.length ?? 0} exercises`;
+          const durationMin = minutesLabel(log.duration ?? 0);
           return {
             type: 'workout',
             id: log.id,
@@ -976,11 +974,6 @@ export default function HomeScreen() {
       <FullCalendarModal />
       <WorkoutLogDetail />
       <PostWorkoutSheet />
-      <LogWorkoutDrawer
-        visible={tracking.logPreviousVisible}
-        onClose={() => tracking.setLogPreviousVisible(false)}
-      />
-
       <TrainingScoreSheet visible={scoreSheetVisible} onClose={() => setScoreSheetVisible(false)} result={scoreResult} />
 
       <InsightsDrawer

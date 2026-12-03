@@ -5,6 +5,7 @@ import { Card } from '@/components/ui';
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { FONT, IOS_TEXT } from '@/constants/typography';
+import { minutesLabel } from '@/utils/duration';
 
 /**
  * Workouts logged by hand today ("Log a Workout"). They're extra sessions: they
@@ -34,7 +35,7 @@ export default function LoggedTodayRows() {
                 Logged today · {log.workoutStyle}
               </Text>
               <Text style={[styles.sub, { color: colors.textSecondary }]} numberOfLines={1}>
-                {log.duration} min{log.exercises.length > 0 ? ` · ${log.exercises.length} ${log.exercises.length === 1 ? 'exercise' : 'exercises'}` : ''}
+                {minutesLabel(log.duration)}{log.exercises.length > 0 ? ` · ${log.exercises.length} ${log.exercises.length === 1 ? 'exercise' : 'exercises'}` : ''}
                 {log.trainingScore > 0 ? ` · +${log.trainingScore} score` : ''}
               </Text>
             </View>

@@ -81,6 +81,14 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
   const todayRef = useRef(today);
   todayRef.current = today;
 
+  // The add-on switches and equipment live in the saved profile. saveState()
+  // reads the values of the render it was created in, so Apply bumps this and
+  // the save runs once the new values have rendered.
+  const [saveRequest, setSaveRequest] = useState(0);
+  useEffect(() => {
+    if (saveRequest > 0) ctxRef.current.saveState();
+  }, [saveRequest]);
+
   const detectGymPreset = useCallback((c: typeof ctx): 'commercial' | 'no_equipment' | string => {
     const equip = c.selectedEquipment;
     const selectedCount = Object.values(equip).filter(v => v > 0).length;
@@ -237,6 +245,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
     c.setRecovery(localRecovery);
     c.setAddCardio(localCardio);
     c.setCoreFinisher(localCoreFinisher);
+    setSaveRequest(n => n + 1);
 
     const lmState: LastModifyState = {
       style: localStyle, split: effectiveSplit, duration: localDuration,

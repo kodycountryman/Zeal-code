@@ -433,7 +433,7 @@ Built 2026-12-02. tsc, theme audit, check:release and audit:generation (972 runs
 - Also in this batch (owner requests 2026-12-02): run voice cues give music back right after speaking; live run screen shows elapsed time in the header, one full-width Splits card, no elevation, Mute voice button; live map is a rounded card with a closer zoom, pinch zoom and a center-on-me button; pre-run map opens zoomed in on the current spot. Seen on the simulator except the music ducking, which needs a real phone.
 
 ### Phase 17: Ship to the App Store
-Status: **ACTIVE** (owner asked for the build 2026-12-02; absorbs the open parts of Phase 5, 11 and 12)
+Status: **NEXT**, waiting on the owner (owner asked for the build 2026-12-02; absorbs the open parts of Phase 5, 11 and 12)
 
 - `docs/device-checklist.md` brought up to date (14F, finished-workout screen, new drawers), then run by the owner on a real phone
 - Phase 11 and Phase 12 signed off, or their failures fixed
@@ -458,7 +458,7 @@ Owner choices: flat ornaments drawn in the app; trinkets picked by Claude; door 
 Done when: finishing a day opens its door to a trinket (screenshots), and the update is submitted early enough to matter.
 
 ### Phase 19: Remaining bugs and never-seen screens
-Status: **LATER**
+Status: **DONE** (owner signed off 2026-12-02; the "Not seen" items below stay on the phone checklist)
 
 Bugs: summary says "Personal record" while the log counts 0 PRs; Home done card "0 min" for a short workout; pull-to-refresh spinner stays stuck after Cancel on "Generate New Workout?"; rating stars chosen vs empty look alike; calendar leaves out runs; rest day marked done by any run; tap outside the date calendar presses the row underneath; light theme with the phone in dark mode (switches, X); Training Score "Maxed out" below full marks; Workout tab once stopped taking taps (watch on a phone).
 
@@ -466,8 +466,21 @@ See on screen (fix what is broken): light theme and Android passes; free view of
 
 Done when: every line is fixed or seen, or written down as accepted by the owner.
 
+Fixed (simulator, iOS, dark and light):
+- The listed bugs: "Personal record" only when a stored record is beaten; "Under 1 min" instead of "0 min"; pull-to-refresh spinner clears after Cancel; filled vs outline stars; calendar shows runs; a rest day is no longer done by any run; date calendar sits inside its row; switches and X follow the app theme; "Maxed out" only at full marks
+- Found on the way: every GPS run saved from Run Complete was stored twice (doubles totals and Advent miles; existing doubles are cleaned on launch); a run-plan run ticked off the workout plan's day (type-checked only, not seen); hybrid plans had no Workout / Run switch; "Log a Workout" from the Train tab did nothing; hard-edged glow boxes; route legend covered the Apple map credit; free Insights footer promised taps that are locked; second "Plan complete!" alert stacked over the medal screen
+- Change Workout add-on switches and equipment were never saved, so a relaunch lost them
+- "with Name" now shows on a saved workout
+
+Seen: light theme, free Insights and free save limit, new user with no plan, plan finish screens and under-70% message, Advent live target and frosted Run Complete, finished screen items, Run tab states, partner edit and remove, Change Workout choices after a relaunch and with yesterday's date, Gold Wreath / Bronze / Silver posters.
+
+Not seen, owner to check on a phone or accept: Android pass (no emulator on this Mac); Training Score (i) on a device; "Workout tab stopped taking taps" (did not reproduce); the candy cane "Start 4 mi run" button ignored one tap once.
+
+No longer applies: there is no "Start Plan Run" label in the app (the plan card says "Start Run"); "No insights yet" only exists on the 75 Hard path, so new users do not see it.
+
+
 ### Phase 20: Finish the drawers (rest of 14E)
-Status: **LATER**
+Status: **ACTIVE** (owner asked to start 2026-12-02)
 
 - See Exercise Catalog, Plan Workout, Workout Preview, Start Another Workout, Style Tracker, Zeal Tip, Health import, Finish Profile
 - Run summary inside Run Log moves to the new look
@@ -612,16 +625,18 @@ Rule: nothing leaves this list unless it was built (move it to a phase) or the o
 - Remaining breaker panels: Generation, Features, Motion and haptics, Debug overlays, Health and sensors.
 
 ### Bugs noticed
+- **Build 47 has the doubled-run, hybrid switch and Change Workout saving bugs** (found 2026-12-02, fixed in Phase 19): ship a new build before submitting for review.
+- **Dev test-account storage keys repeat their prefix** (seen 2026-12-02, dev only): keys like `zeal_test_account::zeal_test_account::...` pile up in the simulator.
 - (fixed in Phase 16) **Change Workout opens on the wrong split** (seen 2026-12-02): today's card said Lower, the drawer opened showing Push; tapping the checkmark untouched would rebuild today as Push. The starting-value logic predates the drawer rebuild.
-- **Tap outside the date calendar also presses the row underneath** (seen 2026-12-02 in the simulator, Log a Workout; check the other date rows and a real phone).
+- (fixed in Phase 19) **Tap outside the date calendar also presses the row underneath** (seen 2026-12-02 in the simulator, Log a Workout; check the other date rows and a real phone).
 - (fixed in Phase 16) **Export my data sends nothing** (seen 2026-12-02): Settings only shows "requested, email within 48 hours". Build it or remove the row before the next release.
 - (removed 2026-12-02) **Help > Reviews is hardcoded** (seen 2026-12-02): "4.8 Athlete Approved" and the named quotes are written into the app. If they are not real, remove them (App Store and trust risk).
-- **Light theme while the phone is in dark mode** (seen 2026-12-02): off switches are nearly invisible and the sheet's X looks grey.
+- (fixed in Phase 19) **Light theme while the phone is in dark mode** (seen 2026-12-02): off switches are nearly invisible and the sheet's X looks grey.
 - **Profile photo may not survive an app update** (not verified): it is saved as an absolute file path.
-- **Training Score "Best next step" says Maxed out below full marks** (seen 2026-12-02): Progress at 243 / 250 reads "Maxed out".
+- (fixed in Phase 19) **Training Score "Best next step" says Maxed out below full marks** (seen 2026-12-02): Progress at 243 / 250 reads "Maxed out".
 - (moved to Phase 14F) **Supersets don't sit seamlessly on the Workout tab** (owner note 2026-12-02, screenshot): the Superset header strip, the link strip and the accent bar read as separate boxed bands against the plain exercise rows. Should look like one continuous list.
 - (fixed in Phase 16) **Scrolling over a set box changes the weight** (seen 2026-12-02): a swipe meant to scroll the page, started on a closed weight box, moved the value from 285 to 440 and the page did not scroll. The closed boxes are live wheels (`WheelPicker` with `visibleItems={1}`).
 - (fixed in Phase 16, not committed) **Build a Superset reads "Add at least 0 more"** once two exercises are picked (seen 2026-12-02).
-- **Pull-to-refresh spinner stays stuck** (seen 2026-12-02): pull on the Workout tab, tap Cancel on "Generate New Workout?", and the spinner stays. `handlePullRefresh` never sets refreshing to true before asking.
+- (fixed in Phase 19) **Pull-to-refresh spinner stays stuck** (seen 2026-12-02): pull on the Workout tab, tap Cancel on "Generate New Workout?", and the spinner stays. `handlePullRefresh` never sets refreshing to true before asking.
 - (fixed 2026-12-02, not committed; owner to confirm on a phone with music) **Run voice cues left music ducked**: the audio session was activated by the first cue and never released. `runAudioService` now releases it as soon as nothing is left to say.
 - Fixed 2026-12-02 (owner request, not committed): live run screen shows the elapsed time in the top bar, no elevation, one full-width Splits card, a Mute voice button; the live map sits at the top as its own rounded card, zooms in much closer, keeps your pinch zoom and has a center-on-me button; the map before a run opens tight on your location (simulator only; treadmill and Android not checked).

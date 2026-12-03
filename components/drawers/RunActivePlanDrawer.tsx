@@ -101,7 +101,8 @@ export default function RunActivePlanDrawer({ visible, onClose, onSelectDay }: P
           <GroupedSection key={week.week_number} title={`Week ${week.week_number} · ${phaseLabel}`}>
             {week.days.map((day) => {
               const isRun = day.activity_type === 'run' && !day.is_rest;
-              const isComplete = completedRunDates.has(day.date);
+              // A run logged on a rest day doesn't turn the rest day into a finished session.
+              const isComplete = isRun && completedRunDates.has(day.date);
               const distance = formatDistance(day.target_distance_miles, run.preferences.units);
               const pace = formatPaceRange(day, run.preferences.units);
               return (

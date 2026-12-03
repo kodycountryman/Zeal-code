@@ -1,7 +1,7 @@
 import createContextHook from '@nkzw/create-context-hook';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { AppState, useColorScheme } from 'react-native';
+import { Appearance, AppState, useColorScheme } from 'react-native';
 import { healthService } from '@/services/healthService';
 import type { WorkoutExercise, GenerateWorkoutParams } from '@/services/workoutEngine';
 import { Colors, WORKOUT_STYLE_COLORS, ZEAL_ACCENT_COLORS } from '@/constants/colors';
@@ -1630,6 +1630,15 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     healthSyncEnabled,
     healthConnected,
   ]);
+
+  // Native controls (switches, sheet buttons, pickers) follow the system
+  // appearance, so point it at the chosen theme. "System" hands it back.
+  useEffect(() => {
+    const scheme = appTheme === 'system' ? 'unspecified'
+      : appTheme === 'light' || appTheme === 'earth' ? 'light'
+      : 'dark';
+    Appearance.setColorScheme?.(scheme);
+  }, [appTheme]);
 
   const effectiveTheme = useMemo(() => {
     let isDark: boolean;

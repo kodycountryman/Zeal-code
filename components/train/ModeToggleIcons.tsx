@@ -32,9 +32,6 @@ import { SEMANTIC } from '@/theme';
  *
  * The currently-active icon never gets a status dot — you're already looking
  * at it, so the status is implied by the visible screen.
- *
- * Suppressed on hybrid days (TrainContext.isHybridToday) because the layout
- * switches to a stacked-cards view with no toggle needed.
  */
 
 // Timing curve tuned to match the TrainScreen content slide exactly so the
@@ -65,7 +62,7 @@ interface ModeToggleIconsProps {
 function ModeToggleIcons({ trailing, trailingStyle }: ModeToggleIconsProps = {}) {
   const native27 = useNativeUI('controls');
   const { colors, accent, isDark } = useZealTheme();
-  const { mode, setMode, isHybridToday } = useTrain();
+  const { mode, setMode } = useTrain();
   const tracking = useWorkoutTracking();
   const run = useRun();
 
@@ -117,8 +114,6 @@ function ModeToggleIcons({ trailing, trailingStyle }: ModeToggleIconsProps = {})
   const bubbleStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: bubbleX.value }],
   }));
-
-  if (isHybridToday) return null;
 
   // iOS 27+: the system segmented control. No JS-animated bubble or onLayout
   // measuring, which fought the native navigation bar and made taps unreliable.

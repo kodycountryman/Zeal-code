@@ -15,6 +15,10 @@ const FULL_ACTIVE_DAYS = 16;
 const FULL_STREAK_DAYS = 14;
 const FULL_WEIGHTED_MINUTES = 1200;
 const FULL_PRS = 6;
+/** The last 14 days earn full momentum at this percent of the 14 before. */
+const FULL_MOMENTUM_PCT = 120;
+/** Momentum counts in full from this many active days. */
+const FULL_MOMENTUM_DAYS = 6;
 
 export interface ScoreBreakdown {
   consistency: number; // 0-400
@@ -36,6 +40,8 @@ export const SCORE_TARGETS = {
   streak: FULL_STREAK_DAYS,
   weightedMinutes: FULL_WEIGHTED_MINUTES,
   prs: FULL_PRS,
+  momentumPct: FULL_MOMENTUM_PCT,
+  momentumDays: FULL_MOMENTUM_DAYS,
 };
 
 export interface ScoreResult {
@@ -114,9 +120,9 @@ export function computeTrainingScore(
   const recentLoad = load(sessions.filter((s) => s.date >= midKey));
   const priorLoad = load(sessions.filter((s) => s.date < midKey));
   // Momentum: recent half vs the half before it. Even or better earns the most; falling off earns less.
-  const momentum = priorLoad === 0 ? (recentLoad > 0 ? 1 : 0) : clamp01((recentLoad / priorLoad - 0.8) / 0.4);
+  const momentum = priorLoad === 0 ? (recentLoad > 0 ? 1 : 0) : clamp01((recentLoad / priorLoad - 0.8) / (FULL_MOMENTUM_PCT / 100 - 0.8));
   // Momentum only counts once there's some history to compare (6 active days for full credit).
-  const progress = clamp01(prs / FULL_PRS) * 150 + momentum * 100 * clamp01(activeDays / 6);
+  const progress = clamp01(prs / FULL_PRS) * 150 + momentum * 100 * clamp01(activeDays / FULL_MOMENTUM_DAYS);
 
   const score = Math.round(Math.min(1000, consistency + volume + progress));
   const { name, toNext } = tierFor(score);

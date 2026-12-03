@@ -8,8 +8,14 @@ import { drawerNative } from '@/theme/drawer';
 import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
 import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
+import { useRun } from '@/context/RunContext';
+import RunLogDrawer from '@/components/drawers/RunLogDrawer';
+import { SEMANTIC } from '@/theme/color';
+import { space } from '@/theme/shape';
+import type { RunLog } from '@/types/run';
 import { WORKOUT_STYLE_COLORS, getContrastTextColor } from '@/constants/colors';
 import { FONT } from '@/constants/typography';
+import { minutesLabel } from '@/utils/duration';
 
 const DAY_NAMES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 
@@ -24,6 +30,8 @@ function getFirstDayOfMonth(year: number, month: number): number {
 export default function FullCalendarModal() {
   const { colors, isDark, accent } = useZealTheme();
   const tracking = useWorkoutTracking();
+  const run = useRun();
+  const [runLogId, setRunLogId] = useState<string | null>(null);
 
   const today = new Date();
   const [viewYear, setViewYear] = useState(today.getFullYear());
@@ -60,6 +68,12 @@ export default function FullCalendarModal() {
     }
     return map;
   }, [tracking.workoutHistory]);
+
+  const runsByDate = useMemo(() => {
+    const map: Record<string, RunLog[]> = {};
+    for (const r of run.runHistory) (map[r.date] ??= []).push(r);
+    return map;
+  }, [run.runHistory]);
 
   const usedStyles = useMemo(() => {
     const s = new Set<string>();
@@ -110,11 +124,13 @@ export default function FullCalendarModal() {
 
   const handleDayPress = (day: number) => {
     const dateStr = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    // If this date has exactly one workout log, open it directly
+    // If this date has exactly one logged session, open it directly
     const logsForDay = tracking.getLogsForDate(dateStr) ?? [];
-    if (logsForDay.length === 1 && logsForDay[0]?.id) {
+    const runsForDay = runsByDate[dateStr] ?? [];
+    if (logsForDay.length + runsForDay.length === 1) {
       setSelectedDate(dateStr);
-      handleViewFull(logsForDay[0].id);
+      if (logsForDay[0]?.id) handleViewFull(logsForDay[0].id);
+      else if (runsForDay[0]) setRunLogId(runsForDay[0].id);
       return;
     }
     setSelectedDate(prev => prev === dateStr ? null : dateStr);
@@ -167,11 +183,16 @@ export default function FullCalendarModal() {
     </View>
   );
 
+  const selectedRuns = selectedDate ? (runsByDate[selectedDate] ?? []) : [];
+  const runDistance = (meters: number) =>
+    run.preferences.units === 'metric' ? `${(meters / 1000).toFixed(2)} km` : `${(meters / 1609.344).toFixed(2)} mi`;
+
   const selectedLabel = selectedDate
     ? new Date(selectedDate + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
     : '';
 
   return (
+    <>
     <Drawer
       visible={tracking.calendarModalVisible}
       onClose={handleClose}
@@ -209,14 +230,17 @@ export default function FullCalendarModal() {
                       {day}
                     </Text>
                   </View>
-                  <View style={[styles.dot, { backgroundColor: dotColor ?? 'transparent' }]} />
+                  <View style={styles.dots}>
+                    {dotColor ? <View style={[styles.dot, { backgroundColor: dotColor }]} /> : null}
+                    {runsByDate[dateStr] ? <View style={[styles.dot, { backgroundColor: SEMANTIC.info }]} /> : null}
+                  </View>
                 </TouchableOpacity>
               );
             })}
           </View>
         </View>
 
-        {usedStyles.length > 0 && (
+        {(usedStyles.length > 0 || run.runHistory.length > 0) && (
           <View style={styles.legendRow}>
             {usedStyles.map(st => (
               <View key={st} style={styles.legendItem}>
@@ -224,6 +248,12 @@ export default function FullCalendarModal() {
                 <Text style={[styles.legendText, { color: colors.textSecondary }]}>{st}</Text>
               </View>
             ))}
+            {run.runHistory.length > 0 && (
+              <View style={styles.legendItem}>
+                <View style={[styles.legendDot, { backgroundColor: SEMANTIC.info }]} />
+                <Text style={[styles.legendText, { color: colors.textSecondary }]}>Run logged</Text>
+              </View>
+            )}
           </View>
         )}
 
@@ -233,14 +263,22 @@ export default function FullCalendarModal() {
           return (
             <GroupedSection key={log.id} title={selectedLabel}>
               <ListRow label={log.workoutName ?? 'Workout'} value={log.workoutStyle ?? ''} />
-              <ListRow label="Duration" value={`${log.duration ?? 0} min`} />
+              <ListRow label="Duration" value={minutesLabel(log.duration ?? 0)} />
               {exCount > 0 && <ListRow label="Exercises" value={String(exCount)} />}
               <ListRow label="View workout" chevron onPress={() => handleViewFull(log.id)} />
             </GroupedSection>
           );
         })}
 
-        {selectedDate && selectedLogs.length === 0 && (
+        {selectedRuns.map((r) => (
+          <GroupedSection key={r.id} title={selectedLabel}>
+            <ListRow label="Run" value={runDistance(r.distanceMeters)} />
+            <ListRow label="Duration" value={minutesLabel(r.durationSeconds / 60)} />
+            <ListRow label="View run" chevron onPress={() => setRunLogId(r.id)} />
+          </GroupedSection>
+        ))}
+
+        {selectedDate && selectedLogs.length === 0 && selectedRuns.length === 0 && (
           <GroupedSection title={selectedLabel} footer="Nothing logged this day.">
             <ListRow label="Log a workout" icon="plus" onPress={() => { handleClose(); setTimeout(() => tracking.setLogPreviousVisible(true), 350); }} />
           </GroupedSection>
@@ -252,6 +290,8 @@ export default function FullCalendarModal() {
           </GroupedSection>
         ) : null}
     </Drawer>
+    <RunLogDrawer visible={runLogId !== null} runId={runLogId} onClose={() => setRunLogId(null)} />
+    </>
   );
 }
 
@@ -265,7 +305,8 @@ const styles = StyleSheet.create({
   dayCircle: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   dayText: { fontSize: 17, ...FONT.regular },
   dayTextToday: { ...FONT.semibold },
-  dot: { width: 5, height: 5, borderRadius: 3, marginTop: 2 },
+  dots: { flexDirection: 'row', gap: space[1], height: 5, marginTop: 2 },
+  dot: { width: 5, height: 5, borderRadius: 3 },
   legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginHorizontal: drawerNative.rowPaddingH, marginBottom: drawerNative.sectionGap },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },

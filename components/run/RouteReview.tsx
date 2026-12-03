@@ -322,7 +322,8 @@ const styles = StyleSheet.create({
   },
   legend: {
     position: 'absolute',
-    bottom: 8,
+    // Top corner: the bottom one holds the map's "Maps / Legal" credit, which must stay visible.
+    top: 8,
     left: 8,
     flexDirection: 'row',
     alignItems: 'center',

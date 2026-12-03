@@ -11,6 +11,8 @@ import ZealTipBanner from '@/components/ZealTipBanner';
 import LoggedWorkoutToast from '@/components/LoggedWorkoutToast';
 import { ToastHost } from '@/components/ui';
 import LogRunDrawer from '@/components/drawers/LogRunDrawer';
+import LogWorkoutDrawer from '@/components/drawers/LogWorkoutDrawer';
+import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useLogRun } from '@/services/logRun';
 import { AppTourProvider } from '@/context/AppTourContext';
 import { IS_IOS_27 } from '@/constants/platform';
@@ -58,6 +60,7 @@ function TabsWithPaywall() {
       <LoggedWorkoutToast />
       <ToastHost />
       <LogRunSheet />
+      <LogWorkoutSheet />
       <PlanSheets />
     </>
   );
@@ -67,6 +70,12 @@ function LogRunSheet() {
   const visible = useLogRun((s) => s.visible);
   const close = useLogRun((s) => s.close);
   return <LogRunDrawer visible={visible} onClose={close} />;
+}
+
+/** Mounted here so "Log a Workout" opens from whichever tab asked for it. */
+function LogWorkoutSheet() {
+  const tracking = useWorkoutTracking();
+  return <LogWorkoutDrawer visible={tracking.logPreviousVisible} onClose={() => tracking.setLogPreviousVisible(false)} />;
 }
 
 export default function TabLayout() {

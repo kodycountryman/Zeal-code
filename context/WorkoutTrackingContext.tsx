@@ -1227,6 +1227,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       if (!log) return prev;
       const newSets = [...log.sets];
       newSets[setIndex] = { ...newSets[setIndex], done: !newSets[setIndex].done };
+      // True only when this set beats a stored record.
+      let prHit = false;
 
       if (newSets[setIndex].done) {
         const set = newSets[setIndex];
@@ -1239,7 +1241,6 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
         const maxReps = exercisePRs.find(pr => pr.type === 'reps')?.value ?? 0;
         const maxVolume = exercisePRs.find(pr => pr.type === 'volume')?.value ?? 0;
 
-        let prHit = false;
         const newPRs: PersonalRecord[] = [];
 
         if (hasExistingWeight && set.weight > maxWeight && set.weight > 0) {
@@ -1264,7 +1265,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
         }
       }
 
-      return { ...prev, [exerciseId]: { ...log, sets: newSets, prHit: log.prHit || newSets[setIndex].done } };
+      return { ...prev, [exerciseId]: { ...log, sets: newSets, prHit: log.prHit || prHit } };
     });
 
     if (willBeMarkedDone && restSeconds > 0 && autoRestTimerRef.current) {

@@ -211,8 +211,9 @@ export default function WorkoutLogDetail() {
           <View style={styles.container}>
             <View style={styles.subtitleRow}>
               <View style={[styles.styleDot, { backgroundColor: styleColor }]} />
-              <Text style={[text.subhead, { color: colors.textSecondary }]} numberOfLines={1}>
+              <Text style={[text.subhead, styles.subtitle, { color: colors.textSecondary }]} numberOfLines={2}>
                 {log.workoutName === log.workoutStyle ? log.workoutStyle : `${log.workoutName} · ${log.workoutStyle}`}
+                {log.partnerName ? ` · with ${log.partnerName}` : ''}
               </Text>
             </View>
 
@@ -308,7 +309,7 @@ export default function WorkoutLogDetail() {
                   ) : (
                     <ListRow label="No data logged" />
                   )}
-                  {ex.prHit && <ListRow label="Personal record" icon="trophy" />}
+                  {ex.prHit && log.prsHit > 0 && <ListRow label="Personal record" icon="trophy" />}
                 </GroupedSection>
               );
             })}
@@ -355,6 +356,7 @@ const styles = StyleSheet.create({
   container: { gap: space[3] },
   subtitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[2] },
   styleDot: { width: space[2], height: space[2], borderRadius: space[1] },
+  subtitle: { flexShrink: 1, textAlign: 'center' },
   label: { fontWeight: '700' },
   unit: { letterSpacing: 0 },
   hero: { alignItems: 'center', padding: space[5], gap: space[1], borderWidth: 1, borderRadius: radius.group },

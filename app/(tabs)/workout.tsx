@@ -114,6 +114,7 @@ import { PRO_STYLES_SET, showProGate } from '@/services/proGate';
 import { PHASE_COLORS, PHASE_DISPLAY_NAMES } from '@/services/planConstants';
 import type { PlanPhase } from '@/services/planConstants';
 import { BRAND_ORANGE, SEMANTIC } from '@/theme';
+import { minutesLabel } from '@/utils/duration';
 
 const WEIGHT_VALUES = Array.from({ length: 201 }, (_, i) => i * 5);
 const DUMBBELL_WEIGHT_VALUES = Array.from({ length: 401 }, (_, i) => i * 2.5);
@@ -1501,6 +1502,9 @@ export default function WorkoutScreen() {
       setIsRefreshing(false);
       return;
     }
+    // The pull leaves the native spinner running. It only stops when `refreshing`
+    // goes from true to false, so claim it before asking.
+    setIsRefreshing(true);
     Alert.alert(
       'Generate New Workout?',
       'This will replace your current workout plan.',
@@ -1510,7 +1514,6 @@ export default function WorkoutScreen() {
           text: 'Generate',
           style: 'destructive',
           onPress: () => {
-            setIsRefreshing(true);
             const next = regenCounter + 1;
             setRegenCounter(next);
             __DEV__ && console.log(`[WorkoutScreen] Pull-to-refresh, seedOffset=${next}`);
@@ -1518,7 +1521,8 @@ export default function WorkoutScreen() {
             setTimeout(() => setIsRefreshing(false), 600);
           },
         },
-      ]
+      ],
+      { cancelable: true, onDismiss: () => setIsRefreshing(false) },
     );
   }, [doGenerate, regenCounter, tracking.isWorkoutActive]);
 
@@ -5405,7 +5409,7 @@ export default function WorkoutScreen() {
           type: 'workout' as const,
           id: l.id,
           name: l.workoutName,
-          subtitle: `${l.workoutStyle} · ${l.duration} min`,
+          subtitle: `${l.workoutStyle} · ${minutesLabel(l.duration)}`,
         }))}
         onSelectEvent={(event) => {
           setDayLogsVisible(false);

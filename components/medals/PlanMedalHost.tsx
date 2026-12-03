@@ -29,7 +29,8 @@ export default function PlanMedalHost() {
   const plans = [ctx.activePlan, ctx.activeRunPlan];
   const key = plans.map((p) => (p ? `${p.id}:${progressOf(p).done}/${progressOf(p).total}` : '-')).join('|');
   useEffect(() => {
-    if (!loaded) return;
+    // A second finished plan waits until the medal screen for the first is closed.
+    if (!loaded || celebrate) return;
     for (const p of plans) {
       if (!p || p.is75Hard || prompted.includes(p.id)) continue;
       const { done, total } = progressOf(p);
@@ -43,7 +44,7 @@ export default function PlanMedalHost() {
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, loaded]);
+  }, [key, loaded, celebrate]);
 
   const cardRef = useRef<View>(null);
   if (!celebrate) return null;

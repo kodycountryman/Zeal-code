@@ -15,8 +15,6 @@ export type TrainMode = 'workout' | 'run';
 interface TrainContextValue {
   /** Current mode shown by the Train tab. Flips on toggle tap / swipe. */
   mode: TrainMode;
-  /** True when today's plan prescribes BOTH a workout AND a run (hybrid plan). */
-  isHybridToday: boolean;
   /** True on first mount until AsyncStorage has returned the last-used mode. */
   loaded: boolean;
   /** Has the one-time swipe-coachmark been dismissed already? */
@@ -48,7 +46,7 @@ function resolveDefaultMode(
 // ─── Context ───────────────────────────────────────────────────────────────
 
 export const [TrainProvider, useTrain] = createContextHook<TrainContextValue>(() => {
-  const { activePlan, getTodayPrescription } = useAppContext();
+  const { getTodayPrescription } = useAppContext();
 
   const [mode, setModeState] = useState<TrainMode>('workout');
   const [lastUsed, setLastUsed] = useState<TrainMode | null>(null);
@@ -85,23 +83,6 @@ export const [TrainProvider, useTrain] = createContextHook<TrainContextValue>(()
       cancelled = true;
     };
   }, []);
-
-  // ── Hybrid day detection ──
-  // A plan is "hybrid" if it has mode:'hybrid' set at the plan level. The
-  // activePlan interface guarantees this field exists for hybrid plans.
-  const isHybridToday = useMemo(() => {
-    if (!activePlan || (activePlan as { mode?: string }).mode !== 'hybrid') {
-      return false;
-    }
-    const p = getTodayPrescription?.();
-    if (!p || p.is_rest) return false;
-    // On hybrid plans, only SOME days are hybrid — some are strength-only,
-    // some run-only, some rest. True hybrid day = activity_type present AND
-    // the plan itself is hybrid. For now we treat every non-rest day on a
-    // hybrid plan as a hybrid day so the split layout fires whenever the
-    // user benefits from it. Phase 3 may refine this if needed.
-    return p.activity_type === 'strength' || p.activity_type === 'run';
-  }, [activePlan, getTodayPrescription]);
 
   // ── Once loaded, resolve the initial mode from plan + last-used ──
   useEffect(() => {
@@ -151,13 +132,12 @@ export const [TrainProvider, useTrain] = createContextHook<TrainContextValue>(()
   return useMemo(
     () => ({
       mode,
-      isHybridToday,
       loaded,
       coachmarkSeen,
       setMode,
       syncFromQueryParam,
       dismissCoachmark,
     }),
-    [mode, isHybridToday, loaded, coachmarkSeen, setMode, syncFromQueryParam, dismissCoachmark],
+    [mode, loaded, coachmarkSeen, setMode, syncFromQueryParam, dismissCoachmark],
   );
 });

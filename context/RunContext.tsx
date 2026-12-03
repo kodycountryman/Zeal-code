@@ -128,6 +128,19 @@ function estimateRunCalories(distanceMeters: number, durationSeconds: number, bo
 
 // ─── Persistence ───────────────────────────────────────────────────────────
 
+/**
+ * One entry per run id. A saved run wins over the crash-protection copy the summary
+ * wrote (isTentative); earlier versions kept both, so the run counted twice.
+ */
+function oneEntryPerRun(history: RunLog[]): RunLog[] {
+  const keep = new Map<string, RunLog>();
+  for (const r of history) {
+    const had = keep.get(r.id);
+    if (!had || (had.isTentative && !r.isTentative)) keep.set(r.id, r);
+  }
+  return history.filter((r) => keep.get(r.id) === r);
+}
+
 async function persistRunHistory(history: RunLog[]) {
   try {
     await AsyncStorage.setItem(RUN_HISTORY_KEY, JSON.stringify(history));
@@ -334,7 +347,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
         if (cancelled) return;
 
         if (historyRaw) {
-          try { setRunHistory(JSON.parse(historyRaw)); }
+          try { setRunHistory(oneEntryPerRun(JSON.parse(historyRaw))); }
           catch { __DEV__ && console.warn('[RunContext] Failed to parse history'); }
         }
         if (prRaw) {
@@ -405,7 +418,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
       if (cloudHistory) {
         const local = runHistoryRef.current;
         const cloudIds = new Set(cloudHistory.map(r => r.id));
-        const merged = [...cloudHistory, ...local.filter(r => !cloudIds.has(r.id))]
+        const merged = oneEntryPerRun([...cloudHistory, ...local.filter(r => !cloudIds.has(r.id))])
           .sort((a, b) => (a.startTime < b.startTime ? 1 : a.startTime > b.startTime ? -1 : 0));
         setRunHistory(merged);
         AsyncStorage.setItem(RUN_HISTORY_KEY, JSON.stringify(merged)).catch(() => {});
@@ -854,11 +867,12 @@ export const [RunProvider, useRun] = createContextHook(() => {
     const newPRs = detectNewPRs(run, runPRs);
     const updatedPRs = mergePRs(runPRs, newPRs);
 
-    // Update history with the thinned version
-    const updatedHistory = [thinned, ...runHistory];
+    // Update history with the thinned version, replacing the summary's tentative copy
+    const priorHistory = runHistory.filter((r) => r.id !== thinned.id);
+    const updatedHistory = [thinned, ...priorHistory];
 
     // Detect newly-earned badges by comparing pre/post history
-    const newBadges = detectNewlyEarnedRunBadges(runHistory, updatedHistory);
+    const newBadges = detectNewlyEarnedRunBadges(priorHistory, updatedHistory);
 
     setRunHistory(updatedHistory);
     setRunPRs(updatedPRs);

@@ -26,6 +26,21 @@ interface Part {
 const progressText = (value: number, target: number, noun: string) =>
   value >= target ? `${value} ${noun} (full marks)` : `${value} of ${target} ${noun}`;
 
+/** Names whatever is still short in the Progress part; "Maxed out" only at full marks. */
+function progressTip(value: number, details: ScoreResult['details']) {
+  if (value >= 250) return 'Maxed out. Keep your recent weeks as strong as this.';
+  const steps: string[] = [];
+  if (details.prs < SCORE_TARGETS.prs) steps.push(`${SCORE_TARGETS.prs - details.prs} more PRs would help fill this part.`);
+  if (details.activeDays < SCORE_TARGETS.momentumDays) {
+    steps.push(`Train on ${SCORE_TARGETS.momentumDays - details.activeDays} more days so your recent weeks count in full.`);
+  }
+  if (details.momentumPct == null) steps.push('Keep training: the last 2 weeks are compared with the 2 before.');
+  else if (details.momentumPct < SCORE_TARGETS.momentumPct) {
+    steps.push(`Your last 2 weeks were at ${details.momentumPct}% of the 2 before. ${SCORE_TARGETS.momentumPct}% fills the rest.`);
+  }
+  return steps.join(' ') || 'Almost there. Keep your recent weeks this busy.';
+}
+
 /** "What moves it": the Training Score broken into its three parts, with the next best thing to do. */
 export default function TrainingScoreSheet({ visible, onClose, result }: Props) {
   const { colors, accent } = useZealTheme();
@@ -64,12 +79,7 @@ export default function TrainingScoreSheet({ visible, onClose, result }: Props) 
       detail:
         progressText(details.prs, SCORE_TARGETS.prs, 'PRs') +
         (details.momentumPct != null ? ` · last 2 weeks at ${details.momentumPct}% of the 2 before` : ''),
-      tip:
-        details.prs < SCORE_TARGETS.prs
-          ? `${SCORE_TARGETS.prs - details.prs} more PRs would fill this part. Keep your last 2 weeks as busy as the 2 before.`
-          : details.momentumPct != null && details.momentumPct < 100
-            ? `Your last 2 weeks were at ${details.momentumPct}% of the 2 before. Matching that pace fills the rest.`
-            : 'Maxed out. Keep your recent weeks at least as busy as before.',
+      tip: progressTip(breakdown.progress, details),
     },
   ];
 

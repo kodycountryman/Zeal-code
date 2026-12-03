@@ -201,7 +201,7 @@ export default function PostWorkoutSheet() {
 
   const prs = tracking.confirmedPRs;
   const stats = [
-    { label: 'Time', value: `${log.duration}m` },
+    { label: 'Time', value: log.duration > 0 ? `${log.duration}m` : '<1m' },
     { label: 'Sets', value: String(log.totalSets) },
     { label: 'Volume', value: formatVolume(log.totalVolume) },
     { label: 'Score', value: String(log.trainingScore), color: accent },
@@ -291,7 +291,7 @@ export default function PostWorkoutSheet() {
               accessibilityLabel={`${n} star${n === 1 ? '' : 's'}`}
               accessibilityState={{ selected: stars === n }}
             >
-              <PlatformIcon name="star" size={32} color={n <= stars ? accent : colors.border} />
+              <PlatformIcon name="star" size={32} color={n <= stars ? accent : colors.textMuted} fill={n <= stars ? accent : 'transparent'} />
             </Pressable>
           ))}
         </View>

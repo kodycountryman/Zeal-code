@@ -4,6 +4,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 const { width, height } = Dimensions.get('window');
 const GLOW_SIZE = Math.round(Math.min(width, height) * 1.3);
+// Each glow is a square twice that size whose gradient is fully clear by halfway
+// across, so it has faded out before reaching any edge that is on screen.
+const FADE_LOCATIONS = [0, 0.19, 0.36, 0.5] as const;
 
 interface Props {
   color: string;
@@ -41,7 +44,7 @@ export default function AmbientGlow({ color, opacity = 0.015 }: Props) {
       <View style={[styles.glow, styles.bottomLeft]}>
         <LinearGradient
           colors={[stop0, stop1, stop2, transparent]}
-          locations={[0, 0.38, 0.72, 1]}
+          locations={FADE_LOCATIONS}
           style={StyleSheet.absoluteFillObject}
           start={{ x: 0, y: 1 }}
           end={{ x: 1, y: 0 }}
@@ -50,7 +53,7 @@ export default function AmbientGlow({ color, opacity = 0.015 }: Props) {
       <View style={[styles.glow, styles.topRight]}>
         <LinearGradient
           colors={[stop0, stop1, stop2, transparent]}
-          locations={[0, 0.38, 0.72, 1]}
+          locations={FADE_LOCATIONS}
           style={StyleSheet.absoluteFillObject}
           start={{ x: 1, y: 0 }}
           end={{ x: 0, y: 1 }}
@@ -63,8 +66,8 @@ export default function AmbientGlow({ color, opacity = 0.015 }: Props) {
 const styles = StyleSheet.create({
   glow: {
     position: 'absolute',
-    width: GLOW_SIZE,
-    height: GLOW_SIZE,
+    width: GLOW_SIZE * 2,
+    height: GLOW_SIZE * 2,
   },
   bottomLeft: {
     bottom: -(GLOW_SIZE * 0.35),

@@ -8,6 +8,7 @@ import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutElapsed } from '@/context/WorkoutTrackingContext';
 import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
 import { FONT, IOS_TEXT } from '@/constants/typography';
+import { minutesLabel } from '@/utils/duration';
 
 export type TodayMode = 'ready' | 'progress' | 'done' | 'rest';
 
@@ -65,7 +66,7 @@ function HomeTodayCard({ mode, styleName, title, duration, exerciseCount, format
 
   const chips: string[] =
     mode === 'done' && done
-      ? [`${done.minutes} min`, done.volume > 0 ? `${fmtNum(done.volume)} lb` : '', done.prs > 0 ? `${done.prs} PR${done.prs === 1 ? '' : 's'}` : '', done.score > 0 ? `+${done.score} ${done.score === 1 ? 'pt' : 'pts'}` : ''].filter(Boolean)
+      ? [minutesLabel(done.minutes), done.volume > 0 ? `${fmtNum(done.volume)} lb` : '', done.prs > 0 ? `${done.prs} PR${done.prs === 1 ? '' : 's'}` : '', done.score > 0 ? `+${done.score} ${done.score === 1 ? 'pt' : 'pts'}` : ''].filter(Boolean)
     : mode === 'rest'
       ? [readinessPct != null ? `Readiness ${readinessPct}%` : '', restNote ?? ''].filter(Boolean)
       : [duration, exerciseCount ? `${exerciseCount} exercises` : '', formatLabel ?? ''].filter(Boolean);

@@ -26,6 +26,7 @@ import { useDrawerLook } from '@/components/drawers/drawerLook';
 import ZealSwitch from '@/components/ZealSwitch';
 import CustomSlider from '@/components/CustomSlider';
 import { SEMANTIC, withAlpha } from '@/theme/color';
+import { space } from '@/theme/shape';
 import { MenuButton, isMenuButtonAvailable } from '@/modules/zeal-native-sheet/src';
 
 // ─────────────────────────────────────────────────────────────────
@@ -496,30 +497,29 @@ interface DateRowProps {
   testID?: string;
 }
 
-/** A date or time: Apple's compact pill on iOS, the system dialog on Android. */
+/**
+ * A date or time. On iOS the picker opens inside the list, under the row: the
+ * compact pill's floating calendar let the tap that closed it press whatever sat
+ * underneath. Android uses the system dialog.
+ */
 export function DateRow({ label, value, onChange, maximumDate, mode = 'date', testID }: DateRowProps) {
-  const { colors, accent, isDark } = useZealTheme();
-  const look = useListLook();
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const { accent, isDark } = useZealTheme();
+  const [open, setOpen] = useState(false);
+  const valueText = mode === 'time'
+    ? value.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    : value.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
   if (Platform.OS !== 'ios') {
     return (
       <View testID={testID}>
-        <ListRow
-          label={label}
-          value={mode === 'time'
-            ? value.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-            : value.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-          chevron
-          onPress={() => setDialogOpen(true)}
-        />
-        {dialogOpen ? (
+        <ListRow label={label} value={valueText} chevron onPress={() => setOpen(true)} />
+        {open ? (
           <DateTimePicker
             value={value}
             mode={mode}
             display={mode === 'time' ? 'default' : 'calendar'}
             maximumDate={maximumDate}
-            onChange={(_e, d) => { setDialogOpen(false); if (d) onChange(d); }}
+            onChange={(_e, d) => { setOpen(false); if (d) onChange(d); }}
           />
         ) : null}
       </View>
@@ -527,19 +527,19 @@ export function DateRow({ label, value, onChange, maximumDate, mode = 'date', te
   }
 
   return (
-    <View style={[styles.row, look.rowStyle]} testID={testID}>
-      <Text style={[styles.rowLabel, { color: colors.text }]} numberOfLines={1}>{label}</Text>
-      <View style={{ flex: 1 }} />
-      <DateTimePicker
-        value={value}
-        mode={mode}
-        display="compact"
-        maximumDate={maximumDate}
-        accentColor={accent}
-        themeVariant={isDark ? 'dark' : 'light'}
-        onChange={(_e, d) => { if (d) onChange(d); }}
-      />
-    </View>
+    <ExpandRow label={label} value={valueText} expanded={open} onToggle={() => setOpen((v) => !v)} testID={testID}>
+      <View style={styles.datePickerWrap}>
+        <DateTimePicker
+          value={value}
+          mode={mode}
+          display={mode === 'time' ? 'spinner' : 'inline'}
+          maximumDate={maximumDate}
+          accentColor={accent}
+          themeVariant={isDark ? 'dark' : 'light'}
+          onChange={(_e, d) => { if (d) onChange(d); }}
+        />
+      </View>
+    </ExpandRow>
   );
 }
 
@@ -586,6 +586,7 @@ export function NotesRow({ ...inputProps }: Omit<TextInputProps, 'style' | 'mult
 }
 
 const styles = StyleSheet.create({
+  datePickerWrap: { alignItems: 'center', paddingHorizontal: space[2] },
   section: { marginBottom: 22 },
   sectionTitle: {
     ...IOS_TEXT.footnote,

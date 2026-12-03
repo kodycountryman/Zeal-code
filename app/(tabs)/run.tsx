@@ -417,11 +417,10 @@ export default function RunScreen() {
       const result = await run.saveRun(finalLog);
       if (door) useAdventDoors.getState().markOpened(todayForAdvent().getFullYear(), [door.day]);
 
-      // Phase 5b: mark the day complete on whichever plan this run was linked to
-      // (run plan or hybrid workout plan). markDayCompleted updates the workout
-      // plan's completedDays — for the run-plan slot, the run-plan equivalent
-      // (Phase 6) will land later; for now we still flag the workout-plan match.
-      if (finalLog.planId && (ctx.activeRunPlan?.id === finalLog.planId || ctx.activePlan?.id === finalLog.planId)) {
+      // A run on a hybrid plan's run day completes that day. markDayCompleted writes the
+      // workout plan, so a run-plan run must not call it: run plans count their days from
+      // the run history.
+      if (finalLog.planId && ctx.activePlan?.id === finalLog.planId) {
         ctx.markDayCompleted(finalLog.date);
       }
 
