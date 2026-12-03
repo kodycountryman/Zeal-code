@@ -115,6 +115,8 @@ import { PRO_STYLES_SET, showProGate } from '@/services/proGate';
 import { PHASE_COLORS, PHASE_DISPLAY_NAMES } from '@/services/planConstants';
 import type { PlanPhase } from '@/services/planConstants';
 import { BRAND_ORANGE, SEMANTIC } from '@/theme';
+import { toast as toastTheme } from '@/theme/toast';
+import { toast } from '@/services/toast';
 import { minutesLabel } from '@/utils/duration';
 import { confirm, askChoice } from '@/services/confirm';
 import { WHITE, BLACK, white, black, grey, withAlpha } from '@/theme/color';
@@ -801,7 +803,22 @@ export default function WorkoutScreen() {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [swipeOpenId, setSwipeOpenId] = useState<string | null>(null);
   const [logEditMode, setLogEditMode] = useState(false);
-  const [weightToast, setWeightToast] = useState<{ exId: string; weight: number; count: number } | null>(null);
+  // "Apply X lb to remaining sets?" toast. One at a time: a new weight replaces the last offer.
+  const weightOfferRef = useRef<number | null>(null);
+  const applyWeightRef = useRef(tracking.applyWeightToAllSets);
+  applyWeightRef.current = tracking.applyWeightToAllSets;
+  const offerWeight = useCallback((offer: { exId: string; weight: number } | null) => {
+    if (weightOfferRef.current !== null) toast.dismiss(weightOfferRef.current);
+    weightOfferRef.current = offer && toast.show({
+      kind: 'info',
+      title: `Apply ${offer.weight} lb to remaining sets?`,
+      actionLabel: 'Apply',
+      onAction: () => applyWeightRef.current(offer.exId, offer.weight),
+      durationMs: toastTheme.askMs,
+    });
+  }, []);
+  // Closing the exercise or ending the workout takes the offer with it.
+  useEffect(() => () => offerWeight(null), [expandedTrack, tracking.isWorkoutActive, offerWeight]);
   // "How did that feel?" after the first set of a weighted exercise; asked once per exercise per workout.
   const [feelPrompt, setFeelPrompt] = useState<{ exId: string; setIdx: number; weight: number; step: number } | null>(null);
   const feelAskedRef = useRef<Set<string>>(new Set());
@@ -2732,12 +2749,12 @@ export default function WorkoutScreen() {
                                 selectedValue={set.weight}
                                 onValueChange={(v) => {
                                   tracking.updateSetLog(ex.id, setIdx, 'weight', v);
-                                  // Show propagation toast if remaining undone sets have different weight
+                                  // Offer the new weight to the sets still to do, if any differ
                                   const remaining = setsData.filter((s, i) => i > setIdx && !s.done);
                                   if (remaining.length > 0 && remaining.some(s => s.weight !== v)) {
-                                    setWeightToast({ exId: ex.id, weight: v, count: remaining.length });
+                                    offerWeight({ exId: ex.id, weight: v });
                                   } else {
-                                    setWeightToast(null);
+                                    offerWeight(null);
                                   }
                                 }}
                                 textColor={colors.text}
@@ -2872,35 +2889,6 @@ export default function WorkoutScreen() {
                 </React.Fragment>
               );
             })}
-
-            {/* Weight propagation toast */}
-            {weightToast && weightToast.exId === ex.id && (
-              <TouchableOpacity
-                onPress={() => {
-                  tracking.applyWeightToAllSets(ex.id, weightToast.weight);
-                  setWeightToast(null);
-                }}
-                activeOpacity={0.75}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 6,
-                  paddingVertical: 10,
-                  paddingHorizontal: 14,
-                  marginHorizontal: 4,
-                  marginBottom: 4,
-                  borderRadius: radius.sub,
-                  backgroundColor: `${currentAccent}15`,
-                  borderWidth: 1,
-                  borderColor: `${currentAccent}30`,
-                }}
-              >
-                <Text style={{ fontSize: TYPE_SIZE.footnote, ...FONT.medium, color: currentAccent }}>
-                  Apply {weightToast.weight} lb to remaining sets?
-                </Text>
-              </TouchableOpacity>
-            )}
 
             {/* "How did that feel?" after the first set: nudges the remaining sets toward failure-ish effort */}
             {feelPrompt && feelPrompt.exId === ex.id && (
@@ -4637,13 +4625,7 @@ export default function WorkoutScreen() {
 
         {/* ── Warm-Up — standalone card below unified tab card ── */}
         {activePanel === 0 && (!hasCompletedToday || postWorkoutDismissed) && (!isPlanRestDay || !!workout) && ctx.warmUp && !warmupHidden && (workout?.warmup?.length ?? 0) > 0 && (
-          <View style={[styles.checklistCard, {
-            marginHorizontal: 16,
-            marginTop: 10,
-            backgroundColor: isDark ? withAlpha(BRAND_ORANGE, 0.06) : withAlpha(BRAND_ORANGE, 0.05),
-            borderColor: isDark ? withAlpha(BRAND_ORANGE, 0.18) : withAlpha(BRAND_ORANGE, 0.15),
-          }]}>
-            <View style={[styles.checklistAccentBar, { backgroundColor: BRAND_ORANGE }]} />
+          <Card padded={false} style={[styles.checklistCard, { marginHorizontal: 16, marginTop: 10 }]}>
             <View style={[styles.checklistSectionHeader, warmupChecked.size === (workout?.warmup?.length ?? 0) && warmupChecked.size > 0 && { opacity: 0.5 }]}>
               <View style={[styles.checklistSectionIconBadge, { backgroundColor: withAlpha(BRAND_ORANGE, 0.15) }]}>
                 <PlatformIcon name="flame" size={13} color={BRAND_ORANGE} />
@@ -4704,7 +4686,7 @@ export default function WorkoutScreen() {
                 </TouchableOpacity>
               );
             })}
-          </View>
+          </Card>
         )}
 
         {/* ── Core Finisher — standalone card below unified tab card ── */}
@@ -4877,13 +4859,7 @@ export default function WorkoutScreen() {
 
         {/* ── Cool-Down — standalone card below unified tab card ── */}
         {activePanel === 2 && (!hasCompletedToday || postWorkoutDismissed) && (!isPlanRestDay || !!workout) && ctx.coolDown && workout && workout.cooldown.length > 0 && (
-          <View style={[styles.checklistCard, {
-            marginHorizontal: 16,
-            marginTop: 10,
-            backgroundColor: isDark ? withAlpha(workoutAccent.cyan, 0.06) : withAlpha(workoutAccent.cyan, 0.05),
-            borderColor: isDark ? withAlpha(workoutAccent.cyan, 0.18) : withAlpha(workoutAccent.cyan, 0.15),
-          }]}>
-            <View style={[styles.checklistAccentBar, { backgroundColor: workoutAccent.cyan }]} />
+          <Card padded={false} style={[styles.checklistCard, { marginHorizontal: 16, marginTop: 10 }]}>
             <View style={[styles.checklistSectionHeader, cooldownChecked.size === workout.cooldown.length && cooldownChecked.size > 0 && { opacity: 0.5 }]}>
               <View style={[styles.checklistSectionIconBadge, { backgroundColor: withAlpha(workoutAccent.cyan, 0.15) }]}>
                 <PlatformIcon name="snowflake" size={13} color={workoutAccent.cyan} />
@@ -4947,18 +4923,12 @@ export default function WorkoutScreen() {
                 </TouchableOpacity>
               );
             })}
-          </View>
+          </Card>
         )}
 
         {/* ── Recovery — standalone card below unified tab card ── */}
         {activePanel === 2 && (!hasCompletedToday || postWorkoutDismissed) && (!isPlanRestDay || !!workout) && ctx.recovery && workout && workout.recovery.length > 0 && (
-          <View style={[styles.checklistCard, {
-            marginHorizontal: 16,
-            marginTop: 10,
-            backgroundColor: isDark ? withAlpha(SEMANTIC.recovery, 0.06) : withAlpha(SEMANTIC.recovery, 0.05),
-            borderColor: isDark ? withAlpha(SEMANTIC.recovery, 0.18) : withAlpha(SEMANTIC.recovery, 0.15),
-          }]}>
-            <View style={[styles.checklistAccentBar, { backgroundColor: SEMANTIC.recovery }]} />
+          <Card padded={false} style={[styles.checklistCard, { marginHorizontal: 16, marginTop: 10 }]}>
             <View style={[styles.checklistSectionHeader, recoveryChecked.size === workout.recovery.length && recoveryChecked.size > 0 && { opacity: 0.5 }]}>
               <View style={[styles.checklistSectionIconBadge, { backgroundColor: withAlpha(SEMANTIC.recovery, 0.15) }]}>
                 <PlatformIcon name="heart" size={13} color={SEMANTIC.recovery} />
@@ -5021,7 +4991,7 @@ export default function WorkoutScreen() {
                 </TouchableOpacity>
               );
             })}
-          </View>
+          </Card>
         )}
 
         {/* Add / Finish button — Cool-Down tab */}
@@ -6012,12 +5982,8 @@ const styles = StyleSheet.create({
     ...FONT.bold,
   },
   checklistCard: {
-    borderRadius: workoutRadius.card,
+    borderRadius: radius.card,
     overflow: 'hidden' as const,
-    borderWidth: 1,
-    // Tab content uses inner horizontal padding; this cancels it so cards
-    // line up with the tab header width.
-    marginHorizontal: -12,
   },
   checklistSectionHeader: {
     flexDirection: 'row' as const,
@@ -6071,13 +6037,6 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
-  },
-  checklistAccentBar: {
-    position: 'absolute' as const,
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: 3,
   },
   checklistInfoPill: {
     paddingHorizontal: 7,

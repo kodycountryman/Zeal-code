@@ -345,7 +345,7 @@ const styles = StyleSheet.create({
   presetBtn: {
     flex: 1,
     height: 34,
-    borderRadius: radius.meta,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,

@@ -10,6 +10,8 @@ export const toast = {
   gap: 12,
   /** How long a toast stays on screen. */
   visibleMs: 5500,
+  /** Longer stay for a toast that asks something. */
+  askMs: 8000,
   fill: { dark: 'rgba(38,38,38,0.94)', light: 'rgba(255,255,255,0.94)' },
   blur: { dark: 70, light: 55 },
   /** Distance above the bottom safe area so it clears the dock. */

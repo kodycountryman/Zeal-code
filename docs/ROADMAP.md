@@ -550,6 +550,7 @@ Status: **ACTIVE** (owner asked to start 2026-12-02; one step at a time, each si
   - BUILT 2026-12-03, waiting for owner sign-off: the Workout tab and eight of its parts read zero hardcoded values (audit 1489 to 1019); new `theme/workout.ts`; 111 unused styles removed. No look changes: a script resolved every changed line back to its old value (304 lines, 0 differences)
   - Seen in the simulator, dark: list, open exercise, running workout with rest timer, warm-up. Not seen: light theme, Android, cool-down and recovery, cardio, core finisher, the generating cover, add menus
   - Left for 21f: Live Track, the one-set-at-a-time view (`WalkthroughMode`), share cards
+  - Owner look changes before 21e (BUILT 2026-12-03, waiting for sign-off): rest timer buttons on the Workout tab fully rounded (Live Track's bar unchanged); warm-up, cool-down and recovery on the plain card (no tint or side bar); "Apply X lb to remaining sets?" is a toast with an Apply button that leaves after 8 s, or when the exercise closes or the workout starts or ends
 - 21e Leftover cards: Home Outdoor / 75 Hard, in-run section cards
 - 21f Lock down: old shims removed, theme audit at zero
 - 21g Real iOS glass for drawers and toasts (Phase 15)
@@ -683,6 +684,9 @@ Rule: nothing leaves this list unless it was built (move it to a phase) or the o
 - Remaining breaker panels: Generation, Features, Motion and haptics, Debug overlays, Health and sensors.
 
 ### Bugs noticed
+- **Apply weight to remaining sets also changes logged sets** (found 2026-12-03): `applyWeightToAllSets` in `WorkoutTrackingContext` rewrites every set, done ones included.
+- **Shuffle on a plan rest day built a workout with 0 exercises** (seen once 2026-12-03; after a relaunch the day had a full 6-exercise Upper). Not reproduced.
+- **Cool-down lists cardio intervals as stretches** (seen 2026-12-03): Rowing Machine Intervals and Ski Erg Intervals with "Hold 30-45 seconds each side".
 - **Deleting or undoing a workout does not keep the Weekly Target lower** (found 2026-12-03): `removeWorkoutLog` writes to the old `@zeal_app_state_v3` key and then saves the old total, so the removed score returns after a restart.
 - **Android pop-ups stop at three buttons** (seen in code 2026-12-03): the exercise menu and Live Track finish offer more; Save Template uses an iOS-only text prompt.
 - **Home and Workout Preview disagree on today's workout** (seen 2026-12-02): Home card says 60 min, 8 exercises; Workout Preview says 50 min, 9; Workout tab says 9.
