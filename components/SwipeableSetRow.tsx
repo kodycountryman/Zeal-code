@@ -16,6 +16,9 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { BRAND_ORANGE } from '@/theme';
+import { withAlpha } from '@/theme/color';
+import { workoutAccent } from '@/theme/workout';
+import { radius } from '@/theme/shape';
 
 const BTN_W = 64;
 const BTN_PAD = 8;
@@ -54,15 +57,15 @@ function DeleteButton({
         height: '100%' as any,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: 'rgba(255,69,58,0.15)',
-        borderRadius: 12,
+        backgroundColor: withAlpha(workoutAccent.iosRed, 0.15),
+        borderRadius: radius.sub,
         borderWidth: 1,
-        borderColor: 'rgba(255,69,58,0.35)',
+        borderColor: withAlpha(workoutAccent.iosRed, 0.35),
       }, pressed && { opacity: 0.7 }]}
       onPress={onPress}
     >
       <Animated.View style={animStyle}>
-        <PlatformIcon name="trash" size={17} color="rgba(255,69,58,0.9)" strokeWidth={2} />
+        <PlatformIcon name="trash" size={17} color={withAlpha(workoutAccent.iosRed, 0.9)} strokeWidth={2} />
       </Animated.View>
     </Pressable>
   );
@@ -81,7 +84,7 @@ function LogReveal({ progress, color }: { progress: SharedValue<number>; color: 
         <GlassView
           intensity={isDark ? 60 : 45}
           tint={isDark ? 'dark' : 'light'}
-          style={{ width: 40, height: 40, borderRadius: 20, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}
+          style={{ width: 40, height: 40, borderRadius: radius.group, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}
         >
           <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: `${color}33` }} />
           <PlatformIcon name="check" size={18} color={color} strokeWidth={3} />

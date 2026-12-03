@@ -2,6 +2,8 @@ import React, { useRef, useEffect, useState } from 'react';
 import { View, Animated, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
+import { workoutInk, workoutRadius } from '@/theme/workout';
+import { radius as shapeRadius } from '@/theme/shape';
 
 interface Props {
   mediaUrl?: string;
@@ -32,7 +34,7 @@ export default function ExerciseAnimationView({ mediaUrl, exerciseName, cardBg, 
     return (
       <View style={styles.fallback}>
         <LinearGradient
-          colors={['#1a1a1a', '#0d0d0d']}
+          colors={workoutInk.art}
           style={StyleSheet.absoluteFillObject}
         />
         <LinearGradient
@@ -100,15 +102,15 @@ const styles = StyleSheet.create({
   container: {
     width: '100%',
     aspectRatio: 1,
-    borderRadius: 16,
+    borderRadius: workoutRadius.block,
     overflow: 'hidden',
-    backgroundColor: '#111111',
+    backgroundColor: workoutInk.artBase,
     marginBottom: 12,
   },
   fallback: {
     width: '100%',
     height: 80,
-    borderRadius: 12,
+    borderRadius: shapeRadius.sub,
     overflow: 'hidden',
     marginBottom: 12,
   },
@@ -127,8 +129,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#222222',
-    borderRadius: 16,
+    backgroundColor: workoutInk.artFrame,
+    borderRadius: workoutRadius.block,
   },
   bottomGradient: {
     position: 'absolute',

@@ -117,6 +117,10 @@ import type { PlanPhase } from '@/services/planConstants';
 import { BRAND_ORANGE, SEMANTIC } from '@/theme';
 import { minutesLabel } from '@/utils/duration';
 import { confirm, askChoice } from '@/services/confirm';
+import { WHITE, BLACK, white, black, grey, withAlpha } from '@/theme/color';
+import { TYPE_SIZE } from '@/theme/type';
+import { themed, workoutInk, workoutAccent, workoutRadius } from '@/theme/workout';
+import { radius } from '@/theme/shape';
 
 const WEIGHT_VALUES = Array.from({ length: 201 }, (_, i) => i * 5);
 const DUMBBELL_WEIGHT_VALUES = Array.from({ length: 401 }, (_, i) => i * 2.5);
@@ -197,7 +201,7 @@ const TopBarElapsedTimer = React.memo(function TopBarElapsedTimer({ elapsed, isP
   const s = elapsed % 60;
   const label = isPaused ? 'PAUSED' : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   return (
-    <Text style={{ fontSize: isPaused ? 13 : 22, ...(isPaused ? FONT.semibold : { fontFamily: 'Outfit_800ExtraBold' }), letterSpacing: isPaused ? 2 : -1.2, color: isPaused ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.72)' }}>
+    <Text style={{ fontSize: isPaused ? 13 : 22, ...(isPaused ? FONT.semibold : { fontFamily: 'Outfit_800ExtraBold' }), letterSpacing: isPaused ? 2 : -1.2, color: isPaused ? white(0.45) : white(0.72) }}>
       {label}
     </Text>
   );
@@ -235,7 +239,7 @@ function SetCheckmarkCircle({ done, accent, borderColor, onPress, isNextUp }: Se
       style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', width: 76, height: 48, gap: 2 }}
     >
       {isNextUp && !done ? (
-        <Text style={{ fontSize: 12, ...FONT.semibold, color: accent, letterSpacing: 0.2, marginRight: 2 }}>Log</Text>
+        <Text style={{ fontSize: TYPE_SIZE.caption, ...FONT.semibold, color: accent, letterSpacing: 0.2, marginRight: 2 }}>Log</Text>
       ) : (
         <View style={{ width: 1 }} />
       )}
@@ -245,7 +249,7 @@ function SetCheckmarkCircle({ done, accent, borderColor, onPress, isNextUp }: Se
         const live = isNextUp && !done;
         return (
           <View style={{
-            width: 32, height: 32, borderRadius: 16,
+            width: 32, height: 32, borderRadius: workoutRadius.block,
             borderWidth: done ? 0 : live ? 2 : 1.5,
             borderColor: live ? accent : borderColor,
             // Finished sets are muted (the row's text is already dimmed); the live set stays bright.
@@ -257,7 +261,7 @@ function SetCheckmarkCircle({ done, accent, borderColor, onPress, isNextUp }: Se
               <PlatformIcon name="check" size={16} color={accent} strokeWidth={3} />
             ) : (
               <Animated.View style={iconStyle}>
-                <PlatformIcon name="check" size={18} color="#fff" strokeWidth={3} />
+                <PlatformIcon name="check" size={18} color={WHITE} strokeWidth={3} />
               </Animated.View>
             )}
           </View>
@@ -329,7 +333,7 @@ function SetDot({ done, isCurrent, accent, borderColor }: { done: boolean; isCur
   }));
 
   const bg = done || isCurrent ? accent : borderColor;
-  return <Animated.View style={[{ width: 8, height: 8, borderRadius: 4, backgroundColor: bg }, animStyle]} />;
+  return <Animated.View style={[{ width: 8, height: 8, borderRadius: radius.bar, backgroundColor: bg }, animStyle]} />;
 }
 
 function SetProgressDots({ setsData, accent, borderColor }: { setsData: Array<{ done: boolean }>; accent: string; borderColor: string }) {
@@ -337,7 +341,7 @@ function SetProgressDots({ setsData, accent, borderColor }: { setsData: Array<{ 
   const total = setsData.length;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-      <Text style={{ fontSize: 12, ...FONT.semibold, color: 'rgba(128,128,128,0.8)', minWidth: 24 }}>
+      <Text style={{ fontSize: TYPE_SIZE.caption, ...FONT.semibold, color: grey(0.8), minWidth: 24 }}>
         {done}/{total}
       </Text>
       <View style={{ flexDirection: 'row', gap: 4 }}>
@@ -1005,7 +1009,7 @@ export default function WorkoutScreen() {
   const logWheelItemH = 38;
   const logWheelSingleColW = 80;
 
-  const cardBorder = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+  const cardBorder = isDark ? white(0.06) : black(0.06);
 
   const hasCompletedToday = !tracking.isWorkoutActive && tracking.todayLogs.length > 0;
   const latestTodayLog = hasCompletedToday ? tracking.todayLogs[0] : null;
@@ -2207,7 +2211,7 @@ export default function WorkoutScreen() {
   }
 
   const playCircleBg = currentAccent;
-  const playIconColor = '#fff';
+  const playIconColor = WHITE;
 
   const sessions75Hard = workout?.sessions75Hard ?? null;
 
@@ -2542,8 +2546,8 @@ export default function WorkoutScreen() {
     const suggestion = tracking.getExerciseSuggestion(ex);
     const isCompleted = tracking.exerciseLogs[ex.id]?.completed === true;
     const isInSuperset = ex.groupType === 'superset';
-    const mutedWheelColor = isDark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.22)';
-    const wheelBg = isDark ? 'rgba(0,0,0,0.32)' : 'rgba(255,255,255,0.30)';
+    const mutedWheelColor = isDark ? white(0.22) : black(0.22);
+    const wheelBg = isDark ? black(0.32) : white(0.3);
 
     if (!isHyrox) {
       const targetReps = parseInt(ex.reps, 10) || 8;
@@ -2589,7 +2593,7 @@ export default function WorkoutScreen() {
             style={[
               styles.logSetsCard,
               {
-                backgroundColor: isDark ? 'rgba(20,20,20,0.98)' : 'rgba(0,0,0,0.04)',
+                backgroundColor: themed(workoutInk.logCard, isDark),
                 borderColor: isDark ? `${colors.border}55` : `${colors.border}40`,
               },
             ]}
@@ -2603,11 +2607,11 @@ export default function WorkoutScreen() {
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
                 >
                   <PlatformIcon name="info" size={14} color={colors.textMuted} strokeWidth={2} />
-                  <Text style={{ fontSize: 11, ...FONT.medium, color: colors.textMuted }}>Details</Text>
+                  <Text style={{ fontSize: TYPE_SIZE.mini, ...FONT.medium, color: colors.textMuted }}>Details</Text>
                 </TouchableOpacity>
                 {isRepsOnly && (
-                  <View style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, marginLeft: 6 }}>
-                    <Text style={{ fontSize: 10, color: colors.textMuted, ...FONT.medium }}>Bodyweight</Text>
+                  <View style={{ backgroundColor: isDark ? white(0.08) : black(0.06), borderRadius: radius.badge, paddingHorizontal: 6, paddingVertical: 2, marginLeft: 6 }}>
+                    <Text style={{ fontSize: TYPE_SIZE.micro, color: colors.textMuted, ...FONT.medium }}>Bodyweight</Text>
                   </View>
                 )}
                 <View style={{ flex: 1 }} />
@@ -2655,10 +2659,10 @@ export default function WorkoutScreen() {
                 paddingVertical: 8,
                 paddingHorizontal: 14,
                 marginBottom: 4,
-                borderRadius: 10,
+                borderRadius: workoutRadius.field,
                 backgroundColor: `${currentAccent}18`,
               }}>
-                <Text style={{ fontSize: 12, ...FONT.medium, color: currentAccent }}>
+                <Text style={{ fontSize: TYPE_SIZE.caption, ...FONT.medium, color: currentAccent }}>
                   Tap any weight or reps to adjust
                 </Text>
               </View>
@@ -2700,7 +2704,7 @@ export default function WorkoutScreen() {
                     ]}
                   >
                     <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 8, opacity: set.done ? 0.5 : 1 }}>
-                      <Text style={[styles.trackSetNumCol, { color: colors.textMuted, fontSize: 16, fontWeight: '700' as const, textAlign: 'center' as const }]}>
+                      <Text style={[styles.trackSetNumCol, { color: colors.textMuted, fontSize: TYPE_SIZE.callout, fontWeight: '700' as const, textAlign: 'center' as const }]}>
                         {set.setNumber}
                       </Text>
                       {hasWeight && (
@@ -2713,7 +2717,7 @@ export default function WorkoutScreen() {
                             <Animated.View
                               style={[
                                 {
-                                  borderRadius: 12,
+                                  borderRadius: radius.sub,
                                   borderWidth: 1,
                                   borderColor: `${currentAccent}88`,
                                   backgroundColor: chipBg,
@@ -2739,7 +2743,7 @@ export default function WorkoutScreen() {
                                 textColor={colors.text}
                                 mutedColor={mutedWheelColor}
                                 accentColor={currentAccent}
-                                bgColor={isDark ? '#1c1c1c' : '#f0f0f0'}
+                                bgColor={themed(workoutInk.wheel, isDark)}
                                 visibleItems={3}
                               />
                             </Animated.View>
@@ -2753,7 +2757,7 @@ export default function WorkoutScreen() {
                           >
                             <View
                               style={{
-                                borderRadius: 12,
+                                borderRadius: radius.sub,
                                 borderWidth: 1,
                                 borderColor: colors.border,
                                 backgroundColor: chipBg,
@@ -2785,7 +2789,7 @@ export default function WorkoutScreen() {
                           <Animated.View
                             style={[
                               {
-                                borderRadius: 12,
+                                borderRadius: radius.sub,
                                 borderWidth: 1,
                                 borderColor: `${currentAccent}88`,
                                 backgroundColor: chipBg,
@@ -2802,7 +2806,7 @@ export default function WorkoutScreen() {
                               textColor={colors.text}
                               mutedColor={mutedWheelColor}
                               accentColor={currentAccent}
-                              bgColor={isDark ? '#1c1c1c' : '#f0f0f0'}
+                              bgColor={themed(workoutInk.wheel, isDark)}
                               visibleItems={3}
                               formatValue={isHoldForTime ? formatHoldTime : undefined}
                             />
@@ -2817,7 +2821,7 @@ export default function WorkoutScreen() {
                         >
                           <View
                             style={{
-                              borderRadius: 12,
+                              borderRadius: radius.sub,
                               borderWidth: 1,
                               borderColor: colors.border,
                               backgroundColor: chipBg,
@@ -2886,13 +2890,13 @@ export default function WorkoutScreen() {
                   paddingHorizontal: 14,
                   marginHorizontal: 4,
                   marginBottom: 4,
-                  borderRadius: 12,
+                  borderRadius: radius.sub,
                   backgroundColor: `${currentAccent}15`,
                   borderWidth: 1,
                   borderColor: `${currentAccent}30`,
                 }}
               >
-                <Text style={{ fontSize: 13, ...FONT.medium, color: currentAccent }}>
+                <Text style={{ fontSize: TYPE_SIZE.footnote, ...FONT.medium, color: currentAccent }}>
                   Apply {weightToast.weight} lb to remaining sets?
                 </Text>
               </TouchableOpacity>
@@ -2906,7 +2910,7 @@ export default function WorkoutScreen() {
                   marginBottom: 6,
                   paddingVertical: 10,
                   paddingHorizontal: 12,
-                  borderRadius: 12,
+                  borderRadius: radius.sub,
                   backgroundColor: `${currentAccent}12`,
                   borderWidth: 1,
                   borderColor: `${currentAccent}30`,
@@ -2914,7 +2918,7 @@ export default function WorkoutScreen() {
                 }}
                 testID="feel-check"
               >
-                <Text style={{ fontSize: 13, ...FONT.medium, color: colors.textSecondary, textAlign: 'center' }}>
+                <Text style={{ fontSize: TYPE_SIZE.footnote, ...FONT.medium, color: colors.textSecondary, textAlign: 'center' }}>
                   How did that set feel?
                 </Text>
                 <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -2936,11 +2940,11 @@ export default function WorkoutScreen() {
                         flex: 1,
                         alignItems: 'center',
                         paddingVertical: 9,
-                        borderRadius: 10,
+                        borderRadius: workoutRadius.field,
                         backgroundColor: colors.cardSecondary,
                       }}
                     >
-                      <Text style={{ fontSize: 13, ...FONT.semibold, color: colors.text }}>{label}</Text>
+                      <Text style={{ fontSize: TYPE_SIZE.footnote, ...FONT.semibold, color: colors.text }}>{label}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -2974,13 +2978,13 @@ export default function WorkoutScreen() {
     if (isCFMetconEx || isHIIT) {
       return (
         <View style={[styles.trackPanel, { backgroundColor: 'transparent', borderTopColor: `${colors.border}30` }]}>
-          <View style={[styles.logSetsCard, { backgroundColor: isDark ? 'rgba(20,20,20,0.98)' : 'rgba(0,0,0,0.04)', borderColor: isDark ? `${colors.border}55` : `${colors.border}40` }]}>
+          <View style={[styles.logSetsCard, { backgroundColor: themed(workoutInk.logCard, isDark), borderColor: isDark ? `${colors.border}55` : `${colors.border}40` }]}>
             <Text style={[styles.trackPanelLabel, { color: colors.textSecondary }]}>LOG RESULT</Text>
             <View style={styles.trackResultRow}>
               <View style={styles.trackResultField}>
                 <Text style={[styles.trackFieldLabel, { color: colors.textMuted }]}>TIME / CAP</Text>
                 <TextInput
-                  style={[styles.trackInputWrapLarge, styles.trackInputTextLg, { backgroundColor: isDark ? '#1e1e1e' : '#f0f0f0', color: colors.text }]}
+                  style={[styles.trackInputWrapLarge, styles.trackInputTextLg, { backgroundColor: themed(workoutInk.field, isDark), color: colors.text }]}
                   value={log?.timeCap ?? ''}
                   placeholder="12:30"
                   placeholderTextColor={colors.textMuted}
@@ -2992,7 +2996,7 @@ export default function WorkoutScreen() {
               <View style={styles.trackResultField}>
                 <Text style={[styles.trackFieldLabel, { color: colors.textMuted }]}>SCORE / ROUNDS</Text>
                 <TextInput
-                  style={[styles.trackInputWrapLarge, styles.trackInputTextLg, { backgroundColor: isDark ? '#1e1e1e' : '#f0f0f0', color: colors.text }]}
+                  style={[styles.trackInputWrapLarge, styles.trackInputTextLg, { backgroundColor: themed(workoutInk.field, isDark), color: colors.text }]}
                   value={log?.scoreRounds ?? ''}
                   placeholder="e.g. 5+2"
                   placeholderTextColor={colors.textMuted}
@@ -3003,7 +3007,7 @@ export default function WorkoutScreen() {
             </View>
             <Text style={[styles.trackFieldLabel, { color: colors.textMuted, marginTop: 8 }]}>NOTES (OPTIONAL)</Text>
             <TextInput
-              style={[styles.trackInputWrapLarge, styles.trackInputTextLg, { backgroundColor: isDark ? '#1e1e1e' : '#f0f0f0', color: colors.text }]}
+              style={[styles.trackInputWrapLarge, styles.trackInputTextLg, { backgroundColor: themed(workoutInk.field, isDark), color: colors.text }]}
               value={log?.notes ?? ''}
               placeholder="Rx / Scaled, notes..."
               placeholderTextColor={colors.textMuted}
@@ -3012,19 +3016,19 @@ export default function WorkoutScreen() {
               returnKeyType="default"
             />
             <TouchableOpacity
-              style={[styles.trackSaveBtn, { backgroundColor: isCrossFit ? '#06b6d4' : '#60a5fa' }]}
+              style={[styles.trackSaveBtn, { backgroundColor: isCrossFit ? workoutAccent.cyan : workoutAccent.timed }]}
               onPress={() => handleMarkExerciseDone(ex.id, ex)}
               activeOpacity={0.8}
             >
-              <PlatformIcon name="check" size={12} color={getContrastTextColor(isCrossFit ? '#06b6d4' : '#60a5fa')} />
-              <Text style={[styles.trackDoneBtnText, { color: getContrastTextColor(isCrossFit ? '#06b6d4' : '#60a5fa') }]}>Save</Text>
+              <PlatformIcon name="check" size={12} color={getContrastTextColor(isCrossFit ? workoutAccent.cyan : workoutAccent.timed)} />
+              <Text style={[styles.trackDoneBtnText, { color: getContrastTextColor(isCrossFit ? workoutAccent.cyan : workoutAccent.timed) }]}>Save</Text>
             </TouchableOpacity>
           </View>
         </View>
       );
     }
 
-    const _logSetsCardStyle: ViewStyle[] = [styles.logSetsCard, { backgroundColor: isDark ? 'rgba(20,20,20,0.98)' : 'rgba(0,0,0,0.04)', borderColor: isDark ? `${colors.border}55` : `${colors.border}40` }];
+    const _logSetsCardStyle: ViewStyle[] = [styles.logSetsCard, { backgroundColor: themed(workoutInk.logCard, isDark), borderColor: isDark ? `${colors.border}55` : `${colors.border}40` }];
     const _trackPanelStyle: ViewStyle[] = [styles.trackPanel, { backgroundColor: 'transparent', borderTopColor: `${colors.border}30` }];
 
     if (isCardioStyle) {
@@ -3036,7 +3040,7 @@ export default function WorkoutScreen() {
               <View style={styles.trackResultField}>
                 <Text style={[styles.trackFieldLabel, { color: colors.textMuted }]}>DURATION (MM:SS)</Text>
                 <TextInput
-                  style={[styles.trackInputWrapLarge, styles.trackInputTextLg, { backgroundColor: isDark ? '#1e1e1e' : '#f0f0f0', color: colors.text }]}
+                  style={[styles.trackInputWrapLarge, styles.trackInputTextLg, { backgroundColor: themed(workoutInk.field, isDark), color: colors.text }]}
                   value={log?.duration ?? ''}
                   placeholder="30:00"
                   placeholderTextColor={colors.textMuted}
@@ -3048,7 +3052,7 @@ export default function WorkoutScreen() {
               <View style={styles.trackResultField}>
                 <Text style={[styles.trackFieldLabel, { color: colors.textMuted }]}>DISTANCE (KM)</Text>
                 <TextInput
-                  style={[styles.trackInputWrapLarge, styles.trackInputTextLg, { backgroundColor: isDark ? '#1e1e1e' : '#f0f0f0', color: colors.text }]}
+                  style={[styles.trackInputWrapLarge, styles.trackInputTextLg, { backgroundColor: themed(workoutInk.field, isDark), color: colors.text }]}
                   value={log?.distance ?? ''}
                   placeholder="5.0"
                   placeholderTextColor={colors.textMuted}
@@ -3079,7 +3083,7 @@ export default function WorkoutScreen() {
             <View style={styles.trackResultField}>
               <Text style={[styles.trackFieldLabel, { color: colors.textMuted }]}>TIME (MM:SS)</Text>
               <TextInput
-                style={[styles.trackInputWrapLarge, styles.trackInputTextLg, { backgroundColor: isDark ? '#1e1e1e' : '#f0f0f0', color: colors.text }]}
+                style={[styles.trackInputWrapLarge, styles.trackInputTextLg, { backgroundColor: themed(workoutInk.field, isDark), color: colors.text }]}
                 value={log?.timeCap ?? ''}
                 placeholder="2:45"
                 placeholderTextColor={colors.textMuted}
@@ -3143,7 +3147,7 @@ export default function WorkoutScreen() {
           onPress={() => handleMarkExerciseDone(ex.id, ex)}
           activeOpacity={0.8}
         >
-          <PlatformIcon name="check" size={12} color="#fff" />
+          <PlatformIcon name="check" size={12} color={WHITE} />
           <Text style={styles.trackDoneBtnText}>Complete</Text>
         </TouchableOpacity>
       </View>
@@ -3196,10 +3200,10 @@ export default function WorkoutScreen() {
               }}
               activeOpacity={0.75}
               hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 28, borderRadius: 999, backgroundColor: `${currentAccent}1f` }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 28, borderRadius: radius.pill, backgroundColor: `${currentAccent}1f` }}
             >
               <PlatformIcon name="clock" size={12} color={currentAccent} strokeWidth={2.4} />
-              <Text style={{ fontSize: 13, ...FONT.semibold, color: currentAccent }}>{formatRest(restFor(ex))}</Text>
+              <Text style={{ fontSize: TYPE_SIZE.footnote, ...FONT.semibold, color: currentAccent }}>{formatRest(restFor(ex))}</Text>
             </TouchableOpacity>
           ) : (
             <Text style={[styles.groupRest, { color: colors.textSecondary }]}>{ex.rest}</Text>
@@ -3251,7 +3255,7 @@ export default function WorkoutScreen() {
               accessibilityLabel={`Rest ${formatRest(restFor(ex))}. Tap to change.`}
             >
               <PlatformIcon name="clock" size={12} color={currentAccent} strokeWidth={2.4} />
-              <Text style={{ fontSize: 13, ...FONT.medium, color: currentAccent }}>Rest {formatRest(restFor(ex))}</Text>
+              <Text style={{ fontSize: TYPE_SIZE.footnote, ...FONT.medium, color: currentAccent }}>Rest {formatRest(restFor(ex))}</Text>
               <PlatformIcon name="chevron-right" size={11} color={currentAccent} strokeWidth={2.6} />
             </TouchableOpacity>
           )}
@@ -3288,7 +3292,7 @@ export default function WorkoutScreen() {
               accessibilityLabel={`Rest ${formatRest(restFor(ex))}. Tap to change.`}
             >
               <PlatformIcon name="clock" size={12} color={currentAccent} strokeWidth={2.4} />
-              <Text style={{ fontSize: 13, ...FONT.medium, color: currentAccent }}>Rest {formatRest(restFor(ex))}</Text>
+              <Text style={{ fontSize: TYPE_SIZE.footnote, ...FONT.medium, color: currentAccent }}>Rest {formatRest(restFor(ex))}</Text>
               <PlatformIcon name="chevron-right" size={11} color={currentAccent} strokeWidth={2.6} />
             </TouchableOpacity>
           )}
@@ -3324,7 +3328,7 @@ export default function WorkoutScreen() {
               accessibilityLabel={`Rest ${formatRest(restFor(ex))}. Tap to change.`}
             >
               <PlatformIcon name="clock" size={12} color={currentAccent} strokeWidth={2.4} />
-              <Text style={{ fontSize: 13, ...FONT.medium, color: currentAccent }}>Rest {formatRest(restFor(ex))}</Text>
+              <Text style={{ fontSize: TYPE_SIZE.footnote, ...FONT.medium, color: currentAccent }}>Rest {formatRest(restFor(ex))}</Text>
               <PlatformIcon name="chevron-right" size={11} color={currentAccent} strokeWidth={2.6} />
             </TouchableOpacity>
           )}
@@ -3408,10 +3412,10 @@ export default function WorkoutScreen() {
               <TouchableOpacity
                 onPress={() => handleDeleteExercise(ex.id)}
                 hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
-                style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: SEMANTIC.danger, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}
+                style={{ width: 24, height: 24, borderRadius: radius.sub, backgroundColor: SEMANTIC.danger, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}
                 accessibilityLabel={`Delete ${ex.name}`}
               >
-                <PlatformIcon name="minus" size={13} color="#fff" strokeWidth={3} />
+                <PlatformIcon name="minus" size={13} color={WHITE} strokeWidth={3} />
               </TouchableOpacity>
             )}
             {infoContent}
@@ -3907,11 +3911,11 @@ export default function WorkoutScreen() {
 
   const render75HardContent = useCallback(() => {
     if (!workout || !sessions75Hard) return null;
-    const monoColor = isDark ? '#ffffff' : '#111111';
+    const monoColor = themed(workoutInk.strong, isDark);
     return (
       <>
         <View style={[hardStyles.mentalHeader, { borderBottomColor: `${colors.border}40` }]}>
-          <Text style={[hardStyles.mentalText, { color: isDark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.35)' }]}>
+          <Text style={[hardStyles.mentalText, { color: isDark ? white(0.35) : black(0.35) }]}>
             MENTAL TOUGHNESS REQUIRED
           </Text>
         </View>
@@ -4087,7 +4091,7 @@ export default function WorkoutScreen() {
                 }}
               >
                 <TopBarElapsedTimer elapsed={workoutElapsed} isPaused={tracking.isPaused} />
-                <PlatformIcon name="rotate-ccw" size={16} color="rgba(255,255,255,0.55)" strokeWidth={2} />
+                <PlatformIcon name="rotate-ccw" size={16} color={white(0.55)} strokeWidth={2} />
               </TouchableOpacity>
             ) : null
           }
@@ -4157,7 +4161,7 @@ export default function WorkoutScreen() {
           <View style={[styles.coreStyleBanner, styles.proPlanBanner, { backgroundColor: colors.card, borderColor: cardBorder }]}>
             <View style={styles.proPlanBannerContent}>
               <View style={[styles.proPlanBannerIcon, { backgroundColor: '#f59e0b18' }]}>
-                <PlatformIcon name="info" size={14} color="#f59e0b" />
+                <PlatformIcon name="info" size={14} color={workoutAccent.amber} />
               </View>
               <View style={styles.proPlanBannerCopy}>
                 <Text style={[styles.proPlanBannerTitle, { color: colors.text }]} numberOfLines={1}>
@@ -4220,9 +4224,9 @@ export default function WorkoutScreen() {
                 style={styles.workoutInfoCard}
               >
                 <View style={{ alignItems: 'center', paddingHorizontal: 16, paddingTop: 20, paddingBottom: 4 }}>
-                  <Text style={{ fontSize: 36, marginBottom: 10 }}>⏸️</Text>
-                  <Text style={{ fontSize: 22, ...FONT.bold, color: colors.text, marginBottom: 4 }}>Plan Paused</Text>
-                  <Text style={{ fontSize: 14, ...FONT.regular, color: colors.textSecondary, textAlign: 'center', lineHeight: 20, marginBottom: 4 }}>
+                  <Text style={{ fontSize: TYPE_SIZE.hero, marginBottom: 10 }}>⏸️</Text>
+                  <Text style={{ fontSize: TYPE_SIZE.title, ...FONT.bold, color: colors.text, marginBottom: 4 }}>Plan Paused</Text>
+                  <Text style={{ fontSize: TYPE_SIZE.small, ...FONT.regular, color: colors.textSecondary, textAlign: 'center', lineHeight: 20, marginBottom: 4 }}>
                     {'Your training plan is on hold. Resume it in the Plan drawer when you\'re ready.'}
                   </Text>
                 </View>
@@ -4258,15 +4262,15 @@ export default function WorkoutScreen() {
                 testID="rest-day-card"
               >
                 <View style={{ alignItems: 'center', paddingHorizontal: 16, paddingTop: 20, paddingBottom: 4 }}>
-                  <Text style={{ fontSize: 36, marginBottom: 10 }}>🌙</Text>
-                  <Text style={{ fontSize: 22, ...FONT.bold, color: colors.text, marginBottom: 4 }}>Recovery Day</Text>
+                  <Text style={{ fontSize: TYPE_SIZE.hero, marginBottom: 10 }}>🌙</Text>
+                  <Text style={{ fontSize: TYPE_SIZE.title, ...FONT.bold, color: colors.text, marginBottom: 4 }}>Recovery Day</Text>
                   {ctx.activePlan && todayPrescription && (
-                    <Text style={{ fontSize: 13, ...FONT.medium, color: colors.textMuted, marginBottom: 12 }}>
+                    <Text style={{ fontSize: TYPE_SIZE.footnote, ...FONT.medium, color: colors.textMuted, marginBottom: 12 }}>
                       {`Week ${pwApWeek} · ${PHASE_DISPLAY_NAMES[todayPrescription.phase as PlanPhase] ?? todayPrescription.phase}`}
                     </Text>
                   )}
                   {!!todayPrescription?.rest_suggestion && (
-                    <Text style={{ fontSize: 14, ...FONT.regular, color: colors.textSecondary, textAlign: 'center', lineHeight: 20, marginBottom: 4 }}>
+                    <Text style={{ fontSize: TYPE_SIZE.small, ...FONT.regular, color: colors.textSecondary, textAlign: 'center', lineHeight: 20, marginBottom: 4 }}>
                       {todayPrescription.rest_suggestion}
                     </Text>
                   )}
@@ -4466,9 +4470,9 @@ export default function WorkoutScreen() {
                 activeOpacity={0.7}
                 testID="tab-pre-workout"
               >
-                <PlatformIcon name="flame" size={15} color={activePanel === 0 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.3)'} />
+                <PlatformIcon name="flame" size={15} color={activePanel === 0 ? white(0.95) : white(0.3)} />
                 <Text style={[styles.tabLabel, {
-                  color: activePanel === 0 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.3)',
+                  color: activePanel === 0 ? white(0.95) : white(0.3),
                   ...(activePanel === 0 ? FONT.semibold : FONT.medium),
                 }]}>
                   Warm-Up
@@ -4484,9 +4488,9 @@ export default function WorkoutScreen() {
                 activeOpacity={0.7}
                 testID="tab-workout"
               >
-                <PlatformIcon name="dumbbell" size={15} color={activePanel === 1 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.3)'} />
+                <PlatformIcon name="dumbbell" size={15} color={activePanel === 1 ? white(0.95) : white(0.3)} />
                 <Text style={[styles.tabLabel, {
-                  color: activePanel === 1 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.3)',
+                  color: activePanel === 1 ? white(0.95) : white(0.3),
                   ...(activePanel === 1 ? FONT.semibold : FONT.medium),
                 }]}>
                   Workout
@@ -4502,9 +4506,9 @@ export default function WorkoutScreen() {
                 activeOpacity={0.7}
                 testID="tab-post-workout"
               >
-                <PlatformIcon name="heart" size={15} color={activePanel === 2 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.3)'} />
+                <PlatformIcon name="heart" size={15} color={activePanel === 2 ? white(0.95) : white(0.3)} />
                 <Text style={[styles.tabLabel, {
-                  color: activePanel === 2 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.3)',
+                  color: activePanel === 2 ? white(0.95) : white(0.3),
                   ...(activePanel === 2 ? FONT.semibold : FONT.medium),
                 }]}>
                   Cool-Down
@@ -4551,7 +4555,7 @@ export default function WorkoutScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={editMode ? 'Finish editing' : 'Edit workout'}
               >
-                <Text style={{ fontSize: 16, color: currentAccent, ...(editMode ? FONT.bold : FONT.medium) }}>
+                <Text style={{ fontSize: TYPE_SIZE.callout, color: currentAccent, ...(editMode ? FONT.bold : FONT.medium) }}>
                   {editMode ? 'Done' : 'Edit'}
                 </Text>
               </TouchableOpacity>
@@ -4595,7 +4599,7 @@ export default function WorkoutScreen() {
                     accessibilityLabel="Add to workout"
                   >
                     <PlatformIcon name="plus" size={16} color={colors.textMuted} strokeWidth={2.4} />
-                    <Text style={{ fontSize: 15, ...FONT.semibold, color: colors.textMuted }}>Add to workout</Text>
+                    <Text style={{ fontSize: TYPE_SIZE.subhead, ...FONT.semibold, color: colors.textMuted }}>Add to workout</Text>
                   </TouchableOpacity>
                   {/* Tapping the row expands it in place into matching dotted rows. */}
                   {addMenuVisible && (
@@ -4613,7 +4617,7 @@ export default function WorkoutScreen() {
                           testID={`add-${item.mode}`}
                         >
                           <PlatformIcon name={item.icon} size={15} color={colors.textMuted} strokeWidth={2.2} />
-                          <Text style={{ fontSize: 15, ...FONT.semibold, color: colors.textMuted }}>{item.label}</Text>
+                          <Text style={{ fontSize: TYPE_SIZE.subhead, ...FONT.semibold, color: colors.textMuted }}>{item.label}</Text>
                         </TouchableOpacity>
                       ))}
                     </View>
@@ -4636,22 +4640,22 @@ export default function WorkoutScreen() {
           <View style={[styles.checklistCard, {
             marginHorizontal: 16,
             marginTop: 10,
-            backgroundColor: isDark ? 'rgba(248,113,22,0.06)' : 'rgba(248,113,22,0.05)',
-            borderColor: isDark ? 'rgba(248,113,22,0.18)' : 'rgba(248,113,22,0.15)',
+            backgroundColor: isDark ? withAlpha(BRAND_ORANGE, 0.06) : withAlpha(BRAND_ORANGE, 0.05),
+            borderColor: isDark ? withAlpha(BRAND_ORANGE, 0.18) : withAlpha(BRAND_ORANGE, 0.15),
           }]}>
             <View style={[styles.checklistAccentBar, { backgroundColor: BRAND_ORANGE }]} />
             <View style={[styles.checklistSectionHeader, warmupChecked.size === (workout?.warmup?.length ?? 0) && warmupChecked.size > 0 && { opacity: 0.5 }]}>
-              <View style={[styles.checklistSectionIconBadge, { backgroundColor: 'rgba(248,113,22,0.15)' }]}>
+              <View style={[styles.checklistSectionIconBadge, { backgroundColor: withAlpha(BRAND_ORANGE, 0.15) }]}>
                 <PlatformIcon name="flame" size={13} color={BRAND_ORANGE} />
               </View>
               <Text style={[styles.checklistSectionLabel, { color: colors.text }]}>WARM-UP</Text>
               <View style={{ flex: 1 }} />
               {warmupChecked.size === (workout?.warmup?.length ?? 0) && warmupChecked.size > 0 ? (
                 <View style={styles.checklistProgressPillDone}>
-                  <PlatformIcon name="check" size={11} color="#fff" />
+                  <PlatformIcon name="check" size={11} color={WHITE} />
                 </View>
               ) : (
-                <View style={[styles.checklistProgressPill, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }]}>
+                <View style={[styles.checklistProgressPill, { backgroundColor: isDark ? white(0.08) : black(0.06) }]}>
                   <Text style={[styles.checklistProgressText, { color: colors.textSecondary }]}>
                     {warmupChecked.size}/{workout?.warmup?.length ?? 0}
                   </Text>
@@ -4664,7 +4668,7 @@ export default function WorkoutScreen() {
               return (
                 <TouchableOpacity
                   key={idx}
-                  style={[styles.checklistRow, !isLast && { borderBottomWidth: 1, borderBottomColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)' }]}
+                  style={[styles.checklistRow, !isLast && { borderBottomWidth: 1, borderBottomColor: isDark ? white(0.06) : black(0.06) }]}
                   onPress={() => {
                     handleToggleWarmupItem(idx);
                     if (Platform.OS !== 'web') Haptics.selectionAsync();
@@ -4673,8 +4677,8 @@ export default function WorkoutScreen() {
                 >
                   <View style={[
                     styles.checklistCheckbox,
-                    { borderColor: isChecked ? BRAND_ORANGE : isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.2)' },
-                    isChecked && { backgroundColor: 'rgba(248,113,22,0.15)' },
+                    { borderColor: isChecked ? BRAND_ORANGE : isDark ? white(0.2) : black(0.2) },
+                    isChecked && { backgroundColor: withAlpha(BRAND_ORANGE, 0.15) },
                   ]}>
                     {isChecked && <PlatformIcon name="check" size={11} color={BRAND_ORANGE} strokeWidth={3} />}
                   </View>
@@ -4710,8 +4714,8 @@ export default function WorkoutScreen() {
             {
               marginHorizontal: 16,
               marginTop: 10,
-              backgroundColor: isDark ? 'rgba(34,34,34,0.98)' : 'rgba(235,235,235,0.98)',
-              borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
+              backgroundColor: themed(workoutInk.floating, isDark),
+              borderColor: isDark ? white(0.1) : black(0.1),
             },
           ]}>
             <TouchableOpacity
@@ -4719,10 +4723,10 @@ export default function WorkoutScreen() {
               onPress={() => setInfoLabel('CORE FINISHER')}
               activeOpacity={0.7}
             >
-              <View style={[styles.coreFinisherIconBadge, { backgroundColor: 'rgba(34,197,94,0.1)' }]}>
-                <PlatformIcon name="target" size={13} color="rgba(34,197,94,0.7)" />
+              <View style={[styles.coreFinisherIconBadge, { backgroundColor: withAlpha(SEMANTIC.success, 0.1) }]}>
+                <PlatformIcon name="target" size={13} color={withAlpha(SEMANTIC.success, 0.7)} />
               </View>
-              <Text style={[styles.coreFinisherLabel, { color: 'rgba(255,255,255,0.9)' }]}>Core Finisher</Text>
+              <Text style={[styles.coreFinisherLabel, { color: white(0.9) }]}>Core Finisher</Text>
             </TouchableOpacity>
             {workout.coreFinisher.slice(0, 1).map((ex, idx) => {
               const isCompleted = tracking.exerciseLogs[ex.id]?.completed === true;
@@ -4785,12 +4789,12 @@ export default function WorkoutScreen() {
             {
               marginHorizontal: 16,
               marginTop: 10,
-              backgroundColor: isDark ? 'rgba(34,34,34,0.98)' : 'rgba(235,235,235,0.98)',
-              borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
+              backgroundColor: themed(workoutInk.floating, isDark),
+              borderColor: isDark ? white(0.1) : black(0.1),
             },
           ]}>
-            <View style={[styles.cardioStandaloneHeader, { borderBottomWidth: 1, borderBottomColor: 'rgba(139,92,246,0.2)' }]}>
-              <View style={[styles.cardioStandaloneIconBadge, { backgroundColor: 'rgba(139,92,246,0.15)' }]}>
+            <View style={[styles.cardioStandaloneHeader, { borderBottomWidth: 1, borderBottomColor: withAlpha(SEMANTIC.recovery, 0.2) }]}>
+              <View style={[styles.cardioStandaloneIconBadge, { backgroundColor: withAlpha(SEMANTIC.recovery, 0.15) }]}>
                 <PlatformIcon name="activity" size={13} color={SEMANTIC.recovery} />
               </View>
               <TouchableOpacity onPress={() => setInfoLabel('Cardio')} activeOpacity={0.7}>
@@ -4876,22 +4880,22 @@ export default function WorkoutScreen() {
           <View style={[styles.checklistCard, {
             marginHorizontal: 16,
             marginTop: 10,
-            backgroundColor: isDark ? 'rgba(6,182,212,0.06)' : 'rgba(6,182,212,0.05)',
-            borderColor: isDark ? 'rgba(6,182,212,0.18)' : 'rgba(6,182,212,0.15)',
+            backgroundColor: isDark ? withAlpha(workoutAccent.cyan, 0.06) : withAlpha(workoutAccent.cyan, 0.05),
+            borderColor: isDark ? withAlpha(workoutAccent.cyan, 0.18) : withAlpha(workoutAccent.cyan, 0.15),
           }]}>
-            <View style={[styles.checklistAccentBar, { backgroundColor: '#06b6d4' }]} />
+            <View style={[styles.checklistAccentBar, { backgroundColor: workoutAccent.cyan }]} />
             <View style={[styles.checklistSectionHeader, cooldownChecked.size === workout.cooldown.length && cooldownChecked.size > 0 && { opacity: 0.5 }]}>
-              <View style={[styles.checklistSectionIconBadge, { backgroundColor: 'rgba(6,182,212,0.15)' }]}>
-                <PlatformIcon name="snowflake" size={13} color="#06b6d4" />
+              <View style={[styles.checklistSectionIconBadge, { backgroundColor: withAlpha(workoutAccent.cyan, 0.15) }]}>
+                <PlatformIcon name="snowflake" size={13} color={workoutAccent.cyan} />
               </View>
               <Text style={[styles.checklistSectionLabel, { color: colors.text }]}>COOL-DOWN</Text>
               <View style={{ flex: 1 }} />
               {cooldownChecked.size === workout.cooldown.length && cooldownChecked.size > 0 ? (
                 <View style={styles.checklistProgressPillDone}>
-                  <PlatformIcon name="check" size={11} color="#fff" />
+                  <PlatformIcon name="check" size={11} color={WHITE} />
                 </View>
               ) : (
-                <View style={[styles.checklistProgressPill, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }]}>
+                <View style={[styles.checklistProgressPill, { backgroundColor: isDark ? white(0.08) : black(0.06) }]}>
                   <Text style={[styles.checklistProgressText, { color: colors.textSecondary }]}>
                     {cooldownChecked.size}/{workout.cooldown.length}
                   </Text>
@@ -4904,7 +4908,7 @@ export default function WorkoutScreen() {
               return (
                 <TouchableOpacity
                   key={idx}
-                  style={[styles.checklistRow, !isLast && { borderBottomWidth: 1, borderBottomColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)' }]}
+                  style={[styles.checklistRow, !isLast && { borderBottomWidth: 1, borderBottomColor: isDark ? white(0.06) : black(0.06) }]}
                   onPress={() => {
                     const next = new Set(cooldownChecked);
                     if (next.has(idx)) next.delete(idx); else next.add(idx);
@@ -4916,10 +4920,10 @@ export default function WorkoutScreen() {
                 >
                   <View style={[
                     styles.checklistCheckbox,
-                    { borderColor: isChecked ? '#06b6d4' : isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.2)' },
-                    isChecked && { backgroundColor: 'rgba(6,182,212,0.15)' },
+                    { borderColor: isChecked ? workoutAccent.cyan : isDark ? white(0.2) : black(0.2) },
+                    isChecked && { backgroundColor: withAlpha(workoutAccent.cyan, 0.15) },
                   ]}>
-                    {isChecked && <PlatformIcon name="check" size={11} color="#06b6d4" strokeWidth={3} />}
+                    {isChecked && <PlatformIcon name="check" size={11} color={workoutAccent.cyan} strokeWidth={3} />}
                   </View>
                   <View style={styles.checklistRowInfo}>
                     <Text style={[
@@ -4932,7 +4936,7 @@ export default function WorkoutScreen() {
                     </Text>
                   </View>
                   <TouchableOpacity
-                    onPress={() => setItemDetail({ name: item.name, description: item.description, color: '#06b6d4', type: 'cooldown' })}
+                    onPress={() => setItemDetail({ name: item.name, description: item.description, color: workoutAccent.cyan, type: 'cooldown' })}
                     activeOpacity={0.7}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
@@ -4951,22 +4955,22 @@ export default function WorkoutScreen() {
           <View style={[styles.checklistCard, {
             marginHorizontal: 16,
             marginTop: 10,
-            backgroundColor: isDark ? 'rgba(139,92,246,0.06)' : 'rgba(139,92,246,0.05)',
-            borderColor: isDark ? 'rgba(139,92,246,0.18)' : 'rgba(139,92,246,0.15)',
+            backgroundColor: isDark ? withAlpha(SEMANTIC.recovery, 0.06) : withAlpha(SEMANTIC.recovery, 0.05),
+            borderColor: isDark ? withAlpha(SEMANTIC.recovery, 0.18) : withAlpha(SEMANTIC.recovery, 0.15),
           }]}>
             <View style={[styles.checklistAccentBar, { backgroundColor: SEMANTIC.recovery }]} />
             <View style={[styles.checklistSectionHeader, recoveryChecked.size === workout.recovery.length && recoveryChecked.size > 0 && { opacity: 0.5 }]}>
-              <View style={[styles.checklistSectionIconBadge, { backgroundColor: 'rgba(139,92,246,0.15)' }]}>
+              <View style={[styles.checklistSectionIconBadge, { backgroundColor: withAlpha(SEMANTIC.recovery, 0.15) }]}>
                 <PlatformIcon name="heart" size={13} color={SEMANTIC.recovery} />
               </View>
               <Text style={[styles.checklistSectionLabel, { color: colors.text }]}>Recovery</Text>
               <View style={{ flex: 1 }} />
               {recoveryChecked.size === workout.recovery.length && recoveryChecked.size > 0 ? (
                 <View style={styles.checklistProgressPillDone}>
-                  <PlatformIcon name="check" size={11} color="#fff" />
+                  <PlatformIcon name="check" size={11} color={WHITE} />
                 </View>
               ) : (
-                <View style={[styles.checklistProgressPill, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }]}>
+                <View style={[styles.checklistProgressPill, { backgroundColor: isDark ? white(0.08) : black(0.06) }]}>
                   <Text style={[styles.checklistProgressText, { color: colors.textSecondary }]}>
                     {recoveryChecked.size}/{workout.recovery.length}
                   </Text>
@@ -4979,7 +4983,7 @@ export default function WorkoutScreen() {
               return (
                 <TouchableOpacity
                   key={idx}
-                  style={[styles.checklistRow, !isLast && { borderBottomWidth: 1, borderBottomColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)' }]}
+                  style={[styles.checklistRow, !isLast && { borderBottomWidth: 1, borderBottomColor: isDark ? white(0.06) : black(0.06) }]}
                   onPress={() => {
                     const next = new Set(recoveryChecked);
                     if (next.has(idx)) next.delete(idx); else next.add(idx);
@@ -4990,8 +4994,8 @@ export default function WorkoutScreen() {
                 >
                   <View style={[
                     styles.checklistCheckbox,
-                    { borderColor: isChecked ? SEMANTIC.recovery : isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.2)' },
-                    isChecked && { backgroundColor: 'rgba(139,92,246,0.15)' },
+                    { borderColor: isChecked ? SEMANTIC.recovery : isDark ? white(0.2) : black(0.2) },
+                    isChecked && { backgroundColor: withAlpha(SEMANTIC.recovery, 0.15) },
                   ]}>
                     {isChecked && <PlatformIcon name="check" size={11} color={SEMANTIC.recovery} strokeWidth={3} />}
                   </View>
@@ -5037,11 +5041,11 @@ export default function WorkoutScreen() {
                       </TouchableOpacity>
                     </View>
                     {addMenuVisible && (
-                      <View style={[styles.addMenuUp, { borderColor: isDark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.10)' }]}>
+                      <View style={[styles.addMenuUp, { borderColor: isDark ? white(0.1) : black(0.1) }]}>
                         {Platform.OS !== 'web' ? (
                           <BlurView intensity={65} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
                         ) : null}
-                        <View style={[styles.addMenuSurface, { backgroundColor: isDark ? 'rgba(20,20,20,0.70)' : 'rgba(255,255,255,0.92)' }]} />
+                        <View style={[styles.addMenuSurface, { backgroundColor: themed(workoutInk.menu, isDark) }]} />
                         {([
                           { label: 'Add Exercise', icon: <PlatformIcon name="plus" size={14} color={colors.textMuted} />, mode: 'exercise' as AddMode },
                           { label: 'Create Superset', icon: <PlatformIcon name="link" size={14} color={colors.textMuted} />, mode: 'superset' as AddMode },
@@ -5049,7 +5053,7 @@ export default function WorkoutScreen() {
                         ]).map((item, idx) => (
                           <TouchableOpacity
                             key={idx}
-                            style={[styles.addMenuItem, idx < 2 && { borderBottomWidth: 1, borderBottomColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)' }]}
+                            style={[styles.addMenuItem, idx < 2 && { borderBottomWidth: 1, borderBottomColor: isDark ? white(0.08) : black(0.08) }]}
                             onPress={() => handleOpenAddSheet(item.mode)}
                             activeOpacity={0.7}
                           >
@@ -5090,21 +5094,21 @@ export default function WorkoutScreen() {
                         gap: 8,
                         paddingVertical: 14,
                         paddingHorizontal: 18,
-                        borderRadius: 999,
+                        borderRadius: radius.pill,
                         overflow: 'hidden',
                       }}
                     >
                       <GlassView intensity={isDark ? 50 : 40} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
                       <PlatformIcon name="plus" size={16} color={colors.textSecondary} strokeWidth={2} />
-                      <Text style={{ ...FONT.semibold, fontSize: 15, color: colors.textSecondary }}>Add Exercise</Text>
+                      <Text style={{ ...FONT.semibold, fontSize: TYPE_SIZE.subhead, color: colors.textSecondary }}>Add Exercise</Text>
                     </TouchableOpacity>
                   </View>
                   {addMenuVisible && (
-                    <View style={[styles.addMenuUp, { borderColor: isDark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.10)' }]}>
+                    <View style={[styles.addMenuUp, { borderColor: isDark ? white(0.1) : black(0.1) }]}>
                       {Platform.OS !== 'web' ? (
                         <BlurView intensity={65} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
                       ) : null}
-                      <View style={[styles.addMenuSurface, { backgroundColor: isDark ? 'rgba(20,20,20,0.70)' : 'rgba(255,255,255,0.92)' }]} />
+                      <View style={[styles.addMenuSurface, { backgroundColor: themed(workoutInk.menu, isDark) }]} />
                       {([
                         { label: 'Add Exercise', icon: <PlatformIcon name="plus" size={14} color={colors.textMuted} />, mode: 'exercise' as AddMode },
                         { label: 'Create Superset', icon: <PlatformIcon name="link" size={14} color={colors.textMuted} />, mode: 'superset' as AddMode },
@@ -5112,7 +5116,7 @@ export default function WorkoutScreen() {
                       ]).map((item, idx) => (
                         <TouchableOpacity
                           key={idx}
-                          style={[styles.addMenuItem, idx < 2 && { borderBottomWidth: 1, borderBottomColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)' }]}
+                          style={[styles.addMenuItem, idx < 2 && { borderBottomWidth: 1, borderBottomColor: isDark ? white(0.08) : black(0.08) }]}
                           onPress={() => handleOpenAddSheet(item.mode)}
                           activeOpacity={0.7}
                         >
@@ -5353,12 +5357,12 @@ export default function WorkoutScreen() {
       />
       <SectionInfoDrawer info={infoLabel ? getInfoContent(infoLabel) : null} onClose={() => setInfoLabel(null)} />
             {activeDragId !== null && (
-        <RNAnimated.View pointerEvents="none" style={[styles.dragGhost, { top: dragGhostAnim, shadowColor: '#000' }]}>
+        <RNAnimated.View pointerEvents="none" style={[styles.dragGhost, { top: dragGhostAnim, shadowColor: BLACK }]}>
           <GlassView intensity={isDark ? 70 : 60} tint={isDark ? 'dark' : 'light'} style={styles.dragGhostGlass}>
             {dragGhostItems.map((item) => (
               <View key={item.id} style={styles.dragGhostRow}>
                 <Text style={[styles.dragGhostName, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
-                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: currentAccent }} />
+                <View style={{ width: 8, height: 8, borderRadius: radius.bar, backgroundColor: currentAccent }} />
               </View>
             ))}
           </GlassView>
@@ -5369,7 +5373,7 @@ export default function WorkoutScreen() {
         <RNAnimated.View
           style={[
             generatingStyles.overlay,
-            { opacity: overlayFadeAnim, backgroundColor: isDark ? 'rgba(8,8,10,0.93)' : 'rgba(255,255,255,0.94)' },
+            { opacity: overlayFadeAnim, backgroundColor: themed(workoutInk.generating, isDark) },
           ]}
           pointerEvents={isGenerating ? 'auto' : 'none'}
         >
@@ -5384,22 +5388,22 @@ export default function WorkoutScreen() {
                   <PlatformIcon name="dumbbell" size={42} color={currentAccent} strokeWidth={1.8} />
                 </RNAnimated.View>
               </RNAnimated.View>
-              <Text style={[generatingStyles.title, { color: isDark ? '#fff' : '#111' }]}>
+              <Text style={[generatingStyles.title, { color: themed(workoutInk.strong, isDark) }]}>
                 Building your workout...
               </Text>
-              <Text style={[generatingStyles.subtitle, { color: isDark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.45)' }]}>
+              <Text style={[generatingStyles.subtitle, { color: isDark ? white(0.45) : black(0.45) }]}>
                 Tailoring to your goals & equipment
               </Text>
               <View style={generatingStyles.etaRow}>
                 {generatingIsAI ? (
                   <>
                     <View style={[generatingStyles.aiDot, { backgroundColor: currentAccent }]} />
-                    <Text style={[generatingStyles.etaText, { color: isDark ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.5)' }]}>
+                    <Text style={[generatingStyles.etaText, { color: isDark ? white(0.55) : black(0.5) }]}>
                       est. 15s{generatingElapsed > 0 ? `  ·  ${generatingElapsed}s` : ''}
                     </Text>
                   </>
                 ) : (
-                  <Text style={[generatingStyles.etaText, { color: isDark ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.38)' }]}>
+                  <Text style={[generatingStyles.etaText, { color: isDark ? white(0.4) : black(0.38) }]}>
                     Ready in just a moment
                   </Text>
                 )}
@@ -5410,7 +5414,7 @@ export default function WorkoutScreen() {
                   activeOpacity={0.7}
                   style={generatingStyles.cancelBtn}
                 >
-                  <Text style={[generatingStyles.cancelText, { color: isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.45)' }]}>
+                  <Text style={[generatingStyles.cancelText, { color: isDark ? white(0.5) : black(0.45) }]}>
                     Cancel
                   </Text>
                 </TouchableOpacity>
@@ -5444,20 +5448,20 @@ const generatingStyles = StyleSheet.create({
   iconWrap: {
     width: 100,
     height: 100,
-    borderRadius: 50,
+    borderRadius: workoutRadius.art,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
   },
   title: {
-    fontSize: 22,
+    fontSize: TYPE_SIZE.title,
     ...FONT.bold,
     letterSpacing: -0.3,
     textAlign: 'center',
   },
   subtitle: {
-    fontSize: 14,
+    fontSize: TYPE_SIZE.small,
     textAlign: 'center',
     marginTop: -8,
   },
@@ -5467,7 +5471,7 @@ const generatingStyles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   cancelText: {
-    fontSize: 16,
+    fontSize: TYPE_SIZE.callout,
     ...FONT.medium,
     letterSpacing: 0.1,
   },
@@ -5480,10 +5484,10 @@ const generatingStyles = StyleSheet.create({
   aiDot: {
     width: 6,
     height: 6,
-    borderRadius: 3,
+    borderRadius: workoutRadius.dot,
   },
   etaText: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.regular,
     letterSpacing: 0.2,
   },
@@ -5496,91 +5500,13 @@ const styles = StyleSheet.create({
   hamburgerLine: {
     width: 14,
     height: 1.5,
-    borderRadius: 1,
+    borderRadius: workoutRadius.hairline,
   },
   menuIconContainer: {
     gap: 3,
   },
-  loadingText: {
-    fontSize: 16,
-    fontWeight: '500' as const,
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 4,
-    gap: 8,
-  },
-  modifyCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-  },
-  modifyLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  modifyTitle: {
-    fontSize: 15,
-    ...FONT.semibold,
-  },
-  modifyRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  modifyDuration: {
-    fontSize: 13,
-  },
-  styleBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-  },
-  styleBadgeDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  styleBadgeText: {
-    fontSize: 10,
-    fontWeight: '800' as const,
-    letterSpacing: 0.7,
-  },
-  startCard: {
-    borderRadius: 14,
-    paddingVertical: 28,
-    alignItems: 'center',
-    gap: 8,
-  },
-  playCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 10,
-    elevation: 8,
-    marginBottom: 4,
-  },
-  startTitle: {
-    fontSize: 18,
-    ...FONT.bold,
-  },
-  startSub: {
-    fontSize: 13,
-  },
   workoutInfoCard: {
-    borderRadius: 26,
+    borderRadius: workoutRadius.card,
     overflow: 'hidden',
   },
   workoutInfoTop: {
@@ -5599,21 +5525,10 @@ const styles = StyleSheet.create({
     alignItems: 'center' as const,
     gap: 10,
   },
-  styleChipInline: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 6,
-  },
   workoutInfoLabel: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.regular,
     letterSpacing: 0,
-  },
-  workoutPlanContext: {
-    fontSize: 12,
-    ...FONT.medium,
-    letterSpacing: 0.1,
-    marginTop: -2,
   },
   workoutInfoTitleRow: {
     flexDirection: 'row' as const,
@@ -5622,15 +5537,15 @@ const styles = StyleSheet.create({
   },
   workoutInfoTitle: {
     flex: 1,
-    fontSize: 30,
+    fontSize: TYPE_SIZE.display,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -0.2,
     lineHeight: 38,
-    color: '#ffffff',
+    color: WHITE,
   },
   workoutInfoSubtitle: {
     flex: 1,
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.regular,
     letterSpacing: 0.1,
     marginTop: -2,
@@ -5641,163 +5556,27 @@ const styles = StyleSheet.create({
     gap: 8,
     minWidth: 0,
   },
-  workoutInfoChips: {
-    flexDirection: 'row' as const,
-    flexWrap: 'wrap' as const,
-    gap: 6,
-  },
-  workoutInfoChip: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 5,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  workoutInfoChipText: {
-    fontSize: 11,
-    ...FONT.medium,
-  },
   shufflePill: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: 5,
-    borderRadius: 10,
+    borderRadius: workoutRadius.field,
     borderWidth: 1,
     paddingHorizontal: 9,
     paddingVertical: 5,
   },
   shufflePillText: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.semibold,
     letterSpacing: 0.1,
   },
 
-  workoutInfoDivider: {
-    height: 1,
-  },
   workoutInfoActions: {
     flexDirection: 'row' as const,
     gap: 8,
     paddingHorizontal: 16,
     paddingBottom: 16,
     paddingTop: 4,
-  },
-  muscleGroupsRow: {
-    flexDirection: 'row' as const,
-    flexWrap: 'wrap' as const,
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 8,
-  },
-  muscleTag: {
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  muscleTagText: {
-    fontSize: 11,
-    ...FONT.semibold,
-    letterSpacing: 0.2,
-  },
-  workoutStatsRow: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 16,
-  },
-  workoutStatBlock: {
-    flex: 1,
-    alignItems: 'center' as const,
-    gap: 3,
-  },
-  workoutStatValue: {
-    fontSize: 20,
-    ...FONT.bold,
-    letterSpacing: -0.5,
-  },
-  workoutStatLabel: {
-    fontSize: 11,
-    ...FONT.medium,
-    letterSpacing: 0.2,
-  },
-  workoutStatDivider: {
-    width: 1,
-    height: 28,
-  },
-  warmupSection: {
-    borderRadius: 14,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  sectionGradient: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingTop: 15,
-    paddingBottom: 9,
-  },
-  sectionHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  optionalBadge: {
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  optionalText: {
-    fontSize: 10,
-    fontWeight: '600' as const,
-  },
-  warmupItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderBottomWidth: 1,
-    gap: 12,
-  },
-  warmupInfo: {
-    flex: 1,
-    gap: 2,
-  },
-  warmupName: {
-    fontSize: 18,
-    ...FONT.semibold,
-  },
-  warmupDesc: {
-    fontSize: 11,
-    opacity: 0.55,
-  },
-  doneWarmupBtn: {
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderRadius: 10,
-    paddingVertical: 12,
-    marginHorizontal: 14,
-    marginVertical: 10,
-    alignItems: 'center',
-  },
-  doneWarmupText: {
-    fontSize: 13,
-    fontWeight: '500' as const,
-  },
-  workoutCardioWrap: {
-    borderRadius: 14,
-    overflow: 'hidden',
   },
   workoutSection: {
     borderTopLeftRadius: 26,
@@ -5808,10 +5587,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     marginHorizontal: -12,
   },
-  workoutSectionNoBottomRadius: {
-    borderBottomLeftRadius: 0,
-    borderBottomRightRadius: 0,
-  },
   groupHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -5821,23 +5596,18 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   groupLabel: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     fontWeight: '500' as const,
     letterSpacing: 0.5,
   },
   groupRest: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     fontWeight: '500' as const,
   },
   groupLinkRow: {
     alignItems: 'center',
     paddingVertical: 0,
     paddingLeft: 8,
-  },
-  groupLinkLine: {
-    width: 2,
-    height: 16,
-    borderRadius: 1,
   },
   exerciseRow: {
     flexDirection: 'row',
@@ -5856,36 +5626,21 @@ const styles = StyleSheet.create({
     paddingLeft: 8,
   },
   exerciseName: {
-    fontSize: 17,
+    fontSize: TYPE_SIZE.body,
     ...FONT.semibold,
   },
   exerciseMeta: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.regular,
   },
-  exerciseLast: {
-    fontSize: 10,
-    flex: 1,
-    opacity: 0.55,
-  },
-  exerciseLastRestRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 2,
-  },
-  exerciseRestLabel: {
-    fontSize: 10,
-    opacity: 0.55,
-  },
   rpeText: {
-    fontSize: 10,
+    fontSize: TYPE_SIZE.micro,
     fontStyle: 'italic',
     marginTop: 1,
     opacity: 0.55,
   },
   breathCue: {
-    fontSize: 10,
+    fontSize: TYPE_SIZE.micro,
     fontStyle: 'italic',
     marginTop: 2,
     opacity: 0.55,
@@ -5894,12 +5649,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    borderRadius: 999,
+    borderRadius: radius.pill,
     paddingHorizontal: 11,
     paddingVertical: 6,
   },
   trackBtnText: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     fontWeight: '600' as const,
   },
   trackDisclosureButton: {
@@ -5918,7 +5673,7 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     zIndex: 1000,
-    borderRadius: 20,
+    borderRadius: radius.group,
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.28,
     shadowRadius: 20,
@@ -5926,7 +5681,7 @@ const styles = StyleSheet.create({
     transform: [{ scale: 1.04 as number }],
   },
   dragGhostGlass: {
-    borderRadius: 20,
+    borderRadius: radius.group,
     borderCurve: 'continuous' as const,
     overflow: 'hidden' as const,
     paddingHorizontal: 18,
@@ -5939,13 +5694,13 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   dragGhostName: {
-    fontSize: 15,
+    fontSize: TYPE_SIZE.subhead,
     ...FONT.semibold,
     flex: 1,
   },
   dropIndicator: {
     height: 2,
-    borderRadius: 1,
+    borderRadius: workoutRadius.hairline,
     marginHorizontal: 10,
     marginVertical: 1,
   },
@@ -5962,12 +5717,12 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   trackSetLabel: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     fontWeight: '500' as const,
     width: 42,
   },
   trackSetValue: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
   },
   trackDoneBtn: {
     flexDirection: 'row',
@@ -5975,18 +5730,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 4,
     borderWidth: 1.5,
-    borderRadius: 999,
+    borderRadius: radius.pill,
     paddingHorizontal: 14,
     paddingVertical: 7,
   },
   trackDoneBtnText: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     fontWeight: '600' as const,
   },
   doneCheckbox: {
     width: 31,
     height: 31,
-    borderRadius: 7,
+    borderRadius: workoutRadius.icon,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
@@ -5999,18 +5754,18 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   cfSectionLabel: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.semibold,
     letterSpacing: 0,
     flexShrink: 1,
   },
   wodChip: {
-    borderRadius: 5,
+    borderRadius: workoutRadius.tag,
     paddingHorizontal: 7,
     paddingVertical: 2,
   },
   wodChipText: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.medium,
   },
   hyroxRunDivider: {
@@ -6023,16 +5778,16 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   hyroxRunText: {
-    fontSize: 15,
+    fontSize: TYPE_SIZE.subhead,
     ...FONT.bold,
     letterSpacing: 0.5,
   },
   hyroxRunTarget: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.regular,
   },
   hyroxRunLeg: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.semibold,
     letterSpacing: 0.3,
     opacity: 0.55,
@@ -6045,12 +5800,12 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   hiitCircuitLabel: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.bold,
     letterSpacing: 0.3,
   },
   hiitTimeEst: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
   },
   cardioBlockHeader: {
     flexDirection: 'row',
@@ -6060,12 +5815,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   cardioBlockLabel: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.bold,
     letterSpacing: 0.5,
   },
   cardioFormatBadge: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
   },
   phaseHeader: {
     paddingHorizontal: 14,
@@ -6073,37 +5828,23 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
   },
   phaseLabel: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.bold,
     letterSpacing: 0.8,
-  },
-  addMenu: {
-    position: 'absolute',
-    top: 28,
-    right: 0,
-    width: 170,
-    borderRadius: 12,
-    borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 10,
-    zIndex: 100,
   },
   editRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, marginTop: 6, minHeight: 30 },
   editRowProgress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   editTextBtn: { height: 30, justifyContent: 'center', paddingLeft: 12 },
   addRowWrap: { position: 'relative', marginHorizontal: 16, marginTop: 6, marginBottom: 16 },
-  addRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 54, borderRadius: 18, borderCurve: 'continuous', borderWidth: 1.5, borderStyle: 'dashed' },
+  addRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 54, borderRadius: workoutRadius.tray, borderCurve: 'continuous', borderWidth: 1.5, borderStyle: 'dashed' },
   addMenuUp: {
     position: 'absolute',
     bottom: 54,
     left: 0,
     width: 178,
-    borderRadius: 16,
+    borderRadius: workoutRadius.block,
     borderWidth: 1,
-    shadowColor: '#000',
+    shadowColor: BLACK,
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.30,
     shadowRadius: 14,
@@ -6120,7 +5861,7 @@ const styles = StyleSheet.create({
   addBtnSquare: {
     width: 50,
     height: 50,
-    borderRadius: 25,
+    borderRadius: workoutRadius.bar,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
@@ -6138,17 +5879,9 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   addMenuText: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.medium,
     letterSpacing: 0.1,
-  },
-  cardioSection: {
-    overflow: 'hidden',
-    position: 'relative',
-    borderTopLeftRadius: 0,
-    borderTopRightRadius: 0,
-    borderBottomLeftRadius: 14,
-    borderBottomRightRadius: 14,
   },
   cardioStandaloneCard: {
     borderTopLeftRadius: 26,
@@ -6169,79 +5902,28 @@ const styles = StyleSheet.create({
   cardioStandaloneIconBadge: {
     width: 26,
     height: 26,
-    borderRadius: 8,
+    borderRadius: radius.meta,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
   cardioStandaloneLabel: {
-    fontSize: 15,
+    fontSize: TYPE_SIZE.subhead,
     ...FONT.semibold,
-  },
-  cardioFormat: {
-    fontSize: 12,
-  },
-  cardioItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderBottomWidth: 1,
-    gap: 12,
-  },
-  cardioInfo: {
-    flex: 1,
-    gap: 3,
-  },
-  cardioName: {
-    fontSize: 18,
-    ...FONT.semibold,
-  },
-  cardioMeta: {
-    fontSize: 11,
-    opacity: 0.55,
   },
   cardioProtocol: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.medium,
     marginTop: 2,
     lineHeight: 15,
   },
   cardioNotes: {
-    fontSize: 10,
+    fontSize: TYPE_SIZE.micro,
     fontStyle: 'italic',
     marginTop: 1,
     opacity: 0.55,
   },
-  cooldownSection: {
-    borderRadius: 14,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  recoverySection: {
-    borderRadius: 14,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  recoveryItem: {
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderBottomWidth: 1,
-    gap: 2,
-  },
-  recoveryName: {
-    fontSize: 18,
-    ...FONT.semibold,
-  },
-  recoveryDesc: {
-    fontSize: 11,
-    opacity: 0.55,
-  },
   tabPanel: {
-    borderRadius: 28,
-    overflow: 'hidden',
-  },
-  tabHeaderCard: {
-    borderRadius: 22,
+    borderRadius: radius.card,
     overflow: 'hidden',
   },
   tabContentOuter: {
@@ -6258,20 +5940,20 @@ const styles = StyleSheet.create({
     marginBottom: 5,
     position: 'relative' as const,
     overflow: 'hidden' as const,
-    backgroundColor: 'rgba(20,20,20,0.98)',
-    borderRadius: 25,
+    backgroundColor: workoutInk.tabBar,
+    borderRadius: workoutRadius.bar,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: white(0.08),
   },
   tabIndicator: {
     position: 'absolute' as const,
     top: 6,
     bottom: 6,
     left: 0,
-    borderRadius: 22,
+    borderRadius: workoutRadius.thumb,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    backgroundColor: 'rgba(255,255,255,0.10)',
+    borderColor: white(0.15),
+    backgroundColor: white(0.1),
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.10,
     shadowRadius: 3,
@@ -6287,18 +5969,10 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   tabLabel: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.medium,
     letterSpacing: 0.1,
     includeFontPadding: false,
-  },
-  progressRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    marginTop: 6,
-    marginBottom: -4,
   },
   progressDots: {
     flexDirection: 'row',
@@ -6307,10 +5981,10 @@ const styles = StyleSheet.create({
   progressDot: {
     width: 8,
     height: 8,
-    borderRadius: 4,
+    borderRadius: radius.bar,
   },
   progressHint: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.medium,
     letterSpacing: 0.1,
   },
@@ -6323,60 +5997,22 @@ const styles = StyleSheet.create({
   tabCompleteWrap: {
     marginTop: 4,
   },
-  emptyPanelCard: {
-    alignItems: 'center' as const,
-    paddingVertical: 36,
-    paddingHorizontal: 24,
-    gap: 10,
-  },
-  emptyPanelIconWrap: {
-    width: 68,
-    height: 68,
-    borderRadius: 22,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    marginBottom: 4,
-  },
-  emptyPanelTitle: {
-    fontSize: 16,
-    ...FONT.semibold,
-    letterSpacing: -0.2,
-  },
-  emptyPanelSub: {
-    fontSize: 13,
-    textAlign: 'center' as const,
-    lineHeight: 19,
-    opacity: 0.7,
-  },
   completeBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderRadius: 999,
+    borderRadius: radius.pill,
     paddingVertical: 16,
     flex: 1,
   },
   completeBtnText: {
-    color: '#fff',
-    fontSize: 16,
+    color: WHITE,
+    fontSize: TYPE_SIZE.callout,
     ...FONT.bold,
   },
-  regenBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    paddingVertical: 14,
-  },
-  regenBtnText: {
-    fontSize: 14,
-    fontWeight: '500' as const,
-  },
   checklistCard: {
-    borderRadius: 26,
+    borderRadius: workoutRadius.card,
     overflow: 'hidden' as const,
     borderWidth: 1,
     // Tab content uses inner horizontal padding; this cancels it so cards
@@ -6390,33 +6026,33 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     gap: 8,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(128,128,128,0.1)',
+    borderBottomColor: grey(0.1),
   },
   checklistSectionIconBadge: {
     width: 24,
     height: 24,
-    borderRadius: 7,
+    borderRadius: workoutRadius.icon,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
   checklistSectionLabel: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.semibold,
     letterSpacing: 0,
   },
   checklistProgressPill: {
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 20,
+    borderRadius: radius.group,
   },
   checklistProgressText: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.semibold,
   },
   checklistProgressPillDone: {
     width: 20,
     height: 20,
-    borderRadius: 10,
+    borderRadius: workoutRadius.field,
     backgroundColor: SEMANTIC.success,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
@@ -6431,7 +6067,7 @@ const styles = StyleSheet.create({
   checklistCheckbox: {
     width: 20,
     height: 20,
-    borderRadius: 10,
+    borderRadius: workoutRadius.field,
     borderWidth: 1.5,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
@@ -6446,10 +6082,10 @@ const styles = StyleSheet.create({
   checklistInfoPill: {
     paddingHorizontal: 7,
     paddingVertical: 3,
-    borderRadius: 8,
+    borderRadius: radius.meta,
     borderWidth: 1,
-    borderColor: 'rgba(128,128,128,0.2)',
-    backgroundColor: 'rgba(128,128,128,0.06)',
+    borderColor: grey(0.2),
+    backgroundColor: grey(0.06),
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
@@ -6458,37 +6094,11 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   checklistRowName: {
-    fontSize: 14,
+    fontSize: TYPE_SIZE.small,
     ...FONT.semibold,
   },
   checklistRowDesc: {
-    fontSize: 12,
-  },
-  dateText: {
-    fontSize: 12,
-    fontWeight: '400' as const,
-  },
-  recoverySubCard: {
-    paddingHorizontal: 14,
-    paddingBottom: 8,
-  },
-  recoverySubCardInner: {
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
-    padding: 12,
-    gap: 6,
-  },
-  recoverySubCardRow: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 6,
-  },
-  recoveryBenefit: {
-    fontSize: 13,
-    color: SEMANTIC.danger,
-    fontWeight: '500' as const,
+    fontSize: TYPE_SIZE.caption,
   },
   trackPanelHeader: {
     flexDirection: 'row',
@@ -6502,18 +6112,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  trackPanelDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
   trackPanelLabel: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     fontWeight: '700' as const,
     letterSpacing: 0.9,
-  },
-  trackLastLabel: {
-    fontSize: 11,
   },
   trackTableHeader: {
     flexDirection: 'row',
@@ -6523,7 +6125,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   trackTableCol: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     fontWeight: '700' as const,
     letterSpacing: 0.4,
     textAlign: 'center' as const,
@@ -6531,43 +6133,6 @@ const styles = StyleSheet.create({
   trackSetNumCol: {
     width: 32,
     textAlign: 'center',
-  },
-  trackWeightCol: {
-    flex: 1,
-    marginLeft: 8,
-  },
-  trackRepsCol: {
-    width: 60,
-    marginLeft: 8,
-  },
-  trackDoneCol: {
-    width: 70,
-  },
-  trackInputWrap: {
-    flex: 1,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginLeft: 8,
-  },
-  trackRepsInput: {
-    flex: 0,
-    width: 60,
-  },
-  trackInputText: {
-    fontSize: 16,
-    ...FONT.bold,
-  },
-  trackDoneLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  trackDoneLinkText: {
-    fontSize: 12,
-    fontWeight: '500' as const,
   },
   trackActions: {
     flexDirection: 'row',
@@ -6577,26 +6142,11 @@ const styles = StyleSheet.create({
     gap: 0,
   },
   logSetsCard: {
-    borderRadius: 26,
+    borderRadius: workoutRadius.card,
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 12,
     gap: 0,
-  },
-  logSetsGuideBtn: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 4,
-    flex: 1,
-  },
-  logSetsGuideBtnText: {
-    fontSize: 11,
-    fontWeight: '500' as const,
-    letterSpacing: 0.2,
-  },
-  trackAddSet: {
-    fontSize: 13,
-    fontWeight: '500' as const,
   },
   trackResultRow: {
     flexDirection: 'row',
@@ -6608,17 +6158,17 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   trackFieldLabel: {
-    fontSize: 10,
+    fontSize: TYPE_SIZE.micro,
     fontWeight: '600' as const,
     letterSpacing: 0.5,
   },
   trackInputWrapLarge: {
-    borderRadius: 10,
+    borderRadius: workoutRadius.field,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   trackInputTextLg: {
-    fontSize: 16,
+    fontSize: TYPE_SIZE.callout,
     ...FONT.semibold,
   },
   trackSaveBtn: {
@@ -6627,119 +6177,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 10,
-    borderRadius: 8,
+    borderRadius: radius.meta,
     marginTop: 12,
     alignSelf: 'flex-end',
     paddingHorizontal: 20,
-  },
-  trackRemoveSpacer: {
-    width: 32,
-  },
-  trackRemoveBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(239,68,68,0.15)',
-  },
-  trackWheelLabelW: {
-    width: 96,
-    textAlign: 'center' as const,
-  },
-  trackWheelLabelR: {
-    width: 60,
-    textAlign: 'center' as const,
-  },
-  trackDoneColSpacer: {
-    width: 38,
-  },
-  trackValueChip: {
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  },
-  trackValueChipText: {
-    fontSize: 24,
-    ...FONT.bold,
   },
   trackSetDoneBtn: {
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
     borderWidth: 1,
-    borderRadius: 16,
+    borderRadius: workoutRadius.block,
     width: 32,
     height: 32,
-  },
-  exerciseInfoBtn: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 5,
-    paddingHorizontal: 4,
-    paddingVertical: 4,
-    borderRadius: 6,
-    alignSelf: 'flex-start' as const,
-    marginBottom: 2,
-  },
-  exerciseInfoBtnText: {
-    fontSize: 11,
-    fontWeight: '500' as const,
-    letterSpacing: 0.2,
-  },
-  exInfoIconBtn: {
-    paddingTop: 3,
-    paddingRight: 2,
-  },
-  trackPanelDivider: {
-    width: 1,
-    height: 11,
-    marginHorizontal: 2,
-  },
-  exerciseGuideBtnInline: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 4,
-  },
-  exerciseGuideBtnInlineText: {
-    fontSize: 11,
-    fontWeight: '500' as const,
-    letterSpacing: 0.2,
-  },
-  gripReorderCol: {
-    alignItems: 'center',
-    gap: 2,
-    paddingLeft: 2,
-  },
-  gripArrowBtn: {
-    padding: 2,
-  },
-  sectionInfoBtn: {
-    padding: 4,
-  },
-  warmupPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    gap: 8,
-    overflow: 'hidden',
-  },
-  warmupPillText: {
-    fontSize: 15,
-    ...FONT.semibold,
-  },
-  warmupPillCount: {
-    fontSize: 12,
-  },
-  warmupPillCheck: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: 'rgba(34,197,94,0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   compactMovementRow: {
     flexDirection: 'row',
@@ -6751,7 +6200,7 @@ const styles = StyleSheet.create({
   },
   compactMovementText: {
     flex: 1,
-    fontSize: 15,
+    fontSize: TYPE_SIZE.subhead,
     ...FONT.semibold,
   },
   coreFinisherCard: {
@@ -6769,44 +6218,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(34,197,94,0.1)',
+    borderBottomColor: withAlpha(SEMANTIC.success, 0.1),
   },
   coreFinisherIconBadge: {
     width: 26,
     height: 26,
-    borderRadius: 8,
+    borderRadius: radius.meta,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
   coreFinisherLabel: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     fontWeight: '700' as const,
     letterSpacing: 1,
     ...FONT.bold,
     textTransform: 'uppercase' as const,
   },
-  coreFinisherAIBadge: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 3,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 8,
-    backgroundColor: 'rgba(34,197,94,0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(34,197,94,0.3)',
-  },
-  coreFinisherAIBadgeText: {
-    fontSize: 11,
-    fontWeight: '700' as const,
-    letterSpacing: 0.6,
-    color: 'rgba(34,197,94,0.9)',
-    ...FONT.bold,
-  },
   coreStyleBanner: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    borderRadius: 14,
+    borderRadius: workoutRadius.panel,
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -6820,12 +6251,12 @@ const styles = StyleSheet.create({
   },
   coreStyleBannerText: {
     flex: 1,
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     lineHeight: 19,
   },
   proPlanBanner: {
     alignItems: 'center',
-    borderRadius: 20,
+    borderRadius: radius.group,
     paddingHorizontal: 12,
     paddingVertical: 10,
     marginBottom: 10,
@@ -6840,7 +6271,7 @@ const styles = StyleSheet.create({
   proPlanBannerIcon: {
     width: 28,
     height: 28,
-    borderRadius: 14,
+    borderRadius: workoutRadius.panel,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -6850,23 +6281,23 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   proPlanBannerTitle: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.bold,
   },
   proPlanBannerSubtitle: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     lineHeight: 16,
     ...FONT.regular,
   },
   proPlanBannerCta: {
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: radius.meta,
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
   proPlanBannerCtaText: {
-    color: '#f59e0b',
-    fontSize: 12,
+    color: workoutAccent.amber,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.bold,
   },
   proPlanBannerClose: {
@@ -6889,7 +6320,7 @@ const hardStyles = StyleSheet.create({
     alignItems: 'center' as const,
   },
   mentalText: {
-    fontSize: 10,
+    fontSize: TYPE_SIZE.micro,
     fontWeight: '800' as const,
     letterSpacing: 2.5,
   },
@@ -6900,16 +6331,16 @@ const hardStyles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     marginTop: 4,
-    borderRadius: 8,
+    borderRadius: radius.meta,
     marginHorizontal: 10,
   },
   sessionLabel: {
-    fontSize: 14,
+    fontSize: TYPE_SIZE.small,
     fontWeight: '800' as const,
     letterSpacing: 1.2,
   },
   sessionMeta: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     fontWeight: '500' as const,
   },
 });

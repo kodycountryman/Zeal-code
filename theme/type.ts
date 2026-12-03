@@ -41,6 +41,24 @@ export const IOS_TEXT = {
   caption1: { fontSize: 12, lineHeight: 16 },
 } as const satisfies Record<string, TextStyle>;
 
+/** Bare sizes, for places that set their own weight and line height. Prefer `text` in new screens. */
+export const TYPE_SIZE = {
+  micro: 10,
+  mini: 11,
+  caption: 12,
+  footnote: 13,
+  small: 14,
+  subhead: 15,
+  callout: 16,
+  body: 17,
+  title: 22,
+  stat: 28,
+  display: 30,
+  hero: 36,
+  timer: 44,
+  countdown: 52,
+} as const;
+
 /**
  * Named text styles. Use these instead of raw fontSize/fontFamily in screens.
  * `bigNumber` matches the Home card numbers (Outfit 800, brand display font).

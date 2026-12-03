@@ -19,6 +19,9 @@ import { useNativeUI } from '@/services/breakers';
 import { SegmentedControl, isSegmentedControlAvailable } from '@/modules/zeal-native-sheet/src';
 import { GlassView } from '@/modules/zeal-glass-view/src';
 import { SEMANTIC } from '@/theme';
+import { white } from '@/theme/color';
+import { workoutRadius } from '@/theme/workout';
+import { radius } from '@/theme/shape';
 
 /**
  * The Train tab's mode-switcher. One pill containing two icons
@@ -162,8 +165,8 @@ function ModeToggleIcons({ trailing, trailingStyle }: ModeToggleIconsProps = {})
             styles.bubble,
             {
               width: slotWidth + BUBBLE_OVERHANG * 2,
-              backgroundColor: isDark ? 'rgba(255,255,255,0.20)' : 'rgba(255,255,255,0.70)',
-              borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.50)',
+              backgroundColor: isDark ? white(0.2) : white(0.7),
+              borderColor: isDark ? white(0.12) : white(0.5),
               shadowColor: accent,
             },
             bubbleStyle,
@@ -374,7 +377,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 2,
     paddingVertical: 4,
-    borderRadius: 999,
+    borderRadius: radius.pill,
     borderWidth: 1,
     position: 'relative',
     overflow: 'hidden',
@@ -389,7 +392,7 @@ const styles = StyleSheet.create({
     top: 2,
     bottom: 2,
     left: 0,
-    borderRadius: 999,
+    borderRadius: radius.pill,
     borderWidth: 1,
     overflow: 'hidden',
     shadowOffset: { width: 0, height: 0 },
@@ -419,6 +422,6 @@ const styles = StyleSheet.create({
     right: 2,
     width: 6,
     height: 6,
-    borderRadius: 3,
+    borderRadius: workoutRadius.dot,
   },
 });

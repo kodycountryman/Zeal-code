@@ -19,6 +19,8 @@ export const radius = {
   badge: 6,
   /** Bar caps. */
   bar: 4,
+  /** Fully rounded ends. */
+  pill: 999,
 } as const;
 
 export const space = {

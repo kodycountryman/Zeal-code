@@ -547,6 +547,9 @@ Status: **ACTIVE** (owner asked to start 2026-12-02; one step at a time, each si
   - Seen in the simulator: Logged toast and Undo, one notice, the Live Track finish, remove and save-template pop-ups. Not seen: the other pop-ups, the Health toast, the Android branches
   - Left as is: the inline "Apply X lb to remaining sets?" button (21d candidate); the Zeal Tip and Health import banners are tappable cards, not toasts
 - 21d Workout tab second pass (owner OK for look changes); Run finished screen moved to the drawer look in Phase 20
+  - BUILT 2026-12-03, waiting for owner sign-off: the Workout tab and eight of its parts read zero hardcoded values (audit 1489 to 1019); new `theme/workout.ts`; 111 unused styles removed. No look changes: a script resolved every changed line back to its old value (304 lines, 0 differences)
+  - Seen in the simulator, dark: list, open exercise, running workout with rest timer, warm-up. Not seen: light theme, Android, cool-down and recovery, cardio, core finisher, the generating cover, add menus
+  - Left for 21f: Live Track, the one-set-at-a-time view (`WalkthroughMode`), share cards
 - 21e Leftover cards: Home Outdoor / 75 Hard, in-run section cards
 - 21f Lock down: old shims removed, theme audit at zero
 - 21g Real iOS glass for drawers and toasts (Phase 15)

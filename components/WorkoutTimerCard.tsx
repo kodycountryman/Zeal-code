@@ -25,6 +25,11 @@ import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking, useRestTimeRemaining } from '@/context/WorkoutTrackingContext';
 import { FONT } from '@/constants/typography';
 import { SEMANTIC } from '@/theme';
+import { WHITE, white, black, grey, withAlpha } from '@/theme/color';
+import { TYPE_SIZE } from '@/theme/type';
+import { themed, workoutInk } from '@/theme/workout';
+import { radius } from '@/theme/shape';
+import { BRAND_ORANGE } from '@/theme/color';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -64,7 +69,7 @@ function WorkoutTimerCard({ accent }: { accent: string }) {
   const chipBg = colors.cardSecondary;
   const dividerColor = colors.glass.borderStrong;
   const secondaryBtnBg = colors.glass.control;
-  const iconColor = isDark ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.5)';
+  const iconColor = isDark ? white(0.6) : black(0.5);
 
   // --- Progress bar animation ---
   useEffect(() => {
@@ -220,7 +225,7 @@ function WorkoutTimerCard({ accent }: { accent: string }) {
               onPress={() => handlePreset(preset.seconds)}
               activeOpacity={0.7}
             >
-              <Text style={[styles.presetBtnText, { color: isPresetActive ? accent : (isDark ? '#ccc' : '#555') }]}>
+              <Text style={[styles.presetBtnText, { color: isPresetActive ? accent : (themed(workoutInk.muted, isDark)) }]}>
                 {preset.label}
               </Text>
             </TouchableOpacity>
@@ -263,9 +268,9 @@ function WorkoutTimerCard({ accent }: { accent: string }) {
               <ZealSwitch
                 value={tracking.autoRestTimer}
                 onValueChange={handleAutoRestToggle}
-                trackColor={{ false: isDark ? '#3a3a3a' : '#d1d1d6', true: 'rgba(248,113,22,0.4)' }}
-                thumbColor={'#ffffff'}
-                ios_backgroundColor={isDark ? '#3a3a3a' : '#d1d1d6'}
+                trackColor={{ false: themed(workoutInk.switchTrack, isDark), true: withAlpha(BRAND_ORANGE, 0.4) }}
+                thumbColor={WHITE}
+                ios_backgroundColor={themed(workoutInk.switchTrack, isDark)}
                 style={styles.autoRestSwitch}
               />
             </View>
@@ -340,14 +345,14 @@ const styles = StyleSheet.create({
   presetBtn: {
     flex: 1,
     height: 34,
-    borderRadius: 8,
+    borderRadius: radius.meta,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
     borderColor: 'transparent',
   },
   presetBtnText: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.semibold,
   },
   vertDivider: {
@@ -366,7 +371,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   minimizedTime: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.semibold,
   },
   chevronCancelRow: {
@@ -389,7 +394,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   autoRestLabel: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.semibold,
     letterSpacing: 0.2,
   },
@@ -397,52 +402,24 @@ const styles = StyleSheet.create({
     transform: [{ scaleX: 0.75 }, { scaleY: 0.75 }],
   },
   restLabel: {
-    fontSize: 10,
+    fontSize: TYPE_SIZE.micro,
     ...FONT.semibold,
     letterSpacing: 2,
   },
   countdown: {
-    fontSize: 44,
+    fontSize: TYPE_SIZE.timer,
     ...FONT.bold,
     letterSpacing: -2,
     lineHeight: 50,
   },
-  rightControls: {
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  pauseBtn: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.35,
-    shadowRadius: 6,
-    elevation: 5,
-  },
-  secondaryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
   cancelText: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.medium,
-  },
-  secondaryBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   progressTrack: {
     width: '100%',
     height: 3,
-    backgroundColor: 'rgba(128,128,128,0.15)',
+    backgroundColor: grey(0.15),
   },
   progressFill: {
     height: 3,

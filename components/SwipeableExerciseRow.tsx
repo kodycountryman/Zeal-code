@@ -13,6 +13,8 @@ import Animated, {
   useAnimatedStyle,
   type SharedValue,
 } from 'react-native-reanimated';
+import { withAlpha } from '@/theme/color';
+import { workoutAccent } from '@/theme/workout';
 
 const BTN_SIZE = 52;
 const BTN_DISC = 44; // the glass disc inside each action's touch area
@@ -144,20 +146,20 @@ function SwipeableExerciseRow({
       return (<View style={styles.actionsContainer}>
         <ActionButton
           progress={progress}
-          tint="rgba(10,132,255,0.16)"
-          icon={<PlatformIcon name="info" size={20} color="rgba(10,132,255,1)" strokeWidth={2} />}
+          tint={withAlpha(workoutAccent.iosBlue, 0.16)}
+          icon={<PlatformIcon name="info" size={20} color={withAlpha(workoutAccent.iosBlue, 1)} strokeWidth={2} />}
           onPress={handleInfo}
         />
         <ActionButton
           progress={progress}
-          tint="rgba(255,159,10,0.16)"
-          icon={<PlatformIcon name="arrow-left-right" size={20} color="rgba(255,159,10,1)" strokeWidth={2} />}
+          tint={withAlpha(workoutAccent.iosOrange, 0.16)}
+          icon={<PlatformIcon name="arrow-left-right" size={20} color={withAlpha(workoutAccent.iosOrange, 1)} strokeWidth={2} />}
           onPress={handleSwap}
         />
         <ActionButton
           progress={progress}
-          tint="rgba(255,69,58,0.20)"
-          icon={<PlatformIcon name="trash" size={20} color="rgba(255,69,58,1)" strokeWidth={2} />}
+          tint={withAlpha(workoutAccent.iosRed, 0.2)}
+          icon={<PlatformIcon name="trash" size={20} color={withAlpha(workoutAccent.iosRed, 1)} strokeWidth={2} />}
           onPress={handleDelete}
         />
       </View>);

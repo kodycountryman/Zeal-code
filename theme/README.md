@@ -18,6 +18,7 @@ Why: one edit here restyles the whole app. Spec and roadmap: `docs/design-system
 | **Tab header title** (the name beside the profile button on Home, Workout, Run) | `text.tabTitle` in `theme/type.ts` | `components/NativeHeaderScreen.tsx` |
 | **Toast look and timing** | `theme/toast.ts` | `components/ui/ToastView.tsx` |
 | First-run and sales screens (always-dark Login, walkthrough, Paywall) | `theme/brand.ts` | `app/login.tsx`, `app/walkthrough.tsx`, `PaywallModal`, onboarding headings |
+| Workout tab and its parts (set logger, rest timer, section checklists) | `theme/workout.ts` | `app/(tabs)/workout.tsx`, `RestTimerBar`, `WorkoutTimerCard`, `WorkoutOverviewCard` |
 | Springs, durations, haptics (`haptic.success()` etc.) | `theme/motion.ts` | animations everywhere |
 
 Old import paths `@/constants/colors`, `@/constants/typography`, `@/constants/animation` still work (they re-export from here). New code imports `@/theme`.

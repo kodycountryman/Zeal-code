@@ -350,6 +350,15 @@ export function withAlpha(hex: string, alpha: number): string {
   return `rgba(${r},${g},${b},${alpha})`;
 }
 
+export const WHITE = '#ffffff';
+export const BLACK = '#000000';
+/** Near-black text on light surfaces. */
+export const INK_DARK = '#111111';
+/** White, black or mid-grey at a given strength: veils, hairlines and quiet text. */
+export const white = (alpha: number) => withAlpha(WHITE, alpha);
+export const black = (alpha: number) => withAlpha(BLACK, alpha);
+export const grey = (alpha: number) => withAlpha('#808080', alpha);
+
 /** Soft accent fill (selected chips, pills, icon tiles). */
 export function accentSoft(accent: string, alpha = 0.14): string {
   return withAlpha(accent, alpha);

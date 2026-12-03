@@ -22,6 +22,10 @@ import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
 import { Card } from '@/components/ui';
 import { FONT } from '@/constants/typography';
 import { SEMANTIC } from '@/theme';
+import { white, black, withAlpha } from '@/theme/color';
+import { TYPE_SIZE } from '@/theme/type';
+import { workoutRadius } from '@/theme/workout';
+import { radius } from '@/theme/shape';
 
 const DYNAMIC_LABELS = [
   "Today's Focus",
@@ -117,15 +121,15 @@ function WorkoutOverviewCard({
         elevation: 3,
       };
 
-  const cardBorder = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)';
+  const cardBorder = isDark ? white(0.08) : black(0.07);
   const label = getDynamicLabel();
 
   const isRestDay = title === 'Rest Day';
 
   // ── Completed state (compact — expands if active plan) ──────────
   if (completedLog) {
-    const completedBorder = isDark ? 'rgba(34,197,94,0.22)' : 'rgba(34,197,94,0.18)';
-    const rowPressBg = isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)';
+    const completedBorder = isDark ? withAlpha(SEMANTIC.success, 0.22) : withAlpha(SEMANTIC.success, 0.18);
+    const rowPressBg = isDark ? white(0.04) : black(0.03);
     return (
       <Card padded={false}
         style={[styles.card, { borderColor: completedBorder, padding: 0 }, cardShadow]}
@@ -139,18 +143,18 @@ function WorkoutOverviewCard({
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: activePlan ? 0 : 26 }}
         >
           <View style={[styles.pulseDot, { backgroundColor: SEMANTIC.success }]} />
-          <Text style={{ ...FONT.medium, fontSize: 13, color: colors.textSecondary }}>Completed Today —</Text>
-          <Text style={{ ...FONT.bold, fontSize: 15, color: colors.text, flex: 1 }} numberOfLines={1}>
+          <Text style={{ ...FONT.medium, fontSize: TYPE_SIZE.footnote, color: colors.textSecondary }}>Completed Today —</Text>
+          <Text style={{ ...FONT.bold, fontSize: TYPE_SIZE.subhead, color: colors.text, flex: 1 }} numberOfLines={1}>
             {completedLog.workoutName}
           </Text>
           {completedLog.trainingScore > 0 && (
-            <Text style={{ ...FONT.bold, fontSize: 13, color: accent }}>+{completedLog.trainingScore} pts</Text>
+            <Text style={{ ...FONT.bold, fontSize: TYPE_SIZE.footnote, color: accent }}>+{completedLog.trainingScore} pts</Text>
           )}
           <PlatformIcon name="chevron-right" size={12} color={colors.textMuted} strokeWidth={1.8} />
         </TouchableOpacity>
         {activePlan && onOpenActivePlan && (
           <>
-            <View style={{ height: 1, backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)' }} />
+            <View style={{ height: 1, backgroundColor: isDark ? white(0.06) : black(0.06) }} />
             <TouchableOpacity
               onPress={onOpenActivePlan}
               activeOpacity={1}
@@ -159,9 +163,9 @@ function WorkoutOverviewCard({
               style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 11 }}
             >
               <PlatformIcon name="sparkles" size={12} color={accent} />
-              <Text style={{ ...FONT.semibold, fontSize: 13, color: colors.text }}>View Active Plan</Text>
+              <Text style={{ ...FONT.semibold, fontSize: TYPE_SIZE.footnote, color: colors.text }}>View Active Plan</Text>
               <View style={{ flex: 1 }} />
-              <Text style={{ ...FONT.regular, fontSize: 11, color: colors.textMuted }}>
+              <Text style={{ ...FONT.regular, fontSize: TYPE_SIZE.mini, color: colors.textMuted }}>
                 Week {Math.max(1, Math.ceil((Date.now() - new Date(activePlan.startDate + 'T00:00:00').getTime()) / (7 * 24 * 60 * 60 * 1000)))} of {activePlan.planLength}
               </Text>
               <PlatformIcon name="chevron-right" size={10} color={colors.textMuted} strokeWidth={1.8} />
@@ -243,7 +247,7 @@ export default memo(WorkoutOverviewCard);
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 26,
+    borderRadius: workoutRadius.card,
     paddingHorizontal: 20,
     paddingTop: 18,
     paddingBottom: 18,
@@ -265,26 +269,20 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   label: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.medium,
     letterSpacing: 0,
   },
   pulseDot: {
     width: 6,
     height: 6,
-    borderRadius: 3,
+    borderRadius: workoutRadius.dot,
   },
   workoutTitle: {
-    fontSize: 28,
+    fontSize: TYPE_SIZE.stat,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -0.5,
     lineHeight: 32,
-    marginTop: -2,
-  },
-  muscleGroups: {
-    fontSize: 13,
-    ...FONT.light,
-    letterSpacing: 0.1,
     marginTop: -2,
   },
   metaRow: {
@@ -294,7 +292,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   restSubline: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.light,
     marginTop: -2,
   },
@@ -302,11 +300,11 @@ const styles = StyleSheet.create({
     marginTop: 8,
     paddingVertical: 8,
     paddingHorizontal: 12,
-    borderRadius: 12,
+    borderRadius: radius.sub,
     borderWidth: 1,
   },
   adaptiveBadgeText: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.semibold,
     letterSpacing: 0.1,
     lineHeight: 16,

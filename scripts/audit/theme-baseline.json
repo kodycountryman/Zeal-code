@@ -18,13 +18,6 @@
   "radius": 4,
   "fontSize": 3
  },
- "app/(tabs)/workout.tsx": {
-  "total": 358,
-  "hex": 45,
-  "rgba": 119,
-  "radius": 79,
-  "fontSize": 115
- },
  "app/live-track.tsx": {
   "total": 35,
   "hex": 9,
@@ -63,11 +56,6 @@
  "components/CustomSlider.tsx": {
   "total": 1,
   "hex": 1
- },
- "components/ExerciseAnimationView.tsx": {
-  "total": 7,
-  "hex": 4,
-  "radius": 3
  },
  "components/FloatingDock.tsx": {
   "total": 24,
@@ -120,11 +108,6 @@
   "radius": 6,
   "fontSize": 12
  },
- "components/PartnerRestPill.tsx": {
-  "total": 3,
-  "hex": 2,
-  "radius": 1
- },
  "components/PlatformIcon.tsx": {
   "total": 1,
   "hex": 1
@@ -139,13 +122,6 @@
  "components/RestEditorSheet.tsx": {
   "total": 1,
   "radius": 1
- },
- "components/RestTimerBar.tsx": {
-  "total": 43,
-  "hex": 24,
-  "rgba": 9,
-  "radius": 4,
-  "fontSize": 6
  },
  "components/SeventyFiveHardBanner.tsx": {
   "total": 4,
@@ -164,15 +140,6 @@
   "total": 2,
   "hex": 1,
   "radius": 1
- },
- "components/SwipeableExerciseRow.tsx": {
-  "total": 6,
-  "rgba": 6
- },
- "components/SwipeableSetRow.tsx": {
-  "total": 5,
-  "rgba": 3,
-  "radius": 2
  },
  "components/TabHeader.tsx": {
   "total": 3,
@@ -196,19 +163,6 @@
  "components/WheelPicker.tsx": {
   "total": 1,
   "hex": 1
- },
- "components/WorkoutOverviewCard.tsx": {
-  "total": 21,
-  "rgba": 8,
-  "radius": 3,
-  "fontSize": 10
- },
- "components/WorkoutTimerCard.tsx": {
-  "total": 20,
-  "hex": 7,
-  "rgba": 4,
-  "radius": 3,
-  "fontSize": 6
  },
  "components/ZealSwitch.tsx": {
   "total": 1,
@@ -476,10 +430,5 @@
   "rgba": 2,
   "radius": 2,
   "fontSize": 2
- },
- "components/train/ModeToggleIcons.tsx": {
-  "total": 7,
-  "rgba": 4,
-  "radius": 3
  }
 }

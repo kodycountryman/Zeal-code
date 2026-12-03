@@ -17,6 +17,10 @@ import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking, useRestTimeRemaining } from '@/context/WorkoutTrackingContext';
 import { SWIFT_REANIMATED_SPRING } from '@/constants/animation';
 import { BRAND_ORANGE, SEMANTIC } from '@/theme';
+import { white, black, grey, withAlpha } from '@/theme/color';
+import { TYPE_SIZE } from '@/theme/type';
+import { themed, workoutInk, workoutRadius } from '@/theme/workout';
+import { radius } from '@/theme/shape';
 
 function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -83,7 +87,7 @@ function RestTimerBar() {
     })
   ).current;
 
-  const chevronColor2 = isDark ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.45)';
+  const chevronColor2 = isDark ? white(0.55) : black(0.45);
 
   useEffect(() => {
     if (!shouldRender) return;
@@ -143,10 +147,10 @@ function RestTimerBar() {
     overflow: 'hidden' as const,
   }));
 
-  const cardBg = isDark ? 'rgba(22,22,22,0.98)' : 'rgba(255,255,255,0.98)';
-  const chipBg = isDark ? '#2a2a2a' : '#d8d8d8';
-  const countdownColor = isUrgent ? SEMANTIC.danger : (isDark ? '#ffffff' : '#111111');
-  const dividerColor = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)';
+  const cardBg = themed(workoutInk.restCard, isDark);
+  const chipBg = themed(workoutInk.restChip, isDark);
+  const countdownColor = isUrgent ? SEMANTIC.danger : (themed(workoutInk.strong, isDark));
+  const dividerColor = isDark ? white(0.12) : black(0.12);
 
   if (!shouldRender) return null;
 
@@ -165,9 +169,9 @@ function RestTimerBar() {
           <TouchableOpacity
             onPress={handleCancel}
             activeOpacity={0.7}
-            style={[styles.cancelPill, { backgroundColor: isDark ? '#333' : '#ddd' }]}
+            style={[styles.cancelPill, { backgroundColor: themed(workoutInk.restButton, isDark) }]}
           >
-            <Text style={[styles.cancelPillText, { color: isDark ? '#aaa' : '#555' }]}>Cancel</Text>
+            <Text style={[styles.cancelPillText, { color: themed(workoutInk.restButtonText, isDark) }]}>Cancel</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={handleToggle}
@@ -186,16 +190,16 @@ function RestTimerBar() {
       </Animated.View>
 
       <View style={styles.topRow}>
-        <Text style={[styles.restLabel, { color: isDark ? '#888' : '#777' }]}>REST TIMER</Text>
+        <Text style={[styles.restLabel, { color: themed(workoutInk.restLabel, isDark) }]}>REST TIMER</Text>
         <View style={styles.topRowRight}>
           {isActive && isMinimized ? (
             <>
               <TouchableOpacity
                 onPress={handleCancel}
                 activeOpacity={0.7}
-                style={[styles.cancelPillSmall, { backgroundColor: isDark ? '#333' : '#ddd' }]}
+                style={[styles.cancelPillSmall, { backgroundColor: themed(workoutInk.restButton, isDark) }]}
               >
-                <Text style={[styles.cancelPillSmallText, { color: isDark ? '#aaa' : '#555' }]}>Cancel</Text>
+                <Text style={[styles.cancelPillSmallText, { color: themed(workoutInk.restButtonText, isDark) }]}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={handleToggle}
@@ -208,13 +212,13 @@ function RestTimerBar() {
             </>
           ) : (
             <View style={styles.autoRestRow}>
-              <Text style={[styles.autoRestLabel, { color: isDark ? '#888' : '#777' }]}>Auto Rest</Text>
+              <Text style={[styles.autoRestLabel, { color: themed(workoutInk.restLabel, isDark) }]}>Auto Rest</Text>
               <ZealSwitch
                 value={tracking.autoRestTimer}
                 onValueChange={handleAutoRestToggle}
-                trackColor={{ false: isDark ? '#3a3a3a' : '#d1d1d6', true: 'rgba(248,113,22,0.4)' }}
-                thumbColor={tracking.autoRestTimer ? BRAND_ORANGE : (isDark ? '#888' : '#aaa')}
-                ios_backgroundColor={isDark ? '#3a3a3a' : '#d1d1d6'}
+                trackColor={{ false: themed(workoutInk.switchTrack, isDark), true: withAlpha(BRAND_ORANGE, 0.4) }}
+                thumbColor={tracking.autoRestTimer ? BRAND_ORANGE : (themed(workoutInk.switchThumb, isDark))}
+                ios_backgroundColor={themed(workoutInk.switchTrack, isDark)}
                 style={styles.autoRestSwitch}
               />
             </View>
@@ -231,7 +235,7 @@ function RestTimerBar() {
                 key={preset.label}
                 style={[
                   styles.btn,
-                  { backgroundColor: isPresetActive ? 'rgba(248,113,22,0.15)' : chipBg },
+                  { backgroundColor: isPresetActive ? withAlpha(BRAND_ORANGE, 0.15) : chipBg },
                   isPresetActive && styles.btnActive,
                 ]}
                 onPress={() => handlePreset(preset.seconds)}
@@ -240,7 +244,7 @@ function RestTimerBar() {
                 <Text
                   style={[
                     styles.btnText,
-                    { color: isPresetActive ? BRAND_ORANGE : (isDark ? '#ccc' : '#444') },
+                    { color: isPresetActive ? BRAND_ORANGE : (themed(workoutInk.restPresetText, isDark)) },
                     isPresetActive && styles.btnTextActive,
                   ]}
                   numberOfLines={1}
@@ -293,14 +297,14 @@ const styles = StyleSheet.create({
     marginBottom: 22,
   },
   card: {
-    borderRadius: 16,
+    borderRadius: workoutRadius.block,
     overflow: 'hidden',
     paddingBottom: 10,
   },
   progressTrack: {
     width: '100%',
     height: 3,
-    backgroundColor: 'rgba(128,128,128,0.15)',
+    backgroundColor: grey(0.15),
     overflow: 'hidden',
   },
   progressFill: {
@@ -327,7 +331,7 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   countdown: {
-    fontSize: 52,
+    fontSize: TYPE_SIZE.countdown,
     fontWeight: '800' as const,
     letterSpacing: -2,
     lineHeight: 62,
@@ -335,12 +339,12 @@ const styles = StyleSheet.create({
   cancelPill: {
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 20,
+    borderRadius: radius.group,
     alignSelf: 'flex-start',
     marginTop: 8,
   },
   cancelPillText: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     fontWeight: '600' as const,
   },
   topRow: {
@@ -354,14 +358,14 @@ const styles = StyleSheet.create({
   cancelPillSmall: {
     paddingHorizontal: 12,
     paddingVertical: 5,
-    borderRadius: 16,
+    borderRadius: workoutRadius.block,
   },
   cancelPillSmallText: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     fontWeight: '600' as const,
   },
   restLabel: {
-    fontSize: 10,
+    fontSize: TYPE_SIZE.micro,
     fontWeight: '800' as const,
     letterSpacing: 1.5,
   },
@@ -388,7 +392,7 @@ const styles = StyleSheet.create({
   btn: {
     flex: 1,
     height: 44,
-    borderRadius: 10,
+    borderRadius: workoutRadius.field,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
@@ -398,7 +402,7 @@ const styles = StyleSheet.create({
     borderColor: BRAND_ORANGE,
   },
   btnText: {
-    fontSize: 14,
+    fontSize: TYPE_SIZE.small,
     fontWeight: '600' as const,
   },
   btnTextActive: {
@@ -418,7 +422,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   autoRestLabel: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     fontWeight: '600' as const,
     letterSpacing: 0.3,
   },

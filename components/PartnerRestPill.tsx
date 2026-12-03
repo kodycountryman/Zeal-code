@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { useZealTheme } from '@/context/AppContext';
 import { useActivePartner, usePartnerSession } from '@/services/partners';
 import { FONT, IOS_TEXT } from '@/constants/typography';
+import { workoutAccent, workoutRadius } from '@/theme/workout';
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -27,7 +28,7 @@ export default function PartnerRestPill({ accent }: { accent: string }) {
   const ready = remaining === 0;
 
   return (
-    <View style={[styles.pill, { backgroundColor: colors.card, borderColor: ready ? '#34c759' : colors.border }]} testID="partner-rest-pill">
+    <View style={[styles.pill, { backgroundColor: colors.card, borderColor: ready ? workoutAccent.ready : colors.border }]} testID="partner-rest-pill">
       <Text style={[styles.label, { color: colors.textSecondary }]} numberOfLines={1}>
         {partner.name} {ready ? 'is ready' : 'resting'}
       </Text>
@@ -39,14 +40,14 @@ export default function PartnerRestPill({ accent }: { accent: string }) {
         </Pressable>
       ) : null}
       <Pressable onPress={clearRest} hitSlop={8} testID="partner-rest-ready">
-        <Text style={[styles.action, { color: ready ? '#34c759' : accent }]}>{ready ? 'Done' : 'Ready'}</Text>
+        <Text style={[styles.action, { color: ready ? workoutAccent.ready : accent }]}>{ready ? 'Done' : 'Ready'}</Text>
       </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  pill: { marginHorizontal: 16, marginBottom: 10, minHeight: 44, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  pill: { marginHorizontal: 16, marginBottom: 10, minHeight: 44, borderRadius: workoutRadius.thumb, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 14 },
   label: { ...IOS_TEXT.subheadline, ...FONT.medium, flexShrink: 1 },
   time: { ...IOS_TEXT.headline, ...FONT.semibold, fontVariant: ['tabular-nums'] },
   action: { ...IOS_TEXT.subheadline, ...FONT.semibold },
