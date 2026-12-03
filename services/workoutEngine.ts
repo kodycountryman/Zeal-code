@@ -132,6 +132,7 @@ import {
   type LoadEntry,
 } from '@/mocks/exerciseDatabase';
 import { isExerciseSafe, isMoveNameSafe, hasSafetyRules, type SafetyProfile } from './safety';
+import { arrangeForSplit, usesSplitStructure } from './splitStructure';
 
 import type { DayPrescription } from '@/services/planEngine';
 import { normalizeMuscleGroup } from '@/utils/muscleGroups';
@@ -1095,23 +1096,15 @@ function stage5LoadAndReps(
       if (minReps > maxReps) maxReps = minReps;
     }
     if (style === 'strength' && ex.is_compound) {
-      // Level-gated strength rep schemes: beginners learn compounds in a
-      // moderate 5-8 window instead of heavy triples; advanced lifters may
-      // work down to heavy doubles on primaries.
+      // Main lifts are heavy; every other compound is a second lift. A main lift with nothing to
+      // load (a push-up) trains like a second lift. Beginners stay a little higher on both.
       const lvl = (fitnessLevel || 'intermediate').toLowerCase();
-      if (scored.role === 'primary') {
-        const floor = lvl === 'beginner' ? 5 : lvl === 'advanced' ? 2 : 3;
-        const ceil = lvl === 'beginner' ? 8 : 6;
-        minReps = Math.max(ex.rep_range_floor ?? 8, floor);
-        maxReps = Math.min(ex.rep_range_ceiling ?? 12, ceil);
-        if (minReps > maxReps) maxReps = minReps;
-      } else if (scored.role === 'secondary') {
-        const floor = lvl === 'beginner' ? 6 : 5;
-        const ceil = lvl === 'beginner' ? 10 : 8;
-        minReps = Math.max(ex.rep_range_floor ?? 8, floor);
-        maxReps = Math.min(ex.rep_range_ceiling ?? 12, ceil);
-        if (minReps > maxReps) maxReps = minReps;
-      }
+      const loadable = ex.equipment_required.some(e => e !== 'bodyweight');
+      const [floor, ceil] = scored.role === 'primary' && loadable
+        ? (lvl === 'beginner' ? [5, 8] : [lvl === 'advanced' ? 2 : 3, 6])
+        : [lvl === 'beginner' ? 8 : 6, 10];
+      minReps = Math.min(Math.max(ex.rep_range_floor ?? floor, floor), ceil);
+      maxReps = Math.max(Math.min(ex.rep_range_ceiling ?? ceil, ceil), minReps);
     }
     let reps: number;
     const trackingMetric = (ex as any).tracking_metric?.primary ?? 'reps';
@@ -1230,10 +1223,17 @@ function applyWeeklyVolumeBias(selected: SelectedExercise[], style: string, targ
   return out;
 }
 
+/** Strength and Bodybuilding never superset a main lift, or two compound lifts. */
+function breaksLiftingPair(aRole: ExerciseRole, a: ZealExercise, bRole: ExerciseRole, b: ZealExercise): boolean {
+  return aRole === 'primary' || bRole === 'primary' || (a.is_compound && b.is_compound);
+}
+
 function stage6TimeValidation(
   selected: SelectedExercise[],
   targetMinutes: number,
   style: string,
+  /** The first this many are the split's required movements and are never trimmed. */
+  requiredCount = 0,
 ): SelectedExercise[] {
   __DEV__ && console.log('[EngineV2] Stage 6: Time Validation');
 
@@ -1245,8 +1245,8 @@ function stage6TimeValidation(
   // Duration-scaled exercise counts: use guide-specified ranges per duration,
   // fall back to flat MIN/MAX if no duration bucket matches.
   const durationRange = getExerciseCountForDuration(style, targetMinutes);
-  const minExercises = durationRange?.min ?? (MIN_EXERCISES_PER_STYLE[style] ?? 4);
-  const maxExercises = durationRange?.max ?? (MAX_EXERCISES_PER_STYLE[style] ?? 10);
+  const minExercises = Math.max(durationRange?.min ?? (MIN_EXERCISES_PER_STYLE[style] ?? 4), requiredCount);
+  const maxExercises = Math.max(durationRange?.max ?? (MAX_EXERCISES_PER_STYLE[style] ?? 10), requiredCount);
   __DEV__ && console.log('[EngineV2] Exercise count range for', style, '@', targetMinutes, 'min:', minExercises, '-', maxExercises);
 
   let current = selected.slice(0, maxExercises);
@@ -1273,8 +1273,8 @@ function stage6TimeValidation(
       const a = current[i];
       const b = current[i + 1];
       if (usedSupersetIndices.has(i + 1)) continue;
-      if (a.role === 'primary' && b.role === 'primary') continue;
-      // Strength: supersets are a time tool, and only for accessory work (never the main lifts).
+      if (breaksLiftingPair(a.role, a.exercise, b.role, b.exercise)) continue;
+      // Strength: supersets are a time tool, and only for accessory work.
       if (style === 'strength' && (a.role !== 'accessory' || b.role !== 'accessory')) continue;
       const aHeavy = a.exercise.is_compound && (a.exercise.spinal_load as string) === 'heavy';
       const bHeavy = b.exercise.is_compound && (b.exercise.spinal_load as string) === 'heavy';
@@ -1706,6 +1706,9 @@ function applyStyleAwareSupersets(
 
   let created = 0;
   let groupCounter = 0;
+  const lifting = usesSplitStructure(style);
+  const blockedLiftingPair = (a: EngineWorkoutExercise, b: EngineWorkoutExercise): boolean =>
+    lifting && breaksLiftingPair(a.role, a.exerciseRef, b.role, b.exerciseRef);
 
   const isCoreExercise = (ex: EngineWorkoutExercise): boolean =>
     ex.exerciseRef.primary_muscles.some(m => m === 'core' || m === 'obliques' || m === 'transverse_abdominis');
@@ -1715,6 +1718,7 @@ function applyStyleAwareSupersets(
       const a = exercises[i];
       const b = exercises[i + 1];
       if (a.groupType || b.groupType) continue;
+      if (blockedLiftingPair(a, b)) continue;
 
       if (supersetRules.never_superset_heavy_compounds) {
         if (a.exerciseRef.is_compound && a.exerciseRef.spinal_load === 'heavy' &&
@@ -1778,7 +1782,7 @@ function applyStyleAwareSupersets(
         a.exerciseRef.is_compound && a.exerciseRef.spinal_load === 'heavy' &&
         b.exerciseRef.is_compound && b.exerciseRef.spinal_load === 'heavy';
       const isMixedCore = isCoreExercise(a) !== isCoreExercise(b);
-      if (!isPrimaryPair && !isHeavyPair && !isMixedCore) {
+      if (!isPrimaryPair && !isHeavyPair && !isMixedCore && !blockedLiftingPair(a, b)) {
         groupCounter++;
         const gid = `superset_${groupCounter}`;
         a.groupType = 'superset';
@@ -2316,6 +2320,19 @@ export function runEngine(params: EngineParams): EngineResult {
     __DEV__ && console.log('[EngineV2] Core cap applied:', rawScored.length - scored.length, 'exercises removed, maxCore:', maxCoreExercises);
   }
 
+  // Required movements move to the front and the main lifts are named. Custom muscle picks
+  // get exactly the muscles asked for, so they only get the main-lift naming.
+  let requiredCount = 0;
+  if (usesSplitStructure(s1.effectiveStyle)) {
+    const arranged = arrangeForSplit(scored, params.specificMuscles.length === 0 ? s1.effectiveSplit : '');
+    requiredCount = arranged.requiredCount;
+    scored = arranged.list.map(item => {
+      const role: ExerciseRole = arranged.mainIds.has(item.exercise.id) ? 'primary'
+        : item.exercise.is_compound ? 'secondary' : 'accessory';
+      return { ...item, role, restTier: determineRestTier(item.exercise, role) };
+    });
+  }
+
   const sliderMultiplier = resolveSliderMultiplier(params.restSlider);
 
   const withLoadReps = stage5LoadAndReps(
@@ -2335,6 +2352,7 @@ export function runEngine(params: EngineParams): EngineResult {
     withLoadReps,
     s1.effectiveDuration,
     s1.effectiveStyle,
+    requiredCount,
   );
 
   const volumeBiased = applyWeeklyVolumeBias(timeValidated, s1.effectiveStyle, s1.effectiveDuration);

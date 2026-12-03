@@ -266,7 +266,9 @@
     "herniated_disc",
     "pregnancy_t3",
     "hip_replacement",
-    "ankle_injury"
+    "ankle_injury",
+    "hip_injury",
+    "pregnancy_t2"
    ],
    "rom_requirement": "full",
    "spinal_load": "heavy",
@@ -484,7 +486,8 @@
     "shoulder_impingement",
     "wrist_injury",
     "pregnancy_t2",
-    "pregnancy_t3"
+    "pregnancy_t3",
+    "elbow_injury"
    ],
    "rom_requirement": "full",
    "spinal_load": "light",
@@ -793,7 +796,9 @@
     "herniated_disc",
     "pregnancy_t2",
     "pregnancy_t3",
-    "hip_replacement"
+    "hip_replacement",
+    "hip_injury",
+    "knee_injury"
    ],
    "rom_requirement": "full",
    "spinal_load": "heavy",
@@ -900,7 +905,9 @@
    "contraindication_tags": [
     "lower_back_injury",
     "herniated_disc",
-    "pregnancy_t3"
+    "pregnancy_t3",
+    "hip_injury",
+    "pregnancy_t2"
    ],
    "rom_requirement": "moderate",
    "spinal_load": "moderate",
@@ -1507,7 +1514,8 @@
    "default_tempo_seconds_per_rep": 3,
    "setup_time_seconds": 10,
    "contraindication_tags": [
-    "wrist_injury"
+    "wrist_injury",
+    "elbow_injury"
    ],
    "rom_requirement": "moderate",
    "spinal_load": "none",
@@ -1846,7 +1854,8 @@
     "lower_back_injury",
     "pregnancy_t2",
     "pregnancy_t3",
-    "high_blood_pressure"
+    "high_blood_pressure",
+    "elbow_injury"
    ],
    "rom_requirement": "full",
    "spinal_load": "moderate",
@@ -3392,7 +3401,8 @@
     "shoulder_injury",
     "pregnancy_t2",
     "pregnancy_t3",
-    "high_blood_pressure"
+    "high_blood_pressure",
+    "elbow_injury"
    ],
    "rom_requirement": "full",
    "spinal_load": "light",
@@ -3950,7 +3960,8 @@
     "shoulder_injury",
     "shoulder_impingement",
     "pregnancy_t2",
-    "pregnancy_t3"
+    "pregnancy_t3",
+    "elbow_injury"
    ],
    "rom_requirement": "full",
    "spinal_load": "light",
@@ -4820,7 +4831,8 @@
    "default_tempo_seconds_per_rep": 3,
    "setup_time_seconds": 15,
    "contraindication_tags": [
-    "shoulder_injury"
+    "shoulder_injury",
+    "elbow_injury"
    ],
    "rom_requirement": "moderate",
    "spinal_load": "light",
@@ -5202,7 +5214,8 @@
     "shoulder_injury",
     "wrist_injury",
     "pregnancy_t2",
-    "pregnancy_t3"
+    "pregnancy_t3",
+    "elbow_injury"
    ],
    "rom_requirement": "full",
    "spinal_load": "light",
@@ -5390,7 +5403,11 @@
    "setup_time_seconds": 15,
    "contraindication_tags": [
     "lower_back_injury",
-    "herniated_disc"
+    "herniated_disc",
+    "shoulder_injury",
+    "elbow_injury",
+    "pregnancy_t2",
+    "pregnancy_t3"
    ],
    "rom_requirement": "moderate",
    "spinal_load": "moderate",
@@ -5774,7 +5791,11 @@
    "default_tempo_seconds_per_rep": 3.5,
    "setup_time_seconds": 15,
    "contraindication_tags": [
-    "lower_back_injury"
+    "lower_back_injury",
+    "shoulder_injury",
+    "elbow_injury",
+    "pregnancy_t2",
+    "pregnancy_t3"
    ],
    "rom_requirement": "moderate",
    "spinal_load": "moderate",
@@ -7008,7 +7029,8 @@
     "herniated_disc",
     "hip_injury",
     "pregnancy_t2",
-    "pregnancy_t3"
+    "pregnancy_t3",
+    "knee_injury"
    ],
    "rom_requirement": "full",
    "spinal_load": "heavy",
@@ -7105,7 +7127,11 @@
    "setup_time_seconds": 15,
    "contraindication_tags": [
     "lower_back_injury",
-    "herniated_disc"
+    "herniated_disc",
+    "hip_injury",
+    "knee_injury",
+    "pregnancy_t2",
+    "pregnancy_t3"
    ],
    "rom_requirement": "moderate",
    "spinal_load": "moderate",
@@ -7489,7 +7515,8 @@
     "herniated_disc",
     "pregnancy_t1",
     "pregnancy_t2",
-    "pregnancy_t3"
+    "pregnancy_t3",
+    "hip_injury"
    ],
    "rom_requirement": "moderate",
    "spinal_load": "heavy",
@@ -7881,7 +7908,10 @@
     "knee_injury",
     "wrist_injury",
     "lower_back_injury",
-    "pregnancy_t3"
+    "pregnancy_t3",
+    "hip_injury",
+    "ankle_injury",
+    "pregnancy_t2"
    ],
    "rom_requirement": "full",
    "spinal_load": "heavy",
@@ -10161,10 +10191,10 @@
     "hyrox": -10
    },
    "tracking_metric": {
-    "primary": "calories",
+    "primary": "time_seconds",
     "alternates": [
-     "distance_meters",
-     "time_seconds"
+     "calories",
+     "distance_meters"
     ]
    },
    "execution_logic": "bilateral",
@@ -11884,10 +11914,10 @@
     "hyrox": 0
    },
    "tracking_metric": {
-    "primary": "calories",
+    "primary": "time_seconds",
     "alternates": [
-     "distance_meters",
-     "time_seconds"
+     "calories",
+     "distance_meters"
     ]
    },
    "execution_logic": "bilateral",
@@ -11982,8 +12012,10 @@
     "low_impact": 0
    },
    "tracking_metric": {
-    "primary": "time_seconds",
-    "alternates": []
+    "primary": "reps",
+    "alternates": [
+     "time_seconds"
+    ]
    },
    "execution_logic": "bilateral",
    "default_rest_sec": 15,
@@ -12072,8 +12104,10 @@
     "low_impact": 0
    },
    "tracking_metric": {
-    "primary": "time_seconds",
-    "alternates": []
+    "primary": "reps",
+    "alternates": [
+     "time_seconds"
+    ]
    },
    "execution_logic": "per_side",
    "default_rest_sec": 15,
@@ -12169,8 +12203,10 @@
     "low_impact": 0
    },
    "tracking_metric": {
-    "primary": "time_seconds",
-    "alternates": []
+    "primary": "reps",
+    "alternates": [
+     "time_seconds"
+    ]
    },
    "execution_logic": "per_side",
    "default_rest_sec": 15,
@@ -12729,8 +12765,10 @@
     "hybrid": 0
    },
    "tracking_metric": {
-    "primary": "time_seconds",
-    "alternates": []
+    "primary": "reps",
+    "alternates": [
+     "time_seconds"
+    ]
    },
    "execution_logic": "bilateral",
    "default_rest_sec": 15,
@@ -14781,7 +14819,9 @@
     "knee_injury",
     "pregnancy_t1",
     "pregnancy_t2",
-    "pregnancy_t3"
+    "pregnancy_t3",
+    "hip_injury",
+    "ankle_injury"
    ],
    "rom_requirement": "full",
    "spinal_load": "heavy",
@@ -14891,7 +14931,9 @@
     "shoulder_injury",
     "pregnancy_t1",
     "pregnancy_t2",
-    "pregnancy_t3"
+    "pregnancy_t3",
+    "hip_injury",
+    "knee_injury"
    ],
    "rom_requirement": "full",
    "spinal_load": "moderate",
@@ -15008,7 +15050,10 @@
     "knee_injury",
     "pregnancy_t1",
     "pregnancy_t2",
-    "pregnancy_t3"
+    "pregnancy_t3",
+    "hip_injury",
+    "ankle_injury",
+    "elbow_injury"
    ],
    "rom_requirement": "full",
    "spinal_load": "heavy",
@@ -15124,7 +15169,9 @@
     "knee_injury",
     "pregnancy_t1",
     "pregnancy_t2",
-    "pregnancy_t3"
+    "pregnancy_t3",
+    "hip_injury",
+    "ankle_injury"
    ],
    "rom_requirement": "full",
    "spinal_load": "heavy",
@@ -15443,7 +15490,10 @@
     "lower_back_injury",
     "wrist_injury",
     "pregnancy_t2",
-    "pregnancy_t3"
+    "pregnancy_t3",
+    "hip_injury",
+    "ankle_injury",
+    "elbow_injury"
    ],
    "rom_requirement": "full",
    "spinal_load": "heavy",
@@ -17373,8 +17423,10 @@
     "low_impact": 0
    },
    "tracking_metric": {
-    "primary": "time_seconds",
-    "alternates": []
+    "primary": "reps",
+    "alternates": [
+     "time_seconds"
+    ]
    },
    "execution_logic": "bilateral",
    "default_rest_sec": 15,
@@ -17467,8 +17519,10 @@
     "low_impact": 0
    },
    "tracking_metric": {
-    "primary": "time_seconds",
-    "alternates": []
+    "primary": "reps",
+    "alternates": [
+     "time_seconds"
+    ]
    },
    "execution_logic": "per_side",
    "default_rest_sec": 15,
@@ -17560,8 +17614,10 @@
     "low_impact": 0
    },
    "tracking_metric": {
-    "primary": "time_seconds",
-    "alternates": []
+    "primary": "reps",
+    "alternates": [
+     "time_seconds"
+    ]
    },
    "execution_logic": "per_side",
    "default_rest_sec": 15,
@@ -17656,8 +17712,10 @@
     "low_impact": 0
    },
    "tracking_metric": {
-    "primary": "time_seconds",
-    "alternates": []
+    "primary": "reps",
+    "alternates": [
+     "time_seconds"
+    ]
    },
    "execution_logic": "per_side",
    "default_rest_sec": 15,
@@ -17742,8 +17800,10 @@
     "low_impact": 0
    },
    "tracking_metric": {
-    "primary": "time_seconds",
-    "alternates": []
+    "primary": "reps",
+    "alternates": [
+     "time_seconds"
+    ]
    },
    "execution_logic": "per_side",
    "default_rest_sec": 15,
@@ -17847,8 +17907,9 @@
     "hybrid": 0
    },
    "tracking_metric": {
-    "primary": "distance_meters",
+    "primary": "reps",
     "alternates": [
+     "distance_meters",
      "time_seconds",
      "calories"
     ]
@@ -17948,10 +18009,10 @@
     "hiit": 0
    },
    "tracking_metric": {
-    "primary": "calories",
+    "primary": "time_seconds",
     "alternates": [
-     "distance_meters",
-     "time_seconds"
+     "calories",
+     "distance_meters"
     ]
    },
    "execution_logic": "per_side",
@@ -18045,10 +18106,10 @@
     "hiit": 0
    },
    "tracking_metric": {
-    "primary": "calories",
+    "primary": "time_seconds",
     "alternates": [
-     "distance_meters",
-     "time_seconds"
+     "calories",
+     "distance_meters"
     ]
    },
    "execution_logic": "bilateral",
@@ -18136,8 +18197,10 @@
     "low_impact": 0
    },
    "tracking_metric": {
-    "primary": "time_seconds",
-    "alternates": []
+    "primary": "reps",
+    "alternates": [
+     "time_seconds"
+    ]
    },
    "execution_logic": "bilateral",
    "default_rest_sec": 15,
@@ -19627,10 +19690,10 @@
     "cardio": 0
    },
    "tracking_metric": {
-    "primary": "calories",
+    "primary": "time_seconds",
     "alternates": [
-     "distance_meters",
-     "time_seconds"
+     "calories",
+     "distance_meters"
     ]
    },
    "execution_logic": "bilateral",
@@ -20416,10 +20479,10 @@
     "hyrox": 0
    },
    "tracking_metric": {
-    "primary": "calories",
+    "primary": "time_seconds",
     "alternates": [
-     "distance_meters",
-     "time_seconds"
+     "calories",
+     "distance_meters"
     ]
    },
    "execution_logic": "bilateral",
@@ -20518,8 +20581,9 @@
     "hiit": 55
    },
    "tracking_metric": {
-    "primary": "calories",
+    "primary": "reps",
     "alternates": [
+     "calories",
      "distance_meters",
      "time_seconds"
     ]
@@ -21036,7 +21100,9 @@
     "lower_back_injury",
     "knee_injury",
     "pregnancy_t2",
-    "pregnancy_t3"
+    "pregnancy_t3",
+    "hip_injury",
+    "elbow_injury"
    ],
    "rom_requirement": "full",
    "spinal_load": "moderate",
@@ -21610,7 +21676,12 @@
    "is_unilateral": false,
    "position": "standing",
    "contraindication_tags": [
-    "lower_back_injury"
+    "lower_back_injury",
+    "hip_injury",
+    "knee_injury",
+    "ankle_injury",
+    "pregnancy_t2",
+    "pregnancy_t3"
    ],
    "substitutes": [
     "farmers_carry"
@@ -21995,7 +22066,10 @@
    "is_unilateral": false,
    "position": "standing",
    "contraindication_tags": [
-    "neck_injury"
+    "neck_injury",
+    "shoulder_injury",
+    "pregnancy_t2",
+    "pregnancy_t3"
    ],
    "substitutes": [
     "dumbbell_shrug",
@@ -22189,7 +22263,12 @@
    "contraindication_tags": [
     "shoulder_injury",
     "lower_back_injury",
-    "wrist_injury"
+    "wrist_injury",
+    "hip_injury",
+    "knee_injury",
+    "ankle_injury",
+    "pregnancy_t2",
+    "pregnancy_t3"
    ],
    "substitutes": [
     "snatch",
@@ -23574,7 +23653,9 @@
     "lower_back_injury",
     "wrist_injury",
     "pregnancy_t2",
-    "pregnancy_t3"
+    "pregnancy_t3",
+    "elbow_injury",
+    "hip_injury"
    ],
    "rom_requirement": "full",
    "spinal_load": "heavy",
@@ -24321,7 +24402,7 @@
     "knee"
    ],
    "equipment_required": [
-    "bodyweight"
+    "roman_chair"
    ],
    "equipment_optional": [
     "flat_bench"
@@ -24635,7 +24716,9 @@
    "default_tempo_seconds_per_rep": 3,
    "setup_time_seconds": 15,
    "contraindication_tags": [
-    "lower_back_injury"
+    "lower_back_injury",
+    "shoulder_injury",
+    "elbow_injury"
    ],
    "rom_requirement": "full",
    "spinal_load": "light",
@@ -26197,7 +26280,7 @@
     "ankle"
    ],
    "equipment_required": [
-    "bodyweight"
+    "flat_bench"
    ],
    "equipment_optional": [],
    "is_unilateral": true,

@@ -584,6 +584,13 @@ Findings: `docs/engine-audit.md`. Ask the owner tappable questions before each w
 - For later: some restricted profiles get fewer than 3 exercises; database tags are thin (e.g. deadlift stays with a knee injury, barbell row and trap bar deadlift in pregnancy)
 - Seen in the simulator: injury pickers, setting kept after restart, rebuilt workout, caution labels. Not seen: pregnancy, postpartum and disability workouts on screen, plan-day swap sheet, live-track picker, catalog
 
+23B DONE 2026-12-03 (owner signed off):
+- Strength and Bodybuilding (`services/splitStructure.ts`): every split gets its required movements; 1 main lift (2 on Upper and Full Body), other compounds are second lifts (6 to 10 reps in Strength); no deadlift on Pull or Upper; no superset with a main lift or two compounds
+- Database: stricter injury and pregnancy tags on barbell and heavy lifts; 10 mobility drills back to reps; Inchworm, Star Jump, A-Skip, Butt Kicks, Shuttle Run, High Knees, Mountain Climber counted correctly; Nordic Curl needs a GHD or Roman chair, Chair Step-Up a bench
+- Check: `npm run audit:splits` (3456 workouts). Generation audit timing mismatches 33 → 30
+- Not possible with no equipment: side delts (and, for some levels, overhead press)
+- Still open: Strength isolation work at 3 to 6 reps (23F); cool-down gaps for side delts, forearms and abductors (later)
+
 Timing before any change (2026-12-03): warm-up and cool-down on, 33 misses (CrossFit long 10, Bodybuilding short 8, Hybrid short 6 and long 2, HIIT long 3, Low-Impact 3, Strength 1); off, 154 misses (mostly Bodybuilding 49, Strength 37, Low-Impact 27, Hybrid 20). Still to cover: 90-min Bodybuilding with little equipment; 20-min CrossFit, Hybrid, Low-Impact long.
 
 Done when: each wave's audit findings no longer reproduce, shown with sample workouts and checks that stay in the repo; `npm run audit:generation` stays clean with fewer than 33 timing mismatches.

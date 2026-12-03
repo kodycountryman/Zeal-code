@@ -33,10 +33,10 @@ const p = (specialLifeCase, specialLifeCaseDetail = '', fitnessLevel = 'intermed
 const PROFILES = {
   'injury shoulder (typed "rotator cuff")': [p('injury', 'rotator cuff'), ['Barbell Bench Press', 'Standing Overhead Press', 'Dip']],
   'injury lower back (typed "back pain")': [p('injury', 'back pain'), ['Conventional Deadlift', 'Barbell Back Squat', 'Romanian Deadlift']],
-  'injury knee (typed "torn ACL")': [p('injury', 'torn ACL'), ['Barbell Back Squat', 'Walking Lunge', 'Box Jump']],
+  'injury knee (typed "torn ACL")': [p('injury', 'torn ACL'), ['Barbell Back Squat', 'Walking Lunge', 'Box Jump', 'Conventional Deadlift', 'Trap Bar Deadlift', 'Sumo Deadlift']],
   'injury elbow + wrist': [p('injury', 'areas:elbow,wrist'), ['Skull Crusher', 'Dip', 'Push-Up', 'Barbell Curl']],
   'injury hip + ankle + neck': [p('injury', 'areas:hip,ankle,neck'), ['Walking Lunge', 'Box Jump', 'Neck Stretch']],
-  'pregnant, no date': [p('pregnant'), ['Glute Bridge', 'Dead Bug', 'Lying Leg Curl', 'Push-Up', 'Star Jump', 'Chest-to-Bar Pull-Up', 'Treadmill Run', 'Barbell Hip Thrust']],
+  'pregnant, no date': [p('pregnant'), ['Glute Bridge', 'Dead Bug', 'Lying Leg Curl', 'Push-Up', 'Star Jump', 'Chest-to-Bar Pull-Up', 'Treadmill Run', 'Barbell Hip Thrust', 'Barbell Bent-Over Row', 'Trap Bar Deadlift']],
   'pregnant, first trimester': [p('pregnant', '06/20/2027'), ['Box Jump', 'Power Clean', 'Conventional Deadlift']],
   'pregnant, second trimester': [p('pregnant', '03/20/2027'), ['Glute Bridge', 'Lying Leg Curl', 'Bicycle Crunch', 'Star Jump']],
   'pregnant, third trimester': [p('pregnant', '01/10/2027'), ['Push-Up', 'Treadmill Run', 'Dead Bug']],
