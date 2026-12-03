@@ -805,15 +805,16 @@ export default function WorkoutScreen() {
   const [logEditMode, setLogEditMode] = useState(false);
   // "Apply X lb to remaining sets?" toast. One at a time: a new weight replaces the last offer.
   const weightOfferRef = useRef<number | null>(null);
-  const applyWeightRef = useRef(tracking.applyWeightToAllSets);
-  applyWeightRef.current = tracking.applyWeightToAllSets;
-  const offerWeight = useCallback((offer: { exId: string; weight: number } | null) => {
+  const applyValueRef = useRef(tracking.applyValueToRemainingSets);
+  applyValueRef.current = tracking.applyValueToRemainingSets;
+  const offerWeight = useCallback((offer: { exId: string; setIdx: number; weight: number } | null) => {
     if (weightOfferRef.current !== null) toast.dismiss(weightOfferRef.current);
     weightOfferRef.current = offer && toast.show({
       kind: 'info',
       title: `Apply ${offer.weight} lb to remaining sets?`,
       actionLabel: 'Apply',
-      onAction: () => applyWeightRef.current(offer.exId, offer.weight),
+      // This set onwards, never one already logged.
+      onAction: () => applyValueRef.current(offer.exId, offer.setIdx, 'weight', offer.weight),
       durationMs: toastTheme.askMs,
     });
   }, []);
@@ -1173,9 +1174,15 @@ export default function WorkoutScreen() {
     seedOffset?: number,
   ) => {
     const ov = ctx.workoutOverride;
-    const todayPrescription = ctx.getTodayPrescription();
     const lm = ctx.lastModifyState;
     const hasPlan = !!ctx.activePlan;
+    // Rest day: never build from the rest prescription. It has no style or split, and the
+    // engine takes those from the prescription, so the workout came out empty (Shuffle).
+    // Use the next planned session, as WorkoutTrackingContext does.
+    const scheduledRx = ctx.getTodayPrescription();
+    const todayPrescription = hasPlan && scheduledRx?.is_rest
+      ? nextPlannedSessionFor(ctx.planSchedule, localDateStr(new Date()))
+      : scheduledRx;
 
     // Priority: explicit param > workoutOverride > lastModifyState > plan prescription > user settings
     // lastModifyState represents explicit user action (Modify → Apply) and overrides plan defaults.
@@ -2752,7 +2759,7 @@ export default function WorkoutScreen() {
                                   // Offer the new weight to the sets still to do, if any differ
                                   const remaining = setsData.filter((s, i) => i > setIdx && !s.done);
                                   if (remaining.length > 0 && remaining.some(s => s.weight !== v)) {
-                                    offerWeight({ exId: ex.id, weight: v });
+                                    offerWeight({ exId: ex.id, setIdx, weight: v });
                                   } else {
                                     offerWeight(null);
                                   }

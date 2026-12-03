@@ -1226,15 +1226,6 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     });
   }, []);
 
-  const applyWeightToAllSets = useCallback((exerciseId: string, weight: number) => {
-    setExerciseLogs(prev => {
-      const log = prev[exerciseId];
-      if (!log) return prev;
-      const newSets = log.sets.map(s => ({ ...s, weight }));
-      return { ...prev, [exerciseId]: { ...log, sets: newSets } };
-    });
-  }, []);
-
   const markSetDone = useCallback((exerciseId: string, setIndex: number, restSeconds: number) => {
     const currentLog = exerciseLogs[exerciseId];
     if (!currentLog) return;
@@ -2204,7 +2195,6 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     clearExerciseLog,
     updateSetLog,
     applyValueToRemainingSets,
-    applyWeightToAllSets,
     markSetDone,
     addSet,
     removeSet,
@@ -2255,7 +2245,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     isGeneratingWorkout, ensureTodayWorkoutGenerated,
     startWorkout, pauseWorkout, resetWorkout, addExerciseToActiveWorkout, setActiveWorkoutName, startRestTimer, adjustRestTimer,
     setRestPreset, cancelRestTimer, initExerciseLog, clearExerciseLog, updateSetLog, applyValueToRemainingSets,
-    applyWeightToAllSets, markSetDone, addSet, removeSet, unmarkExerciseComplete, markExerciseComplete,
+    markSetDone, addSet, removeSet, unmarkExerciseComplete, markExerciseComplete,
     updateExerciseResult, calculateTrainingScore, calculateScore, beginPostWorkout,
     applyFeedbackPatch, openFeedbackForLog, lastSavedLogId, adaptiveOverride, recordAdaptiveOverride,
     dismissPostWorkout, completeWorkout,

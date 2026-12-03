@@ -40,6 +40,11 @@ for (const e of db) {
     err(e.id, `non-standard movement pattern "${e.movement_pattern}"`);
   }
 
+  // Cool-down items are shown as holds ("Hold 30-45 seconds each side"), so only stretches qualify.
+  if (e.is_cooldown_eligible && !['mobility', 'pilates'].includes(e.movement_pattern)) {
+    err(e.id, `cool-down eligible but is a ${e.movement_pattern} movement`);
+  }
+
   const metric = e.tracking_metric && e.tracking_metric.primary;
   if (!['reps', 'time_seconds', 'distance_meters', 'calories'].includes(metric)) err(e.id, `bad tracking metric "${metric}"`);
   if (e.rep_range_floor > e.rep_range_ceiling) err(e.id, 'rep range floor above ceiling');

@@ -2501,18 +2501,14 @@
     }
    },
    "is_warmup_eligible": true,
-   "is_cooldown_eligible": true,
+   "is_cooldown_eligible": false,
    "warmup_for_muscles": [
     "quads",
     "hamstrings",
     "calves",
     "glutes"
    ],
-   "cooldown_for_muscles": [
-    "quads",
-    "hamstrings",
-    "calves"
-   ],
+   "cooldown_for_muscles": [],
    "substitutes": [
     "rowing_machine_intervals",
     "assault_bike_intervals",
@@ -2616,18 +2612,14 @@
     }
    },
    "is_warmup_eligible": true,
-   "is_cooldown_eligible": true,
+   "is_cooldown_eligible": false,
    "warmup_for_muscles": [
     "lats",
     "upper_back",
     "quads",
     "hamstrings"
    ],
-   "cooldown_for_muscles": [
-    "lats",
-    "upper_back",
-    "quads"
-   ],
+   "cooldown_for_muscles": [],
    "substitutes": [
     "treadmill_run",
     "assault_bike_intervals",
@@ -2729,16 +2721,13 @@
     }
    },
    "is_warmup_eligible": true,
-   "is_cooldown_eligible": true,
+   "is_cooldown_eligible": false,
    "warmup_for_muscles": [
     "quads",
     "hamstrings",
     "glutes"
    ],
-   "cooldown_for_muscles": [
-    "quads",
-    "hamstrings"
-   ],
+   "cooldown_for_muscles": [],
    "substitutes": [
     "treadmill_run",
     "rowing_machine_intervals",
@@ -11567,16 +11556,13 @@
     }
    },
    "is_warmup_eligible": true,
-   "is_cooldown_eligible": true,
+   "is_cooldown_eligible": false,
    "warmup_for_muscles": [
     "lats",
     "core",
     "triceps"
    ],
-   "cooldown_for_muscles": [
-    "lats",
-    "core"
-   ],
+   "cooldown_for_muscles": [],
    "substitutes": [
     "rowing_machine_intervals",
     "assault_bike_intervals"
@@ -11667,15 +11653,12 @@
     }
    },
    "is_warmup_eligible": true,
-   "is_cooldown_eligible": true,
+   "is_cooldown_eligible": false,
    "warmup_for_muscles": [
     "quads",
     "hamstrings"
    ],
-   "cooldown_for_muscles": [
-    "quads",
-    "hamstrings"
-   ],
+   "cooldown_for_muscles": [],
    "substitutes": [
     "assault_bike_intervals",
     "treadmill_run",
@@ -16698,16 +16681,13 @@
     }
    },
    "is_warmup_eligible": true,
-   "is_cooldown_eligible": true,
+   "is_cooldown_eligible": false,
    "warmup_for_muscles": [
     "quads",
     "glutes",
     "hamstrings"
    ],
-   "cooldown_for_muscles": [
-    "quads",
-    "glutes"
-   ],
+   "cooldown_for_muscles": [],
    "substitutes": [
     "stationary_bike_intervals",
     "treadmill_run"
@@ -16800,16 +16780,13 @@
     }
    },
    "is_warmup_eligible": true,
-   "is_cooldown_eligible": true,
+   "is_cooldown_eligible": false,
    "warmup_for_muscles": [
     "quads",
     "glutes",
     "calves"
    ],
-   "cooldown_for_muscles": [
-    "quads",
-    "glutes"
-   ],
+   "cooldown_for_muscles": [],
    "substitutes": [
     "treadmill_run",
     "step_up"
@@ -23222,14 +23199,12 @@
     }
    },
    "is_warmup_eligible": true,
-   "is_cooldown_eligible": true,
+   "is_cooldown_eligible": false,
    "warmup_for_muscles": [
     "rotator_cuff",
     "rear_delt"
    ],
-   "cooldown_for_muscles": [
-    "rotator_cuff"
-   ],
+   "cooldown_for_muscles": [],
    "substitutes": [
     "resistance_band_pull_apart",
     "band_face_pull"
@@ -23323,16 +23298,13 @@
     }
    },
    "is_warmup_eligible": true,
-   "is_cooldown_eligible": true,
+   "is_cooldown_eligible": false,
    "warmup_for_muscles": [
     "hamstrings",
     "glutes",
     "lower_back"
    ],
-   "cooldown_for_muscles": [
-    "hamstrings",
-    "lower_back"
-   ],
+   "cooldown_for_muscles": [],
    "substitutes": [
     "good_morning",
     "romanian_deadlift",
@@ -23861,18 +23833,14 @@
     }
    },
    "is_warmup_eligible": true,
-   "is_cooldown_eligible": true,
+   "is_cooldown_eligible": false,
    "warmup_for_muscles": [
     "quads",
     "hamstrings",
     "calves",
     "glutes"
    ],
-   "cooldown_for_muscles": [
-    "quads",
-    "hamstrings",
-    "calves"
-   ],
+   "cooldown_for_muscles": [],
    "substitutes": [
     "treadmill_run",
     "rowing_machine_intervals",
@@ -23981,13 +23949,9 @@
     }
    },
    "is_warmup_eligible": false,
-   "is_cooldown_eligible": true,
+   "is_cooldown_eligible": false,
    "warmup_for_muscles": [],
-   "cooldown_for_muscles": [
-    "quads",
-    "hamstrings",
-    "calves"
-   ],
+   "cooldown_for_muscles": [],
    "substitutes": [
     "farmers_carry",
     "outdoor_run",
