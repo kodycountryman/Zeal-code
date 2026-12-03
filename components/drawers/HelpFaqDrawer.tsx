@@ -15,17 +15,11 @@ interface Props {
   onBack?: () => void;
 }
 
-type TabKey = 'faq' | 'reviews' | 'science';
+type TabKey = 'faq' | 'science';
 
 interface FaqItem {
   question: string;
   answer: string;
-}
-
-interface ReviewItem {
-  stars: number;
-  text: string;
-  name: string;
 }
 
 interface ScienceCard {
@@ -68,29 +62,6 @@ const FAQ_DATA: FaqItem[] = [
   {
     question: 'Can I swap exercises I don\'t like or don\'t have equipment for?',
     answer: 'Yes. Every exercise has a swap icon that lets you replace it with an alternative targeting the same muscle group. You can also dislike exercises in the Exercise Catalog to permanently exclude them from future workouts. The equipment filter automatically removes exercises requiring gear you don\'t have.',
-  },
-];
-
-const REVIEWS_DATA: ReviewItem[] = [
-  {
-    stars: 5,
-    text: 'Finally an app that generates workouts that actually feel like they were programmed by someone who knows what they\'re doing. The WODs are creative and the scaling is spot on.',
-    name: 'Sarah M.',
-  },
-  {
-    stars: 5,
-    text: 'The RPE-based loading is dialed in. It\'s the first app I\'ve used that actually understands powerlifting \u2014 not just do 3 sets of squats. The competition lift structure is exactly what I needed.',
-    name: 'James R.',
-  },
-  {
-    stars: 5,
-    text: 'I\'ve tried dozens of fitness apps. zeal is the only one that programs Pilates with real intention \u2014 spiral stabilization, breathing cues, progressive difficulty. It feels like a real instructor wrote it.',
-    name: 'Priya L.',
-  },
-  {
-    stars: 5,
-    text: 'Training for my first Hyrox race and the race simulations are incredible. Sled pushes, farmer carries, ski erg intervals \u2014 all structured with real conditioning periodization. No other app does this.',
-    name: 'Marcus D.',
   },
 ];
 
@@ -148,26 +119,8 @@ const SCIENCE_DATA: ScienceCard[] = [
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'faq', label: 'FAQ' },
-  { key: 'reviews', label: 'Reviews' },
   { key: 'science', label: 'Our Science' },
 ];
-
-function Stars({ count, size = 14 }: { count: number; size?: number }) {
-  return (
-    <View style={styles.starsRow}>
-      {Array.from({ length: 5 }, (_, i) => (
-        <PlatformIcon
-          key={i}
-          name="star"
-          size={size}
-          color="#f59e0b"
-          fill={i < count ? '#f59e0b' : 'transparent'}
-          strokeWidth={i < count ? 0 : 1.5}
-        />
-      ))}
-    </View>
-  );
-}
 
 export default function HelpFaqDrawer({ visible, onClose }: Props) {
   const { colors } = useZealTheme();
@@ -228,28 +181,6 @@ export default function HelpFaqDrawer({ visible, onClose }: Props) {
         </>
       )}
 
-      {activeTab === 'reviews' && (
-        <>
-          <GroupedSection footer="Based on active athlete feedback">
-            <View style={styles.ratingHeader}>
-              <Text style={[styles.ratingBigNumber, { color: colors.text }]}>4.8</Text>
-              <Text style={[styles.cardTitle, { color: colors.textSecondary }]}>Athlete Approved</Text>
-              <Stars count={5} size={18} />
-            </View>
-          </GroupedSection>
-
-          {REVIEWS_DATA.map((review) => (
-            <GroupedSection key={review.name}>
-              <View style={styles.card}>
-                <Stars count={review.stars} />
-                <Text style={[styles.body, { color: colors.textSecondary }]}>"{review.text}"</Text>
-                <Text style={[styles.cardTitle, { color: colors.text }]}>{review.name}</Text>
-              </View>
-            </GroupedSection>
-          ))}
-        </>
-      )}
-
       {activeTab === 'science' && (
         <>
           <Text style={[styles.intro, { color: colors.textSecondary }]}>
@@ -292,7 +223,6 @@ const styles = StyleSheet.create({
   faqQuestionWrap: { flex: 1, paddingRight: 16 },
   faqQuestionText: { ...text.body },
   faqAnswer: { ...text.subhead, paddingHorizontal: drawerNative.rowPaddingH, paddingBottom: 16 },
-  starsRow: { flexDirection: 'row', gap: 3 },
   ratingHeader: { alignItems: 'center', paddingVertical: 20, gap: 6 },
   ratingBigNumber: { ...text.bigNumber },
   card: { paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: 16, gap: 10 },

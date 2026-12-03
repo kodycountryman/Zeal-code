@@ -447,7 +447,9 @@ export default function AddToWorkoutSheet({ visible, mode, workoutStyle, muscleG
             title={`Build a ${groupName}`}
             message={pending.length === 0
               ? `Search and add 2 or more exercises. They'll be grouped as a ${activeMode}.`
-              : `${pending.length} exercise${pending.length !== 1 ? 's' : ''} selected. Add at least ${Math.max(0, 2 - pending.length)} more.`}
+              : pending.length < 2
+                ? `${pending.length} exercise selected. Add at least ${2 - pending.length} more.`
+                : `${pending.length} exercises selected. Add more, or add the ${activeMode} to your workout.`}
           />
         )
       ) : null}

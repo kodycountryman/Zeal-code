@@ -5,21 +5,32 @@
  * halfway cheers, heart rate warnings, interval signals.
  *
  * Design constraints:
- *   - All speech goes through a single `speak()` entry point so the audio
- *     mode can be configured once per utterance (music ducking on iOS).
- *   - `expo-audio` setAudioModeAsync() puts the app in playback mode that
- *     duckss other audio (Spotify, Apple Music, Podcasts) during cues, then
- *     restores normal mode after.
- *   - Throttling: we never want cues to overlap or stack up. A `speakingRef`
- *     queues messages, and dedup tags suppress repeats within a window.
+ *   - All speech goes through a single `speak()` entry point, which owns the
+ *     iOS audio session: it takes the session (ducking Spotify, Apple Music,
+ *     podcasts) just before a cue and gives it back as soon as nothing is left
+ *     to say. iOS keeps other audio ducked for as long as the session is
+ *     active, so it must never stay active between cues.
+ *   - Throttling: we never want cues to overlap or stack up. Messages are
+ *     queued, and dedup tags suppress repeats within a window.
  *   - Preferences-driven: every cue type checks the user's RunPreferences
  *     before firing. The service is a no-op when audioCuesEnabled is false.
  */
 
 import * as Speech from 'expo-speech';
 import { Platform } from 'react-native';
-import { setAudioModeAsync } from 'expo-audio';
+import { setAudioModeAsync, setIsAudioActiveAsync } from 'expo-audio';
 import { RunPreferences } from '@/types/run';
+
+// A deactivation right after speech can be refused while iOS is still winding
+// the voice down, so it is tried again a few times.
+const RELEASE_ATTEMPTS = 10;
+const RELEASE_RETRY_MS = 200;
+// If iOS never reports that a cue ended, stop waiting after this long (plus a
+// per-character allowance) so the music can't be left ducked.
+const CUE_TIMEOUT_BASE_MS = 5_000;
+const CUE_TIMEOUT_PER_CHAR_MS = 150;
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 // ─── Internal State ────────────────────────────────────────────────────
 
@@ -36,7 +47,6 @@ class RunAudioService {
   private queue: QueueItem[] = [];
   /** Timestamps of the last cue per kind for throttling. */
   private lastSpokenAt = new Map<string, number>();
-  private audioModeConfigured = false;
   private prefs: RunPreferences | null = null;
   private voiceIdentifier: string | null = null;
   private rate = 1.0;
@@ -67,22 +77,44 @@ class RunAudioService {
     }
   }
 
+  // ─── Audio Session ────────────────────────────────────────────────────
+
   /**
-   * Configure the iOS audio session to duck other audio during speech.
-   * Idempotent — only runs once per app session.
+   * Take the audio session so other audio ducks under the cue. The mode is set
+   * every time in case something else has changed it.
    */
-  private async ensureAudioMode() {
-    if (this.audioModeConfigured) return;
-    if (Platform.OS === 'web') return;
+  private async takeAudio() {
+    if (Platform.OS !== 'ios') return;
     try {
       await setAudioModeAsync({
         playsInSilentMode: true,
         shouldPlayInBackground: true,
         interruptionMode: 'duckOthers',
       });
-      this.audioModeConfigured = true;
+      await setIsAudioActiveAsync(true);
     } catch (e) {
-      __DEV__ && console.log('[RunAudio] Failed to configure audio mode:', e);
+      __DEV__ && console.log('[RunAudio] Failed to take audio:', e);
+    }
+  }
+
+  /**
+   * Give the audio session back so other audio returns to full volume. Stops
+   * trying if another cue has been queued: that one releases when it's done.
+   */
+  private async releaseAudio() {
+    if (Platform.OS !== 'ios') return;
+    for (let attempt = 1; attempt <= RELEASE_ATTEMPTS; attempt++) {
+      if (this.queue.length > 0) return;
+      try {
+        await setIsAudioActiveAsync(false);
+        return;
+      } catch (e) {
+        if (attempt === RELEASE_ATTEMPTS) {
+          __DEV__ && console.log('[RunAudio] Failed to release audio:', e);
+          return;
+        }
+        await wait(RELEASE_RETRY_MS);
+      }
     }
   }
 
@@ -112,14 +144,33 @@ class RunAudioService {
   }
 
   private async processQueue() {
-    if (this.queue.length === 0 || this.isSpeaking) return;
-    const item = this.queue.shift()!;
+    if (this.isSpeaking) return;
     this.isSpeaking = true;
-    await this.ensureAudioMode();
+    try {
+      // Back-to-back cues share one ducked stretch. The outer loop picks up a
+      // cue that arrives while the audio is being released.
+      while (this.queue.length > 0) {
+        await this.takeAudio();
+        while (this.queue.length > 0) {
+          await this.utter(this.queue.shift()!.text);
+        }
+        await this.releaseAudio();
+      }
+    } finally {
+      this.isSpeaking = false;
+    }
+  }
 
+  /** Say one cue; resolves when it has finished, failed or been stopped. */
+  private async utter(text: string) {
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
       await new Promise<void>((resolve) => {
-        Speech.speak(item.text, {
+        timeout = setTimeout(() => {
+          void Speech.stop().catch(() => {});
+          resolve();
+        }, CUE_TIMEOUT_BASE_MS + (text.length * CUE_TIMEOUT_PER_CHAR_MS) / this.rate);
+        Speech.speak(text, {
           language: 'en-US',
           rate: this.rate,
           pitch: this.pitch,
@@ -135,9 +186,7 @@ class RunAudioService {
     } catch (e) {
       __DEV__ && console.log('[RunAudio] speak threw:', e);
     } finally {
-      this.isSpeaking = false;
-      // Process the next item (if any)
-      if (this.queue.length > 0) void this.processQueue();
+      clearTimeout(timeout);
     }
   }
 
@@ -163,8 +212,9 @@ class RunAudioService {
   async speakSplit(splitNumber: number, paceSecondsPerUnit: number, units: 'imperial' | 'metric') {
     if (!this.prefs?.audioCueSplits) return;
     const unitWord = units === 'metric' ? 'kilometer' : 'mile';
-    const min = Math.floor(paceSecondsPerUnit / 60);
-    const sec = Math.round(paceSecondsPerUnit % 60);
+    const total = Math.round(paceSecondsPerUnit);
+    const min = Math.floor(total / 60);
+    const sec = total % 60;
     const paceText = `${min} ${sec === 0 ? 'flat' : sec === 1 ? '0 1' : sec < 10 ? `0 ${sec}` : sec}`;
     await this.speak(
       `${unitWord} ${splitNumber} complete. Pace ${paceText}.`,

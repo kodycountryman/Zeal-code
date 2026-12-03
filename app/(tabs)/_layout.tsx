@@ -6,6 +6,7 @@ import ZealTabBar from '@/components/dock/ZealTabBar';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { ConnectedPaywallModal } from '@/components/PaywallModal';
 import PlanMedalHost from '@/components/medals/PlanMedalHost';
+import PlanSheets from '@/components/plan/PlanSheets';
 import ZealTipBanner from '@/components/ZealTipBanner';
 import LoggedWorkoutToast from '@/components/LoggedWorkoutToast';
 import { ToastHost } from '@/components/ui';
@@ -50,8 +51,6 @@ function TabsWithPaywall() {
             codebase, and keeping them registered surfaced a React
             static-flag assertion when TrainScreen also composed the same
             route components. /train is the sole entry point now. */}
-        {/* <Tabs.Screen name="nutrition" /> */}
-        {/* <Tabs.Screen name="coach" /> */}
       </Tabs>
       <ConnectedPaywallModal />
       <PlanMedalHost />
@@ -59,6 +58,7 @@ function TabsWithPaywall() {
       <LoggedWorkoutToast />
       <ToastHost />
       <LogRunSheet />
+      <PlanSheets />
     </>
   );
 }

@@ -17,6 +17,31 @@ Current audit baseline (deterministic since Phase 1: the sweep pins the date and
 
 ---
 
+## Game plan (written 2026-12-02, PROPOSED until the owner approves the order)
+
+Covers every open item in this file, `docs/design-system-spec.md` and `docs/gif-cleanup-worksheet.md`. Details for each phase are under "Game plan phases" near the bottom. Nothing here is built until the owner says so; still one ACTIVE phase at a time.
+
+Fact that drives the order: the public App Store listing still shows **1.0** (checked 2026-12-02), so people have no Advent Run or anything else since May. The Advent Run ends Dec 24.
+
+| Order | Phase | When | Needs from the owner first |
+| --- | --- | --- | --- |
+| 1 | 16. Fix what bites | now | Export my data: build or remove. Reviews: real or remove |
+| 2 | 17. Ship to the App Store | right after 16 | Device checklist, sign off 11 and 12, Nutrition/Coach: ship or strip |
+| 3 | 18. Advent trinkets | December (ends Dec 24) | Trinket art style and the four choices |
+| 4 | 19. Remaining bugs and never-seen screens | late December | nothing |
+| 5 | 20. Finish the drawers (rest of 14E) | January | Look for centered pop-ups |
+| 6 | 21. Design system, the rest | January | OK for any Workout tab look change |
+| 7 | 22. iOS 27 SDK | by Feb 2027 (Apple rejects iOS 26 SDK builds from April) | nothing, waits on an Expo image |
+| 8 | 23. Workout engine accuracy | after 21 | Does the time slider mean total or working time? |
+| 9 | 24. Android release | when wanted | Play Console steps, deploy delete-account page |
+| 10 | 25. Original exercise art | runs alongside | Lock a 3D style, produce frames |
+| 11 | 26. Wearables (spec first) | owner wants soon | Spec answers |
+| 12 | 27. Plans overhaul and visual refresh | later | Ideas pass |
+| 13 | 28. Run: route planner and extras (spec first) | later | Routing source |
+| 14 | 29. Friends and Community (spec first) | later | Spec, privacy |
+
+---
+
 ## Phase 1: Data and engine correctness
 Status: **DONE** (signed off and committed 2026-12-01)
 
@@ -302,7 +327,7 @@ Status: **SIGNED OFF** (owner, 2026-12-02)
 - Still hardcoded in these files (next passes, only with owner OK on the look): greys, white, cyan, ~150 rgba values, radii and font sizes in `workout.tsx` (484 values), and the Workout cards still use the older glass card (not the Home shell) because the Workout tab is meant to stay as it is
 
 ## Phase 14F: Workout tab fixes and Run tab layout
-Status: **ACTIVE** (promoted by the owner 2026-12-02, ahead of the rest of the design system)
+Status: **SIGNED OFF** (owner, 2026-12-02; promoted the same day ahead of the rest of the design system)
 
 Done when:
 - [x] List view: an open exercise shows only your own sets; no partner line (one-set-at-a-time view and the partner rest timer unchanged)
@@ -316,6 +341,8 @@ Built 2026-12-02, committed the same day (phase sign-off still open). Choices ma
 Follow-up (owner, 2026-12-02): with a run plan started, the buttons live in a plan card laid out like Today's Workout (`components/run/RunPlanCard.tsx`): label, week, run type title, plan chip and details, then Plan (Change Run Type, View Run Plan) and Start Run. It shows today's run or the next one. No plan: run type + Start Run under the map. This replaced the "next planned run" card. Seen: plan card, Plan menu, type override, rest-day frost over the card and no-plan row (both forced for the check). Not seen: a day with a run due, hybrid plan, intervals note, Android.
 
 Follow-up (owner, 2026-12-02): the 8-week trend is now the third row of the This Week card (titled "Last 8 weeks", since the mileage row already gives this week's total).
+
+Re-checked on the simulator 2026-12-02 against all five "Done when" lines (dark, iOS): all hold. The list view's missing partner line was confirmed in code (partner was off), and the one-set-at-a-time view and partner rest timer were not re-checked. "How to log sets" (one of the unseen 14E drawers) appeared during the check and looks right.
 
 ### Finished-workout screen (built 2026-12-02 in `components/workout/FinishedWorkout.tsx`, committed 2026-12-02; phase sign-off still open)
 - No cards: small check, "<name> complete" (tap opens the summary), then stats on the background.
@@ -333,7 +360,7 @@ Follow-up (owner, 2026-12-02): the 8-week trend is now the third row of the This
 - Owner, fourth pass (log drawer approved): Home gets a "Challenges" header with Advent Run under it, after Today and Training Score. When Start Run is armed for the challenge, the Run tab's plan card shows the challenge instead (day, distance, miles so far) and the Plan button becomes the run type button. Both seen in the simulator; starting that run from the new card not exercised. Way back (owner asked): in challenge mode the left button reads My Plan (Cancel with no plan), and opening the run plan also drops it; both seen with a plan, not without one.
 
 ## Design system: what is still planned (owner asked to keep this, 2026-12-02)
-In order, after Phase 14F:
+In order (now Phases 20 and 21 of the game plan):
 1. **Finish 14E, drawers:** see the drawers not seen yet; light theme; a check that flags drawers skipping the shared pieces; the run summary inside Run Log; decide the centered pop-ups (superset prompt, plan choice, warm-up/cool-down/recovery info, PR celebration, Pro style intro, mileage goal, medals, paywall).
 2. **Insights, Athlete Profile, Awards** on the shared pieces; fix the Awards mismatch.
 3. **Onboarding, Paywall, Login and the rest.**
@@ -379,9 +406,164 @@ Tab headers (2026-12-02): Home's name sits left like Workout and Run, all the sa
 - **Discarding a finished run asks twice** (seen 2026-12-02): one prompt from the summary, then a second from the Run tab.
 - **Run Plan marks a rest day done when any run was logged that day** (seen 2026-12-02).
 
+## Game plan phases
+
+### Phase 16: Fix what bites
+Status: **BUILT, in the 2026-12-02 App Store build** (formal sign-off still open)
+
+Owner decisions 2026-12-02: remove "Export my data"; keep the ExerciseDB GIFs; remove Help > Reviews.
+
+- A swipe over a closed set box scrolls the page and never changes the weight or reps
+- Change Workout opens on today's real split
+- View Workout Plan opens from the Workout tab
+- Active Plan "Start Today's Run/Workout" goes to the right place
+- Pace never reads "8:60"
+- Discarding a finished run asks once
+- Build a Superset no longer says "Add at least 0 more"
+- Export my data: built, or the row is removed
+- Help > Reviews: real quotes only, or removed
+
+Done when: each item is seen working (screenshot), tsc, theme audit and check:release pass.
+
+Built 2026-12-02. tsc, theme audit, check:release and audit:generation (972 runs, 33 timing mismatches, same as before) pass.
+
+- Seen on the iOS simulator (dark): swipe over a weight box scrolls and keeps the weight; View Workout Plan opens from the Workout tab; "Start Today's Workout" lands on the Workout tab; Change Workout opens on today's Bro Split; superset text at 1 and 2 picked; Legal has no "Export my data"; discarding a run asks once.
+- Not seen: pace rounding on screen (formatter checked by script only); "Start Today's Run" on a run day; Start Today from Home or while the Train tab is on Run; Change Workout when the saved choice no longer matches today; the Live Track boxes, now tap-only.
+- Help > Reviews removed; seen: Help and FAQ has only FAQ and Our Science.
+- Also in this batch (owner requests 2026-12-02): run voice cues give music back right after speaking; live run screen shows elapsed time in the header, one full-width Splits card, no elevation, Mute voice button; live map is a rounded card with a closer zoom, pinch zoom and a center-on-me button; pre-run map opens zoomed in on the current spot. Seen on the simulator except the music ducking, which needs a real phone.
+
+### Phase 17: Ship to the App Store
+Status: **ACTIVE** (owner asked for the build 2026-12-02; absorbs the open parts of Phase 5, 11 and 12)
+
+- `docs/device-checklist.md` brought up to date (14F, finished-workout screen, new drawers), then run by the owner on a real phone
+- Phase 11 and Phase 12 signed off, or their failures fixed
+- Profile photo: resize works, and the photo survives an app update
+- Nutrition and Coach: STRIPPED 2026-12-02 (screens, services, camera library; meal and photo permission wording). Still open: App Store Connect privacy answers (and privacy policy) drop the nutrition and voice items
+- ExerciseDB GIFs: owner reconfirmed "keep for now" 2026-12-02 (their terms forbid our hosting)
+- Purchase and restore tried with a sandbox account; free account view checked
+- Dev flags off, build, submit for review
+
+Done when: the new version is live on the App Store.
+
+### Phase 18: Advent trinkets
+Status: **BUILT 2026-12-02, in the App Store build** (owner pulled it ahead of the build)
+
+Owner choices: flat ornaments drawn in the app; trinkets picked by Claude; door opens on Run Complete and the next time the Advent sheet opens.
+
+- 24 trinkets (`components/advent/Trinket.tsx`), swinging door, trinket in the doorway, tap for name, date, distance and "made up"
+- Seen on the simulator: open doors in the Advent sheet, the large viewer, all 24 trinkets, a door filled on Run Complete
+- Not seen: the swing itself mid-motion; the sheet and Run Complete on a real phone
+- Not built: a collection on Athlete Profile (not asked)
+
+Done when: finishing a day opens its door to a trinket (screenshots), and the update is submitted early enough to matter.
+
+### Phase 19: Remaining bugs and never-seen screens
+Status: **LATER**
+
+Bugs: summary says "Personal record" while the log counts 0 PRs; Home done card "0 min" for a short workout; pull-to-refresh spinner stays stuck after Cancel on "Generate New Workout?"; rating stars chosen vs empty look alike; calendar leaves out runs; rest day marked done by any run; tap outside the date calendar presses the row underneath; light theme with the phone in dark mode (switches, X); Training Score "Maxed out" below full marks; Workout tab once stopped taking taps (watch on a phone).
+
+See on screen (fix what is broken): light theme and Android passes; free view of Insights; new user with no plan, profile banner, hidden "No insights yet"; Plan Finish button, under-70% message, last-day prompt; frosted Advent Run Complete; Training Score (i) on a device; finished screen (Delete Workout, manual log, open from calendar, Log a Workout finish, free save limit); Run tab (no challenge, run due today, hybrid plan, intervals note, starting from the challenge card). Also: Advent run target on a live run and the "Start Plan Run" label; partner edit and remove, and where "with Name" shows on a saved workout; Change Workout choices after a relaunch and the next day; Bronze, Silver and Advent share posters.
+
+Done when: every line is fixed or seen, or written down as accepted by the owner.
+
+### Phase 20: Finish the drawers (rest of 14E)
+Status: **LATER**
+
+- See Exercise Catalog, Plan Workout, Workout Preview, Start Another Workout, Style Tracker, Zeal Tip, Health import, Finish Profile
+- Run summary inside Run Log moves to the new look
+- Reminder time pills, saving Settings and account linking tried
+- A check that flags drawers skipping the shared pieces
+- Decide and apply the look for centered pop-ups
+
+Done when: every reachable drawer has a screenshot in the new look and the check passes.
+
+### Phase 21: Design system, the rest
+Status: **LATER** (one step at a time, each signed off)
+
+- 21a Insights, Athlete Profile, Awards on shared pieces; one Awards source (Athlete Profile lists milestones only, Insights adds badges); radar gradient without the hard line
+- 21b Onboarding, Paywall, Login and the rest
+- 21c System alerts to `confirm()` / `notice()`, toasts to `toast.show()`
+- 21d Workout tab second pass (owner OK for look changes); Run tab finished screen matching the Workout one
+- 21e Leftover cards: Home Outdoor / 75 Hard, in-run section cards
+- 21f Lock down: old shims removed, theme audit at zero
+- 21g Real iOS glass for drawers and toasts (Phase 15)
+
+Done when: the audit reads zero hardcoded values and each step has before/after screenshots.
+
+### Phase 22: iOS 27 SDK
+Status: **LATER** (deadline April 2027)
+
+- Move the EAS production profile to an Xcode 27 image when Expo offers one; re-check sheets, tab bar, glass; run the device checklist
+
+Done when: an iOS 27 SDK build is accepted and checked on a phone.
+
+### Phase 23: Workout engine accuracy
+Status: **LATER**
+
+- Rest times fit style and set; the time slider gives a workout of that length
+- Timing misses: 15 to 20% short with warm-up and cool-down off; 90-min Bodybuilding with little equipment; 20-min CrossFit, Hybrid, Low-Impact long
+- Calorie-tracked oddities (Inchworm to Push-Up, Star Jump, Shuttle Run, Stair Climber); Hyrox sled distance logging
+- Later in the same area: popularity from real use, learning from skips
+
+Done when: `npm run audit:generation` stays clean with fewer than 33 timing mismatches, with sample workouts shown.
+
+### Phase 24: Android release
+Status: **LATER**
+
+- New AAB matching iOS; Play listing finished; delete-account page live on zealplus.app; Android pass on a device
+
+Done when: the app is submitted to Google Play.
+
+### Phase 25: Original exercise art
+Status: **LATER** (can run alongside other phases since the owner produces the art)
+
+- Lock one 3D style, pilot 20, then replace the 168 ExerciseDB GIFs and fill the 99 gaps
+
+Done when: the pilot is approved in the app; full replacement when no ExerciseDB GIF remains.
+
+### Phase 26: Wearables
+Status: **LATER** (spec first)
+
+- Apple Watch app and an Amazfit (Zepp OS) app: workouts and runs, heart rate, sync back
+
+Done when: the spec is approved; build steps get their own list.
+
+### Phase 27: Plans overhaul and visual refresh
+Status: **LATER** (ideas first)
+
+- Workout and run plans: look, start flow, steps, toasts
+- Exercise catalog, equipment selection, Athlete Profile, Home cards
+
+Done when: agreed mockups, then each screen seen built.
+
+### Phase 28: Run, route planner and extras
+Status: **LATER** (spec first)
+
+- Plan Route from the map; shoe tracking; goal chips; audio and auto-pause shortcuts; fill GPS gaps from Health; the "Run setup" map button (owner said not now)
+
+Done when: the spec is approved; build steps get their own list.
+
+### Phase 29: Friends and Community
+Status: **LATER** (spec first)
+
+Done when: the spec, including data and privacy, is approved.
+
+### Not scheduled
+- Dev tools: tab bar breaker, live font reload, the other breaker panels
+- PR medals and Santa-voice callouts: dropped
+- "Run tab section header" note: looks built by 14F (This Week and Challenges headers); owner to confirm
+
+---
+
 ## Parking lot (not scheduled; promote only when the owner says so)
 
-Rule: nothing leaves this list unless it was built (move it to a phase) or the owner drops it. Review it at every phase end.
+Rule: nothing leaves this list unless it was built (move it to a phase) or the owner drops it. Review it at every phase end. The game plan above says which phase each note belongs to; the notes stay here as the detail.
+
+### Advent: doors that open onto a trinket (owner idea 2026-12-02, built the same day, see Phase 18)
+- Every finished Advent day opens its door, and a Christmas trinket sits in the doorway (24 doors, so up to 24 trinkets to collect). Today a finished door in the Advent sheet only turns gold with a check mark.
+- To decide first: the 24 trinkets and their art style (our own art only); when the door-opening animation plays (Run Complete, the next time the Advent sheet opens, or both); what tapping an open door shows (the trinket larger, with its name, date and distance); whether collected trinkets also appear on the Athlete Profile.
+- Made-up days should open their door too, and days finished before this ships should already show their trinket.
+- Time-sensitive: the challenge runs Dec 1 to 24.
 
 ### Big features (own phases, need a spec first)
 - **Friends, workout partners and Community** (owner note 2026-11-30): Strava-style friends, shared plans and progress, activity feed, shared runs. Build a workout and send it to a group; everyone can start it right away and see who finished. Possibly a Community tab. Needs Supabase tables and privacy controls; keep data shareable (route, splits, PRs, summary cards). Ask before building.
@@ -408,7 +590,7 @@ Rule: nothing leaves this list unless it was built (move it to a phase) or the o
 
 ### Finishing touches on built things
 - Plan medals: PR medals (dropped for now, can return); past plans can't be backfilled.
-- Not seen on screen yet: door-opened state in an Advent run.
+- Door-opened state on Run Complete seen on the simulator 2026-12-02 (see Phase 18).
 - Phase 5: owner's device checklist on the TestFlight build is still open.
 
 ### Engine and data
@@ -430,11 +612,16 @@ Rule: nothing leaves this list unless it was built (move it to a phase) or the o
 - Remaining breaker panels: Generation, Features, Motion and haptics, Debug overlays, Health and sensors.
 
 ### Bugs noticed
-- **Change Workout opens on the wrong split** (seen 2026-12-02): today's card said Lower, the drawer opened showing Push; tapping the checkmark untouched would rebuild today as Push. The starting-value logic predates the drawer rebuild.
+- (fixed in Phase 16) **Change Workout opens on the wrong split** (seen 2026-12-02): today's card said Lower, the drawer opened showing Push; tapping the checkmark untouched would rebuild today as Push. The starting-value logic predates the drawer rebuild.
 - **Tap outside the date calendar also presses the row underneath** (seen 2026-12-02 in the simulator, Log a Workout; check the other date rows and a real phone).
-- **Export my data sends nothing** (seen 2026-12-02): Settings only shows "requested, email within 48 hours". Build it or remove the row before the next release.
-- **Help > Reviews is hardcoded** (seen 2026-12-02): "4.8 Athlete Approved" and the named quotes are written into the app. If they are not real, remove them (App Store and trust risk).
+- (fixed in Phase 16) **Export my data sends nothing** (seen 2026-12-02): Settings only shows "requested, email within 48 hours". Build it or remove the row before the next release.
+- (removed 2026-12-02) **Help > Reviews is hardcoded** (seen 2026-12-02): "4.8 Athlete Approved" and the named quotes are written into the app. If they are not real, remove them (App Store and trust risk).
 - **Light theme while the phone is in dark mode** (seen 2026-12-02): off switches are nearly invisible and the sheet's X looks grey.
 - **Profile photo may not survive an app update** (not verified): it is saved as an absolute file path.
 - **Training Score "Best next step" says Maxed out below full marks** (seen 2026-12-02): Progress at 243 / 250 reads "Maxed out".
 - (moved to Phase 14F) **Supersets don't sit seamlessly on the Workout tab** (owner note 2026-12-02, screenshot): the Superset header strip, the link strip and the accent bar read as separate boxed bands against the plain exercise rows. Should look like one continuous list.
+- (fixed in Phase 16) **Scrolling over a set box changes the weight** (seen 2026-12-02): a swipe meant to scroll the page, started on a closed weight box, moved the value from 285 to 440 and the page did not scroll. The closed boxes are live wheels (`WheelPicker` with `visibleItems={1}`).
+- (fixed in Phase 16, not committed) **Build a Superset reads "Add at least 0 more"** once two exercises are picked (seen 2026-12-02).
+- **Pull-to-refresh spinner stays stuck** (seen 2026-12-02): pull on the Workout tab, tap Cancel on "Generate New Workout?", and the spinner stays. `handlePullRefresh` never sets refreshing to true before asking.
+- (fixed 2026-12-02, not committed; owner to confirm on a phone with music) **Run voice cues left music ducked**: the audio session was activated by the first cue and never released. `runAudioService` now releases it as soon as nothing is left to say.
+- Fixed 2026-12-02 (owner request, not committed): live run screen shows the elapsed time in the top bar, no elevation, one full-width Splits card, a Mute voice button; the live map sits at the top as its own rounded card, zooms in much closer, keeps your pinch zoom and has a center-on-me button; the map before a run opens tight on your location (simulator only; treadmill and Android not checked).

@@ -103,24 +103,11 @@ const WEIGHT_VALUES = Array.from({ length: 201 }, (_, i) => i * 5);
 const REPS_VALUES = Array.from({ length: 50 }, (_, i) => i + 1);
 
 // ─── CollapsedChip ────────────────────────────────────────────────────────────
-// Handles both tap-to-expand and swipe-to-change without a FlatList.
-// Using a FlatList (WheelPicker) for every collapsed chip caused the app to
-// freeze on modal dismiss due to simultaneous FlatList cleanup.
-
-function findNearestIndex(values: readonly number[], target: number): number {
-  let best = 0;
-  let bestDist = Math.abs(values[0] - target);
-  for (let i = 1; i < values.length; i++) {
-    const d = Math.abs(values[i] - target);
-    if (d < bestDist) { bestDist = d; best = i; }
-  }
-  return best;
-}
+// Tap to open the wheel. A swipe over it scrolls the page and leaves the value
+// alone. (No FlatList here: using one per chip froze the app on modal dismiss.)
 
 type CollapsedChipProps = {
   value: number;
-  values: readonly number[];
-  onValueChange: (v: number) => void;
   onTap: () => void;
   interactive: boolean;
   flex: number;
@@ -131,37 +118,11 @@ type CollapsedChipProps = {
 };
 
 function CollapsedChip({
-  value, values, onValueChange, onTap, interactive,
+  value, onTap, interactive,
   flex, chipBg, borderColor, textColor, mutedColor,
 }: CollapsedChipProps) {
-  const startYRef = useRef(0);
-  const startIdxRef = useRef(0);
-  const hasSwiped = useRef(false);
-
   return (
-    <View
-      style={{ flex }}
-      onStartShouldSetResponder={() => interactive}
-      onMoveShouldSetResponder={() => interactive}
-      onResponderTerminationRequest={() => false}
-      onResponderGrant={e => {
-        startYRef.current = e.nativeEvent.pageY;
-        startIdxRef.current = findNearestIndex(values, value);
-        hasSwiped.current = false;
-      }}
-      onResponderMove={e => {
-        const dy = startYRef.current - e.nativeEvent.pageY;
-        if (Math.abs(dy) >= 6) {
-          hasSwiped.current = true;
-          const delta = Math.round(dy / CHIP_H);
-          const newIdx = Math.max(0, Math.min(startIdxRef.current + delta, values.length - 1));
-          onValueChange(values[newIdx] as number);
-        }
-      }}
-      onResponderRelease={() => {
-        if (!hasSwiped.current) onTap();
-      }}
-    >
+    <TouchableOpacity style={{ flex }} onPress={onTap} disabled={!interactive} activeOpacity={0.85}>
       <View style={{
         borderRadius: 12, borderWidth: 1,
         borderColor,
@@ -181,7 +142,7 @@ function CollapsedChip({
             style={{ position: 'absolute', right: 5, bottom: 3 }} />
         )}
       </View>
-    </View>
+    </TouchableOpacity>
   );
 }
 
@@ -672,8 +633,6 @@ export default function LiveTrackScreen() {
                           ) : (
                             <CollapsedChip
                               value={set.weight}
-                              values={WEIGHT_VALUES}
-                              onValueChange={v => tracking.updateSetLog(exercise.id, setIdx, 'weight', v)}
                               onTap={() => openChip({ exId: exercise.id, setIdx, field: 'weight' })}
                               interactive={chipInteractive}
                               flex={2}
@@ -707,8 +666,6 @@ export default function LiveTrackScreen() {
                           ) : (
                             <CollapsedChip
                               value={set.reps}
-                              values={REPS_VALUES}
-                              onValueChange={v => tracking.updateSetLog(exercise.id, setIdx, 'reps', v)}
                               onTap={() => openChip({ exId: exercise.id, setIdx, field: 'reps' })}
                               interactive={chipInteractive}
                               flex={1}

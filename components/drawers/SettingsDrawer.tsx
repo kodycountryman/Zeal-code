@@ -725,12 +725,6 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
       <GroupedSection title="Legal">
         <ListRow label="Privacy Policy" chevron onPress={() => void Linking.openURL('https://zealplus.app/privacy-policy.html')} testID="legal-privacy-policy" />
         <ListRow label="Terms of Service" chevron onPress={() => void Linking.openURL('https://zealplus.app/terms-of-service.html')} testID="legal-terms-of-service" />
-        <ListRow
-          label="Export my data"
-          chevron
-          onPress={() => void notice('Data Export Requested', 'Your data export has been requested. You will receive an email within 48 hours.')}
-          testID="legal-export-data"
-        />
       </GroupedSection>
 
       {/* Dev only: the Breaker Panel, and the test account's feature list. */}

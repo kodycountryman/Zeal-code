@@ -15,6 +15,7 @@ import PlanScheduleDrawer from '@/components/drawers/PlanScheduleDrawer';
 import type { DayPrescription } from '@/services/planEngine';
 
 import { useZealTheme, useAppContext } from '@/context/AppContext';
+import { useTrain } from '@/context/TrainContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
 import { PHASE_DISPLAY_NAMES } from '@/services/planConstants';
@@ -90,6 +91,7 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
   const ctx = useAppContext();
   const tracking = useWorkoutTracking();
   const router = useRouter();
+  const { setMode: setTrainMode } = useTrain();
   const sfHard = useSeventyFiveHard();
 
   const plan = ctx.activePlan;
@@ -545,7 +547,8 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
               onPress={() => {
                 if (!isRunToday) tracking.ensureTodayWorkoutGenerated();
                 onClose();
-                setTimeout(() => router.push((isRunToday ? '/run' : '/(tabs)/workout') as any), 350);
+                setTrainMode(isRunToday ? 'run' : 'workout');
+                setTimeout(() => router.navigate('/train' as any), 350);
               }}
               size="lg"
               fullWidth

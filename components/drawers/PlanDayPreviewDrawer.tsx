@@ -7,6 +7,7 @@ import Button from '@/components/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
+import { useTrain } from '@/context/TrainContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useRun } from '@/context/RunContext';
 import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
@@ -87,6 +88,7 @@ export default function PlanDayPreviewDrawer({ visible, onClose, onClosePlan, da
   const tracking = useWorkoutTracking();
   const run = useRun();
   const router = useRouter();
+  const { setMode: setTrainMode } = useTrain();
 
   const [workout, setWorkout] = useState<GeneratedWorkout | null>(null);
   const [loading, setLoading] = useState(false);
@@ -193,7 +195,8 @@ export default function PlanDayPreviewDrawer({ visible, onClose, onClosePlan, da
     if (isRunDay) {
       onClose();
       onClosePlan();
-      setTimeout(() => router.push('/(tabs)/train?mode=run' as any), 400);
+      setTrainMode('run');
+      setTimeout(() => router.navigate('/train' as any), 400);
       return;
     }
     if (!workout) return;
@@ -202,8 +205,9 @@ export default function PlanDayPreviewDrawer({ visible, onClose, onClosePlan, da
     tracking.setCurrentGeneratedWorkout(taggedWorkout);
     onClose();
     onClosePlan();
-    setTimeout(() => router.push('/(tabs)/train?mode=workout' as any), 400);
-  }, [day, isRunDay, workout, onClose, onClosePlan, router, tracking]);
+    setTrainMode('workout');
+    setTimeout(() => router.navigate('/train' as any), 400);
+  }, [day, isRunDay, workout, onClose, onClosePlan, router, tracking, setTrainMode]);
 
   if (!day) return null;
 

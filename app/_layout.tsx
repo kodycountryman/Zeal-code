@@ -13,7 +13,6 @@ import { AppProvider, useAppContext } from "@/context/AppContext";
 import { SubscriptionProvider, useSubscription } from "@/context/SubscriptionContext";
 import { WorkoutTrackingProvider, useWorkoutTracking } from "@/context/WorkoutTrackingContext";
 import { SeventyFiveHardProvider } from "@/context/SeventyFiveHardContext";
-import { NutritionProvider } from "@/context/NutritionContext";
 import HealthAutoSync from "@/components/HealthAutoSync";
 import { RunProvider } from "@/context/RunContext";
 import LiveActivitySync from "@/components/LiveActivitySync";
@@ -268,20 +267,18 @@ export default function RootLayout() {
             <SubscriptionProvider>
               <WorkoutTrackingProvider>
                 <SeventyFiveHardProvider>
-                  <NutritionProvider>
-                    <RunProvider>
-                      <TrainProvider>
-                        <BottomSheetModalProvider>
-                          <NotificationHandler />
-                          <AutoGenerateTodayWorkout />
-                          <HealthAutoSync />
-                          <WalkthroughPromptHandler />
-                          <LiveActivitySync />
-                          <RootLayoutNav />
-                        </BottomSheetModalProvider>
-                      </TrainProvider>
-                    </RunProvider>
-                  </NutritionProvider>
+                  <RunProvider>
+                    <TrainProvider>
+                      <BottomSheetModalProvider>
+                        <NotificationHandler />
+                        <AutoGenerateTodayWorkout />
+                        <HealthAutoSync />
+                        <WalkthroughPromptHandler />
+                        <LiveActivitySync />
+                        <RootLayoutNav />
+                      </BottomSheetModalProvider>
+                    </TrainProvider>
+                  </RunProvider>
                 </SeventyFiveHardProvider>
               </WorkoutTrackingProvider>
             </SubscriptionProvider>

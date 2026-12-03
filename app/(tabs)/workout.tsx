@@ -2810,6 +2810,7 @@ export default function WorkoutScreen() {
                                 onValueChange={(v) => tracking.updateSetLog(ex.id, setIdx, 'weight', v)}
                                 textColor={colors.text}
                                 visibleItems={1}
+                                scrollEnabled={false}
                               />
                               {chipInteractive && <PlatformIcon name="chevron-down" size={12} color={`${colors.textMuted}50`} style={{ position: 'absolute', right: 5, bottom: 3 }} />}
                             </View>
@@ -2873,6 +2874,7 @@ export default function WorkoutScreen() {
                               onValueChange={(v) => tracking.updateSetLog(ex.id, setIdx, 'reps', v)}
                               textColor={colors.text}
                               visibleItems={1}
+                              scrollEnabled={false}
                               formatValue={isHoldForTime ? formatHoldTime : undefined}
                             />
                             {chipInteractive && <PlatformIcon name="chevron-down" size={12} color={`${colors.textMuted}50`} style={{ position: 'absolute', right: 5, bottom: 3 }} />}
@@ -5228,6 +5230,7 @@ export default function WorkoutScreen() {
         visible={modifyVisible}
         onClose={() => setModifyVisible(false)}
         onWorkoutChanged={handleModifyChanged}
+        today={workout ? { style: workout.style, split: workout.split } : undefined}
       />
 
       <AddToWorkoutSheet

@@ -42,7 +42,6 @@
     "expo-blur": "~55.0.14",
     "expo-brightness": "~55.0.13",
     "expo-build-properties": "~55.0.13",
-    "expo-camera": "~55.0.18",
     "expo-constants": "~55.0.16",
     "expo-dev-client": "~55.0.32",
     "expo-font": "~55.0.7",

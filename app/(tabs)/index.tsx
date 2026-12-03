@@ -12,7 +12,8 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { Platform } from 'react-native';
 import { healthService } from '@/services/healthService';
 import { useRouter } from 'expo-router';
-import { useZealTheme, useAppContext, type WorkoutPlan } from '@/context/AppContext';
+import { useZealTheme, useAppContext } from '@/context/AppContext';
+import { usePlanViewTab } from '@/components/plan/PlanSheets';
 import { resolvePushPullLegs, isAutoPPL } from '@/utils/training';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useSubscription } from '@/context/SubscriptionContext';
@@ -42,11 +43,7 @@ import WorkoutLogDetail from '@/components/WorkoutLogDetail';
 import LogWorkoutDrawer from '@/components/drawers/LogWorkoutDrawer';
 import InsightsDrawer from '@/components/drawers/InsightsDrawer';
 import BuildWorkoutDrawer from '@/components/drawers/BuildWorkoutDrawer';
-import WorkoutPlanDrawer from '@/components/drawers/WorkoutPlanDrawer';
-import PlanTypeChooserSheet from '@/components/drawers/PlanTypeChooserSheet';
-import RunPlanBuilderDrawer from '@/components/drawers/RunPlanBuilderDrawer';
 import ExerciseCatalogDrawer from '@/components/drawers/ExerciseCatalogDrawer';
-import ActivePlanDrawer from '@/components/drawers/ActivePlanDrawer';
 import RunActivePlanDrawer from '@/components/drawers/RunActivePlanDrawer';
 import HelpFaqDrawer from '@/components/drawers/HelpFaqDrawer';
 import WorkoutPreviewModal from '@/components/WorkoutPreviewModal';
@@ -123,7 +120,7 @@ export default function HomeScreen() {
   const tourProfileRef = useTourTarget('profile-avatar');
   const tourScoreRef = useTourTarget('training-score-card');
   const { resetTour, startTour, tourActive } = useAppTour();
-  const [activePlanInitialTab, setActivePlanInitialTab] = useState<0 | 1 | 2 | undefined>(undefined);
+  const setActivePlanInitialTab = usePlanViewTab((st) => st.setTab);
   const glowColor: string = WORKOUT_STYLE_COLORS[ctx.workoutStyle] ?? accent;
 
   // Pro style modal — shown once on mount if user selected a Pro style during onboarding
@@ -301,12 +298,6 @@ export default function HomeScreen() {
   }, [tracking]);
 
   const [anotherWorkoutVisible, setAnotherWorkoutVisible] = useState(false);
-  const [editingPlan, setEditingPlan] = useState<WorkoutPlan | undefined>(undefined);
-  // Local visibility for the Run + Hybrid builders routed through the new
-  // PlanTypeChooserSheet. Strength builder keeps its existing global
-  // tracking.workoutPlanVisible flag so the FAB and ActivePlanDrawer
-  // edit-flow keep working unchanged.
-  const [runPlanBuilderVisible, setRunPlanBuilderVisible] = useState(false);
 
   const cardBorder = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
 
@@ -1003,45 +994,10 @@ export default function HomeScreen() {
         onLoadWorkout={handleLoadSavedWorkout}
       />
 
-      <WorkoutPlanDrawer
-        visible={tracking.workoutPlanVisible}
-        onClose={() => { tracking.setWorkoutPlanVisible(false); setEditingPlan(undefined); }}
-        editPlan={editingPlan}
-      />
-
-      <PlanTypeChooserSheet
-        visible={tracking.planChooserVisible}
-        onClose={() => tracking.setPlanChooserVisible(false)}
-        onSelectWorkout={() => {
-          tracking.setPlanChooserVisible(false);
-          setTimeout(() => tracking.setWorkoutPlanVisible(true), 250);
-        }}
-        onSelectRun={() => {
-          tracking.setPlanChooserVisible(false);
-          setTimeout(() => setRunPlanBuilderVisible(true), 250);
-        }}
-      />
-
-      <RunPlanBuilderDrawer
-        visible={runPlanBuilderVisible}
-        onClose={() => setRunPlanBuilderVisible(false)}
-      />
-
       <ExerciseCatalogDrawer
         visible={tracking.exerciseCatalogVisible}
         onClose={() => tracking.setExerciseCatalogVisible(false)}
         onBack={() => tracking.setExerciseCatalogVisible(false)}
-      />
-
-      <ActivePlanDrawer
-        visible={tracking.activePlanVisible}
-        initialTab={activePlanInitialTab}
-        onClose={() => { tracking.setActivePlanVisible(false); setActivePlanInitialTab(undefined); }}
-        onStartNewPlan={() => tracking.setPlanChooserVisible(true)}
-        onEditPlan={() => {
-          setEditingPlan(ctx.activePlan ?? undefined);
-          tracking.setWorkoutPlanVisible(true);
-        }}
       />
 
       <RunActivePlanDrawer

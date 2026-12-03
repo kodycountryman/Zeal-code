@@ -61,6 +61,8 @@ export interface AdventDay {
   done: boolean;
   /** Filled by a later run (make-up). */
   madeUp: boolean;
+  /** Date of the run that filled it (YYYY-MM-DD). */
+  doneOn?: string;
   status: 'done' | 'today' | 'open' | 'missed' | 'future';
 }
 
@@ -127,6 +129,7 @@ export function computeAdvent(now: Date, joinedYear: number | null, runs: RunLog
     if (pick) {
       pick.done = true;
       pick.madeUp = pick.date !== r.date;
+      pick.doneOn = r.date;
     }
   }
 
@@ -149,6 +152,15 @@ export function computeAdvent(now: Date, joinedYear: number | null, runs: RunLog
     today,
     targetDay: today && !today.done ? today : null,
   };
+}
+
+/** The door this run opens (the one that is only finished once it is counted), if any. */
+export function doorFilledBy(now: Date, joinedYear: number | null, runs: RunLog[], log: RunLog): AdventDay | null {
+  const others = runs.filter((r) => r.id !== log.id);
+  const after = computeAdvent(now, joinedYear, [...others, log]);
+  if (after.phase !== 'active' && after.phase !== 'finale') return null;
+  const before = computeAdvent(now, joinedYear, others);
+  return after.days.find((d, i) => d.done && !before.days[i].done) ?? null;
 }
 
 // ─── Yearly medals ────────────────────────────────────────────────────────

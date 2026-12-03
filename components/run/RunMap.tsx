@@ -5,6 +5,7 @@ import { useZealTheme } from '@/context/AppContext';
 import { RoutePoint } from '@/types/run';
 import * as Location from 'expo-location';
 import { FONT } from '@/constants/typography';
+import { space, TOUCH_MIN } from '@/theme';
 
 // Lazy-load react-native-maps so the screen doesn't crash in Expo Go
 function loadMaps(): any {
@@ -34,10 +35,14 @@ const DARK_MAP_STYLE = [
 
 /** Seconds of no touching before the map snaps back to following the runner. */
 const RELOCK_MS = 4000;
-/** Follow-mode camera: close in and tilted, like a navigation view. */
-/** Street-level camera: about a few blocks around you. */
-const FOLLOW_ALTITUDE_M = 800;
-const FOLLOW_ZOOM = 17;
+/** Follow-mode camera: close in on the street you're running. */
+const FOLLOW_ALTITUDE_M = 250;
+const FOLLOW_ZOOM = 18.7;
+/** How long follow moves keep applying that zoom after it is first set, or after recenter. */
+const ZOOM_SETTLE_MS = 1500;
+/** Before there is a route: almost all the way in, on where you are now. */
+const HERE_ALTITUDE_M = 200;
+const HERE_ZOOM = 19;
 
 function bearingDeg(a: RoutePoint, b: RoutePoint): number {
   const toRad = Math.PI / 180;
@@ -96,10 +101,43 @@ export default function RunMap({ route, compact = false, followRunner = true, on
   const relockTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const headingRef = useRef<number | null>(null);
   const compassRef = useRef<number | null>(null);
-  const lastAppliedHeading = useRef(-999);
+  // The close zoom is applied once (and again on recenter). After that, following only moves the
+  // centre, so a pinch to zoom in or out sticks.
+  const mapReady = useRef(false);
+  const zoomUntil = useRef<number | null>(null);
 
   const lastPoint = route.length > 0 ? route[route.length - 1] : null;
   const firstPoint = route.length > 0 ? route[0] : null;
+
+  // With no route yet the map has nothing to centre on, so look up where you are.
+  const [here, setHere] = useState<{ latitude: number; longitude: number } | null>(null);
+  const needsHere = !firstPoint && !fitRoute;
+  useEffect(() => {
+    if (!needsHere) return;
+    let cancelled = false;
+    (async () => {
+      const permission = await Location.getForegroundPermissionsAsync();
+      if (!permission.granted) return;
+      const last = await Location.getLastKnownPositionAsync();
+      if (!cancelled && last) setHere(last.coords);
+      const now = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      if (!cancelled) setHere(now.coords);
+    })().catch(() => {});
+    return () => { cancelled = true; };
+  }, [needsHere]);
+
+  const showHere = React.useCallback(() => {
+    if (!needsHere || !here) return;
+    try {
+      mapRef.current?.animateCamera(
+        { center: { latitude: here.latitude, longitude: here.longitude }, altitude: HERE_ALTITUDE_M, zoom: HERE_ZOOM },
+        { duration: 0 },
+      );
+    } catch {
+      // not supported on every map provider
+    }
+  }, [needsHere, here]);
+  useEffect(() => { showHere(); }, [showHere]);
 
   // Phone compass: used for the map's direction while you're standing still.
   useEffect(() => {
@@ -120,14 +158,15 @@ export default function RunMap({ route, compact = false, followRunner = true, on
     if (target !== null) {
       headingRef.current = headingRef.current === null ? target : blendAngle(headingRef.current, target, 0.6);
     }
+    if (mapReady.current && zoomUntil.current === null) zoomUntil.current = Date.now() + ZOOM_SETTLE_MS;
+    const applyZoom = zoomUntil.current === null || Date.now() < zoomUntil.current;
     try {
-      // One camera move: center on the runner, rotate to the direction of travel, and keep a
-      // street-level height (Apple Maps wants `altitude`; Android reads `zoom`).
+      // One camera move: center on the runner and rotate to the direction of travel
+      // (Apple Maps wants `altitude`; Android reads `zoom`).
       mapRef.current.animateCamera(
         {
           center: { latitude: lastPoint.latitude, longitude: lastPoint.longitude },
-          altitude: FOLLOW_ALTITUDE_M,
-          zoom: FOLLOW_ZOOM,
+          ...(applyZoom ? { altitude: FOLLOW_ALTITUDE_M, zoom: FOLLOW_ZOOM } : {}),
           ...(headingRef.current !== null ? { heading: headingRef.current } : {}),
         },
         { duration },
@@ -147,10 +186,15 @@ export default function RunMap({ route, compact = false, followRunner = true, on
   const holdThenRelock = () => {
     setUserOverrodeFollow(true);
     if (relockTimer.current) clearTimeout(relockTimer.current);
-    relockTimer.current = setTimeout(() => {
-      setUserOverrodeFollow(false);
-      moveCamera(700);
-    }, RELOCK_MS);
+    relockTimer.current = setTimeout(() => setUserOverrodeFollow(false), RELOCK_MS);
+  };
+
+  const recenter = () => {
+    if (relockTimer.current) clearTimeout(relockTimer.current);
+    setUserOverrodeFollow(false);
+    zoomUntil.current = null;
+    if (lastPoint) moveCamera(500);
+    else showHere();
   };
   useEffect(() => () => { if (relockTimer.current) clearTimeout(relockTimer.current); }, []);
 
@@ -177,6 +221,7 @@ export default function RunMap({ route, compact = false, followRunner = true, on
 
   const { default: MapView, Polyline, Marker, PROVIDER_GOOGLE } = Maps;
 
+  const interactive = !compact && !idle && !fitRoute;
   const initialRegion = fitRoute && route.length > 1
     ? (() => {
         const lats = route.map(p => p.latitude);
@@ -194,8 +239,8 @@ export default function RunMap({ route, compact = false, followRunner = true, on
     ? {
         latitude: firstPoint.latitude,
         longitude: firstPoint.longitude,
-        latitudeDelta: 0.005,
-        longitudeDelta: 0.005,
+        latitudeDelta: 0.003,
+        longitudeDelta: 0.003,
       }
     : undefined;
 
@@ -203,12 +248,23 @@ export default function RunMap({ route, compact = false, followRunner = true, on
 
   return (
     <View style={[compact ? styles.compactContainer : styles.container, { borderColor: colors.border }, style]}>
+      {/* Any touch on the live map pauses following, so a pinch isn't fought mid-gesture. */}
+      <View
+        style={StyleSheet.absoluteFill}
+        onTouchStart={interactive ? holdThenRelock : undefined}
+        onTouchEnd={interactive ? holdThenRelock : undefined}
+      >
       <MapView
         ref={mapRef}
         style={StyleSheet.absoluteFill}
         // Use Apple Maps on iOS (no API key), Google Maps on Android
         provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
         initialRegion={initialRegion}
+        onMapReady={() => {
+          mapReady.current = true;
+          showHere();
+          if (interactive) moveCamera(0);
+        }}
         showsUserLocation={idle || !firstPoint}
         followsUserLocation={idle}
         showsCompass={!compact && !idle}
@@ -259,19 +315,19 @@ export default function RunMap({ route, compact = false, followRunner = true, on
           </Marker>
         )}
       </MapView>
+      </View>
 
-      {/* Recenter button when user has dragged */}
-      {userOverrodeFollow && !compact && lastPoint && (
+      {/* Back to where you are, at the close zoom. */}
+      {interactive && (
         <TouchableOpacity
-          style={[styles.recenterButton, { backgroundColor: isDark ? 'rgba(20,20,20,0.92)' : 'rgba(255,255,255,0.92)', borderColor: colors.border }]}
-          onPress={() => {
-            if (relockTimer.current) clearTimeout(relockTimer.current);
-            setUserOverrodeFollow(false);
-            moveCamera(500);
-          }}
+          style={[styles.recenterButton, { backgroundColor: colors.card, borderColor: colors.border }]}
+          onPress={recenter}
           activeOpacity={0.7}
+          testID="run-map-recenter-btn"
+          accessibilityRole="button"
+          accessibilityLabel="Center the map on me"
         >
-          <PlatformIcon name="target" size={16} color={accent} />
+          <PlatformIcon name="target" size={18} color={accent} />
         </TouchableOpacity>
       )}
 
@@ -343,11 +399,11 @@ const styles = StyleSheet.create({
   },
   recenterButton: {
     position: 'absolute',
-    bottom: 12,
-    right: 12,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    bottom: space[3],
+    right: space[3],
+    width: TOUCH_MIN,
+    height: TOUCH_MIN,
+    borderRadius: TOUCH_MIN / 2,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

@@ -1,0 +1,20 @@
+/** Christmas palette for the Advent challenge art (doors and trinkets). */
+export const adventColor = {
+  red: '#d6282f',
+  redDark: '#8f1a20',
+  green: '#1f8a4c',
+  greenDark: '#14532d',
+  gold: '#ffd54a',
+  goldDark: '#c8920f',
+  white: '#ffffff',
+  snow: '#dbe9f7',
+  ice: '#8fc5ee',
+  iceDark: '#3f7fb5',
+  brown: '#a8693a',
+  brownDark: '#6b3f20',
+  skin: '#f6d3b3',
+  coal: '#2b2f36',
+  orange: '#f08a24',
+  doorway: '#1c0c08',
+  doorwayGlow: '#5a3410',
+} as const;

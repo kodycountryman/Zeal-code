@@ -727,8 +727,9 @@ function computeRunDistance(params: {
 
 /** Build a short human-readable description of a run prescription. */
 function buildRunDescription(runType: RunType, distanceMiles: number, paceSecPerMile: number): string {
-  const paceMin = Math.floor(paceSecPerMile / 60);
-  const paceSec = Math.round(paceSecPerMile % 60);
+  const paceTotal = Math.round(paceSecPerMile);
+  const paceMin = Math.floor(paceTotal / 60);
+  const paceSec = paceTotal % 60;
   const paceStr = `${paceMin}:${String(paceSec).padStart(2, '0')}/mi`;
   const distStr = distanceMiles >= 10
     ? `${distanceMiles.toFixed(0)} mi`

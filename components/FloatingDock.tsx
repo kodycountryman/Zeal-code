@@ -50,9 +50,9 @@ import { useDockQuickActions } from '@/components/dock/useDockQuickActions';
 import { SWIFT_SPRING, SWIFT_REANIMATED_SPRING } from '@/constants/animation';
 
 type TabDef = {
-  key: 'home' | 'train' | 'coach' | 'nutrition';
+  key: 'home' | 'train';
   label: string;
-  route: '/' | '/train' | '/coach' | '/nutrition';
+  route: '/' | '/train';
   iconName: AppIconName;
   testID: string;
 };
@@ -60,8 +60,6 @@ type TabDef = {
 const TABS: TabDef[] = [
   { key: 'home', label: 'Home', route: '/', iconName: 'home', testID: 'dock-home' },
   { key: 'train', label: 'Train', route: '/train', iconName: 'dumbbell', testID: 'dock-train' },
-  // { key: 'nutrition', label: 'Nutrition', route: '/nutrition', iconName: 'apple', testID: 'dock-nutrition' },
-  // { key: 'coach', label: 'Coach', route: '/coach', iconName: 'brain', testID: 'dock-coach' },
 ];
 
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);

@@ -15,16 +15,18 @@ const fmtDist = (m: number, u: RunUnits, digits = 1) =>
   `${(m / (u === 'metric' ? METERS_PER_KM : METERS_PER_MILE)).toFixed(digits)} ${u === 'metric' ? 'km' : 'mi'}`;
 
 const fmtTime = (sec: number) => {
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = Math.round(sec % 60);
+  const total = Math.round(sec);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
 };
 
 const fmtPace = (secPerMeter: number, u: RunUnits) => {
   const perUnit = secPerMeter * (u === 'metric' ? METERS_PER_KM : METERS_PER_MILE);
   if (!isFinite(perUnit) || perUnit <= 0) return '—:—';
-  return `${Math.floor(perUnit / 60)}:${String(Math.round(perUnit % 60)).padStart(2, '0')}`;
+  const total = Math.round(perUnit);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 };
 
 const ymd = (d: Date) =>

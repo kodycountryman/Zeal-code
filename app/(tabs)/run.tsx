@@ -12,6 +12,7 @@ import {
   Pressable,
   Animated,
   ActionSheetIOS,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
@@ -46,12 +47,14 @@ import RunIdleHero from '@/components/run/RunIdleHero';
 import AdventChallengeCard, { useAdvent, useAdventBannerVisible } from '@/components/AdventChallengeCard';
 import { AdventRunWrap, AdventDoorFinish } from '@/components/advent/AdventRunWrap';
 import { useAdventRunWrap } from '@/services/adventRunWrap';
+import { useAdventDoors } from '@/services/adventDoors';
+import { doorFilledBy, todayForAdvent, useAdventStore } from '@/services/adventChallenge';
 import { RunWeekTrend, RunPRCards } from '@/components/run/RunDashboardCards';
 import RunStartRow from '@/components/run/RunStartRow';
 import RunGroupedList, { type RunListRow } from '@/components/run/RunGroupedList';
 import { CardTitle } from '@/components/ui';
 import RunPlanCard from '@/components/run/RunPlanCard';
-import { space, text } from '@/theme';
+import { GUTTER, radius, space, text, TOUCH_MIN } from '@/theme';
 import Button from '@/components/Button';
 import FrostReveal from '@/components/train/FrostReveal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -65,10 +68,14 @@ import type { AppIconName } from '@/constants/iconMap';
 import type { DayPrescription } from '@/services/planEngine';
 import { RunLog, RunType, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
+import { runAudioService } from '@/services/runAudioService';
 import { openWorkoutProfileDrawer } from './workout';
 import { runTrackingService } from '@/services/runTrackingService';
 import { prTypeLabel } from '@/services/runPRService';
 import { FONT } from '@/constants/typography';
+
+/** Share of the screen height the live map takes. */
+const LIVE_MAP_HEIGHT = 0.38;
 
 const RUN_TYPE_OPTIONS: { value: RunType; label: string }[] = [
   { value: 'free', label: 'Free Run' },
@@ -405,7 +412,10 @@ export default function RunScreen() {
         notes: postRunNotes,
       };
       const healthConnected = healthService.isConnected();
+      // Advent: this run's door has just been seen opening, so the sheet shows it already open.
+      const door = doorFilledBy(todayForAdvent(), useAdventStore.getState().joinedYear, run.runHistory, finalLog);
       const result = await run.saveRun(finalLog);
+      if (door) useAdventDoors.getState().markOpened(todayForAdvent().getFullYear(), [door.day]);
 
       // Phase 5b: mark the day complete on whichever plan this run was linked to
       // (run plan or hybrid workout plan). markDayCompleted updates the workout
@@ -451,25 +461,13 @@ export default function RunScreen() {
     }
   }, [pendingRunLog, postRunRating, postRunNotes, run, ctx, isSavingRun]);
 
-  const handleDiscardSummary = useCallback(() => {
-    Alert.alert(
-      'Discard Run?',
-      'This run will not be saved.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Discard',
-          style: 'destructive',
-          onPress: async () => {
-            await run.discardRun();
-            setPendingRunLog(null);
-            setPostRunRating(null);
-            setPostRunNotes('');
-            useAdventRunWrap.getState().clear();
-          },
-        },
-      ],
-    );
+  // The summary has already asked "Discard run?" before calling this.
+  const handleDiscardSummary = useCallback(async () => {
+    await run.discardRun();
+    setPendingRunLog(null);
+    setPostRunRating(null);
+    setPostRunNotes('');
+    useAdventRunWrap.getState().clear();
   }, [run]);
 
   const handleResumePending = useCallback(async () => {
@@ -511,6 +509,13 @@ export default function RunScreen() {
 
   const isActive = run.status === 'running' || run.status === 'paused';
   const isPaused = run.status === 'paused';
+  const { height: windowHeight } = useWindowDimensions();
+  // The same switch as Run settings > audio cues. Muting also cuts off a cue that is mid-sentence.
+  const toggleVoice = () => {
+    const on = !run.preferences.audioCuesEnabled;
+    run.updatePreferences({ audioCuesEnabled: on });
+    if (!on) void runAudioService.stopAll();
+  };
   const nextRun = isRunRestDay ? nextPlannedSession(ctx.runPlanSchedule, todayDateStr) : null;
   // Only frost when there is something behind it (Android also has the run-type chips there).
   const runFrosted = isRunRestDay && run.status === 'idle' && !adventLook && runRestRevealDate !== todayDateStr
@@ -712,7 +717,7 @@ export default function RunScreen() {
             <Text style={[styles.summaryTitle, { color: colors.text }]}>Run Complete</Text>
           </View>
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-            {wrapActive && wrapTarget != null ? <AdventDoorFinish meters={pendingRunLog.distanceMeters} targetMiles={wrapTarget} advent={advent} /> : null}
+            <AdventDoorFinish log={pendingRunLog} targetMiles={wrapActive ? wrapTarget : null} />
             <RunSummary
               winter={wrapActive}
               log={pendingRunLog}
@@ -749,6 +754,25 @@ export default function RunScreen() {
         {adventLook ? <AdventRunWrap /> : null}
         {isZeal && <ZealBackground />}
         <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+          {/* Outdoor runs: the map sits at the very top, as its own card. */}
+          {!run.isTreadmillMode && (
+            <View style={styles.liveMapSlot}>
+              <RunMap
+                route={runTrackingService.getRoute()}
+                followRunner={!isPaused}
+                style={[styles.liveMap, { height: Math.round(windowHeight * LIVE_MAP_HEIGHT) }]}
+              />
+              {!gpsAcquired && (
+                <View style={[styles.gpsBanner, styles.liveMapBanner, { backgroundColor: colors.card }]} pointerEvents="none">
+                  <PlatformIcon name="compass" size={14} color={accent} />
+                  <Text style={[styles.gpsBannerText, { color: colors.textSecondary }]}>
+                    Acquiring GPS signal — start moving to begin tracking
+                  </Text>
+                </View>
+              )}
+            </View>
+          )}
+
           <View style={styles.topBar}>
             <View style={styles.activeTopBarLeft}>
               <View style={[styles.liveDot, { backgroundColor: isPaused ? colors.textMuted : '#22c55e' }]} />
@@ -786,52 +810,47 @@ export default function RunScreen() {
               distanceMeters={run.liveMetrics.distanceMeters}
               currentPaceSecondsPerMeter={run.liveMetrics.currentPaceSecondsPerMeter}
               averagePaceSecondsPerMeter={run.liveMetrics.averagePaceSecondsPerMeter}
-              elevationGainMeters={run.liveMetrics.elevationGainMeters}
-              splitCount={run.liveMetrics.splits.length}
               isPaused={isPaused}
               winter={wrapActive}
               doorTargetMiles={wrapActive ? wrapTarget : null}
               goalMeters={run.liveMetrics.goalMeters}
             />
 
-            {/* Treadmill mode: show speed/incline controls in place of the map. */}
-            {run.isTreadmillMode ? (
-              <TreadmillPanel />
-            ) : (
-              <>
-                {!gpsAcquired && (
-                  <View style={styles.gpsBanner}>
-                    <PlatformIcon name="compass" size={14} color={accent} />
-                    <Text style={[styles.gpsBannerText, { color: colors.textSecondary }]}>
-                      Acquiring GPS signal — start moving to begin tracking
-                    </Text>
-                  </View>
-                )}
+            {/* Treadmill mode: speed/incline controls (there is no map). */}
+            {run.isTreadmillMode && <TreadmillPanel />}
 
-                {gpsAcquired && (
-                  <View style={wrapActive ? styles.winterMapFrame : undefined}>
-                    <RunMap
-                      route={runTrackingService.getRoute()}
-                      followRunner={!isPaused}
-                    />
-                  </View>
-                )}
-              </>
-            )}
-
-            {run.liveMetrics.splits.length > 0 && (
-              <GlassCard style={styles.sectionCard}>
+            <GlassCard style={styles.sectionCard}>
+              <View style={styles.splitsHeader}>
                 <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Splits</Text>
-                <SplitTable splits={run.liveMetrics.splits} units={run.preferences.units} />
-              </GlassCard>
-            )}
+                <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>{run.liveMetrics.splits.length}</Text>
+              </View>
+              <SplitTable
+                splits={run.liveMetrics.splits}
+                units={run.preferences.units}
+                showElevation={false}
+                emptyMessage={`Splits will appear after your first ${run.preferences.units === 'metric' ? 'kilometer' : 'mile'}.`}
+              />
+            </GlassCard>
 
             <View style={{ height: 200 }} />
           </ScrollView>
 
-          {/* Sleep-screen toggle floats over the content, above the dock's Pause / End */}
-          {run.status === 'running' && (
-            <View style={styles.floatingPillSlot} pointerEvents="box-none">
+          {/* Voice and sleep-screen toggles float over the content, above the dock's Pause / End */}
+          <View style={[styles.floatingPillSlot, styles.floatingPillRow]} pointerEvents="box-none">
+            <Pressable
+              onPress={toggleVoice}
+              testID="run-mute-voice-btn"
+              accessibilityRole="button"
+              accessibilityLabel={run.preferences.audioCuesEnabled ? 'Mute voice audio' : 'Turn voice audio on'}
+            >
+              <GlassView interactive intensity={isDark ? 70 : 55} tint={isDark ? 'dark' : 'light'} style={styles.floatingPill}>
+                <PlatformIcon name={run.preferences.audioCuesEnabled ? 'volume-2' : 'volume-x'} size={15} color={accent} />
+                <Text style={[styles.floatingPillText, { color: colors.text }]}>
+                  {run.preferences.audioCuesEnabled ? 'Mute voice' : 'Voice muted'}
+                </Text>
+              </GlassView>
+            </Pressable>
+            {run.status === 'running' && (
               <Pressable
                 onPress={() => setSleepActive(true)}
                 testID="run-sleep-screen-btn"
@@ -843,8 +862,8 @@ export default function RunScreen() {
                   <Text style={[styles.floatingPillText, { color: colors.text }]}>Sleep screen</Text>
                 </GlassView>
               </Pressable>
-            </View>
-          )}
+            )}
+          </View>
 
           {/* Phase 10: full-screen sleep overlay */}
           <SleepScreenOverlay
@@ -1177,6 +1196,11 @@ const styles = StyleSheet.create({
   floatingPillSlot: { position: 'absolute', right: 20, bottom: 98, zIndex: 10 },
   floatingPill: { height: 38, borderRadius: 19, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
   floatingPillText: { fontSize: 14, ...FONT.semibold },
+  floatingPillRow: { flexDirection: 'row', gap: space[2] },
+  liveMapSlot: { paddingHorizontal: GUTTER, paddingVertical: space[2] },
+  liveMap: { borderRadius: radius.card, borderCurve: 'continuous' },
+  liveMapBanner: { position: 'absolute', left: GUTTER + space[3], right: GUTTER + space[3] + TOUCH_MIN + space[2], bottom: space[5] },
+  splitsHeader: { flexDirection: 'row', justifyContent: 'space-between' },
   root: {
     flex: 1,
     position: 'relative',
@@ -1481,7 +1505,6 @@ const styles = StyleSheet.create({
   },
   // GPS (secondary) + Start Run (primary) side-by-side row — mirrors the
   // Plan + Start Workout layout on the Workout tab.
-  winterMapFrame: { borderRadius: 22, borderCurve: 'continuous', borderWidth: 1, borderColor: 'rgba(200,225,255,0.30)', overflow: 'hidden' },
   adventPill: { alignSelf: 'center', marginBottom: 10, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, backgroundColor: '#7a1018', borderWidth: 1, borderColor: 'rgba(255,213,74,0.5)' },
   adventPillText: { color: '#ffd54a', fontSize: 13, ...FONT.semibold },
   idleButtonRow: {

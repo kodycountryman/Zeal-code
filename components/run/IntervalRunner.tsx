@@ -274,8 +274,9 @@ export default function IntervalRunner() {
 }
 
 function formatPaceFromSec(secondsPerMile: number): string {
-  const min = Math.floor(secondsPerMile / 60);
-  const sec = Math.round(secondsPerMile % 60);
+  const total = Math.round(secondsPerMile);
+  const min = Math.floor(total / 60);
+  const sec = total % 60;
   return `${min}:${String(sec).padStart(2, '0')}`;
 }
 

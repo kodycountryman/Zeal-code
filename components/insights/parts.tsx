@@ -173,8 +173,9 @@ export function Trend({ dir, text }: { dir: 'up' | 'down' | 'flat'; text: string
 export const fmtNum = (n: number) => Math.round(n).toLocaleString('en-US');
 
 export const fmtDuration = (min: number) => {
-  const h = Math.floor(min / 60);
-  const m = Math.round(min % 60);
+  const total = Math.round(min);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
   return h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
 };
 

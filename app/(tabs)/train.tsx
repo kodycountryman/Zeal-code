@@ -44,6 +44,7 @@ import { useAppContext, useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking, useWorkoutElapsed } from '@/context/WorkoutTrackingContext';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import ModeToggleIcons from '@/components/train/ModeToggleIcons';
+import { useRun } from '@/context/RunContext';
 import NativeHeaderScreen from '@/components/NativeHeaderScreen';
 import { GlassButton } from '@/modules/zeal-native-sheet/src';
 import { IS_IOS_27 } from '@/constants/platform';
@@ -74,6 +75,21 @@ function HeaderElapsedClock() {
     : `${m}:${s.toString().padStart(2, '0')}`;
   return (
     <Text style={[styles.headerClockText, { color: colors.textSecondary }]}>{label}</Text>
+  );
+}
+
+// The same clock for a live run, beside the Workout/Run switch.
+function HeaderRunClock() {
+  const { colors } = useZealTheme();
+  const run = useRun();
+  if (run.status !== 'running' && run.status !== 'paused') return null;
+  const total = Math.max(0, Math.floor(run.liveMetrics.elapsedSeconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, '0');
+  const label = h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+  return (
+    <Text style={[styles.headerClockText, { color: colors.textSecondary }]} testID="run-header-clock">{label}</Text>
   );
 }
 
@@ -229,6 +245,7 @@ export default function TrainScreen() {
       onAvatarPress={handleAvatarPress}
       right={
         <View style={styles.rightCluster}>
+          {mode === 'run' && <HeaderRunClock />}
           {inWorkout ? <><HeaderElapsedClock /><FocusPill /></> : <ModeToggleIcons />}
           {mode === 'run' && (
             // A native glass button: React touch handling is unreliable inside a bar item.
@@ -314,6 +331,7 @@ export default function TrainScreen() {
                 (gear animates in/out with Run mode, no pill of its own). During a
                 workout it's the Focus pill instead. */}
             <View style={styles.rightCluster}>
+              {mode === 'run' && <HeaderRunClock />}
               {inWorkout ? <><HeaderElapsedClock /><FocusPill /></> : <ModeToggleIcons
                 trailingStyle={gearStyle}
                 trailing={

@@ -203,9 +203,10 @@ export function describeRaceDistance(d: RaceDistanceKey): string {
 /** Format seconds → "H:MM:SS" or "MM:SS". */
 export function formatRaceTime(totalSeconds: number): string {
   if (!isFinite(totalSeconds) || totalSeconds <= 0) return '—';
-  const hrs = Math.floor(totalSeconds / 3600);
-  const min = Math.floor((totalSeconds % 3600) / 60);
-  const sec = Math.round(totalSeconds % 60);
+  const total = Math.round(totalSeconds);
+  const hrs = Math.floor(total / 3600);
+  const min = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
   if (hrs > 0) return `${hrs}:${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
   return `${min}:${String(sec).padStart(2, '0')}`;
 }

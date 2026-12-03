@@ -74,7 +74,7 @@ export function useDockQuickActions(closeMenu: () => void, openDelayMs: number):
       sfSymbol: 'sparkles',
       onPress: () => {
         closeMenu();
-        // Opens the unified PlanTypeChooserSheet (mounted on the Home tab).
+        // Opens the unified PlanTypeChooserSheet (mounted in the tab layout).
         // User picks Strength / Run / Hybrid from the sheet, which routes
         // to the appropriate builder drawer.
         setTimeout(() => tracking.setPlanChooserVisible(true), openDelayMs);

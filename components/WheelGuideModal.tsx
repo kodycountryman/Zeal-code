@@ -21,7 +21,7 @@ interface Props {
 }
 
 const STEPS: { icon: AppIconName; label: string; text: string }[] = [
-  { icon: 'chevron-up-down', label: 'Scroll to dial', text: 'Flick each wheel up or down to land on your target value' },
+  { icon: 'chevron-up-down', label: 'Tap, then dial', text: 'Tap a weight or reps box, then flick its wheel to your target value' },
   { icon: 'check', label: 'Mark the set', text: 'Tap the small ✓ Done on a row once you finish that set' },
   { icon: 'plus', label: 'Add more sets', text: 'Use + Add Set if you want to do extra sets' },
   { icon: 'trophy', label: 'Finish the exercise', text: 'Hit the orange Done button when all sets are complete' },
@@ -65,7 +65,7 @@ export default function WheelGuideModal({ visible, onDismiss, accentColor }: Pro
 
   return (
     <Drawer visible={visible} onClose={onDismiss} title="How to log sets" expand groupedBackground>
-      <GroupedSection footer="Scroll the wheels to dial in weight and reps for each set.">
+      <GroupedSection footer="Tap a box to open its wheel and dial in weight and reps for each set.">
         <View style={styles.demo}>
           {wheel('Weight', 'lb', DEMO_WEIGHT, 100, 96)}
           <Animated.View style={{ transform: [{ translateY: bounce }] }}>

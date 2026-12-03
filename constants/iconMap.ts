@@ -11,7 +11,7 @@ import {
   PartyPopper, Play, PlayCircle, Plus, RefreshCw, Repeat2, RotateCcw, Save, Scale, Search,
   Settings, Settings2, Shield, Shuffle, Skull, SlidersHorizontal, Snowflake, Sparkles,
   Star, Stethoscope, Target, ThumbsDown, ThumbsUp, Timer, Trash2, TrendingDown,
-  TrendingUp, Trophy, TreePine, Sun, ImageIcon, Utensils, User, Watch, Waves, Wind, X, Zap,
+  TrendingUp, Trophy, TreePine, Sun, ImageIcon, Utensils, User, Volume2, VolumeX, Watch, Waves, Wind, X, Zap,
   type LucideIcon,
 } from 'lucide-react-native';
 
@@ -19,6 +19,7 @@ export type AppIconName =
   | 'activity' | 'alert-circle' | 'alert-triangle' | 'arrow-down' | 'arrow-down-to-line'
   | 'arrow-left' | 'arrow-left-right' | 'arrow-right' | 'arrow-up' | 'arrow-up-down'
   | 'award' | 'bar-chart'
+  | 'volume-2' | 'volume-x'
   | 'bar-chart-3' | 'bell' | 'bell-off' | 'bike' | 'book-open' | 'bookmark' | 'brain' | 'building'
   | 'calendar' | 'calendar-plus' | 'calendar-range' | 'camera' | 'check' | 'check-circle'
   | 'chevron-down'
@@ -57,6 +58,8 @@ export const SF_SYMBOL_MAP: Record<AppIconName, string> = {
   'award':                  'rosette',
   'bar-chart':              'chart.bar',
   'bar-chart-3':            'chart.bar.fill',
+  'volume-2':               'speaker.wave.2',
+  'volume-x':               'speaker.slash',
   'bell':                   'bell',
   'bell-off':               'bell.slash',
   'book-open':              'book',            // book.open not in SF Symbols
@@ -171,6 +174,8 @@ export const LUCIDE_MAP: Record<AppIconName, LucideIcon> = {
   'award':              Award,
   'bar-chart':          BarChart2,
   'bar-chart-3':        BarChart3,
+  'volume-2':           Volume2,
+  'volume-x':           VolumeX,
   'bell':               Bell,
   'bell-off':           BellOff,
   'book-open':          BookOpen,

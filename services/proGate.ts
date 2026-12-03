@@ -65,10 +65,6 @@ export const PRO_FEATURE_INFO: Record<string, ProFeatureInfo> = {
     title: '75 Hard Challenge',
     message: 'Take on the ultimate mental toughness challenge with daily tracking, AI workouts, and progress photos — available with Zeal Pro.',
   },
-  nutrition: {
-    title: 'Nutrition Tracker',
-    message: 'Log meals, track macros, scan barcodes, and get AI-powered food estimates with Zeal Pro.',
-  },
   runPlans: {
     title: 'Run Training Plans',
     message: 'Build periodized 5K, 10K, half marathon, marathon, and hybrid lift+run plans tuned to your goal pace.',

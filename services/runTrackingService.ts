@@ -60,8 +60,10 @@ export function paceToSecondsPerKm(secondsPerMeter: number): number {
  */
 export function formatPace(totalSeconds: number): string {
   if (!isFinite(totalSeconds) || totalSeconds <= 0) return '—:—';
-  const min = Math.floor(totalSeconds / 60);
-  const sec = Math.round(totalSeconds % 60);
+  // Round first, so the seconds can never read 60.
+  const total = Math.round(totalSeconds);
+  const min = Math.floor(total / 60);
+  const sec = total % 60;
   return `${min}:${String(sec).padStart(2, '0')}`;
 }
 

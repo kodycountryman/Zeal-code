@@ -1,5 +1,5 @@
-import React, { useMemo, useRef } from 'react';
-import { View, Text, StyleSheet, Pressable, Share, useWindowDimensions } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { View, Text, StyleSheet, Pressable, Share, Modal, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle } from 'react-native-svg';
 import Drawer from '@/components/ui/Drawer';
@@ -7,6 +7,11 @@ import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
 import AdventMedal from '@/components/advent/AdventMedal';
 import { LightString, Snowfall } from '@/components/advent/ChristmasEffects';
 import { PlatformIcon } from '@/components/PlatformIcon';
+import AdventDoorway from '@/components/advent/AdventDoorway';
+import Trinket, { TRINKETS } from '@/components/advent/Trinket';
+import { useAdventDoors } from '@/services/adventDoors';
+import { adventColor } from '@/theme/advent';
+import { space, text } from '@/theme';
 import MedalShareCard from '@/components/medals/MedalShareCard';
 import { captureAndShareCard } from '@/services/medalShare';
 import { FONT, IOS_TEXT } from '@/constants/typography';
@@ -44,6 +49,14 @@ export default function AdventSheet({ visible, onClose, advent, onStartRun }: Pr
   const joined = advent.phase !== 'invite';
   const earned = earnedTiers(advent);
   const left = daysToChristmas(todayForAdvent());
+  // Finished doors that haven't swung open yet do so now, one after another.
+  const doorsYear = useAdventDoors((s) => s.year);
+  const openedDays = useAdventDoors((s) => s.days);
+  const doorsLoaded = useAdventDoors((s) => s.loaded);
+  const markOpened = useAdventDoors((s) => s.markOpened);
+  const opened = doorsYear === advent.year ? openedDays : [];
+  const toOpen = advent.days.filter((d) => d.done && !opened.includes(d.day)).map((d) => d.day);
+  const [looking, setLooking] = useState<AdventDay | null>(null);
 
   const cardRef = useRef<View>(null);
   const bestTier = earned.length > 0 ? earned[earned.length - 1] : null;
@@ -133,7 +146,15 @@ export default function AdventSheet({ visible, onClose, advent, onStartRun }: Pr
           <Text style={styles.sectionTitle}>The 24 doors</Text>
           <View style={styles.doors}>
             {advent.days.map((d) => (
-              <Door key={d.day} day={d} />
+              <Door
+                key={d.day}
+                day={d}
+                // Closed until the sheet is up and the saved list is read.
+                swing={visible && doorsLoaded && toOpen.includes(d.day) ? 600 + toOpen.indexOf(d.day) * 250 : null}
+                waiting={toOpen.includes(d.day) && !(visible && doorsLoaded)}
+                onOpened={() => markOpened(advent.year, [d.day])}
+                onLook={() => setLooking(d)}
+              />
             ))}
           </View>
           <Text style={styles.footnote}>
@@ -167,26 +188,78 @@ export default function AdventSheet({ visible, onClose, advent, onStartRun }: Pr
           )}
         </View>
       </View>
+      <TrinketViewer day={looking} onClose={() => setLooking(null)} />
     </Drawer>
   );
 }
 
-function Door({ day }: { day: AdventDay }) {
-  const done = day.status === 'done';
+interface DoorProps {
+  day: AdventDay;
+  /** Delay before this finished door swings open, or null if it is already open. */
+  swing: number | null;
+  /** Finished but not yet allowed to open: stays shut. */
+  waiting: boolean;
+  onOpened: () => void;
+  onLook: () => void;
+}
+
+function Door({ day, swing, waiting, onOpened, onLook }: DoorProps) {
+  // Once a door starts swinging it keeps its leaf until the animation is over.
+  const [swung, setSwung] = useState<number | null>(null);
+  if (swing !== null && swung === null) setSwung(swing);
+  const done = day.status === 'done' && !waiting;
   const today = day.status === 'today';
   const missed = day.status === 'missed';
-  const colors: [string, string] = done ? ['#ffe27a', '#e0a419'] : day.day % 2 ? ['#b3262e', '#7a1018'] : ['#1f8a4c', '#14532d'];
+  const colors: [string, string] = day.day % 2 ? ['#b3262e', '#7a1018'] : ['#1f8a4c', '#14532d'];
+  const front = (
+    <LinearGradient
+      colors={colors}
+      style={[styles.door, today && { borderColor: GOLD, borderWidth: 2 }, missed && { borderColor: '#eab308', borderWidth: 1.5 }]}
+    >
+      <Text style={styles.doorNum}>{day.day}</Text>
+      <Text style={styles.doorMiles}>{fmtMiles(day.miles)} mi</Text>
+    </LinearGradient>
+  );
   return (
-    <View style={[styles.doorWrap, !done && !today && !missed && { opacity: 0.6 }]}>
-      <LinearGradient
-        colors={colors}
-        style={[styles.door, today && { borderColor: GOLD, borderWidth: 2 }, missed && { borderColor: '#eab308', borderWidth: 1.5 }]}
-      >
-        <Text style={[styles.doorNum, done && { color: '#5b3a00' }]}>{day.day}</Text>
-        <Text style={[styles.doorMiles, done && { color: '#5b3a00' }]}>{done ? '✓' : `${fmtMiles(day.miles)} mi`}</Text>
-      </LinearGradient>
-      {done ? <Text style={styles.doorSub}>{fmtMiles(day.miles)} mi{day.madeUp ? ' · made up' : ''}</Text> : missed ? <Text style={[styles.doorSub, { color: '#eab308' }]}>open</Text> : <View style={{ height: 14 }} />}
+    <View style={[styles.doorWrap, !done && !waiting && !today && !missed && { opacity: 0.6 }]}>
+      {done ? (
+        <Pressable
+          onPress={onLook}
+          accessibilityRole="button"
+          accessibilityLabel={`Door ${day.day}, ${TRINKETS[day.day - 1].name}`}
+          testID={`advent-door-${day.day}`}
+        >
+          <AdventDoorway
+            day={day.day}
+            trinketSize={50}
+            style={styles.doorway}
+            leaf={swung !== null ? front : undefined}
+            delay={swung ?? 0}
+            onOpened={() => { setSwung(null); onOpened(); }}
+          />
+        </Pressable>
+      ) : front}
+      {done ? <Text style={styles.doorSub}>Dec {day.day}</Text> : missed ? <Text style={[styles.doorSub, { color: '#eab308' }]}>open</Text> : <View style={{ height: 14 }} />}
     </View>
+  );
+}
+
+const shortDate = (key: string) => `Dec ${Number(key.slice(8, 10))}`;
+
+/** One collected trinket, large, with the day it came from. */
+function TrinketViewer({ day, onClose }: { day: AdventDay | null; onClose: () => void }) {
+  if (!day) return null;
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.viewer} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" testID="advent-trinket-viewer">
+        <Trinket day={day.day} size={220} />
+        <Text style={styles.viewerName}>{TRINKETS[day.day - 1].name}</Text>
+        <Text style={styles.viewerSub}>
+          Door {day.day} · {fmtMiles(day.miles)} mi{day.doneOn ? ` · run ${shortDate(day.doneOn)}` : ''}{day.madeUp ? ' (made up)' : ''}
+        </Text>
+        <Text style={styles.viewerHint}>Tap to close</Text>
+      </Pressable>
+    </Modal>
   );
 }
 
@@ -239,6 +312,11 @@ const styles = StyleSheet.create({
   sectionTitle: { color: '#fff', ...IOS_TEXT.headline, ...FONT.semibold, marginTop: 24, marginBottom: 10 },
   doors: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   doorWrap: { width: '23.5%' },
+  doorway: { height: 64 },
+  viewer: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space[6], gap: space[2], backgroundColor: adventColor.doorway },
+  viewerName: { ...text.title, color: adventColor.gold, textAlign: 'center', marginTop: space[4] },
+  viewerSub: { ...text.subhead, color: adventColor.white, textAlign: 'center' },
+  viewerHint: { ...text.footnote, color: adventColor.snow, marginTop: space[5] },
   door: { height: 64, borderRadius: 14, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)' },
   doorNum: { color: '#fff', fontSize: 22, lineHeight: 26, ...FONT.bold },
   doorMiles: { color: 'rgba(255,255,255,0.85)', fontSize: 11, ...FONT.semibold },

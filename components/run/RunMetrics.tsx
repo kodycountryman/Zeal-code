@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useZealTheme } from '@/context/AppContext';
-import { PlatformIcon } from '@/components/PlatformIcon';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
 import { METERS_PER_MILE, METERS_PER_KM, RunUnits } from '@/types/run';
 import { FONT } from '@/constants/typography';
@@ -12,9 +11,7 @@ interface Props {
   distanceMeters: number;
   currentPaceSecondsPerMeter: number | null;
   averagePaceSecondsPerMeter: number | null;
-  elevationGainMeters: number;
   heartRate?: number | null;
-  splitCount: number;
   /** Target pace (seconds per meter). When provided, current pace is color-coded green/yellow/red. */
   targetPaceSecondsPerMeter?: number | null;
   isPaused?: boolean;
@@ -55,23 +52,13 @@ function formatPaceDisplay(secondsPerMeter: number | null, units: RunUnits): str
   return formatPace(secondsPerUnit);
 }
 
-function formatElevation(meters: number, units: RunUnits): { value: string; unit: string } {
-  if (units === 'metric') {
-    return { value: String(Math.round(meters)), unit: 'm' };
-  }
-  const ft = meters * 3.28084;
-  return { value: String(Math.round(ft)), unit: 'ft' };
-}
-
 export default function RunMetrics({
   units,
   elapsedSeconds,
   distanceMeters,
   currentPaceSecondsPerMeter,
   averagePaceSecondsPerMeter,
-  elevationGainMeters,
   heartRate,
-  splitCount,
   targetPaceSecondsPerMeter,
   isPaused = false,
   isCompact = false,
@@ -82,7 +69,6 @@ export default function RunMetrics({
   const { colors, accent, isDark } = useZealTheme();
 
   const distance = useMemo(() => formatDistance(distanceMeters, units), [distanceMeters, units]);
-  const elevation = useMemo(() => formatElevation(elevationGainMeters, units), [elevationGainMeters, units]);
   const currentPace = useMemo(() => formatPaceDisplay(currentPaceSecondsPerMeter, units), [currentPaceSecondsPerMeter, units]);
   const avgPace = useMemo(() => formatPaceDisplay(averagePaceSecondsPerMeter, units), [averagePaceSecondsPerMeter, units]);
 
@@ -166,7 +152,7 @@ export default function RunMetrics({
           style={[styles.tile, { backgroundColor: tileBg, borderColor: tileBorder }]}
           accessible
           accessibilityRole="text"
-          accessibilityLabel={`Distance ${distance.value} ${distance.unit === 'km' ? 'kilometers' : 'miles'}, ${splitCount} ${splitCount === 1 ? 'split' : 'splits'}`}
+          accessibilityLabel={`Distance ${distance.value} ${distance.unit === 'km' ? 'kilometers' : 'miles'}`}
         >
           <Text style={[styles.tileLabel, { color: colors.textMuted }]}>DISTANCE</Text>
           <View style={styles.tileValueRow}>
@@ -184,45 +170,10 @@ export default function RunMetrics({
                 <View style={[styles.doorFill, { width: `${goalFrac * 100}%`, backgroundColor: goalDone ? '#22c55e' : doorTargetMiles ? '#ffd54a' : accent }]} />
               </View>
             </>
-          ) : (
-            <Text style={[styles.tileSubLabel, { color: colors.textMuted }]}>{splitCount} {splitCount === 1 ? 'split' : 'splits'}</Text>
-          )}
+          ) : null}
         </View>
       </View>
 
-      {/* Elevation + Splits row (no heart rate: Zeal doesn't record it during a run) */}
-      <View style={styles.row}>
-        <View
-          style={[styles.tile, { backgroundColor: tileBg, borderColor: tileBorder }]}
-          accessible
-          accessibilityRole="text"
-          accessibilityLabel={`Elevation gain ${elevation.value} ${elevation.unit === 'm' ? 'meters' : 'feet'}`}
-        >
-          <View style={styles.tileLabelRow}>
-            <PlatformIcon name="mountain" size={11} color={accent} />
-            <Text style={[styles.tileLabel, { color: colors.textMuted }]}>ELEVATION</Text>
-          </View>
-          <View style={styles.tileValueRow}>
-            <Text style={[styles.tileValue, { color: colors.text }]}>{elevation.value}</Text>
-            <Text style={[styles.tileUnit, { color: colors.textMuted }]}>{elevation.unit}</Text>
-          </View>
-        </View>
-        <View
-          style={[styles.tile, { backgroundColor: tileBg, borderColor: tileBorder }]}
-          accessible
-          accessibilityRole="text"
-          accessibilityLabel={`${splitCount} ${splitCount === 1 ? 'split' : 'splits'} completed`}
-        >
-          <View style={styles.tileLabelRow}>
-            <PlatformIcon name="flag" size={11} color={accent} />
-            <Text style={[styles.tileLabel, { color: colors.textMuted }]}>SPLITS</Text>
-          </View>
-          <View style={styles.tileValueRow}>
-            <Text style={[styles.tileValue, { color: colors.text }]}>{splitCount}</Text>
-            <Text style={[styles.tileUnit, { color: colors.textMuted }]}>{splitCount === 1 ? 'split' : 'splits'}</Text>
-          </View>
-        </View>
-      </View>
     </View>
   );
 }
@@ -261,11 +212,6 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     paddingHorizontal: 16,
     gap: 4,
-  },
-  tileLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
   },
   tileLabel: {
     fontSize: 10,

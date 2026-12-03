@@ -37,9 +37,17 @@ interface Props {
   visible: boolean;
   onClose: () => void;
   onWorkoutChanged: (style: string, split: string, duration: number, muscles: string[], rest: number) => void;
+  /** The workout on screen: the drawer opens on its style and split. */
+  today?: { style: string; split: string };
 }
 
-export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged }: Props) {
+/** The style's own option for a saved or generated split name ("Push Day" is "Push"). */
+function matchSlot(style: string, split: string | undefined): string | undefined {
+  const plain = (v: string) => v.trim().toLowerCase().replace(/ day$/, '');
+  return split ? getStyleConfig(style).slot_options.find(o => plain(o) === plain(split)) : undefined;
+}
+
+export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged, today }: Props) {
   const { colors } = useZealTheme();
   const ctx = useAppContext();
   const { hasPro, openPaywall } = useSubscription();
@@ -70,6 +78,8 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
 
   const ctxRef = useRef(ctx);
   ctxRef.current = ctx;
+  const todayRef = useRef(today);
+  todayRef.current = today;
 
   const detectGymPreset = useCallback((c: typeof ctx): 'commercial' | 'no_equipment' | string => {
     const equip = c.selectedEquipment;
@@ -93,7 +103,12 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
     if (visible) {
       const c = ctxRef.current;
       const lm = c.lastModifyState;
-      if (lm) {
+      const now = todayRef.current;
+      // Saved choices apply only while they still describe the workout on screen
+      // ("Auto" does: the engine picks the day).
+      const savedFits = !!lm && (!now || (lm.style === now.style
+        && (lm.split.toLowerCase() === 'auto' || matchSlot(now.style, now.split) === matchSlot(now.style, lm.split))));
+      if (lm && savedFits) {
         setLocalStyle(lm.style);
         setLocalSplit(lm.split);
         setLocalDuration(lm.duration);
@@ -102,15 +117,18 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
         setMusclesAutoFrom('');
         setGymPreset(lm.gymPreset ?? detectGymPreset(c));
       } else {
-        setLocalStyle(c.workoutStyle);
-        setLocalDuration(c.targetDuration);
-        setLocalRest(c.restBetweenSets);
-        const cfg = getStyleConfig(c.workoutStyle);
-        const validSplit = cfg.slot_options.includes(c.trainingSplit)
-          ? c.trainingSplit
-          : (cfg.slot_options[0] ?? 'Auto');
+        const style = now?.style ?? c.workoutStyle;
+        setLocalStyle(style);
+        setLocalDuration(clampDurationToStyle(lm?.duration ?? c.targetDuration, style));
+        setLocalRest(lm?.rest ?? c.restBetweenSets);
+        const cfg = getStyleConfig(style);
+        const validSplit = matchSlot(style, now?.split)
+          ?? matchSlot(style, c.trainingSplit)
+          ?? matchSlot(style, 'Auto')
+          ?? cfg.slot_options[0]
+          ?? 'Auto';
         setLocalSplit(validSplit);
-        const autoMuscles = SPLIT_TO_MUSCLES[validSplit] ?? [];
+        const autoMuscles = cfg.slot_is_format ? [] : (SPLIT_TO_MUSCLES[validSplit] ?? []);
         if (autoMuscles.length > 0) {
           const names = MUSCLE_CHIPS
             .filter(chip => chip.enums.some(e => autoMuscles.includes(e)))
@@ -121,7 +139,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
           setSelectedMuscles([]);
           setMusclesAutoFrom('');
         }
-        setGymPreset(detectGymPreset(c));
+        setGymPreset(lm?.gymPreset ?? detectGymPreset(c));
       }
       // Always restore component toggles from live ctx
       setLocalWarmUp(c.warmUp);

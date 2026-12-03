@@ -10,6 +10,8 @@ interface Props {
   splits: Split[];
   units: RunUnits;
   emptyMessage?: string;
+  /** The live run screen leaves elevation out. */
+  showElevation?: boolean;
 }
 
 function formatPaceForUnit(secondsPerMeter: number, units: RunUnits): string {
@@ -24,7 +26,7 @@ function formatElevDelta(meters: number, units: RunUnits): string {
   return `${sign}${value}${unit}`;
 }
 
-export default function SplitTable({ splits, units, emptyMessage = 'Splits will appear after your first mile.' }: Props) {
+export default function SplitTable({ splits, units, emptyMessage = 'Splits will appear after your first mile.', showElevation = true }: Props) {
   const { colors, isDark } = useZealTheme();
 
   const { fastestIdx, slowestIdx } = useMemo(() => {
@@ -56,7 +58,7 @@ export default function SplitTable({ splits, units, emptyMessage = 'Splits will 
       <View style={styles.headerRow}>
         <Text style={[styles.headerCell, styles.cellSplit, { color: colors.textMuted }]}>{unitLabel}</Text>
         <Text style={[styles.headerCell, styles.cellPace, { color: colors.textMuted }]}>PACE</Text>
-        <Text style={[styles.headerCell, styles.cellElev, { color: colors.textMuted }]}>ELEV</Text>
+        {showElevation && <Text style={[styles.headerCell, styles.cellElev, { color: colors.textMuted }]}>ELEV</Text>}
       </View>
 
       {splits.map((split, idx) => {
@@ -77,9 +79,11 @@ export default function SplitTable({ splits, units, emptyMessage = 'Splits will 
             <Text style={[styles.dataCell, styles.cellPace, { color: paceColor, ...paceFont }]}>
               {formatPaceForUnit(split.paceSecondsPerMeter, units)}
             </Text>
-            <Text style={[styles.dataCell, styles.cellElev, { color: colors.textMuted }]}>
-              {formatElevDelta(split.elevationChangeMeters, units)}
-            </Text>
+            {showElevation && (
+              <Text style={[styles.dataCell, styles.cellElev, { color: colors.textMuted }]}>
+                {formatElevDelta(split.elevationChangeMeters, units)}
+              </Text>
+            )}
           </View>
         );
       })}
