@@ -592,6 +592,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
             const coreExercises = generateCoreFinisherFromEngine({
                 fitnessLevel: ctx.fitnessLevel,
                 availableEquipment: effectiveEquipment,
+                specialLifeCase: ctx.specialLifeCase,
+                specialLifeCaseDetail: ctx.specialLifeCaseDetail,
               });
             w = { ...w, coreFinisher: coreExercises };
           } catch (err) {
@@ -1194,6 +1196,14 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
   const setCurrentGeneratedWorkout = useCallback((w: GeneratedWorkout | null) => {
     setCurrentGeneratedWorkoutState(syncSuggestedWeights(w));
   }, [syncSuggestedWeights]);
+
+  /** Throws away the workout built for today, so it can't come back after the health settings change. */
+  const discardGeneratedWorkout = useCallback(() => {
+    if (isWorkoutActive) return;
+    setCurrentGeneratedWorkoutState(null);
+    generatedForDateRef.current = null;
+    void AsyncStorage.removeItem(DAILY_GENERATED_SNAPSHOT_KEY).catch(() => {});
+  }, [isWorkoutActive]);
 
   const updateSetLog = useCallback((exerciseId: string, setIndex: number, field: 'weight' | 'reps', value: number) => {
     setExerciseLogs(prev => {
@@ -2154,6 +2164,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     activeWorkout,
     currentGeneratedWorkout,
     setCurrentGeneratedWorkout,
+    discardGeneratedWorkout,
     isGeneratingWorkout,
     ensureTodayWorkoutGenerated,
     logPreviousVisible,
@@ -2241,7 +2252,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     buildWorkoutVisible, workoutPlanVisible, planChooserVisible, exerciseCatalogVisible, activePlanVisible,
     selectedLogId, selectedLog, completedExerciseCount, liveTrainingScore,
     readinessPercent, weeklyHoursMin, todayLogs,
-    currentGeneratedWorkout, setCurrentGeneratedWorkout,
+    currentGeneratedWorkout, setCurrentGeneratedWorkout, discardGeneratedWorkout,
     isGeneratingWorkout, ensureTodayWorkoutGenerated,
     startWorkout, pauseWorkout, resetWorkout, addExerciseToActiveWorkout, setActiveWorkoutName, startRestTimer, adjustRestTimer,
     setRestPreset, cancelRestTimer, initExerciseLog, clearExerciseLog, updateSetLog, applyValueToRemainingSets,

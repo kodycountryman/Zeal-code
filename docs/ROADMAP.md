@@ -569,12 +569,20 @@ Status: **ACTIVE** (owner moved it ahead of Phase 22 on 2026-12-03; widened the 
 Findings: `docs/engine-audit.md`. Ask the owner tappable questions before each wave.
 
 - **23A Safety:** injury, pregnancy, postpartum, disability, chronic pain and level filters, on every path (workout, warm-up, cool-down, finisher, cardio, swaps)
-- **23B Split structure:** secondary lifts exist; required movements per split
+- **23B Split structure:** secondary lifts exist; required movements per split; database tag fixes (pulled forward from 23G, owner 2026-12-03)
 - **23C Equipment:** every selectable item recognised; add-ons respect it
 - **23D Training plans:** weights, taper and volume, body-part days, rotation, forced cardio
 - **23E Timing and rest:** the chosen time is the whole session (warm-up and cool-down included, owner 2026-12-03); one rest value for screen and timer; reps, ramp-up sets and timed blocks counted
 - **23F Styles:** Strength, Bodybuilding, CrossFit, HIIT, Hybrid, Hyrox, Mobility, Pilates, Low-Impact
-- **23G Leftovers and database tags:** rest slider, variety, saved workouts, tags, calorie-tracked oddities, Hyrox sled distance; later, popularity from real use and learning from skips
+- **23G Leftovers and database tags:** rest slider, variety, saved workouts, calorie-tracked oddities, Hyrox sled distance; later, popularity from real use and learning from skips
+
+23A DONE 2026-12-03 (owner signed off):
+- One filter (`services/safety.ts`) for workout, warm-up, cool-down, finisher, cardio, race simulation and swap suggestions; search still finds blocked moves, with a caution label
+- Injury, disability and chronic pain pick body areas; pregnancy tightens by trimester from the due date; beginners get no advanced or Olympic moves
+- Also fixed: About Me and other screens saved the old values, so changes could be lost on restart
+- Check: `npm run audit:safety` (4212 workouts, 13 profiles). Generation audit has 34 timing mismatches (was 33; smaller beginner pool at 90 min), for 23E
+- For later: some restricted profiles get fewer than 3 exercises; database tags are thin (e.g. deadlift stays with a knee injury, barbell row and trap bar deadlift in pregnancy)
+- Seen in the simulator: injury pickers, setting kept after restart, rebuilt workout, caution labels. Not seen: pregnancy, postpartum and disability workouts on screen, plan-day swap sheet, live-track picker, catalog
 
 Timing before any change (2026-12-03): warm-up and cool-down on, 33 misses (CrossFit long 10, Bodybuilding short 8, Hybrid short 6 and long 2, HIIT long 3, Low-Impact 3, Strength 1); off, 154 misses (mostly Bodybuilding 49, Strength 37, Low-Impact 27, Hybrid 20). Still to cover: 90-min Bodybuilding with little equipment; 20-min CrossFit, Hybrid, Low-Impact long.
 

@@ -15,6 +15,7 @@ import { GroupedSection, ListRow, SearchRow } from '@/components/drawers/Grouped
 import InsightsSegments from '@/components/insights/InsightsSegments';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
+import { useSafetyFilter } from '@/hooks/useSafetyFilter';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { zealExToWorkoutExercise } from '@/components/AddToWorkoutSheet';
@@ -186,6 +187,7 @@ export default function ExerciseCatalogDrawer({ visible, onClose }: Props) {
   const { colors, accent } = useZealTheme();
   const ctx = useAppContext();
   const { hasPro, openPaywall } = useSubscription();
+  const safety = useSafetyFilter();
   const tracking = useWorkoutTracking();
 
   const [activeTab, setActiveTab] = useState<TabId>('muscle');
@@ -369,6 +371,7 @@ export default function ExerciseCatalogDrawer({ visible, onClose }: Props) {
   const exerciseRow = (ex: ZealExercise) => {
     const pref = ctx.exercisePreferences[ex.id] ?? 'neutral';
     const isDisliked = pref === 'disliked';
+    const caution = safety.caution(ex);
     return (
       <Pressable key={ex.id} style={[styles.exRow, isDisliked && styles.exRowDisliked]} onPress={() => handleOpenDetail(ex)}>
         <View style={styles.exInfo}>
@@ -378,6 +381,7 @@ export default function ExerciseCatalogDrawer({ visible, onClose }: Props) {
           </View>
           <Text style={[text.footnote, { color: colors.textSecondary }]}>
             {getPrimaryMuscleDisplay(ex)} · {getMovementLabel(ex)}
+            {caution ? <Text style={{ color: SEMANTIC.warning }}> · {caution}</Text> : null}
           </Text>
         </View>
         {prefButton(ex, 'liked', pref === 'liked')}

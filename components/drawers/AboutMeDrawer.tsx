@@ -12,9 +12,12 @@ import * as Haptics from 'expo-haptics';
 import { useZealTheme, useAppContext, SpecialLifeCase, FitnessLevel, Sex, ActivityLevel } from '@/context/AppContext';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
 import DrawerHeader from '@/components/drawers/DrawerHeader';
-import { GroupedSection, ListRow, ExpandRow, OptionRow, FieldRow, MenuRow, DateRow } from '@/components/drawers/GroupedList';
+import { GroupedSection, ListRow, ExpandRow, OptionRow, FieldRow, MenuRow, DateRow, SwitchRow } from '@/components/drawers/GroupedList';
 import { FONT, IOS_TEXT } from '@/theme/type';
 import { confirm } from '@/components/ui';
+import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { BODY_AREAS, formatHealthDetail, parseHealthDetail, pregnancyTrimester, usesBodyAreas, type BodyArea, type HealthDetail } from '@/services/safety';
 import { drawerNative } from '@/theme/drawer';
 import { WHITE, BLACK, INK_DARK, SEMANTIC, white, black } from '@/theme/color';
 import { swatch } from '@/theme/palette';
@@ -58,6 +61,8 @@ const SPECIAL_LIFE_CASES: { id: SpecialLifeCase; label: string; sub: string }[] 
   { id: 'disability',   label: 'Disability',   sub: 'Adaptive programming' },
   { id: 'chronic_pain', label: 'Chronic Pain', sub: 'Low-impact alternatives' },
 ];
+
+const TRIMESTER_NAMES = ['First', 'Second', 'Third'];
 
 const TRAINING_GOALS = [
   'Build Muscle',
@@ -110,6 +115,7 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
   // Wheels fade into the group they sit on.
   const wheelBg = drawerNative[isDark ? 'dark' : 'light'].groupSolid;
   const ctx = useAppContext();
+  const { discardGeneratedWorkout } = useWorkoutTracking();
 
   const parsedDOB = useMemo(() => parseDOB(ctx.dateOfBirth), [ctx.dateOfBirth]);
 
@@ -212,6 +218,17 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
     ctx.setSpecialLifeCase(localSLC);
     ctx.setSpecialLifeCaseDetail(localSLCDetail);
     ctx.saveState();
+    const safetyChanged = localSLC !== ctx.specialLifeCase
+      || localSLCDetail !== ctx.specialLifeCaseDetail
+      || localFitnessLevel !== ctx.fitnessLevel;
+    if (safetyChanged) {
+      discardGeneratedWorkout();
+      // Workouts built under the old settings must not come back from the cache.
+      AsyncStorage.getAllKeys()
+        .then((keys) => AsyncStorage.multiRemove(keys.filter((k) => k.startsWith('@zeal_plan_day_workout_'))))
+        .catch(() => {})
+        .finally(ctx.bumpSettingsSaveVersion);
+    }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     onClose();
   };
@@ -242,16 +259,24 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
 
   const goalsValue = localGoals.length === 0 ? 'None' : `${localGoals.length} selected`;
 
-  const detailLabel =
-    localSLC === 'pregnant' ? 'Due date' :
-    localSLC === 'postpartum' ? 'Notes' :
-    localSLC === 'injury' ? 'Injury location' :
-    localSLC === 'disability' ? 'Description' : 'Affected area';
-  const detailPlaceholder =
-    localSLC === 'pregnant' ? 'mm/dd/yyyy' :
-    localSLC === 'postpartum' ? 'Optional' :
-    localSLC === 'injury' ? 'e.g. Left knee' :
-    localSLC === 'disability' ? 'Optional' : 'e.g. Hip flexors';
+  const health = parseHealthDetail(localSLCDetail);
+  const setHealth = (next: Partial<HealthDetail>) => setLocalSLCDetail(formatHealthDetail({ ...health, ...next }));
+  const toggleArea = (area: BodyArea) =>
+    setHealth({ areas: health.areas.includes(area) ? health.areas.filter((x) => x !== area) : [...health.areas, area] });
+
+  const trimester = localSLC === 'pregnant' ? pregnancyTrimester(localSLCDetail) : null;
+  const healthFooter =
+    localSLC === 'pregnant'
+      ? `${trimester ? `${TRIMESTER_NAMES[trimester - 1]} trimester rules.` : 'Without a due date the strictest rules apply.'} Check with your doctor or midwife before training.`
+      : localSLC === 'postpartum'
+        ? 'No jumping, running, heavy loading or crunches. Check with your doctor before training.'
+        : undefined;
+  const areasFooter =
+    localSLC === 'chronic_pain'
+      ? 'Movements that load these areas are left out. No jumping, running or heavy loading.'
+      : health.areas.length === 0 && !health.seatedOnly
+        ? 'Pick at least one area, or nothing is left out.'
+        : 'Movements that load these areas are left out.';
 
   return (
     <BaseDrawer
@@ -382,7 +407,7 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
           ))}
         </GroupedSection>
 
-        <GroupedSection title="Health">
+        <GroupedSection title="Health" footer={healthFooter}>
           <MenuRow
             label="Considerations"
             options={SPECIAL_LIFE_CASES.map((c) => ({ title: c.label, subtitle: c.id === 'none' ? undefined : c.sub }))}
@@ -393,15 +418,34 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
             }}
             testID="about-health"
           />
-          {localSLC !== 'none' ? (
-            <FieldRow
-              label={detailLabel}
-              value={localSLCDetail}
-              onChangeText={setLocalSLCDetail}
-              placeholder={detailPlaceholder}
-            />
+          {localSLC === 'pregnant' ? (
+            <FieldRow label="Due date" value={localSLCDetail} onChangeText={setLocalSLCDetail} placeholder="mm/dd/yyyy" />
+          ) : localSLC === 'postpartum' ? (
+            <FieldRow label="Notes" value={localSLCDetail} onChangeText={setLocalSLCDetail} placeholder="Optional" />
           ) : null}
         </GroupedSection>
+
+        {usesBodyAreas(localSLC) ? (
+          <>
+            <GroupedSection title={localSLC === 'disability' ? 'Areas to avoid' : 'Body areas'} footer={areasFooter}>
+              {BODY_AREAS.map((area) => (
+                <OptionRow
+                  key={area.id}
+                  label={area.label}
+                  selected={health.areas.includes(area.id)}
+                  onPress={() => toggleArea(area.id)}
+                  testID={`about-area-${area.id}`}
+                />
+              ))}
+            </GroupedSection>
+            <GroupedSection>
+              {localSLC === 'disability' ? (
+                <SwitchRow label="Seated and lying only" value={health.seatedOnly} onValueChange={(seatedOnly) => setHealth({ seatedOnly })} testID="about-seated" />
+              ) : null}
+              <FieldRow label="Note" value={health.note} onChangeText={(note) => setHealth({ note })} placeholder="Optional" />
+            </GroupedSection>
+          </>
+        ) : null}
       </View>
     </BaseDrawer>
   );

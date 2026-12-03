@@ -13,6 +13,7 @@
     "eas-build-pre-install": "node scripts/check-release-flags.js",
     "postinstall": "node scripts/patch-native-event-emitter.js && node scripts/patch-modal-presenter.js",
     "audit:generation": "node scripts/audit/db-check.js && node scripts/audit/load-tests.js && node scripts/audit/sweep.js",
+    "audit:safety": "node scripts/audit/safety-check.js",
     "audit:db": "node scripts/audit/db-check.js",
     "audit:load": "node scripts/audit/load-tests.js",
     "audit:health": "node scripts/audit/health-dedupe-tests.js && node scripts/audit/health-merge-tests.js",

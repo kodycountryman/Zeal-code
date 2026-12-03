@@ -7,6 +7,7 @@ import { GroupedSection, ListRow, SearchRow } from '@/components/drawers/Grouped
 import InsightsSegments from '@/components/insights/InsightsSegments';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
+import { useSafetyFilter } from '@/hooks/useSafetyFilter';
 import { getZealExerciseDatabase, type ZealExercise } from '@/mocks/exerciseDatabase';
 import type { WorkoutExercise } from '@/services/workoutEngine';
 import { drawerNative } from '@/theme/drawer';
@@ -127,9 +128,10 @@ const CARDIO_SWAP_POOL = [
   'Stairmaster', 'Fan Bike', 'Air Bike', 'Bear Crawl',
 ];
 
-function getRecommendations(source: WorkoutExercise): ZealExercise[] {
+function getRecommendations(source: WorkoutExercise, safety: ReturnType<typeof useSafetyFilter>): ZealExercise[] {
   const sourceRef = source.exerciseRef as ZealExercise | null;
-  const db = getZealExerciseDatabase();
+  const all = getZealExerciseDatabase();
+  const db = all.filter(safety.isSafe);
 
   // Cardio-specific swap: find cardio exercises by movement pattern + hardcoded pool
   if (source.type === 'cardio' || source.muscleGroup === 'Cardio') {
@@ -142,7 +144,7 @@ function getRecommendations(source: WorkoutExercise): ZealExercise[] {
     if (cardioResults.length > 0) return cardioResults.slice(0, 12);
     // Fallback: return synthetic entries from the hardcoded pool
     return CARDIO_SWAP_POOL
-      .filter(name => !sourceName.includes(name.toLowerCase()))
+      .filter(name => !sourceName.includes(name.toLowerCase()) && safety.isNameSafe(name, all))
       .slice(0, 10)
       .map((name, i) => ({
         id: `cardio_swap_${i}`,
@@ -256,6 +258,7 @@ export default function AddToWorkoutSheet({ visible, mode, workoutStyle, muscleG
   const { colors, accent } = useZealTheme();
 
   const isSwapMode = swapSourceExercise != null;
+  const safety = useSafetyFilter();
 
   const [activeMode, setActiveMode] = useState<AddMode>(mode);
   const [search, setSearch] = useState('');
@@ -271,8 +274,8 @@ export default function AddToWorkoutSheet({ visible, mode, workoutStyle, muscleG
 
   const recommendations = useMemo<ZealExercise[]>(() => {
     if (!swapSourceExercise) return [];
-    return getRecommendations(swapSourceExercise);
-  }, [swapSourceExercise]);
+    return getRecommendations(swapSourceExercise, safety);
+  }, [swapSourceExercise, safety]);
 
   const searchResults = useMemo(() => {
     if (!search.trim()) return [];
@@ -333,12 +336,13 @@ export default function AddToWorkoutSheet({ visible, mode, workoutStyle, muscleG
 
   const exerciseRow = (ex: ZealExercise) => {
     const equipLabel = formatEquipment(ex);
+    const caution = safety.caution(ex);
     const isPending = pending.some(p => p.id === ex.id);
     return (
       <ListRow
         key={ex.id}
         label={ex.name}
-        subtitle={`${primaryMuscleLabel(ex)}${equipLabel ? ` · ${equipLabel}` : ''}`}
+        subtitle={[primaryMuscleLabel(ex), equipLabel, caution].filter(Boolean).join(' · ')}
         chevron={!isPending}
         trailing={isPending ? <PlatformIcon name="check-circle" size={16} color={accent} /> : undefined}
         onPress={() => (isSwapMode || activeMode === 'exercise' ? handleSelectForSingle(ex) : handleAddToPending(ex))}

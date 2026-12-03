@@ -131,6 +131,7 @@ import {
   type DefaultLoadTable,
   type LoadEntry,
 } from '@/mocks/exerciseDatabase';
+import { isExerciseSafe, isMoveNameSafe, hasSafetyRules, type SafetyProfile } from './safety';
 
 import type { DayPrescription } from '@/services/planEngine';
 import { normalizeMuscleGroup } from '@/utils/muscleGroups';
@@ -596,6 +597,28 @@ const COMMERCIAL_GYM_DEFAULTS: Record<string, number> = {
   resistance_bands: 1, foam_roller: 1,
 };
 
+function safetyOf(p: { specialLifeCase: string; specialLifeCaseDetail: string; fitnessLevel: string }): SafetyProfile {
+  return { specialLifeCase: p.specialLifeCase, specialLifeCaseDetail: p.specialLifeCaseDetail, fitnessLevel: p.fitnessLevel };
+}
+
+function safeNames(names: string[], safety: SafetyProfile): string[] {
+  const db = getZealExerciseDatabase();
+  return names.filter(name => isMoveNameSafe(name, db, safety));
+}
+
+function safeByName<T extends { name: string }>(items: T[], safety: SafetyProfile): T[] {
+  const db = getZealExerciseDatabase();
+  return items.filter(item => isMoveNameSafe(item.name, db, safety));
+}
+
+const HYROX_RACE_MOVES = ['Outdoor Run', 'Ski Erg Intervals', 'Sled Push', 'Sled Pull', 'Burpee', 'Broad Jump', 'Rowing Machine Intervals', "Farmer's Carry", 'Sandbag Lunges', 'Wall Ball'];
+
+function canRaceSimulate(safety: SafetyProfile): boolean {
+  // Level alone doesn't rule out a race; health settings do.
+  const health = { ...safety, fitnessLevel: 'intermediate' };
+  return !hasSafetyRules(health) || safeNames(HYROX_RACE_MOVES, health).length === HYROX_RACE_MOVES.length;
+}
+
 function normalizeEquipmentIds(rawEquipment: Record<string, number>): Record<string, number> {
   const hasKeys = Object.keys(rawEquipment).length > 0;
   const hasAny = Object.values(rawEquipment).some(v => v > 0);
@@ -624,8 +647,7 @@ function stage3PoolFiltering(
   style: string,
   targetMuscles: string[],
   availableEquipment: Record<string, number>,
-  specialLifeCase: string,
-  specialLifeCaseDetail: string,
+  safety: SafetyProfile,
   muscleReadiness?: Record<string, number>,
 ): ZealExercise[] {
   __DEV__ && console.log('[EngineV2] Stage 3: Exercise Pool Filtering');
@@ -673,39 +695,8 @@ function stage3PoolFiltering(
     __DEV__ && console.log('[EngineV2] After equipment gate:', pool.length);
   }
 
-  if (specialLifeCase === 'pregnant') {
-    const trimesterTags = ['pregnancy_t1', 'pregnancy_t2', 'pregnancy_t3'];
-    pool = pool.filter(ex => !ex.contraindication_tags.some(t => trimesterTags.includes(t)));
-    pool = pool.filter(ex => ex.spinal_load !== 'heavy');
-    __DEV__ && console.log('[EngineV2] After pregnancy contraindication gate:', pool.length);
-  } else if (specialLifeCase === 'postpartum') {
-    pool = pool.filter(ex => !ex.contraindication_tags.includes('diastasis_recti' as never));
-    pool = pool.filter(ex => ex.spinal_load !== 'heavy');
-    __DEV__ && console.log('[EngineV2] After postpartum gate:', pool.length);
-  } else if (specialLifeCase === 'injury' && specialLifeCaseDetail) {
-    const injuryArea = specialLifeCaseDetail.toLowerCase();
-    const injuryTags = [
-      'shoulder_injury', 'shoulder_impingement', 'overhead_restricted',
-      'knee_injury', 'acl_tear', 'ankle_injury',
-      'lower_back_injury', 'herniated_disc',
-      'wrist_injury', 'carpal_tunnel',
-      'hip_injury', 'hip_replacement',
-      'neck_injury', 'elbow_injury',
-    ];
-    const matchingTags = injuryTags.filter(t => injuryArea.includes(t.split('_')[0]));
-    if (matchingTags.length > 0) {
-      pool = pool.filter(ex => !ex.contraindication_tags.some(t => matchingTags.includes(t)));
-    }
-
-    const injuryMuscles = injuryArea.split(/[,\s]+/).filter(Boolean);
-    if (injuryMuscles.length > 0) {
-      pool = pool.filter(ex => {
-        const allMuscles = [...ex.primary_muscles, ...ex.secondary_muscles];
-        return !allMuscles.some(m => injuryMuscles.includes(m));
-      });
-    }
-    __DEV__ && console.log('[EngineV2] After injury contraindication gate:', pool.length);
-  }
+  pool = pool.filter(ex => isExerciseSafe(ex, safety));
+  __DEV__ && console.log('[EngineV2] After safety gate:', pool.length);
 
   if (style === 'low_impact') {
     const LOW_IMPACT_EXCLUDED_IDS = new Set([
@@ -769,6 +760,11 @@ function stage3PoolFiltering(
     } else {
       __DEV__ && console.log('[EngineV2] Readiness filter would leave', readinessFiltered.length, '< MIN_POOL_SIZE, keeping unfiltered pool of', beforeReadinessFilter);
     }
+  }
+
+  // Health settings can rule out a whole style (a race style when seated only). Offer safe strength work, not an empty screen.
+  if (pool.length === 0 && style !== 'strength' && hasSafetyRules(safety)) {
+    return stage3PoolFiltering('strength', [], availableEquipment, safety, muscleReadiness);
   }
 
   __DEV__ && console.log('[EngineV2] Pool filtering complete:', pool.length, 'exercises remain');
@@ -1399,9 +1395,10 @@ function buildMobilityFirstWarmup(
   targetMuscles: string[],
   count: number,
   rng: () => number,
+  safety: SafetyProfile,
 ): EngineWarmupItem[] {
   const allMuscles = new Set([...Array.from(workedMuscles), ...targetMuscles]);
-  const db = getZealExerciseDatabase();
+  const db = getZealExerciseDatabase().filter(ex => isExerciseSafe(ex, safety));
 
   const mobilityTargeted = db.filter(ex =>
     ex.is_warmup_eligible &&
@@ -1461,7 +1458,7 @@ function buildMobilityFirstWarmup(
   }
 
   if (warmup.length < count) {
-    for (const w of shuffleArray(WARMUP_EXERCISES, rng)) {
+    for (const w of shuffleArray(safeByName(WARMUP_EXERCISES, safety), rng)) {
       if (warmup.length >= count) break;
       if (!warmup.some(existing => existing.name === w.name)) {
         warmup.push({
@@ -1488,6 +1485,7 @@ function stage7WarmupCooldown(
   recoveryEnabled: boolean,
   rng: () => number,
   exercises: EngineWorkoutExercise[],
+  safety: SafetyProfile,
 ): {
   warmup: EngineWarmupItem[];
   cooldown: EngineCooldownItem[];
@@ -1499,7 +1497,7 @@ function stage7WarmupCooldown(
   if (warmUp) {
     const workedMuscles = new Set(exercises.flatMap(e => e.exerciseRef.primary_muscles));
     const count = WARMUP_EXERCISE_COUNT.min + Math.floor(rng() * (WARMUP_EXERCISE_COUNT.max - WARMUP_EXERCISE_COUNT.min + 1));
-    const built = buildMobilityFirstWarmup(workedMuscles, targetMuscles, count, rng);
+    const built = buildMobilityFirstWarmup(workedMuscles, targetMuscles, count, rng, safety);
     warmup.push(...built);
     __DEV__ && console.log('[EngineV2] Warmup:', warmup.length, 'exercises (80%+ mobility/stretching targeted)');
   }
@@ -1510,6 +1508,7 @@ function stage7WarmupCooldown(
 
     const cooldownEligible = getZealExerciseDatabase().filter(ex =>
       ex.is_cooldown_eligible &&
+      isExerciseSafe(ex, safety) &&
       ex.cooldown_for_muscles.some(m => workedMuscles.has(m) || targetMuscles.includes(m))
     );
 
@@ -1527,7 +1526,7 @@ function stage7WarmupCooldown(
     }
 
     if (cooldown.length < COOLDOWN_EXERCISE_COUNT.min) {
-      const fallback = shuffleArray(COOLDOWN_EXERCISES, rng);
+      const fallback = shuffleArray(safeByName(COOLDOWN_EXERCISES, safety), rng);
       for (const c of fallback) {
         if (cooldown.length >= count) break;
         if (!cooldown.some(existing => existing.name === c.name)) {
@@ -2230,7 +2229,12 @@ export function runEngine(params: EngineParams): EngineResult {
   if (params.style === 'hyrox' || params.style === 'Hyrox') {
     const splitLower = params.split.toLowerCase();
     if (splitLower === 'full simulation' || splitLower === 'half simulation') {
-      return buildHyroxSimulation(splitLower === 'full simulation', params);
+      // A race can't be trimmed station by station, so restricted profiles get station practice.
+      if (!canRaceSimulate(safetyOf(params))) {
+        params = { ...params, split: 'Station Practice' };
+      } else {
+        return buildHyroxSimulation(splitLower === 'full simulation', params);
+      }
     }
   }
 
@@ -2244,6 +2248,8 @@ export function runEngine(params: EngineParams): EngineResult {
     + perCallVariance
   );
 
+  const safety = safetyOf(params);
+
   const s1 = stage1PlanCheck(params);
 
   const targetMuscles = stage2SplitResolution(s1.effectiveSplit, params.specificMuscles);
@@ -2252,8 +2258,7 @@ export function runEngine(params: EngineParams): EngineResult {
     s1.effectiveStyle,
     targetMuscles,
     params.availableEquipment,
-    params.specialLifeCase,
-    params.specialLifeCaseDetail,
+    safety,
     params.muscleReadiness,
   );
 
@@ -2452,6 +2457,7 @@ export function runEngine(params: EngineParams): EngineResult {
     params.recovery,
     rng,
     workoutExercises,
+    safety,
   );
 
   const estimatedWorkingSeconds = workoutExercises.reduce((sum, e) => sum + e.exerciseTotalSeconds, 0);
@@ -2808,10 +2814,19 @@ function generateCardioItems(
   addCardio: boolean,
   style: string,
   rng: () => number,
+  safety: SafetyProfile,
 ): CardioItem[] {
   if (!addCardio) return [];
-  const cardioFormats = ['Intervals', 'Steady State', 'Tempo'];
-  const cardioExercises = ['Battle Ropes', 'Jump Rope', 'Rowing Machine', 'Assault Bike', 'Treadmill Run'];
+  const allCardio = ['Battle Ropes', 'Jump Rope', 'Rowing Machine', 'Assault Bike', 'Treadmill Run'];
+  let cardioExercises = safeNames(allCardio, safety);
+  // Low-impact machines only join when something had to be taken out.
+  if (cardioExercises.length < allCardio.length) {
+    cardioExercises = [...cardioExercises, ...safeNames(['Stationary Bike', 'Elliptical'], safety)];
+  }
+  if (cardioExercises.length === 0) return [];
+  // Pregnancy, postpartum and chronic pain get easy steady work only.
+  const gentle = ['pregnant', 'postpartum', 'chronic_pain'].includes(safety.specialLifeCase ?? '');
+  const cardioFormats = gentle ? ['Steady State'] : ['Intervals', 'Steady State', 'Tempo'];
   const format = cardioFormats[Math.floor(rng() * cardioFormats.length)];
   const ex1 = cardioExercises[Math.floor(rng() * cardioExercises.length)];
   const ex2 = cardioExercises[Math.floor(rng() * cardioExercises.length)];
@@ -2987,6 +3002,7 @@ export function generateWorkoutFromSavedExercises(
   warmUp: boolean,
   coolDown: boolean,
   recovery: boolean,
+  safety: SafetyProfile,
 ): GeneratedWorkout {
   __DEV__ && console.log('[WorkoutEngine] generateWorkoutFromSavedExercises:', exercises.length, 'exercises');
   const rng = seededRandom(getDaySeed() + exercises.length * 7);
@@ -2997,7 +3013,7 @@ export function generateWorkoutFromSavedExercises(
   const warmupItems: WarmupItem[] = [];
   if (warmUp) {
     const count = 4 + Math.floor(rng() * 3);
-    const built = buildMobilityFirstWarmup(workedMuscles, [], count, rng);
+    const built = buildMobilityFirstWarmup(workedMuscles, [], count, rng, safety);
     for (const item of built) {
       warmupItems.push({ name: item.name, description: item.description, swappable: item.swappable });
     }
@@ -3008,6 +3024,7 @@ export function generateWorkoutFromSavedExercises(
   if (coolDown) {
     const cooldownEligible = getZealExerciseDatabase().filter(ex =>
       ex.is_cooldown_eligible &&
+      isExerciseSafe(ex, safety) &&
       ex.cooldown_for_muscles.some(m => workedMuscles.has(m))
     );
     const count = 3 + Math.floor(rng() * 2);
@@ -3019,7 +3036,7 @@ export function generateWorkoutFromSavedExercises(
       });
     }
     if (cooldownItems.length < count) {
-      const fallback = shuffleArray(COOLDOWN_EXERCISES, rng);
+      const fallback = shuffleArray(safeByName(COOLDOWN_EXERCISES, safety), rng);
       for (const c of fallback) {
         if (cooldownItems.length >= count) break;
         if (!cooldownItems.some(e => e.name === c.name)) {
@@ -3117,7 +3134,7 @@ export function generateWorkout(params: GenerateWorkoutParams, prescription?: Da
   }));
 
   const rng = seededRandom(getDaySeed() + params.style.length);
-  const cardioItems = generateCardioItems(params.addCardio, params.style, rng);
+  const cardioItems = generateCardioItems(params.addCardio, params.style, rng, safetyOf(params));
 
   const estimatedMin = Math.round((result.estimatedTotalSeconds + estimateCardioSeconds(cardioItems)) / 60);
 
@@ -3131,7 +3148,10 @@ export function generateWorkout(params: GenerateWorkoutParams, prescription?: Da
     recovery: result.recovery,
     estimatedDuration: estimatedMin,
     style: params.style || displayStyle,
-    split: (params.split ?? '').trim().toLowerCase() === 'auto' && result.resolvedSplit ? result.resolvedSplit : params.split,
+    split: (params.split ?? '').trim().toLowerCase() === 'auto' && result.resolvedSplit ? result.resolvedSplit
+      // A simulation swapped for station practice says so.
+      : result.engineStyle === 'hyrox' && / simulation$/i.test(params.split) && !canRaceSimulate(safetyOf(params)) ? 'Station Practice'
+      : params.split,
     metconFormat: result.metconFormat,
     metconTimeCap: result.metconTimeCap,
     metconRounds: result.metconRounds,
@@ -3170,6 +3190,7 @@ export function buildWarmupCooldownRecovery(
   const rng = seededRandom(
     getDaySeed() + params.style.length * 31 + params.split.length * 17
   );
+  const safety = safetyOf(params);
 
   const workedMuscles = new Set(
     workoutExercises.flatMap(e => normalizeMuscleGroupToEnums(e.muscleGroup ?? ''))
@@ -3183,7 +3204,7 @@ export function buildWarmupCooldownRecovery(
   if (params.warmUp) {
     const count = WARMUP_EXERCISE_COUNT.min +
       Math.floor(rng() * (WARMUP_EXERCISE_COUNT.max - WARMUP_EXERCISE_COUNT.min + 1));
-    const built = buildMobilityFirstWarmup(workedMuscles, targetMuscles, count, rng);
+    const built = buildMobilityFirstWarmup(workedMuscles, targetMuscles, count, rng, safety);
     warmup.push(...built.map(w => ({ name: w.name, description: w.description, swappable: w.swappable })));
   }
 
@@ -3192,6 +3213,7 @@ export function buildWarmupCooldownRecovery(
   if (params.coolDown) {
     const cooldownEligible = getZealExerciseDatabase().filter(ex =>
       ex.is_cooldown_eligible &&
+      isExerciseSafe(ex, safety) &&
       ex.cooldown_for_muscles.some(m => workedMuscles.has(m) || targetMuscles.includes(m))
     );
     const count = COOLDOWN_EXERCISE_COUNT.min +
@@ -3203,7 +3225,7 @@ export function buildWarmupCooldownRecovery(
       });
     }
     if (cooldown.length < COOLDOWN_EXERCISE_COUNT.min) {
-      for (const c of shuffleArray(COOLDOWN_EXERCISES, rng)) {
+      for (const c of shuffleArray(safeByName(COOLDOWN_EXERCISES, safety), rng)) {
         if (cooldown.length >= count) break;
         if (!cooldown.some(e => e.name === c.name)) {
           cooldown.push({ name: c.name, description: c.description });
@@ -3253,6 +3275,8 @@ const PREFERRED_CORE_IDS = new Set([
 export function generateCoreFinisherFromEngine(params: {
   fitnessLevel: string;
   availableEquipment: Record<string, number>;
+  specialLifeCase: string;
+  specialLifeCaseDetail: string;
 }): WorkoutExercise[] {
   const db = getZealExerciseDatabase();
   const seed = getDaySeed();
@@ -3260,6 +3284,7 @@ export function generateCoreFinisherFromEngine(params: {
 
   // Filter to core-primary exercises, excluding mobility/stretch patterns
   const corePool = db.filter(ex =>
+    isExerciseSafe(ex, params) &&
     ex.primary_muscles.some(m => CORE_FINISHER_MUSCLES.has(m as string)) &&
     !EXCLUDED_CORE_PATTERNS.has(ex.movement_pattern as string)
   );

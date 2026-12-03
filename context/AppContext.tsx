@@ -1087,6 +1087,8 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
           result.coreFinisher = generateCoreFinisherFromEngine({
             fitnessLevel: params.fitnessLevel,
             availableEquipment: params.availableEquipment,
+            specialLifeCase: params.specialLifeCase,
+            specialLifeCaseDetail: params.specialLifeCaseDetail,
           });
         }
 
@@ -1547,6 +1549,9 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     return null;
   }, [runPlanSchedule]);
 
+  // saveState() only asks for a save. The write happens after the render, so a
+  // caller that sets values and saves in the same tap stores the new ones.
+  const [saveRequest, setSaveRequest] = useState(0);
   const saveState = useCallback(() => {
     // Never write before the stored profile has loaded: a save fired that early
     // (e.g. WorkoutTrackingContext's cold-start readiness recompute) would
@@ -1555,6 +1560,11 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       __DEV__ && console.log('[AppContext] save skipped: profile not loaded yet');
       return;
     }
+    setSaveRequest((n) => n + 1);
+  }, [loaded]);
+
+  useEffect(() => {
+    if (saveRequest === 0) return;
     const data = {
       userName,
       userPhotoUri,
@@ -1594,42 +1604,9 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch((e) =>
       __DEV__ && console.log('[AppContext] save error:', e)
     );
-  }, [
-    loaded,
-    userName,
-    userPhotoUri,
-    heightFt,
-    heightIn,
-    weight,
-    sex,
-    bodyFat,
-    fitnessLevel,
-    trainingGoals,
-    specialLifeCase,
-    specialLifeCaseDetail,
-    activityLevel,
-    muscleReadiness,
-    workoutStyle,
-    trainingSplit,
-    targetDuration,
-    restBetweenSets,
-    warmUp,
-    coolDown,
-    recovery,
-    addCardio,
-    coreFinisher,
-    appTheme,
-    reflectWorkoutColor,
-    selectedEquipment,
-    savedGyms,
-    streak,
-    lastStreakDate,
-    hoursTrainedToday,
-    targetDone,
-    currentWorkoutTitle,
-    healthSyncEnabled,
-    healthConnected,
-  ]);
+  // Runs once per request, with the values of the render that request caused.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saveRequest]);
 
   // Native controls (switches, sheet buttons, pickers) follow the system
   // appearance, so point it at the chosen theme. "System" hands it back.

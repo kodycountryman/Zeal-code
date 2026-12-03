@@ -1276,6 +1276,8 @@ export default function WorkoutScreen() {
       result.coreFinisher = generateCoreFinisherFromEngine({
         fitnessLevel: ctx.fitnessLevel,
         availableEquipment: effectiveEquipment,
+        specialLifeCase: ctx.specialLifeCase,
+        specialLifeCaseDetail: ctx.specialLifeCaseDetail,
       });
     }
 
@@ -1476,6 +1478,7 @@ export default function WorkoutScreen() {
         ctx.warmUp,
         ctx.coolDown,
         ctx.recovery,
+        { specialLifeCase: ctx.specialLifeCase, specialLifeCaseDetail: ctx.specialLifeCaseDetail, fitnessLevel: ctx.fitnessLevel },
       );
       ctx.setLoadedWorkout(null);
       const elapsed = Date.now() - genStart;
