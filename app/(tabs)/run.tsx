@@ -15,7 +15,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { PlatformIcon } from '@/components/PlatformIcon';
-import GlassCard from '@/components/GlassCard';
 import ZealBackground from '@/components/ZealBackground';
 import AmbientGlow from '@/components/AmbientGlow';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
@@ -51,9 +50,9 @@ import { doorFilledBy, todayForAdvent, useAdventStore } from '@/services/adventC
 import { RunWeekTrend, RunPRCards } from '@/components/run/RunDashboardCards';
 import RunStartRow from '@/components/run/RunStartRow';
 import RunGroupedList, { type RunListRow } from '@/components/run/RunGroupedList';
-import { CardTitle } from '@/components/ui';
+import { Card, CardTitle } from '@/components/ui';
 import RunPlanCard from '@/components/run/RunPlanCard';
-import { GUTTER, radius, space, text, TOUCH_MIN } from '@/theme';
+import { GUTTER, radius, space, text, TOUCH_MIN, SEMANTIC, TYPE_SIZE } from '@/theme';
 import Button from '@/components/Button';
 import FrostReveal from '@/components/train/FrostReveal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -760,17 +759,17 @@ export default function RunScreen() {
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
             {/* Phase 11: 75 Hard outdoor linkage banner */}
             {pending75HardActivity && (
-              <GlassCard style={[styles.sectionCard, { borderColor: `${accent}30`, borderWidth: 1 }]}>
+              <Card style={styles.sectionCard}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <PlatformIcon name="sun" size={18} color={accent} />
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.sectionLabel, { color: accent }]}>75 HARD · OUTDOOR WORKOUT</Text>
-                    <Text style={{ color: colors.text, fontSize: 13, ...FONT.medium }}>
+                    <Text style={{ color: colors.text, fontSize: TYPE_SIZE.footnote, ...FONT.medium }}>
                       {pending75HardActivity} · auto-marks complete when you finish
                     </Text>
                   </View>
                 </View>
-              </GlassCard>
+              </Card>
             )}
 
             {/* Interval workout runner (only renders when prescription has intervals) */}
@@ -791,7 +790,7 @@ export default function RunScreen() {
             {/* Treadmill mode: speed/incline controls (there is no map). */}
             {run.isTreadmillMode && <TreadmillPanel />}
 
-            <GlassCard style={styles.sectionCard}>
+            <Card style={styles.sectionCard}>
               <View style={styles.splitsHeader}>
                 <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Splits</Text>
                 <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>{run.liveMetrics.splits.length}</Text>
@@ -802,7 +801,7 @@ export default function RunScreen() {
                 showElevation={false}
                 emptyMessage={`Splits will appear after your first ${run.preferences.units === 'metric' ? 'kilometer' : 'mile'}.`}
               />
-            </GlassCard>
+            </Card>
 
             <View style={{ height: 200 }} />
           </ScrollView>
@@ -899,10 +898,10 @@ export default function RunScreen() {
           {/* Recovery hint if there's an orphaned run */}
           {run.status === 'paused' && !run.snapshot && run.activeRunId && (
             <TouchableOpacity onPress={handleResumePending} activeOpacity={0.7}>
-              <GlassCard style={styles.recoveryCard}>
-                <PlatformIcon name="alert-triangle" size={14} color="#eab308" />
+              <Card style={styles.recoveryCard}>
+                <PlatformIcon name="alert-triangle" size={14} color={SEMANTIC.warning} />
                 <Text style={[styles.recoveryText, { color: colors.text }]}>Previous run found — tap to resolve</Text>
-              </GlassCard>
+              </Card>
             </TouchableOpacity>
           )}
 
@@ -919,7 +918,7 @@ export default function RunScreen() {
               On a plan rest day it sits behind the frost. */}
           <View style={[styles.setup, runFrosted && styles.frostedSetup]}>
           {Platform.OS !== 'ios' && (
-          <GlassCard style={styles.runTypeCard}>
+          <Card style={styles.runTypeCard}>
             <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Run Type</Text>
             <ScrollView
               horizontal
@@ -952,7 +951,7 @@ export default function RunScreen() {
                 );
               })}
             </ScrollView>
-          </GlassCard>
+          </Card>
           )}
           {challengeCard ? (
             <RunPlanCard
@@ -992,12 +991,12 @@ export default function RunScreen() {
 
           {/* Permission hint */}
           {permissionStatus === 'denied' && (
-            <GlassCard style={[styles.sectionCard, styles.permissionCard]}>
-              <PlatformIcon name="alert-triangle" size={16} color="#eab308" />
+            <Card style={[styles.sectionCard, styles.permissionCard]}>
+              <PlatformIcon name="alert-triangle" size={16} color={SEMANTIC.warning} />
               <Text style={[styles.permissionText, { color: colors.text }]}>
                 Location access is required for GPS tracking. Please enable it in your device Settings.
               </Text>
-            </GlassCard>
+            </Card>
           )}
 
           <View style={styles.section}>
@@ -1144,7 +1143,6 @@ function runBadgeToAchievement(b: RunBadge): Achievement {
 }
 
 const styles = StyleSheet.create({
-  runTypeDot: { width: 9, height: 9, borderRadius: 5 },
   // Glass pill that floats over the content just above the bottom bar's round button.
   floatingPillSlot: { position: 'absolute', right: 20, bottom: 98, zIndex: 10 },
   floatingPill: { height: 38, borderRadius: 19, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -1172,14 +1170,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 4,
     paddingBottom: 10,
-  },
-  audioBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   // Run-specific controls strip that lives below the Train TabHeader.
   // Hidden during active runs so metrics get full breathing room.
@@ -1228,61 +1218,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    padding: 14,
   },
   recoveryText: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.medium,
     flex: 1,
   },
-  statsCard: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-  },
-  statBox: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  statDivider: {
-    width: StyleSheet.hairlineWidth,
-    marginVertical: 2,
-  },
   // Canonical section label (see STYLE.md § 6). Title Case, no dot prefix.
-  statLabel: {
-    fontSize: 12,
-    ...FONT.semibold,
-    letterSpacing: 0,
-  },
-  statValue: {
-    fontSize: 15,
-    ...FONT.bold,
-    letterSpacing: -0.3,
-    maxWidth: '94%',
-  },
   sectionCard: {
-    padding: 14,
     gap: 10,
   },
   sectionLabel: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.semibold,
     letterSpacing: 0,
-  },
-  cardHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  viewAllLink: {
-    fontSize: 12,
-    ...FONT.bold,
-    letterSpacing: 0.2,
   },
   // Sections under the map: title above its cards, even spacing between.
   section: { gap: space[2], marginBottom: space[4] },
@@ -1290,8 +1239,6 @@ const styles = StyleSheet.create({
   // Rest day: room for the frost's copy over the run setup card.
   frostedSetup: { minHeight: 170, borderRadius: 26, overflow: 'hidden' },
   runTypeCard: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
     gap: 9,
   },
   runTypeScrollContent: {
@@ -1312,123 +1259,6 @@ const styles = StyleSheet.create({
     ...FONT.semibold,
     letterSpacing: 0,
   },
-  planCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  planCardTitle: {
-    fontSize: 17,
-    ...FONT.bold,
-    letterSpacing: -0.2,
-    marginTop: 3,
-  },
-  planBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  planBadgeText: {
-    fontSize: 11,
-    ...FONT.bold,
-    letterSpacing: 0.3,
-  },
-  todayRunRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingTop: 12,
-    marginTop: 2,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  todayRunIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  todayRunLabel: {
-    fontSize: 12,
-    ...FONT.semibold,
-    letterSpacing: 0,
-  },
-  todayRunDescription: {
-    fontSize: 14,
-    ...FONT.semibold,
-    marginTop: 2,
-  },
-  todayRunMeta: {
-    fontSize: 11,
-    ...FONT.medium,
-    marginTop: 2,
-  },
-  newPlanCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    padding: 14,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  newPlanIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  newPlanTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  newPlanTitle: {
-    fontSize: 15,
-    ...FONT.bold,
-  },
-  newPlanSub: {
-    fontSize: 12,
-    ...FONT.regular,
-    marginTop: 2,
-  },
-  lastRunRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
-  lastRunMain: {
-    flex: 1,
-    gap: 2,
-  },
-  lastRunDate: {
-    fontSize: 11,
-    ...FONT.medium,
-    letterSpacing: 0.3,
-  },
-  lastRunDistance: {
-    fontSize: 22,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -0.5,
-  },
-  lastRunMeta: {
-    flexDirection: 'row',
-    gap: 14,
-  },
-  lastRunMetaItem: {
-    alignItems: 'center',
-    gap: 2,
-  },
-  lastRunMetaLabel: {
-    fontSize: 11,
-    ...FONT.medium,
-    letterSpacing: 0,
-  },
-  lastRunMetaValue: {
-    fontSize: 13,
-    ...FONT.semibold,
-  },
   permissionCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1436,7 +1266,7 @@ const styles = StyleSheet.create({
   },
   permissionText: {
     flex: 1,
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.medium,
     lineHeight: 17,
   },
@@ -1458,142 +1288,8 @@ const styles = StyleSheet.create({
   },
   // GPS (secondary) + Start Run (primary) side-by-side row — mirrors the
   // Plan + Start Workout layout on the Workout tab.
-  adventPill: { alignSelf: 'center', marginBottom: 10, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, backgroundColor: '#7a1018', borderWidth: 1, borderColor: 'rgba(255,213,74,0.5)' },
-  adventPillText: { color: '#ffd54a', fontSize: 13, ...FONT.semibold },
-  idleButtonRow: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-    paddingTop: 4,
-  },
-  gpsStatusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    marginBottom: -2,
-  },
-  gpsStatusText: {
-    fontSize: 11,
-    ...FONT.semibold,
-    letterSpacing: 0,
-  },
   // Post-run summary
-  heroSummary: {
-    alignItems: 'center',
-    padding: 24,
-    borderRadius: 22,
-    borderWidth: 1,
-    backgroundColor: 'transparent',
-    gap: 6,
-  },
-  heroSummaryLabel: {
-    fontSize: 11,
-    ...FONT.bold,
-    letterSpacing: 1.2,
-  },
-  heroSummaryValue: {
-    fontSize: 48,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -1.5,
-  },
-  ratingRow: {
-    flexDirection: 'row',
-    gap: 8,
-    justifyContent: 'space-between',
-  },
-  ratingButton: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ratingValue: {
-    fontSize: 18,
-    ...FONT.bold,
-  },
-  ratingLegendRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-  },
-  ratingLegendText: {
-    fontSize: 10,
-    ...FONT.medium,
-    letterSpacing: 0.3,
-  },
-  notesInput: {
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    minHeight: 80,
-    fontSize: 14,
-    ...FONT.regular,
-    textAlignVertical: 'top',
-  },
-  actionRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 4,
-  },
-  actionButton: {
-    paddingVertical: 16,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionDiscard: {
-    flex: 1,
-    borderWidth: 1,
-  },
-  actionSave: {
-    flex: 2,
-  },
-  actionButtonText: {
-    fontSize: 15,
-    ...FONT.bold,
-  },
   // PR modal
   // Plan progress bar
-  planProgressContainer: {
-    gap: 5,
-    marginTop: 2,
-  },
-  planProgressRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  planProgressLabel: {
-    fontSize: 11,
-    ...FONT.medium,
-    letterSpacing: 0,
-  },
-  planProgressTrack: {
-    height: 4,
-    borderRadius: 2,
-    overflow: 'hidden',
-  },
-  planProgressFill: {
-    height: 4,
-    borderRadius: 2,
-  },
   // HR zone row inside Today's Run
-  hrZoneRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 4,
-  },
-  hrZoneText: {
-    fontSize: 11,
-    ...FONT.semibold,
-    letterSpacing: 0.2,
-  },
 });

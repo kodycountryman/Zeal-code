@@ -3,18 +3,14 @@ import { View, Text, StyleSheet, TouchableOpacity, ActionSheetIOS, Platform, Mod
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { PlatformIcon } from '@/components/PlatformIcon';
-import GlassCard from '@/components/GlassCard';
+import { Card } from '@/components/ui';
 import { useZealTheme } from '@/context/AppContext';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import type { ChecklistItem } from '@/services/seventyFiveHardTypes';
-import { FONT } from '@/constants/typography';
+import { SEMANTIC, ON_ACCENT, BLACK, white, withAlpha, radius, circle, TYPE_SIZE, FONT } from '@/theme';
 import { askChoice } from '@/services/confirm';
 
-interface Props {
-  variant: 'glass' | 'solid';
-}
-
-const GREEN = '#22c55e';
+const GREEN = SEMANTIC.success;
 
 const CHECKLIST_ROWS: {
   key: ChecklistItem;
@@ -27,7 +23,7 @@ const CHECKLIST_ROWS: {
   { key: 'photoComplete',   icon: 'camera',    label: 'Progress photo' },
 ];
 
-export default function SeventyFiveHardChecklist({ variant }: Props) {
+export default function SeventyFiveHardChecklist() {
   const { colors } = useZealTheme();
   const { todayChecklist, toggleItem, savePhoto } = useSeventyFiveHard();
   const [collapsed, setCollapsed] = useState(false);
@@ -110,12 +106,8 @@ export default function SeventyFiveHardChecklist({ variant }: Props) {
     }
   };
 
-  const cardStyle = allDone && collapsed
-    ? [styles.card, { borderColor: `${GREEN}30`, borderWidth: 1 }]
-    : styles.card;
-
   return (
-    <GlassCard style={cardStyle} variant={variant}>
+    <Card padded={false} style={styles.card}>
       {/* Header */}
       <TouchableOpacity
         style={styles.headerRow}
@@ -124,7 +116,7 @@ export default function SeventyFiveHardChecklist({ variant }: Props) {
       >
         <View style={styles.headerLeft}>
           {allDone && collapsed && (
-            <View style={[styles.allDoneCircle, { backgroundColor: `${GREEN}20` }]}>
+            <View style={[styles.allDoneCircle, { backgroundColor: withAlpha(GREEN, 0.12) }]}>
               <PlatformIcon name="check" size={13} color={GREEN} strokeWidth={3} />
             </View>
           )}
@@ -157,7 +149,7 @@ export default function SeventyFiveHardChecklist({ variant }: Props) {
             style={[
               styles.row,
               i > 0 && { borderTopWidth: 0.5, borderTopColor: colors.border },
-              isChecked && { backgroundColor: `${GREEN}06` },
+              isChecked && { backgroundColor: withAlpha(GREEN, 0.03) },
             ]}
             onPress={() => handleToggle(row.key)}
             activeOpacity={0.7}
@@ -172,7 +164,7 @@ export default function SeventyFiveHardChecklist({ variant }: Props) {
                 ]}
               >
                 {isChecked && (
-                  <PlatformIcon name="check" size={10} color="#fff" strokeWidth={3} />
+                  <PlatformIcon name="check" size={10} color={ON_ACCENT} strokeWidth={3} />
                 )}
               </View>
               <PlatformIcon
@@ -202,7 +194,7 @@ export default function SeventyFiveHardChecklist({ variant }: Props) {
             )}
 
             {isPhoto && isChecked && todayChecklist.photoUri && (
-              <View style={[styles.thumbWrap, { borderColor: `${GREEN}30` }]}>
+              <View style={[styles.thumbWrap, { borderColor: withAlpha(GREEN, 0.18) }]}>
                 <PlatformIcon name="image" size={12} color={GREEN} />
               </View>
             )}
@@ -217,7 +209,7 @@ export default function SeventyFiveHardChecklist({ variant }: Props) {
             onPress={() => setViewingPhoto(false)}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <PlatformIcon name="x" size={20} color="#fff" />
+            <PlatformIcon name="x" size={20} color={ON_ACCENT} />
           </TouchableOpacity>
           {todayChecklist.photoUri ? (
             <Image
@@ -228,16 +220,12 @@ export default function SeventyFiveHardChecklist({ variant }: Props) {
           ) : null}
         </SafeAreaView>
       </Modal>
-    </GlassCard>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: 0,
-    paddingVertical: 0,
-    overflow: 'hidden',
-  },
+  card: { overflow: 'hidden' },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -257,18 +245,16 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   allDoneCircle: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    ...circle(22),
     alignItems: 'center',
     justifyContent: 'center',
   },
   title: {
-    fontSize: 15,
+    fontSize: TYPE_SIZE.subhead,
     ...FONT.bold,
   },
   counter: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.medium,
   },
   row: {
@@ -284,15 +270,13 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   checkCircle: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    ...circle(20),
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   rowLabel: {
-    fontSize: 14,
+    fontSize: TYPE_SIZE.small,
     ...FONT.medium,
   },
   rowLabelDone: {
@@ -302,21 +286,21 @@ const styles = StyleSheet.create({
   cameraBadge: {
     width: 28,
     height: 28,
-    borderRadius: 8,
+    borderRadius: radius.meta,
     alignItems: 'center',
     justifyContent: 'center',
   },
   thumbWrap: {
     width: 28,
     height: 28,
-    borderRadius: 8,
+    borderRadius: radius.meta,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   photoModal: {
     flex: 1,
-    backgroundColor: '#000',
+    backgroundColor: BLACK,
     justifyContent: 'center',
   },
   photoCloseBtn: {
@@ -324,10 +308,8 @@ const styles = StyleSheet.create({
     top: 56,
     right: 20,
     zIndex: 10,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.15)',
+    ...circle(36),
+    backgroundColor: white(0.15),
     alignItems: 'center',
     justifyContent: 'center',
   },

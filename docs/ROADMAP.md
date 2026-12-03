@@ -314,8 +314,8 @@ Status: **SIGNED OFF** (owner, 2026-12-02)
 - [x] Proof: changing `radius.card` once changed Home and Run together (tested at 12, reverted to 28)
 - Left for later phases: Home's Outdoor / 75 Hard cards and Run's in-run section cards (`run.tsx`), Nutrition, Workout tab (Phase D)
 
-## Phase 15 (proposed): Real iOS glass for drawers and toasts
-Status: **PROPOSED, not started.** Owner likes the native Liquid Glass sheet look.
+## Phase 15: Real iOS glass for drawers and toasts
+Status: **DROPPED** (owner, 2026-12-03). Kept for reference.
 - Drawers: clear sheet background so system glass shows, translucent section fills, solid-enough text rows; tune per theme in the Design gallery
 - Toasts: lower the 94% fill so the glass layer shows; optional native Swift glass toast (merged shapes, press response, morph from the tab bar)
 - Watch: contrast over busy backgrounds (Light, Earth), no glass-on-glass stacking, Reduce Transparency fallback, older iOS and Android keep today's look
@@ -369,7 +369,7 @@ In order (now Phases 20 and 21 of the game plan):
 5. **Workout tab, second pass:** greys, rgba values, radii and font sizes in `workout.tsx` (only with the owner's OK on any look change).
 6. **Leftover cards:** Home Outdoor / 75 Hard, in-run section cards, Nutrition.
 7. **Lock down:** remove old shims and aliases; audit at zero hardcoded values.
-8. **Phase 15 (proposed):** real iOS glass for drawers and toasts.
+8. ~~Phase 15: real iOS glass for drawers and toasts.~~ Dropped by owner 2026-12-03.
 
 ## Phase 14E: Design system, drawers (native iOS look)
 Status: **PAUSED** (owner approved the target look 2026-12-02; paused the same day for Phase 14F; drawer work committed 2026-12-02)
@@ -533,7 +533,7 @@ Progress 2026-12-02: 20B-a to 20B-h built.
 - Not verified, needs the owner's phone: calories in the Health app, heart rate and calories merged into a run and a workout, one entry each in Apple Health
 
 ### Phase 21: Design system, the rest
-Status: **ACTIVE** (owner asked to start 2026-12-02; one step at a time, each signed off; 21a signed off 2026-12-02, 21b and 21c 2026-12-03, 21d 2026-12-03, now on 21e)
+Status: **ACTIVE** (owner asked to start 2026-12-02; one step at a time, each signed off; 21a signed off 2026-12-02, 21b and 21c 2026-12-03, 21d and 21e 2026-12-03, now on 21f; 21g dropped)
 
 - 21a Insights, Athlete Profile, Awards on shared pieces; one Awards source (Athlete Profile lists milestones only, Insights adds badges); radar done in Phase 20
   - DONE 2026-12-02 (owner sign-off): one awards list (`services/awards.ts`) in both places; shared `AwardRow` and `ProgressRing`; Running tab and mileage tracker moved off nested cards onto grouped rows; every 21a file reads zero hardcoded values (audit 1680)
@@ -552,8 +552,11 @@ Status: **ACTIVE** (owner asked to start 2026-12-02; one step at a time, each si
   - Left for 21f: Live Track, the one-set-at-a-time view (`WalkthroughMode`), share cards
   - Owner look changes before 21e (DONE 2026-12-03): rest timer buttons on the Workout tab fully rounded (Live Track's bar unchanged); warm-up, cool-down and recovery on the plain card (no tint or side bar); "Apply X lb to remaining sets?" is a toast with an Apply button that leaves after 8 s, or when the exercise closes or the workout starts or ends
 - 21e Leftover cards: Home Outdoor / 75 Hard, in-run section cards
+  - DONE 2026-12-03 (owner sign-off): 75 Hard banner and checklist, Outdoor Workout and the in-run cards use the shared card; accent and green borders gone; outdoor card has pill buttons and a theme-ink selection color (was invisible on light themes); 58 unused styles removed from Run; audit 1019 → 928
+  - Not seen on screen: light theme, Android, location permission and run-type cards, "Previous run found" card, completed outdoor and checklist states
+  - Left for 21f: run metric tiles (`RunMetrics`), `IntervalRunner`
 - 21f Lock down: old shims removed, theme audit at zero
-- 21g Real iOS glass for drawers and toasts (Phase 15)
+- 21g Real iOS glass for drawers and toasts (Phase 15): DROPPED by owner 2026-12-03
 
 Done when: the audit reads zero hardcoded values and each step has before/after screenshots.
 

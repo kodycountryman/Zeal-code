@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-nativ
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { PlatformIcon } from '@/components/PlatformIcon';
-import GlassCard from '@/components/GlassCard';
+import { Card } from '@/components/ui';
 import { useZealTheme } from '@/context/AppContext';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import {
@@ -11,19 +11,13 @@ import {
   OUTDOOR_DURATION_OPTIONS,
   type OutdoorActivity,
 } from '@/services/seventyFiveHardTypes';
-import { FONT } from '@/constants/typography';
+import { BRAND_ORANGE, SEMANTIC, ON_ACCENT, withAlpha, radius, circle, text, TYPE_SIZE, FONT } from '@/theme';
 import { confirm } from '@/services/confirm';
 
 // Phase 11: activities that benefit from GPS tracking go through the Run engine.
 const GPS_ACTIVITIES = new Set<OutdoorActivity>(['Walk', 'Run', 'Hike', 'Bike']);
 
-interface Props {
-  variant: 'glass' | 'solid';
-}
-
-const GOLD = '#f87116';
-const LIGHT = '#d1d5db';
-const GREEN = '#22c55e';
+const GREEN = SEMANTIC.success;
 
 const ACTIVITY_ICONS: Record<string, string> = {
   Walk: 'footprints',
@@ -46,7 +40,7 @@ function formatTime(seconds: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-export default function OutdoorWorkoutCard({ variant }: Props) {
+export default function OutdoorWorkoutCard() {
   const { colors } = useZealTheme();
   const { todayChecklist, state, setOutdoorConfig, markOutdoorComplete, unmarkOutdoorComplete } = useSeventyFiveHard();
 
@@ -134,10 +128,10 @@ export default function OutdoorWorkoutCard({ variant }: Props) {
   // ── Completed state ──
   if (isComplete) {
     return (
-      <GlassCard style={[styles.card, { borderColor: `${GREEN}30`, borderWidth: 1 }]} variant={variant}>
+      <Card style={styles.card}>
         <View style={styles.headerRow}>
           <View style={styles.headerLeft}>
-            <View style={[styles.iconCircle, { backgroundColor: `${GREEN}25` }]}>
+            <View style={[styles.iconCircle, { backgroundColor: withAlpha(GREEN, 0.15) }]}>
               <PlatformIcon name="check" size={16} color={GREEN} strokeWidth={3} />
             </View>
             <View>
@@ -151,17 +145,17 @@ export default function OutdoorWorkoutCard({ variant }: Props) {
             <PlatformIcon name="rotate-ccw" size={16} color={colors.textMuted} />
           </TouchableOpacity>
         </View>
-      </GlassCard>
+      </Card>
     );
   }
 
   // ── Configured — ready to mark complete ──
   if (isConfigured) {
     return (
-      <GlassCard style={styles.card} variant={variant}>
+      <Card style={styles.card}>
         <View style={styles.headerRow}>
           <View style={styles.headerLeft}>
-            <PlatformIcon name="sun" size={32} color={GOLD} />
+            <PlatformIcon name="sun" size={32} color={BRAND_ORANGE} />
             <View>
               <Text style={[styles.title, { color: colors.text }]}>Outdoor Workout</Text>
               <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
@@ -171,23 +165,23 @@ export default function OutdoorWorkoutCard({ variant }: Props) {
           </View>
         </View>
         <TouchableOpacity
-          style={[styles.actionBtn, { backgroundColor: GOLD }]}
+          style={[styles.actionBtn, { backgroundColor: BRAND_ORANGE }]}
           onPress={handleMarkComplete}
           activeOpacity={0.85}
         >
-          <PlatformIcon name="check" size={14} color="#fff" strokeWidth={3} />
+          <PlatformIcon name="check" size={14} color={ON_ACCENT} strokeWidth={3} />
           <Text style={styles.actionBtnText}>Mark Complete</Text>
         </TouchableOpacity>
-      </GlassCard>
+      </Card>
     );
   }
 
   // ── Not configured — show picker ──
   return (
-    <GlassCard style={styles.card} variant={variant}>
+    <Card style={styles.card}>
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
-          <PlatformIcon name="sun" size={32} color={GOLD} />
+          <PlatformIcon name="sun" size={32} color={BRAND_ORANGE} />
           <View>
             <Text style={[styles.title, { color: colors.text }]}>Outdoor Workout</Text>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>Choose your activity (45 min+)</Text>
@@ -204,8 +198,8 @@ export default function OutdoorWorkoutCard({ variant }: Props) {
               key={act}
               style={[
                 styles.activityChip,
-                { borderColor: isSelected ? LIGHT : colors.border },
-                isSelected && { backgroundColor: `${LIGHT}20` },
+                { borderColor: isSelected ? colors.text : colors.border },
+                isSelected && { backgroundColor: withAlpha(colors.text, 0.12) },
               ]}
               onPress={() => handleSelectActivity(act)}
               activeOpacity={0.7}
@@ -213,9 +207,9 @@ export default function OutdoorWorkoutCard({ variant }: Props) {
               <PlatformIcon
                 name={ACTIVITY_ICONS[act] as any ?? 'activity'}
                 size={14}
-                color={isSelected ? LIGHT : colors.textSecondary}
+                color={isSelected ? colors.text : colors.textSecondary}
               />
-              <Text style={[styles.chipText, { color: isSelected ? LIGHT : colors.text }]}>{act}</Text>
+              <Text style={[styles.chipText, { color: isSelected ? colors.text : colors.text }]}>{act}</Text>
             </TouchableOpacity>
           );
         })}
@@ -233,7 +227,7 @@ export default function OutdoorWorkoutCard({ variant }: Props) {
               hands off to the Run engine — same map, route, pace, share card. */}
           {selectedActivity && GPS_ACTIVITIES.has(selectedActivity) && (
             <TouchableOpacity
-              style={[styles.actionBtn, { backgroundColor: GOLD }]}
+              style={[styles.actionBtn, { backgroundColor: BRAND_ORANGE }]}
               onPress={() => {
                 if (!selectedActivity) return;
                 setOutdoorConfig(selectedActivity, selectedDuration);
@@ -245,18 +239,18 @@ export default function OutdoorWorkoutCard({ variant }: Props) {
               activeOpacity={0.85}
               testID="outdoor-track-gps"
             >
-              <PlatformIcon name="figure-run" size={14} color="#fff" strokeWidth={2.5} />
+              <PlatformIcon name="figure-run" size={14} color={ON_ACCENT} strokeWidth={2.5} />
               <Text style={styles.actionBtnText}>Track with GPS</Text>
             </TouchableOpacity>
           )}
           <View style={styles.choiceRow}>
             <TouchableOpacity
-              style={[styles.choiceBtn, { borderColor: LIGHT, backgroundColor: `${LIGHT}15` }]}
+              style={[styles.choiceBtn, { borderColor: colors.text, backgroundColor: withAlpha(colors.text, 0.08) }]}
               onPress={handleStartTimer}
               activeOpacity={0.8}
             >
-              <PlatformIcon name="timer" size={15} color={LIGHT} />
-              <Text style={[styles.choiceBtnText, { color: LIGHT }]}>Start Timer</Text>
+              <PlatformIcon name="timer" size={15} color={colors.text} />
+              <Text style={[styles.choiceBtnText, { color: colors.text }]}>Start Timer</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.choiceBtn, { borderColor: colors.border }]}
@@ -273,17 +267,17 @@ export default function OutdoorWorkoutCard({ variant }: Props) {
       {/* Timer running */}
       {mode === 'timer' && (
         <View style={styles.timerSection}>
-          <Text style={[styles.timerDisplay, { color: LIGHT }]}>{formatTime(elapsed)}</Text>
+          <Text style={[styles.timerDisplay, { color: colors.text }]}>{formatTime(elapsed)}</Text>
           <Text style={[styles.timerLabel, { color: colors.textSecondary }]}>
             {selectedActivity} in progress
           </Text>
           <TouchableOpacity
-            style={[styles.actionBtn, { backgroundColor: LIGHT, marginTop: 4 }]}
+            style={[styles.actionBtn, { backgroundColor: colors.text, marginTop: 4 }]}
             onPress={handleStopTimer}
             activeOpacity={0.85}
           >
-            <PlatformIcon name="check" size={14} color="#111" strokeWidth={3} />
-            <Text style={[styles.actionBtnText, { color: '#111' }]}>Stop & Log</Text>
+            <PlatformIcon name="check" size={14} color={colors.background} strokeWidth={3} />
+            <Text style={[styles.actionBtnText, { color: colors.background }]}>Stop & Log</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -299,13 +293,13 @@ export default function OutdoorWorkoutCard({ variant }: Props) {
                   key={d}
                   style={[
                     styles.durationChip,
-                    { borderColor: isSelected ? LIGHT : colors.border },
-                    isSelected && { backgroundColor: `${LIGHT}20` },
+                    { borderColor: isSelected ? colors.text : colors.border },
+                    isSelected && { backgroundColor: withAlpha(colors.text, 0.12) },
                   ]}
                   onPress={() => setSelectedDuration(d)}
                   activeOpacity={0.7}
                 >
-                  <Text style={[styles.durationText, { color: isSelected ? LIGHT : colors.text }]}>
+                  <Text style={[styles.durationText, { color: isSelected ? colors.text : colors.text }]}>
                     {d}m
                   </Text>
                 </TouchableOpacity>
@@ -313,12 +307,12 @@ export default function OutdoorWorkoutCard({ variant }: Props) {
             })}
           </View>
           <TouchableOpacity
-            style={[styles.actionBtn, { backgroundColor: `${LIGHT}20`, borderWidth: 1, borderColor: LIGHT }]}
+            style={[styles.actionBtn, { backgroundColor: withAlpha(colors.text, 0.12), borderWidth: 1, borderColor: colors.text }]}
             onPress={handleConfirmActivity}
             activeOpacity={0.85}
           >
-            <PlatformIcon name="arrow-right" size={14} color={LIGHT} strokeWidth={2.5} />
-            <Text style={[styles.actionBtnText, { color: LIGHT }]}>Next</Text>
+            <PlatformIcon name="arrow-right" size={14} color={colors.text} strokeWidth={2.5} />
+            <Text style={[styles.actionBtnText, { color: colors.text }]}>Next</Text>
           </TouchableOpacity>
         </>
       )}
@@ -375,20 +369,17 @@ export default function OutdoorWorkoutCard({ variant }: Props) {
             onPress={handleLogComplete}
             activeOpacity={0.85}
           >
-            <PlatformIcon name="check" size={14} color="#fff" strokeWidth={3} />
+            <PlatformIcon name="check" size={14} color={ON_ACCENT} strokeWidth={3} />
             <Text style={styles.actionBtnText}>Log Workout</Text>
           </TouchableOpacity>
         </>
       )}
-    </GlassCard>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    padding: 16,
-    gap: 14,
-  },
+  card: { gap: 14 },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -400,18 +391,16 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   iconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
+    ...circle(40),
     alignItems: 'center',
     justifyContent: 'center',
   },
   title: {
-    fontSize: 15,
+    fontSize: TYPE_SIZE.subhead,
     ...FONT.bold,
   },
   subtitle: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.regular,
     marginTop: 2,
   },
@@ -425,12 +414,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     borderWidth: 1,
-    borderRadius: 22,
+    borderRadius: radius.pill,
     paddingHorizontal: 14,
     paddingVertical: 9,
   },
   chipText: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.semibold,
   },
   divider: {
@@ -448,11 +437,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 7,
     borderWidth: 1,
-    borderRadius: 14,
+    borderRadius: radius.pill,
     paddingVertical: 13,
   },
   choiceBtnText: {
-    fontSize: 14,
+    fontSize: TYPE_SIZE.small,
     ...FONT.semibold,
   },
   timerSection: {
@@ -460,12 +449,10 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   timerDisplay: {
-    fontSize: 48,
-    ...FONT.bold,
-    letterSpacing: -1,
+    ...text.heroNumber,
   },
   timerLabel: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.regular,
     marginBottom: 4,
   },
@@ -477,11 +464,11 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: radius.pill,
     paddingVertical: 10,
   },
   durationText: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.bold,
   },
   actionBtn: {
@@ -489,20 +476,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderRadius: 14,
+    borderRadius: radius.pill,
     paddingVertical: 14,
     width: '100%',
   },
   actionBtnText: {
-    color: '#fff',
-    fontSize: 14,
+    color: ON_ACCENT,
+    fontSize: TYPE_SIZE.small,
     ...FONT.bold,
   },
   logSummary: {
     alignItems: 'center',
   },
   logSummaryText: {
-    fontSize: 15,
+    fontSize: TYPE_SIZE.subhead,
     ...FONT.bold,
   },
   logInputRow: {
@@ -514,21 +501,21 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   logInputLabel: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.semibold,
     letterSpacing: 0.5,
   },
   logInput: {
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: radius.sub,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontSize: 15,
+    fontSize: TYPE_SIZE.subhead,
     ...FONT.semibold,
     textAlign: 'center',
   },
   logOptionalHint: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.regular,
     textAlign: 'center',
     marginTop: -6,

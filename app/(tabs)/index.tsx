@@ -751,7 +751,6 @@ export default function HomeScreen() {
           <Animated.View key="75h-banner" entering={cardAnims.d150}>
             <SeventyFiveHardBanner
               onPress={() => { setActivePlanInitialTab(2); tracking.setActivePlanVisible(true); }}
-              variant={isDark ? 'glass' : 'solid'}
             />
           </Animated.View>
 
@@ -779,7 +778,7 @@ export default function HomeScreen() {
 
           {/* Workout 2 — Outdoor workout */}
           <Animated.View key="75h-outdoor" entering={cardAnims.d270}>
-            <OutdoorWorkoutCard variant={isDark ? 'glass' : 'solid'} />
+            <OutdoorWorkoutCard />
           </Animated.View>
 
           {/* Run overview (only renders when there's a planned run today or run history) */}
@@ -792,7 +791,7 @@ export default function HomeScreen() {
 
           {/* Daily checklist */}
           <Animated.View key="75h-checklist" entering={cardAnims.d330}>
-            <SeventyFiveHardChecklist variant={isDark ? 'glass' : 'solid'} />
+            <SeventyFiveHardChecklist />
           </Animated.View>
 
           <Animated.View entering={cardAnims.d390}>

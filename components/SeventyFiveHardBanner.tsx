@@ -1,47 +1,42 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
-import GlassCard from '@/components/GlassCard';
+import { Card } from '@/components/ui';
 import { useZealTheme } from '@/context/AppContext';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
+import { BRAND_ORANGE, withAlpha, radius, IOS_TEXT } from '@/theme';
 
 interface Props {
   onPress: () => void;
-  variant: 'glass' | 'solid';
 }
 
-const GOLD = '#f87116';
-
-export default function SeventyFiveHardBanner({ onPress, variant }: Props) {
+export default function SeventyFiveHardBanner({ onPress }: Props) {
   const { colors } = useZealTheme();
   const { currentDay } = useSeventyFiveHard();
 
   const progress = Math.min(currentDay / 75, 1);
 
   return (
-    <GlassCard style={styles.card} onPress={onPress} activeOpacity={0.8} variant={variant}>
+    <Card style={styles.card} onPress={onPress}>
       <View style={styles.topRow}>
         <View style={styles.left}>
-          <PlatformIcon name="trophy" size={20} color={GOLD} />
-          <Text style={[styles.dayLabel, { color: GOLD }]}>
+          <PlatformIcon name="trophy" size={20} color={BRAND_ORANGE} />
+          <Text style={[styles.dayLabel, { color: BRAND_ORANGE }]}>
             DAY {currentDay} OF 75
           </Text>
         </View>
         <PlatformIcon name="chevron-right" size={16} color={colors.textMuted} />
       </View>
 
-      <View style={[styles.progressTrack, { backgroundColor: `${GOLD}15` }]}>
-        <View style={[styles.progressFill, { width: `${progress * 100}%` as any, backgroundColor: GOLD }]} />
+      <View style={[styles.progressTrack, { backgroundColor: withAlpha(BRAND_ORANGE, 0.08) }]}>
+        <View style={[styles.progressFill, { width: `${progress * 100}%` as any, backgroundColor: BRAND_ORANGE }]} />
       </View>
-    </GlassCard>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: 12,
-    padding: 16,
-  },
+  card: { gap: 12 },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -53,17 +48,17 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   dayLabel: {
-    fontSize: 20,
+    ...IOS_TEXT.title3,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -0.5,
   },
   progressTrack: {
     height: 6,
-    borderRadius: 3,
+    borderRadius: radius.pill,
     overflow: 'hidden',
   },
   progressFill: {
     height: 6,
-    borderRadius: 3,
+    borderRadius: radius.pill,
   },
 });

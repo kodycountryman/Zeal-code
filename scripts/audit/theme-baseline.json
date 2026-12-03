@@ -7,11 +7,11 @@
   "fontSize": 18
  },
  "app/(tabs)/run.tsx": {
-  "total": 75,
-  "hex": 18,
-  "rgba": 3,
-  "radius": 20,
-  "fontSize": 34
+  "total": 28,
+  "hex": 14,
+  "rgba": 2,
+  "radius": 6,
+  "fontSize": 6
  },
  "app/(tabs)/train.tsx": {
   "total": 7,
@@ -102,12 +102,6 @@
   "radius": 1,
   "fontSize": 5
  },
- "components/OutdoorWorkoutCard.tsx": {
-  "total": 27,
-  "hex": 9,
-  "radius": 6,
-  "fontSize": 12
- },
  "components/PlatformIcon.tsx": {
   "total": 1,
   "hex": 1
@@ -122,19 +116,6 @@
  "components/RestEditorSheet.tsx": {
   "total": 1,
   "radius": 1
- },
- "components/SeventyFiveHardBanner.tsx": {
-  "total": 4,
-  "hex": 1,
-  "radius": 2,
-  "fontSize": 1
- },
- "components/SeventyFiveHardChecklist.tsx": {
-  "total": 13,
-  "hex": 4,
-  "rgba": 1,
-  "radius": 5,
-  "fontSize": 3
  },
  "components/StartAnotherWorkoutSheet.tsx": {
   "total": 2,
