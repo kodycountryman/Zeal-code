@@ -32,8 +32,8 @@ Fact that drives the order: the public App Store listing still shows **1.0** (ch
 | 5 | 20. Finish the drawers (rest of 14E) | January | Look for centered pop-ups |
 | 5b | 20B. Apple Health merge and radar scores | right after 20 | Phase 20 signed off and committed; a phone with watch data |
 | 6 | 21. Design system, the rest | January | OK for any Workout tab look change |
-| 7 | 22. iOS 27 SDK | by Feb 2027 (Apple rejects iOS 26 SDK builds from April) | nothing, waits on an Expo image |
-| 8 | 23. Workout engine accuracy | after 21 | Does the time slider mean total or working time? |
+| 7 | 23. Workout engine accuracy | now (owner moved it ahead of 22 on 2026-12-03) | Does the time slider mean total or working time? |
+| 8 | 22. iOS 27 SDK | by Feb 2027 (Apple rejects iOS 26 SDK builds from April) | nothing, waits on an Expo image |
 | 9 | 24. Android release | when wanted | Play Console steps, deploy delete-account page |
 | 10 | 25. Original exercise art | runs alongside | Lock a 3D style, produce frames |
 | 11 | 26. Wearables (spec first) | owner wants soon | Spec answers |
@@ -563,22 +563,29 @@ Status: **DONE** (owner asked to start 2026-12-02; 21a signed off 2026-12-02, 21
 
 Done when: the audit reads zero hardcoded values and each step has before/after screenshots.
 
+### Phase 23: Workout engine accuracy
+Status: **ACTIVE** (owner moved it ahead of Phase 22 on 2026-12-03; widened the same day after the engine audit)
+
+Findings: `docs/engine-audit.md`. Ask the owner tappable questions before each wave.
+
+- **23A Safety:** injury, pregnancy, postpartum, disability, chronic pain and level filters, on every path (workout, warm-up, cool-down, finisher, cardio, swaps)
+- **23B Split structure:** secondary lifts exist; required movements per split
+- **23C Equipment:** every selectable item recognised; add-ons respect it
+- **23D Training plans:** weights, taper and volume, body-part days, rotation, forced cardio
+- **23E Timing and rest:** the chosen time is the whole session (warm-up and cool-down included, owner 2026-12-03); one rest value for screen and timer; reps, ramp-up sets and timed blocks counted
+- **23F Styles:** Strength, Bodybuilding, CrossFit, HIIT, Hybrid, Hyrox, Mobility, Pilates, Low-Impact
+- **23G Leftovers and database tags:** rest slider, variety, saved workouts, tags, calorie-tracked oddities, Hyrox sled distance; later, popularity from real use and learning from skips
+
+Timing before any change (2026-12-03): warm-up and cool-down on, 33 misses (CrossFit long 10, Bodybuilding short 8, Hybrid short 6 and long 2, HIIT long 3, Low-Impact 3, Strength 1); off, 154 misses (mostly Bodybuilding 49, Strength 37, Low-Impact 27, Hybrid 20). Still to cover: 90-min Bodybuilding with little equipment; 20-min CrossFit, Hybrid, Low-Impact long.
+
+Done when: each wave's audit findings no longer reproduce, shown with sample workouts and checks that stay in the repo; `npm run audit:generation` stays clean with fewer than 33 timing mismatches.
+
 ### Phase 22: iOS 27 SDK
 Status: **LATER** (deadline April 2027)
 
 - Move the EAS production profile to an Xcode 27 image when Expo offers one; re-check sheets, tab bar, glass; run the device checklist
 
 Done when: an iOS 27 SDK build is accepted and checked on a phone.
-
-### Phase 23: Workout engine accuracy
-Status: **LATER**
-
-- Rest times fit style and set; the time slider gives a workout of that length
-- Timing misses: 15 to 20% short with warm-up and cool-down off; 90-min Bodybuilding with little equipment; 20-min CrossFit, Hybrid, Low-Impact long
-- Calorie-tracked oddities (Inchworm to Push-Up, Star Jump, Shuttle Run, Stair Climber); Hyrox sled distance logging
-- Later in the same area: popularity from real use, learning from skips
-
-Done when: `npm run audit:generation` stays clean with fewer than 33 timing mismatches, with sample workouts shown.
 
 ### Phase 24: Android release
 Status: **LATER**
