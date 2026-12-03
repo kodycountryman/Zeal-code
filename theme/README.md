@@ -12,6 +12,7 @@ Why: one edit here restyles the whole app. Spec and roadmap: `docs/design-system
 | Brand orange, accent, semantic colors, theme surfaces (dark, light, zeal, neon, earth, mythril) | `theme/color.ts` | everything via `useZealTheme()` and direct imports |
 | Text styles, fonts (`FONT`, `IOS_TEXT`, named `text.*`) | `theme/type.ts` | everything |
 | Radius, spacing, icon sizes, touch target | `theme/shape.ts` | everything |
+| Named color swatches (art, medals, share cards, map, theme previews) | `theme/palette.ts` | components with their own look |
 | **Card look** (radius, glass fill, blur, padding, gap) | `theme/card.ts` | `components/GlassCard.tsx` (Home, Run, Train, Insights, drawers) |
 | **Drawer and grouped-list look** | `theme/drawer.ts` | `components/drawers/GroupedList.tsx`, DrawerHeader, BaseDrawer |
 | **iOS 27 drawer look** (every drawer by default via `DEFAULT_DRAWER_LOOK`; sizes measured from Apple's sheet) | `drawerNative` in `theme/drawer.ts` | Header checkmark: `onDone` / `doneDisabled`. A drawer with its own art paints the sheet with `sheetColor` (Advent only) |
@@ -21,7 +22,7 @@ Why: one edit here restyles the whole app. Spec and roadmap: `docs/design-system
 | Workout tab and its parts (set logger, rest timer, section checklists) | `theme/workout.ts` | `app/(tabs)/workout.tsx`, `RestTimerBar`, `WorkoutTimerCard`, `WorkoutOverviewCard` |
 | Springs, durations, haptics (`haptic.success()` etc.) | `theme/motion.ts` | animations everywhere |
 
-Old import paths `@/constants/colors`, `@/constants/typography`, `@/constants/animation` still work (they re-export from here). New code imports `@/theme`.
+Import from `@/theme` (or the single file, e.g. `@/theme/color`). The old `@/constants/colors|typography|animation` paths are gone.
 
 ## The shared UI kit: `@/components/ui`
 
@@ -46,16 +47,17 @@ Build screens from these (import from `@/components/ui`), not from raw `View`s w
 | `confirm({ title, message, destructive })`, `notice(...)` | Every "are you sure?" and message alert | `services/confirm.ts` |
 
 Note: `toast` from `@/components/ui` is the imperative API; the toast look tokens are `toast` in `@/theme` (import as `toast as toastTheme`).
-Old components (`GlassCard`, `GroupedList`) still exist and now share the same tokens; new code uses the kit.
+`GlassCard` and `GroupedList` are what the kit's `Card` and `Section` / `Row` are built on; new code uses the kit names.
 
 ## Checking a change
 
 1. Open **Settings > Breaker Panel > Design gallery**: every token and shared component in every theme (dev builds only).
-2. Run `npm run audit:theme`. It fails if any file gets MORE hardcoded values than `scripts/audit/theme-baseline.json` (new files must have none). The baseline only goes down: after migrating a screen run `npm run audit:theme -- --update` to lock the lower number in.
+2. Run `npm run audit:theme`. It fails on any hardcoded color, radius, font size or `Alert.alert` in `app/`, `components/` or `context/`.
 3. Run `npm run audit:drawers` after adding a sheet or pop-up. It fails when a file uses a raw `Modal`, `BaseDrawer`, `DrawerHeader` or the bottom-sheet library outside the listed exceptions in `scripts/audit/drawer-check.js`.
 
 ## Adding to the system
 
 - New token: add to the right file above, add a sample to `components/drawers/DesignGalleryDrawer.tsx`, add a row to the map here.
 - New shared component: give it a header comment `// SHARED UI: used by N screens. Edit here to change it everywhere. Tokens live in theme/.`
-- Bespoke exceptions (seasonal Advent look, plan medals) stay in their own components; say why in a comment.
+- Art with its own look (Advent, plan medals, share cards, map style) takes its colors from `swatch` (`theme/palette.ts`) or `theme/advent.ts`, not from the UI roles, so restyling the UI leaves it alone.
+- `radiusStep` and the odd `TYPE_SIZE` names hold sizes the app already used, at their exact values. Prefer `radius` and `text.*` in new UI.

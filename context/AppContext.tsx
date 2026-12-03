@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Appearance, AppState, useColorScheme } from 'react-native';
 import { healthService } from '@/services/healthService';
 import type { WorkoutExercise, GenerateWorkoutParams } from '@/services/workoutEngine';
-import { Colors, WORKOUT_STYLE_COLORS, ZEAL_ACCENT_COLORS } from '@/constants/colors';
+import { Colors, WORKOUT_STYLE_COLORS, ZEAL_ACCENT_COLORS } from '@/theme/color';
 import type { GeneratedPlanSchedule, DayPrescription, WeekSchedule } from '@/services/planEngine';
 import { generateWorkoutAsync } from '@/services/aiWorkoutGenerator';
 import { generateCoreFinisherFromEngine } from '@/services/workoutEngine';

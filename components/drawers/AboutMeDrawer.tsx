@@ -13,9 +13,12 @@ import { useZealTheme, useAppContext, SpecialLifeCase, FitnessLevel, Sex, Activi
 import BaseDrawer from '@/components/drawers/BaseDrawer';
 import DrawerHeader from '@/components/drawers/DrawerHeader';
 import { GroupedSection, ListRow, ExpandRow, OptionRow, FieldRow, MenuRow, DateRow } from '@/components/drawers/GroupedList';
-import { FONT, IOS_TEXT } from '@/constants/typography';
+import { FONT, IOS_TEXT } from '@/theme/type';
 import { confirm } from '@/components/ui';
 import { drawerNative } from '@/theme/drawer';
+import { WHITE, BLACK, INK_DARK, SEMANTIC, white, black } from '@/theme/color';
+import { swatch } from '@/theme/palette';
+import { radiusStep } from '@/theme/shape';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -87,10 +90,10 @@ function calcBMI(weightLbs: number, heightFt: number, heightIn: number): number 
 }
 
 function bmiCategory(bmi: number): { label: string; color: string } {
-  if (bmi < 18.5) return { label: 'Underweight', color: '#60a5fa' };
-  if (bmi < 25)   return { label: 'Normal',      color: '#22c55e' };
-  if (bmi < 30)   return { label: 'Overweight',  color: '#eab308' };
-  return                   { label: 'Obese',      color: '#ef4444' };
+  if (bmi < 18.5) return { label: 'Underweight', color: swatch.blue400 };
+  if (bmi < 25)   return { label: 'Normal',      color: SEMANTIC.success };
+  if (bmi < 30)   return { label: 'Overweight',  color: SEMANTIC.warning };
+  return                   { label: 'Obese',      color: SEMANTIC.danger };
 }
 
 function bmiToPercent(bmi: number): number {
@@ -144,8 +147,8 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
     setLocalDOBDay(date.getDate());
   }, []);
 
-  const wheelText = isDark ? '#ffffff' : '#111111';
-  const wheelMuted = isDark ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.3)';
+  const wheelText = isDark ? WHITE : INK_DARK;
+  const wheelMuted = isDark ? white(0.3) : black(0.3);
 
   useEffect(() => {
     if (visible) {
@@ -347,10 +350,10 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
             </View>
             <View style={styles.bmiBarWrap}>
               <View style={styles.bmiTrack}>
-                <View style={[styles.bmiSegment, { backgroundColor: '#60a5fa', flex: 1 }]} />
-                <View style={[styles.bmiSegment, { backgroundColor: '#22c55e', flex: 1.3 }]} />
-                <View style={[styles.bmiSegment, { backgroundColor: '#eab308', flex: 1 }]} />
-                <View style={[styles.bmiSegment, { backgroundColor: '#ef4444', flex: 1.2 }]} />
+                <View style={[styles.bmiSegment, { backgroundColor: swatch.blue400, flex: 1 }]} />
+                <View style={[styles.bmiSegment, { backgroundColor: SEMANTIC.success, flex: 1.3 }]} />
+                <View style={[styles.bmiSegment, { backgroundColor: SEMANTIC.warning, flex: 1 }]} />
+                <View style={[styles.bmiSegment, { backgroundColor: SEMANTIC.danger, flex: 1.2 }]} />
               </View>
               <View style={[styles.bmiMarker, { left: `${bmiMarkerPos}%` as any }]} />
             </View>
@@ -418,11 +421,11 @@ const styles = StyleSheet.create({
   bmiValue: { ...IOS_TEXT.body, ...FONT.semibold },
   bmiCat: { ...IOS_TEXT.footnote, ...FONT.semibold },
   bmiBarWrap: { position: 'relative', paddingBottom: 2 },
-  bmiTrack: { flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden', gap: 2 },
+  bmiTrack: { flexDirection: 'row', height: 6, borderRadius: radiusStep.r3, overflow: 'hidden', gap: 2 },
   bmiSegment: { height: '100%' },
   bmiMarker: {
-    position: 'absolute', top: -4, width: 14, height: 14, borderRadius: 7,
-    backgroundColor: '#ffffff', borderWidth: 2.5, borderColor: '#333', marginLeft: -7,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.3, shadowRadius: 2, elevation: 3,
+    position: 'absolute', top: -4, width: 14, height: 14, borderRadius: radiusStep.r7,
+    backgroundColor: WHITE, borderWidth: 2.5, borderColor: swatch.gray700, marginLeft: -7,
+    shadowColor: BLACK, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.3, shadowRadius: 2, elevation: 3,
   },
 });

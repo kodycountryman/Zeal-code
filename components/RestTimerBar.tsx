@@ -15,7 +15,7 @@ import * as Haptics from 'expo-haptics';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking, useRestTimeRemaining } from '@/context/WorkoutTrackingContext';
-import { SWIFT_REANIMATED_SPRING } from '@/constants/animation';
+import { SWIFT_REANIMATED_SPRING } from '@/theme/motion';
 import { BRAND_ORANGE, SEMANTIC } from '@/theme';
 import { white, black, grey, withAlpha } from '@/theme/color';
 import { TYPE_SIZE } from '@/theme/type';

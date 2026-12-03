@@ -5,19 +5,22 @@ import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import Svg, { Circle } from 'react-native-svg';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
-import GlassCard from '@/components/GlassCard';
+import { Card } from '@/components/ui';
 import { useRun } from '@/context/RunContext';
 import {
   type IntervalSegment,
   type SegmentType,
 } from '@/services/intervalEngine';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
+import { SEMANTIC, white, black } from '@/theme/color';
+import { swatch } from '@/theme/palette';
+import { radiusStep, radius as shapeRadius } from '@/theme/shape';
 
 const SEGMENT_COLORS: Record<SegmentType, string> = {
-  warmup: '#60a5fa',
-  work: '#ef4444',
-  recovery: '#22c55e',
-  cooldown: '#a78bfa',
+  warmup: swatch.blue400,
+  work: SEMANTIC.danger,
+  recovery: SEMANTIC.success,
+  cooldown: swatch.violet400,
 };
 
 const SEGMENT_LABELS: Record<SegmentType, string> = {
@@ -92,15 +95,15 @@ export default function IntervalRunner() {
   // Workout finished
   if (snap.isComplete) {
     return (
-      <GlassCard style={styles.card}>
+      <Card style={styles.card}>
         <View style={styles.completeRow}>
-          <PlatformIcon name="check-circle" size={20} color="#22c55e" />
+          <PlatformIcon name="check-circle" size={20} color={SEMANTIC.success} />
           <Text style={[styles.completeTitle, { color: colors.text }]}>Interval workout complete</Text>
         </View>
         <Text style={[styles.completeSub, { color: colors.textSecondary }]}>
           Keep cruising or stop the run when you're ready.
         </Text>
-      </GlassCard>
+      </Card>
     );
   }
 
@@ -108,7 +111,7 @@ export default function IntervalRunner() {
   if (!seg) return null;
 
   const color = SEGMENT_COLORS[seg.type];
-  const trackColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
+  const trackColor = isDark ? white(0.08) : black(0.06);
 
   // Compute progress + countdown text based on segment mode
   let progress = 0;
@@ -147,7 +150,7 @@ export default function IntervalRunner() {
         </TouchableOpacity>
       </View>
 
-      <GlassCard style={styles.card}>
+      <Card style={styles.card}>
         {/* Segment label + type */}
         <View style={styles.headerRow}>
           <View style={[styles.typeChip, { backgroundColor: `${color}20`, borderColor: `${color}40` }]}>
@@ -212,7 +215,7 @@ export default function IntervalRunner() {
           <PlatformIcon name="chevron-right" size={14} color={colors.textSecondary} />
           <Text style={[styles.skipButtonText, { color: colors.textSecondary }]}>Skip segment</Text>
         </TouchableOpacity>
-      </GlassCard>
+      </Card>
 
       {/* Workout segment list */}
       <Drawer visible={listVisible} onClose={() => setListVisible(false)} title="Workout segments">
@@ -258,16 +261,16 @@ const styles = StyleSheet.create({
   typeChip: {
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: shapeRadius.sub,
     borderWidth: 1,
   },
   typeChipText: {
-    fontSize: 10,
+    fontSize: TYPE_SIZE.micro,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: 1,
   },
   repLabel: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.bold,
     letterSpacing: 0.6,
   },
@@ -284,25 +287,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   countdownText: {
-    fontSize: 48,
+    fontSize: TYPE_SIZE.heroNumber,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -1.5,
     lineHeight: 52,
   },
   countdownSub: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.medium,
     letterSpacing: 0.5,
     marginTop: 2,
   },
   segmentLabel: {
-    fontSize: 18,
+    fontSize: TYPE_SIZE.lead,
     ...FONT.bold,
     letterSpacing: -0.3,
     textAlign: 'center',
   },
   targetPace: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.medium,
     marginTop: -6,
   },
@@ -312,7 +315,7 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    borderRadius: 12,
+    borderRadius: shapeRadius.sub,
     width: '100%',
   },
   nextLeft: {
@@ -320,18 +323,18 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   nextLabel: {
-    fontSize: 9,
+    fontSize: TYPE_SIZE.tiny,
     ...FONT.bold,
     letterSpacing: 0.8,
   },
   nextSegmentLabel: {
-    fontSize: 14,
+    fontSize: TYPE_SIZE.small,
     ...FONT.semibold,
   },
   nextDot: {
     width: 10,
     height: 10,
-    borderRadius: 5,
+    borderRadius: radiusStep.r5,
   },
   skipButton: {
     flexDirection: 'row',
@@ -339,22 +342,22 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 14,
+    borderRadius: radiusStep.r14,
     borderWidth: 1,
   },
   skipButtonText: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.semibold,
   },
   // Workout-wide progress
   workoutProgressTrack: {
     height: 4,
-    borderRadius: 2,
+    borderRadius: radiusStep.r2,
     overflow: 'hidden',
   },
   workoutProgressFill: {
     height: '100%',
-    borderRadius: 2,
+    borderRadius: radiusStep.r2,
   },
   workoutProgressLabelRow: {
     flexDirection: 'row',
@@ -363,12 +366,12 @@ const styles = StyleSheet.create({
     paddingTop: 4,
   },
   workoutProgressLabel: {
-    fontSize: 10,
+    fontSize: TYPE_SIZE.micro,
     ...FONT.bold,
     letterSpacing: 0.8,
   },
   workoutProgressLink: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.bold,
     letterSpacing: 0.3,
   },
@@ -379,11 +382,11 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   completeTitle: {
-    fontSize: 15,
+    fontSize: TYPE_SIZE.subhead,
     ...FONT.bold,
   },
   completeSub: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.regular,
   },
 });

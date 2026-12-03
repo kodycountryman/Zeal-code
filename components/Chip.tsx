@@ -3,9 +3,11 @@ import { Text, StyleSheet, TouchableOpacity, View, type ViewStyle } from 'react-
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import type { AppIconName } from '@/constants/iconMap';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
 import { IS_IOS_27 } from '@/constants/platform';
 import { useNativeUI } from '@/services/breakers';
+import { WHITE } from '@/theme/color';
+import { radius } from '@/theme/shape';
 
 type ChipVariant = 'neutral' | 'selectable';
 
@@ -86,7 +88,7 @@ function Chip({
     ? (selected ? accent : colors.cardSecondary)
     : (selected ? `${accent}20` : 'transparent');
   const border = native ? 'transparent' : (selected ? accent : colors.border);
-  const textColor = native ? (selected ? '#ffffff' : colors.text) : (selected ? accent : colors.text);
+  const textColor = native ? (selected ? WHITE : colors.text) : (selected ? accent : colors.text);
 
   return (
     <TouchableOpacity
@@ -121,10 +123,10 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 8,
+    borderRadius: radius.meta,
   },
   neutralText: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.medium,
   },
 
@@ -136,7 +138,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 20,
+    borderRadius: radius.group,
     borderWidth: 1,
   },
   selectableChipNative: {
@@ -146,7 +148,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
   },
   selectableText: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.semibold,
   },
 });

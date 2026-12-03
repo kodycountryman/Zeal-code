@@ -18,12 +18,10 @@ import { useZealTheme } from '@/context/AppContext';
 import Chip from '@/components/Chip';
 import type { WorkoutPlan } from '@/context/AppContext';
 import type { WorkoutLog } from '@/context/WorkoutTrackingContext';
-import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
+import { WORKOUT_STYLE_COLORS, white, black, withAlpha } from '@/theme/color';
 import { Card } from '@/components/ui';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
 import { SEMANTIC } from '@/theme';
-import { white, black, withAlpha } from '@/theme/color';
-import { TYPE_SIZE } from '@/theme/type';
 import { workoutRadius } from '@/theme/workout';
 import { radius } from '@/theme/shape';
 

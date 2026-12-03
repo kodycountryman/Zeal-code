@@ -2,9 +2,10 @@ import React from 'react';
 import { Switch, type SwitchProps } from 'react-native';
 import { IS_IOS_27 } from '@/constants/platform';
 import { useNativeUI } from '@/services/breakers';
+import { BRAND_ORANGE } from '@/theme/color';
 
 // The "on" color of switches: the brand orange (tint), like a tinted iOS control.
-const ON_TINT = '#f87116';
+const ON_TINT = BRAND_ORANGE;
 
 /**
  * The system switch (UISwitch). On iOS 27+ it's drawn exactly as the system

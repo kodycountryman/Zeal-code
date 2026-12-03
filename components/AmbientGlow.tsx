@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, StyleSheet, Dimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { white, black, rgbaOf } from '@/theme/color';
 
 const { width, height } = Dimensions.get('window');
 const GLOW_SIZE = Math.round(Math.min(width, height) * 1.3);
@@ -28,16 +29,16 @@ function makeStop(r: number, g: number, b: number, desatAmt: number, alpha: numb
   const nr = Math.round(r + (gray - r) * desatAmt);
   const ng = Math.round(g + (gray - g) * desatAmt);
   const nb = Math.round(b + (gray - b) * desatAmt);
-  return `rgba(${nr},${ng},${nb},${alpha})`;
+  return rgbaOf(nr, ng, nb, alpha);
 }
 
 export default function AmbientGlow({ color, opacity = 0.015 }: Props) {
   const rgb = hexToRgb(color);
-  const transparent = 'rgba(0,0,0,0)';
+  const transparent = black(0);
 
-  const stop0 = rgb ? makeStop(rgb.r, rgb.g, rgb.b, 0.55, opacity) : `rgba(255,255,255,${opacity})`;
-  const stop1 = rgb ? makeStop(rgb.r, rgb.g, rgb.b, 0.60, opacity * 0.65) : `rgba(255,255,255,${opacity * 0.65})`;
-  const stop2 = rgb ? makeStop(rgb.r, rgb.g, rgb.b, 0.65, opacity * 0.22) : `rgba(255,255,255,${opacity * 0.22})`;
+  const stop0 = rgb ? makeStop(rgb.r, rgb.g, rgb.b, 0.55, opacity) : white(opacity);
+  const stop1 = rgb ? makeStop(rgb.r, rgb.g, rgb.b, 0.60, opacity * 0.65) : white(opacity * 0.65);
+  const stop2 = rgb ? makeStop(rgb.r, rgb.g, rgb.b, 0.65, opacity * 0.22) : white(opacity * 0.22);
 
   return (
     <View style={StyleSheet.absoluteFillObject} pointerEvents="none">

@@ -9,3 +9,4 @@ export * from './toast';
 export * from './motion';
 export * from './brand';
 export * from './workout';
+export * from './palette';

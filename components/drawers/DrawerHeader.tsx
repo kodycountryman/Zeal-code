@@ -6,9 +6,12 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 import { IS_IOS_27 } from '@/constants/platform';
 import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
-import { FONT, IOS_TEXT } from '@/constants/typography';
+import { FONT, IOS_TEXT, TYPE_SIZE } from '@/theme/type';
 import { drawerNative } from '@/theme/drawer';
 import { useDrawerLook } from '@/components/drawers/drawerLook';
+import { grey } from '@/theme/color';
+import { swatch } from '@/theme/palette';
+import { radiusStep } from '@/theme/shape';
 
 interface DrawerHeaderProps {
   title: string;
@@ -90,8 +93,8 @@ export default function DrawerHeader({ title, onBack, onClose, rightContent, onD
               activeOpacity={0.7}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <View style={[styles.circleBtn, { backgroundColor: 'rgba(128,128,128,0.15)' }]}>
-                <PlatformIcon name="x" size={16} color="#888" strokeWidth={2.5} />
+              <View style={[styles.circleBtn, { backgroundColor: grey(0.15) }]}>
+                <PlatformIcon name="x" size={16} color={swatch.gray500} strokeWidth={2.5} />
               </View>
             </TouchableOpacity>
           </DrawerHeaderButton>
@@ -160,13 +163,13 @@ const styles = StyleSheet.create({
   circleBtn: {
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: radiusStep.r16,
     alignItems: 'center',
     justifyContent: 'center',
   },
   title: {
     flex: 1,
-    fontSize: 18,
+    fontSize: TYPE_SIZE.lead,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -0.3,
     textAlign: 'center',

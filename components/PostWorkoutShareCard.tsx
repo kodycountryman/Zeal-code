@@ -3,8 +3,10 @@ import { View, Text, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import type { WorkoutLog } from '@/context/WorkoutTrackingContext';
-import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
-import { FONT } from '@/constants/typography';
+import { WORKOUT_STYLE_COLORS, WHITE, BLACK, BRAND_ORANGE, white } from '@/theme/color';
+import { FONT, TYPE_SIZE } from '@/theme/type';
+import { swatch } from '@/theme/palette';
+import { radiusStep, radius } from '@/theme/shape';
 
 interface Props {
   log: WorkoutLog;
@@ -36,13 +38,13 @@ function formatDate(dateStr: string): string {
  * blur (BlurView doesn't capture cleanly via view-shot on all platforms).
  */
 const PostWorkoutShareCard = forwardRef<View, Props>(({ log, accent }, ref) => {
-  const styleColor = WORKOUT_STYLE_COLORS[log.workoutStyle] ?? accent ?? '#f87116';
+  const styleColor = WORKOUT_STYLE_COLORS[log.workoutStyle] ?? accent ?? BRAND_ORANGE;
   const ax = accent ?? styleColor;
 
   return (
     <View ref={ref} collapsable={false} style={styles.card}>
       <LinearGradient
-        colors={['#0a0a0a', '#1a1a1a', '#0a0a0a']}
+        colors={[swatch.gray950, swatch.gray875, swatch.gray950]}
         locations={[0, 0.5, 1]}
         style={StyleSheet.absoluteFill}
       />
@@ -115,7 +117,7 @@ const styles = StyleSheet.create({
   card: {
     width: CARD_W,
     height: CARD_H,
-    backgroundColor: '#000',
+    backgroundColor: BLACK,
     overflow: 'hidden',
   },
   accentStripe: {
@@ -136,25 +138,25 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     paddingHorizontal: 28,
     paddingVertical: 12,
-    borderRadius: 28,
+    borderRadius: radius.card,
   },
   styleBadgeText: {
-    fontSize: 28,
+    fontSize: TYPE_SIZE.stat,
     ...FONT.bold,
-    color: '#fff',
+    color: WHITE,
     letterSpacing: 3,
   },
   workoutName: {
-    fontSize: 96,
+    fontSize: TYPE_SIZE.poster,
     fontFamily: 'Outfit_800ExtraBold',
-    color: '#fff',
+    color: WHITE,
     lineHeight: 108,
     letterSpacing: -2,
   },
   date: {
-    fontSize: 36,
+    fontSize: TYPE_SIZE.hero,
     ...FONT.medium,
-    color: 'rgba(255,255,255,0.55)',
+    color: white(0.55),
     letterSpacing: 0.5,
     marginTop: -16,
   },
@@ -169,29 +171,29 @@ const styles = StyleSheet.create({
     width: (CARD_W - 96 * 2 - 96) / 2, // half-row width minus column gap
   },
   statValue: {
-    fontSize: 156,
+    fontSize: TYPE_SIZE.mega,
     fontFamily: 'Outfit_800ExtraBold',
-    color: '#fff',
+    color: WHITE,
     lineHeight: 156,
     letterSpacing: -4,
   },
   statUnit: {
-    fontSize: 32,
+    fontSize: TYPE_SIZE.big,
     ...FONT.semibold,
-    color: 'rgba(255,255,255,0.6)',
+    color: white(0.6),
     marginTop: -8,
   },
   statLabel: {
-    fontSize: 22,
+    fontSize: TYPE_SIZE.title,
     ...FONT.bold,
-    color: 'rgba(255,255,255,0.45)',
+    color: white(0.45),
     letterSpacing: 3,
     marginTop: 24,
   },
   prBlock: {
     marginTop: 24,
     padding: 36,
-    borderRadius: 32,
+    borderRadius: radiusStep.r32,
     borderWidth: 3,
   },
   prHeader: {
@@ -200,7 +202,7 @@ const styles = StyleSheet.create({
     gap: 24,
   },
   prHeaderText: {
-    fontSize: 36,
+    fontSize: TYPE_SIZE.hero,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: 1.5,
     flex: 1,
@@ -213,13 +215,13 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   wordmarkPrefix: {
-    fontSize: 56,
+    fontSize: TYPE_SIZE.jumbo,
     fontFamily: 'Outfit_800ExtraBold',
-    color: '#fff',
+    color: WHITE,
     letterSpacing: 4,
   },
   wordmarkPlus: {
-    fontSize: 80,
+    fontSize: TYPE_SIZE.colossal,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: 0,
   },

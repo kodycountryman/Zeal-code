@@ -6,9 +6,11 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { CardSection } from '@/components/ui';
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutElapsed } from '@/context/WorkoutTrackingContext';
-import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
-import { FONT, IOS_TEXT } from '@/constants/typography';
+import { WORKOUT_STYLE_COLORS, WHITE, SEMANTIC, white, black } from '@/theme/color';
+import { FONT, IOS_TEXT, TYPE_SIZE } from '@/theme/type';
 import { minutesLabel } from '@/utils/duration';
+import { swatch } from '@/theme/palette';
+import { radiusStep, radius } from '@/theme/shape';
 
 export type TodayMode = 'ready' | 'progress' | 'done' | 'rest';
 
@@ -39,7 +41,7 @@ interface Props {
   onStart: () => void;
 }
 
-const REST_GREEN = '#34c759';
+const REST_GREEN = swatch.iosGreen;
 const fmtClock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const fmtNum = (n: number) => Math.round(n).toLocaleString();
 
@@ -51,7 +53,7 @@ function HomeTodayCard({ mode, styleName, title, duration, exerciseCount, format
   const { colors, accent, isDark } = useZealTheme();
   const elapsed = useWorkoutElapsed();
   const tintBase = mode === 'rest' ? REST_GREEN : (WORKOUT_STYLE_COLORS[styleName] ?? accent);
-  const chipBg = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)';
+  const chipBg = isDark ? white(0.12) : black(0.06);
 
   const label =
     mode === 'ready' ? `Today · ${styleName}`
@@ -79,7 +81,7 @@ function HomeTodayCard({ mode, styleName, title, duration, exerciseCount, format
   return (
     <CardSection
       title={label}
-      dotColor={mode === 'done' ? '#34c759' : tintBase}
+      dotColor={mode === 'done' ? swatch.iosGreen : tintBase}
       onPress={onPressCard}
       chevron={!!onPressCard}
       padded={false}
@@ -117,7 +119,7 @@ function HomeTodayCard({ mode, styleName, title, duration, exerciseCount, format
           testID="home-today-start"
           style={({ pressed }) => [styles.cta, { backgroundColor: tintBase, opacity: pressed ? 0.85 : 1 }]}
         >
-          <PlatformIcon name="play" size={16} color="#fff" />
+          <PlatformIcon name="play" size={16} color={WHITE} />
           <Text style={styles.ctaText}>{mode === 'ready' ? 'Start workout' : 'Resume workout'}</Text>
         </Pressable>
       ) : null}
@@ -131,7 +133,7 @@ function HomeTodayCard({ mode, styleName, title, duration, exerciseCount, format
 
       {run ? (
         <Pressable onPress={run.onPress} accessibilityRole="button" testID="home-today-run-row" style={[styles.rowLine, { borderTopColor: colors.border }]}>
-          <PlatformIcon name={run.done ? 'check-circle' : 'footprints'} size={15} color={run.done ? '#3b82f6' : colors.textSecondary} />
+          <PlatformIcon name={run.done ? 'check-circle' : 'footprints'} size={15} color={run.done ? SEMANTIC.info : colors.textSecondary} />
           <Text style={[styles.rowValue, { color: colors.text, flex: 1, marginLeft: 8 }]} numberOfLines={1}>{run.title}</Text>
           {run.sub ? <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>{run.sub}</Text> : null}
           <PlatformIcon name="chevron-right" size={12} color={colors.textMuted} strokeWidth={2} style={{ marginLeft: 6 }} />
@@ -145,12 +147,12 @@ export default memo(HomeTodayCard);
 
 const styles = StyleSheet.create({
   card: { padding: 18, paddingTop: 14, gap: 10, overflow: 'hidden' },
-  title: { fontSize: 30, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.6, lineHeight: 34 },
+  title: { fontSize: TYPE_SIZE.display, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.6, lineHeight: 34 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 },
+  chip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.sub },
   chipText: { ...IOS_TEXT.footnote, ...FONT.medium },
-  cta: { marginTop: 4, height: 50, borderRadius: 25, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  ctaText: { color: '#fff', ...IOS_TEXT.headline, ...FONT.semibold },
+  cta: { marginTop: 4, height: 50, borderRadius: radiusStep.r25, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  ctaText: { color: WHITE, ...IOS_TEXT.headline, ...FONT.semibold },
   rowLine: { marginTop: 2, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   rowLabel: { ...IOS_TEXT.footnote, ...FONT.regular },
   rowValue: { ...IOS_TEXT.subheadline, ...FONT.medium },

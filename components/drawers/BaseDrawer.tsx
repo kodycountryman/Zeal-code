@@ -27,6 +27,7 @@ import { IS_IOS_27 } from '@/constants/platform';
 import { useNativeUI } from '@/services/breakers';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SheetConfigurator, type SheetDetent } from '@/modules/zeal-native-sheet/src';
+import { radiusStep } from '@/theme/shape';
 
 /** Emit (DeviceEventEmitter) to close drawers that stay open under a navigation (e.g. sign in/out). */
 export const CLOSE_DRAWERS_EVENT = 'zeal:closeDrawers';
@@ -436,12 +437,12 @@ const styles = StyleSheet.create({
     height: 24,
   },
   sheetBg: {
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
+    borderTopLeftRadius: radiusStep.r26,
+    borderTopRightRadius: radiusStep.r26,
   },
   handle: {
     width: 38,
     height: 4,
-    borderRadius: 2,
+    borderRadius: radiusStep.r2,
   },
 });

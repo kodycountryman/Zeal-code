@@ -17,10 +17,9 @@ import {
   METERS_PER_KM,
 } from '@/types/run';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
-import { FONT } from '@/constants/typography';
+import { FONT, text } from '@/theme/type';
 import { SEMANTIC, withAlpha } from '@/theme/color';
 import { radius, space } from '@/theme/shape';
-import { text } from '@/theme/type';
 
 interface Props {
   visible: boolean;

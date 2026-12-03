@@ -10,7 +10,7 @@ import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useTrain } from '@/context/TrainContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useRun } from '@/context/RunContext';
-import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
+import { WORKOUT_STYLE_COLORS, SEMANTIC } from '@/theme/color';
 import { PHASE_DISPLAY_NAMES } from '@/services/planConstants';
 import type { PlanPhase } from '@/services/planConstants';
 import type { DayPrescription } from '@/services/planEngine';
@@ -18,7 +18,6 @@ import { generateWorkoutAsync, enforceStyleGrouping } from '@/services/aiWorkout
 import type { GeneratedWorkout, WorkoutExercise } from '@/services/workoutEngine';
 import { formatPace } from '@/services/runTrackingService';
 import { METERS_PER_KM, METERS_PER_MILE } from '@/types/run';
-import { SEMANTIC } from '@/theme/color';
 import { drawerNative } from '@/theme/drawer';
 import { space } from '@/theme/shape';
 

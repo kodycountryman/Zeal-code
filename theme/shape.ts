@@ -23,6 +23,17 @@ export const radius = {
   pill: 999,
 } as const;
 
+/**
+ * One-off corner sizes that screens use outside the named roles above, kept at their exact values.
+ * New UI uses `radius`; use `circle(n)` for round views.
+ */
+export const radiusStep = {
+  r0: 0, r1: 1, r1_5: 1.5, r2: 2, r2_5: 2.5, r3: 3, r3_5: 3.5, r4_5: 4.5,
+  r5: 5, r5_5: 5.5, r7: 7, r9: 9, r10: 10, r11: 11, r13: 13, r14: 14,
+  r16: 16, r17: 17, r18: 18, r19: 19, r22: 22, r25: 25, r26: 26, r30: 30,
+  r32: 32, r34: 34, r38: 38, r40: 40, r50: 50, r60: 60, r107: 107,
+} as const;
+
 export const space = {
   1: 4,
   2: 8,

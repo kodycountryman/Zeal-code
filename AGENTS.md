@@ -36,8 +36,7 @@ Full read/write access to all files in this project is authorized. Make edits di
 | `context/AppContext.tsx` | Theme, user prefs, muscle readiness |
 | `context/WorkoutTrackingContext.tsx` | Real-time workout state |
 | `context/SubscriptionContext.tsx` | RevenueCat + paywall state |
-| `constants/colors.ts` | Theme definitions, muscle colors |
-| `constants/animation.ts` | Animation timings |
+| `theme/` | Design system tokens. README is the map |
 | `components/drawers/` | 16 bottom-sheet drawer modals |
 | `components/FloatingDock.tsx` | Custom bottom tab bar |
 | `components/GlassCard.tsx` | Reusable glass-morphism card |

@@ -16,6 +16,9 @@ import { GlassView } from '@/modules/zeal-glass-view/src';
 import { useZealTheme } from '@/context/AppContext';
 import { useRun } from '@/context/RunContext';
 import { useRunDock } from '@/services/runDock';
+import { WHITE, INK_DARK, BRAND_ORANGE, white, black, withAlpha } from '@/theme/color';
+import { swatch } from '@/theme/palette';
+import { radiusStep } from '@/theme/shape';
 
 // The bottom bar during a live run, drawn where "+" otherwise sits:
 //   running  → Pause, with a smaller red End beside it (press and hold to end)
@@ -23,7 +26,6 @@ import { useRunDock } from '@/services/runDock';
 // Holding End fills a ring and finishes the run when it closes, so there is no
 // confirm dialog to dismiss. Starting a run is the Start Run button on the Run tab.
 
-const BRAND_ORANGE = '#f87116';
 const HOLD_MS = 900;
 const END_SIZE = 46;
 const RING_R = 21;
@@ -96,8 +98,8 @@ export default function RunDockControls({ size = 62 }: { size?: number }) {
             interactive
             intensity={isDark ? 70 : 55}
             tint={tint}
-            tintColor="rgba(255,59,48,0.55)"
-            style={[styles.endCircle, { backgroundColor: isDark ? 'rgba(255,59,48,0.5)' : 'rgba(255,59,48,0.8)' }]}
+            tintColor={withAlpha(swatch.iosRed, 0.55)}
+            style={[styles.endCircle, { backgroundColor: isDark ? withAlpha(swatch.iosRed, 0.5) : withAlpha(swatch.iosRed, 0.8) }]}
           >
             <View style={styles.stopGlyph} />
           </GlassView>
@@ -106,7 +108,7 @@ export default function RunDockControls({ size = 62 }: { size?: number }) {
               cx={(END_SIZE + 8) / 2}
               cy={(END_SIZE + 8) / 2}
               r={RING_R + 2}
-              stroke="#ffffff"
+              stroke={WHITE}
               strokeWidth={3}
               strokeLinecap="round"
               fill="none"
@@ -137,16 +139,16 @@ export default function RunDockControls({ size = 62 }: { size?: number }) {
               backgroundColor: isPaused
                 ? BRAND_ORANGE
                 : isDark
-                  ? 'rgba(255,255,255,0.10)'
-                  : 'rgba(0,0,0,0.06)',
+                  ? white(0.1)
+                  : black(0.06),
             },
           ]}
         >
           <PlatformIcon
             name={mainIcon}
             size={26}
-            color={isPaused || isDark ? '#fff' : '#111'}
-            fill={isPaused || isDark ? '#fff' : '#111'}
+            color={isPaused || isDark ? WHITE : INK_DARK}
+            fill={isPaused || isDark ? WHITE : INK_DARK}
           />
         </GlassView>
       </Pressable>
@@ -181,7 +183,7 @@ const styles = StyleSheet.create({
   stopGlyph: {
     width: 14,
     height: 14,
-    borderRadius: 3.5,
-    backgroundColor: '#fff',
+    borderRadius: radiusStep.r3_5,
+    backgroundColor: WHITE,
   },
 });

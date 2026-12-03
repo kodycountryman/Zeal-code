@@ -13,7 +13,7 @@ import { SF_SYMBOL_MAP, type AppIconName } from '@/constants/iconMap';
 import { IS_IOS_27 } from '@/constants/platform';
 import { useNativeUI } from '@/services/breakers';
 import { GlassButton, isGlassButtonAvailable, type GlassButtonSize } from '@/modules/zeal-native-sheet/src';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
 
 type ButtonVariant = 'primary' | 'secondary' | 'tertiary';
 type ButtonSize = 'sm' | 'md' | 'lg';
@@ -66,9 +66,9 @@ function stripVisualStyle(style: ViewStyle): ViewStyle {
 const NATIVE_SIZE: Record<ButtonSize, GlassButtonSize> = { sm: 'small', md: 'medium', lg: 'large' };
 
 const SIZE_SPECS: Record<ButtonSize, { paddingVertical: number; paddingHorizontal: number; fontSize: number; iconSize: number; gap: number }> = {
-  sm: { paddingVertical: 5,  paddingHorizontal: 9,  fontSize: 11, iconSize: 11, gap: 4 },
-  md: { paddingVertical: 13, paddingHorizontal: 16, fontSize: 14, iconSize: 15, gap: 7 },
-  lg: { paddingVertical: 16, paddingHorizontal: 20, fontSize: 16, iconSize: 17, gap: 8 },
+  sm: { paddingVertical: 5,  paddingHorizontal: 9,  fontSize: TYPE_SIZE.mini, iconSize: 11, gap: 4 },
+  md: { paddingVertical: 13, paddingHorizontal: 16, fontSize: TYPE_SIZE.small, iconSize: 15, gap: 7 },
+  lg: { paddingVertical: 16, paddingHorizontal: 20, fontSize: TYPE_SIZE.callout, iconSize: 17, gap: 8 },
 };
 
 const RADIUS_BY_VARIANT: Record<ButtonVariant, number> = {

@@ -28,11 +28,7 @@ import { useSubscription } from '@/context/SubscriptionContext';
 import { healthService } from '@/services/healthService';
 import { useHealthSyncStatus } from '@/services/healthSync';
 import { useSyncHealthNow } from '@/components/HealthAutoSync';
-import {
-  WORKOUT_STYLE_COLORS,
-  WORKOUT_STYLE_DESCRIPTIONS,
-} from '@/constants/colors';
-import { SEMANTIC } from '@/theme/color';
+import { WORKOUT_STYLE_COLORS, WORKOUT_STYLE_DESCRIPTIONS, SEMANTIC } from '@/theme/color';
 import { getStyleConfig, getDurationSteps, slotTitle } from '@/services/workoutConfig';
 import {
   requestNotificationPermissions,

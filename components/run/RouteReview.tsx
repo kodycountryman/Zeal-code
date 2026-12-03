@@ -3,7 +3,10 @@ import { View, Text, StyleSheet, Platform } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { RoutePoint, Split, RunUnits, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
+import { WHITE, SEMANTIC, white, black, withAlpha } from '@/theme/color';
+import { swatch } from '@/theme/palette';
+import { radiusStep, radius } from '@/theme/shape';
 
 function loadMaps(): any {
   try {
@@ -25,14 +28,14 @@ interface Props {
  * Faster than median = green, ~median = yellow, slower than median = red.
  */
 function paceToColor(paceSecondsPerMeter: number, medianPace: number): string {
-  if (paceSecondsPerMeter <= 0 || !isFinite(paceSecondsPerMeter)) return '#888888';
+  if (paceSecondsPerMeter <= 0 || !isFinite(paceSecondsPerMeter)) return swatch.gray500;
   const ratio = paceSecondsPerMeter / medianPace;
   // ratio < 0.9 → green, 0.9–1.1 → yellow, > 1.1 → red
-  if (ratio < 0.9) return '#22c55e';
-  if (ratio < 1.05) return '#84cc16';
-  if (ratio < 1.15) return '#eab308';
-  if (ratio < 1.3) return '#f97316';
-  return '#ef4444';
+  if (ratio < 0.9) return SEMANTIC.success;
+  if (ratio < 1.05) return swatch.lime500;
+  if (ratio < 1.15) return SEMANTIC.warning;
+  if (ratio < 1.3) return swatch.orange500;
+  return SEMANTIC.danger;
 }
 
 /**
@@ -180,7 +183,7 @@ export default function RouteReview({ route, splits, units, height = 240 }: Prop
       <View style={[
         styles.container,
         styles.fallback,
-        { height, backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)', borderColor: colors.border },
+        { height, backgroundColor: isDark ? white(0.04) : black(0.04), borderColor: colors.border },
       ]}>
         <PlatformIcon name="compass" size={28} color={colors.textMuted} />
         <Text style={[styles.fallbackText, { color: colors.textMuted }]}>
@@ -217,7 +220,7 @@ export default function RouteReview({ route, splits, units, height = 240 }: Prop
         showsMyLocationButton={false}
         toolbarEnabled={false}
         loadingEnabled
-        loadingBackgroundColor={isDark ? '#1a1a1a' : '#f5f5f5'}
+        loadingBackgroundColor={isDark ? swatch.gray875 : swatch.gray25}
         scrollEnabled
         zoomEnabled
         pitchEnabled={false}
@@ -240,7 +243,7 @@ export default function RouteReview({ route, splits, units, height = 240 }: Prop
             coordinate={{ latitude: firstPoint.latitude, longitude: firstPoint.longitude }}
             anchor={{ x: 0.5, y: 0.5 }}
           >
-            <View style={[styles.endpointMarker, { backgroundColor: '#22c55e' }]} />
+            <View style={[styles.endpointMarker, { backgroundColor: SEMANTIC.success }]} />
           </Marker>
         )}
 
@@ -249,7 +252,7 @@ export default function RouteReview({ route, splits, units, height = 240 }: Prop
             coordinate={{ latitude: lastPoint.latitude, longitude: lastPoint.longitude }}
             anchor={{ x: 0.5, y: 0.5 }}
           >
-            <View style={[styles.endpointMarker, { backgroundColor: '#ef4444' }]} />
+            <View style={[styles.endpointMarker, { backgroundColor: SEMANTIC.danger }]} />
           </Marker>
         )}
 
@@ -259,7 +262,7 @@ export default function RouteReview({ route, splits, units, height = 240 }: Prop
             coordinate={m.coordinate}
             anchor={{ x: 0.5, y: 0.5 }}
           >
-            <View style={[styles.mileMarker, { backgroundColor: isDark ? '#1a1a1a' : '#fff', borderColor: accent }]}>
+            <View style={[styles.mileMarker, { backgroundColor: isDark ? swatch.gray875 : WHITE, borderColor: accent }]}>
               <Text style={[styles.mileMarkerText, { color: accent }]}>{m.label}</Text>
             </View>
           </Marker>
@@ -267,12 +270,12 @@ export default function RouteReview({ route, splits, units, height = 240 }: Prop
       </MapView>
 
       {/* Pace gradient legend */}
-      <View style={[styles.legend, { backgroundColor: isDark ? 'rgba(20,20,20,0.85)' : 'rgba(255,255,255,0.85)', borderColor: colors.border }]}>
-        <View style={[styles.legendDot, { backgroundColor: '#22c55e' }]} />
+      <View style={[styles.legend, { backgroundColor: isDark ? withAlpha(swatch.gray900, 0.85) : white(0.85), borderColor: colors.border }]}>
+        <View style={[styles.legendDot, { backgroundColor: SEMANTIC.success }]} />
         <Text style={[styles.legendText, { color: colors.textSecondary }]}>fast</Text>
-        <View style={[styles.legendDot, { backgroundColor: '#eab308' }]} />
+        <View style={[styles.legendDot, { backgroundColor: SEMANTIC.warning }]} />
         <Text style={[styles.legendText, { color: colors.textSecondary }]}>avg</Text>
-        <View style={[styles.legendDot, { backgroundColor: '#ef4444' }]} />
+        <View style={[styles.legendDot, { backgroundColor: SEMANTIC.danger }]} />
         <Text style={[styles.legendText, { color: colors.textSecondary }]}>slow</Text>
       </View>
     </View>
@@ -281,7 +284,7 @@ export default function RouteReview({ route, splits, units, height = 240 }: Prop
 
 const styles = StyleSheet.create({
   container: {
-    borderRadius: 18,
+    borderRadius: radiusStep.r18,
     borderWidth: 1,
     overflow: 'hidden',
     position: 'relative',
@@ -293,31 +296,31 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   fallbackText: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.medium,
     textAlign: 'center',
   },
   fallbackSub: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.regular,
   },
   endpointMarker: {
     width: 14,
     height: 14,
-    borderRadius: 7,
+    borderRadius: radiusStep.r7,
     borderWidth: 2,
-    borderColor: '#fff',
+    borderColor: WHITE,
   },
   mileMarker: {
     width: 22,
     height: 22,
-    borderRadius: 11,
+    borderRadius: radiusStep.r11,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   mileMarkerText: {
-    fontSize: 10,
+    fontSize: TYPE_SIZE.micro,
     ...FONT.bold,
   },
   legend: {
@@ -330,16 +333,16 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 5,
-    borderRadius: 12,
+    borderRadius: radius.sub,
     borderWidth: StyleSheet.hairlineWidth,
   },
   legendDot: {
     width: 7,
     height: 7,
-    borderRadius: 3.5,
+    borderRadius: radiusStep.r3_5,
   },
   legendText: {
-    fontSize: 9,
+    fontSize: TYPE_SIZE.tiny,
     ...FONT.semibold,
     letterSpacing: 0.3,
     marginRight: 4,

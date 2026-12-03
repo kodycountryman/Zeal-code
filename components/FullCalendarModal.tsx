@@ -10,11 +10,10 @@ import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useRun } from '@/context/RunContext';
 import RunLogDrawer from '@/components/drawers/RunLogDrawer';
-import { SEMANTIC } from '@/theme/color';
-import { space } from '@/theme/shape';
+import { SEMANTIC, WORKOUT_STYLE_COLORS, getContrastTextColor } from '@/theme/color';
+import { space, radiusStep, radius } from '@/theme/shape';
 import type { RunLog } from '@/types/run';
-import { WORKOUT_STYLE_COLORS, getContrastTextColor } from '@/constants/colors';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
 import { minutesLabel } from '@/utils/duration';
 
 const DAY_NAMES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
@@ -299,16 +298,16 @@ const styles = StyleSheet.create({
   nativeCard: { borderRadius: drawerNative.groupRadius, borderCurve: 'continuous', overflow: 'hidden', paddingVertical: 12, paddingHorizontal: 6, marginBottom: 14 },
   monthNav: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dayNamesRow: { flexDirection: 'row', paddingBottom: 6 },
-  dayNameCell: { flex: 1, textAlign: 'center', fontSize: 12, ...FONT.medium, letterSpacing: 0.4 },
+  dayNameCell: { flex: 1, textAlign: 'center', fontSize: TYPE_SIZE.caption, ...FONT.medium, letterSpacing: 0.4 },
   daysGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   dayCell: { width: `${100 / 7}%`, height: 52, alignItems: 'center', justifyContent: 'center' },
-  dayCircle: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  dayText: { fontSize: 17, ...FONT.regular },
+  dayCircle: { width: 38, height: 38, borderRadius: radiusStep.r19, alignItems: 'center', justifyContent: 'center' },
+  dayText: { fontSize: TYPE_SIZE.body, ...FONT.regular },
   dayTextToday: { ...FONT.semibold },
   dots: { flexDirection: 'row', gap: space[1], height: 5, marginTop: 2 },
-  dot: { width: 5, height: 5, borderRadius: 3 },
+  dot: { width: 5, height: 5, borderRadius: radiusStep.r3 },
   legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginHorizontal: drawerNative.rowPaddingH, marginBottom: drawerNative.sectionGap },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  legendDot: { width: 8, height: 8, borderRadius: 4 },
-  legendText: { fontSize: 13, ...FONT.regular },
+  legendDot: { width: 8, height: 8, borderRadius: radius.bar },
+  legendText: { fontSize: TYPE_SIZE.footnote, ...FONT.regular },
 });

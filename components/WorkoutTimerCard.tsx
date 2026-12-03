@@ -23,13 +23,11 @@ import * as Haptics from 'expo-haptics';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking, useRestTimeRemaining } from '@/context/WorkoutTrackingContext';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
 import { SEMANTIC } from '@/theme';
-import { WHITE, white, black, grey, withAlpha } from '@/theme/color';
-import { TYPE_SIZE } from '@/theme/type';
+import { WHITE, white, black, grey, withAlpha, BRAND_ORANGE } from '@/theme/color';
 import { themed, workoutInk } from '@/theme/workout';
 import { radius } from '@/theme/shape';
-import { BRAND_ORANGE } from '@/theme/color';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);

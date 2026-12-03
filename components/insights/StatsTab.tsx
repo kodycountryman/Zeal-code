@@ -24,7 +24,7 @@ import {
   getWarmupCompliance,
   type PRCategory,
 } from '@/services/insightsEngine';
-import { FONT, IOS_TEXT } from '@/constants/typography';
+import { FONT, IOS_TEXT } from '@/theme/type';
 import { BRAND_ORANGE, SEMANTIC } from '@/theme/color';
 
 const formatDate = (dateStr: string) => {

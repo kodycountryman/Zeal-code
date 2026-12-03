@@ -15,6 +15,7 @@ import {
   type MetricSlotKey,
   type MetricSlotInput,
 } from '@/constants/metricSlots';
+import { radiusStep } from '@/theme/shape';
 
 interface Props {
   visible: boolean;
@@ -299,7 +300,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: drawerNative.rowPaddingH,
     paddingVertical: 18,
   },
-  iconCircle: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
+  iconCircle: { width: 50, height: 50, borderRadius: radiusStep.r25, alignItems: 'center', justifyContent: 'center' },
   bigValue: { ...text.bigNumber },
   bigUnit: { ...text.footnote },
   block: { paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: 16 },

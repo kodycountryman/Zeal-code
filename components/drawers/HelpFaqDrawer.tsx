@@ -2,12 +2,13 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, Linking } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
-import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
+import { WORKOUT_STYLE_COLORS } from '@/theme/color';
 import Drawer from '@/components/ui/Drawer';
 import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import InsightsSegments from '@/components/insights/InsightsSegments';
 import { drawerNative } from '@/theme/drawer';
 import { text } from '@/theme/type';
+import { radiusStep } from '@/theme/shape';
 
 interface Props {
   visible: boolean;
@@ -229,7 +230,7 @@ const styles = StyleSheet.create({
   cardTitle: { ...text.headline },
   body: { ...text.subhead },
   intro: { ...text.subhead, marginHorizontal: drawerNative.rowPaddingH, marginBottom: drawerNative.sectionGap },
-  dot: { width: 28, height: 4, borderRadius: 2 },
+  dot: { width: 28, height: 4, borderRadius: radiusStep.r2 },
   benefits: { gap: 8 },
   benefitRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   benefitText: { ...text.footnote, flex: 1 },

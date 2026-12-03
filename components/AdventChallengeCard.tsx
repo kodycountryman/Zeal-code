@@ -13,7 +13,7 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { useAdventRunWrap } from '@/services/adventRunWrap';
 import { useRun } from '@/context/RunContext';
 import { METERS_PER_MILE } from '@/types/run';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
 import { ADVENT_FAKE_DATE, ADVENT_FAKE_PROGRESS } from '@/constants/devFlags';
 import {
   ADVENT_MILES,
@@ -26,6 +26,9 @@ import {
   useMedalStore,
   type MedalTier,
 } from '@/services/adventChallenge';
+import { WHITE, white } from '@/theme/color';
+import { swatch } from '@/theme/palette';
+import { radius as shapeRadius } from '@/theme/shape';
 
 const fmtMiles = (m: number) => (Number.isInteger(m) ? String(m) : m.toFixed(1));
 
@@ -107,7 +110,7 @@ export default function AdventChallengeCard() {
             testID="advent-banner"
             style={({ pressed }) => [styles.banner, pressed && { opacity: 0.92 }]}
           >
-            <LinearGradient colors={['#a3141c', '#7d1d2a', '#14532d']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+            <LinearGradient colors={[swatch.crimson700, swatch.wine800, swatch.green900]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
             <GlassEdge radius={20} />
             <Snowfall height={64} count={14} subtle />
             <LightString count={20} size={5} style={styles.lights} />
@@ -116,13 +119,13 @@ export default function AdventChallengeCard() {
               <Text style={[styles.title, progressing && styles.titleSmall]} numberOfLines={1}>Advent Run</Text>
               {progressing ? <MiniSleighTrail fraction={frac} /> : <View style={{ flex: 1 }} />}
               <Text style={[styles.sub, progressing && styles.subSmall]} numberOfLines={1}>{sub}</Text>
-              <PlatformIcon name="chevron-right" size={16} color="#fff" strokeWidth={2.8} />
+              <PlatformIcon name="chevron-right" size={16} color={WHITE} strokeWidth={2.8} />
             </View>
           </Pressable>
           {/* No dismiss once you've joined: the banner is your progress bar. */}
           {advent.phase === 'invite' ? (
           <Pressable onPress={dismiss} hitSlop={12} accessibilityRole="button" accessibilityLabel="Dismiss banner" style={styles.x} testID="advent-dismiss">
-              <PlatformIcon name="x" size={15} color="#fff" strokeWidth={3} />
+              <PlatformIcon name="x" size={15} color={WHITE} strokeWidth={3} />
             </Pressable>
           ) : null}
         </View>
@@ -181,8 +184,8 @@ function MiniSleighTrail({ fraction }: { fraction: number }) {
       {pts.length > 0 && at ? (
         <>
           <Svg width={w} height={H}>
-            <Path d={line(pts)} stroke="rgba(255,255,255,0.35)" strokeWidth={2} strokeDasharray="1.5 5" strokeLinecap="round" fill="none" />
-            <Path d={line(pts.slice(0, Math.max(2, idx + 1)))} stroke="#ffd54a" strokeWidth={2.5} strokeLinecap="round" fill="none" />
+            <Path d={line(pts)} stroke={white(0.35)} strokeWidth={2} strokeDasharray="1.5 5" strokeLinecap="round" fill="none" />
+            <Path d={line(pts.slice(0, Math.max(2, idx + 1)))} stroke={swatch.gold300} strokeWidth={2.5} strokeLinecap="round" fill="none" />
           </Svg>
           <Text style={[styles.sleighMini, { left: at.x - 9, top: at.y - 12 }]}>🛷</Text>
           <Text style={[styles.starMini, { left: pts[pts.length - 1].x - 4, top: pts[pts.length - 1].y - 12 }]}>⭐</Text>
@@ -193,15 +196,15 @@ function MiniSleighTrail({ fraction }: { fraction: number }) {
 }
 
 const styles = StyleSheet.create({
-  titleSmall: { fontSize: 16, lineHeight: 22 },
-  subSmall: { fontSize: 11.5 },
-  sleighMini: { position: 'absolute', fontSize: 14 },
-  starMini: { position: 'absolute', fontSize: 11 },
+  titleSmall: { fontSize: TYPE_SIZE.callout, lineHeight: 22 },
+  subSmall: { fontSize: TYPE_SIZE.miniPlus },
+  sleighMini: { position: 'absolute', fontSize: TYPE_SIZE.small },
+  starMini: { position: 'absolute', fontSize: TYPE_SIZE.mini },
   wrap: {},
-  banner: { minHeight: 64, borderRadius: 20, borderCurve: 'continuous', overflow: 'hidden', justifyContent: 'center' },
+  banner: { minHeight: 64, borderRadius: shapeRadius.group, borderCurve: 'continuous', overflow: 'hidden', justifyContent: 'center' },
   lights: { position: 'absolute', top: 0, left: 0, right: 0 },
   row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 8, paddingLeft: 44, paddingRight: 14 },
-  title: { color: '#fff', fontSize: 18.5, lineHeight: 24, ...FONT.bold },
-  sub: { color: 'rgba(255,255,255,0.92)', fontSize: 12, ...FONT.semibold, marginRight: -2 },
+  title: { color: WHITE, fontSize: TYPE_SIZE.leadPlus, lineHeight: 24, ...FONT.bold },
+  sub: { color: white(0.92), fontSize: TYPE_SIZE.caption, ...FONT.semibold, marginRight: -2 },
   x: { position: 'absolute', left: 14, top: 0, bottom: 0, justifyContent: 'center', paddingTop: 8 },
 });

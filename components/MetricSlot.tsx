@@ -3,7 +3,9 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import type { MetricSlotDefinition, ResolvedMetricValue } from '@/constants/metricSlots';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
+import { white, black } from '@/theme/color';
+import { radiusStep } from '@/theme/shape';
 
 interface Props {
   slotIndex: number;
@@ -54,7 +56,7 @@ export default function MetricSlot({
         <View style={styles.filledInner}>
           <View style={styles.ringBox}>
             <Svg width={38} height={38} viewBox="0 0 38 38">
-              <Circle cx={19} cy={19} r={16} fill="none" stroke={isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.10)'} strokeWidth={4} />
+              <Circle cx={19} cy={19} r={16} fill="none" stroke={isDark ? white(0.14) : black(0.1)} strokeWidth={4} />
               <Circle
                 cx={19} cy={19} r={16} fill="none" stroke={accent} strokeWidth={4} strokeLinecap="round"
                 strokeDasharray={`${2 * Math.PI * 16 * resolved.progress} ${2 * Math.PI * 16}`}
@@ -89,8 +91,8 @@ export default function MetricSlot({
 
 const styles = StyleSheet.create({
   ringBox: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
-  ringValue: { position: 'absolute', fontSize: 12, ...FONT.semibold, maxWidth: 26, textAlign: 'center' },
-  ringLabel: { fontSize: 10, ...FONT.regular },
+  ringValue: { position: 'absolute', fontSize: TYPE_SIZE.caption, ...FONT.semibold, maxWidth: 26, textAlign: 'center' },
+  ringLabel: { fontSize: TYPE_SIZE.micro, ...FONT.regular },
   col: {
     flex: 1,
     alignItems: 'center',
@@ -105,14 +107,14 @@ const styles = StyleSheet.create({
   emptyCircle: {
     width: 26,
     height: 26,
-    borderRadius: 13,
+    borderRadius: radiusStep.r13,
     borderWidth: 1,
     borderStyle: 'dashed',
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptyLabel: {
-    fontSize: 9,
+    fontSize: TYPE_SIZE.tiny,
     ...FONT.regular,
     letterSpacing: 0.3,
   },
@@ -121,14 +123,14 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   value: {
-    fontSize: 17,
+    fontSize: TYPE_SIZE.body,
     maxWidth: 70,
     ...FONT.semibold,
     letterSpacing: -0.3,
     textAlign: 'center',
   },
   unit: {
-    fontSize: 9,
+    fontSize: TYPE_SIZE.tiny,
     ...FONT.regular,
     letterSpacing: 0.1,
     textAlign: 'center',

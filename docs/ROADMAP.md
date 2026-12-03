@@ -533,7 +533,7 @@ Progress 2026-12-02: 20B-a to 20B-h built.
 - Not verified, needs the owner's phone: calories in the Health app, heart rate and calories merged into a run and a workout, one entry each in Apple Health
 
 ### Phase 21: Design system, the rest
-Status: **ACTIVE** (owner asked to start 2026-12-02; one step at a time, each signed off; 21a signed off 2026-12-02, 21b and 21c 2026-12-03, 21d and 21e 2026-12-03, now on 21f; 21g dropped)
+Status: **DONE** (owner asked to start 2026-12-02; 21a signed off 2026-12-02, 21b to 21f 2026-12-03; 21g dropped; committed 2026-12-03)
 
 - 21a Insights, Athlete Profile, Awards on shared pieces; one Awards source (Athlete Profile lists milestones only, Insights adds badges); radar done in Phase 20
   - DONE 2026-12-02 (owner sign-off): one awards list (`services/awards.ts`) in both places; shared `AwardRow` and `ProgressRing`; Running tab and mileage tracker moved off nested cards onto grouped rows; every 21a file reads zero hardcoded values (audit 1680)
@@ -556,6 +556,9 @@ Status: **ACTIVE** (owner asked to start 2026-12-02; one step at a time, each si
   - Not seen on screen: light theme, Android, location permission and run-type cards, "Previous run found" card, completed outdoor and checklist states
   - Left for 21f: run metric tiles (`RunMetrics`), `IntervalRunner`
 - 21f Lock down: old shims removed, theme audit at zero
+  - DONE 2026-12-03 (owner moved on to Phase 23): audit 928 → 0 and now strict (no baseline); the values moved into `theme/` unchanged (new `theme/palette.ts`, `radiusStep`, more `TYPE_SIZE` names); removed the three `constants/` shims, the baseline file and two unused drawers
+  - Look changes: run metric tiles and the interval card use the shared card (Advent winter keeps its frosted tiles)
+  - Seen in the simulator, dark, same as before: Home, Run tab, Advent sheet, Color Theme, Live Track, one-set-at-a-time; run tiles seen paused. Not seen: interval runner, Advent winter tiles, share cards, medals, light theme, Android
 - 21g Real iOS glass for drawers and toasts (Phase 15): DROPPED by owner 2026-12-03
 
 Done when: the audit reads zero hardcoded values and each step has before/after screenshots.
@@ -695,7 +698,7 @@ Rule: nothing leaves this list unless it was built (move it to a phase) or the o
 - **Home and Workout Preview disagree on today's workout** (seen 2026-12-02): Home card says 60 min, 8 exercises; Workout Preview says 50 min, 9; Workout tab says 9.
 - **Insights bodybuilding weekly sets count every style** (seen 2026-12-02): `getStyleInsights` counts all workouts in 7 days, the Bodybuilding Tracker only Bodybuilding logs (Quads 7 vs 0).
 - **Small text oddities** (seen 2026-12-02): live tracking shows "+ + Add Set"; a superset header on the Workout tab shows "None" as its rest time.
-- **Unused files** (seen 2026-12-02): `components/drawers/SheetCompat.tsx`, `components/drawers/SeventyFiveHardProgressDrawer.tsx`, `app/modal.tsx`.
+- (removed 2026-12-03, Phases 21b and 21f) **Unused files** (seen 2026-12-02): `components/drawers/SheetCompat.tsx`, `components/drawers/SeventyFiveHardProgressDrawer.tsx`, `app/modal.tsx`.
 - **Build 47 has the doubled-run, hybrid switch and Change Workout saving bugs** (found 2026-12-02, fixed in Phase 19): ship a new build before submitting for review.
 - **Dev test-account storage keys repeat their prefix** (seen 2026-12-02, dev only): keys like `zeal_test_account::zeal_test_account::...` pile up in the simulator.
 - (fixed in Phase 16) **Change Workout opens on the wrong split** (seen 2026-12-02): today's card said Lower, the drawer opened showing Push; tapping the checkmark untouched would rebuild today as Push. The starting-value logic predates the drawer rebuild.

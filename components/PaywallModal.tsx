@@ -15,7 +15,7 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import type { AppIconName } from '@/constants/iconMap';
 import { useSubscription, PaywallVersion } from '@/context/SubscriptionContext';
 import { PRO_GOLD } from '@/services/proGate';
-import { SWIFT_REANIMATED_SPRING } from '@/constants/animation';
+import { SWIFT_REANIMATED_SPRING } from '@/theme/motion';
 import { notice } from '@/services/confirm';
 import { BRAND_ORANGE, ON_ACCENT } from '@/theme/color';
 import { brandType, onDark, paywallLook } from '@/theme/brand';

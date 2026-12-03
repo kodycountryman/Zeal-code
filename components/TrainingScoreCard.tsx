@@ -18,7 +18,7 @@ import { CardSection } from '@/components/ui';
 import MetricSlot from '@/components/MetricSlot';
 import MetricPickerSheet from '@/components/MetricPickerSheet';
 import MetricDetailSheet from '@/components/MetricDetailSheet';
-import { SWIFT_SPRING } from '@/constants/animation';
+import { SWIFT_SPRING } from '@/theme/motion';
 import { useMetricSlots } from '@/hooks/useMetricSlots';
 import {
   resolveMetricValue,
@@ -26,7 +26,10 @@ import {
   type MetricSlotKey,
   type MetricSlotInput,
 } from '@/constants/metricSlots';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
+import { WHITE, white, black } from '@/theme/color';
+import { swatch } from '@/theme/palette';
+import { radiusStep } from '@/theme/shape';
 
 interface LastWorkout {
   split: string;
@@ -152,7 +155,7 @@ function TrainingScoreCard({
   const cardBorder = colors.glass.borderSubtle;
   const dividerColor = colors.glass.divider;
   const verticalDivider = colors.glass.verticalDivider;
-  const mutedColor = isDark ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.25)';
+  const mutedColor = isDark ? white(0.3) : black(0.25);
 
   const targetCapped = Math.min(targetDone, targetTotal);
 
@@ -277,7 +280,7 @@ function TrainingScoreCard({
         testID="training-score-card"
       >
         <View style={styles.tierRow}>
-          <Text style={[styles.tierLabel, { color: colors.text, fontSize: 30, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.6, lineHeight: 34 }]}>{tier}</Text>
+          <Text style={[styles.tierLabel, { color: colors.text, fontSize: TYPE_SIZE.display, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.6, lineHeight: 34 }]}>{tier}</Text>
         </View>
 
         <View style={styles.ringRow}>
@@ -312,7 +315,7 @@ function TrainingScoreCard({
                       <Svg width={trendW} height={H}>
                         <Polyline fill="none" stroke={colors.score} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" points={pts.map((p) => `${p.x},${p.y}`).join(' ')} />
                         {pts.slice(0, -1).map((p, i) => <Circle key={i} cx={p.x} cy={p.y} r={3.5} fill={colors.score} />)}
-                        <Circle cx={last.x} cy={last.y} r={5.5} fill={isDark ? '#1c1c1e' : '#ffffff'} stroke={colors.score} strokeWidth={2.5} />
+                        <Circle cx={last.x} cy={last.y} r={5.5} fill={isDark ? swatch.iosGray6 : WHITE} stroke={colors.score} strokeWidth={2.5} />
                         <SvgText x={last.x + 11} y={last.y + 4} textAnchor="start" fill={colors.text} fontSize={12} fontWeight="600">{activeTrend ? activeTrend.format(last.v) : String(last.v)}</SvgText>
                       </Svg>
                     );
@@ -349,7 +352,7 @@ function TrainingScoreCard({
                   isDark={isDark}
                   textColor={colors.text}
                   mutedColor={mutedColor}
-                  borderColor={isDark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.15)'}
+                  borderColor={isDark ? white(0.18) : black(0.15)}
                   accent={accent}
                 />
               </React.Fragment>
@@ -387,12 +390,12 @@ const styles = StyleSheet.create({
   tierRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
   ringRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: -2, marginBottom: 14 },
   ringWrap: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center' },
-  ringNumber: { position: 'absolute', width: 58, textAlign: 'center', fontSize: 23, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.5 },
+  ringNumber: { position: 'absolute', width: 58, textAlign: 'center', fontSize: TYPE_SIZE.titlePlus, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.5 },
   ringSide: { flex: 1, height: 84, justifyContent: 'space-between' },
-  trendDelta: { fontSize: 12 },
+  trendDelta: { fontSize: TYPE_SIZE.caption },
   trendMetricRow: { alignItems: 'flex-end' },
   trendAxis: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 2, marginTop: 1 },
-  trendAxisText: { fontSize: 10.5 },
+  trendAxisText: { fontSize: TYPE_SIZE.microPlus },
   titleWithInfo: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   card: {
     paddingHorizontal: 20,
@@ -407,7 +410,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   label: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.medium,
     letterSpacing: 0,
   },
@@ -418,7 +421,7 @@ const styles = StyleSheet.create({
     marginBottom: -6,
   },
   tierLabel: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.regular,
     letterSpacing: 0,
   },
@@ -426,30 +429,30 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   emptyHint: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.regular,
     lineHeight: 17,
     letterSpacing: 0.1,
   },
   scoreNumber: {
-    fontSize: 44,
+    fontSize: TYPE_SIZE.timer,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -2,
     lineHeight: 48,
   },
   progressTrack: {
     height: 7,
-    borderRadius: 3.5,
+    borderRadius: radiusStep.r3_5,
     overflow: 'hidden',
     marginBottom: 6,
   },
   progressFill: {
     height: '100%',
-    borderRadius: 3.5,
+    borderRadius: radiusStep.r3_5,
     minWidth: 8,
   },
   lastWorkoutLine: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.regular,
     letterSpacing: 0.1,
     marginTop: -4,
@@ -468,12 +471,12 @@ const styles = StyleSheet.create({
   },
   // reserved for Steps 3 & 4 modal styles
   modalSectionLabel: {
-    fontSize: 10,
+    fontSize: TYPE_SIZE.micro,
     fontWeight: '700',
     letterSpacing: 0.8,
   },
   modalBody: {
-    fontSize: 14,
+    fontSize: TYPE_SIZE.small,
     lineHeight: 20,
     fontWeight: '400',
   },
@@ -489,11 +492,11 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     marginHorizontal: 20,
     marginBottom: 16,
-    borderRadius: 10,
+    borderRadius: radiusStep.r10,
   },
   modalTip: {
     flex: 1,
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     lineHeight: 17,
     fontWeight: '400',
   },

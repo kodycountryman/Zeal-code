@@ -31,15 +31,15 @@ import {
   type SessionGroup,
   type SessionStep,
 } from '@/services/workoutSession';
-import { FONT } from '@/constants/typography';
+import { FONT, text, TYPE_SIZE } from '@/theme/type';
 import { restProgressColor } from '@/utils/restColor';
 import { GlassButton, isGlassButtonAvailable } from '@/modules/zeal-native-sheet/src';
 import { useNativeUI } from '@/services/breakers';
 import Drawer from '@/components/ui/Drawer';
 import { GroupedSection } from '@/components/drawers/GroupedList';
 import { drawerNative } from '@/theme/drawer';
-import { space } from '@/theme/shape';
-import { text } from '@/theme/type';
+import { space, radiusStep, radius } from '@/theme/shape';
+import { WHITE, white, black } from '@/theme/color';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -262,7 +262,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
     return formatStepTarget({ weight: last.weight, reps: last.reps, showWeight: target.showWeight, metric: target.metric });
   })();
 
-  const muted = isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.10)';
+  const muted = isDark ? white(0.14) : black(0.1);
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
@@ -498,7 +498,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
               testID="walkthrough-log-set"
               accessibilityLabel={`Log set: ${formatStepTarget(target)}`}
             >
-              <PlatformIcon name="check" size={22} color="#fff" strokeWidth={3} />
+              <PlatformIcon name="check" size={22} color={WHITE} strokeWidth={3} />
               <Text style={styles.logBtnText}>Log Set</Text>
             </TouchableOpacity>
           </View>
@@ -786,7 +786,7 @@ function RestRing({
     <View style={styles.rest}>
       <View style={{ width: size, height: size }}>
         <Svg width={size} height={size}>
-          <Circle cx={size / 2} cy={size / 2} r={r} stroke={isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)'} strokeWidth={stroke} fill="none" />
+          <Circle cx={size / 2} cy={size / 2} r={r} stroke={isDark ? white(0.08) : black(0.07)} strokeWidth={stroke} fill="none" />
           <Circle
             cx={size / 2}
             cy={size / 2}
@@ -859,7 +859,7 @@ function GroupRail({
             }]}
           >
             <View style={[styles.railMark, { backgroundColor: s.done ? accent : active ? `${accent}33` : 'transparent', borderColor: s.done || active ? accent : colors.border }]}>
-              {s.done && <PlatformIcon name="check" size={11} color="#fff" strokeWidth={3} />}
+              {s.done && <PlatformIcon name="check" size={11} color={WHITE} strokeWidth={3} />}
             </View>
             <Text style={[styles.railName, { color: s.done ? colors.textMuted : colors.text }]} numberOfLines={1}>
               {s.exercise.name}
@@ -951,7 +951,7 @@ function EmomPanel({
     <View style={styles.rest}>
       <View style={{ width: size, height: size }}>
         <Svg width={size} height={size}>
-          <Circle cx={size / 2} cy={size / 2} r={r} stroke={isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)'} strokeWidth={stroke} fill="none" />
+          <Circle cx={size / 2} cy={size / 2} r={r} stroke={isDark ? white(0.08) : black(0.07)} strokeWidth={stroke} fill="none" />
           <Circle
             cx={size / 2} cy={size / 2} r={r}
             stroke={accent} strokeWidth={stroke} fill="none" strokeLinecap="round"
@@ -1004,81 +1004,81 @@ function EmomPanel({
 
 const styles = StyleSheet.create({
   partnerBlock: { alignSelf: 'stretch', marginTop: 24, alignItems: 'center' },
-  partnerName: { fontSize: 11, ...FONT.semibold, letterSpacing: 1.2, marginBottom: 8, textAlign: 'center' },
+  partnerName: { fontSize: TYPE_SIZE.mini, ...FONT.semibold, letterSpacing: 1.2, marginBottom: 8, textAlign: 'center' },
   partnerTiles: { flexDirection: 'row', gap: 10, alignSelf: 'stretch' },
   root: { flex: 1 },
   flex: { flex: 1 },
   progressLine: { flexDirection: 'row', gap: 4, paddingHorizontal: 16, marginTop: 2 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 14, paddingHorizontal: 16, paddingTop: 10 },
-  listBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 34, borderRadius: 999 },
-  listBtnText: { fontSize: 13, ...FONT.semibold },
-  movementSeg: { flex: 1, height: 3, borderRadius: 2 },
-  clockValue: { fontSize: 17, ...FONT.semibold, fontVariant: ['tabular-nums'], letterSpacing: 0.2 },
+  listBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 34, borderRadius: radius.pill },
+  listBtnText: { fontSize: TYPE_SIZE.footnote, ...FONT.semibold },
+  movementSeg: { flex: 1, height: 3, borderRadius: radiusStep.r2 },
+  clockValue: { fontSize: TYPE_SIZE.body, ...FONT.semibold, fontVariant: ['tabular-nums'], letterSpacing: 0.2 },
   main: { flex: 1 },
   mainCentered: { justifyContent: 'center' },
   block: { alignItems: 'center', paddingHorizontal: 16, paddingBottom: 14 },
   stage: { paddingHorizontal: 22, paddingTop: 16, alignItems: 'center', flexGrow: 1, justifyContent: 'center' },
   emomScroll: { paddingHorizontal: 22, paddingTop: 30, paddingBottom: 12, alignItems: 'center', flexGrow: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, alignSelf: 'stretch', paddingHorizontal: 6 },
-  howToBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  addDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  groupLabel: { fontSize: 11, ...FONT.bold, letterSpacing: 1.6, marginBottom: 6 },
-  title: { flexShrink: 1, fontSize: 34, lineHeight: 40, ...FONT.bold, letterSpacing: -0.8, textAlign: 'center' },
+  howToBtn: { width: 34, height: 34, borderRadius: radiusStep.r17, alignItems: 'center', justifyContent: 'center' },
+  addDot: { width: 16, height: 16, borderRadius: radius.meta, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  groupLabel: { fontSize: TYPE_SIZE.mini, ...FONT.bold, letterSpacing: 1.6, marginBottom: 6 },
+  title: { flexShrink: 1, fontSize: TYPE_SIZE.largeTitle, lineHeight: 40, ...FONT.bold, letterSpacing: -0.8, textAlign: 'center' },
   dotsRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 14 },
-  dot: { width: 9, height: 9, borderRadius: 4.5 },
-  dotCurrent: { width: 11, height: 11, borderRadius: 5.5 },
+  dot: { width: 9, height: 9, borderRadius: radiusStep.r4_5 },
+  dotCurrent: { width: 11, height: 11, borderRadius: radiusStep.r5_5 },
   calm: { flex: 1, justifyContent: 'center', paddingVertical: 24 },
-  lastTime: { fontSize: 14, ...FONT.medium, marginTop: 12 },
+  lastTime: { fontSize: TYPE_SIZE.small, ...FONT.medium, marginTop: 12 },
   complete: { alignItems: 'center', gap: 10, paddingVertical: 32 },
-  completeCircle: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center' },
-  completeText: { fontSize: 20, ...FONT.bold },
-  completeSub: { fontSize: 14, ...FONT.regular },
+  completeCircle: { width: 76, height: 76, borderRadius: radiusStep.r38, alignItems: 'center', justifyContent: 'center' },
+  completeText: { fontSize: TYPE_SIZE.title3, ...FONT.bold },
+  completeSub: { fontSize: TYPE_SIZE.small, ...FONT.regular },
   rest: { alignItems: 'center', gap: 16, paddingVertical: 18 },
   restCenter: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
-  restLabel: { fontSize: 11, ...FONT.semibold, letterSpacing: 1.4 },
-  restValue: { fontSize: 46, ...FONT.bold, fontVariant: ['tabular-nums'], letterSpacing: -1 },
+  restLabel: { fontSize: TYPE_SIZE.mini, ...FONT.semibold, letterSpacing: 1.4 },
+  restValue: { fontSize: TYPE_SIZE.huge, ...FONT.bold, fontVariant: ['tabular-nums'], letterSpacing: -1 },
   restControls: { flexDirection: 'row', gap: 10 },
-  restBtn: { paddingHorizontal: 16, height: 36, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  restBtnText: { fontSize: 14, ...FONT.semibold },
+  restBtn: { paddingHorizontal: 16, height: 36, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  restBtnText: { fontSize: TYPE_SIZE.small, ...FONT.semibold },
   rail: { alignSelf: 'stretch', gap: 8, marginTop: 22 },
-  railRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, height: 50, borderRadius: 25, borderWidth: 1 },
-  railMark: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  railName: { flex: 1, fontSize: 15, ...FONT.semibold },
-  railTarget: { fontSize: 13, ...FONT.semibold, fontVariant: ['tabular-nums'] },
-  railMore: { fontSize: 12, ...FONT.medium, textAlign: 'center' },
-  railHint: { fontSize: 12, ...FONT.regular, textAlign: 'center', marginTop: 4 },
-  emomStation: { fontSize: 22, ...FONT.bold },
-  emomTarget: { fontSize: 16, ...FONT.semibold, marginTop: -8 },
-  emomNext: { fontSize: 13, ...FONT.medium },
-  emomBtn: { alignSelf: 'stretch', height: 58, borderRadius: 999, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  railRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, height: 50, borderRadius: radiusStep.r25, borderWidth: 1 },
+  railMark: { width: 20, height: 20, borderRadius: radiusStep.r10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  railName: { flex: 1, fontSize: TYPE_SIZE.subhead, ...FONT.semibold },
+  railTarget: { fontSize: TYPE_SIZE.footnote, ...FONT.semibold, fontVariant: ['tabular-nums'] },
+  railMore: { fontSize: TYPE_SIZE.caption, ...FONT.medium, textAlign: 'center' },
+  railHint: { fontSize: TYPE_SIZE.caption, ...FONT.regular, textAlign: 'center', marginTop: 4 },
+  emomStation: { fontSize: TYPE_SIZE.title, ...FONT.bold },
+  emomTarget: { fontSize: TYPE_SIZE.callout, ...FONT.semibold, marginTop: -8 },
+  emomNext: { fontSize: TYPE_SIZE.footnote, ...FONT.medium },
+  emomBtn: { alignSelf: 'stretch', height: 58, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   bottom: { paddingHorizontal: 16, gap: 10 },
   // The extra bottom margin lifts the tiles toward the middle of the screen.
   tiles: { flexDirection: 'row', gap: 10, alignSelf: 'stretch', marginTop: 26 },
   tileWrap: { flex: 1, gap: 8 },
-  tile: { borderRadius: 34, borderCurve: 'continuous', borderWidth: 1.5, paddingVertical: 8, overflow: 'hidden' },
+  tile: { borderRadius: radiusStep.r34, borderCurve: 'continuous', borderWidth: 1.5, paddingVertical: 8, overflow: 'hidden' },
   tileHead: { flexDirection: 'row', justifyContent: 'flex-start', alignItems: 'baseline', gap: 6, paddingHorizontal: 18 },
-  tileLabel: { fontSize: 11, ...FONT.semibold, letterSpacing: 1.2 },
-  tileUnit: { fontSize: 11, ...FONT.semibold, letterSpacing: 0.6 },
-  applyPill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 32, borderRadius: 999 },
-  applyPillText: { fontSize: 13, ...FONT.semibold },
-  upNext: { fontSize: 13, ...FONT.medium, textAlign: 'center', paddingHorizontal: 8 },
-  upNextLabel: { fontSize: 10, ...FONT.semibold, letterSpacing: 1.2 },
-  logBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 62, borderRadius: 999 },
-  logBtnText: { color: '#fff', fontSize: 19, ...FONT.bold, letterSpacing: -0.3 },
+  tileLabel: { fontSize: TYPE_SIZE.mini, ...FONT.semibold, letterSpacing: 1.2 },
+  tileUnit: { fontSize: TYPE_SIZE.mini, ...FONT.semibold, letterSpacing: 0.6 },
+  applyPill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 32, borderRadius: radius.pill },
+  applyPillText: { fontSize: TYPE_SIZE.footnote, ...FONT.semibold },
+  upNext: { fontSize: TYPE_SIZE.footnote, ...FONT.medium, textAlign: 'center', paddingHorizontal: 8 },
+  upNextLabel: { fontSize: TYPE_SIZE.micro, ...FONT.semibold, letterSpacing: 1.2 },
+  logBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 62, borderRadius: radius.pill },
+  logBtnText: { color: WHITE, fontSize: TYPE_SIZE.heading, ...FONT.bold, letterSpacing: -0.3 },
   nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, marginTop: 10 },
-  navBack: { width: 34, height: 34, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  navNext: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, height: 34, borderRadius: 999 },
-  navNextText: { fontSize: 13, ...FONT.semibold },
+  navBack: { width: 34, height: 34, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  navNext: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, height: 34, borderRadius: radius.pill },
+  navNextText: { fontSize: TYPE_SIZE.footnote, ...FONT.semibold },
   howToRoot: { flex: 1 },
   howToHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 20, paddingTop: 22, paddingBottom: 12 },
-  howToTitle: { flex: 1, fontSize: 24, ...FONT.bold, letterSpacing: -0.4 },
-  howToClose: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  howToTitle: { flex: 1, fontSize: TYPE_SIZE.title1, ...FONT.bold, letterSpacing: -0.4 },
+  howToClose: { width: 34, height: 34, borderRadius: radiusStep.r17, alignItems: 'center', justifyContent: 'center' },
   howToBody: { paddingHorizontal: 20, paddingBottom: 24, gap: 12 },
-  howToMedia: { width: '100%', aspectRatio: 1, borderRadius: 28, borderCurve: 'continuous', overflow: 'hidden' },
+  howToMedia: { width: '100%', aspectRatio: 1, borderRadius: radius.card, borderCurve: 'continuous', overflow: 'hidden' },
   howToMediaEmpty: { alignItems: 'center', justifyContent: 'center', gap: 10 },
-  howToEmptyText: { fontSize: 14, ...FONT.medium },
-  howToMeta: { fontSize: 11, ...FONT.semibold, letterSpacing: 1.2, marginTop: 6 },
-  howToCue: { fontSize: 16, lineHeight: 23, ...FONT.regular },
+  howToEmptyText: { fontSize: TYPE_SIZE.small, ...FONT.medium },
+  howToMeta: { fontSize: TYPE_SIZE.mini, ...FONT.semibold, letterSpacing: 1.2, marginTop: 6 },
+  howToCue: { fontSize: TYPE_SIZE.callout, lineHeight: 23, ...FONT.regular },
   howToNotes: { paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: space[3], gap: space[3] },
   howToNote: { ...text.body },
 });

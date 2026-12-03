@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Ellipse, Rect, Circle, Path } from 'react-native-svg';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
 
 /**
  * A simple front and back body diagram with the worked muscles highlighted.
@@ -145,5 +145,5 @@ export default function MuscleMap({ primary, secondary, accent, base, idle, labe
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'center', gap: 28 },
   fig: { alignItems: 'center', gap: 6 },
-  label: { fontSize: 12, ...FONT.medium },
+  label: { fontSize: TYPE_SIZE.caption, ...FONT.medium },
 });

@@ -52,9 +52,12 @@ import RestTimerBar from '@/components/RestTimerBar';
 import ExercisePicker from '@/components/live-track/ExercisePicker';
 import type { WorkoutExercise, GeneratedWorkout } from '@/services/workoutEngine';
 import { saveTemplate } from '@/services/workoutTemplateService';
-import { SWIFT_REANIMATED_SPRING } from '@/constants/animation';
-import { FONT } from '@/constants/typography';
+import { SWIFT_REANIMATED_SPRING } from '@/theme/motion';
+import { FONT, TYPE_SIZE } from '@/theme/type';
 import { askChoice, askText, confirm, notice } from '@/services/confirm';
+import { WHITE, BLACK, black, withAlpha } from '@/theme/color';
+import { swatch } from '@/theme/palette';
+import { radiusStep, radius } from '@/theme/shape';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -124,7 +127,7 @@ function CollapsedChip({
   return (
     <TouchableOpacity style={{ flex }} onPress={onTap} disabled={!interactive} activeOpacity={0.85}>
       <View style={{
-        borderRadius: 12, borderWidth: 1,
+        borderRadius: radius.sub, borderWidth: 1,
         borderColor,
         backgroundColor: chipBg,
         alignItems: 'center' as const,
@@ -132,7 +135,7 @@ function CollapsedChip({
         height: CHIP_H,
       }}>
         <Text style={{
-          fontSize: 20, fontFamily: 'Outfit_800ExtraBold',
+          fontSize: TYPE_SIZE.title3, fontFamily: 'Outfit_800ExtraBold',
           color: interactive ? textColor : `${textColor}50`,
         }}>
           {value}
@@ -176,19 +179,19 @@ function SetCheckmarkCircle({ done, accent, borderColor, onPress, isNextUp }: Se
       style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', width: 76, height: 48, gap: 2 }}
     >
       {isNextUp && !done ? (
-        <Text style={{ fontSize: 12, ...FONT.semibold, color: accent, letterSpacing: 0.2, marginRight: 2 }}>Log</Text>
+        <Text style={{ fontSize: TYPE_SIZE.caption, ...FONT.semibold, color: accent, letterSpacing: 0.2, marginRight: 2 }}>Log</Text>
       ) : (
         <View style={{ width: 1 }} />
       )}
       <View style={{
-        width: 32, height: 32, borderRadius: 16,
+        width: 32, height: 32, borderRadius: radiusStep.r16,
         borderWidth: done ? 0 : 2,
         borderColor: isNextUp && !done ? accent : borderColor,
         backgroundColor: done ? accent : 'transparent',
         alignItems: 'center', justifyContent: 'center',
       }}>
         <Animated.View style={iconStyle}>
-          <PlatformIcon name="check" size={18} color="#fff" strokeWidth={3} />
+          <PlatformIcon name="check" size={18} color={WHITE} strokeWidth={3} />
         </Animated.View>
       </View>
     </TouchableOpacity>
@@ -428,7 +431,7 @@ export default function LiveTrackScreen() {
 
   // ─── Render ───────────────────────────────────────────────────────────────
 
-  const logCardBg = isDark ? 'rgba(20,20,20,0.98)' : 'rgba(0,0,0,0.04)';
+  const logCardBg = isDark ? withAlpha(swatch.gray900, 0.98) : black(0.04);
   const logCardBorder = isDark ? `${colors.border}55` : `${colors.border}40`;
 
   return (
@@ -572,7 +575,7 @@ export default function LiveTrackScreen() {
                         ]}
                       >
                         <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 8, opacity: set.done ? 0.5 : 1 }}>
-                          <Text style={[styles.setNumber, { color: colors.textMuted, width: 32, textAlign: 'center', fontSize: 16, ...FONT.bold }]}>
+                          <Text style={[styles.setNumber, { color: colors.textMuted, width: 32, textAlign: 'center', fontSize: TYPE_SIZE.callout, ...FONT.bold }]}>
                             {set.setNumber}
                           </Text>
 
@@ -580,7 +583,7 @@ export default function LiveTrackScreen() {
                           {isWeightActive && chipInteractive ? (
                             <View style={{ flex: 2 }}>
                               <Animated.View style={[{
-                                borderRadius: 12, borderWidth: 1,
+                                borderRadius: radius.sub, borderWidth: 1,
                                 borderColor: `${accent}88`,
                                 backgroundColor: chipBg,
                                 alignItems: 'center' as const,
@@ -591,7 +594,7 @@ export default function LiveTrackScreen() {
                                   selectedValue={set.weight}
                                   onValueChange={v => tracking.updateSetLog(exercise.id, setIdx, 'weight', v)}
                                   textColor={colors.text}
-                                  bgColor={isDark ? '#1c1c1c' : '#f0f0f0'}
+                                  bgColor={isDark ? swatch.gray850 : swatch.gray50}
                                   visibleItems={3}
                                 />
                               </Animated.View>
@@ -613,7 +616,7 @@ export default function LiveTrackScreen() {
                           {isRepsActive && chipInteractive ? (
                             <View style={{ flex: 1 }}>
                               <Animated.View style={[{
-                                borderRadius: 12, borderWidth: 1,
+                                borderRadius: radius.sub, borderWidth: 1,
                                 borderColor: `${accent}88`,
                                 backgroundColor: chipBg,
                                 alignItems: 'center' as const,
@@ -624,7 +627,7 @@ export default function LiveTrackScreen() {
                                   selectedValue={set.reps}
                                   onValueChange={v => tracking.updateSetLog(exercise.id, setIdx, 'reps', v)}
                                   textColor={colors.text}
-                                  bgColor={isDark ? '#1c1c1c' : '#f0f0f0'}
+                                  bgColor={isDark ? swatch.gray850 : swatch.gray50}
                                   visibleItems={3}
                                 />
                               </Animated.View>
@@ -681,7 +684,7 @@ export default function LiveTrackScreen() {
           onPress={() => setPickerVisible(true)}
           activeOpacity={0.85}
         >
-          <PlatformIcon name="plus" size={18} color="#fff" />
+          <PlatformIcon name="plus" size={18} color={WHITE} />
           <Text style={styles.fabText}>Add Exercise</Text>
         </TouchableOpacity>
       </View>
@@ -722,20 +725,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   headerTitle: {
-    fontSize: 16,
+    fontSize: TYPE_SIZE.callout,
     ...FONT.bold,
     letterSpacing: -0.2,
     textAlign: 'center',
   },
   headerElapsed: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.medium,
     textAlign: 'center',
     marginTop: 1,
     letterSpacing: 0.5,
   },
   titleInput: {
-    fontSize: 16,
+    fontSize: TYPE_SIZE.callout,
     ...FONT.bold,
     letterSpacing: -0.2,
     textAlign: 'center',
@@ -746,12 +749,12 @@ const styles = StyleSheet.create({
   finishBtn: {
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 20,
+    borderRadius: radius.group,
   },
   finishBtnText: {
-    fontSize: 14,
+    fontSize: TYPE_SIZE.small,
     ...FONT.bold,
-    color: '#fff',
+    color: WHITE,
     letterSpacing: 0.2,
   },
   // Scroll
@@ -763,7 +766,7 @@ const styles = StyleSheet.create({
   // Empty state
   emptyCard: {
     borderWidth: 1.5,
-    borderRadius: 20,
+    borderRadius: radius.group,
     padding: 32,
     alignItems: 'center',
     gap: 12,
@@ -772,17 +775,17 @@ const styles = StyleSheet.create({
   emptyIconWrap: {
     width: 60,
     height: 60,
-    borderRadius: 30,
+    borderRadius: radiusStep.r30,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptyTitle: {
-    fontSize: 17,
+    fontSize: TYPE_SIZE.body,
     ...FONT.bold,
     letterSpacing: -0.2,
   },
   emptySubtitle: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.regular,
     textAlign: 'center',
     lineHeight: 18,
@@ -797,18 +800,18 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   exerciseName: {
-    fontSize: 16,
+    fontSize: TYPE_SIZE.callout,
     ...FONT.bold,
     letterSpacing: -0.2,
   },
   exerciseMuscle: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.medium,
     marginTop: 1,
   },
   // Log card (matches workout tab logSetsCard)
   logCard: {
-    borderRadius: 26,
+    borderRadius: radiusStep.r26,
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -822,7 +825,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   setColLabel: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.bold,
     letterSpacing: 0.4,
     textAlign: 'center' as const,
@@ -847,12 +850,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    borderRadius: 999,
+    borderRadius: radius.pill,
     paddingHorizontal: 11,
     paddingVertical: 6,
   },
   addSetText: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.semibold,
   },
   // FAB
@@ -869,16 +872,16 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 24,
     paddingVertical: 14,
-    borderRadius: 999,
-    shadowColor: '#000',
+    borderRadius: radius.pill,
+    shadowColor: BLACK,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 10,
     elevation: 8,
   },
   fabText: {
-    fontSize: 15,
+    fontSize: TYPE_SIZE.subhead,
     ...FONT.bold,
-    color: '#fff',
+    color: WHITE,
   },
 });

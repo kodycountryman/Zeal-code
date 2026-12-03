@@ -17,7 +17,7 @@ import {
   type DataVariant,
   type ProOverride,
 } from '@/constants/devFlags';
-import { FONT, IOS_TEXT } from '@/constants/typography';
+import { FONT, IOS_TEXT } from '@/theme/type';
 import DesignGalleryDrawer from '@/components/drawers/DesignGalleryDrawer';
 
 /** Dev-only panel: live glass + native-UI breakers, Pro/paywall states, test-data state. */

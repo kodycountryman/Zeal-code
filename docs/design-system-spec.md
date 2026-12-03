@@ -1,5 +1,7 @@
 # Design system ("hooks"): spec (DRAFT, 2026-12-01)
 
+> Update 2026-12-03: the migration is finished. The shims and the audit baseline described below are gone; `npm run audit:theme` now fails on any hardcoded value. `theme/README.md` is current.
+
 Status: **draft, open questions answered 2026-12-01, awaiting final go. Nothing built.** Parked in `docs/ROADMAP.md`; becomes a phase only when the owner promotes it.
 
 ## 1. Goal

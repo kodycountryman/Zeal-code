@@ -10,6 +10,10 @@ import {
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
+import { SEMANTIC, withAlpha } from '@/theme/color';
+import { swatch } from '@/theme/palette';
+import { TYPE_SIZE } from '@/theme/type';
+import { radiusStep, radius } from '@/theme/shape';
 
 function HealthImportBanner() {
   const { colors, accent, isDark } = useZealTheme();
@@ -62,11 +66,11 @@ function HealthImportBanner() {
   });
 
   const hasDups = dupCount > 0;
-  const bannerColor = hasDups ? '#f59e0b' : '#22c55e';
+  const bannerColor = hasDups ? swatch.amber500 : SEMANTIC.success;
   const bannerBg = isDark
-    ? hasDups ? 'rgba(245,158,11,0.12)' : 'rgba(34,197,94,0.10)'
-    : hasDups ? 'rgba(245,158,11,0.10)' : 'rgba(34,197,94,0.08)';
-  const borderColor = hasDups ? 'rgba(245,158,11,0.35)' : 'rgba(34,197,94,0.30)';
+    ? hasDups ? withAlpha(swatch.amber500, 0.12) : withAlpha(SEMANTIC.success, 0.1)
+    : hasDups ? withAlpha(swatch.amber500, 0.1) : withAlpha(SEMANTIC.success, 0.08);
+  const borderColor = hasDups ? withAlpha(swatch.amber500, 0.35) : withAlpha(SEMANTIC.success, 0.3);
 
   const label = hasDups
     ? dupCount === 1
@@ -136,7 +140,7 @@ const styles = StyleSheet.create({
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 22,
+    borderRadius: radiusStep.r22,
     borderCurve: 'continuous',
     paddingHorizontal: 16,
     paddingVertical: 13,
@@ -145,7 +149,7 @@ const styles = StyleSheet.create({
   iconWrap: {
     width: 32,
     height: 32,
-    borderRadius: 10,
+    borderRadius: radiusStep.r10,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -155,25 +159,25 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   label: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     fontWeight: '600' as const,
     letterSpacing: -0.1,
   },
   sub: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     fontWeight: '400' as const,
   },
   reviewChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 20,
+    borderRadius: radius.group,
     paddingHorizontal: 10,
     paddingVertical: 5,
     gap: 2,
     flexShrink: 0,
   },
   reviewText: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     fontWeight: '600' as const,
   },
 });

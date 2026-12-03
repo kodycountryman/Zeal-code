@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useAppContext } from '@/context/AppContext';
 import { useWorkoutTracking, useRestTimeRemaining } from '@/context/WorkoutTrackingContext';
-import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
+import { WORKOUT_STYLE_COLORS, BRAND_ORANGE } from '@/theme/color';
 import { planSession, formatStepTarget, type SessionStep } from '@/services/workoutSession';
 import {
   syncWorkoutSession,
@@ -123,7 +123,7 @@ export default function LiveActivitySync() {
     void syncWorkoutSession({
       meta: {
         workoutName: workout.split || 'Workout',
-        accentHex: WORKOUT_STYLE_COLORS[workout.style] ?? '#f87116',
+        accentHex: WORKOUT_STYLE_COLORS[workout.style] ?? BRAND_ORANGE,
         setsTotal: plan.totalCount,
         setsDone: plan.doneCount,
       },

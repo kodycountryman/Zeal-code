@@ -3,6 +3,7 @@ import { Platform, type StyleProp, type ViewStyle } from 'react-native';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import type { SFSymbol } from 'sf-symbols-typescript';
 import { type AppIconName, SF_SYMBOL_MAP, LUCIDE_MAP } from '@/constants/iconMap';
+import { WHITE } from '@/theme/color';
 
 type PlatformIconProps = {
   name: AppIconName;
@@ -21,7 +22,7 @@ type PlatformIconProps = {
 export function PlatformIcon({
   name,
   size = 24,
-  color = '#ffffff',
+  color = WHITE,
   strokeWidth,
   fill,
   style,

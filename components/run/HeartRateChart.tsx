@@ -3,7 +3,9 @@ import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Path, Defs, LinearGradient, Stop, Line, Circle } from 'react-native-svg';
 import { useZealTheme } from '@/context/AppContext';
 import { Split } from '@/types/run';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
+import { SEMANTIC, white, black } from '@/theme/color';
+import { radius } from '@/theme/shape';
 
 interface Props {
   splits: Split[];
@@ -90,25 +92,25 @@ export default function HeartRateChart({
         <Svg width="100%" height={VIEW_H} viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} preserveAspectRatio="none">
           <Defs>
             <LinearGradient id="hrGradient" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#ef4444" stopOpacity={0.35} />
-              <Stop offset="1" stopColor="#ef4444" stopOpacity={0.02} />
+              <Stop offset="0" stopColor={SEMANTIC.danger} stopOpacity={0.35} />
+              <Stop offset="1" stopColor={SEMANTIC.danger} stopOpacity={0.02} />
             </LinearGradient>
           </Defs>
           <Path d={areaPath} fill="url(#hrGradient)" />
-          <Path d={linePath} stroke="#ef4444" strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+          <Path d={linePath} stroke={SEMANTIC.danger} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
           {avgLineY !== null && (
             <Line
               x1={PADDING_X}
               x2={VIEW_W - PADDING_X}
               y1={avgLineY}
               y2={avgLineY}
-              stroke={isDark ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.3)'}
+              stroke={isDark ? white(0.3) : black(0.3)}
               strokeWidth={1}
               strokeDasharray="4 4"
             />
           )}
           {coords.map((c, i) => (
-            <Circle key={i} cx={c.x} cy={c.y} r={2.5} fill="#ef4444" />
+            <Circle key={i} cx={c.x} cy={c.y} r={2.5} fill={SEMANTIC.danger} />
           ))}
         </Svg>
 
@@ -121,7 +123,7 @@ export default function HeartRateChart({
           {averageHeartRate ? (
             <View style={styles.statItem}>
               <Text style={[styles.statLabel, { color: colors.textMuted }]}>AVG</Text>
-              <Text style={[styles.statValue, { color: '#ef4444' }]}>{averageHeartRate}</Text>
+              <Text style={[styles.statValue, { color: SEMANTIC.danger }]}>{averageHeartRate}</Text>
             </View>
           ) : null}
           {averageHeartRate && maxHeartRate ? (
@@ -130,7 +132,7 @@ export default function HeartRateChart({
           {maxHeartRate ? (
             <View style={styles.statItem}>
               <Text style={[styles.statLabel, { color: colors.textMuted }]}>MAX</Text>
-              <Text style={[styles.statValue, { color: '#ef4444' }]}>{maxHeartRate}</Text>
+              <Text style={[styles.statValue, { color: SEMANTIC.danger }]}>{maxHeartRate}</Text>
             </View>
           ) : null}
         </View>
@@ -144,26 +146,26 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   chartBox: {
-    borderRadius: 12,
+    borderRadius: radius.sub,
     borderWidth: 1,
     overflow: 'hidden',
     position: 'relative',
   },
   empty: {
-    borderRadius: 12,
+    borderRadius: radius.sub,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 12,
   },
   emptyText: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.medium,
     textAlign: 'center',
   },
   axisLabel: {
     position: 'absolute',
-    fontSize: 9,
+    fontSize: TYPE_SIZE.tiny,
     ...FONT.semibold,
     paddingHorizontal: 4,
     paddingVertical: 2,
@@ -187,12 +189,12 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   statLabel: {
-    fontSize: 9,
+    fontSize: TYPE_SIZE.tiny,
     ...FONT.bold,
     letterSpacing: 0.6,
   },
   statValue: {
-    fontSize: 16,
+    fontSize: TYPE_SIZE.callout,
     ...FONT.bold,
   },
   statDivider: {

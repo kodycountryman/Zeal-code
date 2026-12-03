@@ -2,16 +2,18 @@ import React from 'react';
 import { View } from 'react-native';
 import Svg, { Defs, LinearGradient, Stop, Circle, Polygon, Path } from 'react-native-svg';
 import type { PlanMedalMode, PlanMedalTier } from '@/services/planMedals';
+import { WHITE, BRAND_ORANGE } from '@/theme/color';
+import { swatch } from '@/theme/palette';
 
 const PALETTE: Record<PlanMedalTier, { a: string; b: string; ring: string; glyph: string }> = {
-  bronze: { a: '#e0a070', b: '#9a5a2c', ring: '#7a431d', glyph: '#fff2e4' },
-  silver: { a: '#f2f4f7', b: '#9aa3ad', ring: '#6b7480', glyph: '#ffffff' },
-  gold: { a: '#ffe27a', b: '#e0a419', ring: '#b07a08', glyph: '#fff9dc' },
+  bronze: { a: swatch.bronze300, b: swatch.bronze600, ring: swatch.bronze800, glyph: swatch.peach50 },
+  silver: { a: swatch.silver50, b: swatch.silver500, ring: swatch.slate500, glyph: WHITE },
+  gold: { a: swatch.gold200, b: swatch.gold500, ring: swatch.gold700, glyph: swatch.gold50 },
 };
 const RIBBON: Record<PlanMedalMode, [string, string]> = {
-  strength: ['#f87116', '#c2540a'],
-  run: ['#3b82f6', '#1d4ed8'],
-  hybrid: ['#a855f7', '#7e22ce'],
+  strength: [BRAND_ORANGE, swatch.orange700],
+  run: [swatch.blue500, swatch.blue700],
+  hybrid: [swatch.purple500, swatch.purple700],
 };
 
 /** Plan medal: same family as the Advent medals (ribbon, rim, face) with a check mark and the plan type's ribbon colour. */

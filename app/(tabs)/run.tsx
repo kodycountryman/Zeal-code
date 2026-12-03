@@ -70,9 +70,12 @@ import { runAudioService } from '@/services/runAudioService';
 import { openWorkoutProfileDrawer } from './workout';
 import { runTrackingService } from '@/services/runTrackingService';
 import { prTypeLabel } from '@/services/runPRService';
-import { FONT } from '@/constants/typography';
+import { FONT } from '@/theme/type';
 import { askChoice, notice } from '@/services/confirm';
 import { toast } from '@/services/toast';
+import { BRAND_ORANGE, withAlpha } from '@/theme/color';
+import { swatch } from '@/theme/palette';
+import { radiusStep, radius as shapeRadius } from '@/theme/shape';
 
 /** Share of the screen height the live map takes. */
 const LIVE_MAP_HEIGHT = 0.38;
@@ -86,18 +89,18 @@ const RUN_TYPE_OPTIONS: { value: RunType; label: string }[] = [
   { value: 'recovery', label: 'Recovery' },
 ];
 
-const RUN_BLUE = '#3b82f6';
+const RUN_BLUE = SEMANTIC.info;
 /** Date (YYYY-MM-DD) the rest-day run setup was revealed; it stays revealed for that day. */
 const RUN_REST_REVEAL_KEY = '@zeal_run_rest_reveal_v1';
 
 /** Accent color per run type — used for pill highlights and HR zone labels. */
 const RUN_TYPE_COLORS: Record<string, string> = {
-  free:     '#6b7280', // gray
-  easy:     '#22c55e', // green
-  tempo:    '#f97316', // orange
-  long_run: '#3b82f6', // blue
-  interval: '#a855f7', // purple
-  recovery: '#14b8a6', // teal
+  free:     swatch.coolGray500, // gray
+  easy:     SEMANTIC.success, // green
+  tempo:    swatch.orange500, // orange
+  long_run: SEMANTIC.info, // blue
+  interval: swatch.purple500, // purple
+  recovery: swatch.teal500, // teal
 };
 
 /**
@@ -105,12 +108,12 @@ const RUN_TYPE_COLORS: Record<string, string> = {
  * No field exists on DayPrescription for this; we derive it from run_type.
  */
 const HR_ZONE_FOR_RUN_TYPE: Record<string, { label: string; color: string }> = {
-  recovery: { label: 'Zone 1 · Under 60% max HR',  color: '#14b8a6' },
-  easy:     { label: 'Zone 2 · 60–70% max HR',     color: '#22c55e' },
-  long_run: { label: 'Zone 2–3 · 65–75% max HR',   color: '#3b82f6' },
-  tempo:    { label: 'Zone 3–4 · 75–85% max HR',   color: '#f97316' },
-  interval: { label: 'Zone 4–5 · 85–95% max HR',   color: '#a855f7' },
-  free:     { label: 'Aerobic · Comfortable effort', color: '#6b7280' },
+  recovery: { label: 'Zone 1 · Under 60% max HR',  color: swatch.teal500 },
+  easy:     { label: 'Zone 2 · 60–70% max HR',     color: SEMANTIC.success },
+  long_run: { label: 'Zone 2–3 · 65–75% max HR',   color: SEMANTIC.info },
+  tempo:    { label: 'Zone 3–4 · 75–85% max HR',   color: swatch.orange500 },
+  interval: { label: 'Zone 4–5 · 85–95% max HR',   color: swatch.purple500 },
+  free:     { label: 'Aerobic · Comfortable effort', color: swatch.coolGray500 },
 };
 
 function formatDistance(meters: number, units: 'imperial' | 'metric'): string {
@@ -746,7 +749,7 @@ export default function RunScreen() {
 
           <View style={styles.topBar}>
             <View style={styles.activeTopBarLeft}>
-              <View style={[styles.liveDot, { backgroundColor: isPaused ? colors.textMuted : '#22c55e' }]} />
+              <View style={[styles.liveDot, { backgroundColor: isPaused ? colors.textMuted : SEMANTIC.success }]} />
               <Text style={[styles.activeStatusLabel, { color: isPaused ? colors.textMuted : colors.text }]}>
                 {isPaused ? 'PAUSED' : 'TRACKING'}
               </Text>
@@ -1145,8 +1148,8 @@ function runBadgeToAchievement(b: RunBadge): Achievement {
 const styles = StyleSheet.create({
   // Glass pill that floats over the content just above the bottom bar's round button.
   floatingPillSlot: { position: 'absolute', right: 20, bottom: 98, zIndex: 10 },
-  floatingPill: { height: 38, borderRadius: 19, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  floatingPillText: { fontSize: 14, ...FONT.semibold },
+  floatingPill: { height: 38, borderRadius: radiusStep.r19, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  floatingPillText: { fontSize: TYPE_SIZE.small, ...FONT.semibold },
   floatingPillRow: { flexDirection: 'row', gap: space[2] },
   liveMapSlot: { paddingHorizontal: GUTTER, paddingVertical: space[2] },
   liveMap: { borderRadius: radius.card, borderCurve: 'continuous' },
@@ -1157,7 +1160,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   summaryTitle: {
-    fontSize: 24,
+    fontSize: TYPE_SIZE.title1,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -0.5,
   },
@@ -1184,7 +1187,7 @@ const styles = StyleSheet.create({
   headerGearBtn: {
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: radiusStep.r16,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
@@ -1197,15 +1200,15 @@ const styles = StyleSheet.create({
   liveDot: {
     width: 8,
     height: 8,
-    borderRadius: 4,
+    borderRadius: shapeRadius.bar,
   },
   activeStatusLabel: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.bold,
     letterSpacing: 1.2,
   },
   runTypeLabel: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.semibold,
     letterSpacing: 0.8,
   },
@@ -1237,7 +1240,7 @@ const styles = StyleSheet.create({
   section: { gap: space[2], marginBottom: space[4] },
   setup: { gap: space[2], marginBottom: space[4] },
   // Rest day: room for the frost's copy over the run setup card.
-  frostedSetup: { minHeight: 170, borderRadius: 26, overflow: 'hidden' },
+  frostedSetup: { minHeight: 170, borderRadius: radiusStep.r26, overflow: 'hidden' },
   runTypeCard: {
     gap: 9,
   },
@@ -1247,7 +1250,7 @@ const styles = StyleSheet.create({
   },
   runTypeChip: {
     borderWidth: 1,
-    borderRadius: 20,
+    borderRadius: shapeRadius.group,
     paddingHorizontal: 13,
     paddingVertical: 7,
     minHeight: 34,
@@ -1255,7 +1258,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   runTypeChipText: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.semibold,
     letterSpacing: 0,
   },
@@ -1276,14 +1279,14 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 12,
-    backgroundColor: 'rgba(248,113,22,0.08)',
+    borderRadius: shapeRadius.sub,
+    backgroundColor: withAlpha(BRAND_ORANGE, 0.08),
     borderWidth: 1,
-    borderColor: 'rgba(248,113,22,0.2)',
+    borderColor: withAlpha(BRAND_ORANGE, 0.2),
   },
   gpsBannerText: {
     flex: 1,
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.medium,
   },
   // GPS (secondary) + Start Run (primary) side-by-side row — mirrors the

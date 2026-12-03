@@ -4,10 +4,11 @@ import Drawer from '@/components/ui/Drawer';
 import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
 import { GroupedSection, OptionRow } from '@/components/drawers/GroupedList';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
-import { TRAINING_SPLITS } from '@/constants/colors';
+import { TRAINING_SPLITS, WHITE } from '@/theme/color';
 import { WORKOUT_STYLE_KEYS as STYLE_OPTIONS } from '@/constants/workoutStyles';
 import { SESSION_DURATION_OPTIONS as DURATION_CHIPS } from '@/services/planConstants';
-import { FONT, IOS_TEXT } from '@/constants/typography';
+import { FONT, IOS_TEXT } from '@/theme/type';
+import { radiusStep } from '@/theme/shape';
 
 interface Props {
   visible: boolean;
@@ -110,6 +111,6 @@ export default function StartAnotherWorkoutSheet({ visible, onClose, onComplete 
 }
 
 const styles = StyleSheet.create({
-  fallbackAction: { height: 32, paddingHorizontal: 14, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  fallbackActionText: { color: '#fff', ...IOS_TEXT.subheadline, ...FONT.semibold },
+  fallbackAction: { height: 32, paddingHorizontal: 14, borderRadius: radiusStep.r16, alignItems: 'center', justifyContent: 'center' },
+  fallbackActionText: { color: WHITE, ...IOS_TEXT.subheadline, ...FONT.semibold },
 });

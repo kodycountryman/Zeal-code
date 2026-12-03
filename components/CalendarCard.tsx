@@ -9,10 +9,11 @@ import {
 } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
-import { getContrastTextColor, WORKOUT_STYLE_COLORS } from '@/constants/colors';
+import { getContrastTextColor, WORKOUT_STYLE_COLORS, SEMANTIC, white, black } from '@/theme/color';
 import type { PlannedWorkout } from '@/context/AppContext';
 import { Card } from '@/components/ui';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
+import { radiusStep, radius } from '@/theme/shape';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CELL_WIDTH = 50;
@@ -142,8 +143,8 @@ export default function CalendarCard({
               const isRunPlanned = plannedRunDates?.has(day.fullDate) ?? false;
               const planned = plannedMap[day.fullDate];
               const plannedColor = planned ? (WORKOUT_STYLE_COLORS[planned.style] ?? accent) : null;
-              const RUN_DOT_COLOR = '#3b82f6';
-              const COMBO_DOT_COLOR = '#ef4444';
+              const RUN_DOT_COLOR = SEMANTIC.info;
+              const COMBO_DOT_COLOR = SEMANTIC.danger;
               const shouldShowRunDot = isRunCompleted || isRunPlanned;
               const hasMultiplePlans = shouldShowRunDot && !!plannedColor;
 
@@ -219,7 +220,7 @@ export default function CalendarCard({
                     <View
                       style={[
                         styles.dayDivider,
-                        { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)' },
+                        { backgroundColor: isDark ? white(0.06) : black(0.06) },
                       ]}
                       pointerEvents="none"
                     />
@@ -237,7 +238,7 @@ export default function CalendarCard({
           testID="calendar-streak"
           activeOpacity={0.7}
         >
-          <View style={[styles.streakSquare, { flex: 1, backgroundColor: isDark ? 'rgba(0,0,0,0.30)' : 'rgba(0,0,0,0.10)' }]}>
+          <View style={[styles.streakSquare, { flex: 1, backgroundColor: isDark ? black(0.3) : black(0.1) }]}>
             <PlatformIcon name="flame" size={19} color={accent} fill={accent} />
             <Text
               style={[styles.streakCount, { color: accent }]}
@@ -270,7 +271,7 @@ const styles = StyleSheet.create({
     flex: 1,
     position: 'relative',
     overflow: 'hidden',
-    borderRadius: 0,
+    borderRadius: radiusStep.r0,
     paddingVertical: 10,
   },
   row: {
@@ -280,8 +281,8 @@ const styles = StyleSheet.create({
     minHeight: 84,
   },
   calendarBtn: {
-    borderTopRightRadius: 12,
-    borderBottomRightRadius: 12,
+    borderTopRightRadius: radius.sub,
+    borderBottomRightRadius: radius.sub,
     width: 64,
     alignItems: 'center',
     justifyContent: 'center',
@@ -312,22 +313,22 @@ const styles = StyleSheet.create({
     width: StyleSheet.hairlineWidth,
     height: 44,
     marginHorizontal: Math.round(CELL_GAP / 2),
-    borderRadius: 999,
+    borderRadius: radius.pill,
   },
   dayAbbr: {
-    fontSize: 10,
+    fontSize: TYPE_SIZE.micro,
     ...FONT.medium,
     letterSpacing: 0.4,
   },
   dayNumContainer: {
     width: 38,
     height: 38,
-    borderRadius: 11,
+    borderRadius: radiusStep.r11,
     alignItems: 'center',
     justifyContent: 'center',
   },
   dayNum: {
-    fontSize: 19,
+    fontSize: TYPE_SIZE.heading,
     ...FONT.semibold,
     letterSpacing: -0.3,
   },
@@ -339,7 +340,7 @@ const styles = StyleSheet.create({
   plannedDot: {
     width: 5,
     height: 5,
-    borderRadius: 2.5,
+    borderRadius: radiusStep.r2_5,
   },
   dotPlaceholder: {
     width: 5,
@@ -357,7 +358,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   streakCount: {
-    fontSize: 18,
+    fontSize: TYPE_SIZE.lead,
     ...FONT.bold,
     letterSpacing: -0.3,
   },

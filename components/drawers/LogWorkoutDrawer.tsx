@@ -19,7 +19,9 @@ import { useRun } from '@/context/RunContext';
 import { WORKOUT_STYLE_KEYS, MUSCLE_GROUPS } from '@/constants/workoutStyles';
 import { getZealExerciseDatabase } from '@/mocks/exerciseDatabase';
 import { METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
-import { FONT, IOS_TEXT } from '@/constants/typography';
+import { FONT, IOS_TEXT } from '@/theme/type';
+import { WHITE } from '@/theme/color';
+import { radiusStep } from '@/theme/shape';
 
 // ─────────────────────────────────────────────────────────────────
 // "Log a Workout" — add a workout you did outside Zeal.
@@ -280,7 +282,7 @@ export default function LogWorkoutDrawer({ visible, onClose }: Props) {
                         accessibilityRole="button"
                         accessibilityState={{ selected: on }}
                       >
-                        <Text style={[styles.quickPillText, { color: on ? '#fff' : colors.text }]}>{m}</Text>
+                        <Text style={[styles.quickPillText, { color: on ? WHITE : colors.text }]}>{m}</Text>
                       </Pressable>
                     );
                   })}
@@ -480,12 +482,12 @@ export default function LogWorkoutDrawer({ visible, onClose }: Props) {
 const styles = StyleSheet.create({
   pickerWrap: { paddingHorizontal: 8, paddingBottom: 8, alignItems: 'center' },
   quickRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 },
-  quickPill: { minWidth: 48, height: 34, paddingHorizontal: 12, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  quickPill: { minWidth: 48, height: 34, paddingHorizontal: 12, borderRadius: radiusStep.r17, alignItems: 'center', justifyContent: 'center' },
   quickPillText: { ...IOS_TEXT.subheadline, ...FONT.semibold },
   empty: { ...IOS_TEXT.subheadline, ...FONT.regular, marginHorizontal: 16, marginBottom: 20, textAlign: 'center' },
   setRow: { minHeight: 52, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 },
   setLabel: { ...IOS_TEXT.body, ...FONT.regular },
-  setInput: { width: 64, height: 34, borderRadius: 10, textAlign: 'center', ...IOS_TEXT.body, ...FONT.medium, padding: 0 },
+  setInput: { width: 64, height: 34, borderRadius: radiusStep.r10, textAlign: 'center', ...IOS_TEXT.body, ...FONT.medium, padding: 0 },
   setUnit: { ...IOS_TEXT.subheadline, ...FONT.regular },
   searchRow: { minHeight: 48, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
   searchInput: { flex: 1, ...IOS_TEXT.body, ...FONT.regular, paddingVertical: 10 },

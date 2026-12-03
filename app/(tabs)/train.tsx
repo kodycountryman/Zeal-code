@@ -51,7 +51,8 @@ import { IS_IOS_27 } from '@/constants/platform';
 import MiniSessionBar from '@/components/train/MiniSessionBar';
 import WorkoutScreen, { openWorkoutProfileDrawer, openWorkoutFocus } from './workout';
 import RunScreen, { openRunSettingsDrawer } from './run';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
+import { radiusStep, radius } from '@/theme/shape';
 
 // Shared timing for the content slide, gear entrance, and title crossfade.
 // `withTiming` (not `withSpring`) because a spring's tail-end overshoot was
@@ -403,7 +404,7 @@ const styles = StyleSheet.create({
   avatarBtn: {
     width: 34,
     height: 34,
-    borderRadius: 17,
+    borderRadius: radiusStep.r17,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
@@ -412,7 +413,7 @@ const styles = StyleSheet.create({
   avatarImage: {
     width: 34,
     height: 34,
-    borderRadius: 17,
+    borderRadius: radiusStep.r17,
   },
   // Title cross-fade container: two stacked Animated.Texts. The first drives
   // layout (so the avatar + title width stays correct); the second is
@@ -422,7 +423,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 20,
+    fontSize: TYPE_SIZE.title3,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -0.5,
   },
@@ -432,7 +433,7 @@ const styles = StyleSheet.create({
     top: 0,
   },
   headerClock: {
-    borderRadius: 999,
+    borderRadius: radius.pill,
     paddingHorizontal: 12,
     paddingVertical: 5,
   },
@@ -451,14 +452,14 @@ const styles = StyleSheet.create({
     gap: 6,
     height: 34,
     paddingHorizontal: 14,
-    borderRadius: 999,
+    borderRadius: radius.pill,
   },
   focusPillText: {
-    fontSize: 14,
+    fontSize: TYPE_SIZE.small,
     ...FONT.semibold,
   },
   headerClockText: {
-    fontSize: 17,
+    fontSize: TYPE_SIZE.body,
     ...FONT.bold,
     letterSpacing: 0.2,
     fontVariant: ['tabular-nums'],

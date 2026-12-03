@@ -8,9 +8,11 @@ import { formatPace } from '@/services/runTrackingService';
 import type { DayPrescription } from '@/services/planEngine';
 import type { RunLog, RunUnits } from '@/types/run';
 import { METERS_PER_KM, METERS_PER_MILE } from '@/types/run';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
+import { SEMANTIC, white, black, withAlpha } from '@/theme/color';
+import { radiusStep } from '@/theme/shape';
 
-const RUN_BLUE = '#3b82f6';
+const RUN_BLUE = SEMANTIC.info;
 
 interface Props {
   todayPrescription?: DayPrescription | null;
@@ -75,9 +77,9 @@ function RunPlanOverviewCard({
 }: Props) {
   const { colors, isDark } = useZealTheme();
   const cardBorder = completedRun
-    ? (isDark ? 'rgba(59,130,246,0.28)' : 'rgba(59,130,246,0.18)')
-    : (isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)');
-  const rowPressBg = isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)';
+    ? (isDark ? withAlpha(SEMANTIC.info, 0.28) : withAlpha(SEMANTIC.info, 0.18))
+    : (isDark ? white(0.08) : black(0.07));
+  const rowPressBg = isDark ? white(0.04) : black(0.03);
   const isRunDay = todayPrescription?.activity_type === 'run' && !todayPrescription.is_rest;
   const isRestDay = todayPrescription?.is_rest || todayPrescription?.activity_type === 'rest';
 
@@ -175,7 +177,7 @@ export default memo(RunPlanOverviewCard);
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 26,
+    borderRadius: radiusStep.r26,
     borderWidth: 1,
     overflow: 'hidden',
     paddingHorizontal: 20,
@@ -201,23 +203,23 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   label: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.medium,
     letterSpacing: 0,
   },
   pulseDot: {
     width: 6,
     height: 6,
-    borderRadius: 3,
+    borderRadius: radiusStep.r3,
   },
   title: {
-    fontSize: 28,
+    fontSize: TYPE_SIZE.stat,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -0.5,
     lineHeight: 32,
   },
   restTitle: {
-    fontSize: 19,
+    fontSize: TYPE_SIZE.heading,
     ...FONT.bold,
     letterSpacing: 0,
     lineHeight: 25,
@@ -236,15 +238,15 @@ const styles = StyleSheet.create({
   },
   completedLabel: {
     ...FONT.medium,
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
   },
   completedTitle: {
     ...FONT.bold,
-    fontSize: 15,
+    fontSize: TYPE_SIZE.subhead,
     flex: 1,
   },
   completedPace: {
     ...FONT.bold,
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
   },
 });

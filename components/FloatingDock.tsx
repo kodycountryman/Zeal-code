@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
 
 function fmtElapsed(sec: number): string {
   const h = Math.floor(sec / 3600);
@@ -47,7 +47,10 @@ import { useZealTheme } from '@/context/AppContext';
 import { useTourTarget } from '@/context/AppTourContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useDockQuickActions } from '@/components/dock/useDockQuickActions';
-import { SWIFT_SPRING, SWIFT_REANIMATED_SPRING } from '@/constants/animation';
+import { SWIFT_SPRING, SWIFT_REANIMATED_SPRING } from '@/theme/motion';
+import { white, black, withAlpha, rgbaOf } from '@/theme/color';
+import { swatch } from '@/theme/palette';
+import { radiusStep, radius } from '@/theme/shape';
 
 type TabDef = {
   key: 'home' | 'train';
@@ -115,18 +118,18 @@ export default function FloatingDock() {
   const g = parseInt(bgHex.slice(3, 5), 16);
   const b = parseInt(bgHex.slice(5, 7), 16);
   const darkGradient: [string, string, string, string, string] = [
-    `rgba(${r},${g},${b},1)`,
-    `rgba(${r},${g},${b},0.96)`,
-    `rgba(${r},${g},${b},0.75)`,
-    `rgba(${r},${g},${b},0.3)`,
-    `rgba(${r},${g},${b},0)`,
+    rgbaOf(r, g, b, 1),
+    rgbaOf(r, g, b, 0.96),
+    rgbaOf(r, g, b, 0.75),
+    rgbaOf(r, g, b, 0.3),
+    rgbaOf(r, g, b, 0),
   ];
   const gradientHeight = 180;
 
   const dockBlurTint = isDark ? 'dark' : 'light';
   const dockBorderColor = colors.glass.controlStrong;
   // Inner stroke removed — Apple doesn't double-border
-  const inactiveIconColor = isDark ? 'rgba(255,255,255,0.50)' : 'rgba(0,0,0,0.50)';
+  const inactiveIconColor = isDark ? white(0.5) : black(0.5);
 
   // ───── Active tab index (derived from pathname) ─────
   const activeIndex = useMemo(() => {
@@ -354,11 +357,11 @@ export default function FloatingDock() {
                       bubbleAnimatedStyle,
                       {
                         backgroundColor: isDark
-                          ? 'rgba(255,255,255,0.20)'
-                          : 'rgba(255,255,255,0.70)',
+                          ? white(0.2)
+                          : white(0.7),
                         borderColor: isDark
-                          ? 'rgba(255,255,255,0.12)'
-                          : 'rgba(255,255,255,0.50)',
+                          ? white(0.12)
+                          : white(0.5),
                         shadowColor: accent,
                       },
                     ]}
@@ -464,7 +467,7 @@ export default function FloatingDock() {
                     style={[
                       styles.menuPill,
                       {
-                        backgroundColor: isDark ? 'rgba(28,28,30,0.92)' : 'rgba(255,255,255,0.92)',
+                        backgroundColor: isDark ? withAlpha(swatch.iosGray6, 0.92) : white(0.92),
                         borderColor: colors.glass.controlStrong,
                         shadowColor: colors.shadow,
                       },
@@ -587,7 +590,7 @@ const styles = StyleSheet.create({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 999,
+    borderRadius: radius.pill,
     borderWidth: 1,
     paddingHorizontal: 0,
     paddingVertical: 5,
@@ -625,7 +628,7 @@ const styles = StyleSheet.create({
     left: 0,
     bottom: 2,
     // width comes from bubbleAnimatedStyle
-    borderRadius: 999,
+    borderRadius: radius.pill,
     borderWidth: 1,
     overflow: 'hidden',
     shadowOffset: { width: 0, height: 0 },
@@ -641,7 +644,7 @@ const styles = StyleSheet.create({
   plusButton: {
     aspectRatio: 1,
     flex: 1,
-    borderRadius: 999,
+    borderRadius: radius.pill,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -657,7 +660,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   modalDark: {
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: black(0.45),
   },
   menuContent: {
     flex: 1,
@@ -674,7 +677,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
-    borderRadius: 999,
+    borderRadius: radius.pill,
     borderWidth: 1,
     paddingVertical: 14,
     paddingHorizontal: 20,
@@ -687,12 +690,12 @@ const styles = StyleSheet.create({
   menuPillIcon: {
     width: 36,
     height: 36,
-    borderRadius: 999,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   menuPillLabel: {
-    fontSize: 16,
+    fontSize: TYPE_SIZE.callout,
     ...FONT.semibold,
     flex: 1,
   },
@@ -708,7 +711,7 @@ const styles = StyleSheet.create({
     gap: 7,
     paddingVertical: 9,
     paddingHorizontal: 16,
-    borderRadius: 999,
+    borderRadius: radius.pill,
     borderWidth: 1,
     overflow: 'hidden',
     shadowOffset: { width: 0, height: 2 },
@@ -719,16 +722,16 @@ const styles = StyleSheet.create({
   resumePillDot: {
     width: 6,
     height: 6,
-    borderRadius: 3,
+    borderRadius: radiusStep.r3,
   },
   resumePillText: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.semibold,
     flex: 1,
     maxWidth: 160,
   },
   resumePillTimer: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.bold,
     letterSpacing: 0.5,
   },

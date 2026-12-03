@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { View, StyleSheet, Dimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ZEAL_ACCENT_COLORS } from '@/constants/colors';
+import { ZEAL_ACCENT_COLORS } from '@/theme/color';
 
 const { width, height } = Dimensions.get('window');
 

@@ -1,18 +1,15 @@
 #!/usr/bin/env node
-// Design-system guard. Counts hardcoded UI values outside theme/ and fails if any file got WORSE
-// than the saved baseline (or a new file has any). The baseline can only go down.
+// Design-system guard. Fails on ANY hardcoded UI value outside theme/.
 //
-//   npm run audit:theme            check against the baseline
-//   npm run audit:theme -- --update   rewrite the baseline (only after migrating, never to hide new violations)
+//   npm run audit:theme
 //
 // What counts: raw hex colors, rgba(...), borderRadius: N, fontSize: N, Alert.alert(.
-// Scanned: app/, components/, context/ (theme/ and constants/ shims are exempt).
+// Scanned: app/, components/, context/ (theme/ is where values live).
 
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const BASELINE = path.join(__dirname, 'theme-baseline.json');
 const DIRS = ['app', 'components', 'context'];
 const EXT = new Set(['.ts', '.tsx']);
 
@@ -56,36 +53,13 @@ for (const f of files) {
   if (c) current[rel] = c;
 }
 
-const sum = (obj) => Object.values(obj).reduce((a, v) => a + v.total, 0);
-
-if (process.argv.includes('--update')) {
-  fs.writeFileSync(BASELINE, JSON.stringify(current, null, 1) + '\n');
-  console.log(`[theme-audit] baseline written: ${Object.keys(current).length} files, ${sum(current)} hardcoded values`);
-  process.exit(0);
-}
-
-if (!fs.existsSync(BASELINE)) {
-  console.error('[theme-audit] no baseline. Run: npm run audit:theme -- --update');
+const found = Object.entries(current);
+if (found.length) {
+  console.error('[theme-audit] FAIL: hardcoded values outside theme/. Use tokens from @/theme (see theme/README.md):');
+  for (const [file, c] of found) {
+    const what = Object.entries(c).filter(([k]) => k !== 'total').map(([k, v]) => `${k} ${v}`).join(', ');
+    console.error(`  ${file}: ${what}`);
+  }
   process.exit(1);
 }
-const base = JSON.parse(fs.readFileSync(BASELINE, 'utf8'));
-
-const worse = [];
-for (const [file, c] of Object.entries(current)) {
-  const b = base[file];
-  if (!b) worse.push(`${file}: new file with ${c.total} hardcoded values (${fmt(c)})`);
-  else if (c.total > b.total) worse.push(`${file}: ${b.total} -> ${c.total} (${fmt(c)})`);
-}
-
-function fmt(c) {
-  return Object.entries(c).filter(([k]) => k !== 'total').map(([k, v]) => `${k} ${v}`).join(', ');
-}
-
-const baseTotal = sum(base);
-const curTotal = sum(current);
-if (worse.length) {
-  console.error('[theme-audit] FAIL: new hardcoded values outside theme/. Use tokens from @/theme (see theme/README.md):');
-  worse.forEach((w) => console.error('  ' + w));
-  process.exit(1);
-}
-console.log(`[theme-audit] ok: ${curTotal} hardcoded values (baseline ${baseTotal}${curTotal < baseTotal ? `, ${baseTotal - curTotal} fewer: run with --update to lock it in` : ''})`);
+console.log(`[theme-audit] ok: ${files.length} files, 0 hardcoded values`);

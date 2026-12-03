@@ -5,12 +5,11 @@ import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import PlanDayPreviewDrawer from '@/components/drawers/PlanDayPreviewDrawer';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
-import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
+import { WORKOUT_STYLE_COLORS, SEMANTIC, withAlpha } from '@/theme/color';
 import { PHASE_DISPLAY_NAMES, PHASE_COLORS } from '@/services/planConstants';
 import type { PlanPhase } from '@/services/planConstants';
 import type { DayPrescription } from '@/services/planEngine';
 import { getEventMilestones } from '@/services/planEngine';
-import { SEMANTIC, withAlpha } from '@/theme/color';
 import { radius, space } from '@/theme/shape';
 import { text } from '@/theme/type';
 

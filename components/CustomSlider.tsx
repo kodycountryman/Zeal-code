@@ -4,6 +4,7 @@ import { GestureDetector, Gesture } from 'react-native-gesture-handler';
 import { IS_IOS_27 } from '@/constants/platform';
 import { useNativeUI } from '@/services/breakers';
 import { Slider, isSliderAvailable } from '@/modules/zeal-native-sheet/src';
+import { BLACK } from '@/theme/color';
 
 const THUMB_W = 28;
 const THUMB_H = 22;
@@ -202,7 +203,7 @@ const styles = StyleSheet.create({
     top: -(20 / 2),
   },
   thumb: {
-    shadowColor: '#000',
+    shadowColor: BLACK,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 3,

@@ -359,6 +359,10 @@ export const white = (alpha: number) => withAlpha(WHITE, alpha);
 export const black = (alpha: number) => withAlpha(BLACK, alpha);
 export const grey = (alpha: number) => withAlpha('#808080', alpha);
 
+/** `rgba()` / `rgb()` from channels worked out at run time (gradients and glows built from a picked color). */
+export const rgbaOf = (r: number, g: number, b: number, alpha: number) => `rgba(${r},${g},${b},${alpha})`;
+export const rgbOf = (channels: string) => `rgb(${channels})`;
+
 /** Soft accent fill (selected chips, pills, icon tiles). */
 export function accentSoft(accent: string, alpha = 0.14): string {
   return withAlpha(accent, alpha);

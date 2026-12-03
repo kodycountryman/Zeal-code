@@ -11,7 +11,7 @@ import { Platform } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { GroupedSection, ListRow, FieldRow, NotesRow, SwitchRow } from '@/components/drawers/GroupedList';
 import { drawerNative } from '@/theme/drawer';
-import { space } from '@/theme/shape';
+import { space, radiusStep } from '@/theme/shape';
 import Button from '@/components/Button';
 import { useZealTheme } from '@/context/AppContext';
 import { useRun } from '@/context/RunContext';
@@ -26,13 +26,15 @@ import { captureAndShareRun } from '@/services/runShareService';
 import { DrawerLookContext } from '@/components/drawers/drawerLook';
 import { RunLog, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
 import { confirm, notice } from '@/services/confirm';
+import { white, black, withAlpha } from '@/theme/color';
+import { swatch } from '@/theme/palette';
 
 type Mode = 'post_run' | 'log_view';
 
 /** Frosted winter glass for the groups of an Advent run. */
-const WINTER_GROUP = { backgroundColor: 'rgba(170,205,255,0.10)', borderColor: 'rgba(200,225,255,0.28)', borderWidth: 1 } as const;
+const WINTER_GROUP = { backgroundColor: withAlpha(swatch.blue200, 0.1), borderColor: withAlpha(swatch.blue150, 0.28), borderWidth: 1 } as const;
 
 /** One titled block of the summary, drawn like a section of any other drawer. */
 function Block({ winter, title, footer, children }: { winter: boolean; title?: string; footer?: string; children: React.ReactNode }) {
@@ -308,13 +310,13 @@ export default function RunSummary({
               {zones.map(zone => (
                 <View key={zone.label} style={{ gap: 3 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={{ ...FONT.semibold, fontSize: 12, color: zone.color }}>{zone.label}</Text>
-                    <Text style={{ ...FONT.medium, fontSize: 11, color: colors.textMuted }}>
+                    <Text style={{ ...FONT.semibold, fontSize: TYPE_SIZE.caption, color: zone.color }}>{zone.label}</Text>
+                    <Text style={{ ...FONT.medium, fontSize: TYPE_SIZE.mini, color: colors.textMuted }}>
                       {formatZoneDuration(zone.durationSeconds)} · {Math.round(zone.percentage * 100)}%
                     </Text>
                   </View>
-                  <View style={{ height: 6, borderRadius: 3, backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)', overflow: 'hidden' }}>
-                    <View style={{ width: `${Math.round(zone.percentage * 100)}%`, height: 6, borderRadius: 3, backgroundColor: zone.color }} />
+                  <View style={{ height: 6, borderRadius: radiusStep.r3, backgroundColor: isDark ? white(0.08) : black(0.06), overflow: 'hidden' }}>
+                    <View style={{ width: `${Math.round(zone.percentage * 100)}%`, height: 6, borderRadius: radiusStep.r3, backgroundColor: zone.color }} />
                   </View>
                 </View>
               ))}
@@ -426,7 +428,7 @@ export default function RunSummary({
             style={{ alignItems: 'center', paddingVertical: 8 }}
             activeOpacity={0.6}
           >
-            <Text style={{ ...FONT.medium, fontSize: 13, color: colors.textMuted }}>Discard run</Text>
+            <Text style={{ ...FONT.medium, fontSize: TYPE_SIZE.footnote, color: colors.textMuted }}>Discard run</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -500,7 +502,7 @@ const styles = StyleSheet.create({
   container: { gap: drawerNative.sectionGap },
   hero: { alignItems: 'center', paddingVertical: space[5] },
   heroValue: {
-    fontSize: 48,
+    fontSize: TYPE_SIZE.heroNumber,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -1.5,
   },
@@ -520,13 +522,13 @@ const styles = StyleSheet.create({
   ratingButton: {
     flex: 1,
     paddingVertical: 14,
-    borderRadius: 14,
+    borderRadius: radiusStep.r14,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   ratingValue: {
-    fontSize: 18,
+    fontSize: TYPE_SIZE.lead,
     ...FONT.bold,
   },
   ratingLegendRow: {
@@ -535,12 +537,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   ratingLegendText: {
-    fontSize: 10,
+    fontSize: TYPE_SIZE.micro,
     ...FONT.medium,
     letterSpacing: 0.3,
   },
   notesReadOnly: {
-    fontSize: 14,
+    fontSize: TYPE_SIZE.small,
     ...FONT.regular,
     lineHeight: 20,
     paddingVertical: 6,

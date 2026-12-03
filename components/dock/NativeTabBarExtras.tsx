@@ -10,7 +10,8 @@ import Animated, {
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { PlatformIcon } from '@/components/PlatformIcon';
-import { FONT, IOS_TEXT } from '@/constants/typography';
+import { FONT, IOS_TEXT } from '@/theme/type';
+import { radius } from '@/theme/shape';
 
 // ─────────────────────────────────────────────────────────────────
 // Live-session helpers for the iOS 27+ bottom bar (see ZealTabBar.tsx): the
@@ -85,7 +86,7 @@ const styles = StyleSheet.create({
   accessoryDot: {
     width: 8,
     height: 8,
-    borderRadius: 4,
+    borderRadius: radius.bar,
   },
   accessoryTitle: {
     flex: 1,

@@ -6,6 +6,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Drawer from '@/components/ui/Drawer';
 import { GroupedSection, OptionRow, SwitchRow } from '@/components/drawers/GroupedList';
 import { drawerNative } from '@/theme/drawer';
+import { BRAND_ORANGE, white, withAlpha } from '@/theme/color';
+import { swatch } from '@/theme/palette';
+import { TYPE_SIZE } from '@/theme/type';
+import { radiusStep, radius } from '@/theme/shape';
 
 interface Props {
   visible: boolean;
@@ -28,12 +32,12 @@ const SWATCH_PREVIEWS: Partial<Record<AppTheme, {
   bg: string; card: string; accent: string; text: string; sub: string; caption: string;
 }>> = {
   earth: {
-    bg: '#f2ede3', card: '#faf6ee', accent: '#b0653a', text: '#3b3128',
-    sub: '#7d7264', caption: 'Warm sand, espresso, and terracotta',
+    bg: swatch.sand, card: swatch.cream, accent: swatch.terracotta, text: swatch.espresso,
+    sub: swatch.taupe, caption: 'Warm sand, espresso, and terracotta',
   },
   mythril: {
-    bg: '#16151d', card: '#201e2b', accent: '#8b78f0', text: '#e8e6f2',
-    sub: '#9a94b8', caption: 'Deep violet dark with soft purple',
+    bg: swatch.mythrilBg, card: swatch.mythrilCard, accent: swatch.periwinkle, text: swatch.lavender50,
+    sub: swatch.lavenderGray, caption: 'Deep violet dark with soft purple',
   },
 };
 
@@ -99,7 +103,7 @@ export default function ColorThemeDrawer({ visible, onClose }: Props) {
       {localTheme === 'zeal' && (
         <View style={styles.themePreview}>
           <LinearGradient
-            colors={['#191715', '#1f1715']}
+            colors={[swatch.earthInk, swatch.umber]}
             style={styles.zealPreview}
           >
             <View style={styles.zealCircle1} />
@@ -113,12 +117,12 @@ export default function ColorThemeDrawer({ visible, onClose }: Props) {
       {localTheme === 'neon' && (
         <View style={styles.themePreview}>
           <LinearGradient
-            colors={['#06060f', '#0d0d1e']}
+            colors={[swatch.neonInk, swatch.neonCard]}
             style={styles.neonPreview}
           >
             <View style={styles.neonTitleRow}>
-              <PlatformIcon name="zap" size={18} color="#00e5ff" />
-              <Text style={[styles.neonPreviewText, { color: '#00e5ff' }]}>NEON</Text>
+              <PlatformIcon name="zap" size={18} color={swatch.neonCyan} />
+              <Text style={[styles.neonPreviewText, { color: swatch.neonCyan }]}>NEON</Text>
             </View>
             <Text style={styles.neonSub}>Electric cyan on deep dark</Text>
           </LinearGradient>
@@ -159,17 +163,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    borderRadius: 12,
+    borderRadius: radius.sub,
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 10,
     alignSelf: 'stretch',
   },
-  swatchAccentDot: { width: 18, height: 18, borderRadius: 9 },
+  swatchAccentDot: { width: 18, height: 18, borderRadius: radiusStep.r9 },
   swatchLines: { flex: 1, gap: 5 },
-  swatchLineWide: { height: 6, borderRadius: 3, width: '70%', opacity: 0.85 },
-  swatchLineNarrow: { height: 5, borderRadius: 2.5, width: '45%', opacity: 0.5 },
-  swatchCaption: { fontSize: 11, textAlign: 'center' },
+  swatchLineWide: { height: 6, borderRadius: radiusStep.r3, width: '70%', opacity: 0.85 },
+  swatchLineNarrow: { height: 5, borderRadius: radiusStep.r2_5, width: '45%', opacity: 0.5 },
+  swatchCaption: { fontSize: TYPE_SIZE.mini, textAlign: 'center' },
   zealPreview: {
     height: 80,
     alignItems: 'center',
@@ -181,8 +185,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 120,
     height: 120,
-    borderRadius: 60,
-    backgroundColor: 'rgba(248,113,22,0.12)',
+    borderRadius: radiusStep.r60,
+    backgroundColor: withAlpha(BRAND_ORANGE, 0.12),
     top: -30,
     left: -20,
   },
@@ -190,8 +194,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 100,
     height: 100,
-    borderRadius: 50,
-    backgroundColor: 'rgba(139,92,246,0.1)',
+    borderRadius: radiusStep.r50,
+    backgroundColor: withAlpha(swatch.violet500, 0.1),
     bottom: -20,
     right: 20,
   },
@@ -199,12 +203,12 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 80,
     height: 80,
-    borderRadius: 40,
-    backgroundColor: 'rgba(34,197,94,0.08)',
+    borderRadius: radiusStep.r40,
+    backgroundColor: withAlpha(swatch.green500, 0.08),
     top: 10,
     right: 60,
   },
-  zealPreviewText: { color: 'rgba(255,255,255,0.7)', fontSize: 12, textAlign: 'center', zIndex: 1 },
+  zealPreviewText: { color: white(0.7), fontSize: TYPE_SIZE.caption, textAlign: 'center', zIndex: 1 },
   neonPreview: {
     height: 80,
     alignItems: 'center',
@@ -212,6 +216,6 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   neonTitleRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6 },
-  neonPreviewText: { fontSize: 22, fontWeight: '900' as const, letterSpacing: 4 },
-  neonSub: { color: 'rgba(200,200,255,0.5)', fontSize: 11 },
+  neonPreviewText: { fontSize: TYPE_SIZE.title, fontWeight: '900' as const, letterSpacing: 4 },
+  neonSub: { color: withAlpha(swatch.lavender200, 0.5), fontSize: TYPE_SIZE.mini },
 });

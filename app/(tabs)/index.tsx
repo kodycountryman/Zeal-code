@@ -57,7 +57,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import PopupCard from '@/components/ui/PopupCard';
 import { PRO_GOLD } from '@/services/proGate';
 import StartAnotherWorkoutSheet from '@/components/StartAnotherWorkoutSheet';
-import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
+import { WORKOUT_STYLE_COLORS, WHITE, BLACK, BRAND_ORANGE, white, black } from '@/theme/color';
 import { HOME_FORCE_MODE } from '@/constants/devFlags';
 import { PRO_STYLES_SET } from '@/services/proGate';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
@@ -74,8 +74,9 @@ import TabHeader from '@/components/TabHeader';
 import NativeHeaderScreen from '@/components/NativeHeaderScreen';
 import SeventyFiveHardChecklist from '@/components/SeventyFiveHardChecklist';
 import { useTourTarget, useAppTour } from '@/context/AppTourContext';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
 import { minutesLabel } from '@/utils/duration';
+import { radiusStep, radius } from '@/theme/shape';
 
 function getLocalDateStr(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -298,10 +299,10 @@ export default function HomeScreen() {
 
   const [anotherWorkoutVisible, setAnotherWorkoutVisible] = useState(false);
 
-  const cardBorder = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+  const cardBorder = isDark ? white(0.06) : black(0.06);
 
   const miniCardShadow = !isDark ? {
-    shadowColor: '#000',
+    shadowColor: BLACK,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
     shadowRadius: 8,
@@ -1089,17 +1090,17 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   genProgressText: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.medium,
   },
   genProgressTrack: {
     height: 3,
-    borderRadius: 1.5,
+    borderRadius: radiusStep.r1_5,
     overflow: 'hidden',
   },
   genProgressFill: {
     height: '100%',
-    borderRadius: 1.5,
+    borderRadius: radiusStep.r1_5,
   },
   scrollContent: {
     paddingHorizontal: 16,
@@ -1115,13 +1116,13 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   bibleText: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     fontStyle: 'italic',
     textAlign: 'center',
     lineHeight: 18,
   },
   day1Card: {
-    borderRadius: 26,
+    borderRadius: radiusStep.r26,
     paddingHorizontal: 20,
     paddingTop: 18,
     paddingBottom: 18,
@@ -1134,19 +1135,19 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 16,
     paddingVertical: 14,
-    borderRadius: 18,
+    borderRadius: radiusStep.r18,
     borderWidth: 1,
   },
   addPlanIconWrap: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: radiusStep.r18,
     alignItems: 'center',
     justifyContent: 'center',
   },
   addPlanText: {
     flex: 1,
-    fontSize: 15,
+    fontSize: TYPE_SIZE.subhead,
     ...FONT.semibold,
     letterSpacing: -0.1,
   },
@@ -1156,13 +1157,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   day1Heading: {
-    fontSize: 28,
+    fontSize: TYPE_SIZE.stat,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -0.5,
     lineHeight: 32,
   },
   day1Sub: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.regular,
     letterSpacing: 0.1,
     marginTop: 2,
@@ -1179,24 +1180,24 @@ const styles = StyleSheet.create({
   streakCircle: {
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: radiusStep.r16,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   streakDayLabel: {
-    fontSize: 10,
+    fontSize: TYPE_SIZE.micro,
     ...FONT.regular,
     letterSpacing: 0.2,
   },
   day1Cta: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.semibold,
     letterSpacing: 0.2,
     marginTop: -4,
   },
   bibleRef: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     fontStyle: 'italic',
     textAlign: 'center',
   },
@@ -1209,20 +1210,20 @@ const styles = StyleSheet.create({
   },
   miniCard: {
     flex: 1,
-    borderRadius: 26,
+    borderRadius: radiusStep.r26,
     paddingHorizontal: 16,
     paddingVertical: 16,
     alignItems: 'center',
     gap: 6,
   },
   miniLabel: {
-    fontSize: 10,
+    fontSize: TYPE_SIZE.micro,
     fontWeight: '600',
     letterSpacing: 0.8,
     textAlign: 'center',
   },
   miniValue: {
-    fontSize: 22,
+    fontSize: TYPE_SIZE.title,
     ...FONT.bold,
     letterSpacing: -0.5,
     textAlign: 'center',
@@ -1234,7 +1235,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 26,
+    borderRadius: radiusStep.r26,
     padding: 14,
     overflow: 'hidden',
   },
@@ -1247,7 +1248,7 @@ const styles = StyleSheet.create({
   todayCardIcon: {
     width: 40,
     height: 40,
-    borderRadius: 12,
+    borderRadius: radius.sub,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1256,7 +1257,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   todayCardTitle: {
-    fontSize: 15,
+    fontSize: TYPE_SIZE.subhead,
     ...FONT.semibold,
     letterSpacing: -0.2,
   },
@@ -1266,24 +1267,24 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   todayCardSub: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     fontWeight: '500' as const,
   },
   drawerBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.65)',
+    backgroundColor: black(0.65),
     justifyContent: 'flex-end',
   },
   drawerSheet: {
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
+    borderTopLeftRadius: radiusStep.r26,
+    borderTopRightRadius: radiusStep.r26,
     padding: 22,
     paddingBottom: 44,
   },
   drawerHandle: {
     width: 36,
     height: 4,
-    borderRadius: 2,
+    borderRadius: radiusStep.r2,
     alignSelf: 'center',
     marginBottom: 16,
   },
@@ -1297,7 +1298,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   drawerTitle: {
-    fontSize: 22,
+    fontSize: TYPE_SIZE.title,
     ...FONT.bold,
     letterSpacing: -0.5,
   },
@@ -1308,13 +1309,13 @@ const styles = StyleSheet.create({
   },
   durationChip: {
     borderWidth: 1.5,
-    borderRadius: 12,
+    borderRadius: radius.sub,
     paddingHorizontal: 18,
     paddingVertical: 14,
     alignItems: 'center',
   },
   durationChipText: {
-    fontSize: 15,
+    fontSize: TYPE_SIZE.subhead,
     ...FONT.semibold,
   },
   styleGrid: {
@@ -1327,49 +1328,49 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     borderWidth: 1.5,
-    borderRadius: 12,
+    borderRadius: radius.sub,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   styleChipDot: {
     width: 10,
     height: 10,
-    borderRadius: 5,
+    borderRadius: radiusStep.r5,
   },
   styleChipText: {
-    fontSize: 14,
+    fontSize: TYPE_SIZE.small,
     ...FONT.semibold,
   },
   splitChip: {
     borderWidth: 1.5,
-    borderRadius: 12,
+    borderRadius: radius.sub,
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
   splitChipText: {
-    fontSize: 14,
+    fontSize: TYPE_SIZE.small,
     ...FONT.semibold,
   },
   drawerNextBtn: {
-    backgroundColor: '#f87116',
-    borderRadius: 14,
+    backgroundColor: BRAND_ORANGE,
+    borderRadius: radiusStep.r14,
     paddingVertical: 16,
     alignItems: 'center',
   },
   drawerNextBtnText: {
-    color: '#fff',
-    fontSize: 16,
+    color: WHITE,
+    fontSize: TYPE_SIZE.callout,
     ...FONT.bold,
   },
   letsGoBtn: {
-    backgroundColor: '#f87116',
-    borderRadius: 14,
+    backgroundColor: BRAND_ORANGE,
+    borderRadius: radiusStep.r14,
     paddingVertical: 16,
     alignItems: 'center',
   },
   letsGoBtnText: {
-    color: '#fff',
-    fontSize: 16,
+    color: WHITE,
+    fontSize: TYPE_SIZE.callout,
     ...FONT.bold,
   },
 });

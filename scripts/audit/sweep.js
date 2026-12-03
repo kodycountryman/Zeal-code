@@ -18,7 +18,7 @@ Math.random = () => {
 };
 const { require: req } = require('./harness.js');
 const eng = req('services/workoutEngine.ts');
-const colors = req('constants/colors.ts');
+const colors = req('theme/color.ts');
 const SPLITS = colors.TRAINING_SPLITS;
 const COMM = { barbell:1, ez_curl_bar:1, trap_bar:1, weight_plates:1, dumbbell:1, kettlebell:1, cable_machine:1, lat_pulldown_machine:1, seated_row_machine:1, leg_press_machine:1, hack_squat_machine:1, leg_extension_machine:1, leg_curl_machine:1, pec_deck_machine:1, chest_press_machine:1, shoulder_press_machine:1, lateral_raise_machine:1, roman_chair:1, smith_machine:1, flat_bench:1, adjustable_bench:1, squat_rack:1, power_rack:1, pull_up_bar:1, dip_station:1, treadmill:1, stationary_bike:1, rowing_machine:1, assault_bike:1, ski_erg:1, plyo_box:1, battle_ropes:1, jump_rope:1, medicine_ball:1, slam_ball:1, sled:1, ab_wheel:1, resistance_bands:1, foam_roller:1 };
 const ALL_IDS = req('mocks/equipmentData.ts').ALL_EQUIPMENT_IDS;

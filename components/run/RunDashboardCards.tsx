@@ -5,11 +5,13 @@ import { Card } from '@/components/ui';
 import RunMap from '@/components/run/RunMap';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
-import { FONT, IOS_TEXT } from '@/constants/typography';
+import { FONT, IOS_TEXT, TYPE_SIZE } from '@/theme/type';
 import { METERS_PER_MILE, METERS_PER_KM, type RunLog, type RunPR, type RunUnits } from '@/types/run';
 import { prTypeLabel } from '@/services/runPRService';
+import { BRAND_ORANGE, withAlpha } from '@/theme/color';
+import { radiusStep, radius } from '@/theme/shape';
 
-const RUN_ORANGE = '#f87116';
+const RUN_ORANGE = BRAND_ORANGE;
 
 const fmtDist = (m: number, u: RunUnits, digits = 1) =>
   `${(m / (u === 'metric' ? METERS_PER_KM : METERS_PER_MILE)).toFixed(digits)} ${u === 'metric' ? 'km' : 'mi'}`;
@@ -237,8 +239,8 @@ export function RunWeekTrend({
                   <View
                     style={{
                       height: Math.max(w > 0 ? 4 : 3, (w / peak) * 26),
-                      borderRadius: 4,
-                      backgroundColor: w > 0 ? (isNow ? RUN_ORANGE : 'rgba(248,113,22,0.45)') : colors.glass.controlStrong,
+                      borderRadius: radius.bar,
+                      backgroundColor: w > 0 ? (isNow ? RUN_ORANGE : withAlpha(BRAND_ORANGE, 0.45)) : colors.glass.controlStrong,
                     }}
                   />
                 </View>
@@ -282,26 +284,26 @@ const styles = StyleSheet.create({
   label: { ...IOS_TEXT.footnote, ...FONT.semibold, letterSpacing: 0.4 },
   ringRow: { flexDirection: 'row', alignItems: 'center', gap: 18, marginTop: 12 },
   ringCenter: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
-  ringValue: { fontSize: 28, lineHeight: 32, ...FONT.bold },
+  ringValue: { fontSize: TYPE_SIZE.stat, lineHeight: 32, ...FONT.bold },
   ringUnit: { ...IOS_TEXT.footnote, ...FONT.medium },
   ringSide: { flex: 1 },
   goalText: { ...IOS_TEXT.headline },
   goalSub: { ...IOS_TEXT.footnote, ...FONT.regular, marginTop: 2 },
   dayStrip: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 },
   dayCol: { alignItems: 'center', gap: 5 },
-  dayDot: { width: 16, height: 16, borderRadius: 8 },
+  dayDot: { width: 16, height: 16, borderRadius: radius.meta },
   dayLabel: { ...IOS_TEXT.caption1, ...FONT.medium },
-  thumb: { height: 150, borderRadius: 0, borderWidth: 0 },
+  thumb: { height: 150, borderRadius: radiusStep.r0, borderWidth: 0 },
   lastBody: { padding: 18 },
   lastHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   lastStats: { flexDirection: 'row', gap: 12, marginTop: 10 },
   statLabel: { ...IOS_TEXT.caption1, ...FONT.regular },
-  statBig: { fontSize: 24, lineHeight: 30, ...FONT.bold },
+  statBig: { fontSize: TYPE_SIZE.title1, lineHeight: 30, ...FONT.bold },
   statValue: { ...IOS_TEXT.body, ...FONT.semibold },
   trendRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 },
   trendTitle: { ...IOS_TEXT.headline },
   prGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
-  prCell: { width: '48.5%', borderRadius: 14, borderCurve: 'continuous', padding: 12 },
+  prCell: { width: '48.5%', borderRadius: radiusStep.r14, borderCurve: 'continuous', padding: 12 },
   trend: { paddingVertical: 12, paddingHorizontal: 16 },
   trendHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
   barsRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginTop: 8, height: 26 },
@@ -311,5 +313,5 @@ const styles = StyleSheet.create({
   axisText: { ...IOS_TEXT.caption1, ...FONT.regular },
   prRow: { flexDirection: 'row', gap: 10 },
   prCard: { paddingVertical: 9, paddingHorizontal: 8, gap: 1, alignItems: 'center' },
-  prValue: { fontSize: 20, lineHeight: 24, ...FONT.bold },
+  prValue: { fontSize: TYPE_SIZE.title3, lineHeight: 24, ...FONT.bold },
 });

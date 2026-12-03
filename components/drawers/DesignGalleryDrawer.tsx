@@ -19,6 +19,7 @@ import {
   accentSoft,
   haptic,
   radius,
+  swatch,
   text,
 } from '@/theme';
 
@@ -99,6 +100,14 @@ export default function DesignGalleryDrawer({ visible, onClose }: Props) {
         <GroupedSection title="Training styles">
           <View style={styles.swatchRow}>
             {Object.entries(WORKOUT_STYLE_COLORS).map(([name, c]) => (
+              <Swatch key={name} label={name} color={c} />
+            ))}
+          </View>
+        </GroupedSection>
+
+        <GroupedSection title="Palette">
+          <View style={styles.swatchRow}>
+            {Object.entries(swatch).map(([name, c]) => (
               <Swatch key={name} label={name} color={c} />
             ))}
           </View>

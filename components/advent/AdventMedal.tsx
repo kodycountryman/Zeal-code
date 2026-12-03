@@ -2,12 +2,14 @@ import React from 'react';
 import { View } from 'react-native';
 import Svg, { Defs, LinearGradient, Stop, Circle, Polygon, Path } from 'react-native-svg';
 import type { MedalTier } from '@/services/adventChallenge';
+import { WHITE } from '@/theme/color';
+import { swatch } from '@/theme/palette';
 
 const PALETTE: Record<MedalTier, { a: string; b: string; ring: string; glyph: string }> = {
-  bronze: { a: '#e0a070', b: '#9a5a2c', ring: '#7a431d', glyph: '#fff2e4' },
-  silver: { a: '#f2f4f7', b: '#9aa3ad', ring: '#6b7480', glyph: '#ffffff' },
-  gold: { a: '#ffe27a', b: '#e0a419', ring: '#b07a08', glyph: '#fff9dc' },
-  wreath: { a: '#ffe27a', b: '#d99512', ring: '#14532d', glyph: '#fff9dc' },
+  bronze: { a: swatch.bronze300, b: swatch.bronze600, ring: swatch.bronze800, glyph: swatch.peach50 },
+  silver: { a: swatch.silver50, b: swatch.silver500, ring: swatch.slate500, glyph: WHITE },
+  gold: { a: swatch.gold200, b: swatch.gold500, ring: swatch.gold700, glyph: swatch.gold50 },
+  wreath: { a: swatch.gold200, b: swatch.gold600, ring: swatch.green900, glyph: swatch.gold50 },
 };
 
 /** A Christmas medal: ribbon, rim, face with a star (wreath tier gets a holly ring). Locked = dimmed. */
@@ -25,15 +27,15 @@ export default function AdventMedal({ tier, size = 84, locked = false }: { tier:
           </LinearGradient>
         </Defs>
         {/* ribbon */}
-        <Polygon points="30,0 50,0 58,40 40,40" fill="#d6282f" />
-        <Polygon points="70,0 50,0 42,40 60,40" fill="#1f8a4c" />
+        <Polygon points="30,0 50,0 58,40 40,40" fill={swatch.red600} />
+        <Polygon points="70,0 50,0 42,40 60,40" fill={swatch.green700} />
         {/* medal */}
         <Circle cx={W / 2} cy={72} r={40} fill={p.ring} />
         <Circle cx={W / 2} cy={72} r={36} fill={`url(#${id})`} />
         {tier === 'wreath' ? (
           <>
-            <Circle cx={W / 2} cy={72} r={31} fill="none" stroke="#1f8a4c" strokeWidth={5} strokeDasharray="9 4" strokeLinecap="round" />
-            <Circle cx={W / 2} cy={72} r={31} fill="none" stroke="#d6282f" strokeWidth={2} strokeDasharray="1 24" strokeLinecap="round" />
+            <Circle cx={W / 2} cy={72} r={31} fill="none" stroke={swatch.green700} strokeWidth={5} strokeDasharray="9 4" strokeLinecap="round" />
+            <Circle cx={W / 2} cy={72} r={31} fill="none" stroke={swatch.red600} strokeWidth={2} strokeDasharray="1 24" strokeLinecap="round" />
           </>
         ) : (
           <Circle cx={W / 2} cy={72} r={30} fill="none" stroke={p.glyph} strokeOpacity={0.55} strokeWidth={1.5} />

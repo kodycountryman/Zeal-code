@@ -6,7 +6,10 @@ import { useZealTheme } from '@/context/AppContext';
 import { useRun } from '@/context/RunContext';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import GlassCard from '@/components/GlassCard';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
+import { white, black, withAlpha } from '@/theme/color';
+import { swatch } from '@/theme/palette';
+import { radiusStep, radius } from '@/theme/shape';
 
 interface Props {
   variant?: 'solid' | 'glass';
@@ -58,10 +61,10 @@ export default function TreadmillPanel({ variant = 'glass' }: Props) {
     buzz();
   }, [run]);
 
-  const tileBg = isDark ? 'rgba(38,38,38,0.55)' : 'rgba(255,255,255,0.55)';
-  const tileBorder = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)';
-  const btnBg = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)';
-  const btnBorder = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)';
+  const tileBg = isDark ? withAlpha(swatch.gray775, 0.55) : white(0.55);
+  const tileBorder = isDark ? white(0.06) : black(0.05);
+  const btnBg = isDark ? white(0.06) : black(0.05);
+  const btnBorder = isDark ? white(0.08) : black(0.07);
 
   const Stepper = ({
     label,
@@ -162,7 +165,7 @@ export default function TreadmillPanel({ variant = 'glass' }: Props) {
 const styles = StyleSheet.create({
   card: {
     padding: 16,
-    borderRadius: 22,
+    borderRadius: radiusStep.r22,
     gap: 12,
   },
   headerRow: {
@@ -171,7 +174,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   headerText: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.bold,
     letterSpacing: 1.2,
   },
@@ -181,14 +184,14 @@ const styles = StyleSheet.create({
   },
   stepper: {
     flex: 1,
-    borderRadius: 18,
+    borderRadius: radiusStep.r18,
     borderWidth: 1,
     paddingVertical: 14,
     paddingHorizontal: 14,
     gap: 6,
   },
   stepperLabel: {
-    fontSize: 10,
+    fontSize: TYPE_SIZE.micro,
     ...FONT.bold,
     letterSpacing: 0.8,
   },
@@ -198,13 +201,13 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   stepperValue: {
-    fontSize: 30,
+    fontSize: TYPE_SIZE.display,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -1,
     lineHeight: 34,
   },
   stepperUnit: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.medium,
   },
   stepperBtnRow: {
@@ -215,7 +218,7 @@ const styles = StyleSheet.create({
   stepperBtnLarge: {
     flex: 1,
     height: 38,
-    borderRadius: 12,
+    borderRadius: radius.sub,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -223,14 +226,14 @@ const styles = StyleSheet.create({
   stepperBtnSmall: {
     paddingHorizontal: 8,
     height: 38,
-    borderRadius: 12,
+    borderRadius: radius.sub,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     minWidth: 38,
   },
   stepperBtnSmallText: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.bold,
   },
 });

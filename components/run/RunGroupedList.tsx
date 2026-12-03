@@ -4,7 +4,8 @@ import { Card } from '@/components/ui';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import type { AppIconName } from '@/constants/iconMap';
 import { useZealTheme } from '@/context/AppContext';
-import { FONT, IOS_TEXT } from '@/constants/typography';
+import { FONT, IOS_TEXT } from '@/theme/type';
+import { radiusStep } from '@/theme/shape';
 
 export interface RunListRow {
   key: string;
@@ -66,11 +67,11 @@ export default function RunGroupedList({ rows, footer }: {
 const styles = StyleSheet.create({
   card: { paddingVertical: 2, paddingHorizontal: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 13 },
-  icon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 32, height: 32, borderRadius: radiusStep.r16, alignItems: 'center', justifyContent: 'center' },
   top: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
   title: { ...IOS_TEXT.body, ...FONT.semibold, flexShrink: 1 },
   value: { ...IOS_TEXT.subheadline, ...FONT.medium },
   sub: { ...IOS_TEXT.footnote, marginTop: 2 },
-  track: { height: 4, borderRadius: 2, marginTop: 8, overflow: 'hidden' },
-  fill: { height: 4, borderRadius: 2 },
+  track: { height: 4, borderRadius: radiusStep.r2, marginTop: 8, overflow: 'hidden' },
+  fill: { height: 4, borderRadius: radiusStep.r2 },
 });

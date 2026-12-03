@@ -10,7 +10,7 @@ import { showProGate, PRO_STYLES_SET } from '@/services/proGate';
 import { recommendTodaysSplit } from '@/utils/training';
 import { useZealTheme, useAppContext, type WorkoutOverride, type LastModifyState } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
-import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
+import { WORKOUT_STYLE_COLORS, WHITE, BRAND_ORANGE } from '@/theme/color';
 import {
   getStyleConfig,
   getDurationSteps,
@@ -24,7 +24,7 @@ import CustomSlider from '@/components/CustomSlider';
 import { ALL_EQUIPMENT_IDS } from '@/mocks/equipmentData';
 import { Drawer } from '@/components/ui';
 import { GroupedSection, ListRow, OptionRow, MenuRow } from '@/components/drawers/GroupedList';
-import { FONT, IOS_TEXT } from '@/constants/typography';
+import { FONT, IOS_TEXT } from '@/theme/type';
 import PartnerDrawer from '@/components/drawers/PartnerDrawer';
 import { usePartnerStore, type Partner } from '@/services/partners';
 
@@ -159,7 +159,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
     }
   }, [visible]);
 
-  const styleAccent = WORKOUT_STYLE_COLORS[localStyle] ?? '#f87116';
+  const styleAccent = WORKOUT_STYLE_COLORS[localStyle] ?? BRAND_ORANGE;
 
   const handleStyleSelect = useCallback((s: string) => {
     if (!hasPro && PRO_STYLES_SET.has(s)) { showProGate('workoutStyle', openPaywall); return; }
@@ -429,7 +429,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
                     value={item.val}
                     onValueChange={v => item.set(v)}
                     trackColor={{ false: colors.border, true: `${styleAccent}99` }}
-                    thumbColor="#ffffff"
+                    thumbColor={WHITE}
                     ios_backgroundColor={colors.border}
                   />
                 </>

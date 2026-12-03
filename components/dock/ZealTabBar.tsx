@@ -10,6 +10,8 @@ import { useDockQuickActions } from '@/components/dock/useDockQuickActions';
 import RunDockControls from '@/components/run/RunDockControls';
 import { useTrain } from '@/context/TrainContext';
 import { useRunDock } from '@/services/runDock';
+import { BRAND_ORANGE } from '@/theme/color';
+import { radiusStep } from '@/theme/shape';
 
 // iOS 27+ bottom bar, laid out like the Photos app: Home and Train in a glass
 // pill pinned leading, the "+" quick-actions menu as a round glass button
@@ -18,7 +20,6 @@ import { useRunDock } from '@/services/runDock';
 
 const BAR_HEIGHT = 62;
 // The "+" is always the brand orange, whatever the training-style accent (STYLE.md).
-const BRAND_ORANGE = '#f87116';
 
 const TABS: (TabBarTab & { route: string })[] = [
   { key: 'home', title: 'Home', symbol: 'house.fill', selectedSymbol: 'house.fill', route: '/' },
@@ -94,6 +95,6 @@ const styles = StyleSheet.create({
     height: 52,
     marginHorizontal: 20,
     marginBottom: 10,
-    borderRadius: 26,
+    borderRadius: radiusStep.r26,
   },
 });

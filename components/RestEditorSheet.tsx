@@ -5,6 +5,7 @@ import Drawer from '@/components/ui/Drawer';
 import { GroupedSection, ListRow, OptionRow } from '@/components/drawers/GroupedList';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
+import { radiusStep } from '@/theme/shape';
 
 // ─────────────────────────────────────────────────────────────────
 // Rest editor — a native sheet for the rest after each set of an exercise (or a
@@ -90,5 +91,5 @@ export default function RestEditorSheet({ visible, title, seconds, onClose, onCh
 
 const styles = StyleSheet.create({
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  stepBtn: { width: 40, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  stepBtn: { width: 40, height: 34, borderRadius: radiusStep.r17, alignItems: 'center', justifyContent: 'center' },
 });

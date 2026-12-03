@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { RunLog, METERS_PER_MILE, METERS_PER_KM, RoutePoint } from '@/types/run';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
 
 // Phase 9: real-map background. Lazy-load react-native-maps so the bundle
 // still loads in Expo Go (where we fall back to the SVG-only renderer).
@@ -16,16 +16,16 @@ function loadMaps(): any {
 // Dark map style matching the share-card aesthetic. Used for Google Maps
 // (Android). Apple Maps on iOS will follow the system dark mode.
 const DARK_MAP_STYLE = [
-  { elementType: 'geometry', stylers: [{ color: '#0f0f0f' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#0f0f0f' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: '#9aa0a6' }] },
+  { elementType: 'geometry', stylers: [{ color: swatch.gray925 }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: swatch.gray925 }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: swatch.gray450 }] },
   { featureType: 'poi', stylers: [{ visibility: 'off' }] },
   { featureType: 'transit', stylers: [{ visibility: 'off' }] },
-  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#2a2a2a' }] },
-  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#0f0f0f' }] },
-  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#3a3a3a' }] },
-  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0a1a2a' }] },
-  { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: '#445566' }] },
+  { featureType: 'road', elementType: 'geometry', stylers: [{ color: swatch.gray750 }] },
+  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: swatch.gray925 }] },
+  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: swatch.gray650 }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: swatch.navy850 }] },
+  { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: swatch.slate700 }] },
 ];
 
 export type ShareCardFormat = 'square' | 'story';
@@ -161,7 +161,7 @@ function buildNormalizedRouteArtwork(
  * Shareable run summary card. The ref is used by react-native-view-shot to
  * capture the rendered JSX as a PNG for the native share sheet.
  */
-const ShareCard = forwardRef<View, Props>(({ log, format, accent = '#f87116', showRoute = true, showMap = true, showSplits = false }, ref) => {
+const ShareCard = forwardRef<View, Props>(({ log, format, accent = BRAND_ORANGE, showRoute = true, showMap = true, showSplits = false }, ref) => {
   const baseWidth = format === 'story' ? 360 : 360;
   const baseHeight = format === 'story' ? 640 : 360;
 
@@ -197,7 +197,7 @@ const ShareCard = forwardRef<View, Props>(({ log, format, accent = '#f87116', sh
       ]}
     >
       <LinearGradient
-        colors={['#0f0f0f', '#1a1a1a', '#0a0a0a']}
+        colors={[swatch.gray925, swatch.gray875, swatch.gray950]}
         locations={[0, 0.5, 1]}
         style={StyleSheet.absoluteFill}
       />
@@ -235,7 +235,7 @@ const ShareCard = forwardRef<View, Props>(({ log, format, accent = '#f87116', sh
 
         {/* Route — Phase 9: real map tiles when available, SVG fallback otherwise */}
         {showRoute && log.route.length >= 2 && routeArtwork && (
-          <View style={[styles.routeWrap, { width: routeAreaW, height: routeAreaH, backgroundColor: showMap ? 'transparent' : 'rgba(255,255,255,0.06)' }]}>
+          <View style={[styles.routeWrap, { width: routeAreaW, height: routeAreaH, backgroundColor: showMap ? 'transparent' : white(0.06) }]}>
             {showMap && (
               <RouteMapBackground
                 route={log.route}
@@ -304,6 +304,9 @@ export default ShareCard;
 // Both kept in the same file so view-shot captures them as part of the card.
 
 import Svg, { Circle, Path, Text as SvgText } from 'react-native-svg';
+import { WHITE, BRAND_ORANGE, white, withAlpha } from '@/theme/color';
+import { swatch } from '@/theme/palette';
+import { radiusStep, radius } from '@/theme/shape';
 
 function RoutePathRenderer({
   path,
@@ -330,7 +333,7 @@ function RoutePathRenderer({
       />
       {splitMarkers.map(marker => (
         <React.Fragment key={marker.label}>
-          <Circle cx={marker.x} cy={marker.y} r={10} fill="#0f0f0f" stroke={color} strokeWidth={2} />
+          <Circle cx={marker.x} cy={marker.y} r={10} fill={swatch.gray925} stroke={color} strokeWidth={2} />
           <SvgText
             x={marker.x}
             y={marker.y + 3.5}
@@ -427,7 +430,7 @@ function RouteMapBackground({
   const polylineCoords = route.map(p => ({ latitude: p.latitude, longitude: p.longitude }));
 
   return (
-    <View style={[StyleSheet.absoluteFill, { width, height, overflow: 'hidden', borderRadius: 12 }]}>
+    <View style={[StyleSheet.absoluteFill, { width, height, overflow: 'hidden', borderRadius: radius.sub }]}>
       <MapView
         style={StyleSheet.absoluteFill}
         provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
@@ -445,7 +448,7 @@ function RouteMapBackground({
         showsBuildings
         toolbarEnabled={false}
         loadingEnabled
-        loadingBackgroundColor="#0f0f0f"
+        loadingBackgroundColor={swatch.gray925}
         customMapStyle={Platform.OS === 'android' ? DARK_MAP_STYLE : undefined}
         userInterfaceStyle="dark"
       >
@@ -472,7 +475,7 @@ function RouteMapBackground({
       <View
         style={[
           StyleSheet.absoluteFill,
-          { backgroundColor: 'rgba(15,15,15,0.10)' },
+          { backgroundColor: withAlpha(swatch.gray925, 0.1) },
         ]}
       />
     </View>
@@ -481,9 +484,9 @@ function RouteMapBackground({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 28,
+    borderRadius: radius.card,
     overflow: 'hidden',
-    backgroundColor: '#0a0a0a',
+    backgroundColor: swatch.gray950,
     position: 'relative',
   },
   glow: {
@@ -511,21 +514,21 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderRadius: radiusStep.r14,
+    backgroundColor: white(0.08),
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
+    borderColor: white(0.12),
   },
   headerBadgeText: {
-    fontSize: 10,
+    fontSize: TYPE_SIZE.micro,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: 1.2,
   },
   dateLabel: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.medium,
     letterSpacing: 0.3,
-    color: 'rgba(255,255,255,0.55)',
+    color: white(0.55),
   },
   hero: {
     flexDirection: 'row',
@@ -533,22 +536,22 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   heroValue: {
-    fontSize: 72,
+    fontSize: TYPE_SIZE.massive,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -3,
-    color: '#fff',
+    color: WHITE,
     lineHeight: 74,
   },
   heroUnit: {
-    fontSize: 22,
+    fontSize: TYPE_SIZE.title,
     ...FONT.semibold,
-    color: 'rgba(255,255,255,0.55)',
+    color: white(0.55),
     letterSpacing: -0.3,
   },
   routeWrap: {
     alignSelf: 'center',
     marginVertical: 4,
-    borderRadius: 12,
+    borderRadius: radius.sub,
     overflow: 'hidden',
   },
   splitStrip: {
@@ -564,33 +567,33 @@ const styles = StyleSheet.create({
     gap: 1,
     paddingHorizontal: 8,
     paddingVertical: 5,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderRadius: radiusStep.r10,
+    backgroundColor: white(0.08),
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.12)',
+    borderColor: white(0.12),
   },
   splitPillIndex: {
-    fontSize: 9,
+    fontSize: TYPE_SIZE.tiny,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: 0.4,
   },
   splitPillPace: {
-    fontSize: 10,
+    fontSize: TYPE_SIZE.micro,
     ...FONT.bold,
-    color: '#fff',
+    color: WHITE,
     letterSpacing: -0.1,
   },
   mapSplitMarker: {
     width: 22,
     height: 22,
-    borderRadius: 11,
+    borderRadius: radiusStep.r11,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#0f0f0f',
+    backgroundColor: swatch.gray925,
   },
   mapSplitMarkerText: {
-    fontSize: 10,
+    fontSize: TYPE_SIZE.micro,
     fontFamily: 'Outfit_800ExtraBold',
   },
   statsRow: {
@@ -598,7 +601,7 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: white(0.1),
     paddingVertical: 14,
   },
   statBox: {
@@ -608,24 +611,24 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   statValue: {
-    fontSize: 22,
+    fontSize: TYPE_SIZE.title,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -0.5,
   },
   statValueSuffix: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.medium,
-    color: 'rgba(255,255,255,0.55)',
+    color: white(0.55),
   },
   statLabel: {
-    fontSize: 9,
+    fontSize: TYPE_SIZE.tiny,
     ...FONT.bold,
     letterSpacing: 0.8,
-    color: 'rgba(255,255,255,0.5)',
+    color: white(0.5),
   },
   statDivider: {
     width: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: white(0.1),
   },
   footer: {
     flexDirection: 'row',
@@ -634,13 +637,13 @@ const styles = StyleSheet.create({
     marginTop: 'auto',
   },
   wordmark: {
-    fontSize: 28,
+    fontSize: TYPE_SIZE.stat,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -1,
-    color: '#fff',
+    color: WHITE,
   },
   wordmarkPlus: {
-    fontSize: 28,
+    fontSize: TYPE_SIZE.stat,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -1,
   },

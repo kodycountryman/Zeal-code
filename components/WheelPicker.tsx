@@ -1,6 +1,7 @@
 import React, { useRef, useState, useCallback, useEffect } from 'react';
 import { FlatList, View, Text } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { WHITE } from '@/theme/color';
 
 type WheelPickerValue = number | string;
 
@@ -48,7 +49,7 @@ export default function WheelPicker<T extends WheelPickerValue = number>({
   visibleItems = 3,
   suffix = '',
   formatValue,
-  textColor = '#fff',
+  textColor = WHITE,
   bgColor,
   itemHeight = ITEM_H,
   selectedFontSize = 22,

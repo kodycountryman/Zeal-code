@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { View, Animated, Easing, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { WHITE, black } from '@/theme/color';
+import { swatch } from '@/theme/palette';
 
-const BULBS = ['#ff4d4f', '#22c55e', '#ffd54a', '#ffffff'];
+const BULBS = [swatch.red400, swatch.green500, swatch.gold300, WHITE];
 
 /** One twinkling bulb. */
 function Bulb({ color, delay, size }: { color: string; delay: number; size: number }) {
@@ -79,7 +81,7 @@ function Flake({ x, size, duration, delay, sway, height, subtle }: { x: number; 
         width: size,
         height: size,
         borderRadius: size / 2,
-        backgroundColor: '#fff',
+        backgroundColor: WHITE,
         opacity: subtle ? 0.28 : 0.55 + size / 20,
         transform: [
           { translateY: y.interpolate({ inputRange: [0, 1], outputRange: [0, height + 24] }) },
@@ -114,5 +116,5 @@ export function Snowfall({ height, count = 22, style, subtle = false, slow = 1 }
 
 const styles = StyleSheet.create({
   lightRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingHorizontal: 10, height: 14 },
-  wire: { position: 'absolute', left: 0, right: 0, top: 1, height: 1.5, backgroundColor: 'rgba(0,0,0,0.35)' },
+  wire: { position: 'absolute', left: 0, right: 0, top: 1, height: 1.5, backgroundColor: black(0.35) },
 });

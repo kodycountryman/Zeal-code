@@ -17,7 +17,9 @@ import { useRouter } from 'expo-router';
 import { formatPace } from '@/services/runTrackingService';
 import { METERS_PER_MILE, METERS_PER_KM, RunUnits } from '@/types/run';
 import type { DayPrescription } from '@/services/planEngine';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
+import { SEMANTIC, white, black } from '@/theme/color';
+import { radiusStep } from '@/theme/shape';
 
 interface Props {
   /** Today's run prescription (when on a hybrid/run plan) */
@@ -26,7 +28,7 @@ interface Props {
   onPress?: () => void;
 }
 
-const RUN_BLUE = '#3b82f6';
+const RUN_BLUE = SEMANTIC.info;
 
 function formatDistance(meters: number, units: RunUnits): string {
   if (units === 'metric') return `${(meters / METERS_PER_KM).toFixed(2)} km`;
@@ -80,7 +82,7 @@ function RunOverviewCard({ todayPrescription, variant = 'solid', onPress }: Prop
     opacity: pulseOpacity.value,
   }));
 
-  const cardBorder = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)';
+  const cardBorder = isDark ? white(0.08) : black(0.07);
   const cardShadow = !isDark
     ? {
         shadowColor: RUN_BLUE,
@@ -159,7 +161,7 @@ function RunOverviewCard({ todayPrescription, variant = 'solid', onPress }: Prop
                 {ranToday ? "Today's Run · Done" : "Today's Run"}
               </Text>
             </View>
-            <PlatformIcon name="chevron-right" size={16} color="rgba(255,255,255,0.28)" />
+            <PlatformIcon name="chevron-right" size={16} color={white(0.28)} />
           </View>
 
           <Text style={[styles.title, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>
@@ -175,7 +177,7 @@ function RunOverviewCard({ todayPrescription, variant = 'solid', onPress }: Prop
 
           {weeklyGoalMeters && weeklyGoalMeters > 0 && (
             <View style={styles.weeklyRow}>
-              <View style={[styles.weeklyTrack, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }]}>
+              <View style={[styles.weeklyTrack, { backgroundColor: isDark ? white(0.08) : black(0.06) }]}>
                 <View style={[styles.weeklyFill, { width: `${weeklyProgressPct * 100}%`, backgroundColor: RUN_BLUE }]} />
               </View>
               <Text style={[styles.weeklyText, { color: colors.textMuted }]}>
@@ -192,7 +194,7 @@ export default memo(RunOverviewCard);
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 26,
+    borderRadius: radiusStep.r26,
     paddingHorizontal: 20,
     paddingTop: 18,
     paddingBottom: 18,
@@ -213,16 +215,16 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   label: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.medium,
   },
   pulseDot: {
     width: 6,
     height: 6,
-    borderRadius: 3,
+    borderRadius: radiusStep.r3,
   },
   title: {
-    fontSize: 24,
+    fontSize: TYPE_SIZE.title1,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -0.5,
     lineHeight: 28,
@@ -239,15 +241,15 @@ const styles = StyleSheet.create({
   },
   weeklyTrack: {
     height: 4,
-    borderRadius: 2,
+    borderRadius: radiusStep.r2,
     overflow: 'hidden',
   },
   weeklyFill: {
     height: '100%',
-    borderRadius: 2,
+    borderRadius: radiusStep.r2,
   },
   weeklyText: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.regular,
   },
 });

@@ -4,7 +4,10 @@ import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
+import { withAlpha } from '@/theme/color';
+import { swatch } from '@/theme/palette';
+import { radiusStep } from '@/theme/shape';
 
 // ─────────────────────────────────────────────────────────────────
 // FrostReveal — a frosted pane over a workout that the plan says to skip today.
@@ -70,7 +73,7 @@ export default function FrostReveal({
         accessibilityLabel={`${eyebrow}. ${title} ${subtitle}`}
       >
         <BlurView intensity={isDark ? 38 : 30} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: isDark ? 'rgba(20,20,20,0.45)' : 'rgba(245,245,245,0.45)' }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: isDark ? withAlpha(swatch.gray900, 0.45) : withAlpha(swatch.gray25, 0.45) }]} />
         <Animated.View style={[compact ? styles.copyCompact : styles.copy, { opacity: copyOpacity }]}>
           {!compact && (
             <View style={[styles.icon, { backgroundColor: colors.card }]}>
@@ -93,10 +96,10 @@ const styles = StyleSheet.create({
   root: { zIndex: 20, elevation: 20, overflow: 'hidden' },
   copy: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 32, gap: 10 },
   copyCompact: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, gap: 8 },
-  icon: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-  eyebrow: { fontSize: 13, ...FONT.semibold, letterSpacing: 0.4, textTransform: 'uppercase' },
-  title: { fontSize: 26, lineHeight: 32, ...FONT.bold, textAlign: 'center', letterSpacing: -0.4 },
-  titleCompact: { fontSize: 20, lineHeight: 25, ...FONT.bold, textAlign: 'center', letterSpacing: -0.3 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, height: 36, borderRadius: 18, marginTop: 6 },
-  pillText: { fontSize: 15, ...FONT.semibold },
+  icon: { width: 52, height: 52, borderRadius: radiusStep.r26, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  eyebrow: { fontSize: TYPE_SIZE.footnote, ...FONT.semibold, letterSpacing: 0.4, textTransform: 'uppercase' },
+  title: { fontSize: TYPE_SIZE.headline, lineHeight: 32, ...FONT.bold, textAlign: 'center', letterSpacing: -0.4 },
+  titleCompact: { fontSize: TYPE_SIZE.title3, lineHeight: 25, ...FONT.bold, textAlign: 'center', letterSpacing: -0.3 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, height: 36, borderRadius: radiusStep.r18, marginTop: 6 },
+  pillText: { fontSize: TYPE_SIZE.subhead, ...FONT.semibold },
 });

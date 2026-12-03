@@ -10,7 +10,9 @@ import {
 } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
+import { WHITE, BLACK, white } from '@/theme/color';
+import { radiusStep } from '@/theme/shape';
 
 /**
  * Phase 10 — Run Sleep Screen.
@@ -96,7 +98,7 @@ export default function SleepScreenOverlay({
       onRequestClose={onDismiss}
       statusBarTranslucent
     >
-      <StatusBar barStyle="light-content" backgroundColor="#000000" />
+      <StatusBar barStyle="light-content" backgroundColor={BLACK} />
       <TouchableOpacity
         style={styles.root}
         activeOpacity={1}
@@ -110,7 +112,7 @@ export default function SleepScreenOverlay({
           hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
           testID="sleep-screen-dismiss"
         >
-          <PlatformIcon name="x" size={16} color="rgba(255,255,255,0.45)" />
+          <PlatformIcon name="x" size={16} color={white(0.45)} />
         </TouchableOpacity>
 
         {/* Center stats stack */}
@@ -139,7 +141,7 @@ export default function SleepScreenOverlay({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: BLACK,
     paddingTop: Platform.OS === 'ios' ? 60 : 40,
     paddingBottom: 40,
     paddingHorizontal: 28,
@@ -150,8 +152,8 @@ const styles = StyleSheet.create({
     right: 24,
     width: 28,
     height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderRadius: radiusStep.r14,
+    backgroundColor: white(0.04),
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 10,
@@ -163,23 +165,23 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   clock: {
-    fontSize: 52,
+    fontSize: TYPE_SIZE.countdown,
     ...FONT.light,
-    color: 'rgba(255,255,255,0.55)',
+    color: white(0.55),
     letterSpacing: -2,
     marginBottom: 36,
   },
   bigStat: {
-    fontSize: 64,
+    fontSize: TYPE_SIZE.giant,
     fontFamily: 'Outfit_800ExtraBold',
-    color: '#ffffff',
+    color: WHITE,
     letterSpacing: -3,
     lineHeight: 70,
   },
   label: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.bold,
-    color: 'rgba(255,255,255,0.30)',
+    color: white(0.3),
     letterSpacing: 2.4,
     marginBottom: 24,
     marginTop: -2,
@@ -187,14 +189,14 @@ const styles = StyleSheet.create({
   divider: {
     width: 28,
     height: 1,
-    backgroundColor: 'rgba(255,255,255,0.10)',
+    backgroundColor: white(0.1),
     marginVertical: 4,
   },
   hint: {
     textAlign: 'center',
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.medium,
-    color: 'rgba(255,255,255,0.20)',
+    color: white(0.2),
     letterSpacing: 0.5,
   },
 });

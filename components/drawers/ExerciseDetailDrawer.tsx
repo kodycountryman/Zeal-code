@@ -20,10 +20,9 @@ import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { showProGate } from '@/services/proGate';
 import { useWorkoutTracking, type WorkoutLog } from '@/context/WorkoutTrackingContext';
-import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
+import { WORKOUT_STYLE_COLORS, SEMANTIC, withAlpha, ON_ACCENT, white, black } from '@/theme/color';
 import type { WorkoutExercise } from '@/services/workoutEngine';
 import { getZealExerciseDatabase } from '@/mocks/exerciseDatabase';
-import { SEMANTIC, withAlpha, ON_ACCENT } from '@/theme/color';
 import { drawerNative } from '@/theme/drawer';
 import { radius, space } from '@/theme/shape';
 import { text } from '@/theme/type';
@@ -419,8 +418,8 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
     primary: primaryMuscles,
     secondary: secondaryMuscles,
     accent: styleAccent,
-    base: isDark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.08)',
-    idle: isDark ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.035)',
+    base: isDark ? white(0.1) : black(0.08),
+    idle: isDark ? white(0.045) : black(0.035),
     labelColor: colors.textMuted,
   };
 

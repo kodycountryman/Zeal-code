@@ -25,7 +25,7 @@ import {
   getSplitAdherence,
   getCalorieTrend,
 } from '@/services/insightsEngine';
-import { FONT, IOS_TEXT } from '@/constants/typography';
+import { FONT, IOS_TEXT } from '@/theme/type';
 import { space } from '@/theme/shape';
 import { BRAND_ORANGE, SEMANTIC, readinessColor } from '@/theme/color';
 

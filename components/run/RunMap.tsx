@@ -4,8 +4,11 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { RoutePoint } from '@/types/run';
 import * as Location from 'expo-location';
-import { FONT } from '@/constants/typography';
+import { FONT } from '@/theme/type';
 import { space, TOUCH_MIN } from '@/theme';
+import { WHITE, white, black } from '@/theme/color';
+import { swatch } from '@/theme/palette';
+import { radiusStep, radius } from '@/theme/shape';
 
 // Lazy-load react-native-maps so the screen doesn't crash in Expo Go
 function loadMaps(): any {
@@ -19,18 +22,18 @@ function loadMaps(): any {
 
 // Dark map style matching the app theme
 const DARK_MAP_STYLE = [
-  { elementType: 'geometry', stylers: [{ color: '#1a1a1a' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#1a1a1a' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: '#888888' }] },
-  { featureType: 'administrative.locality', elementType: 'labels.text.fill', stylers: [{ color: '#aaaaaa' }] },
+  { elementType: 'geometry', stylers: [{ color: swatch.gray875 }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: swatch.gray875 }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: swatch.gray500 }] },
+  { featureType: 'administrative.locality', elementType: 'labels.text.fill', stylers: [{ color: swatch.gray350 }] },
   { featureType: 'poi', stylers: [{ visibility: 'off' }] },
-  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#2a2a2a' }] },
-  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#1a1a1a' }] },
-  { featureType: 'road', elementType: 'labels.text.fill', stylers: [{ color: '#666666' }] },
-  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#3a3a3a' }] },
+  { featureType: 'road', elementType: 'geometry', stylers: [{ color: swatch.gray750 }] },
+  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: swatch.gray875 }] },
+  { featureType: 'road', elementType: 'labels.text.fill', stylers: [{ color: swatch.gray550 }] },
+  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: swatch.gray650 }] },
   { featureType: 'transit', stylers: [{ visibility: 'off' }] },
-  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0a1a2a' }] },
-  { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: '#445566' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: swatch.navy850 }] },
+  { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: swatch.slate700 }] },
 ];
 
 /** Seconds of no touching before the map snaps back to following the runner. */
@@ -204,7 +207,7 @@ export default function RunMap({ route, compact = false, followRunner = true, on
       <View style={[
         compact ? styles.compactContainer : styles.container,
         styles.fallback,
-        { backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)', borderColor: colors.border },
+        { backgroundColor: isDark ? white(0.04) : black(0.04), borderColor: colors.border },
       ]}>
         <PlatformIcon name="compass" size={compact ? 18 : 28} color={colors.textMuted} />
         <Text style={[styles.fallbackText, { color: colors.textMuted, fontSize: compact ? 10 : 12 }]}>
@@ -272,7 +275,7 @@ export default function RunMap({ route, compact = false, followRunner = true, on
         showsMyLocationButton={false}
         toolbarEnabled={false}
         loadingEnabled
-        loadingBackgroundColor={isDark ? '#1a1a1a' : '#f5f5f5'}
+        loadingBackgroundColor={isDark ? swatch.gray875 : swatch.gray25}
         customMapStyle={isDark && Platform.OS === 'android' ? DARK_MAP_STYLE : undefined}
         onPanDrag={holdThenRelock}
         onRegionChangeComplete={(_r: unknown, details?: { isGesture?: boolean }) => {
@@ -299,7 +302,7 @@ export default function RunMap({ route, compact = false, followRunner = true, on
             coordinate={{ latitude: firstPoint.latitude, longitude: firstPoint.longitude }}
             anchor={{ x: 0.5, y: 0.5 }}
           >
-            <View style={[styles.startMarker, { backgroundColor: '#22c55e' }]} />
+            <View style={[styles.startMarker, { backgroundColor: swatch.green500 }]} />
           </Marker>
         )}
 
@@ -310,7 +313,7 @@ export default function RunMap({ route, compact = false, followRunner = true, on
           >
             <View style={[styles.currentMarkerWrap]}>
               <View style={[styles.currentMarkerPulse, { backgroundColor: accent }]} />
-              <View style={[styles.currentMarker, { backgroundColor: accent, borderColor: '#fff' }]} />
+              <View style={[styles.currentMarker, { backgroundColor: accent, borderColor: WHITE }]} />
             </View>
           </Marker>
         )}
@@ -346,14 +349,14 @@ export default function RunMap({ route, compact = false, followRunner = true, on
 const styles = StyleSheet.create({
   container: {
     height: 280,
-    borderRadius: 18,
+    borderRadius: radiusStep.r18,
     borderWidth: 1,
     overflow: 'hidden',
     position: 'relative',
   },
   compactContainer: {
     height: 110,
-    borderRadius: 14,
+    borderRadius: radiusStep.r14,
     borderWidth: 1,
     overflow: 'hidden',
     position: 'relative',
@@ -374,9 +377,9 @@ const styles = StyleSheet.create({
   startMarker: {
     width: 14,
     height: 14,
-    borderRadius: 7,
+    borderRadius: radiusStep.r7,
     borderWidth: 2,
-    borderColor: '#fff',
+    borderColor: WHITE,
   },
   currentMarkerWrap: {
     width: 36,
@@ -388,13 +391,13 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: radiusStep.r18,
     opacity: 0.25,
   },
   currentMarker: {
     width: 16,
     height: 16,
-    borderRadius: 8,
+    borderRadius: radius.meta,
     borderWidth: 2,
   },
   recenterButton: {

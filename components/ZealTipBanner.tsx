@@ -20,11 +20,12 @@ import { useAppContext, useZealTheme } from '@/context/AppContext';
 import { ZEAL_TIPS } from '@/constants/zealTips';
 import { useAppTour } from '@/context/AppTourContext';
 import { useSubscription } from '@/context/SubscriptionContext';
-import { FONT } from '@/constants/typography';
-import { space } from '@/theme/shape';
-import { text } from '@/theme/type';
+import { FONT, text, TYPE_SIZE } from '@/theme/type';
+import { space, radiusStep, radius } from '@/theme/shape';
+import { BLACK, BRAND_ORANGE, white, withAlpha } from '@/theme/color';
+import { swatch } from '@/theme/palette';
 
-const ACCENT = '#f87116';
+const ACCENT = BRAND_ORANGE;
 const BANNER_DELAY_MS = 5500;
 const BANNER_DURATION_MS = 6700;
 // At most one tip per day, so it doesn't greet the user on every launch.
@@ -186,7 +187,7 @@ export default function ZealTipBanner() {
           ]}
           {...panResponder.panHandlers}
         >
-         <BreakerGlass breaker="toastGlass" intensity={isDark ? 70 : 55} tint={isDark ? 'dark' : 'light'} style={[styles.glass, { backgroundColor: isDark ? 'rgba(34,34,34,0.9)' : 'rgba(255,255,255,0.9)' }]}>
+         <BreakerGlass breaker="toastGlass" intensity={isDark ? 70 : 55} tint={isDark ? 'dark' : 'light'} style={[styles.glass, { backgroundColor: isDark ? withAlpha(swatch.gray800, 0.9) : white(0.9) }]}>
           <TouchableOpacity
             onPress={handleTap}
             activeOpacity={0.88}
@@ -242,14 +243,14 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     zIndex: 9999,
-    shadowColor: '#000',
+    shadowColor: BLACK,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.25,
     shadowRadius: 16,
     elevation: 12,
   },
   glass: {
-    borderRadius: 26,
+    borderRadius: radiusStep.r26,
     borderCurve: 'continuous',
     overflow: 'hidden',
   },
@@ -268,14 +269,14 @@ const styles = StyleSheet.create({
   iconWrap: {
     width: 22,
     height: 22,
-    borderRadius: 6,
-    backgroundColor: 'rgba(248,113,22,0.15)',
+    borderRadius: radius.badge,
+    backgroundColor: withAlpha(BRAND_ORANGE, 0.15),
     alignItems: 'center',
     justifyContent: 'center',
   },
   tagLabel: {
     flex: 1,
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.bold,
     color: ACCENT,
     letterSpacing: 0.5,
@@ -285,20 +286,20 @@ const styles = StyleSheet.create({
     padding: 2,
   },
   tipText: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.regular,
     lineHeight: 19,
   },
   progressTrack: {
     height: 2,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderRadius: 1,
+    backgroundColor: white(0.08),
+    borderRadius: radiusStep.r1,
     marginTop: 10,
     overflow: 'hidden',
   },
   progressBar: {
     height: 2,
     backgroundColor: ACCENT,
-    borderRadius: 1,
+    borderRadius: radiusStep.r1,
   },
 });

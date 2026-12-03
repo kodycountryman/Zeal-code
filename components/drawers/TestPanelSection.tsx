@@ -5,9 +5,10 @@ import GlassCard from '@/components/GlassCard';
 import Button from '@/components/Button';
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
 import { testAccountSummary } from '@/services/testAccount/boot';
 import { TEST_FEATURES, type TestFeature } from '@/services/testAccount/testFeatures';
+import { radius } from '@/theme/shape';
 
 /**
  * Settings → Test Panel. Only mounted for the test account (see SettingsDrawer
@@ -94,13 +95,13 @@ export default function TestPanelSection({ onCloseSettings }: { onCloseSettings:
 
 const styles = StyleSheet.create({
   sectionHeader: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.semibold,
     letterSpacing: 0,
     marginTop: 6,
   },
   card: {
-    borderRadius: 20,
+    borderRadius: radius.group,
     overflow: 'hidden',
   },
   banner: {
@@ -110,11 +111,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   bannerTitle: {
-    fontSize: 15,
+    fontSize: TYPE_SIZE.subhead,
     ...FONT.semibold,
   },
   bannerBody: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.regular,
   },
   row: {
@@ -129,15 +130,15 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   rowTitle: {
-    fontSize: 15,
+    fontSize: TYPE_SIZE.subhead,
     ...FONT.semibold,
   },
   rowDescription: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.regular,
   },
   rowStatus: {
-    fontSize: 12,
+    fontSize: TYPE_SIZE.caption,
     ...FONT.medium,
     marginTop: 2,
   },

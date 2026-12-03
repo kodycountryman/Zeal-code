@@ -15,7 +15,8 @@ import { useAppContext, useZealTheme } from '@/context/AppContext';
 import type { Sex } from '@/context/AppContext';
 import { requestNotificationPermissions } from '@/services/notificationService';
 import { healthService } from '@/services/healthService';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
+import { radiusStep } from '@/theme/shape';
 
 // ─────────────────────────────────────────────────────────────────
 // "Finish your profile" — the questions onboarding no longer asks up front
@@ -288,15 +289,15 @@ function FinishProfileSheet({
 const styles = StyleSheet.create({
   slim: {},
   slimRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 12 },
-  slimText: { flex: 1, fontSize: 14, ...FONT.semibold },
+  slimText: { flex: 1, fontSize: TYPE_SIZE.small, ...FONT.semibold },
   sheet: { alignItems: 'center' },
-  stepIcon: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  stepTitle: { fontSize: 24, lineHeight: 30, ...FONT.bold, textAlign: 'center', marginTop: 14 },
-  stepSub: { fontSize: 15, lineHeight: 21, ...FONT.regular, textAlign: 'center', marginTop: 6, paddingHorizontal: 8 },
-  input: { alignSelf: 'stretch', height: drawerNative.rowMinHeight, borderRadius: drawerNative.groupRadius, paddingHorizontal: 18, fontSize: 19, ...FONT.medium, marginTop: 22 },
+  stepIcon: { width: 52, height: 52, borderRadius: radiusStep.r26, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  stepTitle: { fontSize: TYPE_SIZE.title1, lineHeight: 30, ...FONT.bold, textAlign: 'center', marginTop: 14 },
+  stepSub: { fontSize: TYPE_SIZE.subhead, lineHeight: 21, ...FONT.regular, textAlign: 'center', marginTop: 6, paddingHorizontal: 8 },
+  input: { alignSelf: 'stretch', height: drawerNative.rowMinHeight, borderRadius: drawerNative.groupRadius, paddingHorizontal: 18, fontSize: TYPE_SIZE.heading, ...FONT.medium, marginTop: 22 },
   wheels: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 18 },
   choices: { alignSelf: 'stretch', marginTop: 22, marginBottom: 0 },
   actions: { alignSelf: 'stretch', marginTop: 24, gap: 4 },
   skip: { alignItems: 'center', justifyContent: 'center', height: 44 },
-  skipText: { fontSize: 15, ...FONT.semibold },
+  skipText: { fontSize: TYPE_SIZE.subhead, ...FONT.semibold },
 });

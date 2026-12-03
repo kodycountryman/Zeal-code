@@ -4,7 +4,9 @@ import { useZealTheme } from '@/context/AppContext';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { Split, RunUnits } from '@/types/run';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
+import { SEMANTIC, white, black, withAlpha } from '@/theme/color';
+import { radius } from '@/theme/shape';
 
 interface Props {
   splits: Split[];
@@ -49,7 +51,7 @@ export default function SplitTable({ splits, units, emptyMessage = 'Splits will 
     );
   }
 
-  const dividerColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)';
+  const dividerColor = isDark ? white(0.06) : black(0.05);
   const unitLabel = units === 'metric' ? 'KM' : 'MI';
 
   return (
@@ -64,7 +66,7 @@ export default function SplitTable({ splits, units, emptyMessage = 'Splits will 
       {splits.map((split, idx) => {
         const isFastest = idx === fastestIdx && splits.length > 1;
         const isSlowest = idx === slowestIdx && splits.length > 1;
-        const paceColor = isFastest ? '#22c55e' : isSlowest ? '#ef4444' : colors.text;
+        const paceColor = isFastest ? SEMANTIC.success : isSlowest ? SEMANTIC.danger : colors.text;
         const paceFont = isFastest || isSlowest ? FONT.bold : FONT.medium;
         return (
           <View key={split.index} style={[styles.row, { borderTopColor: idx > 0 ? dividerColor : 'transparent' }]}>
@@ -72,7 +74,7 @@ export default function SplitTable({ splits, units, emptyMessage = 'Splits will 
               <Text style={[styles.splitNumber, { color: colors.text }]}>{split.index}</Text>
               {isFastest && (
                 <View style={styles.badge}>
-                  <PlatformIcon name="zap" size={9} color="#22c55e" />
+                  <PlatformIcon name="zap" size={9} color={SEMANTIC.success} />
                 </View>
               )}
             </View>
@@ -101,7 +103,7 @@ const styles = StyleSheet.create({
     paddingVertical: 24,
   },
   emptyText: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.regular,
   },
   headerRow: {
@@ -111,7 +113,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   headerCell: {
-    fontSize: 10,
+    fontSize: TYPE_SIZE.micro,
     ...FONT.bold,
     letterSpacing: 0.8,
   },
@@ -128,11 +130,11 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   splitNumber: {
-    fontSize: 14,
+    fontSize: TYPE_SIZE.small,
     ...FONT.bold,
   },
   dataCell: {
-    fontSize: 14,
+    fontSize: TYPE_SIZE.small,
     ...FONT.medium,
   },
   cellSplit: {
@@ -148,8 +150,8 @@ const styles = StyleSheet.create({
   badge: {
     width: 16,
     height: 16,
-    borderRadius: 8,
-    backgroundColor: 'rgba(34,197,94,0.15)',
+    borderRadius: radius.meta,
+    backgroundColor: withAlpha(SEMANTIC.success, 0.15),
     alignItems: 'center',
     justifyContent: 'center',
   },

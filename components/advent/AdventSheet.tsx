@@ -15,7 +15,7 @@ import { space, text } from '@/theme';
 import { ADVENT_SHARE } from '@/components/medals/shareStyles';
 import MedalShareCard from '@/components/medals/MedalShareCard';
 import { captureAndShareCard } from '@/services/medalShare';
-import { FONT, IOS_TEXT } from '@/constants/typography';
+import { FONT, IOS_TEXT, TYPE_SIZE } from '@/theme/type';
 import { drawerNative } from '@/theme/drawer';
 import {
   MEDAL_TIERS,
@@ -26,12 +26,14 @@ import {
   type AdventDay,
   type AdventState,
 } from '@/services/adventChallenge';
+import { WHITE, white } from '@/theme/color';
+import { swatch } from '@/theme/palette';
+import { radiusStep } from '@/theme/shape';
 
-const RED = '#d6282f';
-const GREEN = '#1f8a4c';
-const GOLD = '#ffd54a';
-const WHITE = '#fff';
-const DEEP_RED = '#7a1018';
+const RED = swatch.red600;
+const GREEN = swatch.green700;
+const GOLD = swatch.gold300;
+const DEEP_RED = swatch.crimson900;
 const fmtMiles = (m: number) => (Number.isInteger(m) ? String(m) : m.toFixed(1));
 
 interface Props {
@@ -104,7 +106,7 @@ export default function AdventSheet({ visible, onClose, advent, onStartRun }: Pr
         </View>
       ) : null}
       <View style={styles.root}>
-        <LinearGradient colors={[DEEP_RED, '#143d27', '#0d2a1b', DEEP_RED]} locations={[0, 0.4, 0.88, 1]} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={[DEEP_RED, swatch.forest800, swatch.forest900, DEEP_RED]} locations={[0, 0.4, 0.88, 1]} style={StyleSheet.absoluteFill} />
         <Snowfall height={900} count={26} />
 
         <View style={styles.content}>
@@ -136,7 +138,7 @@ export default function AdventSheet({ visible, onClose, advent, onStartRun }: Pr
               </Text>
               {!advent.today.done && onStartRun ? (
                 <Pressable onPress={onStartRun} style={styles.startBtn} accessibilityRole="button" testID="advent-start-run">
-                  <PlatformIcon name="play" size={18} color="#fff" />
+                  <PlatformIcon name="play" size={18} color={WHITE} />
                   <Text style={styles.startText}>Start Run · {fmtMiles(advent.today.miles)} mi</Text>
                 </Pressable>
               ) : null}
@@ -211,11 +213,11 @@ function Door({ day, swing, waiting, onOpened, onLook }: DoorProps) {
   const done = day.status === 'done' && !waiting;
   const today = day.status === 'today';
   const missed = day.status === 'missed';
-  const colors: [string, string] = day.day % 2 ? ['#b3262e', '#7a1018'] : ['#1f8a4c', '#14532d'];
+  const colors: [string, string] = day.day % 2 ? [swatch.crimson600, swatch.crimson900] : [swatch.green700, swatch.green900];
   const front = (
     <LinearGradient
       colors={colors}
-      style={[styles.door, today && { borderColor: GOLD, borderWidth: 2 }, missed && { borderColor: '#eab308', borderWidth: 1.5 }]}
+      style={[styles.door, today && { borderColor: GOLD, borderWidth: 2 }, missed && { borderColor: swatch.yellow500, borderWidth: 1.5 }]}
     >
       <Text style={styles.doorNum}>{day.day}</Text>
       <Text style={styles.doorMiles}>{fmtMiles(day.miles)} mi</Text>
@@ -240,7 +242,7 @@ function Door({ day, swing, waiting, onOpened, onLook }: DoorProps) {
           />
         </Pressable>
       ) : front}
-      {done ? <Text style={styles.doorSub}>Dec {day.day}</Text> : missed ? <Text style={[styles.doorSub, { color: '#eab308' }]}>open</Text> : <View style={{ height: 14 }} />}
+      {done ? <Text style={styles.doorSub}>Dec {day.day}</Text> : missed ? <Text style={[styles.doorSub, { color: swatch.yellow500 }]}>open</Text> : <View style={{ height: 14 }} />}
     </View>
   );
 }
@@ -282,10 +284,10 @@ function SleighTrail({ width, fraction }: { width: number; fraction: number }) {
   return (
     <View style={{ width, height: H + 10, marginTop: 6 }}>
       <Svg width={width} height={H + 10}>
-        <Path d={full} stroke="rgba(255,255,255,0.25)" strokeWidth={4} strokeDasharray="2 7" strokeLinecap="round" fill="none" />
+        <Path d={full} stroke={white(0.25)} strokeWidth={4} strokeDasharray="2 7" strokeLinecap="round" fill="none" />
         <Path d={done} stroke={GOLD} strokeWidth={4} strokeLinecap="round" fill="none" />
         {[0.5, 0.75].map((f) => (
-          <Circle key={f} cx={mark(f).x} cy={mark(f).y} r={4} fill={fraction >= f ? GOLD : 'rgba(255,255,255,0.4)'} />
+          <Circle key={f} cx={mark(f).x} cy={mark(f).y} r={4} fill={fraction >= f ? GOLD : white(0.4)} />
         ))}
       </Svg>
       <Text style={[styles.sleigh, { left: at.x - 14, top: at.y - 18 }]}>🛷</Text>
@@ -297,20 +299,20 @@ function SleighTrail({ width, fraction }: { width: number; fraction: number }) {
 const styles = StyleSheet.create({
   root: { flex: 1, minHeight: 700 },
   content: { paddingHorizontal: 20, paddingBottom: 90 },
-  shareBtn: { height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
-  shareText: { color: '#fff', ...IOS_TEXT.subheadline, ...FONT.semibold },
+  shareBtn: { height: 36, paddingHorizontal: 14, borderRadius: radiusStep.r18, backgroundColor: white(0.18), alignItems: 'center', justifyContent: 'center' },
+  shareText: { color: WHITE, ...IOS_TEXT.subheadline, ...FONT.semibold },
   hero: { alignItems: 'center', paddingTop: 22, paddingBottom: 6 },
   eyebrow: { color: GOLD, ...IOS_TEXT.footnote, ...FONT.bold, letterSpacing: 1.4, marginTop: 6 },
-  bigNumber: { color: '#fff', fontSize: 52, lineHeight: 60, ...FONT.bold, marginTop: 4 },
-  bigUnit: { fontSize: 20, ...FONT.medium, color: 'rgba(255,255,255,0.75)' },
-  countdown: { color: 'rgba(255,255,255,0.85)', ...IOS_TEXT.subheadline, ...FONT.medium, marginTop: 2 },
-  sleigh: { position: 'absolute', fontSize: 26 },
-  star: { position: 'absolute', fontSize: 20 },
-  todayCard: { marginTop: 14, padding: 16, borderRadius: drawerNative.groupRadius, borderCurve: 'continuous', backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' },
+  bigNumber: { color: WHITE, fontSize: TYPE_SIZE.countdown, lineHeight: 60, ...FONT.bold, marginTop: 4 },
+  bigUnit: { fontSize: TYPE_SIZE.title3, ...FONT.medium, color: white(0.75) },
+  countdown: { color: white(0.85), ...IOS_TEXT.subheadline, ...FONT.medium, marginTop: 2 },
+  sleigh: { position: 'absolute', fontSize: TYPE_SIZE.headline },
+  star: { position: 'absolute', fontSize: TYPE_SIZE.title3 },
+  todayCard: { marginTop: 14, padding: 16, borderRadius: drawerNative.groupRadius, borderCurve: 'continuous', backgroundColor: white(0.12), borderWidth: 1, borderColor: white(0.18) },
   todayLabel: { color: GOLD, ...IOS_TEXT.caption1, ...FONT.bold, letterSpacing: 0.8 },
-  todayMiles: { color: '#fff', fontSize: 30, lineHeight: 36, ...FONT.bold, marginTop: 2 },
-  todaySub: { color: 'rgba(255,255,255,0.75)', ...IOS_TEXT.footnote, ...FONT.regular, marginTop: 2 },
-  sectionTitle: { color: '#fff', ...IOS_TEXT.headline, ...FONT.semibold, marginTop: 24, marginBottom: 10 },
+  todayMiles: { color: WHITE, fontSize: TYPE_SIZE.display, lineHeight: 36, ...FONT.bold, marginTop: 2 },
+  todaySub: { color: white(0.75), ...IOS_TEXT.footnote, ...FONT.regular, marginTop: 2 },
+  sectionTitle: { color: WHITE, ...IOS_TEXT.headline, ...FONT.semibold, marginTop: 24, marginBottom: 10 },
   doors: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   doorWrap: { width: '23.5%' },
   doorway: { height: 64 },
@@ -318,19 +320,19 @@ const styles = StyleSheet.create({
   viewerName: { ...text.title, color: adventColor.gold, textAlign: 'center', marginTop: space[4] },
   viewerSub: { ...text.subhead, color: adventColor.white, textAlign: 'center' },
   viewerHint: { ...text.footnote, color: adventColor.snow, marginTop: space[5] },
-  door: { height: 64, borderRadius: 14, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)' },
-  doorNum: { color: '#fff', fontSize: 22, lineHeight: 26, ...FONT.bold },
-  doorMiles: { color: 'rgba(255,255,255,0.85)', fontSize: 11, ...FONT.semibold },
-  doorSub: { color: 'rgba(255,255,255,0.7)', fontSize: 10, textAlign: 'center', marginTop: 3, height: 11 },
-  footnote: { color: 'rgba(255,255,255,0.6)', ...IOS_TEXT.footnote, ...FONT.regular, marginTop: 10 },
+  door: { height: 64, borderRadius: radiusStep.r14, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: white(0.15) },
+  doorNum: { color: WHITE, fontSize: TYPE_SIZE.title, lineHeight: 26, ...FONT.bold },
+  doorMiles: { color: white(0.85), fontSize: TYPE_SIZE.mini, ...FONT.semibold },
+  doorSub: { color: white(0.7), fontSize: TYPE_SIZE.micro, textAlign: 'center', marginTop: 3, height: 11 },
+  footnote: { color: white(0.6), ...IOS_TEXT.footnote, ...FONT.regular, marginTop: 10 },
   medalRow: { flexDirection: 'row', justifyContent: 'space-between' },
   medalCell: { alignItems: 'center', width: '24%' },
-  medalLabel: { color: '#fff', ...IOS_TEXT.footnote, ...FONT.semibold, marginTop: 4 },
-  medalBlurb: { color: 'rgba(255,255,255,0.6)', fontSize: 11, textAlign: 'center' },
-  startBtn: { marginTop: 14, height: 50, borderRadius: 25, backgroundColor: RED, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
-  startText: { color: '#fff', ...IOS_TEXT.headline },
-  joinBtn: { marginTop: 28, height: 52, borderRadius: 26, backgroundColor: RED, alignItems: 'center', justifyContent: 'center' },
-  joinText: { color: '#fff', ...IOS_TEXT.headline },
+  medalLabel: { color: WHITE, ...IOS_TEXT.footnote, ...FONT.semibold, marginTop: 4 },
+  medalBlurb: { color: white(0.6), fontSize: TYPE_SIZE.mini, textAlign: 'center' },
+  startBtn: { marginTop: 14, height: 50, borderRadius: radiusStep.r25, backgroundColor: RED, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
+  startText: { color: WHITE, ...IOS_TEXT.headline },
+  joinBtn: { marginTop: 28, height: 52, borderRadius: radiusStep.r26, backgroundColor: RED, alignItems: 'center', justifyContent: 'center' },
+  joinText: { color: WHITE, ...IOS_TEXT.headline },
   leaveBtn: { marginTop: 28, alignItems: 'center', paddingVertical: 10 },
-  leaveText: { color: 'rgba(255,255,255,0.55)', ...IOS_TEXT.subheadline },
+  leaveText: { color: white(0.55), ...IOS_TEXT.subheadline },
 });

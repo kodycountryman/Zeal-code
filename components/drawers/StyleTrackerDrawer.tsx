@@ -2,14 +2,13 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Drawer from '@/components/ui/Drawer';
 import { GroupedSection } from '@/components/drawers/GroupedList';
-import { BRAND_ORANGE, SEMANTIC } from '@/theme/color';
+import { BRAND_ORANGE, SEMANTIC, WORKOUT_STYLE_COLORS } from '@/theme/color';
 import { drawerNative } from '@/theme/drawer';
 import { radius, space } from '@/theme/shape';
 import { text } from '@/theme/type';
 import Svg, { Polyline, Line, Circle as SvgCircle } from 'react-native-svg';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
-import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
 import {
   getStyleTrackerData,
   type StyleTrackerData,

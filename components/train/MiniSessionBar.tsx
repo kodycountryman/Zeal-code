@@ -14,7 +14,10 @@ import { useZealTheme } from '@/context/AppContext';
 import { useTrain, type TrainMode } from '@/context/TrainContext';
 import { useWorkoutTracking, useWorkoutElapsed } from '@/context/WorkoutTrackingContext';
 import { useRun } from '@/context/RunContext';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
+import { white, withAlpha } from '@/theme/color';
+import { swatch } from '@/theme/palette';
+import { radiusStep, radius } from '@/theme/shape';
 
 /**
  * Persistent bar that surfaces an in-progress session that lives on the
@@ -100,7 +103,7 @@ function MiniSessionBar() {
       style={[
         styles.bar,
         {
-          backgroundColor: isDark ? 'rgba(32,32,32,0.94)' : 'rgba(255,255,255,0.94)',
+          backgroundColor: isDark ? withAlpha(swatch.gray825, 0.94) : white(0.94),
           borderColor: `${accent}59`,
           shadowColor: accent,
         },
@@ -154,7 +157,7 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 18,
+    borderRadius: radiusStep.r18,
     borderWidth: 1,
     // Elevated so it reads as floating, not as another card.
     shadowOffset: { width: 0, height: 4 },
@@ -165,7 +168,7 @@ const styles = StyleSheet.create({
   dot: {
     width: 8,
     height: 8,
-    borderRadius: 4,
+    borderRadius: radius.bar,
   },
   labelCol: {
     flex: 1,
@@ -173,12 +176,12 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   label: {
-    fontSize: 13,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.bold,
     letterSpacing: 0,
   },
   elapsed: {
-    fontSize: 11,
+    fontSize: TYPE_SIZE.mini,
     ...FONT.medium,
     letterSpacing: 0.3,
   },

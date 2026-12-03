@@ -4,8 +4,9 @@ import Drawer from '@/components/ui/Drawer';
 import { drawerNative } from '@/theme/drawer';
 import { GroupedSection } from '@/components/drawers/GroupedList';
 import { useZealTheme } from '@/context/AppContext';
-import { FONT, IOS_TEXT } from '@/constants/typography';
+import { FONT, IOS_TEXT, TYPE_SIZE } from '@/theme/type';
 import { SCORE_TARGETS, SCORE_TIERS, type ScoreResult } from '@/services/trainingScore';
+import { radius } from '@/theme/shape';
 
 interface Props {
   visible: boolean;
@@ -142,7 +143,7 @@ export default function TrainingScoreSheet({ visible, onClose, result }: Props) 
 
 const styles = StyleSheet.create({
   hero: { alignItems: 'center', paddingTop: 6, paddingBottom: 22 },
-  score: { fontSize: 64, lineHeight: 70, ...FONT.bold, letterSpacing: -1 },
+  score: { fontSize: TYPE_SIZE.giant, lineHeight: 70, ...FONT.bold, letterSpacing: -1 },
   tier: { ...IOS_TEXT.title3, ...FONT.semibold, marginTop: 2 },
   sub: { ...IOS_TEXT.subheadline, ...FONT.regular, marginTop: 4 },
   tipRow: { paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: 14, gap: 4 },
@@ -152,8 +153,8 @@ const styles = StyleSheet.create({
   partTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   partTitle: { ...IOS_TEXT.body, ...FONT.semibold },
   partValue: { ...IOS_TEXT.subheadline, ...FONT.medium },
-  track: { height: 8, borderRadius: 4, overflow: 'hidden' },
-  fill: { height: 8, borderRadius: 4 },
+  track: { height: 8, borderRadius: radius.bar, overflow: 'hidden' },
+  fill: { height: 8, borderRadius: radius.bar },
   partDetail: { ...IOS_TEXT.footnote, ...FONT.regular },
   tierRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: drawerNative.rowPaddingH, minHeight: 46 },
   tierName: { ...IOS_TEXT.body, ...FONT.regular },

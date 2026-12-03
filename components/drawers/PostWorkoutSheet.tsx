@@ -11,15 +11,15 @@ import Button from '@/components/Button';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
-import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
+import { WORKOUT_STYLE_COLORS, withAlpha } from '@/theme/color';
 import { MUSCLE_GROUPS } from '@/constants/workoutStyles';
 import { getWorkoutComparison } from '@/services/workoutComparison';
 import { captureAndShareWorkout } from '@/services/workoutShareService';
 import PostWorkoutShareCard from '@/components/PostWorkoutShareCard';
 import type { View as RNView } from 'react-native';
-import { withAlpha } from '@/theme/color';
 import { drawerNative } from '@/theme/drawer';
 import { radius, space } from '@/theme/shape';
+import { TYPE_SIZE } from '@/theme/type';
 
 type Mood = 'rough' | 'low' | 'neutral' | 'good' | 'great';
 
@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  moodEmoji: { fontSize: 28 }, // theme-ignore: emoji size, not text
+  moodEmoji: { fontSize: TYPE_SIZE.stat }, // theme-ignore: emoji size, not text
   starRow: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: space[3] },
   starButton: { padding: space[1] },
   footer: { paddingHorizontal: drawerNative.gutter, paddingTop: space[3], paddingBottom: space[5] },

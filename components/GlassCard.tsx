@@ -7,6 +7,7 @@ import { IS_IOS_27, LIQUID_GLASS_CARDS } from '@/constants/platform';
 import { useBreaker } from '@/services/breakers';
 import GlassEdge from '@/components/GlassEdge';
 import { card as cardTheme } from '@/theme';
+import { radiusStep } from '@/theme/shape';
 
 interface Props {
   children: React.ReactNode;
@@ -97,7 +98,7 @@ export default function GlassCard({
 const styles = StyleSheet.create({
   base: {
     borderWidth: 1,
-    borderRadius: 26,
+    borderRadius: radiusStep.r26,
     overflow: 'hidden',
     position: 'relative',
   },

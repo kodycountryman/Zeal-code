@@ -35,7 +35,7 @@ import { useAffinityStore } from '@/services/exerciseAffinity';
 import { feelFactor, roundLoad } from '@/services/loadSuggestion';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useWorkoutTracking, useWorkoutElapsed, type ExerciseLog } from '@/context/WorkoutTrackingContext';
-import { WORKOUT_STYLE_COLORS, getContrastTextColor } from '@/constants/colors';
+import { WORKOUT_STYLE_COLORS, getContrastTextColor, WHITE, BLACK, white, black, grey, withAlpha } from '@/theme/color';
 import {
   generateWorkoutFromSavedExercises,
   workoutExercisesFromSavedRefs,
@@ -96,9 +96,9 @@ import Button from '@/components/Button';
 import ModeToggleIcons from '@/components/train/ModeToggleIcons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Card } from '@/components/ui';
-import { SWIFT_REANIMATED_SPRING } from '@/constants/animation';
+import { SWIFT_REANIMATED_SPRING } from '@/theme/motion';
 import { useTourTarget, useAppTour } from '@/context/AppTourContext';
-import { FONT } from '@/constants/typography';
+import { FONT, TYPE_SIZE } from '@/theme/type';
 
 const WEIGHT_TIP_KEY = '@zeal_weight_chip_tip_seen_v1';
 /** Date (YYYY-MM-DD) the rest-day workout was revealed; it stays revealed for that day. */
@@ -119,8 +119,6 @@ import { toast as toastTheme } from '@/theme/toast';
 import { toast } from '@/services/toast';
 import { minutesLabel } from '@/utils/duration';
 import { confirm, askChoice } from '@/services/confirm';
-import { WHITE, BLACK, white, black, grey, withAlpha } from '@/theme/color';
-import { TYPE_SIZE } from '@/theme/type';
 import { themed, workoutInk, workoutAccent, workoutRadius } from '@/theme/workout';
 import { radius } from '@/theme/shape';
 

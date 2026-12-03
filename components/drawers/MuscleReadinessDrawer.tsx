@@ -8,6 +8,7 @@ import { useAppContext, useZealTheme } from '@/context/AppContext';
 import { drawerNative } from '@/theme/drawer';
 import { radius, space } from '@/theme/shape';
 import { text } from '@/theme/type';
+import { rgbOf } from '@/theme/color';
 
 // ── colour helper (red → yellow → green) ──────────────────────────────────
 function readinessColor(value: number): string {
@@ -24,7 +25,7 @@ function readinessColor(value: number): string {
     g = Math.round(179 + (197 - 179) * s);
     b = Math.round(8   + (94  - 8)   * s);
   }
-  return `rgb(${r},${g},${b})`;
+  return rgbOf(`${r},${g},${b}`);
 }
 
 // ── drawer ─────────────────────────────────────────────────────────────────

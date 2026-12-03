@@ -17,7 +17,7 @@ import {
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { IS_IOS_27 } from '@/constants/platform';
 import { useZealTheme } from '@/context/AppContext';
-import { FONT, IOS_TEXT } from '@/constants/typography';
+import { FONT, IOS_TEXT } from '@/theme/type';
 import type { AppIconName } from '@/constants/iconMap';
 import { drawer as drawerTheme, drawerNative, DEFAULT_PICKER_STYLE } from '@/theme/drawer';
 import { useDrawerPickerHost } from '@/components/drawers/drawerPicker';

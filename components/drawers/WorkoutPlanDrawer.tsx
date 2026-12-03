@@ -15,7 +15,7 @@ import { useSubscription } from '@/context/SubscriptionContext';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { PRO_STYLES_SET, PRO_GOLD, showProGate } from '@/services/proGate';
-import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
+import { WORKOUT_STYLE_COLORS, SEMANTIC, withAlpha, BRAND_ORANGE } from '@/theme/color';
 import { generatePlanSchedule, generateHybridPlanSchedule, generate75HardSchedule, type PlanGenerationInput, type GenerateHybridPlanInput, type DayPrescription } from '@/services/planEngine';
 import { COMMERCIAL_EQUIPMENT_PRESET, HOME_EQUIPMENT_PRESET, ALL_EQUIPMENT_IDS } from '@/mocks/equipmentData';
 import type { GenerateWorkoutParams } from '@/services/workoutEngine';
@@ -34,10 +34,10 @@ import {
   type PlanPhase,
   type ExperienceLevel,
 } from '@/services/planConstants';
-import { SEMANTIC, withAlpha } from '@/theme/color';
 import { drawerNative } from '@/theme/drawer';
 import { radius, space } from '@/theme/shape';
 import { text } from '@/theme/type';
+import { swatch } from '@/theme/palette';
 
 interface Props {
   visible: boolean;
@@ -48,14 +48,14 @@ interface Props {
 // ── Local helpers ─────────────────────────────────────────────────────────────
 
 const GOAL_COLORS: Record<string, string> = {
-  build_strength:    WORKOUT_STYLE_COLORS.Strength     ?? '#a78bfa',
-  build_muscle:      WORKOUT_STYLE_COLORS.Bodybuilding ?? '#f97316',
-  lose_fat:          WORKOUT_STYLE_COLORS.HIIT         ?? '#ef4444',
-  improve_endurance: WORKOUT_STYLE_COLORS.Cardio       ?? '#22c55e',
-  general_fitness:   WORKOUT_STYLE_COLORS.CrossFit     ?? '#f87116',
-  hybrid_lift_run:   WORKOUT_STYLE_COLORS.Hybrid       ?? '#3b82f6',
-  event_preparation: WORKOUT_STYLE_COLORS.Hyrox        ?? '#06b6d4',
-  improve_mobility:  WORKOUT_STYLE_COLORS.Mobility     ?? '#86efac',
+  build_strength:    WORKOUT_STYLE_COLORS.Strength     ?? swatch.violet400,
+  build_muscle:      WORKOUT_STYLE_COLORS.Bodybuilding ?? swatch.orange500,
+  lose_fat:          WORKOUT_STYLE_COLORS.HIIT         ?? SEMANTIC.danger,
+  improve_endurance: WORKOUT_STYLE_COLORS.Cardio       ?? SEMANTIC.success,
+  general_fitness:   WORKOUT_STYLE_COLORS.CrossFit     ?? BRAND_ORANGE,
+  hybrid_lift_run:   WORKOUT_STYLE_COLORS.Hybrid       ?? SEMANTIC.info,
+  event_preparation: WORKOUT_STYLE_COLORS.Hyrox        ?? swatch.cyan500,
+  improve_mobility:  WORKOUT_STYLE_COLORS.Mobility     ?? swatch.green300,
 };
 
 function getStyleForGoal(goal: string): string {

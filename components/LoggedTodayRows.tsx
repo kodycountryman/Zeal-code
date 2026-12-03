@@ -4,8 +4,10 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { Card } from '@/components/ui';
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
-import { FONT, IOS_TEXT } from '@/constants/typography';
+import { FONT, IOS_TEXT } from '@/theme/type';
 import { minutesLabel } from '@/utils/duration';
+import { SEMANTIC } from '@/theme/color';
+import { radiusStep } from '@/theme/shape';
 
 /**
  * Workouts logged by hand today ("Log a Workout"). They're extra sessions: they
@@ -49,9 +51,9 @@ export default function LoggedTodayRows() {
 
 const styles = StyleSheet.create({
   wrap: { gap: 10, marginBottom: 12 },
-  card: { borderRadius: 22 },
+  card: { borderRadius: radiusStep.r22 },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 14, gap: 12 },
-  dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#22c55e' },
+  dot: { width: 9, height: 9, borderRadius: radiusStep.r5, backgroundColor: SEMANTIC.success },
   title: { ...IOS_TEXT.callout, ...FONT.semibold },
   sub: { ...IOS_TEXT.footnote, ...FONT.regular, marginTop: 2 },
 });

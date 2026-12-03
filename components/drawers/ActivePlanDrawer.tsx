@@ -17,7 +17,7 @@ import type { DayPrescription } from '@/services/planEngine';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useTrain } from '@/context/TrainContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
-import { WORKOUT_STYLE_COLORS } from '@/constants/colors';
+import { WORKOUT_STYLE_COLORS, BRAND_ORANGE, SEMANTIC, WHITE, white, black, grey } from '@/theme/color';
 import { PHASE_DISPLAY_NAMES } from '@/services/planConstants';
 import type { WeekSchedule } from '@/services/planEngine';
 import { generatePlanSchedule, getEventMilestones, handleMissedDays } from '@/services/planEngine';
@@ -26,12 +26,11 @@ import type { PlanGenerationInput } from '@/services/planEngine';
 import type { GenerateWorkoutParams } from '@/services/workoutEngine';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import { isDayFullyComplete } from '@/services/seventyFiveHardTypes';
-import { FONT } from '@/constants/typography';
-import { BRAND_ORANGE, SEMANTIC } from '@/theme/color';
+import { FONT, text, TYPE_SIZE } from '@/theme/type';
 import { drawerNative } from '@/theme/drawer';
-import { radius, space } from '@/theme/shape';
-import { text } from '@/theme/type';
+import { radius, space, radiusStep } from '@/theme/shape';
 import { confirm, notice } from '@/services/confirm';
+import { swatch } from '@/theme/palette';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
@@ -84,7 +83,7 @@ function getTodayStr(): string {
 const SFHARD_GREEN = SEMANTIC.success;
 const SFHARD_YELLOW = SEMANTIC.warning;
 const SFHARD_RED = SEMANTIC.danger;
-const SFHARD_GRAY = 'rgba(128,128,128,0.3)';
+const SFHARD_GRAY = grey(0.3);
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 
 export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onEditPlan, initialTab }: Props) {
@@ -332,11 +331,11 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
     if (!sfStats) return [];
     return [
       { label: 'Workout 1', icon: 'dumbbell', count: sfStats.workout1, total: sfStats.total, color: BRAND_ORANGE },
-      { label: 'Workout 2', icon: 'sun', count: sfStats.workout2, total: sfStats.total, color: '#06b6d4' },
-      { label: 'Water', icon: 'droplets', count: sfStats.water, total: sfStats.total, color: '#60a5fa' },
-      { label: 'Reading', icon: 'book-open', count: sfStats.reading, total: sfStats.total, color: '#a78bfa' },
-      { label: 'Diet', icon: 'utensils', count: sfStats.diet, total: sfStats.total, color: '#22c55e' },
-      { label: 'Photos', icon: 'camera', count: sfStats.photo, total: sfStats.total, color: '#ec4899' },
+      { label: 'Workout 2', icon: 'sun', count: sfStats.workout2, total: sfStats.total, color: swatch.cyan500 },
+      { label: 'Water', icon: 'droplets', count: sfStats.water, total: sfStats.total, color: swatch.blue400 },
+      { label: 'Reading', icon: 'book-open', count: sfStats.reading, total: sfStats.total, color: swatch.violet400 },
+      { label: 'Diet', icon: 'utensils', count: sfStats.diet, total: sfStats.total, color: SEMANTIC.success },
+      { label: 'Photos', icon: 'camera', count: sfStats.photo, total: sfStats.total, color: swatch.pink500 },
     ];
   }, [sfStats]);
 
@@ -749,7 +748,7 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
             </>
           )}
           <TouchableOpacity style={styles.sfOverlayClose} onPress={() => setSelectedPhoto(null)}>
-            <PlatformIcon name="x" size={18} color="#fff" />
+            <PlatformIcon name="x" size={18} color={WHITE} />
           </TouchableOpacity>
         </View>
       </Pressable>
@@ -775,14 +774,14 @@ const styles = StyleSheet.create({
   photos: { gap: space[2], padding: space[3] },
   photo: { alignItems: 'center', gap: space[1] },
   photoThumb: { width: 72, height: 96, borderRadius: radius.sub },
-  sfOverlayBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center', alignItems: 'center' },
+  sfOverlayBackdrop: { flex: 1, backgroundColor: black(0.92), justifyContent: 'center', alignItems: 'center' },
   sfOverlayContent: { width: SCREEN_W, alignItems: 'center', gap: 14 },
   sfOverlayImage: { width: SCREEN_W, height: SCREEN_H * 0.72 },
-  sfOverlayDate: { color: 'rgba(255,255,255,0.7)', fontSize: 14, ...FONT.medium },
+  sfOverlayDate: { color: white(0.7), fontSize: TYPE_SIZE.small, ...FONT.medium },
   sfOverlayClose: {
     position: 'absolute', top: -SCREEN_H * 0.38, right: 20,
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center',
+    width: 36, height: 36, borderRadius: radiusStep.r18,
+    backgroundColor: white(0.15), alignItems: 'center', justifyContent: 'center',
   },
 
 });

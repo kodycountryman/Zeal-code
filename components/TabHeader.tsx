@@ -9,6 +9,8 @@ import {
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useHasNativeHeader } from '@/components/nativeHeaderContext';
+import { TYPE_SIZE } from '@/theme/type';
+import { radiusStep } from '@/theme/shape';
 
 interface Props {
   /** Page title shown next to the avatar. e.g. "Home", "Workout", "Run" */
@@ -123,7 +125,7 @@ const styles = StyleSheet.create({
   avatarBtn: {
     width: 34,
     height: 34,
-    borderRadius: 17,
+    borderRadius: radiusStep.r17,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
@@ -132,10 +134,10 @@ const styles = StyleSheet.create({
   avatarImage: {
     width: 34,
     height: 34,
-    borderRadius: 17,
+    borderRadius: radiusStep.r17,
   },
   title: {
-    fontSize: 20,
+    fontSize: TYPE_SIZE.title3,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -0.5,
   },
