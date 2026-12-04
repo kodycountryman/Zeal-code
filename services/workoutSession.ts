@@ -1,5 +1,7 @@
 import type { GeneratedWorkout, WorkoutExercise } from '@/services/workoutEngine';
 import { calculateRest } from '@/services/workoutEngine';
+import { parseRest } from '@/services/restRules';
+import { warmupSetIndex, WARMUP_REST_SECONDS } from '@/services/warmupSets';
 import type { MovementType } from '@/mocks/exerciseDatabase';
 import { getExerciseTrackingType } from '@/services/exerciseTracking';
 import type { SetLog } from '@/context/WorkoutTrackingContext';
@@ -33,6 +35,8 @@ export interface SessionStep {
   exercise: WorkoutExercise;
   setIndex: number;
   setCount: number;
+  /** One of the lighter sets before the working ones. */
+  warmup?: boolean;
   weight: number;
   reps: number;
   showWeight: boolean;
@@ -61,11 +65,21 @@ export function groupWorkout(workout: GeneratedWorkout): SessionGroup[] {
 }
 
 /**
+ * The rest between sets of `exercise`: what you set in edit mode, else what its card says.
+ * The style's usual rest only covers older workouts with no readable rest.
+ */
+export function exerciseRest(exercise: WorkoutExercise, restBetweenSets: number): number {
+  return exercise.restSec
+    ?? parseRest(exercise.rest)
+    ?? calculateRest(exercise.movementType as MovementType, Math.round(restBetweenSets * 100));
+}
+
+/**
  * Rest after logging a set of `exercise`. Mid-superset movements get no rest so
  * the partner movement follows straight away; the superset's last movement rests.
  */
 export function restAfterSet(exercise: WorkoutExercise, workout: GeneratedWorkout, restBetweenSets: number): number {
-  const rest = exercise.restSec ?? calculateRest(exercise.movementType as MovementType, Math.round(restBetweenSets * 100));
+  const rest = exerciseRest(exercise, restBetweenSets);
   if (exercise.groupType === 'superset' && exercise.groupId) {
     const members = workout.workout.filter(ex => ex.groupId === exercise.groupId);
     if (members[members.length - 1]?.id !== exercise.id) return 0;
@@ -116,12 +130,37 @@ export function planSession(
   workout: GeneratedWorkout,
   setsFor: (exercise: WorkoutExercise) => SetLog[],
   restBetweenSets: number,
+  warmupsFor: (exercise: WorkoutExercise) => SetLog[] = () => [],
 ): SessionPlan {
   const groups = groupWorkout(workout);
   const allSteps: SessionPlan['allSteps'] = [];
 
   for (const group of groups) {
     const setsByEx = group.exercises.map(ex => setsFor(ex));
+    // Lighter sets come before the first round. Once working sets are logged, unticked ones are moot.
+    group.exercises.forEach((exercise, i) => {
+      const warmups = warmupsFor(exercise);
+      const started = setsByEx[i].some(set => set.done);
+      const { showWeight, metric } = stepMetric(exercise);
+      warmups.forEach((set, k) => {
+        if (started && !set.done) return;
+        allSteps.push({
+          key: `${exercise.id}:w${k}`,
+          exercise,
+          setIndex: warmupSetIndex(k),
+          setCount: warmups.length,
+          warmup: true,
+          weight: set.weight,
+          reps: set.reps,
+          showWeight,
+          metric,
+          restAfterSec: Math.min(WARMUP_REST_SECONDS, restAfterSet(exercise, workout, restBetweenSets)),
+          group,
+          round: -1,
+          done: set.done,
+        });
+      });
+    });
     const rounds = Math.max(0, ...setsByEx.map(sets => sets.length));
     for (let r = 0; r < rounds; r++) {
       group.exercises.forEach((exercise, i) => {
@@ -151,8 +190,9 @@ export function planSession(
     groups,
     allSteps,
     remaining,
-    doneCount: allSteps.length - remaining.length,
-    totalCount: allSteps.length,
+    // Progress counts working sets only.
+    doneCount: allSteps.filter(s => s.done && !s.warmup).length,
+    totalCount: allSteps.filter(s => !s.warmup).length,
   };
 }
 

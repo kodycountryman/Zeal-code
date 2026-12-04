@@ -15,6 +15,7 @@
     "postinstall": "node scripts/patch-native-event-emitter.js && node scripts/patch-modal-presenter.js",
     "audit:generation": "node scripts/audit/db-check.js && node scripts/audit/load-tests.js && node scripts/audit/sweep.js",
     "audit:plans": "node scripts/audit/plan-check.js",
+    "audit:timing": "node scripts/audit/timing-check.js",
     "audit:safety": "node scripts/audit/safety-check.js",
     "audit:splits": "node scripts/audit/split-check.js",
     "audit:equipment": "node scripts/audit/equipment-check.js",

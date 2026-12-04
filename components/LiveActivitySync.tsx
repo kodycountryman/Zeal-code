@@ -4,6 +4,7 @@ import { useAppContext } from '@/context/AppContext';
 import { useWorkoutTracking, useRestTimeRemaining } from '@/context/WorkoutTrackingContext';
 import { WORKOUT_STYLE_COLORS, BRAND_ORANGE } from '@/theme/color';
 import { planSession, formatStepTarget, type SessionStep } from '@/services/workoutSession';
+import { warmupSlot } from '@/services/warmupSets';
 import {
   syncWorkoutSession,
   consumePendingLogs,
@@ -25,7 +26,9 @@ import {
 // ─────────────────────────────────────────────────────────────────
 
 function stepSubtitle(step: SessionStep): string {
-  const set = `Set ${step.setIndex + 1} of ${step.setCount}`;
+  const set = step.warmup
+    ? `Warm-up ${warmupSlot(step.setIndex) + 1} of ${step.setCount}`
+    : `Set ${step.setIndex + 1} of ${step.setCount}`;
   if (step.group.exercises.length < 2) return set;
   const label = step.group.groupType === 'superset' ? 'Superset' : 'Circuit';
   return `${label} · ${set}`;
@@ -54,8 +57,8 @@ export default function LiveActivitySync() {
   const active = tracking.isWorkoutActive && !!workout && workout.workout.length > 0;
 
   const plan = useMemo(
-    () => (active && workout ? planSession(workout, tracking.previewSets, ctx.restBetweenSets) : null),
-    [active, workout, tracking.previewSets, ctx.restBetweenSets],
+    () => (active && workout ? planSession(workout, tracking.previewSets, ctx.restBetweenSets, tracking.previewWarmups) : null),
+    [active, workout, tracking.previewSets, tracking.previewWarmups, ctx.restBetweenSets],
   );
 
   // ── Apply sets logged outside the app ───────────────────────────────────

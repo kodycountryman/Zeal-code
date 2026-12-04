@@ -225,6 +225,8 @@ How it works: partner weight = your suggested weight scaled by the ratio of the 
 Seen on simulator: add partner, select, Update Workout, Start Workout, partner line under the tiles, Log Set, both timers, next set's partner weight. Not seen: list view partner line, finishing a workout with a partner ("with Name" in the saved log is recorded but not shown anywhere yet), remove/edit partner.
 Differences from the plan: the next set is not locked until both finish (the partner pill just shows resting / ready); a partner's own sets are not saved to any history.
 
+Changed by the owner 2026-12-04: partner profiles, partner weights and reps, and "with Name" on new logs are removed. One switch in Change Workout ("Training with a partner") keeps just the partner's rest timer.
+
 **11b. Medal share card**
 - [x] Poster image rendered from the medal (portrait, tinted gradient in the medal's own color: ribbon by plan type, tier metal, festive for Advent), plan name + tier, "22 of 24 days · 92%", small Zeal+ wordmark
 - [x] Share sheet sends the image (text kept as the caption)
@@ -652,6 +654,7 @@ Findings: `docs/engine-audit.md`. Ask the owner tappable questions before each w
 
 23D decisions (owner 2026-12-04): normal weight is the base (early weeks match it, hard weeks go a bit heavier, only deloads and tapers go lighter); easy weeks have about 40% fewer sets, slightly lighter weight and may end early; the rotation carries on into the next week; plan days follow the Add-ons switches for cardio and recovery
 23D DONE (signed off by owner 2026-12-04; 23E started): `npm run audit:plans` covers weights, easy weeks, body-part days, rotation and add-ons (new `services/planLoad.ts`). HIIT, Hyrox, CrossFit and Low-Impact easy weeks cut 31 to 41% of sets; a Hyrox easy week builds a half simulation, not a full one. Timing mismatches unchanged (31 on both this change and the commit before it, same day). Plans saved earlier get the new weights, easy weeks and body-part days; their rotation order stays as stored.
+23E decisions (owner 2026-12-04): the chosen time is real gym time (warm-up, cool-down, work, rest, setup and water breaks all counted); heavy main Strength lifts rest about 2:30, other big lifts 1:30 to 2:00, small ones 1:00, with the rest slider still moving it, and card and timer show the same value; ramp-up sets are counted and built for the main lifts as real, muted lighter sets in the set list (changed 2026-12-04 from a text note; they never count toward records, volume or set totals, and collapsed rows stay the same height); when it doesn't fit, pair accessories, then cut sets, then drop the last accessories, main lifts keeping full rest
 
 23A DONE 2026-12-03 (owner signed off):
 - One filter (`services/safety.ts`) for workout, warm-up, cool-down, finisher, cardio, race simulation and swap suggestions; search still finds blocked moves, with a caution label

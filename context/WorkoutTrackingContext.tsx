@@ -37,7 +37,7 @@ import { registerWeeklyVolumeProvider } from '@/services/workoutEngine';
 import { weeklySetsByMuscle } from '@/utils/weeklyVolume';
 import { suggestLoad, setLoadFactor, minLoadFor, roundLoad, roleFromExercise, type LoadRole, type LoggedSet } from '@/services/loadSuggestion';
 import { nextPlannedSession } from '@/services/workoutSession';
-import { usePartnerStore } from '@/services/partners';
+import { warmupRows, retargetWarmups, isWarmupIndex, warmupSlot, type WarmupFit } from '@/services/warmupSets';
 
 const HISTORY_KEY = '@zeal_workout_history_v1';
 
@@ -92,11 +92,19 @@ export interface SetLog {
   done: boolean;
 }
 
+export interface WarmupLog extends SetLog {
+  /** Share of the working weight; cleared once the weight is set by hand. */
+  share?: number;
+}
+
 export interface ExerciseLog {
   exerciseId: string;
   exerciseName: string;
   muscleGroup: string;
   sets: SetLog[];
+  /** Lighter sets before the working ones. Kept apart so they never count toward records, volume or set totals. */
+  warmups?: WarmupLog[];
+  warmupFit?: WarmupFit;
   timeCap?: string;
   scoreRounds?: string;
   notes?: string;
@@ -133,7 +141,7 @@ export interface WorkoutLog {
   rpe: number;
   whatWentWell: string[];
   isManualLog?: boolean;
-  /** Name of the partner who trained with the user (in-person partner workout). */
+  /** Only on workouts saved when partners had names. */
   partnerName?: string;
   calories?: number;
   muscleGroups?: string[];
@@ -1139,6 +1147,27 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     });
   }, [prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight, ctx.selectedEquipment]);
 
+  const warmupFitFor = (exercise: WorkoutExercise): WarmupFit => {
+    const step = getRoundingStep(exercise);
+    const equipment = (exercise.equipment ?? '').toLowerCase();
+    return { step, minWeight: minLoadFor(equipment, step), dumbbell: equipment.includes('dumbbell') };
+  };
+
+  const buildWarmups = useCallback((exercise: WorkoutExercise): WarmupLog[] => {
+    if (!exercise.warmupSets) return [];
+    const top = Math.max(0, ...buildDefaultSets(exercise).map(s => s.weight));
+    return warmupRows(exercise.warmupSets, top, warmupFitFor(exercise))
+      .map((row, i) => ({ ...row, setNumber: i + 1, done: false }));
+  }, [buildDefaultSets]);
+
+  /** While no lighter set is logged, they follow the working weight. */
+  const followWorkingWeight = (log: ExerciseLog, sets: SetLog[]): ExerciseLog => {
+    const { warmups, warmupFit } = log;
+    if (!warmups?.length || !warmupFit) return { ...log, sets };
+    const topOf = (rows: SetLog[]) => Math.max(0, ...rows.map(s => s.weight));
+    return { ...log, sets, warmups: retargetWarmups(warmups, topOf(log.sets), topOf(sets), warmupFit) };
+  };
+
   /** A log is only reusable if it still describes this exercise (a swap keeps the id). */
   const reusableLog = (log: ExerciseLog | undefined, exercise: WorkoutExercise): log is ExerciseLog =>
     !!log && log.exerciseName === exercise.name;
@@ -1154,12 +1183,22 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     return [...existing.sets, ...buildDefaultSets(exercise, existing.sets.length)];
   }, [exerciseLogs, buildDefaultSets]);
 
+  /** The lighter sets an exercise has, or will have once its log is created. */
+  const previewWarmups = useCallback((exercise: WorkoutExercise): WarmupLog[] => {
+    const existing = exerciseLogs[exercise.id];
+    return (reusableLog(existing, exercise) ? existing.warmups : undefined) ?? buildWarmups(exercise);
+  }, [exerciseLogs, buildWarmups]);
+
   const initExerciseLog = useCallback((exercise: WorkoutExercise) => {
     const existing = exerciseLogs[exercise.id];
     // After a swap the id is preserved but the movement changes, and a modify can
     // change the prescription — stale logs desync the wheels from the card
     // metadata, so reconcile instead of blindly returning.
     if (reusableLog(existing, exercise)) {
+      if (exercise.warmupSets && !existing.warmups) {
+        setExerciseLogs(prev => ({ ...prev, [exercise.id]: { ...existing, warmups: buildWarmups(exercise), warmupFit: warmupFitFor(exercise) } }));
+        return;
+      }
       if (existing.sets.length >= exercise.sets) return;
       // Prescription grew (e.g. modify raised the set count) — pad with
       // fresh default rows, never trim rows the user may have logged.
@@ -1175,13 +1214,14 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       muscleGroup: exercise.muscleGroup,
       planLoadFactor: exercise.planLoadFactor,
       sets: buildDefaultSets(exercise),
+      ...(exercise.warmupSets ? { warmups: buildWarmups(exercise), warmupFit: warmupFitFor(exercise) } : {}),
       completed: false,
       prHit: false,
     };
 
     setExerciseLogs(prev => ({ ...prev, [exercise.id]: log }));
     __DEV__ && console.log('[Tracking] Initialized exercise log:', exercise.name);
-  }, [exerciseLogs, buildDefaultSets]);
+  }, [exerciseLogs, buildDefaultSets, buildWarmups]);
 
   /**
    * Apply sets that were logged outside the app (the Live Activity / Control
@@ -1201,6 +1241,15 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
           const log: ExerciseLog = reusableLog(current, exercise)
             ? current
             : { exerciseId: exercise.id, exerciseName: exercise.name, muscleGroup: exercise.muscleGroup, planLoadFactor: exercise.planLoadFactor, sets: [], completed: false, prHit: false };
+          if (isWarmupIndex(setIndex)) {
+            const warmups = [...(log.warmups ?? buildWarmups(exercise))];
+            const slot = warmupSlot(setIndex);
+            const row = warmups[slot];
+            if (!row || row.done) continue;
+            warmups[slot] = { ...row, done: true, weight: weight ?? row.weight, reps: reps ?? row.reps };
+            next[exercise.id] = { ...log, warmups, warmupFit: warmupFitFor(exercise) };
+            continue;
+          }
           const sets = [...log.sets];
           if (sets.length <= setIndex) sets.push(...buildDefaultSets(exercise, sets.length));
           const set = sets[setIndex];
@@ -1262,9 +1311,14 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     setExerciseLogs(prev => {
       const log = prev[exerciseId];
       if (!log) return prev;
+      if (isWarmupIndex(setIndex)) {
+        const warmups = (log.warmups ?? []).map((w, i) => (i !== warmupSlot(setIndex) || w[field] === value ? w
+          : { ...w, [field]: value, ...(field === 'weight' ? { share: undefined } : {}) }));
+        return { ...prev, [exerciseId]: { ...log, warmups } };
+      }
       const newSets = [...log.sets];
       newSets[setIndex] = { ...newSets[setIndex], [field]: value };
-      return { ...prev, [exerciseId]: { ...log, sets: newSets } };
+      return { ...prev, [exerciseId]: followWorkingWeight(log, newSets) };
     });
   }, []);
 
@@ -1285,13 +1339,26 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       const log = prev[exerciseId];
       if (!log) return prev;
       const newSets = log.sets.map((s, i) => (i >= fromSetIdx && !s.done ? { ...s, [field]: value } : s));
-      return { ...prev, [exerciseId]: { ...log, sets: newSets } };
+      return { ...prev, [exerciseId]: followWorkingWeight(log, newSets) };
     });
   }, []);
 
   const markSetDone = useCallback((exerciseId: string, setIndex: number, restSeconds: number) => {
     const currentLog = exerciseLogs[exerciseId];
     if (!currentLog) return;
+    if (isWarmupIndex(setIndex)) {
+      // A lighter set: ticked off and rested, never checked for records.
+      const slot = warmupSlot(setIndex);
+      const row = currentLog.warmups?.[slot];
+      if (!row) return;
+      setExerciseLogs(prev => {
+        const log = prev[exerciseId];
+        if (!log?.warmups) return prev;
+        return { ...prev, [exerciseId]: { ...log, warmups: log.warmups.map((w, i) => (i === slot ? { ...w, done: !w.done } : w)) } };
+      });
+      if (!row.done && restSeconds > 0 && autoRestTimerRef.current) startRestTimer(restSeconds);
+      return;
+    }
     const willBeMarkedDone = !currentLog.sets[setIndex]?.done;
 
     setExerciseLogs(prev => {
@@ -1364,6 +1431,12 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
   const removeSet = useCallback((exerciseId: string, setIndex: number) => {
     setExerciseLogs(prev => {
       const log = prev[exerciseId];
+      if (log && isWarmupIndex(setIndex)) {
+        const warmups = (log.warmups ?? [])
+          .filter((_, i) => i !== warmupSlot(setIndex))
+          .map((w, i) => ({ ...w, setNumber: i + 1 }));
+        return { ...prev, [exerciseId]: { ...log, warmups } };
+      }
       if (!log || log.sets.length <= 1) return prev;
       const newSets = log.sets
         .filter((_, i) => i !== setIndex)
@@ -1489,7 +1562,6 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       // cooldown check has a signal to read. Cleared after stamping.
       adaptiveDeloadApplied: lastAdaptiveOverrideRef.current.applied || undefined,
       adaptiveDeloadReason: lastAdaptiveOverrideRef.current.reason ?? undefined,
-      partnerName: (() => { const st = usePartnerStore.getState(); return st.partners.find((p) => p.id === st.activeId)?.name; })(),
     };
     lastAdaptiveOverrideRef.current = { applied: false, reason: null };
     setAdaptiveOverride({ applied: false, reason: null });
@@ -2287,6 +2359,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     getExerciseSuggestion,
     getLastSetsForExercise,
     previewSets,
+    previewWarmups,
     applyExternalSetLogs,
     pendingHealthImports,
     duplicateCandidates,
@@ -2319,7 +2392,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     applyFeedbackPatch, openFeedbackForLog, lastSavedLogId, adaptiveOverride, recordAdaptiveOverride,
     dismissPostWorkout, completeWorkout,
     logPreviousWorkout, removeWorkoutLog, getLogForDate, getLogsForDate,
-    getExerciseSuggestion, getLastSetsForExercise, previewSets, applyExternalSetLogs,
+    getExerciseSuggestion, getLastSetsForExercise, previewSets, previewWarmups, applyExternalSetLogs,
     pendingHealthImports, duplicateCandidates, healthImportReviewVisible, setHealthImportReviewVisible,
     acceptHealthImport, dismissHealthImport, mergeDuplicate, keepBothDuplicate, dismissDuplicate,
     importHealthWorkouts, applyHealthData, historyLoaded,

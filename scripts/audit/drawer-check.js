@@ -35,7 +35,6 @@ const RULES = [
     allowed: {
       'components/ui/Drawer.tsx': [1, 'the shared drawer'],
       'components/drawers/AboutMeDrawer.tsx': [1, 'profile header of its own'],
-      'components/drawers/PartnerDrawer.tsx': [1, 'header of its own'],
       'components/drawers/DesignGalleryDrawer.tsx': [1, 'developer gallery'],
     },
   },
@@ -48,7 +47,6 @@ const RULES = [
       'components/drawers/BaseDrawer.tsx': [2, 'picker pages inside the shared sheet'],
       'components/live-track/ExercisePicker.tsx': [1, 'page sheet, see <Modal above'],
       'components/drawers/AboutMeDrawer.tsx': [1, 'see <BaseDrawer above'],
-      'components/drawers/PartnerDrawer.tsx': [1, 'see <BaseDrawer above'],
       'components/drawers/DesignGalleryDrawer.tsx': [1, 'developer gallery'],
     },
   },

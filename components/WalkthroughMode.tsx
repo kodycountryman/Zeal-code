@@ -1,7 +1,4 @@
-import { usePartnerSetValues } from '@/components/PartnerSetLine';
 import { PartnerRestTime } from '@/components/PartnerRestPill';
-import type { Partner } from '@/services/partners';
-import { useActivePartner } from '@/services/partners';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
@@ -113,11 +110,10 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
   const elapsed = useWorkoutElapsed();
   const restRemaining = useRestTimeRemaining();
   const restActive = tracking.isRestActive && restRemaining > 0;
-  const partner = useActivePartner();
 
   const plan = useMemo(
-    () => planSession(workout, tracking.previewSets, ctx.restBetweenSets),
-    [workout, tracking.previewSets, ctx.restBetweenSets],
+    () => planSession(workout, tracking.previewSets, ctx.restBetweenSets, tracking.previewWarmups),
+    [workout, tracking.previewSets, tracking.previewWarmups, ctx.restBetweenSets],
   );
   const groups = plan.groups;
 
@@ -168,14 +164,14 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
   }, [visible, group, allDone, isLast, emom, groups.length]);
 
   // ── Editing the target set (tap a tile to open its wheel) ─────────────
-  const [activeField, setActiveField] = useState<'weight' | 'reps' | 'pWeight' | 'pReps' | null>(null);
+  const [activeField, setActiveField] = useState<'weight' | 'reps' | null>(null);
   const [pendingApply, setPendingApply] = useState<{ exId: string; setIdx: number; field: 'weight' | 'reps'; value: number } | null>(null);
   useEffect(() => {
     setActiveField(null);
     setPendingApply(null);
   }, [target?.key]);
 
-  const toggleField = useCallback((field: 'weight' | 'reps' | 'pWeight' | 'pReps') => {
+  const toggleField = useCallback((field: 'weight' | 'reps') => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setActiveField(prev => (prev === field ? null : field));
   }, []);
@@ -185,7 +181,8 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
     // The wheel reports its value when it settles, including on mount: only real changes count.
     if ((field === 'weight' ? target.weight : target.reps) === value) return;
     tracking.updateSetLog(target.exercise.id, target.setIndex, field, value);
-    setPendingApply({ exId: target.exercise.id, setIdx: target.setIndex, field, value });
+    // A lighter set's number is its own: nothing to copy to the working sets.
+    if (!target.warmup) setPendingApply({ exId: target.exercise.id, setIdx: target.setIndex, field, value });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target, tracking.updateSetLog]);
 
@@ -236,7 +233,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
         done: groupSteps.filter(s => s.round === r).every(s => s.done),
         current: !!target && target.round === r,
       }))
-    : groupSteps.map(s => ({ done: s.done, current: !!target && target.key === s.key }));
+    : groupSteps.map(s => ({ done: s.done, current: !!target && target.key === s.key, warm: !!s.warmup }));
 
   // Up next: the superset partner / next station, else the next movement.
   const upNext = ((): { label: string; title: string } | null => {
@@ -344,7 +341,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
               </Text>
               {!isLast && <Text style={[styles.completeSub, { color: colors.textSecondary }]}>Moving on…</Text>}
             </View>
-          ) : isGroup ? (
+          ) : isGroup && !target?.warmup ? (
             <GroupRail group={group} steps={groupSteps} target={target} accent={accent} />
           ) : null;
 
@@ -385,7 +382,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
                   {dots.map((d, i) => (
                     d.current
                       ? <PulsingDot key={i} color={accent} />
-                      : <View key={i} style={[styles.dot, { backgroundColor: d.done ? accent : muted }]} />
+                      : <View key={i} style={[styles.dot, { backgroundColor: d.done ? accent : muted }, 'warm' in d && d.warm ? styles.dotWarm : null]} />
                   ))}
                   {target && !isGroup && (
                     <TouchableOpacity
@@ -400,7 +397,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
                 </View>
               )}
 
-              {!emom && !restActive && lastTime && !isGroup && (
+              {!emom && !restActive && lastTime && !isGroup && !target?.warmup && (
                 <Text style={[styles.lastTime, { color: colors.textMuted }]}>Last time · {lastTime}</Text>
               )}
 
@@ -408,7 +405,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
                 <View style={styles.tiles}>
                   {target.showWeight && (
                     <ValueTile
-                      label="WEIGHT"
+                      label={target.warmup ? 'WARM-UP' : 'WEIGHT'}
                       unit="lb"
                       values={(target.exercise.equipment ?? '').toLowerCase().includes('dumbbell') ? DUMBBELL_WEIGHT_VALUES : WEIGHT_VALUES}
                       value={target.weight}
@@ -430,16 +427,6 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
                   />
                 </View>
               )}
-
-              {!emom && target && partner ? (
-                <PartnerTiles
-                  partner={partner}
-                  target={target}
-                  accent={accent}
-                  activeField={activeField}
-                  toggleField={toggleField}
-                />
-              ) : null}
             </View>
           );
 
@@ -649,7 +636,7 @@ function PulsingDot({ color }: { color: string }) {
 
 /** A big value tile; tapping opens its wheel in place. */
 function ValueTile({
-  label, unit, values, value, onChange, open, onToggle, accent, formatValue, muted, hideHead,
+  label, unit, values, value, onChange, open, onToggle, accent, formatValue, 
 }: {
   label: string;
   unit?: string;
@@ -660,10 +647,6 @@ function ValueTile({
   onToggle: () => void;
   accent: string;
   formatValue?: (v: number) => string;
-  /** A quieter, smaller tile (used for the partner's numbers). */
-  muted?: boolean;
-  /** Leave out the label above the tile. */
-  hideHead?: boolean;
 }) {
   const { colors } = useZealTheme();
   // Drag the tile to change the value, open or closed; a quick tap on a closed
@@ -673,14 +656,12 @@ function ValueTile({
   return (
     <View style={styles.tileWrap}>
       {/* The label sits above the tile; tapping it expands or collapses the wheel. */}
-      {hideHead ? null : (
-        <TouchableOpacity activeOpacity={0.7} onPress={onToggle} style={styles.tileHead}>
-          <Text style={[styles.tileLabel, { color: colors.textMuted }]}>{label}</Text>
-          {unit && <Text style={[styles.tileUnit, { color: accent }]}>{unit}</Text>}
-        </TouchableOpacity>
-      )}
+      <TouchableOpacity activeOpacity={0.7} onPress={onToggle} style={styles.tileHead}>
+        <Text style={[styles.tileLabel, { color: colors.textMuted }]}>{label}</Text>
+        {unit && <Text style={[styles.tileUnit, { color: accent }]}>{unit}</Text>}
+      </TouchableOpacity>
       <View
-        style={[styles.tile, { backgroundColor: colors.card, borderColor: open ? `${accent}99` : 'transparent' }, muted && { opacity: 0.62 }]}
+        style={[styles.tile, { backgroundColor: colors.card, borderColor: open ? `${accent}99` : 'transparent' }]}
         onTouchStart={(e) => { touch.current = { y: e.nativeEvent.pageY, t: Date.now() }; }}
         onTouchEnd={(e) => {
           const moved = Math.abs(e.nativeEvent.pageY - touch.current.y);
@@ -695,57 +676,10 @@ function ValueTile({
           onValueChange={onChange}
           textColor={colors.text}
           visibleItems={open ? 3 : 1}
-          itemHeight={open ? 50 : muted ? 44 : 58}
-          selectedFontSize={open ? 34 : muted ? 30 : 42}
+          itemHeight={open ? 50 : 58}
+          selectedFontSize={open ? 34 : 42}
           scrollEnabled
           formatValue={formatValue}
-        />
-      </View>
-    </View>
-  );
-}
-
-/** The partner's weight and reps as a second, quieter row of tiles under yours. */
-function PartnerTiles({
-  partner, target, accent, activeField, toggleField,
-}: {
-  partner: Partner;
-  target: SessionStep;
-  accent: string;
-  activeField: 'weight' | 'reps' | 'pWeight' | 'pReps' | null;
-  toggleField: (field: 'weight' | 'reps' | 'pWeight' | 'pReps') => void;
-}) {
-  const { colors } = useZealTheme();
-  const v = usePartnerSetValues(partner, target.exercise.id, target.setIndex, target.showWeight ? target.weight : 0, target.reps, target.exercise.equipment ?? '');
-  const showWeight = target.showWeight && v.weight > 0;
-  return (
-    <View style={styles.partnerBlock}>
-      <Text style={[styles.partnerName, { color: colors.textMuted }]} numberOfLines={1}>{partner.name.toUpperCase()}</Text>
-      <View style={styles.partnerTiles}>
-        {showWeight ? (
-          <ValueTile
-            muted
-            hideHead
-            label={partner.name}
-            values={v.dumbbell ? DUMBBELL_WEIGHT_VALUES : WEIGHT_VALUES}
-            value={v.weight}
-            onChange={v.setWeight}
-            open={activeField === 'pWeight'}
-            onToggle={() => toggleField('pWeight')}
-            accent={accent}
-          />
-        ) : null}
-        <ValueTile
-          muted
-          hideHead
-          label="Reps"
-          values={target.metric === 'hold' ? TIME_VALUES_SECONDS : REPS_VALUES}
-          value={v.reps}
-          onChange={v.setReps}
-          open={activeField === 'pReps'}
-          onToggle={() => toggleField('pReps')}
-          accent={accent}
-          formatValue={target.metric === 'hold' ? formatHold : undefined}
         />
       </View>
     </View>
@@ -1005,9 +939,6 @@ function EmomPanel({
 }
 
 const styles = StyleSheet.create({
-  partnerBlock: { alignSelf: 'stretch', marginTop: 24, alignItems: 'center' },
-  partnerName: { fontSize: TYPE_SIZE.mini, ...FONT.semibold, letterSpacing: 1.2, marginBottom: 8, textAlign: 'center' },
-  partnerTiles: { flexDirection: 'row', gap: 10, alignSelf: 'stretch' },
   root: { flex: 1 },
   flex: { flex: 1 },
   progressLine: { flexDirection: 'row', gap: 4, paddingHorizontal: 16, marginTop: 2 },
@@ -1028,6 +959,7 @@ const styles = StyleSheet.create({
   title: { flexShrink: 1, fontSize: TYPE_SIZE.largeTitle, lineHeight: 40, ...FONT.bold, letterSpacing: -0.8, textAlign: 'center' },
   dotsRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 14 },
   dot: { width: 9, height: 9, borderRadius: radiusStep.r4_5 },
+  dotWarm: { opacity: 0.45 },
   dotCurrent: { width: 11, height: 11, borderRadius: radiusStep.r5_5 },
   calm: { flex: 1, justifyContent: 'center', paddingVertical: 24 },
   lastTime: { fontSize: TYPE_SIZE.small, ...FONT.medium, marginTop: 12 },

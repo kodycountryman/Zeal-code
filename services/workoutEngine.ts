@@ -26,6 +26,9 @@ export interface WorkoutExercise {
   restSec?: number;
   /** A plan's heavier or lighter week, applied to the weight suggested from your history. */
   planLoadFactor?: number;
+  /** Main lifts: ramp up with lighter sets before the working sets. */
+  /** How many lighter sets lead into this lift. They are not part of `sets`. */
+  warmupSets?: number;
 }
 
 export interface CardioItem {
@@ -121,6 +124,12 @@ export interface GenerateWorkoutParams {
 // V2 ENGINE CODE STARTS BELOW
 // ═══════════════════════════════════════════════════════
 
+import { liftingRest } from '@/services/restRules';
+import {
+  FITTED_STYLES, WARMUP_ITEM_SECONDS, COOLDOWN_ITEM_SECONDS, RECOVERY_ITEM_SECONDS,
+  expectedOutsideSeconds, fitSession, markRampLifts, sessionSeconds, type SessionClock,
+  SHORT_SESSION_MINUTES, SHORT_WARMUP_ITEMS, SHORT_COOLDOWN_ITEMS,
+} from '@/services/sessionTime';
 import { EASY_WEEK_DURATION, EASY_WEEK_SETS, isEasyWeek, planLoadFactor, planStamp, sessionMinutes } from '@/services/planLoad';
 import { MUSCLE_CHIPS } from '@/services/workoutConfig';
 import {
@@ -254,6 +263,8 @@ export interface FeedbackData {
 }
 
 export interface EngineParams {
+  /** Time the cardio block will take, so the lifting leaves room for it. */
+  cardioSeconds?: number;
   style: string;
   split: string;
   targetDuration: number;
@@ -306,6 +317,7 @@ export interface EngineWorkoutExercise {
   exerciseTotalSeconds: number;
   groupType: 'superset' | 'circuit' | 'rounds' | null;
   groupId: string | null;
+  warmups?: number;
 }
 
 export interface EngineResult {
@@ -1097,7 +1109,13 @@ function stage5LoadAndReps(
     if (isRepBased) reps = capped.reps;
 
     const exerciseRestSec = (ex as any).default_rest_sec as number | undefined;
-    const restSeconds = calculateStyleAwareRest(style, scored.restTier, sliderMultiplier, exerciseRestSec);
+    const conditioning = style === 'hybrid' && ['cardio', 'plyometric', 'carry'].includes(ex.movement_pattern as string);
+    const lift = {
+      isMain: scored.role === 'primary' && (ex.equipment_required as string[]).some((q) => q !== 'bodyweight'),
+      isCompound: ex.is_compound,
+    };
+    const restSeconds = (conditioning ? null : liftingRest(style, lift, sliderMultiplier))
+      ?? calculateStyleAwareRest(style, scored.restTier, sliderMultiplier, exerciseRestSec);
     const styleTransition = TRANSITION_BUFFER_BY_STYLE[style] ?? TRANSITION_BUFFER_SECONDS;
     const setDuration = calculateSetDuration(ex, reps);
     const totalTime = calculateExerciseTime(setDuration, restSeconds, sets, ex.setup_time_seconds, styleTransition);
@@ -1121,12 +1139,11 @@ function stage5LoadAndReps(
  * under-trained this week and away from ones already well covered, without growing the session past its budget.
  * Targets are hard sets per muscle per week: about 10 for Strength and 14 for Bodybuilding (evidence range 10 to 20).
  */
-function applyWeeklyVolumeBias(selected: SelectedExercise[], style: string, targetMinutes: number): SelectedExercise[] {
+function applyWeeklyVolumeBias(selected: SelectedExercise[], style: string, budgetSeconds: number): SelectedExercise[] {
   if (!weeklyVolumeProvider || (style !== 'strength' && style !== 'bodybuilding')) return selected;
   const weekly = weeklyVolumeProvider();
   if (!weekly || Object.keys(weekly).length === 0) return selected;
   const target = style === 'bodybuilding' ? 14 : 10;
-  const usable = targetMinutes * 60 * (DISTRACTION_FACTOR_BY_STYLE[style] ?? DISTRACTION_BUFFER_FACTOR);
 
   const retime = (e: SelectedExercise, sets: number): SelectedExercise => ({
     ...e,
@@ -1142,7 +1159,7 @@ function applyWeeklyVolumeBias(selected: SelectedExercise[], style: string, targ
     if (doneFor(e) < target / 2 && e.role !== 'accessory' && e.sets < 5) {
       const bumped = retime(e, e.sets + 1);
       const delta = bumped.exerciseTotalSeconds - e.exerciseTotalSeconds;
-      if (total + delta <= usable * 1.02) {
+      if (total + delta <= budgetSeconds * 1.02) {
         out[i] = bumped;
         total += delta;
       }
@@ -1162,11 +1179,9 @@ function stage6TimeValidation(
   style: string,
   /** The first this many are the split's required movements and are never trimmed. */
   requiredCount = 0,
+  usableTarget = targetMinutes * 60 * (DISTRACTION_FACTOR_BY_STYLE[style] ?? DISTRACTION_BUFFER_FACTOR),
 ): SelectedExercise[] {
   __DEV__ && console.log('[EngineV2] Stage 6: Time Validation');
-
-  const distractionFactor = DISTRACTION_FACTOR_BY_STYLE[style] ?? DISTRACTION_BUFFER_FACTOR;
-  const usableTarget = targetMinutes * 60 * distractionFactor;
 
   const isStrengthStyle = style === 'strength' || style === 'bodybuilding';
 
@@ -1183,7 +1198,7 @@ function stage6TimeValidation(
     exs.reduce((sum, e) => sum + e.exerciseTotalSeconds, 0);
 
   let iterations = 0;
-  const maxIterations = 30;
+  const maxIterations = 80;
 
   // PHASE 1: Ensure we always start with at least minExercises
   while (current.length < minExercises && current.length < selected.length) {
@@ -1225,17 +1240,16 @@ function stage6TimeValidation(
         if (pairedFirstIndices.has(i)) {
           const newTime = ex.setDurationSeconds * ex.sets + ex.exercise.setup_time_seconds + 30;
           __DEV__ && console.log('[EngineV2] Superset time-save:', ex.exercise.name, Math.round(ex.exerciseTotalSeconds), 's ->', Math.round(newTime), 's');
-          return { ...ex, restSeconds: 0, exerciseTotalSeconds: newTime, supersetPartnerId: current[i + 1].exercise.id };
+          // Keeps its rest in case the partner is dropped; a superset never rests between its moves.
+          return { ...ex, exerciseTotalSeconds: newTime, supersetPartnerId: current[i + 1].exercise.id };
         }
         return ex;
       });
       const timeWithSupersets = getTotalTime(withSupersets);
       __DEV__ && console.log('[EngineV2] Time with supersets:', Math.round(timeWithSupersets), 's / target:', Math.round(usableTarget), 's');
-      if (timeWithSupersets <= usableTarget * 1.1) {
-        current = withSupersets;
-        totalTime = timeWithSupersets;
-        __DEV__ && console.log('[EngineV2] Superset strategy applied, keeping all', current.length, 'exercises');
-      }
+      // Pairing comes first; whatever is still over is taken off sets, then exercises.
+      current = withSupersets;
+      totalTime = timeWithSupersets;
     }
   }
 
@@ -1248,7 +1262,7 @@ function stage6TimeValidation(
         current[i] = {
           ...current[i],
           exerciseTotalSeconds: calculateExerciseTime(
-            current[i].setDurationSeconds, current[i].restSeconds, current[i].sets, current[i].exercise.setup_time_seconds
+            current[i].setDurationSeconds, current[i].restSeconds, current[i].sets, current[i].exercise.setup_time_seconds, TRANSITION_BUFFER_BY_STYLE[style]
           ),
         };
         reduced = true;
@@ -1291,7 +1305,7 @@ function stage6TimeValidation(
         current[i] = {
           ...current[i],
           exerciseTotalSeconds: calculateExerciseTime(
-            current[i].setDurationSeconds, current[i].restSeconds, current[i].sets, current[i].exercise.setup_time_seconds
+            current[i].setDurationSeconds, current[i].restSeconds, current[i].sets, current[i].exercise.setup_time_seconds, TRANSITION_BUFFER_BY_STYLE[style]
           ),
         };
         totalTime = getTotalTime(current);
@@ -1515,7 +1529,7 @@ function stage8FeedbackAdjustment(
   exercises: SelectedExercise[],
   feedbackData: FeedbackData | undefined,
   planApplied: boolean,
-): { adjusted: SelectedExercise[]; applied: boolean } {
+): { adjusted: SelectedExercise[]; applied: boolean; volumeFactor?: number } {
   __DEV__ && console.log('[EngineV2] Stage 8: Feedback Adjustment Layer');
 
   if (!feedbackData || feedbackData.recentSessions.length === 0) {
@@ -1563,7 +1577,7 @@ function stage8FeedbackAdjustment(
     };
   });
 
-  return { adjusted, applied: true };
+  return { adjusted, applied: true, volumeFactor };
 }
 
 /**
@@ -1789,6 +1803,8 @@ function applyStyleAwareGrouping(
   availableEquipment: Record<string, number>,
   targetDuration?: number,
   requestedSplit?: string,
+  /** Warm-up, cool-down and cardio: time the metcon cannot use. */
+  outsideMinutes = 0,
 ): { format: string | null; timeCap: number | null; rounds: number | null } {
   const styleRules = getStyleRules(style);
   const level = (fitnessLevel as FitnessLevel) || 'intermediate';
@@ -1815,7 +1831,8 @@ function applyStyleAwareGrouping(
     // Strength block: ALWAYS start CrossFit with 2-4 movements.
     // Prefer heavy compounds, but hard-fallback so a strength opener is never missing.
     const cfSessionDuration = targetDuration ?? 45;
-    const targetStrengthCount = hasGymEquipment ? 3 : 2;
+    // The metcon has a longest useful length, so a long session lifts more.
+    const targetStrengthCount = cfSessionDuration >= 70 ? 4 : hasGymEquipment && cfSessionDuration > 20 ? 3 : 2;
     const minStrengthCount = Math.min(2, exercises.length);
 
     const strengthCandidates = exercises.filter(isGoodCrossfitStrengthLift);
@@ -1877,7 +1894,7 @@ function applyStyleAwareGrouping(
     const METCON_FRACTION = 0.55;
     const TRANSITION_BUFFER_MIN = 2;
     const sessionDuration = targetDuration ?? 45;
-    const metconBudgetMin = Math.max(8, Math.round(sessionDuration * METCON_FRACTION) - TRANSITION_BUFFER_MIN);
+    const metconBudgetMin = Math.max(8, Math.round((sessionDuration - outsideMinutes) * METCON_FRACTION) - TRANSITION_BUFFER_MIN);
 
     let timeCap: number | null = null;
     let rounds: number | null = null;
@@ -1950,7 +1967,8 @@ function applyStyleAwareGrouping(
       const maxChipperExercises = sessionDuration >= 60 ? 8 : 6;
       metconPool = metconCandidates.slice(0, Math.max(4, Math.min(maxChipperExercises, metconCandidates.length)));
       const chipParams = getChipperParams(level);
-      timeCap = Math.max(chipParams.min_time_cap, Math.min(chipParams.max_time_cap, metconBudgetMin));
+      // A short session cannot hold the usual shortest chipper.
+      timeCap = Math.max(Math.min(chipParams.min_time_cap, metconBudgetMin), Math.min(chipParams.max_time_cap, metconBudgetMin));
       // Chipper: bigger descending rep schemes feel more "real" than random 15–30.
       // Keep it simple and consistent so it reads like classic chipper programming.
       const count = metconPool.length;
@@ -2317,18 +2335,26 @@ export function runEngine(params: EngineParams): EngineResult {
     params.availableEquipment,
   );
 
+  const fitted = FITTED_STYLES.has(s1.effectiveStyle);
+  const distraction = DISTRACTION_FACTOR_BY_STYLE[s1.effectiveStyle] ?? DISTRACTION_BUFFER_FACTOR;
+  // The chosen time covers everything, so the lifting gets what the rest of the session leaves.
+  const outside = fitted ? expectedOutsideSeconds(params, params.cardioSeconds ?? 0, s1.effectiveDuration) : 0;
+  const targetSeconds = s1.effectiveDuration * 60;
+  const workBudget = Math.max(targetSeconds - outside, targetSeconds * 0.4) * distraction;
+
   const timeValidated = stage6TimeValidation(
     withLoadReps,
     s1.effectiveDuration,
     s1.effectiveStyle,
     requiredCount,
+    workBudget,
   );
 
   const easyWeek = !!params.planPrescription?.easyWeek;
   // An easy week takes sets out below, so nothing should move them back in.
-  const volumeBiased = easyWeek ? timeValidated : applyWeeklyVolumeBias(timeValidated, s1.effectiveStyle, s1.effectiveDuration);
+  const volumeBiased = easyWeek ? timeValidated : applyWeeklyVolumeBias(timeValidated, s1.effectiveStyle, workBudget);
 
-  const { adjusted: fedBack, applied: feedbackApplied } = stage8FeedbackAdjustment(
+  const { adjusted: fedBack, applied: feedbackApplied, volumeFactor: feedbackVolume = 1 } = stage8FeedbackAdjustment(
     volumeBiased,
     params.feedbackData,
     s1.planApplied,
@@ -2417,6 +2443,7 @@ export function runEngine(params: EngineParams): EngineResult {
     params.availableEquipment,
     easyWeek && !cutsRounds ? Math.round(params.targetDuration * EASY_WEEK_DURATION) : params.targetDuration,
     params.split,
+    Math.round(outside / 60),
   );
 
   const metconFormat = groupingResult.format;
@@ -2463,12 +2490,40 @@ export function runEngine(params: EngineParams): EngineResult {
     normalizeEquipment(params.availableEquipment),
   );
 
+  if (fitted && s1.effectiveDuration <= SHORT_SESSION_MINUTES) {
+    warmup.splice(SHORT_WARMUP_ITEMS);
+    cooldown.splice(SHORT_COOLDOWN_ITEMS);
+  }
+  const supplementalSeconds =
+    warmup.length * WARMUP_ITEM_SECONDS +
+    cooldown.length * COOLDOWN_ITEM_SECONDS +
+    recovery.length * RECOVERY_ITEM_SECONDS;
+  markRampLifts(s1.effectiveStyle, workoutExercises, s1.effectiveDuration);
+  const clock: SessionClock = {
+    factor: distraction,
+    buffer: TRANSITION_BUFFER_BY_STYLE[s1.effectiveStyle] ?? TRANSITION_BUFFER_SECONDS,
+    outsideSeconds: supplementalSeconds + (params.cardioSeconds ?? 0),
+    blockMinutes: s1.effectiveStyle === 'crossfit' ? metconTimeCap : null,
+  };
+  // An easy week is meant to finish early.
+  if (fitted && !easyWeek) {
+    // After hard weeks the session is allowed to run that much shorter.
+    fitSession(workoutExercises, targetSeconds * Math.min(1, feedbackVolume), clock, {
+      requiredIds: new Set(scored.slice(0, requiredCount).map((e) => e.exercise.id)),
+      // Muscles already well covered this week only take sets if nothing else can.
+      prefers: (e) => {
+        const muscle = (e as EngineWorkoutExercise).exerciseRef.primary_muscles[0] ?? '';
+        const done = weeklyVolumeProvider?.()?.[normalizeMuscleGroup(muscle)] ?? 0;
+        return done < (s1.effectiveStyle === 'bodybuilding' ? 20 : 16);
+      },
+      dropRequired: s1.effectiveDuration <= 20,
+    });
+  }
   const estimatedWorkingSeconds = workoutExercises.reduce((sum, e) => sum + e.exerciseTotalSeconds, 0);
-  const estimatedSupplementalSeconds =
-    warmup.length * 45 +
-    cooldown.length * 45 +
-    recovery.length * 60;
-  const estimatedTotalSeconds = estimatedWorkingSeconds + estimatedSupplementalSeconds;
+  // Cardio is added by the caller, which owns that block.
+  const estimatedTotalSeconds = fitted
+    ? sessionSeconds(workoutExercises, clock) - (params.cardioSeconds ?? 0)
+    : estimatedWorkingSeconds + supplementalSeconds;
 
   const architecture = getArchitectureForStyle(s1.effectiveStyle, s1.effectiveSplit);
 
@@ -2761,6 +2816,7 @@ function convertEngineExerciseToLegacy(
     sets: engineEx.sets,
     reps: displayReps,
     rest: formatRestTime(engineEx.restSeconds),
+    ...(engineEx.warmups ? { warmupSets: engineEx.warmups } : {}),
     muscleGroup: primaryDisplay,
     equipment: equipDisplay,
     notes: z.name,
@@ -3137,7 +3193,10 @@ export function generateWorkout(params: GenerateWorkoutParams, prescription?: Da
     bodyweightLbs: params.bodyweightLbs,
   };
 
-  const result = runEngine(engineParams);
+  // Cardio is built first so the lifting leaves room for it.
+  const cardioRng = seededRandom(getDaySeed() + params.style.length);
+  const cardioItems = generateCardioItems(params.addCardio, params.style, cardioRng, safetyOf(params), normalizeEquipment(params.availableEquipment));
+  const result = runEngine({ ...engineParams, cardioSeconds: estimateCardioSeconds(cardioItems) });
   const displayStyle = mapEngineStyleToDisplay(result.engineStyle);
 
   const convertedExercises = result.exercises.map((ex, i) =>
@@ -3163,9 +3222,6 @@ export function generateWorkout(params: GenerateWorkoutParams, prescription?: Da
     name: c.name,
     description: c.description,
   }));
-
-  const rng = seededRandom(getDaySeed() + params.style.length);
-  const cardioItems = generateCardioItems(params.addCardio, params.style, rng, safetyOf(params), normalizeEquipment(params.availableEquipment));
 
   const estimatedMin = Math.round((result.estimatedTotalSeconds + estimateCardioSeconds(cardioItems)) / 60);
 

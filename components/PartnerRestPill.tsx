@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useZealTheme } from '@/context/AppContext';
-import { useActivePartner, usePartnerSession } from '@/services/partners';
+import { usePartnerStore, usePartnerSession } from '@/services/partners';
 import { FONT, IOS_TEXT } from '@/theme/type';
 import { workoutAccent, workoutRadius } from '@/theme/workout';
 
@@ -11,7 +11,7 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '
 /** The partner's own rest timer. Starts with yours when a set is logged; +15s to give them longer, tap Ready to skip. */
 export default function PartnerRestPill({ accent }: { accent: string }) {
   const { colors } = useZealTheme();
-  const partner = useActivePartner();
+  const on = usePartnerStore((s) => s.on);
   const rest = usePartnerSession((s) => s.rest);
   const addRest = usePartnerSession((s) => s.addRest);
   const clearRest = usePartnerSession((s) => s.clearRest);
@@ -23,14 +23,14 @@ export default function PartnerRestPill({ accent }: { accent: string }) {
     return () => clearInterval(id);
   }, [rest]);
 
-  if (!partner || !rest) return null;
+  if (!on || !rest) return null;
   const remaining = Math.max(0, Math.ceil((rest.endsAt - Date.now()) / 1000));
   const ready = remaining === 0;
 
   return (
     <View style={[styles.pill, { backgroundColor: colors.card, borderColor: ready ? workoutAccent.ready : colors.border }]} testID="partner-rest-pill">
       <Text style={[styles.label, { color: colors.textSecondary }]} numberOfLines={1}>
-        {partner.name} {ready ? 'is ready' : 'resting'}
+        Partner {ready ? 'is ready' : 'resting'}
       </Text>
       <View style={{ flex: 1 }} />
       {!ready ? <Text style={[styles.time, { color: accent }]}>{fmt(remaining)}</Text> : null}
@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
 /** Just the partner's time, small, for under your own time in the rest ring. Hidden when they have no timer. */
 export function PartnerRestTime() {
   const { colors } = useZealTheme();
-  const partner = useActivePartner();
+  const on = usePartnerStore((s) => s.on);
   const rest = usePartnerSession((s) => s.rest);
   const [, tick] = useState(0);
 
@@ -66,7 +66,7 @@ export function PartnerRestTime() {
     return () => clearInterval(id);
   }, [rest]);
 
-  if (!partner || !rest) return null;
+  if (!on || !rest) return null;
   const remaining = Math.max(0, Math.ceil((rest.endsAt - Date.now()) / 1000));
   if (remaining === 0) return null;
   return (

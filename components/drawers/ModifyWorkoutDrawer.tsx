@@ -25,8 +25,7 @@ import { ALL_EQUIPMENT_IDS } from '@/mocks/equipmentData';
 import { Drawer } from '@/components/ui';
 import { GroupedSection, ListRow, OptionRow, MenuRow } from '@/components/drawers/GroupedList';
 import { FONT, IOS_TEXT } from '@/theme/type';
-import PartnerDrawer from '@/components/drawers/PartnerDrawer';
-import { usePartnerStore, type Partner } from '@/services/partners';
+import { usePartnerStore } from '@/services/partners';
 
 const WORKOUT_STYLES = [
   'Strength', 'Bodybuilding', 'CrossFit', 'Hyrox',
@@ -70,11 +69,8 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
 
   // Muscles is a multi-select, so it opens as a second page inside the same sheet.
   const [page, setPage] = useState<'main' | 'muscles'>('main');
-  const partners = usePartnerStore((st) => st.partners);
-  const activePartnerId = usePartnerStore((st) => st.activeId);
-  const setActivePartner = usePartnerStore((st) => st.setActive);
-  const [partnerSheet, setPartnerSheet] = useState<{ open: boolean; editing: Partner | null }>({ open: false, editing: null });
-  const activePartner = partners.find(pt => pt.id === activePartnerId) ?? null;
+  const partnerOn = usePartnerStore((st) => st.on);
+  const setPartnerOn = usePartnerStore((st) => st.setOn);
 
   const ctxRef = useRef(ctx);
   ctxRef.current = ctx;
@@ -438,29 +434,24 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
           ))}
         </GroupedSection>
 
-        <GroupedSection
-          title="Partner"
-          footer={activePartner ? `${activePartner.name} gets their own weight and rest timer on every set.` : 'Training with someone? Add them to get their weights and rest timer.'}
-        >
-          <MenuRow
-            label="Training with"
-            options={[
-              { title: 'Just me' },
-              ...partners.map(pt => ({ title: pt.name, subtitle: `${pt.level.charAt(0).toUpperCase()}${pt.level.slice(1)}` })),
-            ]}
-            selectedIndex={partners.findIndex(pt => pt.id === activePartnerId) + 1}
-            onSelect={(i) => setActivePartner(i === 0 ? null : partners[i - 1].id)}
-            testID="modify-partner"
+        <GroupedSection title="Partner" footer="Adds a second rest timer for the person you're training with.">
+          <ListRow
+            label="Training with a partner"
+            trailing={
+              <ZealSwitch
+                value={partnerOn}
+                onValueChange={setPartnerOn}
+                trackColor={{ false: colors.border, true: `${styleAccent}99` }}
+                thumbColor={WHITE}
+                ios_backgroundColor={colors.border}
+                testID="modify-partner"
+              />
+            }
           />
-          {activePartner ? (
-            <ListRow label={`Edit ${activePartner.name}`} chevron onPress={() => setPartnerSheet({ open: true, editing: activePartner })} />
-          ) : null}
-          <ListRow label="Add partner" icon="plus" onPress={() => setPartnerSheet({ open: true, editing: null })} testID="modify-add-partner" />
         </GroupedSection>
         </>
       )}
     </Drawer>
-    <PartnerDrawer visible={partnerSheet.open} partner={partnerSheet.editing} onClose={() => setPartnerSheet(st => ({ ...st, open: false }))} />
     </>
   );
 }

@@ -40,13 +40,11 @@ import {
   generateWorkoutFromSavedExercises,
   workoutExercisesFromSavedRefs,
   generateWorkout,
-  calculateRest,
   buildWarmupCooldownRecovery,
   type GeneratedWorkout,
   type WorkoutExercise,
   type SeventyFiveHardSession,
 } from '@/services/workoutEngine';
-import type { MovementType } from '@/mocks/exerciseDatabase';
 import { generateWorkoutAsync } from '@/services/aiWorkoutGenerator';
 import { generateCoreFinisherFromEngine } from '@/services/workoutEngine';
 import { buildCreativeWorkoutTitle } from '@/services/workoutTitle';
@@ -71,10 +69,12 @@ import AmbientGlow from '@/components/AmbientGlow';
 import ZealBackground from '@/components/ZealBackground';
 import WorkoutTimerCard from '@/components/WorkoutTimerCard';
 import PartnerRestPill from '@/components/PartnerRestPill';
-import { useActivePartner, usePartnerSession, usePartnerStore } from '@/services/partners';
+import { usePartnerStore, usePartnerSession, startPartnerRest } from '@/services/partners';
 import WalkthroughMode from '@/components/WalkthroughMode';
 import { getExerciseTrackingType, type ExerciseTrackingType } from '@/services/exerciseTracking';
-import { restAfterSet, nextPlannedSession as nextPlannedSessionFor } from '@/services/workoutSession';
+import { isWarmupIndex, warmupSetIndex, warmupSlot, WARMUP_REST_SECONDS } from '@/services/warmupSets';
+import { restAfterSet, exerciseRest, nextPlannedSession as nextPlannedSessionFor } from '@/services/workoutSession';
+import { parseRest } from '@/services/restRules';
 import FrostReveal from '@/components/train/FrostReveal';
 import PostWorkoutSheet from '@/components/drawers/PostWorkoutSheet';
 import HealthImportBanner from '@/components/HealthImportBanner';
@@ -742,7 +742,7 @@ export default function WorkoutScreen() {
   const [recoveryChecked, setRecoveryChecked] = useState<Set<number>>(new Set());
 
   const [modifyVisible, setModifyVisible] = useState(false);
-  const partner = useActivePartner();
+  const partnerOn = usePartnerStore((s) => s.on);
   const [detailExercise, setDetailExercise] = useState<WorkoutExercise | null>(null);
   const [detailVisible, setDetailVisible] = useState(false);
   const [addMenuVisible, setAddMenuVisible] = useState(false);
@@ -822,7 +822,7 @@ export default function WorkoutScreen() {
   const [feelPrompt, setFeelPrompt] = useState<{ exId: string; setIdx: number; weight: number; step: number } | null>(null);
   const feelAskedRef = useRef<Set<string>>(new Set());
   useEffect(() => {
-    if (!tracking.isWorkoutActive) { feelAskedRef.current = new Set(); setFeelPrompt(null); usePartnerSession.getState().reset(); }
+    if (!tracking.isWorkoutActive) { feelAskedRef.current = new Set(); setFeelPrompt(null); usePartnerSession.getState().clearRest(); }
   }, [tracking.isWorkoutActive]);
   const [showWeightTip, setShowWeightTip] = useState(false);
   const weightTipCheckedRef = useRef(false);
@@ -1655,6 +1655,16 @@ export default function WorkoutScreen() {
     if (!tracking.isWorkoutActive && workout) {
       tracking.startWorkout(workout, true);
     }
+    // A lighter set only ticks and rests: no records, no auto-advance, no "how did it feel".
+    if (isWarmupIndex(setIdx)) {
+      const rest = Math.min(WARMUP_REST_SECONDS, exercise && workout ? restAfterSet(exercise, workout, ctx.restBetweenSets) : WARMUP_REST_SECONDS);
+      const ticking = !tracking.previewWarmups(exercise!)[warmupSlot(setIdx)]?.done;
+      requestAnimationFrame(() => {
+        tracking.markSetDone(exId, setIdx, rest);
+        if (ticking) startPartnerRest(rest);
+      });
+      return;
+    }
     setCompletedSets((prev) => {
       const s = new Set(prev[exId] ?? []);
       if (s.has(setIdx)) s.delete(setIdx);
@@ -1678,7 +1688,7 @@ export default function WorkoutScreen() {
       // Activity agree (no rest between the movements of a superset).
       const effectiveRestSec = workout
         ? restAfterSet(exercise, workout, ctx.restBetweenSets)
-        : calculateRest(exercise.movementType as MovementType, Math.round(ctx.restBetweenSets * 100));
+        : exerciseRest(exercise, ctx.restBetweenSets);
       let isLastInGroup = false;
       if (exercise.groupType === 'superset' && exercise.groupId && workout) {
         const groupExercises = workout.workout.filter(ex => ex.groupId === exercise.groupId);
@@ -1686,7 +1696,7 @@ export default function WorkoutScreen() {
       }
       requestAnimationFrame(() => {
         tracking.markSetDone(exId, setIdx, effectiveRestSec);
-        if (isMarkingDone && usePartnerStore.getState().activeId) usePartnerSession.getState().startRest(effectiveRestSec + (effectiveRestSec < 90 ? 15 : 30));
+        if (isMarkingDone) startPartnerRest(effectiveRestSec);
 
         // Auto-complete: if this was the last undone set, collapse the card
         // Guard updatedSets.length > 0 to avoid vacuous allDone=true on uninitialized logs
@@ -1757,7 +1767,7 @@ export default function WorkoutScreen() {
     const isLastExercise = newTracked.size >= exerciseCount && exerciseCount > 0;
     setTrackedExercises(newTracked);
     const restSec = exercise
-      ? (exercise.restSec ?? calculateRest(exercise.movementType as MovementType, Math.round(ctx.restBetweenSets * 100)))
+      ? exerciseRest(exercise, ctx.restBetweenSets)
       : 90;
     requestAnimationFrame(() => {
       tracking.markExerciseComplete(exId, isLastExercise ? 0 : restSec);
@@ -1850,6 +1860,10 @@ export default function WorkoutScreen() {
               ? {
                   ...exercises[0],
                   id: swapTargetExercise.id,
+                  // The slot keeps its rest, and its ramp-up note if the new move can be loaded.
+                  rest: swapTargetExercise.rest,
+                  restSec: swapTargetExercise.restSec,
+                  warmupSets: exercises[0].equipment === 'Bodyweight' ? undefined : swapTargetExercise.warmupSets,
                   // Preserve superset/circuit membership through a swap
                   groupId: swapTargetExercise.groupId ?? null,
                   groupType: swapTargetExercise.groupType ?? null,
@@ -2519,15 +2533,14 @@ export default function WorkoutScreen() {
     let total = 0;
     for (const ex of workout.workout) {
       const workSec = parseInt(ex.reps, 10) || 40;
-      const restMatch = ex.rest.match(/(\d+)/);
-      const restSec = restMatch ? parseInt(restMatch[1], 10) : 20;
+      const restSec = parseRest(ex.rest) ?? 20;
       total += workSec + restSec;
     }
     return Math.round((total * hiitRounds) / 60);
   }, [workout, currentStyle, hiitRounds]);
 
   const restFor = useCallback((ex: WorkoutExercise) => (
-    ex.restSec ?? calculateRest(ex.movementType as MovementType, Math.round(ctx.restBetweenSets * 100))
+    exerciseRest(ex, ctx.restBetweenSets)
   ), [ctx.restBetweenSets]);
 
   const renderTrackButton = useCallback((ex: WorkoutExercise) => {
@@ -2599,6 +2612,14 @@ export default function WorkoutScreen() {
         done: false,
       }));
       const lastSets = tracking.getLastSetsForExercise(ex.name);
+      // Lighter sets lead the list, muted, and are numbered apart from the working sets.
+      const warmupData = tracking.previewWarmups(ex);
+      const rows = [
+        ...warmupData.map((set, i) => ({ set, setIdx: warmupSetIndex(i), warm: true })),
+        ...setsData.map((set, setIdx) => ({ set, setIdx, warm: false })),
+      ];
+      const firstUndoneWarmup = setsData.some(s => s.done) ? -1 : warmupData.findIndex(s => !s.done);
+      const nextUpIdx = firstUndoneWarmup >= 0 ? warmupSetIndex(firstUndoneWarmup) : setsData.findIndex(s => !s.done);
       const panelTitle = isCaloriesMovement ? 'Log calories'
         : isHoldForTime ? 'Log holds'
         : isDistanceOnly ? 'Log distance'
@@ -2695,7 +2716,7 @@ export default function WorkoutScreen() {
               </View>
             )}
 
-            {setsData.map((set, setIdx) => {
+            {rows.map(({ set, setIdx, warm }) => {
               const hasWeight = !isRepsOnly && !isHoldForTime && !isCaloriesMovement && !isDistanceOnly;
               const isWeightActive = activeEditCell?.exId === ex.id && activeEditCell?.setIdx === setIdx && activeEditCell?.field === 'weight';
               const isRepsActive = activeEditCell?.exId === ex.id && activeEditCell?.setIdx === setIdx && activeEditCell?.field === 'reps';
@@ -2708,8 +2729,8 @@ export default function WorkoutScreen() {
               // so the set inputs share visual language with the rest of the app.
               const chipBg = colors.cardSecondary;
               // First uncompleted set = active/"next up" row
-              const firstUndoneIdx = setsData.findIndex(s => !s.done);
-              const isNextUp = setIdx === firstUndoneIdx;
+              const isNextUp = setIdx === nextUpIdx;
+              const valueColor = warm ? colors.textMuted : colors.text;
               const chipInteractive = !set.done; // lock chips after logging
               return (
                 <React.Fragment key={setIdx}>
@@ -2732,7 +2753,7 @@ export default function WorkoutScreen() {
                   >
                     <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 8, opacity: set.done ? 0.5 : 1 }}>
                       <Text style={[styles.trackSetNumCol, { color: colors.textMuted, fontSize: TYPE_SIZE.callout, fontWeight: '700' as const, textAlign: 'center' as const }]}>
-                        {set.setNumber}
+                        {warm ? 'W' : set.setNumber}
                       </Text>
                       {hasWeight && (
                         isWeightActive && chipInteractive ? (
@@ -2760,14 +2781,14 @@ export default function WorkoutScreen() {
                                 onValueChange={(v) => {
                                   tracking.updateSetLog(ex.id, setIdx, 'weight', v);
                                   // Offer the new weight to the sets still to do, if any differ
-                                  const remaining = setsData.filter((s, i) => i > setIdx && !s.done);
+                                  const remaining = warm ? [] : setsData.filter((s, i) => i > setIdx && !s.done);
                                   if (remaining.length > 0 && remaining.some(s => s.weight !== v)) {
                                     offerWeight({ exId: ex.id, setIdx, weight: v });
                                   } else {
                                     offerWeight(null);
                                   }
                                 }}
-                                textColor={colors.text}
+                                textColor={valueColor}
                                 mutedColor={mutedWheelColor}
                                 accentColor={currentAccent}
                                 bgColor={themed(workoutInk.wheel, isDark)}
@@ -2798,7 +2819,7 @@ export default function WorkoutScreen() {
                                 values={isDumbbell ? DUMBBELL_WEIGHT_VALUES : WEIGHT_VALUES}
                                 selectedValue={set.weight}
                                 onValueChange={(v) => tracking.updateSetLog(ex.id, setIdx, 'weight', v)}
-                                textColor={colors.text}
+                                textColor={valueColor}
                                 visibleItems={1}
                                 scrollEnabled={false}
                               />
@@ -2830,7 +2851,7 @@ export default function WorkoutScreen() {
                               values={repsPickerValues}
                               selectedValue={set.reps}
                               onValueChange={(v) => tracking.updateSetLog(ex.id, setIdx, 'reps', v)}
-                              textColor={colors.text}
+                              textColor={valueColor}
                               mutedColor={mutedWheelColor}
                               accentColor={currentAccent}
                               bgColor={themed(workoutInk.wheel, isDark)}
@@ -2862,7 +2883,7 @@ export default function WorkoutScreen() {
                               values={repsPickerValues}
                               selectedValue={set.reps}
                               onValueChange={(v) => tracking.updateSetLog(ex.id, setIdx, 'reps', v)}
-                              textColor={colors.text}
+                              textColor={valueColor}
                               visibleItems={1}
                               scrollEnabled={false}
                               formatValue={isHoldForTime ? formatHoldTime : undefined}
@@ -2873,7 +2894,7 @@ export default function WorkoutScreen() {
                       )}
                     </View>
                     {logEditMode ? (
-                      setsData.length > 1 ? (
+                      warm || setsData.length > 1 ? (
                         <TouchableOpacity
                           onPress={() => tracking.removeSet(ex.id, setIdx)}
                           style={styles.trackSetDoneBtn}
@@ -3204,7 +3225,9 @@ export default function WorkoutScreen() {
               <Text style={{ fontSize: TYPE_SIZE.footnote, ...FONT.semibold, color: currentAccent }}>{formatRest(restFor(ex))}</Text>
             </TouchableOpacity>
           ) : (
-            <Text style={[styles.groupRest, { color: colors.textSecondary }]}>{ex.rest}</Text>
+            <Text style={[styles.groupRest, { color: colors.textSecondary }]}>
+              {(ex.groupType === 'superset' && workout?.workout.filter(e => e.groupId === ex.groupId).pop()?.rest) || ex.rest}
+            </Text>
           )}
         </TouchableOpacity>
       );
@@ -3224,7 +3247,7 @@ export default function WorkoutScreen() {
     }
 
     return null;
-  }, [currentAccent, colors, supersetBar, renderGroupGripDots, editMode, restFor]);
+  }, [currentAccent, colors, supersetBar, renderGroupGripDots, editMode, restFor, workout]);
 
   const renderStrengthRow = useCallback((ex: WorkoutExercise, idx: number, isExpanded: boolean, hideRest?: boolean) => {
     const isCompleted = tracking.exerciseLogs[ex.id]?.completed === true;
@@ -4095,7 +4118,7 @@ export default function WorkoutScreen() {
           }
         />
         {tracking.isWorkoutActive && <WorkoutTimerCard accent={currentAccent} />}
-        {tracking.isWorkoutActive && partner ? <PartnerRestPill accent={currentAccent} /> : null}
+        {tracking.isWorkoutActive && partnerOn ? <PartnerRestPill accent={currentAccent} /> : null}
       </SafeAreaView>
 
       <GestureDetector gesture={scrollGesture}>
