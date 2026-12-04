@@ -19,6 +19,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useZealTheme } from '@/context/AppContext';
 import { useSafetyFilter } from '@/hooks/useSafetyFilter';
+import { useGearFilter } from '@/hooks/useGearFilter';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import DrawerHeader from '@/components/drawers/DrawerHeader';
@@ -111,6 +112,7 @@ export default function ExercisePicker({ visible, onClose, onSelect, onLoadTempl
   const { colors, accent } = useZealTheme();
   const { workoutHistory } = useWorkoutTracking();
   const safety = useSafetyFilter();
+  const gear = useGearFilter();
   const insets = useSafeAreaInsets();
 
   const [activeTab, setActiveTab] = useState<Tab>('recents');
@@ -149,7 +151,7 @@ export default function ExercisePicker({ visible, onClose, onSelect, onLoadTempl
   const searchResults = useMemo(() => {
     const q = query.trim().toLowerCase();
     // Before anything is typed the list is a suggestion, so it only offers what suits the profile.
-    if (!q) return allExercises.filter(safety.isSafe).slice(0, 40);
+    if (!q) return allExercises.filter(e => safety.isSafe(e) && gear.canDo(e)).slice(0, 40);
     return allExercises
       .filter(e =>
         e.name.toLowerCase().includes(q) ||
@@ -157,7 +159,7 @@ export default function ExercisePicker({ visible, onClose, onSelect, onLoadTempl
         (e.primary_muscles ?? []).some(m => m.toLowerCase().includes(q))
       )
       .slice(0, 40);
-  }, [allExercises, query, safety]);
+  }, [allExercises, query, safety, gear]);
 
   const handleSelectRecent = useCallback((name: string, muscleGroup: string) => {
     // Try to look up in DB for full data; fall back to minimal object
@@ -294,7 +296,7 @@ export default function ExercisePicker({ visible, onClose, onSelect, onLoadTempl
                       <ListRow
                         key={item.id}
                         label={item.name}
-                        subtitle={[`${item.primary_muscles[0]} · ${item.equipment_required[0] ?? 'bodyweight'}`.replace(/_/g, ' '), safety.caution(item)].filter(Boolean).join(' · ')}
+                        subtitle={[`${item.primary_muscles[0]} · ${item.equipment_required[0] ?? 'bodyweight'}`.replace(/_/g, ' '), safety.caution(item), gear.caution(item)].filter(Boolean).join(' · ')}
                         trailing={addIcon}
                         onPress={() => handleSelectDB(item)}
                       />

@@ -16,6 +16,7 @@ import InsightsSegments from '@/components/insights/InsightsSegments';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useSafetyFilter } from '@/hooks/useSafetyFilter';
+import { useGearFilter } from '@/hooks/useGearFilter';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { zealExToWorkoutExercise } from '@/components/AddToWorkoutSheet';
@@ -188,6 +189,7 @@ export default function ExerciseCatalogDrawer({ visible, onClose }: Props) {
   const ctx = useAppContext();
   const { hasPro, openPaywall } = useSubscription();
   const safety = useSafetyFilter();
+  const gear = useGearFilter();
   const tracking = useWorkoutTracking();
 
   const [activeTab, setActiveTab] = useState<TabId>('muscle');
@@ -371,7 +373,7 @@ export default function ExerciseCatalogDrawer({ visible, onClose }: Props) {
   const exerciseRow = (ex: ZealExercise) => {
     const pref = ctx.exercisePreferences[ex.id] ?? 'neutral';
     const isDisliked = pref === 'disliked';
-    const caution = safety.caution(ex);
+    const caution = [safety.caution(ex), gear.caution(ex)].filter(Boolean).join(' · ');
     return (
       <Pressable key={ex.id} style={[styles.exRow, isDisliked && styles.exRowDisliked]} onPress={() => handleOpenDetail(ex)}>
         <View style={styles.exInfo}>

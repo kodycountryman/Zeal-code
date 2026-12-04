@@ -8,6 +8,7 @@ import InsightsSegments from '@/components/insights/InsightsSegments';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { useSafetyFilter } from '@/hooks/useSafetyFilter';
+import { useGearFilter } from '@/hooks/useGearFilter';
 import { getZealExerciseDatabase, type ZealExercise } from '@/mocks/exerciseDatabase';
 import type { WorkoutExercise } from '@/services/workoutEngine';
 import { drawerNative } from '@/theme/drawer';
@@ -128,10 +129,15 @@ const CARDIO_SWAP_POOL = [
   'Stairmaster', 'Fan Bike', 'Air Bike', 'Bear Crawl',
 ];
 
-function getRecommendations(source: WorkoutExercise, safety: ReturnType<typeof useSafetyFilter>): ZealExercise[] {
+function getRecommendations(
+  source: WorkoutExercise,
+  safety: ReturnType<typeof useSafetyFilter>,
+  gear: ReturnType<typeof useGearFilter>,
+): ZealExercise[] {
   const sourceRef = source.exerciseRef as ZealExercise | null;
   const all = getZealExerciseDatabase();
-  const db = all.filter(safety.isSafe);
+  // Suggestions only offer what suits the profile and the equipment owned. Search shows everything.
+  const db = all.filter(ex => safety.isSafe(ex) && gear.canDo(ex));
 
   // Cardio-specific swap: find cardio exercises by movement pattern + hardcoded pool
   if (source.type === 'cardio' || source.muscleGroup === 'Cardio') {
@@ -144,7 +150,10 @@ function getRecommendations(source: WorkoutExercise, safety: ReturnType<typeof u
     if (cardioResults.length > 0) return cardioResults.slice(0, 12);
     // Fallback: return synthetic entries from the hardcoded pool
     return CARDIO_SWAP_POOL
-      .filter(name => !sourceName.includes(name.toLowerCase()) && safety.isNameSafe(name, all))
+      .filter(name => {
+        const known = all.find(ex => ex.name === name);
+        return !sourceName.includes(name.toLowerCase()) && safety.isNameSafe(name, all) && (!known || gear.canDo(known));
+      })
       .slice(0, 10)
       .map((name, i) => ({
         id: `cardio_swap_${i}`,
@@ -259,6 +268,7 @@ export default function AddToWorkoutSheet({ visible, mode, workoutStyle, muscleG
 
   const isSwapMode = swapSourceExercise != null;
   const safety = useSafetyFilter();
+  const gear = useGearFilter();
 
   const [activeMode, setActiveMode] = useState<AddMode>(mode);
   const [search, setSearch] = useState('');
@@ -274,8 +284,8 @@ export default function AddToWorkoutSheet({ visible, mode, workoutStyle, muscleG
 
   const recommendations = useMemo<ZealExercise[]>(() => {
     if (!swapSourceExercise) return [];
-    return getRecommendations(swapSourceExercise, safety);
-  }, [swapSourceExercise, safety]);
+    return getRecommendations(swapSourceExercise, safety, gear);
+  }, [swapSourceExercise, safety, gear]);
 
   const searchResults = useMemo(() => {
     if (!search.trim()) return [];
@@ -336,7 +346,7 @@ export default function AddToWorkoutSheet({ visible, mode, workoutStyle, muscleG
 
   const exerciseRow = (ex: ZealExercise) => {
     const equipLabel = formatEquipment(ex);
-    const caution = safety.caution(ex);
+    const caution = [safety.caution(ex), gear.caution(ex)].filter(Boolean).join(' · ');
     const isPending = pending.some(p => p.id === ex.id);
     return (
       <ListRow

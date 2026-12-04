@@ -79,9 +79,8 @@ const isDeadlift = (ex: SplitExercise) => /deadlift/i.test(ex.name);
 // A main lift should be something that can be loaded heavy, if the gym allows it.
 function mainPreference(ex: SplitExercise): number {
   const has = (...ids: string[]) => ids.some(id => ex.equipment_required.includes(id));
-  if (has('barbell', 'trap_bar')) return 0;
-  if (has('dumbbell', 'cable_machine', 'pull_up_bar') || ex.equipment_required.some(id => id.includes('machine') || id === 'belt_squat')) return 1;
-  return 2;
+  if (has('barbell', 'trap_bar') && !has('landmine')) return 0;
+  return ex.equipment_required.some(id => id !== 'bodyweight') ? 1 : 2;
 }
 
 export interface Arranged<T> {

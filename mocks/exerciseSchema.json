@@ -96,23 +96,37 @@
    "ankle"
   ],
   "equipment_ids": [
+   "ab_crunch_machine",
    "ab_wheel",
    "adjustable_bench",
+   "agility_ladder",
+   "ankle_strap",
    "assault_bike",
+   "assisted_pullup_machine",
    "barbell",
    "battle_ropes",
    "belt_squat",
+   "biceps_curl_machine",
    "bodyweight",
    "bosu_ball",
    "cable_machine",
    "chest_press_machine",
+   "decline_bench",
+   "dip_belt",
    "dip_station",
    "dumbbell",
    "elliptical",
    "ez_curl_bar",
+   "farmer_handles",
    "flat_bench",
    "foam_roller",
+   "glute_kickback_machine",
+   "gym_rings",
    "hack_squat_machine",
+   "hip_abduction_machine",
+   "hip_adduction_machine",
+   "hip_thrust_machine",
+   "incline_press_machine",
    "jump_rope",
    "kettlebell",
    "landmine",
@@ -122,27 +136,43 @@
    "leg_extension_machine",
    "leg_press_machine",
    "medicine_ball",
+   "mini_bands",
+   "multi_grip_bar",
+   "parallettes",
    "pec_deck_machine",
+   "pendulum_squat",
    "pilates_mat",
    "pilates_reformer",
    "pilates_ring",
    "plyo_box",
    "power_rack",
+   "preacher_bench",
    "pull_up_bar",
+   "rear_delt_machine",
    "resistance_bands",
+   "reverse_hyper",
    "roman_chair",
    "rowing_machine",
+   "sandbag",
+   "seated_calf_machine",
    "seated_row_machine",
    "shoulder_press_machine",
+   "sit_up_bench",
    "ski_erg",
    "slam_ball",
    "sled",
    "smith_machine",
    "squat_rack",
    "stability_ball",
+   "stairmaster",
+   "standing_calf_machine",
+   "standing_leg_curl_machine",
    "stationary_bike",
+   "t_bar_row_machine",
+   "tire",
    "trap_bar",
    "treadmill",
+   "triceps_extension_machine",
    "trx_suspension",
    "weight_plates"
   ],
@@ -9352,7 +9382,7 @@
     "hip"
    ],
    "equipment_required": [
-    "cable_machine"
+    "hip_adduction_machine"
    ],
    "equipment_optional": [],
    "is_unilateral": false,
@@ -16391,7 +16421,7 @@
     "elbow"
    ],
    "equipment_required": [
-    "dip_station"
+    "gym_rings"
    ],
    "equipment_optional": [],
    "is_unilateral": false,
@@ -16786,7 +16816,7 @@
     "ankle"
    ],
    "equipment_required": [
-    "bodyweight"
+    "stairmaster"
    ],
    "equipment_optional": [],
    "is_unilateral": false,
@@ -26430,6 +26460,3002 @@
    "default_rest_sec": 60,
    "standard_rx_weight": null,
    "media_url": ""
+  },
+  {
+   "id": "standing_calf_raise_machine",
+   "name": "Standing Calf Raise Machine",
+   "aliases": [],
+   "movement_pattern": "isolation",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "bodybuilding",
+    "strength",
+    "low_impact",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "calves"
+   ],
+   "secondary_muscles": [],
+   "joints_loaded": [
+    "ankle"
+   ],
+   "equipment_required": [
+    "standing_calf_machine"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": false,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "ankle_injury"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "none",
+   "position": "standing",
+   "weight_increment": 10,
+   "rep_range_floor": 8,
+   "rep_range_ceiling": 20,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 70
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 120
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 180
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 40
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 80
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 120
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "standing_calf_raise"
+   ],
+   "variation_family": "calf_raise_family",
+   "style_popularity": {
+    "bodybuilding": 70,
+    "strength": 70,
+    "low_impact": 70,
+    "hybrid": 70
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 60,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "seated_calf_raise_machine",
+   "name": "Seated Calf Raise Machine",
+   "aliases": [],
+   "movement_pattern": "isolation",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "bodybuilding",
+    "strength",
+    "low_impact",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "calves"
+   ],
+   "secondary_muscles": [],
+   "joints_loaded": [
+    "ankle"
+   ],
+   "equipment_required": [
+    "seated_calf_machine"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": false,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "ankle_injury"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "none",
+   "position": "seated",
+   "weight_increment": 5,
+   "rep_range_floor": 10,
+   "rep_range_ceiling": 20,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 45
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 90
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 135
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 25
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 50
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 90
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "seated_calf_raise"
+   ],
+   "variation_family": "calf_raise_family",
+   "style_popularity": {
+    "bodybuilding": 60,
+    "strength": 60,
+    "low_impact": 60,
+    "hybrid": 60
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 60,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "reverse_pec_deck",
+   "name": "Reverse Pec Deck",
+   "aliases": [],
+   "movement_pattern": "isolation",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "bodybuilding",
+    "low_impact",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "rear_delt"
+   ],
+   "secondary_muscles": [
+    "upper_back",
+    "rhomboids"
+   ],
+   "joints_loaded": [
+    "shoulder"
+   ],
+   "equipment_required": [
+    "rear_delt_machine"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": false,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "shoulder_injury",
+    "shoulder_impingement"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "none",
+   "position": "seated",
+   "weight_increment": 5,
+   "rep_range_floor": 10,
+   "rep_range_ceiling": 20,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 40
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 70
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 100
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 20
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 40
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 60
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "rear_delt_fly",
+    "cable_rear_delt_fly"
+   ],
+   "variation_family": "rear_delt_family",
+   "style_popularity": {
+    "bodybuilding": 65,
+    "low_impact": 65,
+    "hybrid": 65
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 60,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "t_bar_row_machine",
+   "name": "T-Bar Row Machine",
+   "aliases": [],
+   "movement_pattern": "pull",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "bodybuilding",
+    "strength",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "upper_back",
+    "lats"
+   ],
+   "secondary_muscles": [
+    "biceps",
+    "rear_delt"
+   ],
+   "joints_loaded": [
+    "shoulder",
+    "elbow"
+   ],
+   "equipment_required": [
+    "t_bar_row_machine"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": true,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "lower_back_injury",
+    "herniated_disc"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "light",
+   "position": "standing",
+   "weight_increment": 5,
+   "rep_range_floor": 6,
+   "rep_range_ceiling": 12,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 45
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 90
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 135
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 25
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 50
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 80
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "t_bar_row",
+    "seated_row_machine"
+   ],
+   "variation_family": "row_family",
+   "style_popularity": {
+    "bodybuilding": 55,
+    "strength": 55,
+    "hybrid": 55
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 90,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "glute_kickback_machine",
+   "name": "Glute Kickback Machine",
+   "aliases": [],
+   "movement_pattern": "isolation",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "bodybuilding",
+    "low_impact",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "glutes"
+   ],
+   "secondary_muscles": [
+    "hamstrings"
+   ],
+   "joints_loaded": [
+    "hip"
+   ],
+   "equipment_required": [
+    "glute_kickback_machine"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": false,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "hip_injury",
+    "hip_replacement"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "none",
+   "position": "standing",
+   "weight_increment": 5,
+   "rep_range_floor": 10,
+   "rep_range_ceiling": 15,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 40
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 70
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 100
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 30
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 55
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 85
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "cable_kickback"
+   ],
+   "variation_family": "glute_kickback_machine_family",
+   "style_popularity": {
+    "bodybuilding": 45,
+    "low_impact": 45,
+    "hybrid": 45
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 60,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "assisted_pull_up_machine",
+   "name": "Assisted Pull-Up Machine",
+   "aliases": [],
+   "movement_pattern": "pull",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "bodybuilding",
+    "strength",
+    "low_impact",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "lats"
+   ],
+   "secondary_muscles": [
+    "biceps",
+    "upper_back"
+   ],
+   "joints_loaded": [
+    "shoulder",
+    "elbow"
+   ],
+   "equipment_required": [
+    "assisted_pullup_machine"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": true,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "shoulder_injury",
+    "shoulder_impingement",
+    "elbow_injury"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "none",
+   "position": "hanging",
+   "weight_increment": 5,
+   "rep_range_floor": 5,
+   "rep_range_ceiling": 12,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "assisted_pull_up",
+    "lat_pulldown"
+   ],
+   "variation_family": "pull_up_family",
+   "style_popularity": {
+    "bodybuilding": 45,
+    "strength": 45,
+    "low_impact": 45,
+    "hybrid": 45
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 90,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": "Pick the assistance that leaves two reps in the tank."
+  },
+  {
+   "id": "assisted_dip_machine",
+   "name": "Assisted Dip Machine",
+   "aliases": [],
+   "movement_pattern": "push",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "bodybuilding",
+    "strength",
+    "low_impact",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "lower_chest",
+    "triceps"
+   ],
+   "secondary_muscles": [
+    "front_delt"
+   ],
+   "joints_loaded": [
+    "shoulder",
+    "elbow"
+   ],
+   "equipment_required": [
+    "assisted_pullup_machine"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": true,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "shoulder_injury",
+    "shoulder_impingement",
+    "elbow_injury"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "none",
+   "position": "standing",
+   "weight_increment": 5,
+   "rep_range_floor": 6,
+   "rep_range_ceiling": 12,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "dip"
+   ],
+   "variation_family": "dip_family",
+   "style_popularity": {
+    "bodybuilding": 45,
+    "strength": 45,
+    "low_impact": 45,
+    "hybrid": 45
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 90,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": "Pick the assistance that leaves two reps in the tank."
+  },
+  {
+   "id": "pendulum_squat",
+   "name": "Pendulum Squat",
+   "aliases": [],
+   "movement_pattern": "squat",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "bodybuilding",
+    "strength",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondary_muscles": [
+    "hamstrings"
+   ],
+   "joints_loaded": [
+    "hip",
+    "knee"
+   ],
+   "equipment_required": [
+    "pendulum_squat"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": true,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "knee_injury",
+    "acl_tear",
+    "hip_injury",
+    "pregnancy_t3"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "light",
+   "position": "standing",
+   "weight_increment": 10,
+   "rep_range_floor": 6,
+   "rep_range_ceiling": 15,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 50
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 110
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 180
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 25
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 60
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 110
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "hack_squat",
+    "leg_press"
+   ],
+   "variation_family": "squat_family",
+   "style_popularity": {
+    "bodybuilding": 45,
+    "strength": 45,
+    "hybrid": 45
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 90,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "reverse_hyper_extension",
+   "name": "Reverse Hyperextension",
+   "aliases": [],
+   "movement_pattern": "hinge",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "bodybuilding",
+    "strength",
+    "crossfit",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "glutes",
+    "hamstrings"
+   ],
+   "secondary_muscles": [
+    "lower_back"
+   ],
+   "joints_loaded": [
+    "hip",
+    "spine"
+   ],
+   "equipment_required": [
+    "reverse_hyper"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": false,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "lower_back_injury",
+    "herniated_disc",
+    "pregnancy_t2",
+    "pregnancy_t3"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "light",
+   "position": "prone",
+   "weight_increment": 5,
+   "rep_range_floor": 8,
+   "rep_range_ceiling": 15,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 50
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 90
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 140
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 25
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 50
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 90
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "back_extension"
+   ],
+   "variation_family": "reverse_hyper_extension_family",
+   "style_popularity": {
+    "bodybuilding": 45,
+    "strength": 45,
+    "crossfit": 45,
+    "hybrid": 45
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 60,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "hip_abduction_machine_seated",
+   "name": "Hip Abduction Machine",
+   "aliases": [],
+   "movement_pattern": "isolation",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "bodybuilding",
+    "low_impact",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "abductors"
+   ],
+   "secondary_muscles": [
+    "glutes"
+   ],
+   "joints_loaded": [
+    "hip"
+   ],
+   "equipment_required": [
+    "hip_abduction_machine"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": false,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "hip_injury",
+    "hip_replacement"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "none",
+   "position": "seated",
+   "weight_increment": 10,
+   "rep_range_floor": 10,
+   "rep_range_ceiling": 20,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 60
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 100
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 150
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 40
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 80
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 120
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "band_hip_abduction"
+   ],
+   "variation_family": "hip_abduction_machine_seated_family",
+   "style_popularity": {
+    "bodybuilding": 55,
+    "low_impact": 55,
+    "hybrid": 55
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 60,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "machine_hip_thrust",
+   "name": "Machine Hip Thrust",
+   "aliases": [],
+   "movement_pattern": "hinge",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "bodybuilding",
+    "strength",
+    "low_impact",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "glutes"
+   ],
+   "secondary_muscles": [
+    "hamstrings"
+   ],
+   "joints_loaded": [
+    "hip"
+   ],
+   "equipment_required": [
+    "hip_thrust_machine"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": true,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "hip_injury",
+    "hip_replacement",
+    "pregnancy_t2",
+    "pregnancy_t3"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "light",
+   "position": "supine",
+   "weight_increment": 10,
+   "rep_range_floor": 6,
+   "rep_range_ceiling": 15,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 70
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 140
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 220
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 45
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 100
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 170
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "hip_thrust",
+    "glute_bridge"
+   ],
+   "variation_family": "hip_thrust_family",
+   "style_popularity": {
+    "bodybuilding": 65,
+    "strength": 65,
+    "low_impact": 65,
+    "hybrid": 65
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 90,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "machine_biceps_curl",
+   "name": "Machine Biceps Curl",
+   "aliases": [],
+   "movement_pattern": "isolation",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "bodybuilding",
+    "low_impact",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "biceps"
+   ],
+   "secondary_muscles": [
+    "forearms"
+   ],
+   "joints_loaded": [
+    "elbow"
+   ],
+   "equipment_required": [
+    "biceps_curl_machine"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": false,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "elbow_injury"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "none",
+   "position": "seated",
+   "weight_increment": 5,
+   "rep_range_floor": 8,
+   "rep_range_ceiling": 15,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 30
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 55
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 80
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 15
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 30
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 45
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "cable_curl",
+    "dumbbell_curl"
+   ],
+   "variation_family": "curl_family",
+   "style_popularity": {
+    "bodybuilding": 45,
+    "low_impact": 45,
+    "hybrid": 45
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 60,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "machine_triceps_extension",
+   "name": "Machine Triceps Extension",
+   "aliases": [],
+   "movement_pattern": "isolation",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "bodybuilding",
+    "low_impact",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "triceps"
+   ],
+   "secondary_muscles": [],
+   "joints_loaded": [
+    "elbow"
+   ],
+   "equipment_required": [
+    "triceps_extension_machine"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": false,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "elbow_injury"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "none",
+   "position": "seated",
+   "weight_increment": 5,
+   "rep_range_floor": 8,
+   "rep_range_ceiling": 15,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 30
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 60
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 90
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 15
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 35
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 55
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "cable_tricep_pushdown"
+   ],
+   "variation_family": "tricep_extension_family",
+   "style_popularity": {
+    "bodybuilding": 45,
+    "low_impact": 45,
+    "hybrid": 45
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 60,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "machine_ab_crunch",
+   "name": "Machine Ab Crunch",
+   "aliases": [],
+   "movement_pattern": "isolation",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "bodybuilding",
+    "strength",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "core"
+   ],
+   "secondary_muscles": [],
+   "joints_loaded": [
+    "spine"
+   ],
+   "equipment_required": [
+    "ab_crunch_machine"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": false,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "lower_back_injury",
+    "herniated_disc",
+    "pregnancy_t2",
+    "pregnancy_t3",
+    "diastasis_recti"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "light",
+   "position": "seated",
+   "weight_increment": 5,
+   "rep_range_floor": 10,
+   "rep_range_ceiling": 20,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 40
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 70
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 100
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 25
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 45
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 65
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "bicycle_crunch"
+   ],
+   "variation_family": "machine_ab_crunch_family",
+   "style_popularity": {
+    "bodybuilding": 45,
+    "strength": 45,
+    "hybrid": 45
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 60,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "incline_chest_press_machine",
+   "name": "Incline Chest Press Machine",
+   "aliases": [],
+   "movement_pattern": "push",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "bodybuilding",
+    "strength",
+    "low_impact",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "upper_chest"
+   ],
+   "secondary_muscles": [
+    "front_delt",
+    "triceps"
+   ],
+   "joints_loaded": [
+    "shoulder",
+    "elbow"
+   ],
+   "equipment_required": [
+    "incline_press_machine"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": true,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "shoulder_injury",
+    "shoulder_impingement"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "none",
+   "position": "incline",
+   "weight_increment": 5,
+   "rep_range_floor": 6,
+   "rep_range_ceiling": 15,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 40
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 90
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 140
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 20
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 45
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 75
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "incline_dumbbell_bench",
+    "machine_chest_press"
+   ],
+   "variation_family": "bench_press_family",
+   "style_popularity": {
+    "bodybuilding": 60,
+    "strength": 60,
+    "low_impact": 60,
+    "hybrid": 60
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 90,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "standing_leg_curl",
+   "name": "Standing Leg Curl",
+   "aliases": [],
+   "movement_pattern": "isolation",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "bodybuilding",
+    "low_impact",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "hamstrings"
+   ],
+   "secondary_muscles": [
+    "calves"
+   ],
+   "joints_loaded": [
+    "knee"
+   ],
+   "equipment_required": [
+    "standing_leg_curl_machine"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": false,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "knee_injury"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "none",
+   "position": "standing",
+   "weight_increment": 5,
+   "rep_range_floor": 8,
+   "rep_range_ceiling": 15,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 20
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 40
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 60
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 15
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 30
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 45
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "leg_curl"
+   ],
+   "variation_family": "leg_curl_family",
+   "style_popularity": {
+    "bodybuilding": 45,
+    "low_impact": 45,
+    "hybrid": 45
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 60,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "neutral_grip_pulldown",
+   "name": "Neutral-Grip Pulldown",
+   "aliases": [],
+   "movement_pattern": "pull",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "bodybuilding",
+    "strength",
+    "low_impact",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "lats"
+   ],
+   "secondary_muscles": [
+    "biceps",
+    "upper_back"
+   ],
+   "joints_loaded": [
+    "shoulder",
+    "elbow"
+   ],
+   "equipment_required": [
+    "lat_pulldown_machine",
+    "multi_grip_bar"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": true,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "shoulder_injury"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "none",
+   "position": "seated",
+   "weight_increment": 5,
+   "rep_range_floor": 6,
+   "rep_range_ceiling": 15,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 60
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 110
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 160
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 40
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 70
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 100
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "lat_pulldown"
+   ],
+   "variation_family": "pulldown_family",
+   "style_popularity": {
+    "bodybuilding": 55,
+    "strength": 55,
+    "low_impact": 55,
+    "hybrid": 55
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 90,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "cable_hip_abduction",
+   "name": "Cable Hip Abduction",
+   "aliases": [],
+   "movement_pattern": "isolation",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "bodybuilding",
+    "low_impact",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "abductors"
+   ],
+   "secondary_muscles": [
+    "glutes"
+   ],
+   "joints_loaded": [
+    "hip"
+   ],
+   "equipment_required": [
+    "cable_machine",
+    "ankle_strap"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": false,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "hip_injury",
+    "hip_replacement"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "none",
+   "position": "standing",
+   "weight_increment": 5,
+   "rep_range_floor": 10,
+   "rep_range_ceiling": 20,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 10
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 20
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 30
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 5
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 15
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 25
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "band_hip_abduction"
+   ],
+   "variation_family": "cable_hip_abduction_family",
+   "style_popularity": {
+    "bodybuilding": 45,
+    "low_impact": 45,
+    "hybrid": 45
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 60,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "mini_band_glute_bridge",
+   "name": "Mini Band Glute Bridge",
+   "aliases": [],
+   "movement_pattern": "isolation",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "bodybuilding",
+    "low_impact",
+    "mobility",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "glutes"
+   ],
+   "secondary_muscles": [
+    "abductors"
+   ],
+   "joints_loaded": [
+    "hip"
+   ],
+   "equipment_required": [
+    "mini_bands"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": false,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "pregnancy_t2",
+    "pregnancy_t3"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "none",
+   "position": "supine",
+   "weight_increment": 5,
+   "rep_range_floor": 12,
+   "rep_range_ceiling": 20,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "glute_bridge"
+   ],
+   "variation_family": "glute_bridge_family",
+   "style_popularity": {
+    "bodybuilding": 45,
+    "low_impact": 45,
+    "mobility": 45,
+    "hybrid": 45
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 60,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "mini_band_lateral_walk",
+   "name": "Mini Band Lateral Walk",
+   "aliases": [],
+   "movement_pattern": "isolation",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "low_impact",
+    "mobility",
+    "hybrid",
+    "strength"
+   ],
+   "primary_muscles": [
+    "abductors",
+    "glutes"
+   ],
+   "secondary_muscles": [],
+   "joints_loaded": [
+    "hip",
+    "knee"
+   ],
+   "equipment_required": [
+    "mini_bands"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": false,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [],
+   "rom_requirement": "moderate",
+   "spinal_load": "none",
+   "position": "standing",
+   "weight_increment": 5,
+   "rep_range_floor": 10,
+   "rep_range_ceiling": 20,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "banded_lateral_walk"
+   ],
+   "variation_family": "band_walk_family",
+   "style_popularity": {
+    "low_impact": 45,
+    "mobility": 45,
+    "hybrid": 45,
+    "strength": 45
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 60,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "preacher_bench_dumbbell_curl",
+   "name": "Dumbbell Preacher Curl",
+   "aliases": [],
+   "movement_pattern": "isolation",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "bodybuilding",
+    "low_impact",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "biceps"
+   ],
+   "secondary_muscles": [
+    "forearms"
+   ],
+   "joints_loaded": [
+    "elbow"
+   ],
+   "equipment_required": [
+    "dumbbell",
+    "preacher_bench"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": false,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "elbow_injury"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "none",
+   "position": "seated",
+   "weight_increment": 5,
+   "rep_range_floor": 8,
+   "rep_range_ceiling": 15,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 15
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 25
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 35
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 8
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 12
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 20
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "preacher_curl"
+   ],
+   "variation_family": "curl_family",
+   "style_popularity": {
+    "bodybuilding": 40,
+    "low_impact": 40,
+    "hybrid": 40
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 60,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "decline_dumbbell_press",
+   "name": "Decline Dumbbell Press",
+   "aliases": [],
+   "movement_pattern": "push",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "bodybuilding",
+    "strength",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "lower_chest"
+   ],
+   "secondary_muscles": [
+    "triceps",
+    "front_delt"
+   ],
+   "joints_loaded": [
+    "shoulder",
+    "elbow"
+   ],
+   "equipment_required": [
+    "dumbbell",
+    "decline_bench"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": true,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "shoulder_injury",
+    "shoulder_impingement",
+    "pregnancy_t1",
+    "pregnancy_t2",
+    "pregnancy_t3"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "none",
+   "position": "decline",
+   "weight_increment": 5,
+   "rep_range_floor": 6,
+   "rep_range_ceiling": 15,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 25
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 55
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 80
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 10
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 25
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 40
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "dumbbell_bench_press"
+   ],
+   "variation_family": "bench_press_family",
+   "style_popularity": {
+    "bodybuilding": 45,
+    "strength": 45,
+    "hybrid": 45
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 90,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "decline_sit_up",
+   "name": "Decline Sit-Up",
+   "aliases": [],
+   "movement_pattern": "isolation",
+   "difficulty_tier": "intermediate",
+   "eligible_styles": [
+    "bodybuilding",
+    "strength",
+    "crossfit",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "core"
+   ],
+   "secondary_muscles": [
+    "hip_flexors"
+   ],
+   "joints_loaded": [
+    "spine",
+    "hip"
+   ],
+   "equipment_required": [
+    "sit_up_bench"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": false,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "lower_back_injury",
+    "herniated_disc",
+    "pregnancy_t1",
+    "pregnancy_t2",
+    "pregnancy_t3",
+    "diastasis_recti"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "light",
+   "position": "decline",
+   "weight_increment": 5,
+   "rep_range_floor": 8,
+   "rep_range_ceiling": 20,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "bicycle_crunch"
+   ],
+   "variation_family": "decline_sit_up_family",
+   "style_popularity": {
+    "bodybuilding": 45,
+    "strength": 45,
+    "crossfit": 45,
+    "hybrid": 45
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 60,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "ring_row",
+   "name": "Ring Row",
+   "aliases": [],
+   "movement_pattern": "pull",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "crossfit",
+    "strength",
+    "bodybuilding",
+    "hybrid",
+    "low_impact"
+   ],
+   "primary_muscles": [
+    "upper_back",
+    "lats"
+   ],
+   "secondary_muscles": [
+    "biceps"
+   ],
+   "joints_loaded": [
+    "shoulder",
+    "elbow"
+   ],
+   "equipment_required": [
+    "gym_rings"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": true,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "shoulder_injury"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "none",
+   "position": "standing",
+   "weight_increment": 5,
+   "rep_range_floor": 6,
+   "rep_range_ceiling": 15,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "inverted_row"
+   ],
+   "variation_family": "row_family",
+   "style_popularity": {
+    "crossfit": 45,
+    "strength": 45,
+    "bodybuilding": 45,
+    "hybrid": 45,
+    "low_impact": 45
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 90,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "weighted_dip",
+   "name": "Weighted Dip",
+   "aliases": [],
+   "movement_pattern": "push",
+   "difficulty_tier": "advanced",
+   "eligible_styles": [
+    "strength",
+    "bodybuilding",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "lower_chest",
+    "triceps"
+   ],
+   "secondary_muscles": [
+    "front_delt"
+   ],
+   "joints_loaded": [
+    "shoulder",
+    "elbow"
+   ],
+   "equipment_required": [
+    "dip_station",
+    "dip_belt"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": true,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "shoulder_injury",
+    "shoulder_impingement",
+    "elbow_injury",
+    "pregnancy_t1",
+    "pregnancy_t2",
+    "pregnancy_t3"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "none",
+   "position": "hanging",
+   "weight_increment": 5,
+   "rep_range_floor": 4,
+   "rep_range_ceiling": 10,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 10
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 35
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 70
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 5
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 15
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 35
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "dip"
+   ],
+   "variation_family": "dip_family",
+   "style_popularity": {
+    "strength": 45,
+    "bodybuilding": 45,
+    "hybrid": 45
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 90,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "parallette_l_sit",
+   "name": "Parallette L-Sit Hold",
+   "aliases": [],
+   "movement_pattern": "isolation",
+   "difficulty_tier": "intermediate",
+   "eligible_styles": [
+    "crossfit",
+    "strength",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "core"
+   ],
+   "secondary_muscles": [
+    "hip_flexors",
+    "triceps"
+   ],
+   "joints_loaded": [
+    "shoulder",
+    "wrist",
+    "hip"
+   ],
+   "equipment_required": [
+    "parallettes"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": false,
+   "default_tempo_seconds_per_rep": 20,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "shoulder_injury",
+    "shoulder_impingement",
+    "wrist_injury",
+    "pregnancy_t1",
+    "pregnancy_t2",
+    "pregnancy_t3",
+    "diastasis_recti"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "none",
+   "position": "seated",
+   "weight_increment": 5,
+   "rep_range_floor": 1,
+   "rep_range_ceiling": 5,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "hollow_body_hold"
+   ],
+   "variation_family": "parallette_l_sit_family",
+   "style_popularity": {
+    "crossfit": 30,
+    "strength": 30,
+    "hybrid": 30
+   },
+   "tracking_metric": {
+    "primary": "time_seconds",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 60,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "bosu_squat",
+   "name": "BOSU Squat",
+   "aliases": [],
+   "movement_pattern": "squat",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "low_impact",
+    "hybrid",
+    "mobility"
+   ],
+   "primary_muscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondary_muscles": [
+    "core"
+   ],
+   "joints_loaded": [
+    "hip",
+    "knee",
+    "ankle"
+   ],
+   "equipment_required": [
+    "bosu_ball"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": true,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "ankle_injury",
+    "acl_tear",
+    "pregnancy_t2",
+    "pregnancy_t3"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "none",
+   "position": "standing",
+   "weight_increment": 5,
+   "rep_range_floor": 10,
+   "rep_range_ceiling": 20,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "bodyweight_squat"
+   ],
+   "variation_family": "bosu_squat_family",
+   "style_popularity": {
+    "low_impact": 20,
+    "hybrid": 20,
+    "mobility": 20
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 90,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "landmine_squat",
+   "name": "Landmine Squat",
+   "aliases": [],
+   "movement_pattern": "squat",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "strength",
+    "low_impact",
+    "hybrid",
+    "crossfit"
+   ],
+   "primary_muscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondary_muscles": [
+    "core",
+    "upper_back"
+   ],
+   "joints_loaded": [
+    "hip",
+    "knee"
+   ],
+   "equipment_required": [
+    "barbell",
+    "landmine"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": true,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "knee_injury",
+    "hip_injury",
+    "lower_back_injury"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "light",
+   "position": "standing",
+   "weight_increment": 5,
+   "rep_range_floor": 6,
+   "rep_range_ceiling": 15,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 25
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 60
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 100
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 15
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 35
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 60
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "goblet_squat"
+   ],
+   "variation_family": "squat_family",
+   "style_popularity": {
+    "strength": 35,
+    "low_impact": 35,
+    "hybrid": 35,
+    "crossfit": 35
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 90,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "sandbag_squat",
+   "name": "Sandbag Bear Hug Squat",
+   "aliases": [],
+   "movement_pattern": "squat",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "crossfit",
+    "hyrox",
+    "hybrid",
+    "strength"
+   ],
+   "primary_muscles": [
+    "quads",
+    "glutes"
+   ],
+   "secondary_muscles": [
+    "core",
+    "upper_back"
+   ],
+   "joints_loaded": [
+    "hip",
+    "knee",
+    "spine"
+   ],
+   "equipment_required": [
+    "sandbag"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": true,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "knee_injury",
+    "lower_back_injury",
+    "herniated_disc",
+    "hip_injury",
+    "pregnancy_t2",
+    "pregnancy_t3"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "moderate",
+   "position": "standing",
+   "weight_increment": 10,
+   "rep_range_floor": 6,
+   "rep_range_ceiling": 15,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 40
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 70
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 100
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 25
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 45
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 70
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "goblet_squat"
+   ],
+   "variation_family": "squat_family",
+   "style_popularity": {
+    "crossfit": 35,
+    "hyrox": 35,
+    "hybrid": 35,
+    "strength": 35
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 90,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "sandbag_carry",
+   "name": "Sandbag Carry",
+   "aliases": [],
+   "movement_pattern": "carry",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "crossfit",
+    "hyrox",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "core",
+    "upper_back"
+   ],
+   "secondary_muscles": [
+    "glutes",
+    "forearms"
+   ],
+   "joints_loaded": [
+    "spine",
+    "hip"
+   ],
+   "equipment_required": [
+    "sandbag"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": true,
+   "default_tempo_seconds_per_rep": 30,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "lower_back_injury",
+    "herniated_disc",
+    "pregnancy_t2",
+    "pregnancy_t3"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "moderate",
+   "position": "standing",
+   "weight_increment": 10,
+   "rep_range_floor": 1,
+   "rep_range_ceiling": 4,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 40
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 70
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 100
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 25
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 45
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 70
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "farmers_carry"
+   ],
+   "variation_family": "carry_family",
+   "style_popularity": {
+    "crossfit": 45,
+    "hyrox": 45,
+    "hybrid": 45
+   },
+   "tracking_metric": {
+    "primary": "distance_meters",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 90,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "farmer_handle_carry",
+   "name": "Farmer Handle Carry",
+   "aliases": [],
+   "movement_pattern": "carry",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "strength",
+    "crossfit",
+    "hyrox",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "traps",
+    "forearms"
+   ],
+   "secondary_muscles": [
+    "core",
+    "glutes"
+   ],
+   "joints_loaded": [
+    "spine",
+    "shoulder",
+    "wrist"
+   ],
+   "equipment_required": [
+    "farmer_handles"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": true,
+   "default_tempo_seconds_per_rep": 30,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "lower_back_injury",
+    "herniated_disc",
+    "wrist_injury",
+    "pregnancy_t2",
+    "pregnancy_t3"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "moderate",
+   "position": "standing",
+   "weight_increment": 10,
+   "rep_range_floor": 1,
+   "rep_range_ceiling": 4,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 50
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 90
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 140
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 30
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 55
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 90
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "farmers_carry"
+   ],
+   "variation_family": "carry_family",
+   "style_popularity": {
+    "strength": 45,
+    "crossfit": 45,
+    "hyrox": 45,
+    "hybrid": 45
+   },
+   "tracking_metric": {
+    "primary": "distance_meters",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 90,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "tire_flip",
+   "name": "Tire Flip",
+   "aliases": [],
+   "movement_pattern": "hinge",
+   "difficulty_tier": "advanced",
+   "eligible_styles": [
+    "crossfit",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "glutes",
+    "hamstrings"
+   ],
+   "secondary_muscles": [
+    "quads",
+    "upper_back",
+    "core"
+   ],
+   "joints_loaded": [
+    "hip",
+    "knee",
+    "spine",
+    "shoulder",
+    "wrist"
+   ],
+   "equipment_required": [
+    "tire"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": true,
+   "default_tempo_seconds_per_rep": 6,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "lower_back_injury",
+    "herniated_disc",
+    "knee_injury",
+    "hip_injury",
+    "shoulder_injury",
+    "pregnancy_t1",
+    "pregnancy_t2",
+    "pregnancy_t3"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "heavy",
+   "position": "standing",
+   "weight_increment": 5,
+   "rep_range_floor": 3,
+   "rep_range_ceiling": 10,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "kettlebell_swing"
+   ],
+   "variation_family": "tire_flip_family",
+   "style_popularity": {
+    "crossfit": 30,
+    "hybrid": 30
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 90,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
+  },
+  {
+   "id": "agility_ladder_drill",
+   "name": "Agility Ladder Drill",
+   "aliases": [],
+   "movement_pattern": "plyometric",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "hiit",
+    "crossfit",
+    "hybrid"
+   ],
+   "primary_muscles": [
+    "calves",
+    "quads"
+   ],
+   "secondary_muscles": [
+    "hip_flexors"
+   ],
+   "joints_loaded": [
+    "ankle",
+    "knee",
+    "hip"
+   ],
+   "equipment_required": [
+    "agility_ladder"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": true,
+   "default_tempo_seconds_per_rep": 30,
+   "setup_time_seconds": 20,
+   "contraindication_tags": [
+    "ankle_injury",
+    "knee_injury",
+    "acl_tear",
+    "pregnancy_t2",
+    "pregnancy_t3"
+   ],
+   "rom_requirement": "moderate",
+   "spinal_load": "none",
+   "position": "standing",
+   "weight_increment": 5,
+   "rep_range_floor": 1,
+   "rep_range_ceiling": 5,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "high_knees"
+   ],
+   "variation_family": "agility_ladder_drill_family",
+   "style_popularity": {
+    "hiit": 30,
+    "crossfit": 30,
+    "hybrid": 30
+   },
+   "tracking_metric": {
+    "primary": "time_seconds",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 90,
+   "standard_rx_weight": null,
+   "media_url": null,
+   "notes": ""
   }
  ]
 }

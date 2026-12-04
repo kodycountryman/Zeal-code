@@ -1479,6 +1479,7 @@ export default function WorkoutScreen() {
         ctx.coolDown,
         ctx.recovery,
         { specialLifeCase: ctx.specialLifeCase, specialLifeCaseDetail: ctx.specialLifeCaseDetail, fitnessLevel: ctx.fitnessLevel },
+        ctx.selectedEquipment,
       );
       ctx.setLoadedWorkout(null);
       const elapsed = Date.now() - genStart;
@@ -2590,7 +2591,8 @@ export default function WorkoutScreen() {
 
       const setsData = log?.sets ?? Array.from({ length: ex.sets }, (_, i) => ({
         setNumber: i + 1,
-        weight: isRepsOnly ? 0 : isDumbbell
+        // A weight held at the heaviest one owned stays exact.
+        weight: isRepsOnly ? 0 : suggestion.capped ? suggestion.suggestedWeight : isDumbbell
           ? Math.round(suggestion.suggestedWeight / 2.5) * 2.5
           : Math.round(suggestion.suggestedWeight / 5) * 5,
         reps: metricDefault,

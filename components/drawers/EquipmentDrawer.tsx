@@ -10,6 +10,7 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useZealTheme, useAppContext, SavedGym } from '@/context/AppContext';
 import { EQUIPMENT_CATEGORIES, ALL_EQUIPMENT_IDS } from '@/mocks/equipmentData';
+import { gymSelection } from '@/services/equipment';
 import Drawer from '@/components/ui/Drawer';
 import { ExpandRow, GroupedSection, ListRow, OptionRow } from '@/components/drawers/GroupedList';
 import { confirm, notice } from '@/services/confirm';
@@ -155,7 +156,7 @@ export default function EquipmentDrawer({ visible, onClose }: Props) {
   };
 
   const handleLoadGym = useCallback((gym: SavedGym) => {
-    setLocalEquip({ ...gym.equipment });
+    setLocalEquip(gymSelection(gym.equipment));
     setActiveGymId(gym.id);
     setAddGymMode(false);
   }, []);

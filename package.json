@@ -15,6 +15,7 @@
     "audit:generation": "node scripts/audit/db-check.js && node scripts/audit/load-tests.js && node scripts/audit/sweep.js",
     "audit:safety": "node scripts/audit/safety-check.js",
     "audit:splits": "node scripts/audit/split-check.js",
+    "audit:equipment": "node scripts/audit/equipment-check.js",
     "audit:db": "node scripts/audit/db-check.js",
     "audit:load": "node scripts/audit/load-tests.js",
     "audit:health": "node scripts/audit/health-dedupe-tests.js && node scripts/audit/health-merge-tests.js",

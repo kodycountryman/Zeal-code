@@ -10,6 +10,7 @@ import { generateWorkoutAsync } from '@/services/aiWorkoutGenerator';
 import { generateCoreFinisherFromEngine } from '@/services/workoutEngine';
 import type { PlanGoal, PlanLength, ExperienceLevel as PlanExperienceLevel } from '@/services/planConstants';
 import { ALL_EQUIPMENT_IDS, CROSSFIT_EQUIPMENT_PRESET } from '@/mocks/equipmentData';
+import { upgradeEquipment } from '@/services/equipment';
 import { type FitnessLevel } from '@/constants/fitnessLevel';
 import { supabase, updateProfile } from '@/services/supabase';
 import * as CloudSync from '@/services/cloudSync';
@@ -448,7 +449,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
             if (d.selectedEquipment) {
               const equipCount = Object.values(d.selectedEquipment as Record<string, number>).filter(v => v > 0).length;
               if (equipCount > 0 || Object.keys(d.selectedEquipment).length > 0) {
-                setSelectedEquipment(d.selectedEquipment);
+                setSelectedEquipment(upgradeEquipment(d.selectedEquipment));
               } else {
                 const all: Record<string, number> = {};
                 ALL_EQUIPMENT_IDS.forEach((id: string) => { all[id] = 1; });
@@ -459,7 +460,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
             if (d.savedGyms) {
               const storedIds = new Set((d.savedGyms as SavedGym[]).map((g) => g.id));
               const merged = [
-                ...d.savedGyms,
+                ...(d.savedGyms as SavedGym[]).map((g) => ({ ...g, equipment: upgradeEquipment(g.equipment) })),
                 ...DEFAULT_SAVED_GYMS.filter((g) => !storedIds.has(g.id)),
               ];
               setSavedGyms(merged);
@@ -697,7 +698,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
           const localGyms = stateRefs.current.savedGyms;
           const cloudIds = new Set(snapshot.savedGyms.map(g => g.id));
           const localOnly = localGyms.filter(g => !cloudIds.has(g.id));
-          const mergedGyms = [...snapshot.savedGyms, ...localOnly];
+          const mergedGyms = [...snapshot.savedGyms, ...localOnly].map(g => ({ ...g, equipment: upgradeEquipment(g.equipment) }));
           setSavedGyms(mergedGyms);
           if (localOnly.length > 0) void CloudSync.pushSavedGyms(currentUserId, mergedGyms);
           // Mirror to the local cache so a cold start offline still sees them.
@@ -772,7 +773,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
           if (s.recovery !== undefined) setRecovery(s.recovery);
           if (s.addCardio !== undefined) setAddCardio(s.addCardio);
           if (s.coreFinisher !== undefined) setCoreFinisher(s.coreFinisher);
-          if (s.selectedEquipment) setSelectedEquipment(s.selectedEquipment);
+          if (s.selectedEquipment) setSelectedEquipment(upgradeEquipment(s.selectedEquipment));
           if (s.notifPrefs) setNotifPrefs(s.notifPrefs as NotifPrefs);
         }
       })

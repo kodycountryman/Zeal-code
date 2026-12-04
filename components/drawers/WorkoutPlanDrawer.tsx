@@ -38,6 +38,7 @@ import { drawerNative } from '@/theme/drawer';
 import { radius, space } from '@/theme/shape';
 import { text } from '@/theme/type';
 import { swatch } from '@/theme/palette';
+import { gymSelection } from '@/services/equipment';
 
 interface Props {
   visible: boolean;
@@ -773,7 +774,7 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
                 subtitle={`${itemCount} items`}
                 icon={gym.name.toLowerCase().includes('crossfit') ? 'zap' : 'home'}
                 iconColor={isSelected ? goalAccent : colors.textSecondary}
-                onPress={() => { setPlanEquipment({ ...gym.equipment }); setPlanEquipPresetId(gym.id); }}
+                onPress={() => { setPlanEquipment(gymSelection(gym.equipment)); setPlanEquipPresetId(gym.id); }}
                 trailing={
                   <View style={styles.gymTrailing}>
                     {isSelected ? check(goalAccent) : null}

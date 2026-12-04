@@ -122,6 +122,13 @@ export const EQUIPMENT_CATEGORIES: EquipmentCategory[] = [
       { id: 'rear_delt_machine', name: 'Rear Delt / Reverse Fly Machine' },
       { id: 't_bar_row', name: 'T-Bar Row' },
       { id: 'glute_kickback_machine', name: 'Glute Kickback Machine' },
+      { id: 'lateral_raise_machine', name: 'Lateral Raise Machine' },
+      { id: 'hip_thrust_machine', name: 'Hip Thrust Machine' },
+      { id: 'biceps_curl_machine', name: 'Biceps Curl Machine' },
+      { id: 'triceps_extension_machine', name: 'Triceps Extension Machine' },
+      { id: 'ab_crunch_machine', name: 'Ab Crunch Machine' },
+      { id: 'incline_press_machine', name: 'Incline Chest Press Machine' },
+      { id: 'standing_leg_curl', name: 'Standing Leg Curl' },
     ],
   },
   {
@@ -147,6 +154,7 @@ export const EQUIPMENT_CATEGORIES: EquipmentCategory[] = [
       { id: 'cable_attachment_v', name: 'V-Bar Attachment' },
       { id: 'dip_belt', name: 'Dip Belt' },
       { id: 'landmine', name: 'Landmine Attachment' },
+      { id: 'multi_grip_bar', name: 'Multi-Grip Pulldown Bar' },
     ],
   },
   {
@@ -199,6 +207,7 @@ export const EQUIPMENT_CATEGORIES: EquipmentCategory[] = [
       { id: 'lifting_straps', name: 'Lifting Straps' },
       { id: 'bosu_ball', name: 'Bosu Ball' },
       { id: 'parallettes', name: 'Parallettes' },
+      { id: 'mini_bands', name: 'Mini Loop Bands' },
     ],
   },
   {
@@ -232,6 +241,34 @@ export const ALL_EQUIPMENT_IDS: string[] = EQUIPMENT_CATEGORIES.flatMap((cat) =>
 export const COMMERCIAL_EQUIPMENT_PRESET: Record<string, number> = {
   olympic_bar_45: 1, ez_bar: 1, trap_bar: 1,
   plate_45: 4, plate_35: 2, plate_25: 4, plate_10: 4, plate_5: 4, plate_2_5: 4,
+  db_fixed_set: 1,
+  kb_8kg: 1, kb_12kg: 1, kb_16kg: 1, kb_20kg: 1, kb_24kg: 1, kb_28kg: 1, kb_32kg: 1, kb_40kg: 1,
+  cable_crossover: 1, functional_trainer: 1, lat_pulldown: 1, seated_row: 1,
+  leg_press: 1, leg_extension: 1, lying_leg_curl: 1, seated_leg_curl: 1, standing_leg_curl: 1,
+  pec_deck: 1, chest_press_machine: 1, incline_press_machine: 1, shoulder_press_machine: 1,
+  lateral_raise_machine: 1, rear_delt_machine: 1, biceps_curl_machine: 1, triceps_extension_machine: 1,
+  ab_crunch_machine: 1, hip_thrust_machine: 1, hip_abduction: 1, hip_adduction: 1, glute_kickback_machine: 1,
+  smith_machine: 1, hack_squat: 1, belt_squat: 1,
+  standing_calf_raise: 1, seated_calf_raise: 1,
+  assisted_dip_pullup: 1, t_bar_row: 1, glute_ham: 1, back_extension: 1,
+  flat_bench: 2, adjustable_bench: 2, decline_bench: 1, preacher_curl_bench: 1, sit_up_bench: 1,
+  squat_rack: 1, power_rack: 1, half_rack: 1,
+  pullup_bar: 1, dip_bar: 1, dip_belt: 1, trx: 1, landmine: 1,
+  cable_attachment_bar: 1, cable_attachment_rope: 1, cable_attachment_v: 1, multi_grip_bar: 1, ankle_straps: 1,
+  rowing_machine: 1, assault_bike: 1, ski_erg: 1, treadmill: 2, stationary_bike: 1,
+  stairmaster: 1, elliptical: 1, battle_ropes: 1, jump_rope: 1,
+  sled_push: 1, sled_pull: 1, farmer_carry_handles: 1, plyo_box: 1,
+  med_ball_6: 1, med_ball_10: 1, med_ball_14: 1, med_ball_20: 1,
+  slam_ball_20: 1, slam_ball_30: 1, wall_ball_14: 1, wall_ball_20: 1,
+  ab_wheel: 1, mini_bands: 1,
+  foam_roller: 1, resistance_bands: 1, yoga_mat: 1,
+  sauna: 1,
+};
+
+/** Earlier Commercial Gym presets, so an unedited saved setup can pick up new equipment. */
+export const LEGACY_COMMERCIAL_PRESETS: Record<string, number>[] = [{
+  olympic_bar_45: 1, ez_bar: 1, trap_bar: 1,
+  plate_45: 4, plate_35: 2, plate_25: 4, plate_10: 4, plate_5: 4, plate_2_5: 4,
   db_fixed_set: 1, kb_16kg: 1, kb_24kg: 1,
   cable_crossover: 1, lat_pulldown: 1, seated_row: 1,
   leg_press: 1, leg_extension: 1, lying_leg_curl: 1, seated_leg_curl: 1,
@@ -245,7 +282,7 @@ export const COMMERCIAL_EQUIPMENT_PRESET: Record<string, number> = {
   stairmaster: 1, elliptical: 1,
   plyo_box: 1, foam_roller: 1, resistance_bands: 1, yoga_mat: 1,
   sauna: 1,
-};
+}];
 
 export const HOME_EQUIPMENT_PRESET: Record<string, number> = {
   olympic_bar_45: 1, ez_bar: 1,

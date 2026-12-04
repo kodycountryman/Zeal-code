@@ -7,6 +7,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { GroupedSection, ListRow, OptionRow, SearchRow } from '@/components/drawers/GroupedList';
 import { useZealTheme, useAppContext, type PlannedWorkout, type MuscleReadinessItem } from '@/context/AppContext';
 import { useSafetyFilter } from '@/hooks/useSafetyFilter';
+import { useGearFilter } from '@/hooks/useGearFilter';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { WORKOUT_STYLE_COLORS, TRAINING_SPLITS, withAlpha } from '@/theme/color';
 import { type WorkoutExercise } from '@/services/workoutEngine';
@@ -89,6 +90,7 @@ export default function PlanWorkoutSheet({ visible, targetDate, onClose }: Props
   const ctx = useAppContext();
   const { hasPro } = useSubscription();
   const safety = useSafetyFilter();
+  const gear = useGearFilter(ctx.activePlan?.equipment);
 
   const [step, setStep] = useState<Step>('style');
   const [selectedStyle, setSelectedStyle] = useState<string>('');
@@ -291,12 +293,12 @@ export default function PlanWorkoutSheet({ visible, targetDate, onClose }: Props
     const zealRef = ex.exerciseRef as ZealExercise | null;
     const subIds: string[] = (zealRef as any)?.substitutes ?? [];
     const db = getZealExerciseDatabase();
-    const alts = db.filter(z => subIds.includes(z.id) && safety.isSafe(z)).slice(0, 6);
+    const alts = db.filter(z => subIds.includes(z.id) && safety.isSafe(z) && gear.canDo(z)).slice(0, 6);
     setSwapAlts(alts);
     setSwapTargetId(ex.id);
     setEditTargetId(null);
     setReorderActiveId(null);
-  }, [swapTargetId, safety]);
+  }, [swapTargetId, safety, gear]);
 
   const handleSwapConfirm = useCallback((alt: ZealExercise) => {
     setGenExercises(prev => prev.map(ex => {
@@ -587,7 +589,7 @@ export default function PlanWorkoutSheet({ visible, targetDate, onClose }: Props
                   <ListRow
                     key={ze.id}
                     label={ze.name}
-                    subtitle={[ze.primary_muscles[0]?.replace(/_/g, ' '), (ze.equipment_required[0] ?? 'bodyweight').replace(/_/g, ' '), safety.caution(ze)].filter(Boolean).join(' · ')}
+                    subtitle={[ze.primary_muscles[0]?.replace(/_/g, ' '), (ze.equipment_required[0] ?? 'bodyweight').replace(/_/g, ' '), safety.caution(ze), gear.caution(ze)].filter(Boolean).join(' · ')}
                     trailing={<PlatformIcon name="plus" size={16} color={styleColor} strokeWidth={2.5} />}
                     onPress={() => handleAddExercise(ze)}
                   />

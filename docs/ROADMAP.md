@@ -591,6 +591,15 @@ Findings: `docs/engine-audit.md`. Ask the owner tappable questions before each w
 - Not possible with no equipment: side delts (and, for some levels, overhead press)
 - Still open: Strength isolation work at 3 to 6 reps (23F); cool-down gaps for side delts, forearms and abductors (later)
 
+23C DONE 2026-12-03 (owner signed off):
+- One reading of the equipment list (`services/equipment.ts`) for workout, warm-up, cool-down, core finisher, cardio, saved workouts and swap suggestions; search finds everything and says what a move needs
+- Dumbbell and kettlebell weights stop at the heaviest owned, with reps raised (up to 20)
+- 33 new exercises (no photos or videos yet; starting weights are estimates), 9 new picker items, much larger Commercial Gym preset (unedited old setups pick it up)
+- Hip Adduction Machine, Stair Climber and Ring Dip now need the right gear; HIIT runs are 100 to 300 m; a saved gym with nothing in it is bodyweight only (it used to give a full gym)
+- Check: `npm run audit:equipment` (2496 workouts, 6 setups). Generation audit timing mismatches 31
+- Seen in the simulator: new machines in the picker, "Needs …" labels in the catalog. Not seen: weight cap, cardio and warm-up with limited gear, swap sheets, the empty-gym fix
+- Still open: race simulations ignore equipment (23F)
+
 Timing before any change (2026-12-03): warm-up and cool-down on, 33 misses (CrossFit long 10, Bodybuilding short 8, Hybrid short 6 and long 2, HIIT long 3, Low-Impact 3, Strength 1); off, 154 misses (mostly Bodybuilding 49, Strength 37, Low-Impact 27, Hybrid 20). Still to cover: 90-min Bodybuilding with little equipment; 20-min CrossFit, Hybrid, Low-Impact long.
 
 Done when: each wave's audit findings no longer reproduce, shown with sample workouts and checks that stay in the repo; `npm run audit:generation` stays clean with fewer than 33 timing mismatches.
@@ -653,6 +662,9 @@ Done when: the spec, including data and privacy, is approved.
 ## Parking lot (not scheduled; promote only when the owner says so)
 
 Rule: nothing leaves this list unless it was built (move it to a phase) or the owner drops it. Review it at every phase end. The game plan above says which phase each note belongs to; the notes stay here as the detail.
+
+### Equipment screen can overwrite a saved gym (found 2026-12-03, during 23C)
+- `EquipmentDrawer` always marks some saved gym as active, even when the selection matches none, and saves the selection into it on close. Picking No Equipment or Commercial Gym, then reopening and closing, replaces that gym's list.
 
 ### Radar score ideas left out of Phase 20B (audit 2026-12-02)
 - Only 10 barbell and machine lifts are benchmarks; add dumbbell and machine lifts.

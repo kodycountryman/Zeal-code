@@ -12,6 +12,7 @@ const { require: req } = require('./harness.js');
 const eng = req('services/workoutEngine.ts');
 const split = req('services/splitStructure.ts');
 const eqd = req('mocks/equipmentData.ts');
+const { weightCapFor } = req('services/equipment.ts');
 
 const EQUIPS = {
   commercial: eqd.COMMERCIAL_EQUIPMENT_PRESET,
@@ -82,6 +83,9 @@ for (const style of ['strength', 'bodybuilding']) {
             for (const e of list) {
               const z = e.exerciseRef;
               if (!z.is_compound || (z.tracking_metric?.primary ?? 'reps') !== 'reps') continue;
+              // Held at the heaviest weight owned, so reps go up instead (see equipment-check).
+              const cap = weightCapFor(z, availableEquipment);
+              if (cap !== null && e.loadLbs >= cap) continue;
               const heavy = e.role === 'primary' && z.equipment_required.some((x) => x !== 'bodyweight');
               const [lo, hi] = (heavy ? MAIN_REPS : SECOND_REPS)[fitnessLevel];
               // A movement's own limits win when they don't overlap the range (e.g. 20+ rep sled work).

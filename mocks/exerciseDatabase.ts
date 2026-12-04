@@ -45,7 +45,13 @@ export type EquipmentId =
   | 'treadmill' | 'stationary_bike' | 'elliptical' | 'plyo_box'
   | 'medicine_ball' | 'slam_ball' | 'pilates_mat' | 'pilates_ring'
   | 'pilates_reformer' | 'bodyweight' | 'lateral_raise_machine'
-  | 'weight_plates' | 'trap_bar' | 'belt_squat' | 'landmine';
+  | 'weight_plates' | 'trap_bar' | 'belt_squat' | 'landmine'
+  | 'standing_leg_curl_machine' | 'hip_abduction_machine' | 'hip_adduction_machine' | 'standing_calf_machine'
+  | 'seated_calf_machine' | 'assisted_pullup_machine' | 't_bar_row_machine' | 'pendulum_squat' | 'reverse_hyper'
+  | 'rear_delt_machine' | 'glute_kickback_machine' | 'hip_thrust_machine' | 'biceps_curl_machine'
+  | 'triceps_extension_machine' | 'ab_crunch_machine' | 'incline_press_machine' | 'multi_grip_bar' | 'mini_bands'
+  | 'ankle_strap' | 'decline_bench' | 'preacher_bench' | 'sit_up_bench' | 'gym_rings' | 'dip_belt'
+  | 'parallettes' | 'sandbag' | 'tire' | 'agility_ladder' | 'stairmaster' | 'farmer_handles';
 
 export type ContraindicationTag =
   | 'pregnancy_t1' | 'pregnancy_t2' | 'pregnancy_t3'

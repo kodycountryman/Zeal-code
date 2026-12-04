@@ -131,8 +131,9 @@ import {
   type DefaultLoadTable,
   type LoadEntry,
 } from '@/mocks/exerciseDatabase';
-import { isExerciseSafe, isMoveNameSafe, hasSafetyRules, type SafetyProfile } from './safety';
+import { isExerciseSafe, isMoveNameSafe, hasSafetyRules, parseHealthDetail, type SafetyProfile } from './safety';
 import { arrangeForSplit, usesSplitStructure } from './splitStructure';
+import { normalizeEquipment, canDoWith, weightCapFor, capLoad, type EquipmentSelection } from './equipment';
 
 import type { DayPrescription } from '@/services/planEngine';
 import { normalizeMuscleGroup } from '@/utils/muscleGroups';
@@ -548,56 +549,6 @@ function stage2SplitResolution(split: string, specificMuscles: string[]): string
   return SPLIT_TO_MUSCLES['Full Body'] ?? ['chest', 'lats', 'quads', 'core'];
 }
 
-// ═══════════════════════════════════════════════════════
-// EQUIPMENT ID NORMALIZATION BRIDGE
-// Converts legacy drawer IDs → canonical schema IDs
-// ═══════════════════════════════════════════════════════
-const DRAWER_TO_SCHEMA_EQUIPMENT: Record<string, string> = {
-  olympic_bar_45: 'barbell', kilo_bar: 'barbell', hex_bar: 'barbell',
-  safety_squat_bar: 'barbell', swiss_grip_bar: 'barbell', cambered_bar: 'barbell',
-  womens_bar_35: 'barbell', ez_bar: 'ez_curl_bar',
-  db_fixed_set: 'dumbbell', db_hex_set: 'dumbbell', db_powerblock: 'dumbbell',
-  db_nuobell: 'dumbbell', db_5: 'dumbbell', db_10: 'dumbbell', db_15: 'dumbbell',
-  db_20: 'dumbbell', db_25: 'dumbbell', db_30: 'dumbbell', db_35: 'dumbbell',
-  db_40: 'dumbbell', db_50: 'dumbbell',
-  kb_8kg: 'kettlebell', kb_12kg: 'kettlebell', kb_16kg: 'kettlebell',
-  kb_20kg: 'kettlebell', kb_24kg: 'kettlebell', kb_28kg: 'kettlebell',
-  kb_32kg: 'kettlebell', kb_40kg: 'kettlebell', kb_adjustable: 'kettlebell',
-  plate_45: 'weight_plates', plate_35: 'weight_plates', plate_25: 'weight_plates',
-  plate_15: 'weight_plates', plate_10: 'weight_plates', plate_5: 'weight_plates',
-  plate_2_5: 'weight_plates', plate_1_5: 'weight_plates',
-  bumper_45: 'weight_plates', bumper_35: 'weight_plates', bumper_25: 'weight_plates',
-  bumper_10: 'weight_plates', change_plate_2_5: 'weight_plates', fractional_1_25: 'weight_plates',
-  cable_crossover: 'cable_machine', functional_trainer: 'cable_machine', dual_pulley: 'cable_machine',
-  lat_pulldown: 'lat_pulldown_machine', seated_row: 'seated_row_machine', row_machine: 'seated_row_machine',
-  leg_press: 'leg_press_machine', hack_squat: 'hack_squat_machine',
-  leg_extension: 'leg_extension_machine', lying_leg_curl: 'leg_curl_machine',
-  seated_leg_curl: 'leg_curl_machine', hip_abduction: 'lateral_raise_machine',
-  hip_adduction: 'lateral_raise_machine', pec_deck: 'pec_deck_machine',
-  glute_ham: 'roman_chair', back_extension: 'roman_chair',
-  pullup_bar: 'pull_up_bar', dip_bar: 'dip_station', parallel_bars: 'dip_station',
-  trx: 'trx_suspension', sled_push: 'sled', sled_pull: 'sled',
-  med_ball_6: 'medicine_ball', med_ball_10: 'medicine_ball', med_ball_14: 'medicine_ball',
-  med_ball_20: 'medicine_ball', slam_ball_20: 'slam_ball', slam_ball_30: 'slam_ball',
-  slam_ball_40: 'slam_ball', wall_ball_14: 'medicine_ball', wall_ball_20: 'medicine_ball',
-  mobility_bands: 'resistance_bands', yoga_mat: 'pilates_mat',
-};
-
-const COMMERCIAL_GYM_DEFAULTS: Record<string, number> = {
-  barbell: 1, ez_curl_bar: 1, trap_bar: 1, weight_plates: 1,
-  dumbbell: 1, kettlebell: 1,
-  cable_machine: 1, lat_pulldown_machine: 1, seated_row_machine: 1,
-  leg_press_machine: 1, hack_squat_machine: 1, leg_extension_machine: 1,
-  leg_curl_machine: 1, pec_deck_machine: 1, chest_press_machine: 1,
-  shoulder_press_machine: 1, lateral_raise_machine: 1, roman_chair: 1,
-  smith_machine: 1, flat_bench: 1, adjustable_bench: 1,
-  squat_rack: 1, power_rack: 1, pull_up_bar: 1, dip_station: 1,
-  treadmill: 1, stationary_bike: 1, rowing_machine: 1, assault_bike: 1,
-  ski_erg: 1, plyo_box: 1, battle_ropes: 1, jump_rope: 1,
-  medicine_ball: 1, slam_ball: 1, sled: 1, ab_wheel: 1,
-  resistance_bands: 1, foam_roller: 1,
-};
-
 function safetyOf(p: { specialLifeCase: string; specialLifeCaseDetail: string; fitnessLevel: string }): SafetyProfile {
   return { specialLifeCase: p.specialLifeCase, specialLifeCaseDetail: p.specialLifeCaseDetail, fitnessLevel: p.fitnessLevel };
 }
@@ -605,6 +556,12 @@ function safetyOf(p: { specialLifeCase: string; specialLifeCaseDetail: string; f
 function safeNames(names: string[], safety: SafetyProfile): string[] {
   const db = getZealExerciseDatabase();
   return names.filter(name => isMoveNameSafe(name, db, safety));
+}
+
+/** For items known only by name: drop the ones whose database gear isn't owned. */
+function ownedByName<T extends { name: string }>(items: T[], gear: Record<string, number>): T[] {
+  const db = getZealExerciseDatabase();
+  return items.filter(item => canDoWith(db.find(ex => ex.name === item.name) ?? {}, gear));
 }
 
 function safeByName<T extends { name: string }>(items: T[], safety: SafetyProfile): T[] {
@@ -618,30 +575,6 @@ function canRaceSimulate(safety: SafetyProfile): boolean {
   // Level alone doesn't rule out a race; health settings do.
   const health = { ...safety, fitnessLevel: 'intermediate' };
   return !hasSafetyRules(health) || safeNames(HYROX_RACE_MOVES, health).length === HYROX_RACE_MOVES.length;
-}
-
-function normalizeEquipmentIds(rawEquipment: Record<string, number>): Record<string, number> {
-  const hasKeys = Object.keys(rawEquipment).length > 0;
-  const hasAny = Object.values(rawEquipment).some(v => v > 0);
-
-  if (!hasKeys) {
-    __DEV__ && console.log('[EngineV2] Equipment never configured (first launch) — defaulting to commercial gym');
-    return { ...COMMERCIAL_GYM_DEFAULTS, bodyweight: 1 };
-  }
-
-  if (!hasAny) {
-    __DEV__ && console.log('[EngineV2] No equipment selected — restricting to bodyweight only');
-    return { bodyweight: 1 };
-  }
-
-  const normalized: Record<string, number> = { bodyweight: 1 };
-  for (const [id, qty] of Object.entries(rawEquipment)) {
-    if (qty <= 0) continue;
-    const schemaId = DRAWER_TO_SCHEMA_EQUIPMENT[id] ?? id;
-    normalized[schemaId] = Math.max(normalized[schemaId] ?? 0, qty);
-  }
-  __DEV__ && console.log('[EngineV2] Normalized equipment IDs:', Object.keys(normalized));
-  return normalized;
 }
 
 function stage3PoolFiltering(
@@ -681,20 +614,9 @@ function stage3PoolFiltering(
     __DEV__ && console.log('[EngineV2] After style gate:', pool.length, '/', startCount);
   }
 
-  const normalizedEquipment = normalizeEquipmentIds(availableEquipment);
-  // An explicit map (even with every item at 0) is a deliberate choice: all zeros means "No Equipment",
-  // so only bodyweight movements pass. Only a truly empty map means "not configured, use everything".
-  const hasEquipment = Object.keys(normalizedEquipment).length > 0;
-
-  if (hasEquipment) {
-    const availIds = new Set(Object.keys(normalizedEquipment).filter(k => normalizedEquipment[k] > 0));
-    pool = pool.filter(ex => {
-      const required = ex.equipment_required.filter(e => e !== 'bodyweight');
-      if (required.length === 0) return true;
-      return required.every(eq => availIds.has(eq));
-    });
-    __DEV__ && console.log('[EngineV2] After equipment gate:', pool.length);
-  }
+  const gear = normalizeEquipment(availableEquipment);
+  pool = pool.filter(ex => canDoWith(ex, gear));
+  __DEV__ && console.log('[EngineV2] After equipment gate:', pool.length);
 
   pool = pool.filter(ex => isExerciseSafe(ex, safety));
   __DEV__ && console.log('[EngineV2] After safety gate:', pool.length);
@@ -909,6 +831,7 @@ function stage4Scoring(
 
   const config = STYLE_ENGINE_CONFIGS[style];
   const styleRules = getStyleRules(style);
+  const gear = normalizeEquipment(availableEquipment);
   const usedFamilies = new Set<string>();
   const now = Date.now();
 
@@ -920,16 +843,7 @@ function stage4Scoring(
     if (primaryMatch) score += SCORING_WEIGHTS.muscle_match;
     else if (secondaryMatch) score += SCORING_WEIGHTS.muscle_match * 0.5;
 
-    const normalizedEquip = normalizeEquipmentIds(availableEquipment);
-    const hasEquip = Object.keys(normalizedEquip).length > 0;
-    if (hasEquip) {
-      const required = ex.equipment_required.filter(e => e !== 'bodyweight');
-      if (required.length === 0 || required.every(eq => (normalizedEquip[eq] ?? 0) > 0)) {
-        score += SCORING_WEIGHTS.equipment_match;
-      }
-    } else {
-      score += SCORING_WEIGHTS.equipment_match;
-    }
+    if (canDoWith(ex, gear)) score += SCORING_WEIGHTS.equipment_match;
 
     // Learned preference (completed / swapped out over time): small, capped, fades with age.
     if (affinityScorer) score += affinityScorer(ex.id);
@@ -1080,6 +994,7 @@ function stage5LoadAndReps(
   intensityModifier: number,
   rng: () => number,
   bodyweightLbs?: number,
+  availableEquipment: EquipmentSelection = {},
 ): SelectedExercise[] {
   __DEV__ && console.log('[EngineV2] Stage 5: Load & Rep Assignment');
 
@@ -1122,7 +1037,8 @@ function stage5LoadAndReps(
       // Carries are short and heavy; runs/sleds/rows are longer. (rep_range_* is in reps, not meters.)
       const isSled = ex.equipment_required.includes('sled' as never);
       const isCarry = ex.movement_pattern === 'carry';
-      const [distFloor, distCeil, snap] = isSled ? [20, 60, 10] : isCarry ? [40, 200, 10] : [200, 1000, 50];
+      // HIIT runs are short, hard repeats, not 1 km efforts.
+      const [distFloor, distCeil, snap] = isSled ? [20, 60, 10] : isCarry ? [40, 200, 10] : style === 'hiit' ? [100, 300, 50] : [200, 1000, 50];
       reps = distFloor + Math.floor(rng() * (distCeil - distFloor + 1));
       reps = Math.round(reps / snap) * snap;
     } else {
@@ -1167,6 +1083,11 @@ function stage5LoadAndReps(
     loadLbs = Math.round(loadLbs * intensityModifier);
     if (ex.weight_increment > 0) loadLbs = Math.round(loadLbs / ex.weight_increment) * ex.weight_increment;
     if (loadLbs < 0) loadLbs = 0;
+
+    // Never ask for a heavier dumbbell or kettlebell than is owned; make up for it with reps.
+    const capped = capLoad(loadLbs, reps, weightCapFor(ex, availableEquipment));
+    loadLbs = capped.load;
+    if (isRepBased) reps = capped.reps;
 
     const exerciseRestSec = (ex as any).default_rest_sec as number | undefined;
     const restSeconds = calculateStyleAwareRest(style, scored.restTier, sliderMultiplier, exerciseRestSec);
@@ -1396,9 +1317,10 @@ function buildMobilityFirstWarmup(
   count: number,
   rng: () => number,
   safety: SafetyProfile,
+  gear: Record<string, number>,
 ): EngineWarmupItem[] {
   const allMuscles = new Set([...Array.from(workedMuscles), ...targetMuscles]);
-  const db = getZealExerciseDatabase().filter(ex => isExerciseSafe(ex, safety));
+  const db = getZealExerciseDatabase().filter(ex => isExerciseSafe(ex, safety) && canDoWith(ex, gear));
 
   const mobilityTargeted = db.filter(ex =>
     ex.is_warmup_eligible &&
@@ -1458,7 +1380,7 @@ function buildMobilityFirstWarmup(
   }
 
   if (warmup.length < count) {
-    for (const w of shuffleArray(safeByName(WARMUP_EXERCISES, safety), rng)) {
+    for (const w of shuffleArray(ownedByName(safeByName(WARMUP_EXERCISES, safety), gear), rng)) {
       if (warmup.length >= count) break;
       if (!warmup.some(existing => existing.name === w.name)) {
         warmup.push({
@@ -1486,6 +1408,7 @@ function stage7WarmupCooldown(
   rng: () => number,
   exercises: EngineWorkoutExercise[],
   safety: SafetyProfile,
+  gear: Record<string, number>,
 ): {
   warmup: EngineWarmupItem[];
   cooldown: EngineCooldownItem[];
@@ -1497,7 +1420,7 @@ function stage7WarmupCooldown(
   if (warmUp) {
     const workedMuscles = new Set(exercises.flatMap(e => e.exerciseRef.primary_muscles));
     const count = WARMUP_EXERCISE_COUNT.min + Math.floor(rng() * (WARMUP_EXERCISE_COUNT.max - WARMUP_EXERCISE_COUNT.min + 1));
-    const built = buildMobilityFirstWarmup(workedMuscles, targetMuscles, count, rng, safety);
+    const built = buildMobilityFirstWarmup(workedMuscles, targetMuscles, count, rng, safety, gear);
     warmup.push(...built);
     __DEV__ && console.log('[EngineV2] Warmup:', warmup.length, 'exercises (80%+ mobility/stretching targeted)');
   }
@@ -1509,6 +1432,7 @@ function stage7WarmupCooldown(
     const cooldownEligible = getZealExerciseDatabase().filter(ex =>
       ex.is_cooldown_eligible &&
       isExerciseSafe(ex, safety) &&
+      canDoWith(ex, gear) &&
       ex.cooldown_for_muscles.some(m => workedMuscles.has(m) || targetMuscles.includes(m))
     );
 
@@ -1526,7 +1450,7 @@ function stage7WarmupCooldown(
     }
 
     if (cooldown.length < COOLDOWN_EXERCISE_COUNT.min) {
-      const fallback = shuffleArray(safeByName(COOLDOWN_EXERCISES, safety), rng);
+      const fallback = shuffleArray(ownedByName(safeByName(COOLDOWN_EXERCISES, safety), gear), rng);
       for (const c of fallback) {
         if (cooldown.length >= count) break;
         if (!cooldown.some(existing => existing.name === c.name)) {
@@ -1834,7 +1758,7 @@ function applyStyleAwareGrouping(
   const level = (fitnessLevel as FitnessLevel) || 'intermediate';
 
   if (style === 'crossfit') {
-    const normalizedEquip = normalizeEquipmentIds(availableEquipment);
+    const normalizedEquip = normalizeEquipment(availableEquipment);
     const hasGymEquipment = Object.entries(normalizedEquip).some(([k, v]) => k !== 'bodyweight' && v > 0);
 
     const isBodyweightOnly = (e: EngineWorkoutExercise): boolean => {
@@ -2346,6 +2270,7 @@ export function runEngine(params: EngineParams): EngineResult {
     s1.intensityModifier,
     rng,
     params.bodyweightLbs,
+    params.availableEquipment,
   );
 
   const timeValidated = stage6TimeValidation(
@@ -2370,7 +2295,8 @@ export function runEngine(params: EngineParams): EngineResult {
     role: sel.role,
     sets: sel.sets,
     reps: sel.reps,
-    loadLbs: sel.loadLbs,
+    // Feedback can nudge a load up past what is owned.
+    loadLbs: Math.min(sel.loadLbs, weightCapFor(sel.exercise, params.availableEquipment) ?? Infinity),
     restSeconds: sel.restSeconds,
     setDurationSeconds: sel.setDurationSeconds,
     exerciseTotalSeconds: sel.exerciseTotalSeconds,
@@ -2476,6 +2402,7 @@ export function runEngine(params: EngineParams): EngineResult {
     rng,
     workoutExercises,
     safety,
+    normalizeEquipment(params.availableEquipment),
   );
 
   const estimatedWorkingSeconds = workoutExercises.reduce((sum, e) => sum + e.exerciseTotalSeconds, 0);
@@ -2828,26 +2755,46 @@ function convertEngineExerciseToLegacy(
   };
 }
 
+const MACHINE_CARDIO: [string, string][] = [
+  ['Battle Ropes', 'battle_ropes'], ['Jump Rope', 'jump_rope'], ['Rowing Machine', 'rowing_machine'],
+  ['Assault Bike', 'assault_bike'], ['Treadmill Run', 'treadmill'],
+];
+const LOW_IMPACT_CARDIO: [string, string][] = [['Stationary Bike', 'stationary_bike'], ['Elliptical', 'elliptical']];
+const BODYWEIGHT_CARDIO = ['Outdoor Run', 'High Knees', 'Burpee', 'Mountain Climber'];
+
 function generateCardioItems(
   addCardio: boolean,
   style: string,
   rng: () => number,
   safety: SafetyProfile,
+  gear: Record<string, number>,
 ): CardioItem[] {
   if (!addCardio) return [];
-  const allCardio = ['Battle Ropes', 'Jump Rope', 'Rowing Machine', 'Assault Bike', 'Treadmill Run'];
-  let cardioExercises = safeNames(allCardio, safety);
+  const usable = (list: [string, string][]) =>
+    safeNames(list.filter(([, id]) => gear[id] > 0).map(([name]) => name), safety);
+  let cardioExercises = usable(MACHINE_CARDIO);
   // Low-impact machines only join when something had to be taken out.
-  if (cardioExercises.length < allCardio.length) {
-    cardioExercises = [...cardioExercises, ...safeNames(['Stationary Bike', 'Elliptical'], safety)];
+  if (cardioExercises.length < MACHINE_CARDIO.length) {
+    cardioExercises = [...cardioExercises, ...usable(LOW_IMPACT_CARDIO)];
+  }
+  // No cardio gear: bodyweight moves, or a walk when none of those suit.
+  const noGear = cardioExercises.length === 0;
+  if (noGear) {
+    cardioExercises = safeNames(BODYWEIGHT_CARDIO, safety);
+    const seated = safety.specialLifeCase === 'disability' && parseHealthDetail(safety.specialLifeCaseDetail).seatedOnly;
+    if (cardioExercises.length === 0 && !seated) cardioExercises = ['Brisk Walk'];
   }
   if (cardioExercises.length === 0) return [];
   // Pregnancy, postpartum and chronic pain get easy steady work only.
   const gentle = ['pregnant', 'postpartum', 'chronic_pain'].includes(safety.specialLifeCase ?? '');
   const cardioFormats = gentle ? ['Steady State'] : ['Intervals', 'Steady State', 'Tempo'];
   const format = cardioFormats[Math.floor(rng() * cardioFormats.length)];
-  const ex1 = cardioExercises[Math.floor(rng() * cardioExercises.length)];
-  const ex2 = cardioExercises[Math.floor(rng() * cardioExercises.length)];
+  // A 20 minute block has to be something you can hold: with no gear that is a run or a walk.
+  const sustained = noGear ? cardioExercises.filter(n => n === 'Outdoor Run' || n === 'Brisk Walk') : cardioExercises;
+  const steadyChoices = sustained.length ? sustained : ['Brisk Walk'];
+  const choices = format === 'Intervals' ? cardioExercises : steadyChoices;
+  const ex1 = choices[Math.floor(rng() * choices.length)];
+  const ex2 = choices[Math.floor(rng() * choices.length)];
   const items: CardioItem[] = [];
   if (format === 'Intervals') {
     items.push({
@@ -2855,7 +2802,7 @@ function generateCardioItems(
       duration: '10min',
       format: `Intervals (${ex1} & ${ex2})`,
       rpe: '7',
-      notes: 'Quick wrists, soft knees',
+      notes: noGear ? 'Soft landings, steady breathing' : 'Quick wrists, soft knees',
       protocol: '40s all-out effort → 20s easy/rest — repeat for 10 min',
     });
     if (ex1 !== ex2) {
@@ -3021,7 +2968,9 @@ export function generateWorkoutFromSavedExercises(
   coolDown: boolean,
   recovery: boolean,
   safety: SafetyProfile,
+  availableEquipment: EquipmentSelection = {},
 ): GeneratedWorkout {
+  const gear = normalizeEquipment(availableEquipment);
   __DEV__ && console.log('[WorkoutEngine] generateWorkoutFromSavedExercises:', exercises.length, 'exercises');
   const rng = seededRandom(getDaySeed() + exercises.length * 7);
 
@@ -3031,7 +2980,7 @@ export function generateWorkoutFromSavedExercises(
   const warmupItems: WarmupItem[] = [];
   if (warmUp) {
     const count = 4 + Math.floor(rng() * 3);
-    const built = buildMobilityFirstWarmup(workedMuscles, [], count, rng, safety);
+    const built = buildMobilityFirstWarmup(workedMuscles, [], count, rng, safety, gear);
     for (const item of built) {
       warmupItems.push({ name: item.name, description: item.description, swappable: item.swappable });
     }
@@ -3043,6 +2992,7 @@ export function generateWorkoutFromSavedExercises(
     const cooldownEligible = getZealExerciseDatabase().filter(ex =>
       ex.is_cooldown_eligible &&
       isExerciseSafe(ex, safety) &&
+      canDoWith(ex, gear) &&
       ex.cooldown_for_muscles.some(m => workedMuscles.has(m))
     );
     const count = 3 + Math.floor(rng() * 2);
@@ -3054,7 +3004,7 @@ export function generateWorkoutFromSavedExercises(
       });
     }
     if (cooldownItems.length < count) {
-      const fallback = shuffleArray(safeByName(COOLDOWN_EXERCISES, safety), rng);
+      const fallback = shuffleArray(ownedByName(safeByName(COOLDOWN_EXERCISES, safety), gear), rng);
       for (const c of fallback) {
         if (cooldownItems.length >= count) break;
         if (!cooldownItems.some(e => e.name === c.name)) {
@@ -3152,7 +3102,7 @@ export function generateWorkout(params: GenerateWorkoutParams, prescription?: Da
   }));
 
   const rng = seededRandom(getDaySeed() + params.style.length);
-  const cardioItems = generateCardioItems(params.addCardio, params.style, rng, safetyOf(params));
+  const cardioItems = generateCardioItems(params.addCardio, params.style, rng, safetyOf(params), normalizeEquipment(params.availableEquipment));
 
   const estimatedMin = Math.round((result.estimatedTotalSeconds + estimateCardioSeconds(cardioItems)) / 60);
 
@@ -3209,6 +3159,7 @@ export function buildWarmupCooldownRecovery(
     getDaySeed() + params.style.length * 31 + params.split.length * 17
   );
   const safety = safetyOf(params);
+  const gear = normalizeEquipment(params.availableEquipment);
 
   const workedMuscles = new Set(
     workoutExercises.flatMap(e => normalizeMuscleGroupToEnums(e.muscleGroup ?? ''))
@@ -3222,7 +3173,7 @@ export function buildWarmupCooldownRecovery(
   if (params.warmUp) {
     const count = WARMUP_EXERCISE_COUNT.min +
       Math.floor(rng() * (WARMUP_EXERCISE_COUNT.max - WARMUP_EXERCISE_COUNT.min + 1));
-    const built = buildMobilityFirstWarmup(workedMuscles, targetMuscles, count, rng, safety);
+    const built = buildMobilityFirstWarmup(workedMuscles, targetMuscles, count, rng, safety, gear);
     warmup.push(...built.map(w => ({ name: w.name, description: w.description, swappable: w.swappable })));
   }
 
@@ -3232,6 +3183,7 @@ export function buildWarmupCooldownRecovery(
     const cooldownEligible = getZealExerciseDatabase().filter(ex =>
       ex.is_cooldown_eligible &&
       isExerciseSafe(ex, safety) &&
+      canDoWith(ex, gear) &&
       ex.cooldown_for_muscles.some(m => workedMuscles.has(m) || targetMuscles.includes(m))
     );
     const count = COOLDOWN_EXERCISE_COUNT.min +
@@ -3243,7 +3195,7 @@ export function buildWarmupCooldownRecovery(
       });
     }
     if (cooldown.length < COOLDOWN_EXERCISE_COUNT.min) {
-      for (const c of shuffleArray(safeByName(COOLDOWN_EXERCISES, safety), rng)) {
+      for (const c of shuffleArray(ownedByName(safeByName(COOLDOWN_EXERCISES, safety), gear), rng)) {
         if (cooldown.length >= count) break;
         if (!cooldown.some(e => e.name === c.name)) {
           cooldown.push({ name: c.name, description: c.description });
@@ -3308,10 +3260,8 @@ export function generateCoreFinisherFromEngine(params: {
   );
 
   // Filter by available equipment (allow if bodyweight-only OR all required gear is available)
-  const equipFiltered = corePool.filter(ex =>
-    ex.equipment_required.length === 0 ||
-    ex.equipment_required.every(e => e === 'bodyweight' || (params.availableEquipment[e as string] ?? 0) > 0)
-  );
+  const gear = normalizeEquipment(params.availableEquipment);
+  const equipFiltered = corePool.filter(ex => canDoWith(ex, gear));
 
   // Exclude advanced exercises for beginners
   const byDifficulty = params.fitnessLevel === 'beginner'
@@ -3319,7 +3269,7 @@ export function generateCoreFinisherFromEngine(params: {
     : equipFiltered;
 
   // Prioritize popular core exercises, then non-Pilates, then Pilates
-  const base = byDifficulty.length >= 2 ? byDifficulty : (equipFiltered.length >= 2 ? equipFiltered : corePool);
+  const base = byDifficulty.length >= 2 ? byDifficulty : equipFiltered;
   const preferred = base.filter(ex => PREFERRED_CORE_IDS.has(ex.id as string));
   const standard = base.filter(ex => !PREFERRED_CORE_IDS.has(ex.id as string) && ex.movement_pattern !== 'pilates');
   const pilates = base.filter(ex => !PREFERRED_CORE_IDS.has(ex.id as string) && ex.movement_pattern === 'pilates');
