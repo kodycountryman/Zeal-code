@@ -211,8 +211,19 @@ export interface RunPreferences {
   sourceMode: 'outdoor' | 'treadmill';
   autoPauseEnabled: boolean;
   autoPauseSpeedThresholdMps: number; // default 0.67 m/s (~1.5 mph)
+  /** The run's voice on/off, shared with the mute button. */
   audioCuesEnabled: boolean;
+  /** Each mile or kilometer, with its pace. */
   audioCueSplits: boolean;
+  audioCueHalf: boolean;
+  audioCueQuarter: boolean;
+  audioCueEveryMinute: boolean;
+  /** Added to the callouts above. */
+  audioCueCurrentPace: boolean;
+  /** Added to the callouts above on a run with a distance goal. */
+  audioCueRemaining: boolean;
+  audioCueIntervals: boolean;
+  audioCueSummary: boolean;
   audioCuePace: boolean;
   audioCueHeartRate: boolean;
   keepScreenAwake: boolean;
@@ -239,6 +250,13 @@ export const DEFAULT_RUN_PREFERENCES: RunPreferences = {
   autoPauseSpeedThresholdMps: 0.67,
   audioCuesEnabled: true,
   audioCueSplits: true,
+  audioCueHalf: false,
+  audioCueQuarter: false,
+  audioCueEveryMinute: false,
+  audioCueCurrentPace: false,
+  audioCueRemaining: false,
+  audioCueIntervals: true,
+  audioCueSummary: true,
   audioCuePace: false,
   audioCueHeartRate: false,
   keepScreenAwake: true,

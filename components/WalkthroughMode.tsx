@@ -40,6 +40,7 @@ import { GroupedSection } from '@/components/drawers/GroupedList';
 import { drawerNative } from '@/theme/drawer';
 import { space, radiusStep, radius } from '@/theme/shape';
 import { WHITE, white, black } from '@/theme/color';
+import { sayWorkout } from '@/services/workoutVoice';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -935,6 +936,7 @@ function EmomPanel({
   useEffect(() => {
     if (!finished || finishedRef.current) return;
     finishedRef.current = true;
+    sayWorkout('timerDone', 'Time. Block complete.');
     logEntries(group.exercises);
     if (Platform.OS !== 'web') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     const t = setTimeout(onFinished, 900);

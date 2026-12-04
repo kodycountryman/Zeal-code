@@ -3,6 +3,7 @@ import { View, StyleSheet, TouchableOpacity, type StyleProp, type ViewStyle } fr
 import { PlatformIcon } from '@/components/PlatformIcon';
 import PopupCard from '@/components/ui/PopupCard';
 import { GroupedSection, SwitchRow } from '@/components/drawers/GroupedList';
+import VoiceDrawer from '@/components/drawers/VoiceDrawer';
 import { useZealTheme } from '@/context/AppContext';
 import { TOUCH_MIN, circle, duration, space } from '@/theme';
 import type { AppIconName } from '@/constants/iconMap';
@@ -26,15 +27,17 @@ const SLOP = (TOUCH_MIN - SIZE) / 2;
 export default function LiveRunControls({ voiceOn, onToggleVoice, canSleep, onSleep, inline = false, style }: Props) {
   const { colors, accent } = useZealTheme();
   const [popup, setPopup] = useState<'voice' | 'sleep' | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const close = () => setPopup(null);
 
-  // The sleep screen is its own full-screen sheet; iOS drops it if the pop-up is still leaving.
-  const startSleep = () => {
+  // iOS drops a new sheet if the pop-up is still leaving, so it opens a beat later.
+  const afterPopup = (open: () => void) => {
     close();
-    timer.current = setTimeout(onSleep, duration.slow + duration.quick);
+    timer.current = setTimeout(open, duration.slow + duration.quick);
   };
+  const startSleep = () => afterPopup(onSleep);
 
   const button = (icon: AppIconName, label: string, testID: string, onPress: () => void) => (
     <TouchableOpacity
@@ -61,13 +64,14 @@ export default function LiveRunControls({ voiceOn, onToggleVoice, canSleep, onSl
         visible={popup === 'voice'}
         onClose={close}
         title="Run voice"
-        message="Splits, goals and interval switches are spoken."
+        message="Your run callouts, spoken as you go."
         body={
           <GroupedSection style={styles.flush}>
             <SwitchRow label="Voice" value={voiceOn} onValueChange={onToggleVoice} testID="run-voice-switch" />
           </GroupedSection>
         }
         actions={[{ label: 'Done', onPress: close }]}
+        link={{ label: 'Choose callouts', onPress: () => afterPopup(() => setDrawerOpen(true)), testID: 'run-voice-settings' }}
         testID="run-voice-popup"
       />
       <PopupCard
@@ -79,6 +83,7 @@ export default function LiveRunControls({ voiceOn, onToggleVoice, canSleep, onSl
         link={{ label: 'Not now', onPress: close }}
         testID="run-sleep-popup"
       />
+      <VoiceDrawer mode="run" visible={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </>
   );
 }

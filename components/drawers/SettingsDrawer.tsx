@@ -21,6 +21,8 @@ import Drawer from '@/components/ui/Drawer';
 import { DateRow, GroupedSection, ListRow, MenuRow, SliderRow, SwitchRow } from '@/components/drawers/GroupedList';
 import { confirm, notice, askChoice } from '@/services/confirm';
 import RunSettingsDrawer from '@/components/drawers/RunSettingsDrawer';
+import VoiceDrawer from '@/components/drawers/VoiceDrawer';
+import { useWorkoutVoice } from '@/services/workoutVoice';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { showProGate, PRO_GOLD, PRO_STYLES_SET } from '@/services/proGate';
 import { useZealTheme, useAppContext, type NotifPrefs } from '@/context/AppContext';
@@ -123,6 +125,8 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
   const [healthConnecting, setHealthConnecting] = useState(false);
   const [dangerOpen, setDangerOpen] = useState(false);
   const [runSettingsVisible, setRunSettingsVisible] = useState(false);
+  const [voiceVisible, setVoiceVisible] = useState(false);
+  const workoutVoiceOn = useWorkoutVoice((v) => v.enabled);
 
   const [notifPermStatus, setNotifPermStatus] = useState<NotifPermissionStatus>('undetermined');
   const [localNotif, setLocalNotif] = useState<NotifPrefs>(ctx.notifPrefs);
@@ -584,6 +588,15 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
           testID="settings-run"
         />
         <ListRow
+          label="Workout voice"
+          icon="volume-2"
+          iconColor={colors.textSecondary}
+          value={workoutVoiceOn ? 'On' : 'Off'}
+          chevron
+          onPress={() => setVoiceVisible(true)}
+          testID="settings-workout-voice"
+        />
+        <ListRow
           label="Exercise catalog"
           icon="book-open"
           iconColor={colors.textSecondary}
@@ -737,6 +750,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
       visible={runSettingsVisible}
       onClose={() => setRunSettingsVisible(false)}
     />
+    <VoiceDrawer mode="workout" visible={voiceVisible} onClose={() => setVoiceVisible(false)} />
 
     </>
   );

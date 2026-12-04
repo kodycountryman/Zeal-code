@@ -564,7 +564,7 @@ Status: **DONE** (owner asked to start 2026-12-02; 21a signed off 2026-12-02, 21
 Done when: the audit reads zero hardcoded values and each step has before/after screenshots.
 
 ### Phase 23R: Advent look, Run fixes, intervals and voice
-Status: **ACTIVE** (owner request 2026-12-03, ahead of 23D). Ask the owner tappable questions before each wave.
+Status: **BUILT, phone checks open** (waves 1 to 4 committed 2026-12-04; owner request 2026-12-03, ahead of 23D). Still to check on a phone: how the voice sounds, music dipping, and a locked-screen run.
 
 - **Wave 1 Advent and live screen:** snow cap on the Run cards during an Advent run only, one light string on the main card; live run screen fits without scrolling; splits show last (gray), fastest (green), slowest (red), each split once
 - **Wave 2 Run records (ship a build after this):** deleting a run stays deleted after relaunch and sync (and Apple Health doesn't re-import it); PRs recomputed from the full history on save, sync, import and delete, each remembering its run; tappable PR chips open the run; history opens on the last 7 days with month / 30 days / all, PR badge on rows, totals on top
@@ -576,7 +576,7 @@ Wave 3 decisions (owner 2026-12-04): repeats until the run ends by default, or a
 
 Owner-reported 2026-12-04: ending a run played the goal cue, "keep going" and the summary back to back. End now cuts off earlier cues so only the summary is spoken, and the goal cue is shorter
 
-Open questions for wave 4: one mute or one per mode.
+Wave 4 decisions (owner 2026-12-04): one mute per mode; run voice defaults to each mile (with pace), interval switches and the finish summary; workout voice is off until switched on; voice keeps talking with the screen locked (new build and App Review note)
 
 Live screen buttons and cards DONE 2026-12-04 (owner signed off with wave 3; pulled forward from wave 4; no build):
 - Decisions: two small round buttons stacked at the top left of the live map (beside TRACKING on a treadmill); simple pop-ups for now (voice: one on/off switch; sleep screen: one line and Start); Pace, Distance, Splits and interval cards centered and larger
@@ -624,10 +624,21 @@ Owner-reported 2026-12-04: Run tab laggy before and after a run. Looked at, not 
 - Run Complete builds three maps: the visible one and two hidden ones for the share images
 - The Mac was also nearly out of swap. Frame drops not measured; not checked on a phone
 
+Wave 4 built 2026-12-04 (owner approved commit and TestFlight build; not yet heard on a phone):
+- Run Voice (Run settings, or the voice pop-up on the live screen) and Workout voice (Settings), each with its own on/off and callouts; one voice choice for both, defaulting to the best English voice on the phone; Test voice
+- Seen on the simulator (iPhone 18 Pro Max): both drawers with the agreed defaults, the voice picker, the workout setting surviving a relaunch. The app's system log shows speech starting when each set was logged, when an exercise finished and when a rest ran out
+- Covered by tests only (`npm run audit:runs`): callout timing and wording, voice ranking, the finish summary lines
+- Not heard: nothing has been listened to. Music dipping, how the voices sound and the locked-screen run need a real phone with a new build
+- Not run: a live run with the new callouts, the workout finish summary, "Timer done" (EMOM block only)
+- Limits: workout callouts need the app on screen; treadmill runs have no background GPS, so they probably go quiet when locked; the voice choice and workout callouts are saved on the phone only
+
+App Review note for the next build (new `audio` background mode):
+> Zeal+ speaks run updates (distance, pace, run/walk switches and a finish summary) while an outdoor run is being recorded, including with the screen locked. To test: open the Run tab, start an outdoor run, lock the phone and move; callouts play over other audio, which gets quieter while the voice talks. Choose callouts under Settings, Run settings, Voice.
+
 Done when: each wave's lines are shown working (screenshot or test), including log, delete, force close, reopen for wave 2 and a locked-screen check on a real phone for wave 4.
 
 ### Phase 23: Workout engine accuracy
-Status: **PAUSED** after 23C (23D to 23G wait for Phase 23R)
+Status: **ACTIVE** from 23D (owner 2026-12-04)
 
 Findings: `docs/engine-audit.md`. Ask the owner tappable questions before each wave.
 

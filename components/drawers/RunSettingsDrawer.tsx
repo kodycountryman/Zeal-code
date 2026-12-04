@@ -4,7 +4,7 @@ import { Drawer } from '@/components/ui';
 import { FieldRow, GroupedSection, ListRow, MenuRow } from '@/components/drawers/GroupedList';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useRun } from '@/context/RunContext';
-import RunAudioSettingsPage from '@/components/drawers/RunAudioSettingsPage';
+import VoiceSettings from '@/components/drawers/VoiceSettings';
 import Animated, { FadeInLeft, FadeInRight } from 'react-native-reanimated';
 import {
   DEFAULT_RUN_PREFERENCES,
@@ -37,7 +37,7 @@ export default function RunSettingsDrawer({ visible, onClose }: Props) {
   const run = useRun();
   const prefs = run.preferences;
 
-  // Audio coaching slides in as a page of this sheet rather than a second sheet on top.
+  // Voice slides in as a page of this sheet rather than a second sheet on top.
   const [page, setPage] = useState<'main' | 'audio'>('main');
   const visited = useRef(false); // no slide on first open
   const [maxHRInput, setMaxHRInput] = useState(
@@ -153,7 +153,7 @@ export default function RunSettingsDrawer({ visible, onClose }: Props) {
     <Drawer
       visible={visible}
       onClose={handleClose}
-      title={page === 'audio' ? 'Audio Coaching' : 'Run Settings'}
+      title={page === 'audio' ? 'Run Voice' : 'Run Settings'}
       onBack={page === 'audio' ? () => setPage('main') : undefined}
       onDone={page === 'main' ? handleClose : undefined}
       scrollResetKey={page}
@@ -162,7 +162,7 @@ export default function RunSettingsDrawer({ visible, onClose }: Props) {
     >
       {page === 'audio' ? (
         <Animated.View key="audio" entering={FadeInRight.duration(duration.normal)}>
-          <RunAudioSettingsPage />
+          <VoiceSettings mode="run" />
         </Animated.View>
       ) : (
       <Animated.View key="main" entering={visited.current ? FadeInLeft.duration(duration.normal) : undefined}>
@@ -209,7 +209,7 @@ export default function RunSettingsDrawer({ visible, onClose }: Props) {
 
       <GroupedSection title="During your run">
         <ListRow
-          label="Audio coaching"
+          label="Voice"
           value={prefs.audioCuesEnabled ? 'On' : 'Off'}
           chevron
           onPress={() => { visited.current = true; setPage('audio'); }}

@@ -30,6 +30,8 @@ import {
 import { resolvePushPullLegs, isAutoPPL } from '@/utils/training';
 import { useAffinityStore } from '@/services/exerciseAffinity';
 import { toast } from '@/services/toast';
+import { sayWorkout, stopWorkoutVoice } from '@/services/workoutVoice';
+import { workoutProgressCues, workoutSummaryLine, type WorkoutProgress } from '@/services/voiceWording';
 import { registerWeeklyVolumeProvider } from '@/services/workoutEngine';
 import { weeklySetsByMuscle } from '@/utils/weeklyVolume';
 import { suggestLoad, setLoadFactor, minLoadFor, roundLoad, roleFromExercise, type LoadRole, type LoggedSet } from '@/services/loadSuggestion';
@@ -923,6 +925,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
         restRemainingRef.current = remaining;
         if (remaining <= 0) {
           setIsRestActive(false);
+          // A rest that ran out while the app was suspended is old news by now.
+          if (Date.now() - restEndWallRef.current < 3000) sayWorkout('restOver', 'Rest over.');
           if (Platform.OS !== 'web') {
             void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             void cancelRestCompleteNotification();
@@ -979,6 +983,25 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     return () => sub.remove();
   }, [isWorkoutActive, isPaused, isRestActive]);
 
+  // Spoken set and next-exercise callouts, whichever screen logged the set.
+  const spokenProgressRef = useRef<WorkoutProgress | null>(null);
+  useEffect(() => {
+    if (!isWorkoutActive || !activeWorkout) {
+      spokenProgressRef.current = null;
+      return;
+    }
+    const progress: WorkoutProgress = {};
+    for (const [id, log] of Object.entries(exerciseLogs)) {
+      progress[id] = { done: log.sets.filter(s => s.done).length, total: log.sets.length, completed: !!log.completed };
+    }
+    const before = spokenProgressRef.current;
+    spokenProgressRef.current = progress;
+    if (!before) return;
+    const cues = workoutProgressCues(before, progress, activeWorkout.workout);
+    if (cues.setDone) sayWorkout('setDone', cues.setDone);
+    if (cues.nextExercise) sayWorkout('nextExercise', cues.nextExercise);
+  }, [exerciseLogs, isWorkoutActive, activeWorkout]);
+
   const startWorkout = useCallback((workout: GeneratedWorkout, preserveLogs = false) => {
     __DEV__ && console.log('[Tracking] Starting workout:', workout.split, 'preserveLogs:', preserveLogs);
     setActiveWorkout(workout);
@@ -1002,6 +1025,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
 
   const resetWorkout = useCallback(() => {
     __DEV__ && console.log('[Tracking] Resetting workout');
+    stopWorkoutVoice();
     setIsWorkoutActive(false);
     workoutElapsedRef.current = 0;
     setIsPaused(false);
@@ -1583,11 +1607,16 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     const savedId = _persistInitialLog(realPRs);
     setLastSavedLogId(savedId);
 
+    // Ending cuts off whatever is waiting, so only the summary is heard.
+    stopWorkoutVoice();
+    const setsDone = Object.values(exerciseLogs).reduce((n, log) => n + log.sets.filter(s => s.done).length, 0);
+    sayWorkout('summary', workoutSummaryLine(workoutElapsedRef.current, setsDone));
+
     setSessionScoreBreakdown(null);
     setSessionPRs([]);
     setConfirmedPRs([]);
     setIsTimerMinimized(false);
-  }, [sessionPRs, prHistory, _persistInitialLog]);
+  }, [sessionPRs, prHistory, _persistInitialLog, exerciseLogs]);
 
   /**
    * Patch the saved WorkoutLog with the user's feedback. Called by

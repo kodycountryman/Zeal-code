@@ -25,6 +25,7 @@ import { isDeletedRun, matchesDeletedRun, mergeDeleted, rememberDeleted } from '
 import { withElevation } from '@/services/runElevation';
 import { detectNewlyEarnedRunBadges, type RunBadge } from '@/services/runBadges';
 import { runAudioService } from '@/services/runAudioService';
+import { runCallout, NEW_RUN_CUE_STATE } from '@/services/voiceWording';
 import { intervalEngine, type IntervalSnapshot, type IntervalSegment } from '@/services/intervalEngine';
 import { switchCue, DEFAULT_RUN_WALK, INTERVALS_DONE_CUE } from '@/services/runWalk';
 import * as Haptics from 'expo-haptics';
@@ -278,6 +279,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
   const autoPauseTriggeredRef = useRef(false);
   /** Last split index we spoke aloud — prevents re-speaking the same split. */
   const lastSpokenSplitRef = useRef<number>(0);
+  const runCueStateRef = useRef(NEW_RUN_CUE_STATE);
   /** Whether we've spoken the halfway cue this run (only fires once). */
   const halfwayAnnouncedRef = useRef<boolean>(false);
   /** Target distance in meters when set via plan day (drives halfway cue). */
@@ -335,6 +337,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
     autoPauseDetectorRef.current.setThreshold(DEFAULT_RUN_PREFERENCES.autoPauseSpeedThresholdMps);
     autoPauseDetectorRef.current.reset();
     lastSpokenSplitRef.current = 0;
+    runCueStateRef.current = NEW_RUN_CUE_STATE;
     halfwayAnnouncedRef.current = false;
     goalAnnouncedRef.current = false;
     targetDistanceMetersRef.current = null;
@@ -517,17 +520,21 @@ export const [RunProvider, useRun] = createContextHook(() => {
       // ── Audio cues (only while actively running) ──────────────────────
       if (status !== 'running') return;
 
-      // Split cue — fires when split count increments
+      // Distance and time callouts (mile, half, quarter, minute), one per moment.
       const newSplitCount = snap.splits.length;
-      if (newSplitCount > lastSpokenSplitRef.current) {
-        const newest = snap.splits[newSplitCount - 1];
-        // Convert pace from sec/m to sec per chosen unit for the speech text
-        const unitMultiplier = preferences.units === 'metric' ? 1000 : 1609.344;
-        const paceSecPerUnit = newest.paceSecondsPerMeter * unitMultiplier;
-        void runAudioService.speakSplit(newest.index, paceSecPerUnit, preferences.units);
-        lastSpokenSplitRef.current = newSplitCount;
-
-      }
+      const newest = newSplitCount > lastSpokenSplitRef.current ? snap.splits[newSplitCount - 1] : null;
+      if (newest) lastSpokenSplitRef.current = newSplitCount;
+      const callout = runCallout(runCueStateRef.current, {
+        meters: snap.totalDistanceMeters,
+        seconds: runTrackingService.getElapsedSeconds(),
+        units: preferences.units,
+        goalMeters: targetDistanceMetersRef.current,
+        currentPaceSecondsPerMeter: snap.currentPaceSecondsPerMeter,
+        split: newest ? { index: newest.index, paceSecondsPerMeter: newest.paceSecondsPerMeter } : null,
+        prefs: preferences,
+      });
+      runCueStateRef.current = callout.state;
+      if (callout.text) void runAudioService.speak(callout.text, 'milestone');
 
       // Halfway cue — fires once when distance crosses 50% of target
       const target = targetDistanceMetersRef.current;
@@ -649,17 +656,17 @@ export const [RunProvider, useRun] = createContextHook(() => {
           }
           // Audio cue
           if (snap.source === 'runwalk') {
-            void runAudioService.speak(switchCue(newSeg, runPrefsRef.current.units), 'interval_switch');
+            void runAudioService.speakInterval(switchCue(newSeg, runPrefsRef.current.units));
           } else if (newSeg.type === 'work') {
-            void runAudioService.speakIntervalStart(newSeg.label);
+            void runAudioService.speakInterval(`${newSeg.label}. Go.`);
           } else if (newSeg.type === 'recovery') {
-            void runAudioService.speakIntervalRecovery();
+            void runAudioService.speakInterval('Recovery. Walk or jog easy.');
           } else if (newSeg.type === 'cooldown') {
-            void runAudioService.speak('Cooldown. Ease up and bring it home.', 'interval_cooldown');
+            void runAudioService.speakInterval('Cooldown. Ease up and bring it home.');
           }
         } else if (snap.isComplete) {
           // Workout finished — short cue
-          void runAudioService.speak(
+          void runAudioService.speakInterval(
             snap.source === 'runwalk' ? INTERVALS_DONE_CUE : 'Interval workout complete. Nice work.',
             'interval_complete',
           );
@@ -756,6 +763,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
 
     // Reset audio cue state for the new run
     lastSpokenSplitRef.current = 0;
+    runCueStateRef.current = NEW_RUN_CUE_STATE;
     halfwayAnnouncedRef.current = false;
     goalAnnouncedRef.current = false;
     targetDistanceMetersRef.current = options?.targetDistanceMeters ?? null;
@@ -771,7 +779,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
 
     void runAudioService.speakRunStart();
     const first = useRunWalk ? intervalEngine.getSnapshot().currentSegment : null;
-    if (first) void runAudioService.speak(switchCue(first, preferences.units), 'interval_switch');
+    if (first) void runAudioService.speakInterval(switchCue(first, preferences.units));
 
     // Start Live Activity on Dynamic Island / Lock Screen
     void startActivity({
