@@ -9,6 +9,7 @@
     "lint": "expo lint",
     "android": "expo run:android",
     "ios": "expo run:ios",
+    "audit:runs": "node scripts/audit/run-records-tests.js",
     "check:release": "node scripts/check-release-flags.js",
     "eas-build-pre-install": "node scripts/check-release-flags.js",
     "postinstall": "node scripts/patch-native-event-emitter.js && node scripts/patch-modal-presenter.js",

@@ -2,7 +2,6 @@ import React, { useCallback, useMemo } from 'react';
 import Drawer from '@/components/ui/Drawer';
 import { useRun } from '@/context/RunContext';
 import RunSummary from '@/components/run/RunSummary';
-import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import { RunLog } from '@/types/run';
 
 interface Props {
@@ -57,12 +56,6 @@ export default function RunLogDrawer({ visible, onClose, runId }: Props) {
   return (
     <Drawer visible={visible} onClose={onClose} title={title}>
       {log ? (
-        <>
-          {log.isTentative && (
-            <GroupedSection footer="This run was saved automatically. Keep it, or delete it below.">
-              <ListRow label="Keep this run" icon="check" onPress={() => void run.completeTentativeSave(log.id, {})} />
-            </GroupedSection>
-          )}
           <RunSummary
             log={log}
             mode="log_view"
@@ -70,7 +63,6 @@ export default function RunLogDrawer({ visible, onClose, runId }: Props) {
             onSaveEdits={handleSaveEdits}
             onDelete={handleDelete}
           />
-        </>
       ) : null}
     </Drawer>
   );

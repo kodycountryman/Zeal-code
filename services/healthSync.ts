@@ -18,6 +18,7 @@ import {
   isTrivial,
   isZealSource,
   matchesUndatedLog,
+  toSpan,
 } from '@/services/healthDedupe';
 
 // The smart Apple Health / Health Connect pull.
@@ -75,12 +76,6 @@ export interface SyncDeps {
 
 export function shouldAutoSync(lastSyncAt: number | null, now = Date.now()): boolean {
   return lastSyncAt === null || now - lastSyncAt >= MIN_INTERVAL_MS;
-}
-
-function toSpan(startISO: string, durationMin: number, endISO?: string) {
-  const start = new Date(startISO).getTime();
-  const end = endISO ? new Date(endISO).getTime() : start + durationMin * 60000;
-  return { start, end: end > start ? end : start + durationMin * 60000 };
 }
 
 function localDate(d: Date) {
@@ -315,6 +310,18 @@ export async function saveSessionToHealth(write: HealthWrite): Promise<void> {
     await writeNow(write);
   } catch (e) {
     __DEV__ && console.log('[HealthWrite] failed:', e);
+  }
+}
+
+/** A run deleted before its delayed save went out is never written to Health. */
+export async function dropPendingHealthRun(startISO: string): Promise<void> {
+  try {
+    const start = new Date(startISO).getTime();
+    const pending = await readPending();
+    const keep = pending.filter((w) => !(w.kind === 'run' && w.data.startDate.getTime() === start));
+    if (keep.length !== pending.length) await AsyncStorage.setItem(PENDING_WRITES_KEY, JSON.stringify(keep));
+  } catch (e) {
+    __DEV__ && console.log('[HealthWrite] drop failed:', e);
   }
 }
 

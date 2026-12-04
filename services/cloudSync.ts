@@ -343,6 +343,16 @@ export async function pushRunHistory(userId: string, runs: RunLog[]): Promise<vo
   if (error) log('pushRunHistory', error.message);
 }
 
+export async function deleteRunHistory(userId: string, ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const { error } = await supabase
+    .from('zeal_run_history')
+    .delete()
+    .eq('user_id', userId)
+    .in('client_id', ids);
+  if (error) log('deleteRunHistory', error.message);
+}
+
 // ──────────────────────────────────────────────────────────────────────
 // Run PRs — replaceAll, keyed by pr_type (one best per type)
 // ──────────────────────────────────────────────────────────────────────

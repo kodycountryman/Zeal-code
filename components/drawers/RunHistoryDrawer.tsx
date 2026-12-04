@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import Drawer from '@/components/ui/Drawer';
 import EmptyState from '@/components/ui/EmptyState';
@@ -33,35 +33,23 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: 'calendar', label: 'Calendar' },
 ];
 
-type FilterRange = 'all' | 'this_week' | 'this_month' | 'last_30' | 'last_90';
+type FilterRange = 'last_7' | 'this_month' | 'last_30' | 'all';
 
 const FILTER_OPTIONS: { value: FilterRange; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'this_week', label: 'Week' },
+  { value: 'last_7', label: '7d' },
   { value: 'this_month', label: 'Month' },
   { value: 'last_30', label: '30d' },
-  { value: 'last_90', label: '90d' },
+  { value: 'all', label: 'All' },
 ];
 
+/** Whole days, today included: "7d" starts at midnight six days ago. */
 function filterStartMs(filter: FilterRange): number {
-  const now = Date.now();
   if (filter === 'all') return 0;
-  if (filter === 'this_week') {
-    const d = new Date();
-    const day = d.getDay();
-    d.setDate(d.getDate() - day);
-    d.setHours(0, 0, 0, 0);
-    return d.getTime();
-  }
-  if (filter === 'this_month') {
-    const d = new Date();
-    d.setDate(1);
-    d.setHours(0, 0, 0, 0);
-    return d.getTime();
-  }
-  if (filter === 'last_30') return now - 30 * 86400000;
-  if (filter === 'last_90') return now - 90 * 86400000;
-  return 0;
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  if (filter === 'this_month') d.setDate(1);
+  else d.setDate(d.getDate() - (filter === 'last_7' ? 6 : 29));
+  return d.getTime();
 }
 
 function formatDist(meters: number, units: 'imperial' | 'metric'): string {
@@ -159,7 +147,7 @@ export default function RunHistoryDrawer({ visible, onClose }: Props) {
   const run = useRun();
 
   const [tab, setTab] = useState<TabKey>('list');
-  const [filter, setFilter] = useState<FilterRange>('all');
+  const [filter, setFilter] = useState<FilterRange>('last_7');
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [logDrawerVisible, setLogDrawerVisible] = useState(false);
 
@@ -232,6 +220,12 @@ export default function RunHistoryDrawer({ visible, onClose }: Props) {
   }, []);
 
   const units = run.preferences.units;
+  const recordRunIds = useMemo(() => new Set(run.runPRs.map((pr) => pr.runId)), [run.runPRs]);
+
+  // Every opening starts on the last 7 days.
+  useEffect(() => {
+    if (!visible) setFilter('last_7');
+  }, [visible]);
 
   return (
     <>
@@ -278,9 +272,10 @@ export default function RunHistoryDrawer({ visible, onClose }: Props) {
                     label={formatDist(r.distanceMeters, r.splitUnit)}
                     subtitle={`${relativeDate(r.startTime)} · ${runTypeLabel(r.runType)} · ${formatPaceForUnit(r.averagePaceSecondsPerMeter, r.splitUnit)} pace`}
                     value={formatDuration(r.durationSeconds)}
+                    badge={recordRunIds.has(r.id) ? 'PR' : undefined}
                     chevron
                     onPress={() => handleOpenRun(r.id)}
-                    accessibilityLabel={`Run on ${relativeDate(r.startTime)}, ${formatDist(r.distanceMeters, r.splitUnit)}, ${formatDuration(r.durationSeconds)}`}
+                    accessibilityLabel={`Run on ${relativeDate(r.startTime)}, ${formatDist(r.distanceMeters, r.splitUnit)}, ${formatDuration(r.durationSeconds)}${recordRunIds.has(r.id) ? ', personal record' : ''}`}
                   />
                 ))}
               </GroupedSection>

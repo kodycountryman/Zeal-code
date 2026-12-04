@@ -252,7 +252,8 @@ export function RunWeekTrend({
   );
 }
 
-export function RunPRCards({ prs, units, onPress }: { prs: RunPR[]; units: RunUnits; onPress?: () => void }) {
+/** Each chip opens the run that holds the record. */
+export function RunPRCards({ prs, units, onPress }: { prs: RunPR[]; units: RunUnits; onPress?: (runId: string) => void }) {
   const { colors } = useZealTheme();
   const cells: { type: string; label: string }[] = [
     { type: 'fastest_mile', label: 'Fastest mile' },
@@ -265,7 +266,14 @@ export function RunPRCards({ prs, units, onPress }: { prs: RunPR[]; units: RunUn
       {cells.map((c) => {
         const pr = prs.find((p) => p.type === c.type);
         return (
-          <Pressable key={c.type} onPress={onPress} disabled={!onPress} style={{ flex: 1 }}>
+          <Pressable
+            key={c.type}
+            onPress={pr ? () => onPress?.(pr.runId) : undefined}
+            disabled={!pr || !onPress}
+            accessibilityRole="button"
+            testID={`run-record-${c.type}`}
+            style={{ flex: 1 }}
+          >
             <Card padded={false} style={styles.prCard}>
               <Text style={[styles.statLabel, { color: colors.textMuted, textAlign: 'center' }]} numberOfLines={1}>{c.label}</Text>
               <Text style={[styles.prValue, { color: colors.text, textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>

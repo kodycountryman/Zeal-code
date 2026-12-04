@@ -17,11 +17,12 @@ import {
   DEFAULT_RUN_PREFERENCES,
 } from '@/types/run';
 import { runTrackingService, TrackingSnapshot, downsampleRoute } from '@/services/runTrackingService';
-import { saveSessionToHealth } from '@/services/healthSync';
+import { dropPendingHealthRun, saveSessionToHealth } from '@/services/healthSync';
 import type { HealthPatch } from '@/services/healthMerge';
 import { healthService } from '@/services/healthService';
-import { detectNewPRs, mergePRs, prTypeLabel } from '@/services/runPRService';
-import { withElevation, withElevationPR } from '@/services/runElevation';
+import { computeAllPRs, detectNewPRs, fastestTimes, prTypeLabel } from '@/services/runPRService';
+import { isDeletedRun, matchesDeletedRun, mergeDeleted, rememberDeleted } from '@/services/runDeletions';
+import { withElevation } from '@/services/runElevation';
 import { detectNewlyEarnedRunBadges, type RunBadge } from '@/services/runBadges';
 import { runAudioService } from '@/services/runAudioService';
 import { intervalEngine, type IntervalSnapshot, type IntervalSegment } from '@/services/intervalEngine';
@@ -144,6 +145,8 @@ function oneEntryPerRun(history: RunLog[]): RunLog[] {
   return history.filter((r) => keep.get(r.id) === r);
 }
 
+const newestFirst = (a: RunLog, b: RunLog) => (a.startTime < b.startTime ? 1 : a.startTime > b.startTime ? -1 : 0);
+
 async function persistRunHistory(history: RunLog[]) {
   try {
     await AsyncStorage.setItem(RUN_HISTORY_KEY, JSON.stringify(history));
@@ -235,8 +238,17 @@ export const [RunProvider, useRun] = createContextHook(() => {
   const [loaded, setLoaded] = useState(false);
 
   // ─── Persistent state ──────────────────────────────────────────────────
-  const [runHistory, setRunHistory] = useState<RunLog[]>([]);
-  const [runPRs, setRunPRs] = useState<RunPR[]>([]);
+  // Everything stored, including a run still waiting on Run Complete. The rest of the app
+  // only sees `savedRuns`, so an unsaved run counts for nothing.
+  const [storedRuns, setStoredRuns] = useState<RunLog[]>([]);
+  const savedRuns = useMemo(() => storedRuns.filter((r) => !r.isTentative), [storedRuns]);
+  const runPRs = useMemo(() => computeAllPRs(savedRuns), [savedRuns]);
+  /** Runs that were already unsaved when the app opened: each is asked about again. */
+  const [unsavedAtOpen, setUnsavedAtOpen] = useState<string[]>([]);
+  const recoveredRun = useMemo(
+    () => storedRuns.find((r) => r.isTentative && unsavedAtOpen.includes(r.id)) ?? null,
+    [storedRuns, unsavedAtOpen],
+  );
   const [preferences, setPreferences] = useState<RunPreferences>(DEFAULT_RUN_PREFERENCES);
 
   // ─── Active run state ──────────────────────────────────────────────────
@@ -303,8 +315,8 @@ export const [RunProvider, useRun] = createContextHook(() => {
       ACTIVE_RUN_KEY,
     ]).catch((e) => __DEV__ && console.warn('[RunContext] Reset error:', e));
 
-    setRunHistory([]);
-    setRunPRs([]);
+    setStoredRuns([]);
+    setUnsavedAtOpen([]);
     setPreferences(DEFAULT_RUN_PREFERENCES);
     setStatus('idle');
     setActiveRunId(null);
@@ -341,21 +353,20 @@ export const [RunProvider, useRun] = createContextHook(() => {
     let cancelled = false;
     (async () => {
       try {
-        const [historyRaw, prRaw, prefRaw, activeRaw] = await Promise.all([
+        const [historyRaw, prefRaw, activeRaw] = await Promise.all([
           AsyncStorage.getItem(RUN_HISTORY_KEY),
-          AsyncStorage.getItem(RUN_PR_HISTORY_KEY),
           AsyncStorage.getItem(RUN_PREFERENCES_KEY),
           AsyncStorage.getItem(ACTIVE_RUN_KEY),
         ]);
         if (cancelled) return;
 
+        let stored: RunLog[] = [];
         if (historyRaw) {
-          try { setRunHistory(oneEntryPerRun(JSON.parse(historyRaw)).map(withElevation)); }
-          catch { __DEV__ && console.warn('[RunContext] Failed to parse history'); }
-        }
-        if (prRaw) {
-          try { setRunPRs(JSON.parse(prRaw)); }
-          catch { __DEV__ && console.warn('[RunContext] Failed to parse PRs'); }
+          try {
+            stored = oneEntryPerRun(JSON.parse(historyRaw)).map(withElevation).sort(newestFirst);
+            setStoredRuns(stored);
+            setUnsavedAtOpen(stored.filter((r) => r.isTentative).map((r) => r.id));
+          } catch { __DEV__ && console.warn('[RunContext] Failed to parse history'); }
         }
         if (prefRaw) {
           try {
@@ -373,6 +384,11 @@ export const [RunProvider, useRun] = createContextHook(() => {
         if (activeRaw) {
           try {
             const parsed: ActiveRunState = JSON.parse(activeRaw);
+            // Closed on Run Complete: the run is finished, so ask Save or Discard, not Resume.
+            if (stored.some((r) => r.id === parsed.id)) {
+              void persistActiveRun(null);
+              return;
+            }
             __DEV__ && console.log('[RunContext] Found stale active run state:', parsed.id);
             // We don't auto-restore tracking — instead expose recoverPendingRun()
             setActiveRunId(parsed.id);
@@ -392,24 +408,20 @@ export const [RunProvider, useRun] = createContextHook(() => {
     return () => { cancelled = true; };
   }, []);
 
-  // The elevation record follows the corrected runs (also after a cloud merge brings an old one back).
+  // Records are always worked out from the runs; stored for the next launch's readers and the cloud.
   useEffect(() => {
-    if (!loaded) return;
-    const fixed = withElevationPR(runPRs, runHistory);
-    if (fixed === runPRs) return;
-    setRunPRs(fixed);
-    AsyncStorage.setItem(RUN_PR_HISTORY_KEY, JSON.stringify(fixed)).catch(() => {});
-  }, [loaded, runPRs, runHistory]);
+    if (loaded) void persistPRs(runPRs);
+  }, [loaded, runPRs]);
 
   // ─── Cloud sync (Phase 3): run history, PRs, preferences ──────────────
   // Pulls cross-device run data on sign-in. If cloud is empty but local
   // has data, pushes local up (idempotent first-sync migration).
   const cloudHydratedForUserRef = useRef<string | null>(null);
-  const runHistoryRef = useRef(runHistory);
-  const runPRsRef = useRef(runPRs);
+  /** Set once the cloud runs are merged in; records aren't pushed before that. */
+  const cloudMergedForUserRef = useRef<string | null>(null);
+  const storedRunsRef = useRef(storedRuns);
   const runPrefsRef = useRef(preferences);
-  runHistoryRef.current = runHistory;
-  runPRsRef.current = runPRs;
+  storedRunsRef.current = storedRuns;
   runPrefsRef.current = preferences;
 
   useEffect(() => {
@@ -421,37 +433,39 @@ export const [RunProvider, useRun] = createContextHook(() => {
 
     void Promise.all([
       CloudSync.pullRunHistory(userId),
-      CloudSync.pullRunPRs(userId),
       CloudSync.pullRunPreferences(userId),
-    ]).then(([cloudHistory, cloudPRs, cloudPrefs]) => {
+    ]).then(([cloudHistory, cloudPrefs]) => {
+      // Deletions from every device are honoured before anything is merged.
+      const deleted = mergeDeleted(cloudPrefs?.deletedRuns, runPrefsRef.current.deletedRuns);
       // Merge, never replace: runs logged on this device before signing in
       // (e.g. as a guest) are kept alongside the account's cloud runs, and the
       // union is pushed back up (upserts are idempotent per client id).
       if (cloudHistory) {
-        const local = runHistoryRef.current;
-        const cloudIds = new Set(cloudHistory.map(r => r.id));
-        const merged = oneEntryPerRun([...cloudHistory, ...local.filter(r => !cloudIds.has(r.id))])
+        const local = storedRunsRef.current;
+        const localIds = new Set(local.map(r => r.id));
+        // Deleted runs, and unsaved copies this device knows nothing about, are removed.
+        const stale = cloudHistory.filter(r => isDeletedRun(r, deleted) || (r.isTentative && !localIds.has(r.id)));
+        const cloud = cloudHistory.filter(r => !stale.includes(r));
+        const merged = oneEntryPerRun([...cloud, ...local])
+          .filter(r => !isDeletedRun(r, deleted))
           .map(withElevation)
-          .sort((a, b) => (a.startTime < b.startTime ? 1 : a.startTime > b.startTime ? -1 : 0));
-        setRunHistory(merged);
-        AsyncStorage.setItem(RUN_HISTORY_KEY, JSON.stringify(merged)).catch(() => {});
-        if (local.some(r => !cloudIds.has(r.id))) void CloudSync.pushRunHistory(userId, merged);
+          .sort(newestFirst);
+        cloudMergedForUserRef.current = userId;
+        setStoredRuns(merged);
+        void persistRunHistory(merged);
+        void CloudSync.deleteRunHistory(userId, stale.map(r => r.id));
+        const cloudIds = new Set(cloud.map(r => r.id));
+        const missing = merged.filter(r => !r.isTentative && !cloudIds.has(r.id));
+        if (missing.length) void CloudSync.pushRunHistory(userId, missing);
       }
-      if (cloudPRs) {
-        const local = runPRsRef.current;
-        const prKey = (pr: { type: string; runId: string; value: number }) => `${pr.type}|${pr.runId}|${pr.value}`;
-        const cloudKeys = new Set(cloudPRs.map(prKey));
-        const merged = [...cloudPRs, ...local.filter(pr => !cloudKeys.has(prKey(pr)))];
-        setRunPRs(merged);
-        AsyncStorage.setItem(RUN_PR_HISTORY_KEY, JSON.stringify(merged)).catch(() => {});
-        if (local.some(pr => !cloudKeys.has(prKey(pr)))) void CloudSync.pushRunPRs(userId, merged);
-      }
-      if (cloudPrefs) {
-        setPreferences({ ...DEFAULT_RUN_PREFERENCES, ...cloudPrefs });
-        AsyncStorage.setItem(RUN_PREFERENCES_KEY, JSON.stringify(cloudPrefs)).catch(() => {});
-      } else {
-        void CloudSync.pushRunPreferences(userId, runPrefsRef.current);
-      }
+      const nextPrefs = {
+        ...DEFAULT_RUN_PREFERENCES,
+        ...(cloudPrefs ?? runPrefsRef.current),
+        deletedRuns: deleted,
+      };
+      setPreferences(nextPrefs);
+      AsyncStorage.setItem(RUN_PREFERENCES_KEY, JSON.stringify(nextPrefs)).catch(() => {});
+      if (!cloudPrefs) void CloudSync.pushRunPreferences(userId, nextPrefs);
     }).catch((e) => __DEV__ && console.warn('[RunContext] cloud hydrate error:', e));
   }, [loaded, app.currentUserId]);
 
@@ -459,15 +473,15 @@ export const [RunProvider, useRun] = createContextHook(() => {
     const userId = app.currentUserId;
     if (!userId) return;
     if (cloudHydratedForUserRef.current !== userId) return;
-    if (runHistory.length === 0) return;
-    const t = setTimeout(() => void CloudSync.pushRunHistory(userId, runHistory), 1000);
+    if (savedRuns.length === 0) return;
+    const t = setTimeout(() => void CloudSync.pushRunHistory(userId, savedRuns), 1000);
     return () => clearTimeout(t);
-  }, [runHistory, app.currentUserId]);
+  }, [savedRuns, app.currentUserId]);
 
   useEffect(() => {
     const userId = app.currentUserId;
     if (!userId) return;
-    if (cloudHydratedForUserRef.current !== userId) return;
+    if (cloudMergedForUserRef.current !== userId) return;
     const t = setTimeout(() => void CloudSync.pushRunPRs(userId, runPRs), 1000);
     return () => clearTimeout(t);
   }, [runPRs, app.currentUserId]);
@@ -872,23 +886,20 @@ export const [RunProvider, useRun] = createContextHook(() => {
       }
     }
 
-    const thinned: RunLog = (thinnedRoute === run.route && stepsForLog === run.steps)
-      ? run
-      : { ...run, route: thinnedRoute, steps: stepsForLog };
+    // Fastest times come from the full route and travel with the run, since the route is thinned.
+    const bests = run.route.length > 1 ? fastestTimes(run) : undefined;
+    const thinned: RunLog = { ...run, route: thinnedRoute, steps: stepsForLog, bests, isTentative: undefined };
 
-    // Detect new PRs (uses original full-resolution route for accurate fastest-segment detection)
-    const newPRs = detectNewPRs(run, runPRs);
-    const updatedPRs = mergePRs(runPRs, newPRs);
-
-    // Update history with the thinned version, replacing the summary's tentative copy
-    const priorHistory = runHistory.filter((r) => r.id !== thinned.id);
-    const updatedHistory = [thinned, ...priorHistory];
+    // Replace the summary's tentative copy
+    const others = storedRunsRef.current.filter((r) => r.id !== thinned.id);
+    const priorHistory = others.filter((r) => !r.isTentative);
+    const updatedHistory = [thinned, ...others].sort(newestFirst);
+    const newPRs = detectNewPRs(thinned, computeAllPRs(priorHistory));
 
     // Detect newly-earned badges by comparing pre/post history
-    const newBadges = detectNewlyEarnedRunBadges(priorHistory, updatedHistory);
+    const newBadges = detectNewlyEarnedRunBadges(priorHistory, [thinned, ...priorHistory]);
 
-    setRunHistory(updatedHistory);
-    setRunPRs(updatedPRs);
+    setStoredRuns(updatedHistory);
     setLastSavedRun(thinned);
     setLastNewPRs(newPRs);
     setLastNewBadges(newBadges);
@@ -900,7 +911,6 @@ export const [RunProvider, useRun] = createContextHook(() => {
 
     await Promise.all([
       persistRunHistory(updatedHistory),
-      persistPRs(updatedPRs),
       persistActiveRun(null),
     ]);
 
@@ -956,7 +966,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
     }
 
     return { newPRs, newBadges, trainingScore: runTrainingScore };
-  }, [runHistory, runPRs]);
+  }, []);
 
   /** Immediately persists the run to history with isTentative=true. Call when RunSummary mounts. */
   /**
@@ -1003,19 +1013,23 @@ export const [RunProvider, useRun] = createContextHook(() => {
         importedFrom: it.source,
       };
     });
-    setRunHistory((prev) => {
+    // Never bring back a deleted run, or a second copy of one still waiting on Run Complete.
+    const deleted = runPrefsRef.current.deletedRuns ?? [];
+    const unsaved = storedRunsRef.current.filter((r) => r.isTentative).map(rememberDeleted);
+    const wanted = logs.filter((l, i) => !matchesDeletedRun({ ...l, id: items[i].id }, [...deleted, ...unsaved]));
+    setStoredRuns((prev) => {
       const have = new Set(prev.map((r) => r.id));
-      const fresh = logs.filter((l) => !have.has(l.id));
-      const updated = [...fresh, ...prev].sort((a, b) => (a.startTime < b.startTime ? 1 : -1));
+      const fresh = wanted.filter((l) => !have.has(l.id));
+      const updated = [...fresh, ...prev].sort(newestFirst);
       void persistRunHistory(updated);
       return updated;
     });
-    return logs.length;
+    return wanted.length;
   }, [preferences.units]);
 
   /** Heart rate, calories and source merged in from Apple Health, keyed by run id. */
   const applyHealthRunData = useCallback((patches: Record<string, HealthPatch & { splits?: RunLog['splits'] }>) => {
-    setRunHistory(prev => {
+    setStoredRuns(prev => {
       const updated = prev.map(l => (patches[l.id] ? { ...l, ...patches[l.id] } : l));
       persistRunHistory(updated).catch(() => {});
       return updated;
@@ -1024,32 +1038,34 @@ export const [RunProvider, useRun] = createContextHook(() => {
 
   const saveRunTentative = useCallback(async (run: RunLog): Promise<void> => {
     const tentative: RunLog = { ...run, isTentative: true };
-    setRunHistory(prev => {
+    setStoredRuns(prev => {
       // Don't duplicate if already saved
       if (prev.some(l => l.id === run.id)) return prev;
       const updated = [tentative, ...prev];
       persistRunHistory(updated).catch(() => {});
       return updated;
     });
+    // The run is finished: from here a relaunch asks Save or Discard, not Resume.
+    await persistActiveRun(null);
   }, []);
 
-  /** Removes isTentative flag from a previously tentative-saved run. */
-  const completeTentativeSave = useCallback(async (runId: string, updates: Partial<RunLog>): Promise<void> => {
-    setRunHistory(prev => {
-      const updated = prev.map(l => l.id === runId ? { ...l, ...updates, isTentative: undefined } : l);
-      persistRunHistory(updated).catch(() => {});
-      return updated;
-    });
-  }, []);
-
-  /** Deletes a run from history (used when user explicitly discards from summary). */
-  const deleteTentativeRun = useCallback(async (runId: string): Promise<void> => {
-    setRunHistory(prev => {
+  /** Removes a run for good: from this device, the account, and future Apple Health imports. */
+  const deleteRun = useCallback(async (runId: string) => {
+    const run = storedRunsRef.current.find(r => r.id === runId);
+    if (!run) return;
+    setStoredRuns(prev => {
       const updated = prev.filter(l => l.id !== runId);
       persistRunHistory(updated).catch(() => {});
       return updated;
     });
-  }, []);
+    setPreferences(prev => {
+      const next = { ...prev, deletedRuns: mergeDeleted(prev.deletedRuns, [rememberDeleted(run)]) };
+      AsyncStorage.setItem(RUN_PREFERENCES_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+    void dropPendingHealthRun(run.startTime);
+    if (app.currentUserId) void CloudSync.deleteRunHistory(app.currentUserId, [runId]);
+  }, [app.currentUserId]);
 
   /**
    * Discard a run without persisting. Resets tracking state.
@@ -1164,8 +1180,8 @@ export const [RunProvider, useRun] = createContextHook(() => {
       void cancelRunStreakReminder();
       return;
     }
-    const streak = computeRunStreak(runHistory);
-    const ranToday = runHistory.some(r => r.date === getTodayStr());
+    const streak = computeRunStreak(savedRuns);
+    const ranToday = savedRuns.some(r => r.date === getTodayStr());
     // Only nudge if there's actually a streak worth protecting and the user
     // hasn't already saved today's run. A 1-day "streak" isn't worth nudging.
     if (streak >= 2 && !ranToday) {
@@ -1178,7 +1194,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
     }
   }, [
     loaded,
-    runHistory,
+    savedRuns,
     preferences.streakReminderEnabled,
     preferences.streakReminderHour,
     preferences.streakReminderMinute,
@@ -1214,24 +1230,13 @@ export const [RunProvider, useRun] = createContextHook(() => {
     });
   }, []);
 
-  const deleteRun = useCallback(async (runId: string) => {
-    const run = runHistory.find(r => r.id === runId);
-    if (!run) return;
-    const updatedHistory = runHistory.filter(r => r.id !== runId);
-    setRunHistory(updatedHistory);
-    await persistRunHistory(updatedHistory);
-    // Note: we deliberately don't recalculate PRs here. If the deleted run held
-    // a PR, the badge stays — we'd need to scan all history to demote, which is
-    // heavier and rarely matters. Could add later if desired.
-  }, [runHistory]);
-
   const updateRun = useCallback(async (runId: string, updates: Partial<Pick<RunLog, 'rating' | 'feelingLevel' | 'notes' | 'runType' | 'averageHeartRate' | 'maxHeartRate' | 'calories'>>) => {
-    const updatedHistory = runHistory.map(r =>
+    const updatedHistory = storedRunsRef.current.map(r =>
       r.id === runId ? { ...r, ...updates } : r,
     );
-    setRunHistory(updatedHistory);
+    setStoredRuns(updatedHistory);
     await persistRunHistory(updatedHistory);
-  }, [runHistory]);
+  }, []);
 
   // ─── Derived live metrics ──────────────────────────────────────────────
 
@@ -1257,7 +1262,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
   // ─── Stats ─────────────────────────────────────────────────────────────
 
   const stats = useMemo(() => {
-    if (runHistory.length === 0) {
+    if (savedRuns.length === 0) {
       return {
         totalRuns: 0,
         totalDistanceMeters: 0,
@@ -1277,7 +1282,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
     let weeklyDistance = 0;
     let monthlyDistance = 0;
 
-    for (const r of runHistory) {
+    for (const r of savedRuns) {
       totalDistance += r.distanceMeters;
       totalDuration += r.durationSeconds;
       totalElevation += r.elevationGainMeters;
@@ -1287,14 +1292,14 @@ export const [RunProvider, useRun] = createContextHook(() => {
     }
 
     return {
-      totalRuns: runHistory.length,
+      totalRuns: savedRuns.length,
       totalDistanceMeters: totalDistance,
       totalDurationSeconds: totalDuration,
       totalElevationMeters: totalElevation,
       weeklyDistanceMeters: weeklyDistance,
       monthlyDistanceMeters: monthlyDistance,
     };
-  }, [runHistory]);
+  }, [savedRuns]);
 
   // ─── Public API ────────────────────────────────────────────────────────
 
@@ -1303,7 +1308,8 @@ export const [RunProvider, useRun] = createContextHook(() => {
     loaded,
 
     // Persistent data
-    runHistory,
+    runHistory: savedRuns,
+    recoveredRun,
     runPRs,
     preferences,
     stats,
@@ -1358,15 +1364,13 @@ export const [RunProvider, useRun] = createContextHook(() => {
 
     // Actions — tentative save (crash protection)
     saveRunTentative,
-    completeTentativeSave,
-    deleteTentativeRun,
 
     // Actions — notifications
     scheduleRunReminderForDay,
     clearRunReminder,
   }), [
     loaded,
-    runHistory, runPRs, preferences, stats,
+    savedRuns, recoveredRun, runPRs, preferences, stats,
     status, activeRunId, activeRunStartTime, activeRunType, activePlanDayId, activePlanId,
     liveMetrics, snapshot,
     lastSavedRun, lastNewPRs, lastNewBadges,
@@ -1374,7 +1378,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
     setTreadmillSpeed, setTreadmillIncline,
     startRun, pauseRun, resumeRun, stopRun, saveRun, importHealthRuns, applyHealthRunData, discardRun, discardPendingRun, recoverPendingRun,
     updatePreferences, deleteRun, updateRun,
-    saveRunTentative, completeTentativeSave, deleteTentativeRun,
+    saveRunTentative,
     scheduleRunReminderForDay, clearRunReminder,
   ]);
 });

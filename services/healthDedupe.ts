@@ -10,6 +10,12 @@ export interface TimeSpan {
 
 const TEN_MINUTES = 10 * 60 * 1000;
 
+export function toSpan(startISO: string, durationMin: number, endISO?: string): TimeSpan {
+  const start = new Date(startISO).getTime();
+  const end = endISO ? new Date(endISO).getTime() : start + durationMin * 60000;
+  return { start, end: end > start ? end : start + durationMin * 60000 };
+}
+
 /**
  * Two recordings are the same session when they overlap for at least half of the shorter one,
  * or start within ten minutes of each other (a watch and a phone rarely press Start at the

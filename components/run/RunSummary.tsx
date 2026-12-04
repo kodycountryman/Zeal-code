@@ -420,7 +420,7 @@ export default function RunSummary({
             onPress={() => {
               void confirm({ title: 'Discard run?', message: 'This run will not be saved.', cancelLabel: 'Keep run', confirmLabel: 'Discard', destructive: true }).then((yes) => {
                 if (!yes) return;
-                run?.deleteTentativeRun(log.id);
+                void run?.deleteRun(log.id);
                 onDiscard?.();
               });
             }}

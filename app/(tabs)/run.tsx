@@ -229,7 +229,8 @@ export default function RunScreen() {
   // Phase 10: sleep-screen overlay during active runs
   const [sleepActive, setSleepActive] = useState(false);
   const [historyDrawerVisible, setHistoryDrawerVisible] = useState(false);
-  const [lastRunLogVisible, setLastRunLogVisible] = useState(false);
+  /** The run open in the quick-view drawer: the last run, or the one holding a record. */
+  const [openRunId, setOpenRunId] = useState<string | null>(null);
   /** FIFO queue of newly-earned badges; one is shown in the modal at a time. */
   const [badgeQueue, setBadgeQueue] = useState<RunBadge[]>([]);
   const [runSettingsVisible, setRunSettingsVisible] = useState(false);
@@ -401,7 +402,8 @@ export default function RunScreen() {
     return () => useRunDock.getState().clear();
   }, [handleEnd]);
 
-  const isRunLive = run.status !== 'idle';
+  // The summary of a run brought back after a restart keeps the same bare dock as a fresh one.
+  const isRunLive = run.status !== 'idle' || pendingRunLog !== null;
   useEffect(() => {
     useRunDock.getState().setLive(isRunLive);
   }, [isRunLive]);
@@ -462,6 +464,12 @@ export default function RunScreen() {
       setIsSavingRun(false);
     }
   }, [pendingRunLog, postRunRating, postRunNotes, run, ctx, isSavingRun]);
+
+  // A run left on Run Complete when the app closed: ask Save or Discard again.
+  const recoveredRun = run.recoveredRun;
+  useEffect(() => {
+    if (recoveredRun && !pendingRunLog && !isSavingRun && run.status === 'idle') setPendingRunLog(recoveredRun);
+  }, [recoveredRun, pendingRunLog, isSavingRun, run.status]);
 
   // The summary has already asked "Discard run?" before calling this.
   const handleDiscardSummary = useCallback(async () => {
@@ -687,7 +695,7 @@ export default function RunScreen() {
         icon: 'figure-run',
         title: 'Last run',
         value: `${(lastRun.distanceMeters / perUnit).toFixed(2)} ${unitLabel} · ${relativeDate(lastRun.startTime)}`,
-        onPress: () => setLastRunLogVisible(true),
+        onPress: () => setOpenRunId(lastRun?.id ?? null),
       });
     }
     return { weekRows: rows, recentRows: recent };
@@ -1042,7 +1050,7 @@ export default function RunScreen() {
           {hasRunHistory && (
             <View style={styles.section}>
               <CardTitle title="Personal Records" />
-              <RunPRCards prs={run.runPRs} units={run.preferences.units} onPress={() => setHistoryDrawerVisible(true)} />
+              <RunPRCards prs={run.runPRs} units={run.preferences.units} onPress={setOpenRunId} />
             </View>
           )}
 
@@ -1113,11 +1121,11 @@ export default function RunScreen() {
         onClose={() => setHistoryDrawerVisible(false)}
       />
 
-      {/* Last run quick-view */}
+      {/* One run: the last one, or a record holder */}
       <RunLogDrawer
-        visible={lastRunLogVisible}
-        runId={lastRun?.id ?? null}
-        onClose={() => setLastRunLogVisible(false)}
+        visible={openRunId !== null}
+        runId={openRunId}
+        onClose={() => setOpenRunId(null)}
       />
 
       {/* PR celebration */}

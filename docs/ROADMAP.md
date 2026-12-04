@@ -567,12 +567,12 @@ Done when: the audit reads zero hardcoded values and each step has before/after 
 Status: **ACTIVE** (owner request 2026-12-03, ahead of 23D). Ask the owner tappable questions before each wave.
 
 - **Wave 1 Advent and live screen:** snow cap on the Run cards during an Advent run only, one light string on the main card; live run screen fits without scrolling; splits show last (gray), fastest (green), slowest (red), each split once
-- **Wave 2 Run records (ship a build after this):** deleting a run stays deleted after relaunch and sync (and Apple Health doesn't re-import it); PRs recomputed from the full history on save, sync, import and delete, each remembering its run; tappable PR chips open the run; history opens on the last 7 days with week / month / 30 days / all, PR badge on rows, totals on top
+- **Wave 2 Run records (ship a build after this):** deleting a run stays deleted after relaunch and sync (and Apple Health doesn't re-import it); PRs recomputed from the full history on save, sync, import and delete, each remembering its run; tappable PR chips open the run; history opens on the last 7 days with month / 30 days / all, PR badge on rows, totals on top
 - **Wave 3 Run/walk intervals:** own run and walk lengths (presets and custom), saved; spoken at every switch; current interval and countdown on screen; interval splits on the summary
 - **Wave 4 Voice for Run and Workout:** a drawer per mode with independent callouts, master Voice on/off tied to mute, music dips only while speaking, Test voice button. Background audio needs a new build and an App Review note. Nicer voice (owner 2026-12-03, "if possible"; applies to wave 3 callouts too): default to the best English voice on the phone (premium or enhanced) instead of the plain system one, more natural wording and pacing, remember the chosen voice
   - Buttons (owner 2026-12-03): replace the floating Mute voice and Sleep screen pills with a voice icon and a sleep icon on the left side of the live map, each opening a popup
 
-Open questions for waves 2 to 4: one mute or one per mode; keep "fastest mile" or switch to fastest pace; PR badge for current records or all past ones; intervals repeat or set rounds, warm-up first. Before wave 4: where the voice and sleep icons go in treadmill mode (no map), and what each popup holds.
+Open questions for waves 2 to 4: one mute or one per mode; intervals repeat or set rounds, warm-up first. Before wave 4: where the voice and sleep icons go in treadmill mode (no map), and what each popup holds.
 
 Wave 1 DONE 2026-12-04 (owner signed off):
 - Snow caps and one light string on the live run screen during an Advent run; live screen fits without scrolling; Last / Fastest / Slowest splits
@@ -580,6 +580,24 @@ Wave 1 DONE 2026-12-04 (owner signed off):
 - Seen in the simulator (iPhone 18 Pro Max and 17e), not on a real phone
 - For wave 2: a run never saved or discarded stays in history and counts as done
 - Later: no snow caps on Run Complete
+
+Wave 2 decisions (owner 2026-12-04):
+- Chips stay Fastest mile, Fastest 5K, Longest run
+- Manual and Apple Health runs (no route) can set Longest run only
+- PR badge marks current records only
+- A run left on Run Complete asks Save or Discard on next open and counts for nothing until then
+- History switcher: 7d (default), Month, 30d, All
+- Deleting a run leaves Apple Health alone; zeal+ remembers it and never imports it again
+
+Wave 2 built and committed 2026-12-04 (no build yet):
+- Seen on the simulator: a logged 9.5 mi run moved the Longest run chip without a restart and the chip opened it; after deleting it and force closing, it stayed gone and the chip showed 8.40 mi; history opens on 7d with totals, All shows PR badges; a run left on Run Complete came back for Save or Discard after a force close, and Discard removed it
+- Covered by tests only (`npm run audit:runs`): cloud sync and Apple Health never bringing a deleted run back. Needs a real signed-in phone
+- Known edge: a second device still running an old build could re-upload a deleted run
+
+Owner-reported before moving on (2026-12-04; simulator, debug build; committed with wave 2):
+- Lag: fixed. Each snowflake and bulb had its own animation, and Home idled at 60-92% CPU. They now move in three layers: Home 17%, Run tab 21%, drawer open 19%, Advent sheet 20-37%
+- Crash: no app change. The memory crashes reproduced when the development launcher started the app twice (8 of 8 with an immediate dev link, 0 of 8 plain). Release builds have no launcher; not checked on a phone
+- Tab that will not scroll or click: only a brief dead moment reproduced (a swipe the instant a tab opens is dropped; 1 s later it works). No lasting freeze seen, nothing changed. Owner to watch for it on a phone
 
 Done when: each wave's lines are shown working (screenshot or test), including log, delete, force close, reopen for wave 2 and a locked-screen check on a real phone for wave 4.
 

@@ -108,6 +108,8 @@ export interface RunLog {
   isManualLog?: boolean;
   steps?: number;
   isTentative?: boolean;
+  /** Fastest times found in the full GPS route at save time (the stored route is thinned). */
+  bests?: Partial<Record<RunPRType, number>>;
   /** Set when the run was pulled in from Apple Health / Health Connect, e.g. "Apple Watch". */
   importedFrom?: string;
   /** Health workout whose data was merged into this session. */
@@ -160,7 +162,18 @@ export interface RunPR {
 
 // ─── Run Preferences ───────────────────────────────────────────────────────
 
+/** What's remembered about a deleted run, so sync and Apple Health can't bring it back. */
+export interface DeletedRun {
+  id: string;
+  startTime: string;
+  endTime: string;
+  durationSeconds: number;
+  healthWorkoutId?: string;
+}
+
 export interface RunPreferences {
+  /** Kept here so deletions travel with the account. */
+  deletedRuns?: DeletedRun[];
   units: RunUnits;
   /** Default starting source — 'outdoor' uses GPS, 'treadmill' uses the indoor
    * speed-driven simulator. Editable from RunSettingsDrawer; the pre-run UI

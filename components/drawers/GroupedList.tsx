@@ -28,6 +28,7 @@ import CustomSlider from '@/components/CustomSlider';
 import { SEMANTIC, withAlpha } from '@/theme/color';
 import { space } from '@/theme/shape';
 import { MenuButton, isMenuButtonAvailable } from '@/modules/zeal-native-sheet/src';
+import Pill from '@/components/ui/Pill';
 
 // ─────────────────────────────────────────────────────────────────
 // Grouped-list building blocks for drawers (the iOS "inset grouped" look).
@@ -130,6 +131,8 @@ interface ListRowProps {
   destructive?: boolean;
   /** Custom trailing content (replaces value/chevron). */
   trailing?: React.ReactNode;
+  /** Small tinted label beside the title, e.g. "PR". */
+  badge?: string;
   testID?: string;
   accessibilityLabel?: string;
 }
@@ -145,6 +148,7 @@ export function ListRow({
   onPress,
   destructive,
   trailing,
+  badge,
   testID,
   accessibilityLabel,
 }: ListRowProps) {
@@ -157,9 +161,12 @@ export function ListRow({
     <View style={[styles.row, look.rowStyle]}>
       {icon ? <PlatformIcon name={icon} size={18} color={destructive ? SEMANTIC.danger : iconColor ?? accent} /> : null}
       <View style={[styles.labelWrap, icon ? { marginLeft: 12 } : null]}>
-        <Text style={[styles.rowLabel, { color: destructive ? SEMANTIC.danger : colors.text }]} numberOfLines={1}>
-          {label}
-        </Text>
+        <View style={styles.labelLine}>
+          <Text style={[styles.rowLabel, { color: destructive ? SEMANTIC.danger : colors.text }]} numberOfLines={1}>
+            {label}
+          </Text>
+          {badge ? <Pill text={badge} color={accent} /> : null}
+        </View>
         {subtitle ? <Text style={[styles.optionDetail, { color: look.note }]}>{subtitle}</Text> : null}
       </View>
       <View style={styles.spacer} />
@@ -657,6 +664,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   labelWrap: { flexShrink: 1 },
+  labelLine: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   spacer: { flex: 1, minWidth: 10 },
   sliderRow: { paddingHorizontal: ROW_PADDING_H, paddingTop: 12, paddingBottom: 6 },
   sliderRowNative: { paddingHorizontal: drawerNative.rowPaddingH },

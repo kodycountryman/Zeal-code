@@ -16,6 +16,7 @@ import { useLogRun } from '@/services/logRun';
 import { AppTourProvider } from '@/context/AppTourContext';
 import { IS_IOS_27 } from '@/constants/platform';
 import { useNativeUI } from '@/services/breakers';
+import UnsavedRunGate from '@/components/run/UnsavedRunGate';
 
 // WheelPicker uses FlatList inside the workout tab's ScrollView — known RN limitation, works correctly
 LogBox.ignoreLogs(['VirtualizedLists should never be nested']);
@@ -60,6 +61,7 @@ function TabsWithPaywall() {
       <LogRunSheet />
       <LogWorkoutSheet />
       <PlanSheets />
+      <UnsavedRunGate />
     </>
   );
 }

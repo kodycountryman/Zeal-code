@@ -1,7 +1,7 @@
 // Elevation from a GPS route. Phone altitude wanders a few meters while you stand still, so
 // adding up every change reads hundreds of feet on flat ground. Altitude is smoothed over
 // time, and a climb or drop only counts once it passes a threshold.
-import type { RoutePoint, RunLog, RunPR } from '@/types/run';
+import type { RoutePoint, RunLog } from '@/types/run';
 
 /** Seconds each side of a sample that are averaged. Time based, so a thinned route reads the same. */
 const SMOOTH_SECONDS = 30;
@@ -82,15 +82,4 @@ export function withElevation(run: RunLog): RunLog {
     loss === run.elevationLossMeters &&
     splits.every((s, i) => s.elevationChangeMeters === run.splits[i].elevationChangeMeters);
   return same ? run : { ...run, elevationGainMeters: gain, elevationLossMeters: loss, splits };
-}
-
-/** Brings the "most elevation gain" record in line with the runs. Returns the same array when it already is. */
-export function withElevationPR(prs: RunPR[], history: RunLog[]): RunPR[] {
-  const current = prs.filter((p) => p.type === 'highest_elevation_gain');
-  if (current.length === 0 || history.length === 0) return prs;
-  const best = history.reduce((a, b) => (b.elevationGainMeters > a.elevationGainMeters ? b : a));
-  const others = prs.filter((p) => p.type !== 'highest_elevation_gain');
-  if (best.elevationGainMeters <= 0) return others;
-  if (current.length === 1 && current[0].runId === best.id && current[0].value === best.elevationGainMeters) return prs;
-  return [{ ...current[0], value: best.elevationGainMeters, runId: best.id, date: best.date }, ...others];
 }

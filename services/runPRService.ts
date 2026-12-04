@@ -89,36 +89,35 @@ function fastestSegmentSeconds(route: RoutePoint[], targetMeters: number): numbe
  * Returns a partial record — only includes types where the run has data.
  */
 export function computeRunPRCandidates(run: RunLog): Partial<Record<RunPRType, number>> {
-  const candidates: Partial<Record<RunPRType, number>> = {};
+  // No route (typed in, Apple Health, treadmill): only the distance can be trusted for a record.
+  if (!run.route || run.route.length < 2) return { longest_distance: run.distanceMeters };
 
-  // Distance-based fastest PRs (search within route for sliding-window best)
-  if (run.distanceMeters >= METERS_PER_MILE) {
-    const t = fastestSegmentSeconds(run.route, METERS_PER_MILE);
-    if (t !== null) candidates.fastest_mile = t;
-  }
-  if (run.distanceMeters >= FIVE_K_METERS) {
-    const t = fastestSegmentSeconds(run.route, FIVE_K_METERS);
-    if (t !== null) candidates.fastest_5k = t;
-  }
-  if (run.distanceMeters >= TEN_K_METERS) {
-    const t = fastestSegmentSeconds(run.route, TEN_K_METERS);
-    if (t !== null) candidates.fastest_10k = t;
-  }
-  if (run.distanceMeters >= HALF_MARATHON_METERS) {
-    const t = fastestSegmentSeconds(run.route, HALF_MARATHON_METERS);
-    if (t !== null) candidates.fastest_half_marathon = t;
-  }
-  if (run.distanceMeters >= MARATHON_METERS) {
-    const t = fastestSegmentSeconds(run.route, MARATHON_METERS);
-    if (t !== null) candidates.fastest_marathon = t;
-  }
+  return {
+    ...fastestTimes(run),
+    longest_distance: run.distanceMeters,
+    longest_duration: run.durationSeconds,
+    highest_elevation_gain: run.elevationGainMeters,
+  };
+}
 
-  // Distance / duration / elevation absolute PRs
-  candidates.longest_distance = run.distanceMeters;
-  candidates.longest_duration = run.durationSeconds;
-  candidates.highest_elevation_gain = run.elevationGainMeters;
+/** Best time over each record distance found anywhere inside the run's route. */
+export function fastestTimes(run: RunLog): Partial<Record<RunPRType, number>> {
+  const times: Partial<Record<RunPRType, number>> = {};
+  for (const type of Object.keys(PR_MINIMUM_DISTANCE) as RunPRType[]) {
+    const target = PR_MINIMUM_DISTANCE[type];
+    if (!type.startsWith('fastest_') || run.distanceMeters < target) continue;
+    const t = run.bests?.[type] ?? fastestSegmentSeconds(run.route, target);
+    if (t !== null) times[type] = t;
+  }
+  return times;
+}
 
-  return candidates;
+/** Every record, worked out from the whole history. A tie stays with the earlier run. */
+export function computeAllPRs(history: RunLog[]): RunPR[] {
+  return history
+    .filter((r) => !r.isTentative)
+    .sort((a, b) => (a.startTime < b.startTime ? -1 : a.startTime > b.startTime ? 1 : 0))
+    .reduce<RunPR[]>((prs, run) => mergePRs(prs, detectNewPRs(run, prs)), []);
 }
 
 /**
