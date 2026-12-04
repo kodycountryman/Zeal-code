@@ -19,6 +19,7 @@ import { computeHRZones, formatZoneDuration } from '@/utils/hrZones';
 import RouteReview from '@/components/run/RouteReview';
 import ElevationChart from '@/components/run/ElevationChart';
 import SplitTable from '@/components/run/SplitTable';
+import IntervalSplits from '@/components/run/IntervalSplits';
 import PaceChart from '@/components/run/PaceChart';
 import HeartRateChart from '@/components/run/HeartRateChart';
 import ShareCard, { type ShareCardFormat } from '@/components/run/ShareCard';
@@ -331,6 +332,11 @@ export default function RunSummary({
           <ListRow key={stat.label} label={stat.label} value={stat.value} />
         ))}
       </GroupedSection>
+
+      {/* ─── Intervals ───────────────────────────────────────────────── */}
+      {log.intervalSplits?.length ? (
+        <IntervalSplits splits={log.intervalSplits} units={log.splitUnit} style={styles.flush} groupStyle={group} />
+      ) : null}
 
       {/* ─── Splits ──────────────────────────────────────────────────── */}
       {log.splits.length > 0 && (

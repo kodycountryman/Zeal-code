@@ -26,6 +26,7 @@ import { withElevation } from '@/services/runElevation';
 import { detectNewlyEarnedRunBadges, type RunBadge } from '@/services/runBadges';
 import { runAudioService } from '@/services/runAudioService';
 import { intervalEngine, type IntervalSnapshot, type IntervalSegment } from '@/services/intervalEngine';
+import { switchCue, DEFAULT_RUN_WALK, INTERVALS_DONE_CUE } from '@/services/runWalk';
 import * as Haptics from 'expo-haptics';
 import type { DayPrescription } from '@/services/planEngine';
 import { useAppContext } from '@/context/AppContext';
@@ -618,9 +619,23 @@ export const [RunProvider, useRun] = createContextHook(() => {
   }, [preferences]);
 
   // ─── Subscribe to interval engine for UI snapshot + advance haptics ───
+  /** The last 3-2-1 buzz given, so each second buzzes once. */
+  const lastBuzzRef = useRef('');
   useEffect(() => {
     const unsub = intervalEngine.subscribe((snap, advanced) => {
       setIntervalSnapshot(snap);
+
+      // Run/walk: buzz on each of the last 3 seconds before a timed switch.
+      const current = snap.currentSegment;
+      const left = Math.ceil(snap.remainingInCurrentSec);
+      if (snap.source === 'runwalk' && !advanced && current?.mode === 'time' && left >= 1 && left <= 3) {
+        const key = `${current.index}:${left}`;
+        if (key !== lastBuzzRef.current && Platform.OS !== 'web') {
+          lastBuzzRef.current = key;
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+        }
+      }
+
       if (advanced) {
         const newSeg = snap.currentSegment;
         if (newSeg) {
@@ -633,7 +648,9 @@ export const [RunProvider, useRun] = createContextHook(() => {
             ).catch(() => {});
           }
           // Audio cue
-          if (newSeg.type === 'work') {
+          if (snap.source === 'runwalk') {
+            void runAudioService.speak(switchCue(newSeg, runPrefsRef.current.units), 'interval_switch');
+          } else if (newSeg.type === 'work') {
             void runAudioService.speakIntervalStart(newSeg.label);
           } else if (newSeg.type === 'recovery') {
             void runAudioService.speakIntervalRecovery();
@@ -642,7 +659,10 @@ export const [RunProvider, useRun] = createContextHook(() => {
           }
         } else if (snap.isComplete) {
           // Workout finished — short cue
-          void runAudioService.speak('Interval workout complete. Nice work.', 'interval_complete');
+          void runAudioService.speak(
+            snap.source === 'runwalk' ? INTERVALS_DONE_CUE : 'Interval workout complete. Nice work.',
+            'interval_complete',
+          );
           if (Platform.OS !== 'web') {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
           }
@@ -742,10 +762,16 @@ export const [RunProvider, useRun] = createContextHook(() => {
     setGoalMeters(options?.targetDistanceMeters ?? null);
     targetPaceSecPerMeterRef.current = options?.targetPaceSecondsPerMeter ?? null;
 
-    // Load interval workout if the prescription includes one
-    intervalEngine.loadFromPrescription(options?.prescription);
+    // A plan day with its own intervals wins; otherwise your run/walk, on an Intervals run.
+    lastBuzzRef.current = '';
+    const runWalk = preferences.runWalk ?? DEFAULT_RUN_WALK;
+    const useRunWalk = !options?.prescription?.intervals && options?.runType === 'interval';
+    if (useRunWalk) intervalEngine.loadRunWalk(runWalk, preferences.units);
+    else intervalEngine.loadFromPrescription(options?.prescription);
 
     void runAudioService.speakRunStart();
+    const first = useRunWalk ? intervalEngine.getSnapshot().currentSegment : null;
+    if (first) void runAudioService.speak(switchCue(first, preferences.units), 'interval_switch');
 
     // Start Live Activity on Dynamic Island / Lock Screen
     void startActivity({
@@ -758,7 +784,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
     });
 
     return true;
-  }, [status, preferences.units]);
+  }, [status, preferences.units, preferences.runWalk]);
 
   const pauseRun = useCallback(() => {
     if (status !== 'running') return;
@@ -809,6 +835,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
       ? Math.min(...splits.map(s => s.paceSecondsPerMeter))
       : avgPace;
 
+    const intervalSplits = intervalEngine.getResults(elapsedSeconds, distanceMeters);
     const bodyweightKg = opts?.bodyweightLbs ? opts.bodyweightLbs * 0.453592 : 70;
     const calories = estimateRunCalories(distanceMeters, elapsedSeconds, bodyweightKg);
 
@@ -828,6 +855,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
       route,
       splits,
       splitUnit: preferences.units,
+      intervalSplits: intervalSplits.length ? intervalSplits : undefined,
       calories,
       averageHeartRate: opts?.averageHeartRate ?? null,
       maxHeartRate: opts?.maxHeartRate ?? null,
@@ -845,7 +873,8 @@ export const [RunProvider, useRun] = createContextHook(() => {
     // Dismiss Live Activity
     void endActivity('run');
 
-    // Final cue + clear targets so leftover speech doesn't fire
+    // Ending cuts off whatever is being said or waiting, so only the summary is heard.
+    await runAudioService.stopAll();
     void runAudioService.speakRunComplete(log.distanceMeters, preferences.units, log.durationSeconds);
     targetDistanceMetersRef.current = null;
     setGoalMeters(null);
@@ -1157,14 +1186,6 @@ export const [RunProvider, useRun] = createContextHook(() => {
     runTrackingService.setTreadmillIncline(percent);
   }, []);
 
-  const skipIntervalSegment = useCallback(() => {
-    if (!intervalEngine.hasIntervals()) return;
-    intervalEngine.skipToNext();
-    if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    }
-  }, []);
-
   const getIntervalSegments = useCallback((): IntervalSegment[] => {
     return intervalEngine.getSegments();
   }, []);
@@ -1333,7 +1354,6 @@ export const [RunProvider, useRun] = createContextHook(() => {
 
     // Interval workout
     intervalSnapshot,
-    skipIntervalSegment,
     getIntervalSegments,
 
     // Treadmill controls
@@ -1374,7 +1394,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
     status, activeRunId, activeRunStartTime, activeRunType, activePlanDayId, activePlanId,
     liveMetrics, snapshot,
     lastSavedRun, lastNewPRs, lastNewBadges,
-    intervalSnapshot, skipIntervalSegment, getIntervalSegments,
+    intervalSnapshot, getIntervalSegments,
     setTreadmillSpeed, setTreadmillIncline,
     startRun, pauseRun, resumeRun, stopRun, saveRun, importHealthRuns, applyHealthRunData, discardRun, discardPendingRun, recoverPendingRun,
     updatePreferences, deleteRun, updateRun,

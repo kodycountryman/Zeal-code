@@ -18,6 +18,13 @@
  */
 
 import type { DayPrescription } from '@/services/planEngine';
+import type { IntervalSplit, RunUnits, RunWalkSettings } from '@/types/run';
+import { runWalkSegment } from './runWalk';
+
+/** A part-finished interval shorter than this is left out of the splits. */
+const MIN_PARTIAL_SPLIT_SEC = 5;
+
+const SPLIT_NAMES = { warmup: 'Warm-up', work: 'Work', recovery: 'Recovery', cooldown: 'Cool-down' } as const;
 
 export type SegmentType = 'warmup' | 'work' | 'recovery' | 'cooldown';
 export type SegmentMode = 'time' | 'distance';
@@ -41,10 +48,16 @@ export interface IntervalSegment {
   targetPaceSecPerMile?: number;
   /** Free-text description (e.g. "8 × 60s hill repeats"). */
   description?: string;
+  /** "Run" or "Walk" on your own run/walk intervals. */
+  name?: string;
 }
 
 export interface IntervalSnapshot {
   hasIntervals: boolean;
+  /** 'plan' = from today's plan day, 'runwalk' = your own run/walk. */
+  source: 'plan' | 'runwalk';
+  /** Repeats until the run ends, so there is no total. */
+  openEnded: boolean;
   totalSegments: number;
   currentSegmentIndex: number;
   currentSegment: IntervalSegment | null;
@@ -64,6 +77,8 @@ export interface IntervalSnapshot {
 
 const EMPTY_SNAPSHOT: IntervalSnapshot = {
   hasIntervals: false,
+  source: 'plan',
+  openEnded: false,
   totalSegments: 0,
   currentSegmentIndex: 0,
   currentSegment: null,
@@ -88,6 +103,8 @@ class IntervalEngine {
   private lastTickElapsedSec = 0;
   private lastTickDistanceMeters = 0;
   private listeners = new Set<IntervalListener>();
+  private runWalk: { settings: RunWalkSettings; units: RunUnits } | null = null;
+  private results: IntervalSplit[] = [];
 
   // ─── Loading ────────────────────────────────────────────────────────
 
@@ -96,12 +113,7 @@ class IntervalEngine {
    * null/undefined to clear the engine.
    */
   loadFromPrescription(prescription: DayPrescription | null | undefined): void {
-    this.segments = [];
-    this.currentIndex = 0;
-    this.segmentStartElapsedSec = 0;
-    this.segmentStartDistanceMeters = 0;
-    this.lastTickElapsedSec = 0;
-    this.lastTickDistanceMeters = 0;
+    this.clear();
 
     if (!prescription || !prescription.intervals) {
       this.notify(false);
@@ -181,6 +193,53 @@ class IntervalEngine {
     this.notify(false);
   }
 
+  /** Your own run/walk intervals: a set number of rounds, or until the run ends. */
+  loadRunWalk(settings: RunWalkSettings, units: RunUnits): void {
+    this.clear();
+    this.runWalk = { settings, units };
+    if (settings.rounds) {
+      for (let i = 0; i < settings.rounds * 2; i++) this.segments.push(runWalkSegment(settings, i, units));
+    } else {
+      this.extend();
+    }
+    this.notify(false);
+  }
+
+  /** Open-ended run/walk always has the current interval and the one after it. */
+  private extend(): void {
+    if (!this.runWalk || this.runWalk.settings.rounds) return;
+    while (this.segments.length < this.currentIndex + 2) {
+      this.segments.push(runWalkSegment(this.runWalk.settings, this.segments.length, this.runWalk.units));
+    }
+  }
+
+  private splitFor(seg: IntervalSegment, durationSeconds: number, distanceMeters: number): IntervalSplit {
+    return {
+      name: seg.name ?? SPLIT_NAMES[seg.type],
+      round: seg.repNumber,
+      durationSeconds: Math.round(durationSeconds),
+      distanceMeters: Math.max(0, distanceMeters),
+    };
+  }
+
+  /** Close the current interval at the given time and distance and move on. */
+  private advance(atElapsedSec: number, atDistanceMeters: number): void {
+    const seg = this.segments[this.currentIndex];
+    this.results.push(this.splitFor(seg, atElapsedSec - this.segmentStartElapsedSec, atDistanceMeters - this.segmentStartDistanceMeters));
+    this.currentIndex += 1;
+    this.segmentStartElapsedSec = atElapsedSec;
+    this.segmentStartDistanceMeters = atDistanceMeters;
+    this.extend();
+  }
+
+  /** Every interval run so far, with the unfinished one as it stands. */
+  getResults(elapsedSec: number, distanceMeters: number): IntervalSplit[] {
+    const seg = this.segments[this.currentIndex];
+    const partial = elapsedSec - this.segmentStartElapsedSec;
+    if (!seg || partial < MIN_PARTIAL_SPLIT_SEC) return [...this.results];
+    return [...this.results, this.splitFor(seg, partial, distanceMeters - this.segmentStartDistanceMeters)];
+  }
+
   // ─── Tick ───────────────────────────────────────────────────────────
 
   /**
@@ -197,26 +256,23 @@ class IntervalEngine {
       return { advanced: false, newSegment: null };
     }
 
-    const seg = this.segments[this.currentIndex];
     let advanced = false;
 
-    if (seg.mode === 'time' && seg.durationSeconds) {
-      const elapsedInSeg = elapsedSec - this.segmentStartElapsedSec;
-      if (elapsedInSeg >= seg.durationSeconds) {
-        // Segment complete — advance
-        this.currentIndex += 1;
-        this.segmentStartElapsedSec = elapsedSec;
-        this.segmentStartDistanceMeters = distanceMeters;
-        advanced = true;
+    // A loop, so a long gap between ticks (app suspended) catches up. Time
+    // intervals end exactly on their boundary, so late ticks don't add up.
+    while (this.currentIndex < this.segments.length) {
+      const seg = this.segments[this.currentIndex];
+      if (seg.mode === 'time' && seg.durationSeconds) {
+        const end = this.segmentStartElapsedSec + seg.durationSeconds;
+        if (elapsedSec < end) break;
+        this.advance(end, distanceMeters);
+      } else if (seg.mode === 'distance' && seg.distanceMeters) {
+        if (distanceMeters - this.segmentStartDistanceMeters < seg.distanceMeters) break;
+        this.advance(elapsedSec, distanceMeters);
+      } else {
+        break;
       }
-    } else if (seg.mode === 'distance' && seg.distanceMeters) {
-      const distInSeg = distanceMeters - this.segmentStartDistanceMeters;
-      if (distInSeg >= seg.distanceMeters) {
-        this.currentIndex += 1;
-        this.segmentStartElapsedSec = elapsedSec;
-        this.segmentStartDistanceMeters = distanceMeters;
-        advanced = true;
-      }
+      advanced = true;
     }
 
     if (advanced) {
@@ -233,31 +289,22 @@ class IntervalEngine {
   }
 
   /**
-   * Manually skip to the next segment. Used by the "Skip" button.
-   */
-  skipToNext(): IntervalSegment | null {
-    if (this.segments.length === 0 || this.currentIndex >= this.segments.length) return null;
-    this.currentIndex += 1;
-    this.segmentStartElapsedSec = this.lastTickElapsedSec;
-    this.segmentStartDistanceMeters = this.lastTickDistanceMeters;
-    const newSegment = this.currentIndex < this.segments.length
-      ? this.segments[this.currentIndex]
-      : null;
-    this.notify(true);
-    return newSegment;
-  }
-
-  /**
    * Reset all state — called when a run is discarded or completed.
    */
   reset(): void {
+    this.clear();
+    this.notify(false);
+  }
+
+  private clear(): void {
+    this.runWalk = null;
+    this.results = [];
     this.segments = [];
     this.currentIndex = 0;
     this.segmentStartElapsedSec = 0;
     this.segmentStartDistanceMeters = 0;
     this.lastTickElapsedSec = 0;
     this.lastTickDistanceMeters = 0;
-    this.notify(false);
   }
 
   // ─── Snapshots & Subscriptions ──────────────────────────────────────
@@ -287,6 +334,8 @@ class IntervalEngine {
 
     return {
       hasIntervals: true,
+      source: this.runWalk ? 'runwalk' : 'plan',
+      openEnded: !!this.runWalk && !this.runWalk.settings.rounds,
       totalSegments: this.segments.length,
       currentSegmentIndex: this.currentIndex,
       currentSegment,

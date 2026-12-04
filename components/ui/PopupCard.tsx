@@ -22,6 +22,8 @@ interface PopupCardProps {
   onClose: () => void;
   title: string;
   message?: React.ReactNode;
+  /** One control under the message (a switch row). */
+  body?: React.ReactNode;
   /** Icon or artwork above the title. */
   art?: React.ReactNode;
   /** Buttons, the main one first. Pop-ups have one; a choice prompt may have a few. */
@@ -38,7 +40,7 @@ interface PopupCardProps {
 }
 
 export default function PopupCard({
-  visible, onClose, title, message, art, actions, link, backdrop, dismissOnBackdrop = true, children, testID,
+  visible, onClose, title, message, body, art, actions, link, backdrop, dismissOnBackdrop = true, children, testID,
 }: PopupCardProps) {
   const { colors, isDark } = useZealTheme();
   if (!visible) return null;
@@ -63,6 +65,7 @@ export default function PopupCard({
             {art ? <View style={styles.art}>{art}</View> : null}
             <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">{title}</Text>
             {message ? <Text style={[styles.message, { color: colors.textSecondary }]}>{message}</Text> : null}
+            {body ? <View style={styles.body}>{body}</View> : null}
             <View style={styles.actions}>
               {actions.map((action, i) => (
                 <Button
@@ -96,6 +99,7 @@ const styles = StyleSheet.create({
   art: { marginBottom: space[4] },
   title: { ...text.title, textAlign: 'center' },
   message: { ...text.subhead, textAlign: 'center', marginTop: space[2] },
+  body: { alignSelf: 'stretch', marginTop: space[4] },
   actions: { alignSelf: 'stretch', marginTop: space[6], gap: space[2] },
   link: { minHeight: TOUCH_MIN, alignItems: 'center', justifyContent: 'center' },
 });

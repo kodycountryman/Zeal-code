@@ -233,16 +233,13 @@ class RunAudioService {
     await this.speak(`Halfway there. ${distance} done.`, 'halfway');
   }
 
-  /** Goal distance crossed: celebrate, and say the run keeps tracking if you keep going. */
+  /** Goal distance crossed. Kept short: the run just keeps tracking. */
   async speakGoalReached(distanceMeters: number, units: 'imperial' | 'metric') {
     if (!this.prefs?.audioCuesEnabled) return;
     const distance = units === 'metric'
       ? `${(distanceMeters / 1000).toFixed(1)} kilometers`
       : `${(distanceMeters / 1609.344).toFixed(1)} miles`;
-    await this.speak(
-      `Goal reached. ${distance}. Great work. Keep going if you like, or end the run when you're ready.`,
-      'goal_reached',
-    );
+    await this.speak(`Goal reached. ${distance}. Great work.`, 'goal_reached');
   }
 
   /**

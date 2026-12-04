@@ -570,9 +570,19 @@ Status: **ACTIVE** (owner request 2026-12-03, ahead of 23D). Ask the owner tappa
 - **Wave 2 Run records (ship a build after this):** deleting a run stays deleted after relaunch and sync (and Apple Health doesn't re-import it); PRs recomputed from the full history on save, sync, import and delete, each remembering its run; tappable PR chips open the run; history opens on the last 7 days with month / 30 days / all, PR badge on rows, totals on top
 - **Wave 3 Run/walk intervals:** own run and walk lengths (presets and custom), saved; spoken at every switch; current interval and countdown on screen; interval splits on the summary
 - **Wave 4 Voice for Run and Workout:** a drawer per mode with independent callouts, master Voice on/off tied to mute, music dips only while speaking, Test voice button. Background audio needs a new build and an App Review note. Nicer voice (owner 2026-12-03, "if possible"; applies to wave 3 callouts too): default to the best English voice on the phone (premium or enhanced) instead of the plain system one, more natural wording and pacing, remember the chosen voice
-  - Buttons (owner 2026-12-03): replace the floating Mute voice and Sleep screen pills with a voice icon and a sleep icon on the left side of the live map, each opening a popup
+  - Buttons (owner 2026-12-03): built early, see "Live screen buttons and cards" below. The voice pop-up grows with this wave
 
-Open questions for waves 2 to 4: one mute or one per mode; intervals repeat or set rounds, warm-up first. Before wave 4: where the voice and sleep icons go in treadmill mode (no map), and what each popup holds.
+Wave 3 decisions (owner 2026-12-04): repeats until the run ends by default, or a set number of rounds (then "Intervals complete" and the run keeps recording); no warm-up or cool-down; each step in time or distance; an "Intervals" row below the plan card and Start Run, shown only when the Intervals run type is picked, opens the drawer (changed by owner 2026-12-04); presets 1:00/2:00, 2:00/1:00, 3:00/1:00, 5:00/1:00 plus Custom; 3-2-1 buzz before a switch; a plan day with its own intervals wins
+
+Owner-reported 2026-12-04: ending a run played the goal cue, "keep going" and the summary back to back. End now cuts off earlier cues so only the summary is spoken, and the goal cue is shorter
+
+Open questions for wave 4: one mute or one per mode.
+
+Live screen buttons and cards DONE 2026-12-04 (owner signed off with wave 3; pulled forward from wave 4; no build):
+- Decisions: two small round buttons stacked at the top left of the live map (beside TRACKING on a treadmill); simple pop-ups for now (voice: one on/off switch; sleep screen: one line and Start); Pace, Distance, Splits and interval cards centered and larger
+- Seen on the simulator (iPhone 17e): outdoor and treadmill layouts, both pop-ups, mute changes the icon, sleep button hidden while paused, live screen fits without scrolling
+- Fixed on the way: the treadmill Time card showed a dot instead of the time; the sleep screen clock could be minutes old; the sleep screen clipped the last digit
+- Not seen: Android, light theme, Advent look with the new buttons
 
 Wave 1 DONE 2026-12-04 (owner signed off):
 - Snow caps and one light string on the live run screen during an Advent run; live screen fits without scrolling; Last / Fastest / Slowest splits
@@ -598,6 +608,21 @@ Owner-reported before moving on (2026-12-04; simulator, debug build; committed w
 - Lag: fixed. Each snowflake and bulb had its own animation, and Home idled at 60-92% CPU. They now move in three layers: Home 17%, Run tab 21%, drawer open 19%, Advent sheet 20-37%
 - Crash: no app change. The memory crashes reproduced when the development launcher started the app twice (8 of 8 with an immediate dev link, 0 of 8 plain). Release builds have no launcher; not checked on a phone
 - Tab that will not scroll or click: only a brief dead moment reproduced (a swipe the instant a tab opens is dropped; 1 s later it works). No lasting freeze seen, nothing changed. Owner to watch for it on a phone
+
+Wave 3 DONE 2026-12-04 (owner signed off; no build):
+- Seen on the simulator (iPhone 17e, simulated GPS route): Intervals row on the Run screen; drawer with presets, custom time or distance, set rounds; the setting survives a relaunch; live card with countdown and round; interval on the sleep screen; "Intervals complete" after 5 rounds with the run still recording; 10 interval splits and totals on Run Complete
+- Covered by tests only (`npm run audit:runs`): switching on exact boundaries, catching up after a gap, open-ended repeats, distance steps
+- Not heard or felt: the spoken switches, the 3-2-1 buzz and the End fix need a real phone
+- Not run: a distance step during a live run, treadmill mode, a plan day with its own intervals winning
+- Owner changes 2026-12-04: Skip segment removed; the drawer has no on/off switch, picking the Intervals run type turns run/walk on; seen on iPhone 18 Pro Max
+- Distance steps get no 3-2-1 buzz (the switch cannot be predicted)
+- Known edge: a mile split and the goal cue can still play back to back when the goal falls on a mile
+
+Owner-reported 2026-12-04: Run tab laggy before and after a run. Looked at, not fixed; owner chose to move on to wave 4 (simulator, debug build):
+- App CPU is normal: Run idle 11-13%, live 34%, Run Complete 15%
+- Memory: 305 MB on Home, about 870 MB once the Train tab opens (Workout and Run both stay loaded), about 930 MB after a run
+- Run Complete builds three maps: the visible one and two hidden ones for the share images
+- The Mac was also nearly out of swap. Frame drops not measured; not checked on a phone
 
 Done when: each wave's lines are shown working (screenshot or test), including log, delete, force close, reopen for wave 2 and a locked-screen check on a real phone for wave 4.
 

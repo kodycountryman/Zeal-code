@@ -84,6 +84,8 @@ export interface RunLog {
   // Splits
   splits: Split[];
   splitUnit: RunUnits;           // whether splits were recorded in mi or km
+  /** Each interval as run, when the run had intervals. */
+  intervalSplits?: IntervalSplit[];
 
   // Health
   calories: number | null;
@@ -160,6 +162,32 @@ export interface RunPR {
   date: string;                  // YYYY-MM-DD
 }
 
+// ─── Run/walk intervals ────────────────────────────────────────────────────
+
+export interface RunWalkStep {
+  measure: 'time' | 'distance';
+  /** Used when measure is 'time'. */
+  seconds: number;
+  /** Used when measure is 'distance'. */
+  meters: number;
+}
+
+export interface RunWalkSettings {
+  run: RunWalkStep;
+  walk: RunWalkStep;
+  /** null = repeat until the run ends. */
+  rounds: number | null;
+}
+
+/** One interval as it was actually run. */
+export interface IntervalSplit {
+  /** "Run", "Walk", "Work", "Recovery", "Warm-up" or "Cool-down". */
+  name: string;
+  round?: number;
+  durationSeconds: number;
+  distanceMeters: number;
+}
+
 // ─── Run Preferences ───────────────────────────────────────────────────────
 
 /** What's remembered about a deleted run, so sync and Apple Health can't bring it back. */
@@ -174,6 +202,8 @@ export interface DeletedRun {
 export interface RunPreferences {
   /** Kept here so deletions travel with the account. */
   deletedRuns?: DeletedRun[];
+  /** Your own run/walk intervals. Missing until first set up. */
+  runWalk?: RunWalkSettings;
   units: RunUnits;
   /** Default starting source — 'outdoor' uses GPS, 'treadmill' uses the indoor
    * speed-driven simulator. Editable from RunSettingsDrawer; the pre-run UI

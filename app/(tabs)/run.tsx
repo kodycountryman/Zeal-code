@@ -22,10 +22,10 @@ import { useRun } from '@/context/RunContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { showProGate } from '@/services/proGate';
 import RunMetrics from '@/components/run/RunMetrics';
-import { GlassView } from '@/modules/zeal-glass-view/src';
 import { useRunDock } from '@/services/runDock';
 import SleepScreenOverlay from '@/components/run/SleepScreenOverlay';
 import RunMap from '@/components/run/RunMap';
+import LiveRunControls from '@/components/run/LiveRunControls';
 import TreadmillPanel from '@/components/run/TreadmillPanel';
 import RunSummary from '@/components/run/RunSummary';
 import RunPlanBuilderDrawer from '@/components/drawers/RunPlanBuilderDrawer';
@@ -58,6 +58,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { nextPlannedSession } from '@/services/workoutSession';
 import ModeToggleIcons from '@/components/train/ModeToggleIcons';
 import IntervalRunner from '@/components/run/IntervalRunner';
+import RunWalkDrawer from '@/components/drawers/RunWalkDrawer';
+import { DEFAULT_RUN_WALK, clock, distanceLabel, runWalkSummary } from '@/services/runWalk';
 import Snowy from '@/components/run/SnowCap';
 import LiveSplits from '@/components/run/LiveSplits';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
@@ -83,8 +85,8 @@ const LIVE_MAP_MIN_HEIGHT = 140;
 const LIVE_MAP_MIN_HEIGHT_DENSE = 120;
 /** Screens shorter than this tighten the live layout when intervals are showing. */
 const SHORT_SCREEN_HEIGHT = 900;
-/** Keeps the live cards clear of the Mute voice / Sleep screen pills and the dock under them. */
-const LIVE_BOTTOM_CLEARANCE = 144;
+/** Keeps the live cards clear of the dock and its Pause / End buttons. */
+const LIVE_BOTTOM_CLEARANCE = 100;
 
 const RUN_TYPE_OPTIONS: { value: RunType; label: string }[] = [
   { value: 'free', label: 'Free Run' },
@@ -234,6 +236,7 @@ export default function RunScreen() {
   /** FIFO queue of newly-earned badges; one is shown in the modal at a time. */
   const [badgeQueue, setBadgeQueue] = useState<RunBadge[]>([]);
   const [runSettingsVisible, setRunSettingsVisible] = useState(false);
+  const [runWalkVisible, setRunWalkVisible] = useState(false);
   // Register the drawer opener with the module-scoped registry so
   // TrainScreen's overlay header can trigger it. See openRunSettingsDrawer.
   useEffect(() => {
@@ -625,6 +628,22 @@ export default function RunScreen() {
     if (runActivePlanVisible) useAdventRunWrap.getState().disarm();
   }, [runActivePlanVisible]);
 
+  // Same choice of plan day as handleStart: a run plan first, else a hybrid plan's run today.
+  const todayRunDay = ctx.activeRunPlan ? ctx.getTodayRunPrescription() : null;
+  const todayDay = todayRunDay && !todayRunDay.is_rest
+    ? todayRunDay
+    : ctx.activePlan?.mode === 'hybrid' ? ctx.getTodayPrescription() : null;
+  const planHasIntervals = !!(todayDay && !todayDay.is_rest && todayDay.activity_type === 'run' && todayDay.intervals);
+  const runWalk = run.preferences.runWalk;
+  const intervalRows: RunListRow[] = [{
+    key: 'intervals',
+    icon: 'timer',
+    title: 'Intervals',
+    value: planHasIntervals ? "Today's plan" : undefined,
+    subtitle: planHasIntervals ? undefined : runWalkSummary(runWalk ?? DEFAULT_RUN_WALK, run.preferences.units),
+    onPress: () => setRunWalkVisible(true),
+  }];
+
   const startRow = run.status === 'idle' ? (
     <RunStartRow
       secondary={
@@ -737,6 +756,12 @@ export default function RunScreen() {
   // ─── Render: active run ─────────────────────────────────────────────────
 
   if (isActive) {
+    const liveControls = {
+      voiceOn: run.preferences.audioCuesEnabled,
+      onToggleVoice: toggleVoice,
+      canSleep: run.status === 'running',
+      onSleep: () => setSleepActive(true),
+    };
     return (
       <View style={[styles.root, { backgroundColor: colors.background }]}>
         <AmbientGlow color={accent} />
@@ -753,6 +778,7 @@ export default function RunScreen() {
                   style={[styles.liveMap, styles.liveMapSize]}
                 />
               </Snowy>
+              <LiveRunControls {...liveControls} style={styles.liveMapControls} />
               {!gpsAcquired && (
                 <View style={[styles.gpsBanner, styles.liveMapBanner, { backgroundColor: colors.card }]} pointerEvents="none">
                   <PlatformIcon name="compass" size={14} color={accent} />
@@ -770,6 +796,8 @@ export default function RunScreen() {
               <Text style={[styles.activeStatusLabel, { color: isPaused ? colors.textMuted : colors.text }]}>
                 {isPaused ? 'PAUSED' : 'TRACKING'}
               </Text>
+              {/* Treadmill runs have no map, so voice and sleep sit here. */}
+              {run.isTreadmillMode ? <LiveRunControls {...liveControls} inline /> : null}
             </View>
             <Text style={[styles.runTypeLabel, { color: colors.textMuted }]}>
               {RUN_TYPE_OPTIONS.find(o => o.value === run.activeRunType)?.label.toUpperCase()}
@@ -826,38 +854,9 @@ export default function RunScreen() {
             </Snowy>
           </ScrollView>
 
-          {/* Voice and sleep-screen toggles float over the content, above the dock's Pause / End */}
-          <View style={[styles.floatingPillSlot, styles.floatingPillRow]} pointerEvents="box-none">
-            <Pressable
-              onPress={toggleVoice}
-              testID="run-mute-voice-btn"
-              accessibilityRole="button"
-              accessibilityLabel={run.preferences.audioCuesEnabled ? 'Mute voice audio' : 'Turn voice audio on'}
-            >
-              <GlassView interactive intensity={isDark ? 70 : 55} tint={isDark ? 'dark' : 'light'} style={styles.floatingPill}>
-                <PlatformIcon name={run.preferences.audioCuesEnabled ? 'volume-2' : 'volume-x'} size={15} color={accent} />
-                <Text style={[styles.floatingPillText, { color: colors.text }]}>
-                  {run.preferences.audioCuesEnabled ? 'Mute voice' : 'Voice muted'}
-                </Text>
-              </GlassView>
-            </Pressable>
-            {run.status === 'running' && (
-              <Pressable
-                onPress={() => setSleepActive(true)}
-                testID="run-sleep-screen-btn"
-                accessibilityRole="button"
-                accessibilityLabel="Sleep screen — large stats, taps blocked"
-              >
-                <GlassView interactive intensity={isDark ? 70 : 55} tint={isDark ? 'dark' : 'light'} style={styles.floatingPill}>
-                  <PlatformIcon name="moon" size={15} color={accent} />
-                  <Text style={[styles.floatingPillText, { color: colors.text }]}>Sleep screen</Text>
-                </GlassView>
-              </Pressable>
-            )}
-          </View>
-
           {/* Phase 10: full-screen sleep overlay */}
           <SleepScreenOverlay
+            intervalText={intervalLine(run)}
             visible={sleepActive && (run.status === 'running' || run.status === 'paused')}
             onDismiss={() => setSleepActive(false)}
             paceText={run.liveMetrics.currentPaceSecondsPerMeter
@@ -998,6 +997,8 @@ export default function RunScreen() {
               {startRow}
             </RunPlanCard>
           ) : startRow}
+          {/* Run/walk lengths, only for an Intervals run. */}
+          {run.status === 'idle' && selectedRunType === 'interval' && !challengeCard ? <RunGroupedList rows={intervalRows} /> : null}
           {runFrosted && (
             <FrostReveal
               compact
@@ -1110,6 +1111,16 @@ export default function RunScreen() {
       />
 
       {/* Run settings — units, auto-pause, audio (nested), HR, mileage goal */}
+      <RunWalkDrawer
+        visible={runWalkVisible}
+        onClose={() => setRunWalkVisible(false)}
+        settings={runWalk}
+        onSave={(next) => run.updatePreferences({ runWalk: next })}
+        units={run.preferences.units}
+        voiceOn={run.preferences.audioCuesEnabled}
+        planHasIntervals={planHasIntervals}
+      />
+
       <RunSettingsDrawer
         visible={runSettingsVisible}
         onClose={() => setRunSettingsVisible(false)}
@@ -1149,6 +1160,14 @@ export default function RunScreen() {
   );
 }
 
+/** "Run · 1:24" for the sleep screen, or null when there's no current interval. */
+function intervalLine({ intervalSnapshot: snap, preferences }: ReturnType<typeof useRun>): string | null {
+  const seg = snap?.currentSegment;
+  if (!snap || !seg) return null;
+  const left = seg.mode === 'time' ? clock(snap.remainingInCurrentSec) : distanceLabel(snap.remainingInCurrentMeters, preferences.units);
+  return `${seg.name ?? (seg.type === 'work' ? 'Work' : seg.type === 'recovery' ? 'Recovery' : seg.type === 'warmup' ? 'Warm-up' : 'Cool-down')} · ${left}`;
+}
+
 /** Convert a RunBadge to the Achievement shape expected by AchievementModal. */
 function runBadgeToAchievement(b: RunBadge): Achievement {
   return {
@@ -1163,11 +1182,6 @@ function runBadgeToAchievement(b: RunBadge): Achievement {
 }
 
 const styles = StyleSheet.create({
-  // Glass pill that floats over the content just above the bottom bar's round button.
-  floatingPillSlot: { position: 'absolute', right: 20, bottom: 98, zIndex: 10 },
-  floatingPill: { height: 38, borderRadius: radiusStep.r19, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  floatingPillText: { fontSize: TYPE_SIZE.small, ...FONT.semibold },
-  floatingPillRow: { flexDirection: 'row', gap: space[2] },
   liveMapSlot: { paddingHorizontal: GUTTER, paddingVertical: space[2] },
   fill: { flex: 1 },
   liveMapFill: { flex: 1, minHeight: LIVE_MAP_MIN_HEIGHT },
@@ -1176,6 +1190,7 @@ const styles = StyleSheet.create({
   liveMapDense: { minHeight: LIVE_MAP_MIN_HEIGHT_DENSE },
   liveContentInner: { paddingTop: space[2], paddingBottom: LIVE_BOTTOM_CLEARANCE },
   liveMap: { borderRadius: radius.card, borderCurve: 'continuous' },
+  liveMapControls: { position: 'absolute', top: space[2] + space[3], left: GUTTER + space[3] },
   liveMapBanner: { position: 'absolute', left: GUTTER + space[3], right: GUTTER + space[3] + TOUCH_MIN + space[2], bottom: space[5] },
   root: {
     flex: 1,

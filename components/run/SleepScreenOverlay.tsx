@@ -12,7 +12,7 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { FONT, TYPE_SIZE } from '@/theme/type';
 import { WHITE, BLACK, white } from '@/theme/color';
-import { radiusStep } from '@/theme/shape';
+import { radiusStep, space } from '@/theme/shape';
 
 /**
  * Phase 10 — Run Sleep Screen.
@@ -39,6 +39,8 @@ interface Props {
   distanceText: string;
   /** Elapsed time ("32:14"). */
   elapsedText: string;
+  /** The current interval and what's left of it, e.g. "Run · 1:24". */
+  intervalText?: string | null;
 }
 
 export default function SleepScreenOverlay({
@@ -47,6 +49,7 @@ export default function SleepScreenOverlay({
   paceText,
   distanceText,
   elapsedText,
+  intervalText,
 }: Props) {
   const { accent } = useZealTheme();
   const [now, setNow] = useState<Date>(new Date());
@@ -55,6 +58,8 @@ export default function SleepScreenOverlay({
   // Live clock — update every 30s (no need for second-by-second)
   useEffect(() => {
     if (!visible) return;
+    // Right away too: the time held from the last showing is stale.
+    setNow(new Date());
     const id = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(id);
   }, [visible]);
@@ -118,6 +123,7 @@ export default function SleepScreenOverlay({
         {/* Center stats stack */}
         <View style={styles.centerStack}>
           <Text style={styles.clock}>{clockText}</Text>
+          {intervalText ? <Text style={[styles.interval, { color: accent }]}>{intervalText}</Text> : null}
           <Text style={[styles.bigStat, { color: accent }]}>{distanceText}</Text>
           <Text style={styles.label}>DISTANCE</Text>
 
@@ -171,12 +177,20 @@ const styles = StyleSheet.create({
     letterSpacing: -2,
     marginBottom: 36,
   },
+  interval: {
+    fontSize: TYPE_SIZE.title3,
+    ...FONT.bold,
+    marginTop: -24,
+    marginBottom: 24,
+  },
   bigStat: {
     fontSize: TYPE_SIZE.giant,
     fontFamily: 'Outfit_800ExtraBold',
     color: WHITE,
     letterSpacing: -3,
     lineHeight: 70,
+    // The tight letter spacing otherwise shaves the last digit.
+    paddingHorizontal: space[1],
   },
   label: {
     fontSize: TYPE_SIZE.mini,

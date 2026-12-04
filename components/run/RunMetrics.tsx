@@ -142,8 +142,9 @@ export default function RunMetrics({
         {tile([styles.heroTile, winter && styles.heroTileLit, dense && styles.heroTileDense, dense && winter && styles.heroTileLit], (
           // Dimmed on the content, not the card: system glass renders wrong under a faded parent.
           <View style={[styles.heroContent, isPaused ? styles.dimmed : null]}>
-            <Text style={[styles.heroLabel, { color: colors.textMuted }]} accessibilityElementsHidden importantForAccessibility="no">{isPaused ? 'PAUSED' : 'TIME'}</Text>
-            <Text style={[styles.heroValue, dense && styles.heroValueDense, { color: isPaused ? colors.textSecondary : colors.text }]} numberOfLines={1} adjustsFontSizeToFit accessibilityElementsHidden importantForAccessibility="no">
+            <Text style={[styles.heroLabel, { color: colors.textSecondary }]} accessibilityElementsHidden importantForAccessibility="no">{isPaused ? 'PAUSED' : 'TIME'}</Text>
+            {/* No auto-shrink: it can collapse this to a dot, and even a ten-hour time fits at full size. */}
+            <Text style={[styles.heroValue, dense && styles.heroValueDense, { color: isPaused ? colors.textSecondary : colors.text }]} numberOfLines={1} maxFontSizeMultiplier={1.2} accessibilityElementsHidden importantForAccessibility="no">
               {formatDuration(elapsedSeconds)}
             </Text>
           </View>
@@ -162,11 +163,11 @@ export default function RunMetrics({
         >
           <Snowy on={winter} style={styles.tileFill}>
           {tile([styles.tile, dense && styles.tileDense], <>
-            <Text style={[styles.tileLabel, { color: colors.textMuted }]}>PACE</Text>
+            <Text style={[styles.tileLabel, { color: colors.textSecondary }]}>PACE</Text>
             <View style={styles.tileValueRow}>
               <Text style={[styles.tileValue, { color: paceColor }]}>{currentPace}</Text>
             </View>
-            <Text style={[styles.tileSubLabel, { color: colors.textMuted }]}>
+            <Text style={[styles.tileSubLabel, { color: colors.textSecondary }]}>
               avg {avgPace} /{units === 'metric' ? 'km' : 'mi'}
             </Text>
           </>)}
@@ -180,14 +181,14 @@ export default function RunMetrics({
         >
           <Snowy on={winter} style={styles.tileFill}>
           {tile([styles.tile, dense && styles.tileDense], <>
-            <Text style={[styles.tileLabel, { color: colors.textMuted }]}>DISTANCE</Text>
+            <Text style={[styles.tileLabel, { color: colors.textSecondary }]}>DISTANCE</Text>
             <View style={styles.tileValueRow}>
               <Text style={[styles.tileValue, { color: colors.text }]}>{distance.value}</Text>
-              <Text style={[styles.tileUnit, { color: colors.textMuted }]}>{distance.unit}</Text>
+              <Text style={[styles.tileUnit, { color: colors.textSecondary }]}>{distance.unit}</Text>
             </View>
             {goalM ? (
               <>
-                <Text style={[styles.tileSubLabel, { color: goalDone ? SEMANTIC.success : colors.textMuted }]}>
+                <Text style={[styles.tileSubLabel, { color: goalDone ? SEMANTIC.success : colors.textSecondary }]}>
                   {doorTargetMiles
                     ? (goalDone ? `🎁 Door opened · ${goalLabel} mi` : `of ${goalLabel} mi · today's door`)
                     : (goalDone ? `Goal reached · ${goalLabel} ${goalUnit}` : `of ${goalLabel} ${goalUnit} goal`)}
@@ -224,7 +225,7 @@ const styles = StyleSheet.create({
   dimmed: { opacity: 0.55 },
   frost: { borderRadius: radius.card, borderWidth: 1 },
   heroLabel: {
-    fontSize: TYPE_SIZE.mini,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.bold,
     letterSpacing: 1.2,
   },
@@ -245,9 +246,10 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 16,
     gap: 4,
+    alignItems: 'center',
   },
   tileLabel: {
-    fontSize: TYPE_SIZE.micro,
+    fontSize: TYPE_SIZE.footnote,
     ...FONT.bold,
     letterSpacing: 0.8,
   },
@@ -257,21 +259,22 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   tileValue: {
-    fontSize: TYPE_SIZE.stat,
+    fontSize: TYPE_SIZE.hero,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -1,
-    lineHeight: 32,
+    lineHeight: 40,
   },
   tileUnit: {
-    fontSize: TYPE_SIZE.footnote,
+    fontSize: TYPE_SIZE.callout,
     ...FONT.medium,
   },
   tileSubLabel: {
-    fontSize: TYPE_SIZE.mini,
-    ...FONT.regular,
+    fontSize: TYPE_SIZE.footnote,
+    ...FONT.medium,
+    textAlign: 'center',
     marginTop: 2,
   },
-  doorTrack: { height: 4, borderRadius: radiusStep.r2, backgroundColor: white(0.18), overflow: 'hidden', marginTop: 6 },
+  doorTrack: { alignSelf: 'stretch', height: 4, borderRadius: radiusStep.r2, backgroundColor: white(0.18), overflow: 'hidden', marginTop: 6 },
   doorFill: { height: 4, borderRadius: radiusStep.r2 },
   compactRow: {
     flexDirection: 'row',

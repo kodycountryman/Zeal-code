@@ -41,7 +41,7 @@ export default function LiveSplits({ splits, units, dense = false }: { splits: S
       <Card padded={false} style={[styles.card, dense && styles.cardDense]} chevron={splits.length > 0 && !dense} onPress={splits.length > 0 ? () => setListVisible(true) : undefined} testID="live-splits">
         {dense && splits.length > 0 ? null : <Text style={[styles.title, { color: colors.textSecondary }]}>Splits</Text>}
         {splits.length === 0 ? (
-          <Text style={[styles.empty, { color: colors.textMuted }]}>
+          <Text style={[styles.empty, { color: colors.textSecondary }]}>
             Your first split shows after 1 {units === 'metric' ? 'kilometer' : 'mile'}.
           </Text>
         ) : (
@@ -71,11 +71,11 @@ export default function LiveSplits({ splits, units, dense = false }: { splits: S
 const styles = StyleSheet.create({
   card: { padding: space[3], gap: space[2] },
   cardDense: { padding: space[2] },
-  title: { ...text.footnote },
-  empty: { ...text.footnote },
+  title: { ...text.headline, textAlign: 'center' },
+  empty: { ...text.subhead, textAlign: 'center' },
   row: { flexDirection: 'row', gap: space[2] },
   cell: { flex: 1, borderRadius: radius.sub, borderCurve: 'continuous', paddingVertical: space[2], alignItems: 'center' },
   cellDense: { paddingVertical: space[1] },
-  label: { ...text.caption },
+  label: { ...text.footnote },
   pace: { ...text.title },
 });
