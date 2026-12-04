@@ -14,6 +14,7 @@ import {
 import { FONT, TYPE_SIZE } from '@/theme/type';
 import { SEMANTIC, white, black } from '@/theme/color';
 import { swatch } from '@/theme/palette';
+import { space, text } from '@/theme';
 import { radiusStep, radius as shapeRadius } from '@/theme/shape';
 
 const SEGMENT_COLORS: Record<SegmentType, string> = {
@@ -82,7 +83,8 @@ function SegmentProgressRing({ size, stroke, progress, color, trackColor }: Segm
   );
 }
 
-export default function IntervalRunner() {
+/** `dense` is for short screens: a smaller ring and no "Next" line. */
+export default function IntervalRunner({ dense = false }: { dense?: boolean }) {
   const { colors, accent, isDark } = useZealTheme();
   const run = useRun();
   const snap = run.intervalSnapshot;
@@ -127,94 +129,54 @@ export default function IntervalRunner() {
     countdownSubText = 'remaining';
   }
 
-  const ringSize = 200;
-  const ringStroke = 12;
+  const ringSize = dense ? 76 : 92;
+  const ringStroke = 8;
 
   return (
     <>
-      {/* Workout-wide progress bar */}
-      <View style={[styles.workoutProgressTrack, { backgroundColor: trackColor }]}>
-        <View
-          style={[
-            styles.workoutProgressFill,
-            { width: `${snap.workoutProgress * 100}%`, backgroundColor: accent },
-          ]}
-        />
-      </View>
-      <View style={styles.workoutProgressLabelRow}>
-        <Text style={[styles.workoutProgressLabel, { color: colors.textMuted }]}>
-          Segment {snap.currentSegmentIndex + 1} of {snap.totalSegments}
-        </Text>
-        <TouchableOpacity onPress={() => setListVisible(true)} activeOpacity={0.7}>
-          <Text style={[styles.workoutProgressLink, { color: accent }]}>View workout</Text>
-        </TouchableOpacity>
-      </View>
-
-      <Card style={styles.card}>
-        {/* Segment label + type */}
-        <View style={styles.headerRow}>
-          <View style={[styles.typeChip, { backgroundColor: `${color}20`, borderColor: `${color}40` }]}>
-            <Text style={[styles.typeChipText, { color }]}>{SEGMENT_LABELS[seg.type].toUpperCase()}</Text>
-          </View>
-          {seg.repNumber && seg.totalReps && (
-            <Text style={[styles.repLabel, { color: colors.textMuted }]}>
-              REP {seg.repNumber} / {seg.totalReps}
-            </Text>
-          )}
-        </View>
-
-        {/* Big progress ring with countdown inside */}
-        <View style={styles.ringWrap}>
-          <SegmentProgressRing
-            size={ringSize}
-            stroke={ringStroke}
-            progress={progress}
-            color={color}
-            trackColor={trackColor}
-          />
-          <View style={styles.ringInner}>
-            <Text style={[styles.countdownText, { color: colors.text }]}>{countdownText}</Text>
-            <Text style={[styles.countdownSub, { color: colors.textMuted }]}>{countdownSubText}</Text>
-          </View>
-        </View>
-
-        {/* Segment label */}
-        <Text style={[styles.segmentLabel, { color: colors.text }]} numberOfLines={1}>
-          {seg.label}
-        </Text>
-        {seg.targetPaceSecPerMile && (
-          <Text style={[styles.targetPace, { color: colors.textSecondary }]}>
-            target {formatPaceFromSec(seg.targetPaceSecPerMile)}/mi
-          </Text>
-        )}
-
-        {/* Next-up preview */}
-        {snap.nextSegment && (
-          <View style={[styles.nextRow, { backgroundColor: trackColor }]}>
-            <View style={styles.nextLeft}>
-              <Text style={[styles.nextLabel, { color: colors.textMuted }]}>NEXT</Text>
-              <Text style={[styles.nextSegmentLabel, { color: colors.text }]} numberOfLines={1}>
-                {snap.nextSegment.label}
+      <Card padded={false} style={styles.card}>
+        <View style={styles.mainRow}>
+          {/* Progress ring with the countdown inside */}
+          <View style={[styles.ringWrap, { width: ringSize, height: ringSize }]}>
+            <SegmentProgressRing size={ringSize} stroke={ringStroke} progress={progress} color={color} trackColor={trackColor} />
+            <View style={[styles.ringInner, { width: ringSize - 22 }]}>
+              <Text style={[styles.countdownText, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`${countdownText} ${countdownSubText}`}>
+                {countdownText}
               </Text>
             </View>
-            <View
-              style={[
-                styles.nextDot,
-                { backgroundColor: SEGMENT_COLORS[snap.nextSegment.type] },
-              ]}
-            />
           </View>
-        )}
 
-        {/* Skip button */}
-        <TouchableOpacity
-          style={[styles.skipButton, { borderColor: colors.border }]}
-          onPress={run.skipIntervalSegment}
-          activeOpacity={0.7}
-        >
-          <PlatformIcon name="chevron-right" size={14} color={colors.textSecondary} />
-          <Text style={[styles.skipButtonText, { color: colors.textSecondary }]}>Skip segment</Text>
-        </TouchableOpacity>
+          <View style={styles.info}>
+            <View style={styles.headerRow}>
+              <View style={[styles.typeChip, { backgroundColor: `${color}20`, borderColor: `${color}40` }]}>
+                <Text style={[styles.typeChipText, { color }]}>{SEGMENT_LABELS[seg.type].toUpperCase()}</Text>
+              </View>
+              <Text style={[styles.repLabel, { color: colors.textMuted }]}>
+                {seg.repNumber && seg.totalReps ? `REP ${seg.repNumber} / ${seg.totalReps}` : `${snap.currentSegmentIndex + 1} / ${snap.totalSegments}`}
+              </Text>
+            </View>
+            <Text style={[styles.segmentLabel, { color: colors.text }]} numberOfLines={1}>{seg.label}</Text>
+            {seg.targetPaceSecPerMile ? (
+              <Text style={[styles.sub, { color: colors.textSecondary }]}>target {formatPaceFromSec(seg.targetPaceSecPerMile)}/mi</Text>
+            ) : null}
+            {snap.nextSegment && !dense ? (
+              <Text style={[styles.sub, { color: colors.textMuted }]} numberOfLines={1}>Next: {snap.nextSegment.label}</Text>
+            ) : null}
+            <View style={styles.actions}>
+              <TouchableOpacity onPress={run.skipIntervalSegment} activeOpacity={0.7} hitSlop={10}>
+                <Text style={[styles.link, { color: accent }]}>Skip segment</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setListVisible(true)} activeOpacity={0.7} hitSlop={10}>
+                <Text style={[styles.link, { color: accent }]}>View workout</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+
+        {/* Workout-wide progress bar */}
+        <View style={[styles.workoutProgressTrack, { backgroundColor: trackColor }]}>
+          <View style={[styles.workoutProgressFill, { width: `${snap.workoutProgress * 100}%`, backgroundColor: accent }]} />
+        </View>
       </Card>
 
       {/* Workout segment list */}
@@ -248,19 +210,12 @@ function formatPaceFromSec(secondsPerMile: number): string {
 }
 
 const styles = StyleSheet.create({
-  card: {
-    padding: 16,
-    gap: 12,
-    alignItems: 'center',
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
+  card: { padding: space[3], gap: space[2] },
+  mainRow: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   typeChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: space[2],
+    paddingVertical: 2,
     borderRadius: shapeRadius.sub,
     borderWidth: 1,
   },
@@ -274,108 +229,16 @@ const styles = StyleSheet.create({
     ...FONT.bold,
     letterSpacing: 0.6,
   },
-  ringWrap: {
-    width: 200,
-    height: 200,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  ringInner: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  countdownText: {
-    fontSize: TYPE_SIZE.heroNumber,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -1.5,
-    lineHeight: 52,
-  },
-  countdownSub: {
-    fontSize: TYPE_SIZE.mini,
-    ...FONT.medium,
-    letterSpacing: 0.5,
-    marginTop: 2,
-  },
-  segmentLabel: {
-    fontSize: TYPE_SIZE.lead,
-    ...FONT.bold,
-    letterSpacing: -0.3,
-    textAlign: 'center',
-  },
-  targetPace: {
-    fontSize: TYPE_SIZE.caption,
-    ...FONT.medium,
-    marginTop: -6,
-  },
-  nextRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: shapeRadius.sub,
-    width: '100%',
-  },
-  nextLeft: {
-    flex: 1,
-    gap: 2,
-  },
-  nextLabel: {
-    fontSize: TYPE_SIZE.tiny,
-    ...FONT.bold,
-    letterSpacing: 0.8,
-  },
-  nextSegmentLabel: {
-    fontSize: TYPE_SIZE.small,
-    ...FONT.semibold,
-  },
-  nextDot: {
-    width: 10,
-    height: 10,
-    borderRadius: radiusStep.r5,
-  },
-  skipButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: radiusStep.r14,
-    borderWidth: 1,
-  },
-  skipButtonText: {
-    fontSize: TYPE_SIZE.caption,
-    ...FONT.semibold,
-  },
-  // Workout-wide progress
-  workoutProgressTrack: {
-    height: 4,
-    borderRadius: radiusStep.r2,
-    overflow: 'hidden',
-  },
-  workoutProgressFill: {
-    height: '100%',
-    borderRadius: radiusStep.r2,
-  },
-  workoutProgressLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 4,
-  },
-  workoutProgressLabel: {
-    fontSize: TYPE_SIZE.micro,
-    ...FONT.bold,
-    letterSpacing: 0.8,
-  },
-  workoutProgressLink: {
-    fontSize: TYPE_SIZE.mini,
-    ...FONT.bold,
-    letterSpacing: 0.3,
-  },
-  // Complete state
+  ringWrap: { alignItems: 'center', justifyContent: 'center' },
+  ringInner: { position: 'absolute', alignItems: 'center' },
+  countdownText: { ...text.statNumber },
+  info: { flex: 1, gap: 2 },
+  segmentLabel: { ...text.headline },
+  sub: { ...text.caption },
+  actions: { flexDirection: 'row', gap: space[4], marginTop: space[1] },
+  link: { ...text.sectionTitle },
+  workoutProgressTrack: { height: 4, borderRadius: radiusStep.r2, overflow: 'hidden' },
+  workoutProgressFill: { height: '100%', borderRadius: radiusStep.r2 },
   completeRow: {
     flexDirection: 'row',
     alignItems: 'center',

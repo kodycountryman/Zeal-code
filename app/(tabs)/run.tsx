@@ -25,7 +25,6 @@ import RunMetrics from '@/components/run/RunMetrics';
 import { GlassView } from '@/modules/zeal-glass-view/src';
 import { useRunDock } from '@/services/runDock';
 import SleepScreenOverlay from '@/components/run/SleepScreenOverlay';
-import SplitTable from '@/components/run/SplitTable';
 import RunMap from '@/components/run/RunMap';
 import TreadmillPanel from '@/components/run/TreadmillPanel';
 import RunSummary from '@/components/run/RunSummary';
@@ -59,6 +58,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { nextPlannedSession } from '@/services/workoutSession';
 import ModeToggleIcons from '@/components/train/ModeToggleIcons';
 import IntervalRunner from '@/components/run/IntervalRunner';
+import Snowy from '@/components/run/SnowCap';
+import LiveSplits from '@/components/run/LiveSplits';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import { healthService } from '@/services/healthService';
@@ -77,8 +78,13 @@ import { BRAND_ORANGE, withAlpha } from '@/theme/color';
 import { swatch } from '@/theme/palette';
 import { radiusStep, radius as shapeRadius } from '@/theme/shape';
 
-/** Share of the screen height the live map takes. */
-const LIVE_MAP_HEIGHT = 0.38;
+/** The live map takes the height left over; it never gets shorter than this. */
+const LIVE_MAP_MIN_HEIGHT = 140;
+const LIVE_MAP_MIN_HEIGHT_DENSE = 120;
+/** Screens shorter than this tighten the live layout when intervals are showing. */
+const SHORT_SCREEN_HEIGHT = 900;
+/** Keeps the live cards clear of the Mute voice / Sleep screen pills and the dock under them. */
+const LIVE_BOTTOM_CLEARANCE = 144;
 
 const RUN_TYPE_OPTIONS: { value: RunType; label: string }[] = [
   { value: 'free', label: 'Free Run' },
@@ -491,7 +497,6 @@ export default function RunScreen() {
 
   const isActive = run.status === 'running' || run.status === 'paused';
   const isPaused = run.status === 'paused';
-  const { height: windowHeight } = useWindowDimensions();
   // The same switch as Run settings > audio cues. Muting also cuts off a cue that is mid-sentence.
   const toggleVoice = () => {
     const on = !run.preferences.audioCuesEnabled;
@@ -509,6 +514,8 @@ export default function RunScreen() {
   // GPS acquired when we have at least one route point. Treadmill mode never
   // needs GPS, so treat it as always-acquired so the controls don't disable.
   const gpsAcquired = run.isTreadmillMode || run.liveMetrics.routePointCount > 0;
+  const { height: windowHeight } = useWindowDimensions();
+  const denseLive = !!run.intervalSnapshot?.hasIntervals && windowHeight < SHORT_SCREEN_HEIGHT;
 
   const recentStats = useMemo(() => {
     const fastestMile = run.runPRs.find(p => p.type === 'fastest_mile');
@@ -730,12 +737,14 @@ export default function RunScreen() {
         <SafeAreaView edges={['top']} style={{ flex: 1 }}>
           {/* Outdoor runs: the map sits at the very top, as its own card. */}
           {!run.isTreadmillMode && (
-            <View style={styles.liveMapSlot}>
-              <RunMap
-                route={runTrackingService.getRoute()}
-                followRunner={!isPaused}
-                style={[styles.liveMap, { height: Math.round(windowHeight * LIVE_MAP_HEIGHT) }]}
-              />
+            <View style={[styles.liveMapSlot, styles.liveMapFill, denseLive && styles.liveMapDense]}>
+              <Snowy on={wrapActive} style={styles.fill}>
+                <RunMap
+                  route={runTrackingService.getRoute()}
+                  followRunner={!isPaused}
+                  style={[styles.liveMap, styles.liveMapSize]}
+                />
+              </Snowy>
               {!gpsAcquired && (
                 <View style={[styles.gpsBanner, styles.liveMapBanner, { backgroundColor: colors.card }]} pointerEvents="none">
                   <PlatformIcon name="compass" size={14} color={accent} />
@@ -759,9 +768,16 @@ export default function RunScreen() {
             </Text>
           </View>
 
-          <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          {/* Fits without scrolling; scrolls only if a small phone can't hold it all. */}
+          <ScrollView
+            style={run.isTreadmillMode ? styles.fill : styles.liveContent}
+            contentContainerStyle={[styles.scrollContent, styles.liveContentInner]}
+            showsVerticalScrollIndicator={false}
+            alwaysBounceVertical={false}
+          >
             {/* Phase 11: 75 Hard outdoor linkage banner */}
             {pending75HardActivity && (
+              <Snowy on={wrapActive}>
               <Card style={styles.sectionCard}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <PlatformIcon name="sun" size={18} color={accent} />
@@ -773,10 +789,13 @@ export default function RunScreen() {
                   </View>
                 </View>
               </Card>
+              </Snowy>
             )}
 
             {/* Interval workout runner (only renders when prescription has intervals) */}
-            <IntervalRunner />
+            {run.intervalSnapshot?.hasIntervals ? (
+              <Snowy on={wrapActive}><IntervalRunner dense={denseLive} /></Snowy>
+            ) : null}
 
             <RunMetrics
               units={run.preferences.units}
@@ -788,25 +807,15 @@ export default function RunScreen() {
               winter={wrapActive}
               doorTargetMiles={wrapActive ? wrapTarget : null}
               goalMeters={run.liveMetrics.goalMeters}
+              dense={denseLive}
             />
 
             {/* Treadmill mode: speed/incline controls (there is no map). */}
-            {run.isTreadmillMode && <TreadmillPanel />}
+            {run.isTreadmillMode && <Snowy on={wrapActive}><TreadmillPanel winter={wrapActive} /></Snowy>}
 
-            <Card style={styles.sectionCard}>
-              <View style={styles.splitsHeader}>
-                <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Splits</Text>
-                <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>{run.liveMetrics.splits.length}</Text>
-              </View>
-              <SplitTable
-                splits={run.liveMetrics.splits}
-                units={run.preferences.units}
-                showElevation={false}
-                emptyMessage={`Splits will appear after your first ${run.preferences.units === 'metric' ? 'kilometer' : 'mile'}.`}
-              />
-            </Card>
-
-            <View style={{ height: 200 }} />
+            <Snowy on={wrapActive}>
+              <LiveSplits splits={run.liveMetrics.splits} units={run.preferences.units} dense={denseLive} />
+            </Snowy>
           </ScrollView>
 
           {/* Voice and sleep-screen toggles float over the content, above the dock's Pause / End */}
@@ -1152,9 +1161,14 @@ const styles = StyleSheet.create({
   floatingPillText: { fontSize: TYPE_SIZE.small, ...FONT.semibold },
   floatingPillRow: { flexDirection: 'row', gap: space[2] },
   liveMapSlot: { paddingHorizontal: GUTTER, paddingVertical: space[2] },
+  fill: { flex: 1 },
+  liveMapFill: { flex: 1, minHeight: LIVE_MAP_MIN_HEIGHT },
+  liveMapSize: { flex: 1, height: undefined },
+  liveContent: { flexGrow: 0, flexShrink: 1 },
+  liveMapDense: { minHeight: LIVE_MAP_MIN_HEIGHT_DENSE },
+  liveContentInner: { paddingTop: space[2], paddingBottom: LIVE_BOTTOM_CLEARANCE },
   liveMap: { borderRadius: radius.card, borderCurve: 'continuous' },
   liveMapBanner: { position: 'absolute', left: GUTTER + space[3], right: GUTTER + space[3] + TOUCH_MIN + space[2], bottom: space[5] },
-  splitsHeader: { flexDirection: 'row', justifyContent: 'space-between' },
   root: {
     flex: 1,
     position: 'relative',

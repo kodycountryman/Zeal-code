@@ -1,13 +1,15 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, type ViewStyle } from 'react-native';
+import { View, Text, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { useZealTheme } from '@/context/AppContext';
 import { Card } from '@/components/ui';
+import Snowy from '@/components/run/SnowCap';
+import { LightString } from '@/components/advent/ChristmasEffects';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
 import { METERS_PER_MILE, METERS_PER_KM, RunUnits } from '@/types/run';
 import { FONT, TYPE_SIZE } from '@/theme/type';
 import { SEMANTIC, white, grey, withAlpha } from '@/theme/color';
 import { swatch } from '@/theme/palette';
-import { radius, radiusStep } from '@/theme/shape';
+import { radius, radiusStep, space } from '@/theme/shape';
 
 interface Props {
   units: RunUnits;
@@ -20,7 +22,9 @@ interface Props {
   targetPaceSecondsPerMeter?: number | null;
   isPaused?: boolean;
   isCompact?: boolean;
-  /** Advent run: frosted winter-glass tiles. */
+  /** Shorter tiles, for a short screen that is also showing intervals. */
+  dense?: boolean;
+  /** Advent run: frosted winter-glass tiles with snow on them, and lights on the time card. */
   winter?: boolean;
   /** Advent run: today's door distance in miles; shows progress inside the Distance tile. */
   doorTargetMiles?: number | null;
@@ -66,6 +70,7 @@ export default function RunMetrics({
   targetPaceSecondsPerMeter,
   isPaused = false,
   isCompact = false,
+  dense = false,
   winter = false,
   doorTargetMiles = null,
   goalMeters = null,
@@ -91,7 +96,7 @@ export default function RunMetrics({
   const frost = winter
     ? [styles.frost, { backgroundColor: withAlpha(swatch.blue200, 0.1), borderColor: withAlpha(swatch.blue150, 0.28) }]
     : null;
-  const tile = (style: ViewStyle, children: React.ReactNode) =>
+  const tile = (style: StyleProp<ViewStyle>, children: React.ReactNode) =>
     frost ? <View style={[style, frost]}>{children}</View> : <Card padded={false} style={style}>{children}</Card>;
   // Advent door (miles) takes precedence; otherwise any run goal. Shown in the runner's units.
   const goalM = doorTargetMiles ? doorTargetMiles * METERS_PER_MILE : goalMeters && goalMeters > 0 ? goalMeters : null;
@@ -133,15 +138,18 @@ export default function RunMetrics({
         accessibilityRole="text"
         accessibilityLabel={`${isPaused ? 'Paused' : 'Elapsed time'}: ${formatDuration(elapsedSeconds)}`}
       >
-        {tile(styles.heroTile, (
+        <Snowy on={winter}>
+        {tile([styles.heroTile, winter && styles.heroTileLit, dense && styles.heroTileDense, dense && winter && styles.heroTileLit], (
           // Dimmed on the content, not the card: system glass renders wrong under a faded parent.
           <View style={[styles.heroContent, isPaused ? styles.dimmed : null]}>
             <Text style={[styles.heroLabel, { color: colors.textMuted }]} accessibilityElementsHidden importantForAccessibility="no">{isPaused ? 'PAUSED' : 'TIME'}</Text>
-            <Text style={[styles.heroValue, { color: isPaused ? colors.textSecondary : colors.text }]} numberOfLines={1} adjustsFontSizeToFit accessibilityElementsHidden importantForAccessibility="no">
+            <Text style={[styles.heroValue, dense && styles.heroValueDense, { color: isPaused ? colors.textSecondary : colors.text }]} numberOfLines={1} adjustsFontSizeToFit accessibilityElementsHidden importantForAccessibility="no">
               {formatDuration(elapsedSeconds)}
             </Text>
           </View>
         ))}
+          {winter ? <LightString count={14} size={5} style={styles.lights} /> : null}
+        </Snowy>
       </View>
 
       {/* Pace + Distance row */}
@@ -152,7 +160,8 @@ export default function RunMetrics({
           accessibilityRole="text"
           accessibilityLabel={`Current pace ${currentPace} per ${units === 'metric' ? 'kilometer' : 'mile'}, average ${avgPace}`}
         >
-          {tile(styles.tile, <>
+          <Snowy on={winter} style={styles.tileFill}>
+          {tile([styles.tile, dense && styles.tileDense], <>
             <Text style={[styles.tileLabel, { color: colors.textMuted }]}>PACE</Text>
             <View style={styles.tileValueRow}>
               <Text style={[styles.tileValue, { color: paceColor }]}>{currentPace}</Text>
@@ -161,6 +170,7 @@ export default function RunMetrics({
               avg {avgPace} /{units === 'metric' ? 'km' : 'mi'}
             </Text>
           </>)}
+          </Snowy>
         </View>
         <View
           style={styles.tileSlot}
@@ -168,7 +178,8 @@ export default function RunMetrics({
           accessibilityRole="text"
           accessibilityLabel={`Distance ${distance.value} ${distance.unit === 'km' ? 'kilometers' : 'miles'}`}
         >
-          {tile(styles.tile, <>
+          <Snowy on={winter} style={styles.tileFill}>
+          {tile([styles.tile, dense && styles.tileDense], <>
             <Text style={[styles.tileLabel, { color: colors.textMuted }]}>DISTANCE</Text>
             <View style={styles.tileValueRow}>
               <Text style={[styles.tileValue, { color: colors.text }]}>{distance.value}</Text>
@@ -187,6 +198,7 @@ export default function RunMetrics({
               </>
             ) : null}
           </>)}
+          </Snowy>
         </View>
       </View>
 
@@ -199,9 +211,15 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   heroTile: {
-    paddingVertical: 22,
+    paddingVertical: 14,
     paddingHorizontal: 24,
   },
+  // Room under the snow for the string of lights.
+  heroTileLit: { paddingTop: 30 },
+  heroTileDense: { paddingVertical: space[2] },
+  heroValueDense: { fontSize: TYPE_SIZE.heroNumber, lineHeight: 52 },
+  tileDense: { paddingVertical: space[2] },
+  lights: { position: 'absolute', top: 14, left: 14, right: 14 },
   heroContent: { alignItems: 'center', gap: 4 },
   dimmed: { opacity: 0.55 },
   frost: { borderRadius: radius.card, borderWidth: 1 },
@@ -221,9 +239,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   tileSlot: { flex: 1 },
+  tileFill: { flex: 1 },
   tile: {
     flex: 1,
-    paddingVertical: 16,
+    paddingVertical: 12,
     paddingHorizontal: 16,
     gap: 4,
   },

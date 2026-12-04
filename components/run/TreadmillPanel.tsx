@@ -10,9 +10,12 @@ import { FONT, TYPE_SIZE } from '@/theme/type';
 import { white, black, withAlpha } from '@/theme/color';
 import { swatch } from '@/theme/palette';
 import { radiusStep, radius } from '@/theme/shape';
+import { space } from '@/theme';
 
 interface Props {
   variant?: 'solid' | 'glass';
+  /** Advent run: leaves headroom for the snow on top. */
+  winter?: boolean;
 }
 
 const MPH_PER_MPS = 2.23694;
@@ -37,7 +40,7 @@ function buzz() {
  * Speeds are entered in the runner's preferred units (mph for imperial,
  * km/h for metric) and converted to m/s before hitting the tracking service.
  */
-export default function TreadmillPanel({ variant = 'glass' }: Props) {
+export default function TreadmillPanel({ variant = 'glass', winter = false }: Props) {
   const { colors, isDark } = useZealTheme();
   const run = useRun();
   const isMetric = run.preferences.units === 'metric';
@@ -86,10 +89,12 @@ export default function TreadmillPanel({ variant = 'glass' }: Props) {
     bigLabel?: string;
   }) => (
     <View style={[styles.stepper, { backgroundColor: tileBg, borderColor: tileBorder }]}>
-      <Text style={[styles.stepperLabel, { color: colors.textMuted }]}>{label}</Text>
-      <View style={styles.stepperValueRow}>
-        <Text style={[styles.stepperValue, { color: colors.text }]}>{value}</Text>
-        <Text style={[styles.stepperUnit, { color: colors.textMuted }]}>{unit}</Text>
+      <View style={styles.stepperHead}>
+        <Text style={[styles.stepperLabel, { color: colors.textMuted }]}>{label}</Text>
+        <View style={styles.stepperValueRow}>
+          <Text style={[styles.stepperValue, { color: colors.text }]}>{value}</Text>
+          <Text style={[styles.stepperUnit, { color: colors.textMuted }]}>{unit}</Text>
+        </View>
       </View>
       <View style={styles.stepperBtnRow}>
         {onMinusBig && (
@@ -133,12 +138,7 @@ export default function TreadmillPanel({ variant = 'glass' }: Props) {
   );
 
   return (
-    <GlassCard variant={variant} style={styles.card}>
-      <View style={styles.headerRow}>
-        <PlatformIcon name="zap" size={14} color={colors.textSecondary} />
-        <Text style={[styles.headerText, { color: colors.textSecondary }]}>TREADMILL</Text>
-      </View>
-
+    <GlassCard variant={variant} style={winter ? [styles.card, styles.snowRoom] : styles.card}>
       <View style={styles.row}>
         <Stepper
           label="SPEED"
@@ -164,20 +164,10 @@ export default function TreadmillPanel({ variant = 'glass' }: Props) {
 
 const styles = StyleSheet.create({
   card: {
-    padding: 16,
+    padding: space[2],
     borderRadius: radiusStep.r22,
-    gap: 12,
   },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  headerText: {
-    fontSize: TYPE_SIZE.mini,
-    ...FONT.bold,
-    letterSpacing: 1.2,
-  },
+  snowRoom: { paddingTop: space[5] },
   row: {
     flexDirection: 'row',
     gap: 10,
@@ -186,9 +176,13 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: radiusStep.r18,
     borderWidth: 1,
-    paddingVertical: 14,
-    paddingHorizontal: 14,
-    gap: 6,
+    padding: space[2],
+    gap: space[2],
+  },
+  stepperHead: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
   },
   stepperLabel: {
     fontSize: TYPE_SIZE.micro,
@@ -213,7 +207,6 @@ const styles = StyleSheet.create({
   stepperBtnRow: {
     flexDirection: 'row',
     gap: 6,
-    marginTop: 6,
   },
   stepperBtnLarge: {
     flex: 1,
