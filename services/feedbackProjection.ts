@@ -12,6 +12,7 @@
  * reuse it without circular imports.
  */
 
+import { normalWeekWeight } from '@/services/planLoad';
 import type { WorkoutLog } from '@/context/WorkoutTrackingContext';
 import type { TrainingLogEntry, FeedbackData } from '@/services/workoutEngine';
 
@@ -73,7 +74,7 @@ export function buildTrainingLog(history: WorkoutLog[], today: Date = new Date()
         exerciseId: ex.exerciseId,
         date: log.date,
         rpe: log.rpe ?? 6,
-        weightUsed: ref.weight,
+        weightUsed: normalWeekWeight(ref.weight, ex.planLoadFactor, 5),
         repsCompleted: ref.reps,
         setsCompleted: completedSetCount,
       });

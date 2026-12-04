@@ -43,6 +43,8 @@ const SLOTS = {
   squat: { id: 'squat', matches: isSquat, fallback: (ex: SplitExercise) => compound(ex, 'lunge') },
   hinge: { id: 'hinge', matches: isHinge, fallback: (ex: SplitExercise) => ex.movement_pattern === 'hinge' },
   singleLeg: { id: 'single-leg', matches: (ex: SplitExercise) => ex.movement_pattern === 'lunge' || /pistol|single-leg hip thrust/i.test(ex.name) },
+  chestFly: { id: 'chest fly', matches: (ex: SplitExercise) => !ex.is_compound && first(ex, ...CHEST) },
+  rearDelts: { id: 'rear delts', matches: (ex: SplitExercise) => first(ex, 'rear_delt') },
   calves: { id: 'calves', matches: (ex: SplitExercise) => first(ex, 'calves') },
   press: { id: 'press', matches: (ex: SplitExercise) => isChestPress(ex) || isOverheadPress(ex) },
   pull: { id: 'pull', matches: (ex: SplitExercise) => isVerticalPull(ex) || isRow(ex), fallback: (ex: SplitExercise) => ex.movement_pattern === 'pull' && first(ex, 'upper_back', 'lats') },
@@ -56,7 +58,14 @@ const LEGS = [main(SLOTS.squat), SLOTS.hinge, SLOTS.singleLeg, SLOTS.calves];
 const UPPER = [main(SLOTS.chestPress), main(SLOTS.verticalPull), SLOTS.overheadPress, SLOTS.row];
 const FULL_BODY = [main(SLOTS.squat), main(SLOTS.press), SLOTS.hinge, SLOTS.pull];
 
+// Body Part Split days.
+const CHEST_DAY = [main(SLOTS.chestPress), SLOTS.chestPress, SLOTS.chestFly, SLOTS.triceps];
+const BACK_DAY = [main(SLOTS.verticalPull), main(SLOTS.row), SLOTS.row, SLOTS.rearDelts];
+const SHOULDER_DAY = [main(SLOTS.overheadPress), SLOTS.sideDelts, SLOTS.rearDelts, SLOTS.sideDelts];
+const ARM_DAY = [SLOTS.biceps, SLOTS.triceps, SLOTS.biceps, SLOTS.triceps];
+
 const SPLIT_SLOTS: Record<string, Slot[]> = {
+  'chest': CHEST_DAY, 'back': BACK_DAY, 'shoulders': SHOULDER_DAY, 'arms': ARM_DAY,
   'push': PUSH, 'push day': PUSH,
   'pull': PULL, 'pull day': PULL,
   'legs': LEGS, 'leg day': LEGS,
@@ -73,7 +82,7 @@ export function requiredSlots(split: string): Slot[] {
   return SPLIT_SLOTS[split.toLowerCase().trim()] ?? [];
 }
 
-const NO_DEADLIFT = new Set(['pull', 'pull day', 'upper', 'upper body']);
+const NO_DEADLIFT = new Set(['pull', 'pull day', 'upper', 'upper body', 'back']);
 const isDeadlift = (ex: SplitExercise) => /deadlift/i.test(ex.name);
 
 // A main lift should be something that can be loaded heavy, if the gym allows it.

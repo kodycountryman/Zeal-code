@@ -1,3 +1,4 @@
+import { applyPlanLoad, normalWeekWeight } from '@/services/planLoad';
 import createContextHook from '@nkzw/create-context-hook';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -103,6 +104,8 @@ export interface ExerciseLog {
   distance?: string;
   completed: boolean;
   prHit: boolean;
+  /** The plan week's load factor when this was logged, so heavier and lighter weeks don't move your normal. */
+  planLoadFactor?: number;
 }
 
 export interface PersonalRecord {
@@ -319,11 +322,16 @@ function idealSuggestedWeight(
 
   // Everything you've logged for this exercise (the calculator weighs recent sessions most).
   const history: LoggedSet[] = [];
+  let latestFactor: number | undefined;
+  let latestDate = '';
   for (const log of workoutHistory) {
     const exerciseLog = log.exercises.find(e => e.exerciseName === exercise.name);
     if (!exerciseLog) continue;
+    if (log.date > latestDate) { latestDate = log.date; latestFactor = exerciseLog.planLoadFactor; }
     for (const st of exerciseLog.sets) {
-      if (st.done && st.weight > 0 && st.reps > 0) history.push({ date: log.date, weight: st.weight, reps: st.reps });
+      if (st.done && st.weight > 0 && st.reps > 0) {
+        history.push({ date: log.date, weight: normalWeekWeight(st.weight, exerciseLog.planLoadFactor, roundTo), reps: st.reps });
+      }
     }
   }
   // No logged sets? A personal record still tells us what you can do.
@@ -343,7 +351,13 @@ function idealSuggestedWeight(
     });
     if (r.basis === 'history' || r.basis === 'detrained') {
       __DEV__ && console.log(`[Suggest] ${exercise.name}: e1RM=${r.e1rm}, RIR ${r.rir}, ${r.basis} → ${r.weight}`);
-      return { suggestedWeight: r.weight, lastWeight: r.lastWeight, lastReps: r.lastReps, oneRepMax: r.e1rm };
+      // History reads as normal-week weights; this week's factor goes on top.
+      return {
+        suggestedWeight: applyPlanLoad(r.weight, exercise.planLoadFactor, roundTo),
+        lastWeight: applyPlanLoad(r.lastWeight, latestFactor, roundTo),
+        lastReps: r.lastReps,
+        oneRepMax: r.e1rm,
+      };
     }
   }
 
@@ -1159,6 +1173,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       exerciseId: exercise.id,
       exerciseName: exercise.name,
       muscleGroup: exercise.muscleGroup,
+      planLoadFactor: exercise.planLoadFactor,
       sets: buildDefaultSets(exercise),
       completed: false,
       prHit: false,
@@ -1185,7 +1200,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
           const current = next[exercise.id];
           const log: ExerciseLog = reusableLog(current, exercise)
             ? current
-            : { exerciseId: exercise.id, exerciseName: exercise.name, muscleGroup: exercise.muscleGroup, sets: [], completed: false, prHit: false };
+            : { exerciseId: exercise.id, exerciseName: exercise.name, muscleGroup: exercise.muscleGroup, planLoadFactor: exercise.planLoadFactor, sets: [], completed: false, prHit: false };
           const sets = [...log.sets];
           if (sets.length <= setIndex) sets.push(...buildDefaultSets(exercise, sets.length));
           const set = sets[setIndex];

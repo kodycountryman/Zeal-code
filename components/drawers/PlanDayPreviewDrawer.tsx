@@ -15,7 +15,8 @@ import { PHASE_DISPLAY_NAMES } from '@/services/planConstants';
 import type { PlanPhase } from '@/services/planConstants';
 import type { DayPrescription } from '@/services/planEngine';
 import { generateWorkoutAsync, enforceStyleGrouping } from '@/services/aiWorkoutGenerator';
-import type { GeneratedWorkout, WorkoutExercise } from '@/services/workoutEngine';
+import { generateCoreFinisherFromEngine, type GeneratedWorkout, type WorkoutExercise } from '@/services/workoutEngine';
+import { planStamp } from '@/services/planLoad';
 import { formatPace } from '@/services/runTrackingService';
 import { METERS_PER_KM, METERS_PER_MILE } from '@/types/run';
 import { drawerNative } from '@/theme/drawer';
@@ -127,10 +128,13 @@ export default function PlanDayPreviewDrawer({ visible, onClose, onClosePlan, da
         if (cached) {
           try {
             const parsed: GeneratedWorkout = JSON.parse(cached);
-            parsed.workout = enforceStyleGrouping(parsed.workout, parsed.style);
-            setWorkout(parsed);
-            setLoading(false);
-            return;
+            // Built under older plan rules or other add-on switches: build it again.
+            if (parsed.planStamp === planStamp(ctx)) {
+              parsed.workout = enforceStyleGrouping(parsed.workout, parsed.style);
+              setWorkout(parsed);
+              setLoading(false);
+              return;
+            }
           } catch {
             // Cache corrupt — fall through
           }
@@ -154,8 +158,8 @@ export default function PlanDayPreviewDrawer({ visible, onClose, onClosePlan, da
           specialLifeCaseDetail: ctx.specialLifeCaseDetail,
           warmUp: ctx.warmUp,
           coolDown: ctx.coolDown,
-          recovery: false,
-          addCardio: false,
+          recovery: ctx.recovery,
+          addCardio: ctx.addCardio,
           specificMuscles: [],
           planPhase: day.phase,
           volumeModifier: day.volume_modifier,
@@ -163,6 +167,9 @@ export default function PlanDayPreviewDrawer({ visible, onClose, onClosePlan, da
 
         try {
           const result = generateWorkoutAsync(params, day);
+          if (ctx.coreFinisher && (day.volume_modifier ?? 1) >= 0.75) {
+            result.coreFinisher = generateCoreFinisherFromEngine(params);
+          }
           if (!cancelled) {
             setWorkout(result);
             setLoading(false);

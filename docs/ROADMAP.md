@@ -650,6 +650,9 @@ Findings: `docs/engine-audit.md`. Ask the owner tappable questions before each w
 - **23F Styles:** Strength, Bodybuilding, CrossFit, HIIT, Hybrid, Hyrox, Mobility, Pilates, Low-Impact
 - **23G Leftovers and database tags:** rest slider, variety, saved workouts, calorie-tracked oddities, Hyrox sled distance; later, popularity from real use and learning from skips
 
+23D decisions (owner 2026-12-04): normal weight is the base (early weeks match it, hard weeks go a bit heavier, only deloads and tapers go lighter); easy weeks have about 40% fewer sets, slightly lighter weight and may end early; the rotation carries on into the next week; plan days follow the Add-ons switches for cardio and recovery
+23D DONE (signed off by owner 2026-12-04; 23E started): `npm run audit:plans` covers weights, easy weeks, body-part days, rotation and add-ons (new `services/planLoad.ts`). HIIT, Hyrox, CrossFit and Low-Impact easy weeks cut 31 to 41% of sets; a Hyrox easy week builds a half simulation, not a full one. Timing mismatches unchanged (31 on both this change and the commit before it, same day). Plans saved earlier get the new weights, easy weeks and body-part days; their rotation order stays as stored.
+
 23A DONE 2026-12-03 (owner signed off):
 - One filter (`services/safety.ts`) for workout, warm-up, cool-down, finisher, cardio, race simulation and swap suggestions; search still finds blocked moves, with a caution label
 - Injury, disability and chronic pain pick body areas; pregnancy tightens by trimester from the due date; beginners get no advanced or Olympic moves

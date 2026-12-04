@@ -20,6 +20,7 @@
 import type { WorkoutLog } from '@/context/WorkoutTrackingContext';
 import type { MuscleReadinessItem } from '@/context/AppContext';
 import type { DayPrescription } from '@/services/planEngine';
+import { EASY_WEEK_DURATION, isEasyWeek, sessionMinutes } from '@/services/planLoad';
 
 const ADAPTIVE_DELOAD = {
   /** Trailing-session window for the RPE check. Matches Stage 8's window. */
@@ -28,7 +29,7 @@ const ADAPTIVE_DELOAD = {
   rpe_threshold: 7.5,
   /** ANY broad muscle below this readiness → trigger an override. */
   readiness_low_threshold: 50,
-  /** Modifiers applied when override fires. Match planEngine deload tier. */
+  /** Stored on the day when the override fires. The week's rules come from planLoad. */
   deload_volume_modifier: 0.6,
   deload_intensity_modifier: 0.7,
   /** Cooldown — don't override more than once within this many days, so a
@@ -62,7 +63,7 @@ export function maybeAdaptiveDeload(
   if (prescription.is_rest) {
     return { prescription, overridden: false, reason: null };
   }
-  if (prescription.is_deload_week) {
+  if (isEasyWeek(prescription)) {
     return { prescription, overridden: false, reason: null };
   }
 
@@ -109,13 +110,18 @@ export function maybeAdaptiveDeload(
     return { prescription, overridden: false, reason: null };
   }
 
-  // Apply override — deep-ish copy (only the two fields change). Other
+  // Apply override — a copy with the easy-week fields changed. Other
   // prescription fields (style, session_type, intervals, etc.) carry
   // through unchanged so the rest of generation sees the same workout
   // intent, just dialed back.
   return {
     prescription: {
       ...prescription,
+      // Treated like any easy week: fewer sets, a little lighter, ends early.
+      phase: 'deload',
+      is_deload_week: true,
+      session_minutes: sessionMinutes(prescription),
+      target_duration: Math.round(sessionMinutes(prescription) * EASY_WEEK_DURATION),
       volume_modifier: ADAPTIVE_DELOAD.deload_volume_modifier,
       intensity_modifier: ADAPTIVE_DELOAD.deload_intensity_modifier,
     },

@@ -1,3 +1,4 @@
+import { EASY_WEEK_DURATION } from '@/services/planLoad';
 import {
   type PlanGoal,
   type PlanPhase,
@@ -31,6 +32,8 @@ export interface DayPrescription {
   style: string;
   session_type: string;
   target_duration: number;
+  /** The plan's normal session length; easy days are listed shorter than this. */
+  session_minutes?: number;
   volume_modifier: number;
   intensity_modifier: number;
   is_rest: boolean;
@@ -341,6 +344,14 @@ export function generatePlanSchedule(input: PlanGenerationInput): GeneratedPlanS
   let totalRest = 0;
   const phasesUsed = new Set<PlanPhase>();
 
+  // The rotation carries on from week to week, so every day gets equal turns. Running weeks are
+  // built around their long run, so they repeat as laid out.
+  const cycle = input.style === 'Running' ? null
+    : (input.trainingSplit && SPLIT_NAME_TO_ROTATION[input.trainingSplit])
+      || getSplitRotation(input.style, input.daysPerWeek, input.goal);
+  let turn = 0;
+  const nextSession = (weekly: string) => (cycle ? cycle[turn++ % cycle.length] : weekly);
+
   for (let w = 0; w < phaseWeeks.length; w++) {
     const pw = phaseWeeks[w];
     phasesUsed.add(pw.phase);
@@ -362,8 +373,9 @@ export function generatePlanSchedule(input: PlanGenerationInput): GeneratedPlanS
             date: dayDate,
             phase: pw.phase,
             style: input.style,
-            session_type: tmpl.session_type,
-            target_duration: Math.round(input.sessionDuration * 0.7),
+            session_type: nextSession(tmpl.session_type),
+            target_duration: Math.round(input.sessionDuration * EASY_WEEK_DURATION),
+            session_minutes: input.sessionDuration,
             volume_modifier: pw.volume_modifier,
             intensity_modifier: pw.intensity_modifier,
             is_rest: false,
@@ -397,8 +409,9 @@ export function generatePlanSchedule(input: PlanGenerationInput): GeneratedPlanS
           date: dayDate,
           phase: pw.phase,
           style: input.style,
-          session_type: tmpl.session_type,
-          target_duration: input.sessionDuration,
+          session_type: nextSession(tmpl.session_type),
+          target_duration: pw.phase === 'taper' ? Math.round(input.sessionDuration * EASY_WEEK_DURATION) : input.sessionDuration,
+          session_minutes: input.sessionDuration,
           volume_modifier: pw.volume_modifier,
           intensity_modifier: pw.intensity_modifier,
           is_rest: false,
@@ -496,7 +509,8 @@ export function generate75HardSchedule(input: PlanGenerationInput): GeneratedPla
         phase: pw.phase,
         style: input.style,
         session_type: sessionType,
-        target_duration: duration,
+        target_duration: pw.isDeload ? Math.round(duration * EASY_WEEK_DURATION) : duration,
+        session_minutes: duration,
         volume_modifier: pw.volMod,
         intensity_modifier: pw.intMod,
         is_rest: false,

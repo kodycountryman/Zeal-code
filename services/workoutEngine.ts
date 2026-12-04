@@ -24,6 +24,8 @@ export interface WorkoutExercise {
   mediaUrl?: string;
   /** Rest after each set, in seconds, when the user has set it in edit mode. Overrides the automatic rest. */
   restSec?: number;
+  /** A plan's heavier or lighter week, applied to the weight suggested from your history. */
+  planLoadFactor?: number;
 }
 
 export interface CardioItem {
@@ -75,6 +77,8 @@ export interface GeneratedWorkout {
   metconRounds: number | null;
   /** Present when style is 75 Hard — per-session exercise blocks */
   sessions75Hard?: SeventyFiveHardSession[];
+  /** Plan days only: the plan rules and add-ons it was built with. */
+  planStamp?: string;
 }
 
 export interface GenerateWorkoutParams {
@@ -117,6 +121,7 @@ export interface GenerateWorkoutParams {
 // V2 ENGINE CODE STARTS BELOW
 // ═══════════════════════════════════════════════════════
 
+import { EASY_WEEK_DURATION, EASY_WEEK_SETS, isEasyWeek, planLoadFactor, planStamp, sessionMinutes } from '@/services/planLoad';
 import { MUSCLE_CHIPS } from '@/services/workoutConfig';
 import {
   getZealExerciseDatabase,
@@ -231,6 +236,8 @@ export interface PlanPrescription {
   targetDurationMinutes: number;
   volumeModifier: number;
   intensityModifier: number;
+  /** Deload or taper: fewer sets, and the session may end early. */
+  easyWeek?: boolean;
 }
 
 export interface TrainingLogEntry {
@@ -1296,6 +1303,35 @@ function stage6TimeValidation(
   return current;
 }
 
+/**
+ * Deload and taper weeks: about 40% fewer sets. Sets come off the longest exercises first, down
+ * to two each; if that is not enough, exercises past the split's required movements are dropped.
+ */
+function cutForEasyWeek(selected: SelectedExercise[], requiredCount: number): SelectedExercise[] {
+  const total = (list: SelectedExercise[]) => list.reduce((n, e) => n + e.sets, 0);
+  const goal = Math.round(total(selected) * EASY_WEEK_SETS);
+  const list = selected.map((e) => ({ ...e }));
+  const oneLess = (e: SelectedExercise) => {
+    e.exerciseTotalSeconds = Math.round(e.exerciseTotalSeconds * (e.sets - 1) / e.sets);
+    e.sets -= 1;
+  };
+  const trim = (floor: number) => {
+    while (total(list) > goal) {
+      let pick: SelectedExercise | null = null;
+      for (const e of list) if (e.sets > floor && (!pick || e.sets >= pick.sets)) pick = e;
+      if (!pick) break;
+      oneLess(pick);
+    }
+  };
+  trim(2);
+  const keep = Math.max(requiredCount, 3);
+  while (list.length > keep && total(list) > goal + 1) list.pop();
+  trim(1);
+  return list;
+}
+
+const BODY_PART_DAYS = new Set(['Chest', 'Back', 'Shoulders', 'Arms']);
+
 function getMobilityWarmupDescription(exerciseName: string): string {
   const lower = exerciseName.toLowerCase();
   const isHeldStretch =
@@ -2161,7 +2197,8 @@ export function runEngine(params: EngineParams): EngineResult {
       if (!canRaceSimulate(safetyOf(params))) {
         params = { ...params, split: 'Station Practice' };
       } else {
-        return buildHyroxSimulation(splitLower === 'full simulation', params);
+        // An easy week never asks for a full race: half of one.
+        return buildHyroxSimulation(splitLower === 'full simulation' && !params.planPrescription?.easyWeek, params);
       }
     }
   }
@@ -2203,8 +2240,14 @@ export function runEngine(params: EngineParams): EngineResult {
     __DEV__ && console.log('[EngineV2] Hard-blocked', pool.length - hardFilteredPool.length, 'disliked exercises from pool');
   }
 
+  // A body-part day only takes work that is mainly for that part: an incline press also hits the
+  // front delt, but it is not shoulder day work. Too few left (very little equipment) keeps them all.
+  const isBodyPartDay = params.specificMuscles.length === 0 && BODY_PART_DAYS.has(s1.effectiveSplit);
+  const onPart = isBodyPartDay ? hardFilteredPool.filter(ex => targetMuscles.includes(ex.primary_muscles[0])) : [];
+  const dayPool = onPart.length >= 6 ? onPart : hardFilteredPool;
+
   const rawScored = stage4Scoring(
-    hardFilteredPool,
+    dayPool,
     targetMuscles,
     s1.effectiveStyle,
     s1.effectiveSplit,
@@ -2224,6 +2267,7 @@ export function runEngine(params: EngineParams): EngineResult {
     'push', 'push day', 'pull', 'pull day',
     'upper', 'upper body',
     'legs', 'leg day', 'lower', 'lower body',
+    'chest', 'back', 'shoulders', 'arms',
   ].includes(splitLowerForCore);
   const isLegsOrLowerDay = ['legs', 'leg day', 'lower', 'lower body'].includes(splitLowerForCore);
   const maxCoreExercises = isCoreDay ? 99 : (isStrengthOrBB && isLegsOrLowerDay) ? 1 : isNoCoreDay ? 0 : 1;
@@ -2280,13 +2324,18 @@ export function runEngine(params: EngineParams): EngineResult {
     requiredCount,
   );
 
-  const volumeBiased = applyWeeklyVolumeBias(timeValidated, s1.effectiveStyle, s1.effectiveDuration);
+  const easyWeek = !!params.planPrescription?.easyWeek;
+  // An easy week takes sets out below, so nothing should move them back in.
+  const volumeBiased = easyWeek ? timeValidated : applyWeeklyVolumeBias(timeValidated, s1.effectiveStyle, s1.effectiveDuration);
 
-  const { adjusted, applied: feedbackApplied } = stage8FeedbackAdjustment(
+  const { adjusted: fedBack, applied: feedbackApplied } = stage8FeedbackAdjustment(
     volumeBiased,
     params.feedbackData,
     s1.planApplied,
   );
+  // HIIT and Hyrox set their round counts while grouping, so theirs are cut after it.
+  const cutsRounds = s1.effectiveStyle === 'hiit' || s1.effectiveStyle === 'hyrox';
+  const adjusted = easyWeek && !cutsRounds ? cutForEasyWeek(fedBack, requiredCount) : fedBack;
 
   const timeSaverPairs = adjusted.filter(sel => sel.supersetPartnerId).map(sel => [sel.exercise.id, sel.supersetPartnerId as string] as const);
 
@@ -2366,7 +2415,7 @@ export function runEngine(params: EngineParams): EngineResult {
     params.fitnessLevel,
     rng,
     params.availableEquipment,
-    params.targetDuration,
+    easyWeek && !cutsRounds ? Math.round(params.targetDuration * EASY_WEEK_DURATION) : params.targetDuration,
     params.split,
   );
 
@@ -2393,6 +2442,15 @@ export function runEngine(params: EngineParams): EngineResult {
       normalizeGroupSets(workoutExercises);
     }
   }
+
+  if (easyWeek && cutsRounds) {
+    for (const ex of workoutExercises) {
+      const sets = Math.max(1, Math.round(ex.sets * EASY_WEEK_SETS));
+      ex.exerciseTotalSeconds = Math.round(ex.exerciseTotalSeconds * sets / ex.sets);
+      ex.sets = sets;
+    }
+  }
+  const easyRounds = easyWeek && cutsRounds && metconRounds ? Math.max(1, Math.round(metconRounds * EASY_WEEK_SETS)) : metconRounds;
 
   const { warmup, cooldown, recovery } = stage7WarmupCooldown(
     targetMuscles,
@@ -2434,7 +2492,7 @@ export function runEngine(params: EngineParams): EngineResult {
     engineStyle: s1.effectiveStyle,
     metconFormat,
     metconTimeCap,
-    metconRounds,
+    metconRounds: easyRounds,
     feedbackApplied,
     planApplied: s1.planApplied,
     resolvedSplit: s1.effectiveSplit,
@@ -3037,18 +3095,23 @@ export function generateWorkoutFromSavedExercises(
 }
 
 export function generateWorkout(params: GenerateWorkoutParams, prescription?: DayPrescription | null): GeneratedWorkout {
+  // Easy weeks are built as a normal session, then sets are taken out, so the session ends early.
+  const easyWeek = !!prescription && isEasyWeek(prescription);
+  const loadFactor = prescription ? planLoadFactor(prescription) : 1;
+  const buildMinutes = prescription ? (easyWeek ? sessionMinutes(prescription) : prescription.target_duration) : params.targetDuration;
   const planPrescriptionForEngine = prescription ? {
     style: prescription.style,
     split: prescription.session_type,
-    targetDurationMinutes: prescription.target_duration,
-    volumeModifier: prescription.volume_modifier,
-    intensityModifier: prescription.intensity_modifier,
+    targetDurationMinutes: buildMinutes,
+    volumeModifier: easyWeek ? 1 : prescription.volume_modifier,
+    intensityModifier: loadFactor,
+    easyWeek,
   } : undefined;
 
   const engineParams: EngineParams = {
     style: params.style,
     split: params.split,
-    targetDuration: prescription?.target_duration ?? params.targetDuration,
+    targetDuration: buildMinutes,
     restSlider: params.restSlider,
     availableEquipment: params.availableEquipment,
     fitnessLevel: params.fitnessLevel,
@@ -3108,7 +3171,11 @@ export function generateWorkout(params: GenerateWorkoutParams, prescription?: Da
 
   __DEV__ && console.log('[WorkoutEngine] generateWorkout complete:', workoutExercises.length, 'exercises,', estimatedMin, 'min');
 
+  // The screens work weights out from your history, so each exercise carries the week's factor.
+  if (loadFactor !== 1) workoutExercises.forEach((ex) => { ex.planLoadFactor = loadFactor; });
+
   return {
+    ...(prescription ? { planStamp: planStamp(params) } : {}),
     warmup: warmupItems,
     workout: workoutExercises,
     cardio: cardioItems,
@@ -3119,6 +3186,7 @@ export function generateWorkout(params: GenerateWorkoutParams, prescription?: Da
     split: (params.split ?? '').trim().toLowerCase() === 'auto' && result.resolvedSplit ? result.resolvedSplit
       // A simulation swapped for station practice says so.
       : result.engineStyle === 'hyrox' && / simulation$/i.test(params.split) && !canRaceSimulate(safetyOf(params)) ? 'Station Practice'
+      : easyWeek && result.engineStyle === 'hyrox' && /^full simulation$/i.test(params.split) ? 'Half Simulation'
       : params.split,
     metconFormat: result.metconFormat,
     metconTimeCap: result.metconTimeCap,

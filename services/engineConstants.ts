@@ -298,6 +298,11 @@ export const SPLIT_TO_MUSCLES: Record<string, string[]> = {
   'Upper':                 ['chest', 'upper_chest', 'lower_chest', 'front_delt', 'side_delt', 'triceps', 'lats', 'upper_back', 'lower_back', 'traps', 'rhomboids', 'rear_delt', 'biceps', 'forearms'],
   'Lower':                 ['quads', 'hamstrings', 'glutes', 'hip_flexors', 'adductors', 'abductors', 'calves', 'lower_back'],
   'Full Body':             ['chest', 'lats', 'front_delt', 'quads', 'hamstrings', 'glutes', 'core'],
+  // Body Part Split days (Legs is above).
+  'Chest':                 ['chest', 'upper_chest', 'lower_chest', 'triceps'],
+  'Back':                  ['lats', 'upper_back', 'lower_back', 'traps', 'rhomboids', 'rear_delt', 'biceps'],
+  'Shoulders':             ['front_delt', 'side_delt', 'rear_delt', 'traps'],
+  'Arms':                  ['biceps', 'triceps', 'forearms'],
   'Core + Cardio':         ['core', 'obliques', 'transverse_abdominis', 'hip_flexors'],
   'Bro Split':             ['chest', 'upper_chest', 'lats', 'front_delt', 'side_delt', 'rear_delt', 'biceps', 'triceps', 'forearms', 'quads', 'hamstrings', 'glutes'],
   'Arnold Split':          ['chest', 'upper_chest', 'lats', 'upper_back', 'rhomboids', 'rear_delt', 'front_delt', 'side_delt', 'biceps', 'triceps', 'forearms', 'quads', 'hamstrings', 'glutes', 'hip_flexors', 'adductors', 'abductors', 'calves'],

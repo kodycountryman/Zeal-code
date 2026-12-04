@@ -445,10 +445,10 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
         sex: ctx.sex,
         specialLifeCase: ctx.specialLifeCase,
         specialLifeCaseDetail: ctx.specialLifeCaseDetail,
-        warmUp: true,
-        coolDown: true,
-        recovery: true,
-        addCardio: true,
+        warmUp: ctx.warmUp,
+        coolDown: ctx.coolDown,
+        recovery: ctx.recovery,
+        addCardio: ctx.addCardio,
         specificMuscles: [],
         planPhase: d.phase,
         volumeModifier: d.volume_modifier,
@@ -556,7 +556,7 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
     ctx.saveActivePlan(plan, schedule);
 
     // ── Generate workouts: Week 1 in parallel, rest in background ────────────
-    // Always generate all components — user toggles control visibility at render time
+    // Plan days use the Add-ons switches in Settings, like any other workout.
     const genParamsFactory = (d: DayPrescription): GenerateWorkoutParams => ({
       style: d.style,
       split: d.session_type,
@@ -567,10 +567,10 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
       sex: ctx.sex,
       specialLifeCase: ctx.specialLifeCase,
       specialLifeCaseDetail: ctx.specialLifeCaseDetail,
-      warmUp: true,
-      coolDown: true,
-      recovery: true,
-      addCardio: true,
+      warmUp: ctx.warmUp,
+      coolDown: ctx.coolDown,
+      recovery: ctx.recovery,
+      addCardio: ctx.addCardio,
       specificMuscles: [],
       planPhase: d.phase,
       volumeModifier: d.volume_modifier,

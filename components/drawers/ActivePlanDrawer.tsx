@@ -1,3 +1,4 @@
+import { isHardWeek } from '@/services/planLoad';
 import { usePlanFinish } from '@/components/medals/usePlanFinish';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, Image, Modal, Pressable, Dimensions } from 'react-native';
@@ -189,10 +190,10 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
         sex: ctx.sex,
         specialLifeCase: ctx.specialLifeCase,
         specialLifeCaseDetail: ctx.specialLifeCaseDetail,
-        warmUp: true,
-        coolDown: true,
-        recovery: true,
-        addCardio: true,
+        warmUp: ctx.warmUp,
+        coolDown: ctx.coolDown,
+        recovery: ctx.recovery,
+        addCardio: ctx.addCardio,
         specificMuscles: [],
         planPhase: d.phase,
         volumeModifier: d.volume_modifier,
@@ -563,8 +564,11 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
                 isToday ? 'Today' : null,
                 day.is_rest ? null : `${day.target_duration} min`,
                 !day.is_rest && day.is_deload_week ? 'Deload' : null,
-                !day.is_rest && !day.is_deload_week && day.intensity_modifier > 0 && day.intensity_modifier < 0.9
+                // Running weeks scale effort; lifting weeks are normal, heavier or easy.
+                isRun && !day.is_deload_week && day.intensity_modifier > 0 && day.intensity_modifier < 0.9
                   ? `~${Math.round(day.intensity_modifier * 100)}% effort` : null,
+                !isRun && !day.is_rest && day.phase === 'taper' ? 'Taper' : null,
+                !isRun && !day.is_rest && isHardWeek(day) ? 'Heavier' : null,
                 isCompleted ? 'Done' : isMissed ? 'Missed' : null,
               ].filter(Boolean).join(' · ');
               return (
