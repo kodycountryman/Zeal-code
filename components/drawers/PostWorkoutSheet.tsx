@@ -14,9 +14,8 @@ import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { WORKOUT_STYLE_COLORS, withAlpha } from '@/theme/color';
 import { MUSCLE_GROUPS } from '@/constants/workoutStyles';
 import { getWorkoutComparison } from '@/services/workoutComparison';
-import { captureAndShareWorkout } from '@/services/workoutShareService';
-import PostWorkoutShareCard from '@/components/PostWorkoutShareCard';
-import type { View as RNView } from 'react-native';
+import ShareViewer from '@/components/share/ShareViewer';
+import { workoutSharePages } from '@/components/share/workoutSharePages';
 import { drawerNative } from '@/theme/drawer';
 import { radius, space } from '@/theme/shape';
 import { TYPE_SIZE } from '@/theme/type';
@@ -74,7 +73,7 @@ function triggerHaptic(kind: 'select' | 'success' | 'light' | 'medium') {
  *
  * Phase 4 hooks (TODO):
  *   - Comparison line under the hero stats (workoutComparison helper).
- *   - Share Workout Card button (PostWorkoutShareCard).
+ *   - Share Workout Card row (opens the share viewer).
  *   - Soreness selections feed AppContext.applySoreness on Save.
  */
 export default function PostWorkoutSheet() {
@@ -177,21 +176,11 @@ export default function PostWorkoutSheet() {
     tracking.dismissPostWorkout();
   }, [touched, stars, rpe, chips, mood, sore, tracking]);
 
-  const shareCardRef = useRef<RNView | null>(null);
-  const [isSharing, setIsSharing] = useState(false);
-  const handleShareTap = useCallback(async () => {
-    if (!log || isSharing) return;
+  const [sharing, setSharing] = useState(false);
+  const handleShareTap = useCallback(() => {
     triggerHaptic('medium');
-    setIsSharing(true);
-    try {
-      // Card is mounted in the off-screen overlay below. Give layout one
-      // frame to settle before capture, especially on first share.
-      await new Promise<void>((r) => requestAnimationFrame(() => r()));
-      await captureAndShareWorkout({ viewRef: shareCardRef });
-    } finally {
-      setIsSharing(false);
-    }
-  }, [log, isSharing]);
+    setSharing(true);
+  }, []);
 
   if (!visible || !log) return null;
 
@@ -319,16 +308,7 @@ export default function PostWorkoutSheet() {
       </GroupedSection>
     </Drawer>
 
-    {/* Off-screen render target for the share card. CRITICAL: this lives as
-        a SIBLING of the drawer (in the regular React tree, not inside the
-        BottomSheetModal portal). view-shot cannot reliably capture refs
-        that live inside the bottom-sheet portal — that was the bug behind
-        "share didn't work like in run mode". The run flow does the same
-        thing in components/run/RunSummary.tsx (the offscreen ShareCard is
-        a sibling of the screen, not nested inside any modal). */}
-    <View pointerEvents="none" style={styles.shareCardHost} collapsable={false}>
-      <PostWorkoutShareCard ref={shareCardRef} log={log} accent={accent} />
-    </View>
+    <ShareViewer visible={sharing} onClose={() => setSharing(false)} pages={sharing ? workoutSharePages(log, accent) : []} />
   </>);
 }
 
@@ -356,8 +336,4 @@ const styles = StyleSheet.create({
   starRow: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: space[3] },
   starButton: { padding: space[1] },
   footer: { paddingHorizontal: drawerNative.gutter, paddingTop: space[3], paddingBottom: space[5] },
-  // Off-screen render container — mirrors components/run/RunSummary.tsx's
-  // `offscreen` style. Lives in the regular React tree (sibling of the drawer), NOT
-  // inside the bottom-sheet portal.
-  shareCardHost: { position: 'absolute', left: -9999, top: -9999, opacity: 0 },
 });

@@ -20,10 +20,9 @@ import AchievementModal, { type Achievement } from '@/components/drawers/Achieve
 import AwardRow, { AwardRing, toAchievement } from '@/components/insights/AwardRow';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import AdventMedal from '@/components/advent/AdventMedal';
+import ShareViewer from '@/components/share/ShareViewer';
+import { medalShareText, medalSharePages, type ShareMedal } from '@/components/share/medalSharePages';
 import PlanMedalArt from '@/components/medals/PlanMedalArt';
-import MedalShareCard from '@/components/medals/MedalShareCard';
-import { ADVENT_SHARE, PLAN_SHARE_GRADIENTS } from '@/components/medals/shareStyles';
-import { captureAndShareCard } from '@/services/medalShare';
 import { MEDAL_TIERS, useMedalStore, type MedalTier } from '@/services/adventChallenge';
 import { tierLabel, usePlanMedalStore, type PlanMedal } from '@/services/planMedals';
 import { showProGate, PRO_GOLD } from '@/services/proGate';
@@ -68,7 +67,6 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
   const [selectedAchievement, setSelectedAchievement] = useState<Achievement | null>(null);
   const [achievementModalVisible, setAchievementModalVisible] = useState(false);
   const [sharePick, setSharePick] = useState<SharePick | null>(null);
-  const cardRef = useRef<View>(null);
 
   useEffect(() => {
     if (visible) {
@@ -142,15 +140,6 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
     setAchievementModalVisible(true);
   };
 
-  // Tapping a medal shares its poster: render the card off-screen, then capture it.
-  useEffect(() => {
-    if (!sharePick) return;
-    const t = setTimeout(() => {
-      captureAndShareCard(cardRef, `zeal-medal-${Date.now()}.png`, 'Share your medal').finally(() => setSharePick(null));
-    }, 350);
-    return () => clearTimeout(t);
-  }, [sharePick]);
-
   const medals = useMemo(() => {
     const plan = [...planMedals]
       .sort((a, b) => b.finishedAt.localeCompare(a.finishedAt))
@@ -164,34 +153,10 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
   const lockedRow = (gate: 'aboutMe' | 'insights') => (hasPro ? undefined : () => showProGate(gate, openPaywall));
   const crown = <PlatformIcon name="crown" size={iconSize.sm} color={PRO_GOLD} strokeWidth={2} />;
 
-  // The off-screen poster for the medal being shared.
-  const poster = sharePick ? (
-    <View style={styles.offscreen} pointerEvents="none">
-      {sharePick.kind === 'plan' ? (
-        <MedalShareCard
-          ref={cardRef}
-          art={<PlanMedalArt tier={sharePick.medal.tier} mode={sharePick.medal.mode} size={170} />}
-          gradient={PLAN_SHARE_GRADIENTS[sharePick.medal.tier].gradient}
-          glow={PLAN_SHARE_GRADIENTS[sharePick.medal.tier].glow}
-          eyebrow="PLAN FINISHED"
-          title={`${tierLabel(sharePick.medal.tier)} Medal`}
-          name={sharePick.medal.planName}
-          stat={`${sharePick.medal.daysDone} of ${sharePick.medal.daysTotal} days · ${sharePick.medal.pct}%`}
-        />
-      ) : (
-        <MedalShareCard
-          ref={cardRef}
-          art={<AdventMedal tier={sharePick.tier} size={170} />}
-          gradient={ADVENT_SHARE.gradient}
-          glow={ADVENT_SHARE.glow}
-          eyebrow={`ADVENT RUN ${sharePick.year}`}
-          title={`${MEDAL_TIERS.find((t) => t.tier === sharePick.tier)?.label ?? ''} Medal`}
-          name="Christmas run challenge"
-          stat={`Advent ${sharePick.year}`}
-        />
-      )}
-    </View>
-  ) : null;
+  // Tapping a medal opens its share viewer.
+  const shareMedal: ShareMedal | null = !sharePick ? null : sharePick.kind === 'plan'
+    ? { ...sharePick.medal, kind: 'plan' }
+    : { kind: 'advent', tier: sharePick.tier, year: sharePick.year };
 
   return (
     <>
@@ -204,7 +169,7 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
         groupedBackground
         hasTextInput
       >
-        {poster}
+        {shareMedal ? <ShareViewer visible onClose={() => setSharePick(null)} pages={medalSharePages(shareMedal)} fallbackText={medalShareText(shareMedal)} /> : null}
         {view === 'main' ? (
           <>
             {/* Identity: photo, name, plan */}
@@ -313,7 +278,6 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
 }
 
 const styles = StyleSheet.create({
-  offscreen: { position: 'absolute', left: -2000, top: 0 },
   identity: { alignItems: 'center', paddingTop: space[1], paddingBottom: space[6] },
   avatar: { ...circle(92), alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarImage: { ...circle(92) },

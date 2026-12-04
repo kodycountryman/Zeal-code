@@ -12,8 +12,10 @@ const PALETTE: Record<MedalTier, { a: string; b: string; ring: string; glyph: st
   wreath: { a: swatch.gold200, b: swatch.gold600, ring: swatch.green900, glyph: swatch.gold50 },
 };
 
+export const ADVENT_RIBBON: [string, string] = [swatch.red600, swatch.green700];
+
 /** A Christmas medal: ribbon, rim, face with a star (wreath tier gets a holly ring). Locked = dimmed. */
-export default function AdventMedal({ tier, size = 84, locked = false }: { tier: MedalTier; size?: number; locked?: boolean }) {
+export default function AdventMedal({ tier, size = 84, locked = false, ribbon = true }: { tier: MedalTier; size?: number; locked?: boolean; ribbon?: boolean }) {
   const p = PALETTE[tier];
   const id = `m-${tier}`;
   const W = 100;
@@ -27,8 +29,12 @@ export default function AdventMedal({ tier, size = 84, locked = false }: { tier:
           </LinearGradient>
         </Defs>
         {/* ribbon */}
-        <Polygon points="30,0 50,0 58,40 40,40" fill={swatch.red600} />
-        <Polygon points="70,0 50,0 42,40 60,40" fill={swatch.green700} />
+        {ribbon ? (
+          <>
+            <Polygon points="30,0 50,0 58,40 40,40" fill={ADVENT_RIBBON[0]} />
+            <Polygon points="70,0 50,0 42,40 60,40" fill={ADVENT_RIBBON[1]} />
+          </>
+        ) : null}
         {/* medal */}
         <Circle cx={W / 2} cy={72} r={40} fill={p.ring} />
         <Circle cx={W / 2} cy={72} r={36} fill={`url(#${id})`} />

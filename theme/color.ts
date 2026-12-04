@@ -401,15 +401,10 @@ export const SEGMENT_CAPSULE = {
   light: { fill: '#ffffff', border: 'rgba(0,0,0,0.06)' },
 } as const;
 
-/** Poster gradient and glow per plan-medal tier (shared by the celebration and the profile shelf). */
-export const PLAN_SHARE_GRADIENTS: Record<'bronze' | 'silver' | 'gold', { gradient: [string, string, string]; glow: string }> = {
-  bronze: { gradient: ['#3a2216', '#1c110a', '#0b0705'], glow: '#e0a070' },
-  silver: { gradient: ['#2c333d', '#161a21', '#090b0f'], glow: '#c9d3df' },
-  gold: { gradient: ['#43330a', '#1d1604', '#0a0701'], glow: '#ffd54a' },
-};
-
-/** The Advent medal poster (profile shelf and the Advent sheet). */
-export const ADVENT_SHARE: { gradient: [string, string, string]; glow: string } = {
-  gradient: ['#5a0f16', '#1d3a2a', '#0a1a12'],
-  glow: '#ffd54a',
+/** Medal share cards: the colour wash at the top of the card and the tier colour of the big word. */
+export const MEDAL_SHARE: Record<'bronze' | 'silver' | 'gold' | 'advent', { wash: [string, string, string]; word: string }> = {
+  bronze: { wash: ['#8a4f2c', '#3a2216', '#0b0b0c'], word: '#e0a070' },
+  silver: { wash: ['#66717f', '#2c333d', '#0b0b0c'], word: '#c9d3df' },
+  gold: { wash: ['#a87c14', '#43330a', '#0b0b0c'], word: '#ffd54a' },
+  advent: { wash: ['#8a1620', '#1d3a2a', '#0b0b0c'], word: '#ffd54a' },
 };

@@ -729,6 +729,26 @@ Status: **LATER** (spec first)
 
 Done when: the spec, including data and privacy, is approved.
 
+### Phase 30: Share cards redesign
+Status: **BUILDING** (owner asked for it 2026-12-04, alongside the phase already in progress)
+
+Owner decisions:
+- No glass boxes and no circle behind medals.
+- Tapping Share opens a full-screen viewer: swipe between styles, share the one on screen.
+- Run: full-screen map, a clean black card with a smaller route, your photo with the route, and a see-through vertical stats overlay.
+- Workout: big number poster and the see-through overlay. Medal: hanging ribbon and color wash.
+- Essential stats only (run: distance, time, pace; workout: time, sets, volume, records). Small "zeal+" mark.
+- Added 2026-12-04: a floating camera button on the photo card to take a picture right there; three see-through overlays (stack, row, big hero) for runs and workouts.
+- Added 2026-12-04: 2 or 3 Advent run challenge share graphics, one with your own picture. Designs go to the owner before any are built.
+
+Done when:
+- [x] Run, workout and medal (plan and Advent) Share buttons open the viewer (medals seen from the Profile shelf)
+- [x] The overlay PNG is exported with a transparent background
+- [ ] Camera button takes a photo onto the card (live capture needs a real phone)
+- [x] Advent share designs approved by the owner (all three, 2026-12-04), then built: your photo, open door, tree; they lead the share pages of a run that opens a door (seen on the simulator with sample December runs)
+- [x] Seen on the simulator, exported images shown to the owner
+- [x] `tsc`, `audit:theme`, `audit:drawers` pass
+
 ### Not scheduled
 - Dev tools: tab bar breaker, live font reload, the other breaker panels
 - PR medals and Santa-voice callouts: dropped

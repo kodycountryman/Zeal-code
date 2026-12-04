@@ -1,11 +1,12 @@
 // The Workout tab once a workout is logged today. No cards: it all sits on the background and only
 // the buttons are glass. The summary is centred; the buttons sit just above the tab bar.
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { ActionSheetIOS, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '@/components/Button';
 import { PlatformIcon } from '@/components/PlatformIcon';
-import PostWorkoutShareCard from '@/components/PostWorkoutShareCard';
+import ShareViewer from '@/components/share/ShareViewer';
+import { workoutSharePages } from '@/components/share/workoutSharePages';
 import { useAppContext, useZealTheme, type SavedWorkout } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useWorkoutTracking, type WorkoutLog } from '@/context/WorkoutTrackingContext';
@@ -15,7 +16,6 @@ import { useNativeUI } from '@/services/breakers';
 import { GlassButton, isGlassButtonAvailable } from '@/modules/zeal-native-sheet/src';
 import { showProGate } from '@/services/proGate';
 import { getZealExerciseDatabase } from '@/mocks/exerciseDatabase';
-import { captureAndShareWorkout } from '@/services/workoutShareService';
 import { withAlpha } from '@/theme/color';
 import { haptic } from '@/theme/motion';
 import { space, TOUCH_MIN } from '@/theme/shape';
@@ -138,19 +138,8 @@ export default function FinishedWorkout({
     haptic.success();
   }, [isSaved, log, name, hasPro, openPaywall, ctx]);
 
-  // The share card is drawn off screen and captured as an image.
-  const shareCardRef = useRef<View | null>(null);
-  const [isSharing, setIsSharing] = useState(false);
-  const share = useCallback(async () => {
-    if (isSharing) return;
-    haptic.medium();
-    setIsSharing(true);
-    try {
-      await captureAndShareWorkout({ viewRef: shareCardRef });
-    } finally {
-      setIsSharing(false);
-    }
-  }, [isSharing]);
+  const [sharing, setSharing] = useState(false);
+  const share = useCallback(() => { haptic.medium(); setSharing(true); }, []);
 
   const startAnother = useCallback(() => {
     if (Platform.OS !== 'ios') { onCustomWorkout(); return; }
@@ -217,9 +206,7 @@ export default function FinishedWorkout({
 
       <Button label="Start another workout" variant="secondary" size="lg" fullWidth onPress={startAnother} testID="post-workout-start-another" />
 
-      <View pointerEvents="none" style={styles.shareCardHost} collapsable={false}>
-        <PostWorkoutShareCard ref={shareCardRef} log={log} accent={accent} />
-      </View>
+      <ShareViewer visible={sharing} onClose={() => setSharing(false)} pages={sharing ? workoutSharePages(log, accent) : []} />
     </View>
   );
 }
@@ -238,5 +225,4 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', justifyContent: 'center', gap: space[6] * 2 },
   action: { alignItems: 'center', gap: space[2] },
   actionFallback: { width: ACTION_SIZE, height: ACTION_SIZE, borderRadius: ACTION_SIZE / 2, alignItems: 'center', justifyContent: 'center' },
-  shareCardHost: { position: 'absolute', left: -9999, top: -9999, opacity: 0 },
 });

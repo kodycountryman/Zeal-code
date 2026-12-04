@@ -4,12 +4,11 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  ActivityIndicator,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
-import { GroupedSection, ListRow, FieldRow, NotesRow, SwitchRow } from '@/components/drawers/GroupedList';
+import { GroupedSection, ListRow, FieldRow, NotesRow } from '@/components/drawers/GroupedList';
 import { drawerNative } from '@/theme/drawer';
 import { space, radiusStep } from '@/theme/shape';
 import Button from '@/components/Button';
@@ -22,8 +21,10 @@ import SplitTable from '@/components/run/SplitTable';
 import IntervalSplits from '@/components/run/IntervalSplits';
 import PaceChart from '@/components/run/PaceChart';
 import HeartRateChart from '@/components/run/HeartRateChart';
-import ShareCard, { type ShareCardFormat } from '@/components/run/ShareCard';
-import { captureAndShareRun } from '@/services/runShareService';
+import ShareViewer from '@/components/share/ShareViewer';
+import { runSharePages } from '@/components/share/runSharePages';
+import { adventSharePages } from '@/components/share/adventSharePages';
+import { useAdventStore } from '@/services/adventChallenge';
 import { DrawerLookContext } from '@/components/drawers/drawerLook';
 import { RunLog, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
@@ -126,29 +127,8 @@ export default function RunSummary({
   const [editAvgHr, setEditAvgHr] = useState(log.averageHeartRate != null ? String(log.averageHeartRate) : '');
   const [editMaxHr, setEditMaxHr] = useState(log.maxHeartRate != null ? String(log.maxHeartRate) : '');
 
-  // ─── Share card refs (off-screen render targets) ─────────────────────
-  const squareCardRef = useRef<View>(null);
-  const storyCardRef = useRef<View>(null);
-  const [isSharing, setIsSharing] = useState(false);
-  const [shareShowMap, setShareShowMap] = useState(true);
-  const [shareShowSplits, setShareShowSplits] = useState(false);
-
-  const handleShare = async (format: ShareCardFormat = 'square') => {
-    if (isSharing) return;
-    if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    }
-    setIsSharing(true);
-    const ref = format === 'story' ? storyCardRef : squareCardRef;
-    const ok = await captureAndShareRun({
-      viewRef: ref,
-      filename: `zeal-run-${log.id}.png`,
-    });
-    setIsSharing(false);
-    if (!ok && Platform.OS !== 'web') {
-      void notice('Share unavailable', 'Could not open the share sheet. Please try again.');
-    }
-  };
+  const [sharing, setSharing] = useState(false);
+  const adventYearJoined = useAdventStore((s) => s.joinedYear);
 
   const handleStartEdit = () => {
     setEditRating(log.rating);
@@ -375,42 +355,7 @@ export default function RunSummary({
         </GroupedSection>
       )}
 
-      {/* ─── Share buttons (both modes) ──────────────────────────────── */}
-      {log.route.length >= 2 && (
-        <GroupedSection title="Share image" style={styles.flush} groupStyle={group}>
-          <SwitchRow label="Map background" value={shareShowMap} onValueChange={setShareShowMap} />
-          {log.splits.length > 0 ? (
-            <SwitchRow
-              label={`Split markers (${log.splitUnit === 'metric' ? '1 km' : '1 mi'})`}
-              value={shareShowSplits}
-              onValueChange={setShareShowSplits}
-            />
-          ) : null}
-        </GroupedSection>
-      )}
-      <View style={styles.shareRow}>
-        <View style={{ flex: 1 }}>
-          <Button
-            variant="secondary"
-            icon="image"
-            label="Share Post"
-            fullWidth
-            disabled={isSharing}
-            onPress={() => handleShare('square')}
-          />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Button
-            variant="secondary"
-            icon="image"
-            label="Share Story"
-            fullWidth
-            disabled={isSharing}
-            onPress={() => handleShare('story')}
-          />
-        </View>
-        {isSharing && <ActivityIndicator size="small" color={accent} style={{ marginLeft: 8 }} />}
-      </View>
+      <Button variant="secondary" icon="image" label="Share" fullWidth onPress={() => setSharing(true)} testID="run-share" />
 
       {/* ─── Action buttons ──────────────────────────────────────────── */}
       {!hideActions && mode === 'post_run' && (
@@ -475,30 +420,7 @@ export default function RunSummary({
         />
       )}
 
-      {/* ─── Off-screen share card render targets ────────────────────── */}
-      {/* Rendered at left:-9999 so they snapshot correctly but are invisible */}
-      <View pointerEvents="none" style={styles.offscreen} collapsable={false}>
-        <ShareCard
-          ref={squareCardRef}
-          log={log}
-          format="square"
-          accent={accent}
-          showRoute
-          showMap={shareShowMap}
-          showSplits={shareShowSplits}
-        />
-      </View>
-      <View pointerEvents="none" style={styles.offscreen} collapsable={false}>
-        <ShareCard
-          ref={storyCardRef}
-          log={log}
-          format="story"
-          accent={accent}
-          showRoute
-          showMap={shareShowMap}
-          showSplits={shareShowSplits}
-        />
-      </View>
+      <ShareViewer visible={sharing} onClose={() => setSharing(false)} pages={sharing ? [...adventSharePages(log, run?.runHistory ?? [], adventYearJoined), ...runSharePages(log, accent)] : []} />
     </View>
     </DrawerLookContext.Provider>
   );
@@ -553,20 +475,9 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     paddingVertical: 6,
   },
-  shareRow: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
-  },
   actionRow: {
     flexDirection: 'row',
     gap: 10,
     marginTop: 4,
-  },
-  offscreen: {
-    position: 'absolute',
-    left: -9999,
-    top: -9999,
-    opacity: 0,
   },
 });

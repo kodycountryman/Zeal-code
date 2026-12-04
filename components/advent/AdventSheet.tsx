@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, Share, Modal, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle } from 'react-native-svg';
@@ -12,9 +12,8 @@ import Trinket, { TRINKETS } from '@/components/advent/Trinket';
 import { useAdventDoors } from '@/services/adventDoors';
 import { adventColor } from '@/theme/advent';
 import { space, text } from '@/theme';
-import { ADVENT_SHARE } from '@/components/medals/shareStyles';
-import MedalShareCard from '@/components/medals/MedalShareCard';
-import { captureAndShareCard } from '@/services/medalShare';
+import ShareViewer from '@/components/share/ShareViewer';
+import { medalShareText, medalSharePages, type ShareMedal } from '@/components/share/medalSharePages';
 import { FONT, IOS_TEXT, TYPE_SIZE } from '@/theme/type';
 import { drawerNative } from '@/theme/drawer';
 import {
@@ -61,11 +60,14 @@ export default function AdventSheet({ visible, onClose, advent, onStartRun }: Pr
   const toOpen = advent.days.filter((d) => d.done && !opened.includes(d.day)).map((d) => d.day);
   const [looking, setLooking] = useState<AdventDay | null>(null);
 
-  const cardRef = useRef<View>(null);
+  const [sharing, setSharing] = useState(false);
   const bestTier = earned.length > 0 ? earned[earned.length - 1] : null;
-  const share = async () => {
-    // With a medal earned, share it as a poster image; otherwise (or if capture fails) share text.
-    if (bestTier && (await captureAndShareCard(cardRef, `zeal-advent-${advent.year}.png`, 'Share your Advent medal'))) return;
+  const medal: ShareMedal | null = bestTier
+    ? { kind: 'advent', tier: bestTier, year: advent.year, progress: `${advent.totalMiles.toFixed(1)} of 100 mi · ${advent.daysDone} of 24 days` }
+    : null;
+  const share = () => {
+    // With a medal earned, share it as an image; otherwise share text.
+    if (medal) { setSharing(true); return; }
     Share.share({
       message: `Advent Run ${advent.year}: ${advent.totalMiles.toFixed(1)} of 100 miles, ${advent.daysDone} of 24 days done. Run with me on Zeal+!`,
     }).catch(() => {});
@@ -79,7 +81,6 @@ export default function AdventSheet({ visible, onClose, advent, onStartRun }: Pr
     </DrawerHeaderButton>
   );
 
-  const tierName = MEDAL_TIERS.find((t) => t.tier === bestTier)?.label ?? '';
   return (
     <Drawer
       visible={visible}
@@ -91,20 +92,6 @@ export default function AdventSheet({ visible, onClose, advent, onStartRun }: Pr
       rightContent={shareButton}
       bleed
     >
-      {bestTier ? (
-        <View style={{ position: 'absolute', left: -2000, top: 0 }} pointerEvents="none">
-          <MedalShareCard
-            ref={cardRef}
-            art={<AdventMedal tier={bestTier} size={170} />}
-            gradient={ADVENT_SHARE.gradient}
-            glow={ADVENT_SHARE.glow}
-            eyebrow={`ADVENT RUN ${advent.year}`}
-            title={`${tierName} Medal`}
-            name="Christmas run challenge"
-            stat={`${advent.totalMiles.toFixed(1)} of 100 mi · ${advent.daysDone} of 24 days`}
-          />
-        </View>
-      ) : null}
       <View style={styles.root}>
         <LinearGradient colors={[DEEP_RED, swatch.forest800, swatch.forest900, DEEP_RED]} locations={[0, 0.4, 0.88, 1]} style={StyleSheet.absoluteFill} />
         <Snowfall height={900} count={26} />
@@ -192,6 +179,7 @@ export default function AdventSheet({ visible, onClose, advent, onStartRun }: Pr
         </View>
       </View>
       <TrinketViewer day={looking} onClose={() => setLooking(null)} />
+      {medal ? <ShareViewer visible={sharing} onClose={() => setSharing(false)} pages={medalSharePages(medal)} fallbackText={medalShareText(medal)} /> : null}
     </Drawer>
   );
 }

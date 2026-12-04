@@ -32,7 +32,7 @@
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Zeal tracks your GPS location in the background during an active run so your route, distance, and pace continue updating accurately when you lock your screen or switch to another app mid-run.",
         "NSLocationAlwaysUsageDescription": "Zeal tracks your GPS location in the background during an active run so your route, distance, and pace continue updating accurately when you lock your screen or switch apps mid-run.",
         "NSPhotoLibraryUsageDescription": "Zeal accesses your photo library for two purposes: (1) to let you choose a profile picture from your camera roll, and (2) to attach a workout photo as proof-of-completion for the 75 Hard challenge.",
-        "NSCameraUsageDescription": "Zeal uses your camera to photograph your workout as proof-of-completion for the 75 Hard challenge.",
+        "NSCameraUsageDescription": "Zeal uses your camera to photograph your workout as proof-of-completion for the 75 Hard challenge, and to take a photo for a card you share.",
         "NSMicrophoneUsageDescription": "Zeal does not record audio. Its audio library, which plays your run voice cues, includes microphone support.",
         "NSMotionUsageDescription": "Zeal uses motion data to support activity tracking and training insights when you grant permission.",
         "UIBackgroundModes": [

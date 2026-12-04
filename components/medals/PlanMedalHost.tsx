@@ -1,9 +1,7 @@
-import React, { useEffect, useRef } from 'react';
-import { View, Share, StyleSheet } from 'react-native';
+import React, { useEffect, useState } from 'react';
 import PopupCard from '@/components/ui/PopupCard';
-import MedalShareCard from '@/components/medals/MedalShareCard';
-import { captureAndShareCard } from '@/services/medalShare';
-import { PLAN_SHARE_GRADIENTS as SHARE_GRADIENTS } from '@/components/medals/shareStyles';
+import ShareViewer from '@/components/share/ShareViewer';
+import { medalShareText, medalSharePages, type ShareMedal } from '@/components/share/medalSharePages';
 import PlanMedalArt from '@/components/medals/PlanMedalArt';
 import { Snowfall } from '@/components/advent/ChristmasEffects';
 import { useAppContext } from '@/context/AppContext';
@@ -24,6 +22,7 @@ export default function PlanMedalHost() {
   const loaded = usePlanMedalStore((s) => s.loaded);
   const prompted = usePlanMedalStore((s) => s.prompted);
   const markPrompted = usePlanMedalStore((s) => s.markPrompted);
+  const [sharing, setSharing] = useState(false);
 
   const plans = [ctx.activePlan, ctx.activeRunPlan];
   const key = plans.map((p) => (p ? `${p.id}:${progressOf(p).done}/${progressOf(p).total}` : '-')).join('|');
@@ -44,18 +43,12 @@ export default function PlanMedalHost() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, loaded, celebrate]);
 
-  const cardRef = useRef<View>(null);
   if (!celebrate) return null;
   const label = tierLabel(celebrate.tier);
-  const share = async () => {
-    // Preferred: the poster as an image. If capture fails, fall back to a text share.
-    const ok = await captureAndShareCard(cardRef, `zeal-medal-${celebrate.planId}.png`, 'Share your medal');
-    if (ok) return;
-    Share.share({
-      message: `I earned a ${label} medal for finishing ${celebrate.planName} on Zeal+! ${celebrate.daysDone} of ${celebrate.daysTotal} days (${celebrate.pct}%).`,
-    }).catch(() => {});
+  const medal: ShareMedal = {
+    kind: 'plan', tier: celebrate.tier, mode: celebrate.mode, planName: celebrate.planName,
+    daysDone: celebrate.daysDone, daysTotal: celebrate.daysTotal, pct: celebrate.pct,
   };
-  const g = SHARE_GRADIENTS[celebrate.tier];
   return (
     <PopupCard
       visible
@@ -64,29 +57,12 @@ export default function PlanMedalHost() {
       title={`${label} medal earned`}
       message={`${celebrate.planName}\n${celebrate.daysDone} of ${celebrate.daysTotal} days · ${celebrate.pct}%\nIt's saved on your profile.`}
       actions={[{ label: 'Done', onPress: clear, testID: 'plan-medal-done' }]}
-      link={{ label: 'Share', onPress: share, testID: 'plan-medal-share' }}
+      link={{ label: 'Share', onPress: () => setSharing(true), testID: 'plan-medal-share' }}
       backdrop={<Snowfall height={900} count={18} subtle />}
       dismissOnBackdrop={false}
       testID="plan-medal-celebration"
     >
-      {/* Off-screen poster that the Share button captures as an image. */}
-      <View style={styles.offscreen} pointerEvents="none">
-        <MedalShareCard
-          ref={cardRef}
-          art={<PlanMedalArt tier={celebrate.tier} mode={celebrate.mode} size={170} />}
-          gradient={g.gradient}
-          glow={g.glow}
-          eyebrow="PLAN FINISHED"
-          title={`${label} Medal`}
-          name={celebrate.planName}
-          stat={`${celebrate.daysDone} of ${celebrate.daysTotal} days · ${celebrate.pct}%`}
-        />
-      </View>
+      <ShareViewer visible={sharing} onClose={() => setSharing(false)} pages={medalSharePages(medal)} fallbackText={medalShareText(medal)} />
     </PopupCard>
   );
 }
-
-
-const styles = StyleSheet.create({
-  offscreen: { position: 'absolute', left: -2000, top: 0 },
-});

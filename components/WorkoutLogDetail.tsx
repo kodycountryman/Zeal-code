@@ -6,8 +6,8 @@ import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import Button from '@/components/Button';
 import GlassCard from '@/components/GlassCard';
-import PostWorkoutShareCard from '@/components/PostWorkoutShareCard';
-import { captureAndShareWorkout } from '@/services/workoutShareService';
+import ShareViewer from '@/components/share/ShareViewer';
+import { workoutSharePages } from '@/components/share/workoutSharePages';
 import { GroupedSection, ListRow, FieldRow, NotesRow } from '@/components/drawers/GroupedList';
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking, type WorkoutLog } from '@/context/WorkoutTrackingContext';
@@ -72,19 +72,8 @@ export default function WorkoutLogDetail() {
     tracking.setSelectedLogId(null);
   }, [tracking]);
 
-  // The share card is drawn off screen and captured as an image.
-  const shareCardRef = useRef<View | null>(null);
-  const [isSharing, setIsSharing] = useState(false);
-  const share = useCallback(async () => {
-    if (isSharing) return;
-    haptic.medium();
-    setIsSharing(true);
-    try {
-      await captureAndShareWorkout({ viewRef: shareCardRef });
-    } finally {
-      setIsSharing(false);
-    }
-  }, [isSharing]);
+  const [sharing, setSharing] = useState(false);
+  const share = useCallback(() => { haptic.medium(); setSharing(true); }, []);
 
   const handleRemove = useCallback(() => {
     if (!log) return;
@@ -336,16 +325,12 @@ export default function WorkoutLogDetail() {
               <Text style={[text.footnote, styles.footnote, { color: colors.textMuted }]}>Logged manually</Text>
             )}
 
-            <Button label="Share" icon="image" variant="secondary" fullWidth loading={isSharing} onPress={share} testID="log-detail-share" />
+            <Button label="Share" icon="image" variant="secondary" fullWidth onPress={share} testID="log-detail-share" />
             <Button label="Delete Workout" icon="trash" variant="secondary" destructive fullWidth onPress={handleRemove} testID="log-detail-delete" />
           </View>
         )}
     </Drawer>
-    {visible ? (
-      <View pointerEvents="none" style={styles.shareCardHost} collapsable={false}>
-        <PostWorkoutShareCard ref={shareCardRef} log={log} accent={accent} />
-      </View>
-    ) : null}
+    <ShareViewer visible={visible && sharing && !!log} onClose={() => setSharing(false)} pages={sharing && log ? workoutSharePages(log, accent) : []} />
     </>
   );
 }
@@ -368,5 +353,4 @@ const styles = StyleSheet.create({
   ratingBox: { flex: 1, minHeight: TOUCH_MIN, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: radius.sub },
   ratingLegend: { flexDirection: 'row', justifyContent: 'space-between' },
   footnote: { textAlign: 'center' },
-  shareCardHost: { position: 'absolute', left: -9999, top: -9999, opacity: 0 },
 });
