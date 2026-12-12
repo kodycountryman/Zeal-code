@@ -40,7 +40,7 @@ Fact that drives the order: the public App Store listing still shows **1.0** (ch
 | 12 | 27. Plans overhaul and visual refresh | later | Ideas pass |
 | 13 | 28. Run: route planner and extras (spec first) | later | Routing source |
 | 14 | 29. Friends and Community (spec first) | later | Spec, privacy |
-| 15 | 31. Live Activity and Dynamic Island | after 23E sign-off | Device for testing |
+| 15 | 31. Live Activity, finish and prove it (already built) | after 23E sign-off | A real phone |
 | 16 | 32. Run Replay video | after 31 | Real phone with a run that has a route |
 
 ---
@@ -766,26 +766,26 @@ Done when:
 - [x] Seen on the simulator, exported images shown to the owner
 - [x] `tsc`, `audit:theme`, `audit:drawers` pass
 
-### Phase 31: Live Activity and Dynamic Island for workouts and runs
-Status: **PLANNED** (spec approved in questions 2026-12-11; build not started; waits for sign-off of 23E)
+### Phase 31: Live Activity and Dynamic Island, finish and prove it
+Status: **PLANNED** (found already built 2026-12-11; needs a real-phone check and polish)
 
-Goal: during a workout or run, the lock screen and Dynamic Island show what matters and let you act without opening the app.
+What already exists (found in the code, not new work): `targets/widget/` (ZealLiveActivityWidget with lock screen and Dynamic Island, `LogNextSetIntent`, shared session store), `modules/zeal-live-activity` (JS bridge) and `plugins/withLiveActivity.js`. A workout shows the next exercise and set, a rest line that drains and shifts green to red, a countdown and a Log button; a run shows live stats. The build already signs `com.kodycountryman.zealplus.LiveActivity`.
 
-Owner decisions 2026-12-11: lifting shows all four of: rest countdown ring, current exercise and set (e.g. "Bench 3/5" with what is next), a Log Set button on the lock screen, and workout elapsed time.
+Owner wish 2026-12-11 (what the lifting activity must show): rest countdown ring, current exercise and set (e.g. Bench 3/5) with what is next, a Log Set button on the lock screen, workout elapsed time.
 
 Plan:
-- Native widget extension (ActivityKit + SwiftUI) inside `modules/` with an Expo config plugin; one Live Activity type with two layouts (lift, run). Dynamic Island compact, expanded and minimal views.
-- JS bridge: start, update and end calls from `WorkoutTrackingContext` (lift) and the run tracker (run: time, distance, pace). Rest timer sends its end time so the ring counts down on its own without per-second pushes.
-- Log Set / Skip rest buttons: App Intents (iOS 17+) that write the set into the shared store and wake the app; falls back to opening the app if the intent cannot run.
-- Behind a dev flag (breaker panel) until it passes on a real phone. Live Activities do not appear in the simulator reliably, so a device test is required.
-- Risks: needs a new native target and entitlements (`NSSupportsLiveActivities`), so one native rebuild and an EAS check; battery and update limits (about 16 updates an hour budget unless the end time is used); the intent-to-app handoff for Log Set.
+- Check each of the four against the existing layout and list what is missing (elapsed time and set count are the likely gaps; a ring instead of a bar if wanted).
+- The widget's fallback accent is the old orange (`#f87116`, hard-coded in Swift); follow the app accent (the blue trial) or the chosen style color.
+- Test on a real phone: start, update, rest, Log Set from the lock screen, end, cancel, force quit (no stuck activity). The simulator does not show Live Activities reliably.
+- Confirm a run activity updates while the phone is locked and that the 2026-12 Run changes (walk, intervals) show correctly.
+- Keep behind a flag until the device pass is clean.
 
 Done when:
-- [ ] A lift shows rest ring, exercise and set, elapsed time on the lock screen and in the island (screenshots on a device)
-- [ ] Log Set from the lock screen adds the set; Skip rest ends the rest
-- [ ] A run shows time, distance, pace and updates while the phone is locked
-- [ ] Ending or cancelling a workout or run removes the activity; a crash or force quit does not leave a stuck one
-- [ ] `tsc`, `audit:theme`, a release build passes `check:release`
+- [ ] The four wished items are on the lock screen and in the island (device screenshots)
+- [ ] Log Set from the lock screen adds the set and starts its rest
+- [ ] A run shows time, distance, pace while locked
+- [ ] Ending or cancelling removes the activity; a force quit leaves nothing stuck
+- [ ] Accent matches the app; `tsc` and `check:release` pass
 
 ### Phase 32: Run Replay (shareable flyover video)
 Status: **PLANNED** (spec approved in questions 2026-12-11; build not started)
