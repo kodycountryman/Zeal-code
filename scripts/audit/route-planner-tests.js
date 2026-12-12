@@ -194,6 +194,21 @@ test('trimming keeps step positions pointing at the same place', async () => {
   assert.ok(route.points.length < 14);
 });
 
+test('tapped pins snap onto the line, and a lone tap snaps onto a path', async () => {
+  const offRoad = R.offsetPoint(START, 1, 25);
+  const shifting = async (from, to) => {
+    const leg = await fakeFetcher(1.1)(from, to);
+    const nudge = (p) => ({ latitude: p.latitude + 0.0001, longitude: p.longitude }); // the road is ~11 m north
+    return { ...leg, points: leg.points.map(nudge) };
+  };
+  const route = await R.buildRoute([offRoad, R.offsetPoint(offRoad, 0, 500)], shifting, 'tap');
+  assert.ok(R.distanceMeters(route.waypoints[0], route.points[0]) < 0.5);
+  assert.ok(R.distanceMeters(route.waypoints[1], route.points[route.points.length - 1]) < 0.5);
+  const snapped = await R.snapToPath(offRoad, shifting);
+  assert.ok(R.distanceMeters(snapped, offRoad) > 5, 'did not move');
+  assert.equal(await R.snapToPath(offRoad, async () => null), null);
+});
+
 test('markers sit at each mile or kilometer along the line', () => {
   const end = R.offsetPoint(START, 0, 5200);
   const line = [];

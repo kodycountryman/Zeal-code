@@ -5,9 +5,17 @@ import { METERS_PER_MILE, type RunLog } from '@/types/run';
 
 /**
  * Advent Run: 100 miles before Christmas. One distance per day, Dec 1 to 24.
- * The card is offered every year from two weeks before December through Dec 6;
- * once joined it shows a progress banner through Dec 27.
+ * The card is offered every year from two weeks before December through Dec 24 (the last
+ * door); once joined it shows a progress banner through Dec 27.
+ *
+ * Catching up after a late sign-up: in the launch year (2026) a late joiner can log missed runs
+ * by hand or pull them from Apple Health. From 2027 on only Apple Health counts, so hand-logged
+ * runs stop counting toward the challenge.
  */
+
+/** The last year hand-logged runs count toward the challenge. After it, Health data only. */
+export const ADVENT_MANUAL_BACKFILL_LAST_YEAR = 2026;
+export const manualBackfillAllowed = (year: number): boolean => year <= ADVENT_MANUAL_BACKFILL_LAST_YEAR;
 
 export const ADVENT_MILES = [
   3.1, 4, 5, 3.1, 6, 3.1, 3.1, 4, 5, 4, 3.1, 6, 3.1, 3.1, 4, 5, 4, 3.1, 8, 3.1, 3.1, 4, 4, 6.2,
@@ -76,6 +84,8 @@ export interface AdventState {
   today: AdventDay | null;
   /** The day Start Run should target: today's if still open, otherwise null. */
   targetDay: AdventDay | null;
+  /** Joined with doors already missed: how they can catch up (null when there is nothing to catch up). */
+  catchUp: { manual: boolean; health: boolean; missed: number } | null;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -93,7 +103,7 @@ export function computeAdvent(now: Date, joinedYear: number | null, runs: RunLog
   const joined = joinedYear === year;
 
   let phase: AdventPhase = 'hidden';
-  const inJoinWindow = (month === 11 && day >= 17) || (month === 12 && day <= 6);
+  const inJoinWindow = (month === 11 && day >= 17) || (month === 12 && day <= 24);
   if (joined) {
     if (month < 12) phase = month === 11 && day >= 17 ? 'upcoming' : 'hidden';
     else phase = day <= 24 ? 'active' : day <= 27 ? 'finale' : 'hidden'; // gone two days after Christmas
@@ -105,6 +115,8 @@ export function computeAdvent(now: Date, joinedYear: number | null, runs: RunLog
   // added up per day, so a 2 mile walk and a 2 mile run on one day count as a 4 mile day.
   const byDate = new Map<string, number>();
   for (const r of runs) {
+    // After the launch year only Apple Health data counts, not runs typed in by hand.
+    if (!manualBackfillAllowed(year) && r.source === 'manual' && !r.importedFrom) continue;
     if (r.date < dateKey(year, 12, 1) || r.date > dateKey(year, 12, 31)) continue;
     byDate.set(r.date, (byDate.get(r.date) ?? 0) + r.distanceMeters / METERS_PER_MILE);
   }
@@ -147,6 +159,7 @@ export function computeAdvent(now: Date, joinedYear: number | null, runs: RunLog
   }
 
   const today = days.find((d) => d.date === todayKey) ?? null;
+  const missed = days.filter((d) => d.status === 'missed').length;
   return {
     phase,
     year,
@@ -156,6 +169,7 @@ export function computeAdvent(now: Date, joinedYear: number | null, runs: RunLog
     daysDone: days.filter((d) => d.done).length,
     today,
     targetDay: today && !today.done ? today : null,
+    catchUp: joined && phase === 'active' && missed > 0 ? { manual: manualBackfillAllowed(year), health: true, missed } : null,
   };
 }
 

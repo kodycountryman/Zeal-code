@@ -4,6 +4,7 @@ import MapKit
 // ─────────────────────────────────────────────────────────────────
 // Expo Module — walking directions from Apple MapKit (MKDirections).
 //
+//   nearbyPlaces(center, radius)  trails, greenways and parks near a point (Apple Maps search).
 //   walkingRoute(from, to)  one walking leg between two points: the line, the
 //                           distance and time, and the turn steps (text from Apple,
 //                           street names included, plus where on the line each starts).
@@ -26,6 +27,48 @@ public class ZealRouteModule: Module {
         Name("ZealRoute")
 
         Function("isAvailable") { () -> Bool in true }
+
+
+        // Trails, greenways and parks around a point, nearest first. Apple Maps search, no key.
+        AsyncFunction("nearbyPlaces") { (center: [String: Double], radius: Double) async throws -> [[String: Any]] in
+            let middle = try self.coordinate(center)
+            let span = max(500.0, min(radius, 25000.0))
+            let region = MKCoordinateRegion(center: middle, latitudinalMeters: span * 2, longitudinalMeters: span * 2)
+            let here = CLLocation(latitude: middle.latitude, longitude: middle.longitude)
+            let keywords = ["trail", "greenway", "park", "preserve", "nature", "trailhead", "riverwalk", "boardwalk"]
+            var found: [String: [String: Any]] = [:]
+
+            for query in ["running trail", "greenway trail", "park"] {
+                let request = MKLocalSearch.Request()
+                request.naturalLanguageQuery = query
+                request.region = region
+                request.resultTypes = .pointOfInterest
+                guard let response = try? await MKLocalSearch(request: request).start() else { continue }
+                for item in response.mapItems {
+                    guard let name = item.name, !name.isEmpty else { continue }
+                    let lower = name.lowercased()
+                    let category = item.pointOfInterestCategory
+                    let isPark = category == .park || category == .nationalPark
+                    let named = keywords.contains { lower.contains($0) }
+                    guard isPark || named else { continue }
+                    let coord = item.placemark.coordinate
+                    let away = here.distance(from: CLLocation(latitude: coord.latitude, longitude: coord.longitude))
+                    if away > span { continue }
+                    let kind = (lower.contains("trail") || lower.contains("greenway") || lower.contains("riverwalk") || lower.contains("boardwalk")) ? "trail" : "park"
+                    found[name + "|" + String(format: "%.3f,%.3f", coord.latitude, coord.longitude)] = [
+                        "name": name,
+                        "kind": kind,
+                        "latitude": coord.latitude,
+                        "longitude": coord.longitude,
+                        "distanceMeters": away,
+                    ]
+                }
+            }
+            return found.values
+                .sorted { ($0["distanceMeters"] as? Double ?? 0) < ($1["distanceMeters"] as? Double ?? 0) }
+                .prefix(20)
+                .map { $0 }
+        }
 
         AsyncFunction("walkingRoute") { (from: [String: Double], to: [String: Double]) async throws -> [String: Any]? in
             let request = MKDirections.Request()

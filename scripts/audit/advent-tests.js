@@ -44,6 +44,29 @@ test('doorFilledBy names the door a new run opens', () => {
   assert.strictEqual(door && door.day, 10);
 });
 
+test('sign-up stays open through Dec 24, closed after', () => {
+  const at = (d) => A.computeAdvent(new Date(2026, 11, d, 12), null, []).phase;
+  assert.strictEqual(at(10), 'invite');
+  assert.strictEqual(at(24), 'invite');
+  assert.strictEqual(at(25), 'hidden');
+});
+test('a late joiner gets catch-up options in 2026: by hand and from Health', () => {
+  const late = new Date(2026, 11, 15, 12);
+  const s = A.computeAdvent(late, 2026, []);
+  assert.deepStrictEqual(s.catchUp, { manual: true, health: true, missed: 14 });
+  assert.strictEqual(A.computeAdvent(now, null, []).catchUp, null); // not joined
+  assert.strictEqual(A.computeAdvent(new Date(2026, 11, 1, 12), 2026, []).catchUp, null); // nothing missed yet
+});
+test('hand-logged runs count in 2026 but not from 2027; Health imports always count', () => {
+  const miles3 = 3.1 * MILE;
+  const run = (year, extra) => ({ id: 'x', date: `${year}-12-04`, distanceMeters: miles3, ...extra });
+  assert.strictEqual(A.computeAdvent(new Date(2026, 11, 10, 12), 2026, [run(2026, { source: 'manual' })]).days[3].done, true);
+  const next = new Date(2027, 11, 10, 12);
+  assert.strictEqual(A.computeAdvent(next, 2027, [run(2027, { source: 'manual' })]).days[3].done, false);
+  assert.strictEqual(A.computeAdvent(next, 2027, [run(2027, { source: 'manual', importedFrom: 'health' })]).days[3].done, true);
+  assert.strictEqual(A.computeAdvent(next, 2027, [run(2027, { source: 'gps' })]).days[3].done, true);
+  assert.deepStrictEqual(A.computeAdvent(next, 2027, []).catchUp, { manual: false, health: true, missed: 9 });
+});
 console.log(`advent: ${passed} tests passed`);
 
 // Intervals begun partway through a run start from that moment.

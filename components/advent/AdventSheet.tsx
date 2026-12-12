@@ -9,6 +9,10 @@ import { LightString, Snowfall } from '@/components/advent/ChristmasEffects';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import AdventDoorway from '@/components/advent/AdventDoorway';
 import Trinket, { TRINKETS } from '@/components/advent/Trinket';
+import { useAppContext } from '@/context/AppContext';
+import { useSyncHealthNow } from '@/components/HealthAutoSync';
+import { useLogRun } from '@/services/logRun';
+import { toast } from '@/services/toast';
 import { useAdventDoors } from '@/services/adventDoors';
 import { adventColor } from '@/theme/advent';
 import { space, text } from '@/theme';
@@ -20,6 +24,7 @@ import {
   MEDAL_TIERS,
   daysToChristmas,
   earnedTiers,
+  manualBackfillAllowed,
   todayForAdvent,
   useAdventStore,
   type AdventDay,
@@ -59,6 +64,25 @@ export default function AdventSheet({ visible, onClose, advent, onStartRun }: Pr
   const opened = doorsYear === advent.year ? openedDays : [];
   const toOpen = advent.days.filter((d) => d.done && !opened.includes(d.day)).map((d) => d.day);
   const [looking, setLooking] = useState<AdventDay | null>(null);
+  const { healthConnected } = useAppContext();
+  const syncHealth = useSyncHealthNow();
+  const openLogRun = useLogRun((s) => s.open);
+  const [importing, setImporting] = useState(false);
+  const importFromHealth = async () => {
+    if (!healthConnected) {
+      toast.info('Connect Apple Health in Settings first');
+      return;
+    }
+    setImporting(true);
+    try {
+      const added = await syncHealth();
+      toast.success(added > 0 ? `Imported ${added} ${added === 1 ? 'run' : 'runs'} from Health` : 'No new runs in Health');
+    } catch {
+      toast.error('Could not read Apple Health');
+    } finally {
+      setImporting(false);
+    }
+  };
 
   const [sharing, setSharing] = useState(false);
   const bestTier = earned.length > 0 ? earned[earned.length - 1] : null;
@@ -148,7 +172,7 @@ export default function AdventSheet({ visible, onClose, advent, onStartRun }: Pr
             ))}
           </View>
           <Text style={styles.footnote}>
-            Missed a day? Any later run that covers its distance makes it up. GPS, treadmill, manual and Health runs count.
+            Missed a day? Any later run that covers its distance makes it up. {manualBackfillAllowed(advent.year) ? 'GPS, treadmill, manual and Health runs count.' : 'GPS, treadmill and Apple Health runs count.'}
           </Text>
 
           {/* Medals */}
@@ -165,6 +189,28 @@ export default function AdventSheet({ visible, onClose, advent, onStartRun }: Pr
               );
             })}
           </View>
+
+          {/* Late sign-up: catch up on doors already missed */}
+          {advent.catchUp ? (
+            <View style={styles.catchUp} testID="advent-catchup">
+              <Text style={styles.catchUpTitle}>Catch up</Text>
+              <Text style={styles.catchUpBody}>
+                {advent.catchUp.manual
+                  ? `${advent.catchUp.missed} ${advent.catchUp.missed === 1 ? 'door is' : 'doors are'} still shut. Because this is the first year, you can log runs by hand or import them from Apple Health. From next year only Apple Health counts.`
+                  : `${advent.catchUp.missed} ${advent.catchUp.missed === 1 ? 'door is' : 'doors are'} still shut. Import your runs from Apple Health to fill them.`}
+              </Text>
+              <Pressable onPress={importFromHealth} disabled={importing} style={styles.catchUpBtn} accessibilityRole="button" testID="advent-import-health">
+                <PlatformIcon name="heart-pulse" size={16} color={WHITE} />
+                <Text style={styles.catchUpBtnText}>{importing ? 'Importing…' : 'Import from Apple Health'}</Text>
+              </Pressable>
+              {advent.catchUp.manual ? (
+                <Pressable onPress={() => { onClose(); setTimeout(openLogRun, 350); }} style={styles.catchUpBtn} accessibilityRole="button" testID="advent-log-run">
+                  <PlatformIcon name="plus" size={16} color={WHITE} />
+                  <Text style={styles.catchUpBtnText}>Log a past run</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
 
           {/* Join / leave */}
           {joined ? (
@@ -319,6 +365,11 @@ const styles = StyleSheet.create({
   medalBlurb: { color: white(0.6), fontSize: TYPE_SIZE.mini, textAlign: 'center' },
   startBtn: { marginTop: 14, height: 50, borderRadius: radiusStep.r25, backgroundColor: RED, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
   startText: { color: WHITE, ...IOS_TEXT.headline },
+  catchUp: { marginTop: 24, padding: space[4], borderRadius: radiusStep.r26, backgroundColor: white(0.1), gap: space[2] },
+  catchUpTitle: { color: WHITE, ...IOS_TEXT.headline },
+  catchUpBody: { color: white(0.8), ...IOS_TEXT.subheadline },
+  catchUpBtn: { flexDirection: 'row', gap: space[2], height: 44, borderRadius: radiusStep.r26, backgroundColor: white(0.18), alignItems: 'center', justifyContent: 'center' },
+  catchUpBtnText: { color: WHITE, ...IOS_TEXT.subheadline, ...FONT.semibold },
   joinBtn: { marginTop: 28, height: 52, borderRadius: radiusStep.r26, backgroundColor: RED, alignItems: 'center', justifyContent: 'center' },
   joinText: { color: WHITE, ...IOS_TEXT.headline },
   leaveBtn: { marginTop: 28, alignItems: 'center', paddingVertical: 10 },

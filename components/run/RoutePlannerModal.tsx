@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Linking, Modal, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import MapGlassButton from '@/components/run/MapGlassButton';
@@ -11,7 +11,7 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { askText } from '@/services/confirm';
 import { toast } from '@/services/toast';
-import { isRoutingAvailable, walkingRoute } from '@/modules/zeal-route/src';
+import { isRoutingAvailable, nearbyPlaces, walkingRoute, type NearbyPlace } from '@/modules/zeal-route/src';
 import {
   LOOP_PRESETS,
   METERS_PER_KM,
@@ -25,7 +25,9 @@ import {
   generateOutAndBack,
   legFromNative,
   nextBearing,
+  distanceMeters,
   routeMarkers,
+  snapToPath,
   type LatLng,
   type PlannedRoute,
   type RouteKind,
@@ -99,6 +101,10 @@ export default function RoutePlannerModal({
   const [error, setError] = useState<string | null>(null);
   const [here, setHere] = useState<LatLng | null>(null);
   const [targetMeters, setTargetMeters] = useState(5000);
+  const [places, setPlaces] = useState<NearbyPlace[]>([]);
+  const [place, setPlace] = useState<NearbyPlace | null>(null);
+  const placesCenter = useRef<LatLng | null>(null);
+  const placesAt = useRef(0);
   const bearing = useRef<number | null>(null);
   const requestId = useRef(0);
   const lastRequestAt = useRef(0);
@@ -112,6 +118,7 @@ export default function RoutePlannerModal({
     setError(null);
     setBusy(false);
     bearing.current = null;
+    setPlace(null);
     if (initialRoute) {
       setRoute(initialRoute);
       setWaypoints(initialRoute.waypoints);
@@ -139,6 +146,29 @@ export default function RoutePlannerModal({
       cancelled = true;
     };
   }, [visible]);
+
+  // Trails and parks around the map, from Apple Maps. Refreshed when the map moves far.
+  const loadPlaces = useCallback((center: LatLng) => {
+    const last = placesCenter.current;
+    if (last && distanceMeters(last, center) < 3000) return;
+    if (Date.now() - placesAt.current < 2500) return;
+    placesCenter.current = center;
+    placesAt.current = Date.now();
+    void nearbyPlaces(center, 10000).then((found) => {
+      setPlaces((prev) => {
+        const seen = new Set(found.map((f) => `${f.name}|${f.latitude.toFixed(3)}`));
+        return [...found, ...prev.filter((p) => !seen.has(`${p.name}|${p.latitude.toFixed(3)}`))].slice(0, 40);
+      });
+    });
+  }, []);
+  useEffect(() => {
+    if (visible && here && available) loadPlaces(here);
+  }, [visible, here, available, loadPlaces]);
+
+  const driveTo = useCallback((target: NearbyPlace) => {
+    const url = `http://maps.apple.com/?daddr=${target.latitude},${target.longitude}&dirflg=d&q=${encodeURIComponent(target.name)}`;
+    void Linking.openURL(url).catch(() => toast.error('Could not open Maps'));
+  }, []);
 
   const fitToRoute = useCallback((points: LatLng[]) => {
     if (points.length < 2) return;
@@ -173,8 +203,16 @@ export default function RoutePlannerModal({
       const id = ++requestId.current;
       if (points.length < 2) {
         setRoute(null);
-        setBusy(false);
         setError(null);
+        if (points.length === 1) {
+          setBusy(true);
+          const snapped = await snapToPath(points[0], fetchLeg);
+          if (id !== requestId.current) return;
+          setBusy(false);
+          if (snapped) setWaypoints([snapped]);
+        } else {
+          setBusy(false);
+        }
         return;
       }
       setBusy(true);
@@ -182,15 +220,19 @@ export default function RoutePlannerModal({
       const built = await buildRoute(points, fetchLeg, 'tap');
       if (id !== requestId.current) return;
       setBusy(false);
-      if (built) setRoute(built);
-      else setError(failMessage);
+      if (built) {
+        setRoute(built);
+        setWaypoints(built.waypoints); // pins sit on the path
+      } else {
+        setError(failMessage);
+      }
     },
     [fetchLeg],
   );
 
   const generate = useCallback(
-    async (kind: 'loop' | 'out_and_back', meters: number, reshuffle: boolean) => {
-      const start = waypoints[0] ?? here;
+    async (kind: 'loop' | 'out_and_back', meters: number, reshuffle: boolean, startOverride?: LatLng) => {
+      const start = startOverride ?? waypoints[0] ?? here;
       if (!start) {
         setError('Allow location, or tap the map to choose a start.');
         return;
@@ -211,7 +253,7 @@ export default function RoutePlannerModal({
         return;
       }
       setRoute(result);
-      setWaypoints(result.waypoints);
+      setWaypoints([result.waypoints[0]]);
       const miss = (result.distanceMeters - meters) / meters;
       if (Math.abs(miss) > 0.1) {
         setError(`Closest fit is ${formatRouteDistance(result.distanceMeters, units)}. Try Shuffle for another shape.`);
@@ -220,23 +262,39 @@ export default function RoutePlannerModal({
     [fetchLeg, here, units, waypoints],
   );
 
+  const moveStart = useCallback(
+    async (raw: LatLng) => {
+      // Loop modes: the start snaps to a path and a new loop is made from it.
+      const id = ++requestId.current;
+      setBusy(true);
+      setError(null);
+      const snapped = (await snapToPath(raw, fetchLeg)) ?? raw;
+      if (id !== requestId.current) return;
+      setRoute(null);
+      setWaypoints([snapped]);
+      if (mode !== 'tap') void generate(mode as 'loop' | 'out_and_back', targetMeters, true, snapped);
+    },
+    [fetchLeg, generate, mode, targetMeters],
+  );
+
   const onMapPress = useCallback(
-    (event: { nativeEvent: { coordinate: LatLng } }) => {
+    async (event: { nativeEvent: { coordinate: LatLng } }) => {
       if (!available) return;
-      const point = event.nativeEvent.coordinate;
+      setPlace(null);
+      const raw = event.nativeEvent.coordinate;
       if (mode !== 'tap') {
-        // In loop modes a tap sets the start and makes a new loop from there.
-        setRoute(null);
-        setWaypoints([point]);
+        void moveStart(raw);
         return;
       }
+      // Magnetic: the new point lands on the nearest street or path.
+      const point = (await snapToPath(raw, fetchLeg)) ?? raw;
       setWaypoints((prev) => {
         const next = [...prev, point];
         void runTap(next);
         return next;
       });
     },
-    [available, mode, runTap],
+    [available, fetchLeg, mode, moveStart, runTap],
   );
 
   const pickMode = useCallback(
@@ -341,6 +399,7 @@ export default function RoutePlannerModal({
             toolbarEnabled={false}
             onPress={onMapPress}
             onMapReady={showHere}
+            onRegionChangeComplete={(r: { latitude: number; longitude: number }) => loadPlaces({ latitude: r.latitude, longitude: r.longitude })}
             loadingEnabled
             loadingBackgroundColor={isDark ? swatch.gray875 : swatch.gray25}
           >
@@ -354,20 +413,43 @@ export default function RoutePlannerModal({
                 </View>
               </Marker>
             ))}
+            {places.map((pl) => (
+              <Marker
+                key={`place-${pl.name}-${pl.latitude.toFixed(4)}`}
+                coordinate={pl}
+                anchor={{ x: 0.5, y: 0.5 }}
+                tracksViewChanges={false}
+                onPress={(e: { stopPropagation?: () => void }) => {
+                  e.stopPropagation?.();
+                  setPlace(pl);
+                }}
+              >
+                <View style={[styles.place, { backgroundColor: swatch.green500, borderColor: WHITE }]}>
+                  <PlatformIcon name={pl.kind === 'trail' ? 'footprints' : 'leaf'} size={13} color={WHITE} />
+                </View>
+              </Marker>
+            ))}
             {waypoints.map((w, i) => (mode !== 'tap' && i > 0 ? null : (
               <Marker
                 key={`wp-${i}-${w.latitude.toFixed(5)}-${w.longitude.toFixed(5)}`}
                 coordinate={w}
                 anchor={{ x: 0.5, y: 0.5 }}
-                draggable={mode === 'tap'}
+                draggable
                 tracksViewChanges={false}
                 onDragEnd={(e: { nativeEvent: { coordinate: LatLng } }) => {
-                  const next = waypoints.map((p, j) => (j === i ? e.nativeEvent.coordinate : p));
+                  const dropped = e.nativeEvent.coordinate;
+                  if (mode !== 'tap') {
+                    void moveStart(dropped);
+                    return;
+                  }
+                  const next = waypoints.map((p, j) => (j === i ? dropped : p));
                   setWaypoints(next);
                   void runTap(next);
                 }}
               >
-                <View style={[styles.pin, { backgroundColor: i === 0 ? swatch.green500 : ROUTE_LINE, borderColor: WHITE }]} />
+                <View style={styles.pinHit}>
+                  <View style={[styles.pin, { backgroundColor: i === 0 ? swatch.green500 : ROUTE_LINE, borderColor: WHITE }]} />
+                </View>
               </Marker>
             )))}
           </MapView>
@@ -385,6 +467,37 @@ export default function RoutePlannerModal({
             </TouchableOpacity>
           </MapGlassButton>
         </View>
+
+        {place && (
+          <GlassCard shell radius={radiusStep.r26} style={[styles.placeCard, { top: insets.top + space[2] + 52 }]}>
+            <View style={styles.placeText}>
+              <Text style={[styles.placeName, { color: colors.text }]} numberOfLines={1}>{place.name}</Text>
+              <Text style={[styles.placeMeta, { color: colors.textMuted }]}>
+                {`${place.kind === 'trail' ? 'Trail' : 'Park'}  ·  ${formatRouteDistance(here ? distanceMeters(here, place) : place.distanceMeters, units)} away`}
+              </Text>
+            </View>
+            <View style={styles.placeActions}>
+              <Button label="Directions" icon="compass" variant="secondary" size="sm" onPress={() => driveTo(place)} testID="planner-place-directions" />
+              <Button
+                label="Plan here"
+                icon="footprints"
+                variant="primary"
+                size="sm"
+                onPress={() => {
+                  const target = place;
+                  setPlace(null);
+                  try {
+                    mapRef.current?.animateToRegion({ latitude: target.latitude, longitude: target.longitude, latitudeDelta: 0.02, longitudeDelta: 0.02 }, 400);
+                  } catch {
+                    // Map not ready.
+                  }
+                  void moveStart(target);
+                }}
+                testID="planner-place-plan"
+              />
+            </View>
+          </GlassCard>
+        )}
 
         <GlassCard shell radius={radiusStep.r30} style={[styles.panel, { bottom: insets.bottom + space[3] }]}>
           <GlassSegments
@@ -474,6 +587,13 @@ const styles = StyleSheet.create({
   stepperValue: { ...IOS_TEXT.subheadline, ...FONT.semibold, minWidth: 64, textAlign: 'center', fontVariant: ['tabular-nums'] },
   actions: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   pin: { ...circle(16), borderWidth: 2 },
+  pinHit: { ...circle(36), alignItems: 'center', justifyContent: 'center' },
+  place: { ...circle(26), borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  placeCard: { position: 'absolute', left: space[3], right: space[3], padding: space[3], gap: space[2] },
+  placeText: { gap: 2 },
+  placeName: { ...IOS_TEXT.headline, ...FONT.semibold },
+  placeMeta: { ...IOS_TEXT.footnote, ...FONT.regular },
+  placeActions: { flexDirection: 'row', gap: space[2] },
   mile: { ...circle(20), borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   mileText: { ...IOS_TEXT.caption1, ...FONT.bold, color: black(1) },
 });

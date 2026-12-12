@@ -23,7 +23,18 @@ export interface NativeRouteLeg {
   steps: NativeRouteStep[];
 }
 
+export interface NearbyPlace {
+  name: string;
+  /** 'trail' for trails and greenways, 'park' for parks and preserves. */
+  kind: 'trail' | 'park';
+  latitude: number;
+  longitude: number;
+  /** Straight-line distance from the point searched around. */
+  distanceMeters: number;
+}
+
 interface ZealRouteNative {
+  nearbyPlaces(center: { latitude: number; longitude: number }, radiusMeters: number): Promise<NearbyPlace[]>;
   isAvailable(): boolean;
   walkingRoute(
     from: { latitude: number; longitude: number },
@@ -51,5 +62,18 @@ export async function walkingRoute(
     return (await native.walkingRoute(from, to)) ?? null;
   } catch {
     return null;
+  }
+}
+
+/** Trails, greenways and parks near a point, nearest first. Empty when unavailable. */
+export async function nearbyPlaces(
+  center: { latitude: number; longitude: number },
+  radiusMeters: number,
+): Promise<NearbyPlace[]> {
+  if (!native?.nearbyPlaces) return [];
+  try {
+    return (await native.nearbyPlaces(center, radiusMeters)) ?? [];
+  } catch {
+    return [];
   }
 }

@@ -160,6 +160,19 @@ function newId(): string {
 }
 
 /**
+ * Pulls a tapped point onto the nearest street or path (Apple snaps the start of a walking
+ * leg). Asks for a short leg east, then north, and returns where that leg begins. Null when
+ * Apple has no path near the point.
+ */
+export async function snapToPath(point: LatLng, fetchLeg: LegFetcher): Promise<LatLng | null> {
+  for (const bearing of [Math.PI / 2, 0, Math.PI]) {
+    const leg = await fetchLeg(point, offsetPoint(point, bearing, 60));
+    if (leg && leg.points.length) return leg.points[0];
+  }
+  return null;
+}
+
+/**
  * Joins the legs between consecutive waypoints. Returns null when there are fewer than
  * two waypoints or when any leg has no route. Legs are requested together (they don't
  * depend on each other).
@@ -212,11 +225,20 @@ export async function buildRoute(
       distance = Math.max(0, distance - (pathLengthMeters(points) - pathLengthMeters(cleanPoints)));
     }
   }
+  // Tapped routes keep their pins where the line actually is (on the path), not where the
+  // finger landed.
+  const snapped: LatLng[] | null =
+    kind === 'tap'
+      ? [
+          (legs[0] as RouteLeg).points[0],
+          ...(legs as RouteLeg[]).map((leg) => leg.points[leg.points.length - 1]),
+        ]
+      : null;
   return {
     id: newId(),
     name,
     kind,
-    waypoints,
+    waypoints: snapped ?? waypoints,
     points: cleanPoints,
     steps: cleanSteps,
     distanceMeters: distance,
