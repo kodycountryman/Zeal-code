@@ -7,6 +7,7 @@ import { IS_IOS_27, LIGHT_LOOK, LIQUID_GLASS_CARDS } from '@/constants/platform'
 import { useBreaker } from '@/services/breakers';
 import GlassEdge from '@/components/GlassEdge';
 import SurfaceLayers from '@/components/ui/SurfaceLayers';
+import { usePressScale } from '@/components/ui/PressScale';
 import { card as cardTheme } from '@/theme';
 import { radiusStep } from '@/theme/shape';
 
@@ -36,6 +37,7 @@ export default function GlassCard({
   radius = cardTheme.radius,
 }: Props) {
   const { colors, isDark } = useZealTheme();
+  const pressScale = usePressScale();
 
   const borderColor = colors.glass.cardBorder;
   // Lower opacity so UIGlassEffect / BlurView shows through
@@ -85,7 +87,7 @@ export default function GlassCard({
 
   if (onPress) {
     return (
-      <TouchableOpacity style={cardStyle} onPress={onPress} activeOpacity={activeOpacity} testID={testID} onLayout={onLayout}>
+      <TouchableOpacity style={[cardStyle, pressScale.style]} onPress={onPress} onPressIn={pressScale.onPressIn} onPressOut={pressScale.onPressOut} activeOpacity={activeOpacity} testID={testID} onLayout={onLayout}>
         {showGlass ? glass : faux ? fauxGlass : null}
         {children}
       </TouchableOpacity>

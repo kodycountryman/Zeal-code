@@ -23,8 +23,8 @@ The app is feature-rich; the goal now is that it looks and works the same for ev
 
 | Order | Phase | Status | Why here |
 | --- | --- | --- | --- |
-| 1 | **29. Look-alike glass for every phone below iOS 27 and Android** (new) | **ACTIVE** | Owner: super important. Those phones see a different, flatter app |
-| 2 | **30. Cross-platform bug and lag sweep** (new) | NEXT | A tester on Android hit real bugs (see phase) |
+| 1 | **29. Look-alike glass for every phone below iOS 27 and Android** (new) | **SIGNED OFF** | Owner: super important. Those phones see a different, flatter app |
+| 2 | **30. Cross-platform bug and lag sweep** (new) | **ACTIVE** next | A tester on Android hit real bugs (see phase) |
 | 3 | Sign-off pass (no new work): Phase 28 guided runs, Phase 33 Health import, Phase 20B, Phase 23R voice, Phase 35 (tentative) | WAITING | Needs a real phone, outdoors for 28 |
 | 4 | 36. Remodel the finish screens and Insights (was 34) | PLANNED | Restyle once, after glass is settled |
 | 5 | 37. Share cards redesign (was 30) | LATER | |
@@ -757,7 +757,7 @@ Status: **LATER** (ideas first)
 Done when: agreed mockups, then each screen seen built.
 
 ### Phase 29: Look-alike glass for every phone below iOS 27 and Android
-Status: **ACTIVE** (owner 2026-12-12, first in the fine-tuning roadmap)
+Status: **SIGNED OFF** (owner, 2026-12-12; the real older-iPhone and Android smoothness check is still unproven and stays on the Phase 30 sweep)
 
 Why: `constants/platform.ts` sets `LIGHT_LOOK = !IS_IOS_27`, so every phone below iOS 27 and all of Android get solid cards and menus with no blur or sheen ("the lighter look"), added to stop old phones stuttering. Those people see a flatter, different app. Real Liquid Glass shipped in iOS 26 but the app only turns it on at 27.
 
@@ -777,6 +777,10 @@ Wave 1 DONE 2026-12-12 (not signed off): `FORCE_OLDER_LOOK` in `constants/platfo
 Wave 2 DONE 2026-12-12 (not signed off): the dock Plus menu is now ONE glass card with six rows and hairline dividers (`FloatingDock.tsx`, used by every phone without the native iOS 27 bar) instead of six separate pills; the sheet surface on those phones (`BaseDrawer.tsx`, `FauxSheetBackground`) gets the same soft top wash, rim and sheen as the cards. Seen with the older look forced: Plus menu, Build Workout drawer opened from it. Not yet: other pop-ups and menus (`PopupCard`, `Blur` users), press feedback (wave 3). Could not reproduce "Plus does not start building a workout" on iOS (that is Phase 30, Android).
 
 Wave 3 DONE 2026-12-12 (not signed off): one look for every phone without real glass. `theme/surface.ts` holds the values (wash, rim and sheen per kind: card, sheet, menu, popup, control, bar); `components/ui/SurfaceLayers.tsx` is the only code that draws it. Used by `GlassCard`, the drawer sheet (`BaseDrawer`), the shared `GlassView` (so the dock pill, Plus button, toasts, tip banner, pop-ups, mode toggle and swipe rows follow automatically, and the live-blur fallback is gone on these phones) and the Plus menu (through `GlassCard`). New check `npm run audit:surfaces` fails if any other file imports `expo-blur`, `expo-glass-effect`, draws a `<GlassEdge`, or reads the surface tokens. Proof: changing one token (wash colour to red, then put back) recoloured Home cards, the week strip, the dock, the Plus button, the Plus menu and a drawer together. Still hand-set, by design (colours, not surfaces): dividers and chip fills read `colors.glass.*`; plain `colors.card` fills on small rows. Not done: press feedback (spring and press shimmer) and any real older-phone or Android check. Fixes found by the owner on screen the same day: the pill rim drew as an ellipse on the dock, Plus button and Workout/Run toggle (rim radius now capped to half the shorter side in `GlassEdge`); on older phones the Run settings gear sat inside the toggle pill, now its own round glass button beside it like the native bar (`train.tsx`); the live run map was cut off under the overlay header with its Expand button hidden, now the live screen holds the header row's space (`run.tsx`).
+
+Wave 4 DONE 2026-12-12: press feedback for the look-alike glass. `components/ui/PressScale.tsx` (`usePressScale`) gives cards and the Plus button a small spring shrink while held; values in `press` in `theme/motion.ts`; does nothing on iOS 27 (real glass has its own touch response). Seen: cards and the Plus menu still work with the older look forced; the press animation itself is not captured (cannot screenshot mid-press).
+
+Splash and login: `assets/images/splash.png` and `app/login.tsx` (logo-blue.png) are already blue in the code (commit b43c316). The orange splash on the simulator is the OLD native build; the splash is baked into the native app, so it turns blue only after the next native build (EAS builds are blocked until Jan 1 2027; a local Xcode build also works).
 
 Needs: a way to force the pre-27 look on the 27 simulator (a Breaker Panel switch in devFlags), and ideally one real older iPhone and one Android phone for the final check.
 

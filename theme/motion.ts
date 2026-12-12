@@ -30,3 +30,14 @@ export const haptic = {
   warning: () => { void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning); },
   error: () => { void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error); },
 } as const;
+
+/**
+ * Press feedback for controls on phones with no real glass (the look-alike glass of Phase 29). Real glass gets its
+ * own touch shimmer from the system, so these only apply below iOS 27 and on Android.
+ */
+export const press = {
+  /** Scale while a card or button is held down. */
+  scale: 0.97,
+  /** Spring used going down and coming back. */
+  spring: { speed: 40, bounciness: 6 },
+} as const;

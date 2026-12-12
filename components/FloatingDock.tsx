@@ -36,6 +36,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { BreakerGlass } from '@/components/BreakerGlass';
 import Blur from '@/components/ui/Blur';
 import GlassCard from '@/components/GlassCard';
+import { usePressScale } from '@/components/ui/PressScale';
 import { useRouter, usePathname } from 'expo-router';
 import RunDockControls from '@/components/run/RunDockControls';
 import { useRunDock } from '@/services/runDock';
@@ -104,6 +105,7 @@ export default function FloatingDock() {
   const dotPulseStyle = useAnimatedStyle(() => ({ opacity: dotOpacity.value }));
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const plusPress = usePressScale();
   // Legacy RN Animated for the menu modal (unchanged from previous version)
   const fadeAnim = useRef(new RNAnimated.Value(0)).current;
   const slideAnim = useRef(new RNAnimated.Value(30)).current;
@@ -405,9 +407,11 @@ export default function FloatingDock() {
           <TouchableOpacity
             ref={tourPlusRef as any}
             onPress={handlePlusPress}
+            onPressIn={plusPress.onPressIn}
+            onPressOut={plusPress.onPressOut}
             testID="dock-plus"
             activeOpacity={0.85}
-            style={styles.plusTouchable}
+            style={[styles.plusTouchable, plusPress.style]}
           >
             <BreakerGlass breaker="floatingGlass"
               intensity={isDark ? 70 : 55}
