@@ -856,7 +856,7 @@ Owner decisions (2026-12-12):
 
 Waves:
 - Wave 1 (built 2026-12-12, reworked same day): one Activity drawer with a Calendar | List switch, opened from the calendar icon in the Home strip (icon enlarged; the card row was removed). List has search, then three native pop-up pills (30D / Type / Source). Type is one choice, not several. The Workout tab had no way to open the old calendar, so its unused mount was removed (`FullCalendarModal` is now unused). Not yet: "Not imported" rows, custom date range, swipe actions.
-- Wave 2: import review pop-up, dedupe, progress.
+- Wave 2 (built 2026-12-12): with "Ask before importing" on (default, in Settings under the Health row), opening the app scans Health (last 30 days, at most every 3 hours) and opens a review sheet when something new exists: checklist, new ones ticked, 30 days / 6 months / 1 year / All picker, route sketch on runs, Import N or Not now. Skipped items are remembered and shown unticked later; they do not bring the sheet back alone. Import runs in batches with a progress bar and ends with a toast. Same de-duplication as the silent sync; Zeal's copy always wins. Settings also has "Review workouts to import". Seen on the simulator with sample rows only (Health has no data there); the real scan and import need a phone with Health data. Not yet: "Not imported" rows inside All Activity.
 - Wave 3: swipe actions, Hide from stats, Ask before importing switch, polish.
 
 Also shipped 2026-12-12 (run fixes): tap the map on a run summary opens a full-screen map; the pace chart shades stretches with no GPS. Still open: why the first half of a run had no GPS, and records that look wrong after a run recorded on both Zeal and a watch.

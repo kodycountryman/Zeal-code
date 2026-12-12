@@ -10,6 +10,7 @@ import PlanSheets from '@/components/plan/PlanSheets';
 import ZealTipBanner from '@/components/ZealTipBanner';
 import { ToastHost } from '@/components/ui';
 import LogRunDrawer from '@/components/drawers/LogRunDrawer';
+import HealthImportReviewDrawer from '@/components/drawers/HealthImportReviewDrawer';
 import LogWorkoutDrawer from '@/components/drawers/LogWorkoutDrawer';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useLogRun } from '@/services/logRun';
@@ -59,6 +60,7 @@ function TabsWithPaywall() {
       <ZealTipBanner />
       <ToastHost />
       <LogRunSheet />
+      <HealthImportReviewDrawer />
       <LogWorkoutSheet />
       <PlanSheets />
       <UnsavedRunGate />

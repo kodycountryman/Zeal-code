@@ -173,6 +173,221 @@ export async function syncFromHealth(deps: SyncDeps, opts: { force?: boolean } =
   }
 }
 
+// ─── Review before importing ─────────────────────────────────────────────────
+//
+// With "Ask before importing" on (the default), opening the app does not add anything silently.
+// It scans Health, and when something new is found it opens the review sheet: a checklist,
+// everything ticked, with a choice of how far back to look. Skipped items are remembered, so
+// the sheet only returns when something new arrives.
+
+const DISMISSED_KEY = '@zeal_health_dismissed_v1';
+const ASK_FIRST_KEY = '@zeal_health_ask_first_v1';
+const REVIEW_CHECK_KEY = '@zeal_health_review_check_v1';
+const MAX_DISMISSED = 2000;
+const REVIEW_DAYS = 30;
+
+export type ReviewDays = 30 | 180 | 365 | 3650;
+
+/** One workout in Health that Zeal does not have yet. */
+export interface HealthCandidate {
+  id: string;
+  kind: 'run' | 'workout';
+  activityType: string;
+  startDate: string;
+  endDate: string;
+  durationSeconds: number;
+  distanceMeters?: number;
+  calories?: number;
+  /** Device name, e.g. "Amazfit" or "Apple Watch". */
+  source: string;
+  /** The Zeal style it would become (workouts only). */
+  style: string;
+  /** Skipped before. Listed, but not ticked. */
+  skipped: boolean;
+}
+
+interface ReviewState {
+  open: boolean;
+  loading: boolean;
+  days: ReviewDays;
+  candidates: HealthCandidate[];
+  askFirst: boolean;
+  /** Set while an import runs. */
+  progress: { done: number; total: number } | null;
+  hydrate: () => Promise<void>;
+  setAskFirst: (value: boolean) => void;
+  close: () => void;
+}
+
+export const useHealthReview = create<ReviewState>((set) => ({
+  open: false,
+  loading: false,
+  days: REVIEW_DAYS,
+  candidates: [],
+  askFirst: true,
+  progress: null,
+  hydrate: async () => {
+    try {
+      const raw = await AsyncStorage.getItem(ASK_FIRST_KEY);
+      if (raw !== null) set({ askFirst: raw === '1' });
+    } catch {
+      // ignore
+    }
+  },
+  setAskFirst: (value) => {
+    set({ askFirst: value });
+    void AsyncStorage.setItem(ASK_FIRST_KEY, value ? '1' : '0');
+  },
+  close: () => set({ open: false }),
+}));
+
+async function readDismissed(): Promise<Set<string>> {
+  try {
+    const raw = await AsyncStorage.getItem(DISMISSED_KEY);
+    return new Set<string>(raw ? (JSON.parse(raw) as string[]) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+/** Remembers that these were skipped, so they do not bring the sheet back by themselves. */
+export async function dismissHealthCandidates(ids: string[]): Promise<void> {
+  const all = await readDismissed();
+  ids.forEach((id) => all.add(id));
+  await AsyncStorage.setItem(DISMISSED_KEY, JSON.stringify(Array.from(all).slice(-MAX_DISMISSED)));
+}
+
+/** What Health has that Zeal does not, newest first, same de-duplication as the silent sync. */
+export async function scanHealth(deps: Pick<SyncDeps, 'workouts' | 'runs' | 'mapStyle'>, days: number): Promise<HealthCandidate[]> {
+  if (!healthService.isConnected()) return [];
+  const [sessions, seenRaw, dismissed] = await Promise.all([
+    healthService.getRecentWorkouts(days, days > 365 ? 3000 : 1000),
+    AsyncStorage.getItem(IMPORTED_IDS_KEY),
+    readDismissed(),
+  ]);
+  const seen = new Set<string>(seenRaw ? (JSON.parse(seenRaw) as string[]) : []);
+
+  const zealSpans = [
+    ...deps.workouts.filter((w) => w.startTime).map((w) => toSpan(w.startTime as string, w.duration, w.endTime)),
+    ...deps.runs.map((r) => toSpan(r.startTime, r.durationSeconds / 60, r.endTime)),
+  ];
+  const undated = deps.workouts.filter((w) => !w.startTime);
+
+  const accepted: { span: { start: number; end: number }; session: (typeof sessions)[number] }[] = [];
+  for (const s of sessions) {
+    if (seen.has(s.id)) continue;
+    if (isZealSource(s.sourceId, s.sourceName)) continue;
+    if (isTrivial(s.activityType, s.duration)) continue;
+    const span = { start: s.startDate.getTime(), end: s.endDate.getTime() };
+    if (zealSpans.some((z) => isSameSession(span, z))) continue;
+    if (undated.some((u) => matchesUndatedLog(localDate(s.startDate), s.duration, u.date, u.duration))) continue;
+    if (accepted.some((a) => isSameSession(span, a.span))) continue;
+    accepted.push({ span, session: s });
+  }
+
+  return accepted
+    .map(({ session: s }): HealthCandidate => ({
+      id: s.id,
+      kind: importKind(s.activityType, s.distanceMeters) === 'run' ? 'run' : 'workout',
+      activityType: s.activityType,
+      startDate: s.startDate.toISOString(),
+      endDate: s.endDate.toISOString(),
+      durationSeconds: Math.max(60, Math.round((s.endDate.getTime() - s.startDate.getTime()) / 1000)),
+      distanceMeters: s.distanceMeters,
+      calories: s.calories,
+      source: sourceLabel(s.sourceName),
+      style: deps.mapStyle(s.activityType),
+      skipped: dismissed.has(s.id),
+    }))
+    .sort((a, b) => (a.startDate < b.startDate ? 1 : -1));
+}
+
+/** Looks at the last 30 days (at most every few hours) and opens the sheet when something new turned up. */
+export async function checkHealthForReview(deps: Pick<SyncDeps, 'workouts' | 'runs' | 'mapStyle'>, opts: { force?: boolean } = {}): Promise<void> {
+  const review = useHealthReview.getState();
+  if (!review.askFirst || review.open || review.progress || inFlight || !healthService.isConnected()) return;
+  if (!opts.force) {
+    const last = Number(await AsyncStorage.getItem(REVIEW_CHECK_KEY)) || null;
+    if (!shouldAutoSync(last)) return;
+  }
+  inFlight = true;
+  try {
+    const candidates = await scanHealth(deps, REVIEW_DAYS);
+    await AsyncStorage.setItem(REVIEW_CHECK_KEY, String(Date.now()));
+    if (candidates.some((c) => !c.skipped)) {
+      useHealthReview.setState({ open: true, days: REVIEW_DAYS, candidates, loading: false });
+    }
+  } catch (e) {
+    __DEV__ && console.log('[HealthReview] scan failed:', e);
+  } finally {
+    inFlight = false;
+  }
+}
+
+/** Opens the sheet for a different look-back; called from the sheet's own picker and from Settings. */
+export async function loadHealthReview(deps: Pick<SyncDeps, 'workouts' | 'runs' | 'mapStyle'>, days: ReviewDays): Promise<void> {
+  useHealthReview.setState({ open: true, loading: true, days });
+  try {
+    const candidates = await scanHealth(deps, days);
+    useHealthReview.setState({ candidates, loading: false });
+  } catch {
+    useHealthReview.setState({ loading: false });
+  }
+}
+
+/** Adds the chosen ones in small batches so a long history shows progress and never freezes the app. */
+export async function importHealthCandidates(
+  deps: Pick<SyncDeps, 'importRuns' | 'importWorkouts'>,
+  chosen: HealthCandidate[],
+): Promise<number> {
+  if (chosen.length === 0) return 0;
+  useHealthReview.setState({ progress: { done: 0, total: chosen.length } });
+  const seenRaw = await AsyncStorage.getItem(IMPORTED_IDS_KEY);
+  const seen = new Set<string>(seenRaw ? (JSON.parse(seenRaw) as string[]) : []);
+  let added = 0;
+  try {
+    for (let i = 0; i < chosen.length; i += 6) {
+      const batch = chosen.slice(i, i + 6);
+      const runItems: Parameters<SyncDeps['importRuns']>[0] = [];
+      const workoutItems: Parameters<SyncDeps['importWorkouts']>[0] = [];
+      for (const c of batch) {
+        if (c.kind === 'run') {
+          runItems.push({
+            id: c.id, startDate: c.startDate, endDate: c.endDate, durationSeconds: c.durationSeconds,
+            distanceMeters: c.distanceMeters as number, calories: c.calories, source: c.source, route: await routeFor(c.id),
+          });
+        } else {
+          workoutItems.push({
+            id: c.id, style: c.style, startDate: c.startDate, endDate: c.endDate,
+            duration: Math.round(c.durationSeconds / 60), calories: c.calories, distanceMeters: c.distanceMeters, source: c.source,
+          });
+        }
+        seen.add(c.id);
+      }
+      added += deps.importRuns(runItems) + deps.importWorkouts(workoutItems);
+      useHealthReview.setState({ progress: { done: Math.min(chosen.length, i + batch.length), total: chosen.length } });
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    await AsyncStorage.setItem(IMPORTED_IDS_KEY, JSON.stringify(Array.from(seen).slice(-MAX_IMPORTED_IDS)));
+    useHealthSyncStatus.setState({ lastImported: added });
+  } finally {
+    useHealthReview.setState({ progress: null });
+  }
+  return added;
+}
+
+/** A small run/walk route for a row's thumbnail. Cached; empty when Health has none. */
+const thumbCache = new Map<string, { latitude: number; longitude: number }[]>();
+export async function routeThumbnail(workoutId: string): Promise<{ latitude: number; longitude: number }[]> {
+  const hit = thumbCache.get(workoutId);
+  if (hit) return hit;
+  const raw = await healthService.getWorkoutRoute(workoutId);
+  const step = Math.max(1, Math.floor(raw.length / 60));
+  const pts = raw.filter((_, i) => i % step === 0).map((p) => ({ latitude: p.latitude, longitude: p.longitude }));
+  thumbCache.set(workoutId, pts);
+  return pts;
+}
+
 // ─── Routes ──────────────────────────────────────────────────────────────
 
 const ROUTE_POINTS = 300;

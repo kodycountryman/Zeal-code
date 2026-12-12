@@ -3,7 +3,7 @@ import { AppState, Platform } from 'react-native';
 import { useAppContext } from '@/context/AppContext';
 import { mapHealthActivityToZealStyle, useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useRun } from '@/context/RunContext';
-import { fillRoutesFromHealth, flushPendingHealthWrites, mergeFromHealth, syncFromHealth, useHealthSyncStatus } from '@/services/healthSync';
+import { checkHealthForReview, fillRoutesFromHealth, flushPendingHealthWrites, mergeFromHealth, syncFromHealth, useHealthReview, useHealthSyncStatus } from '@/services/healthSync';
 
 // Pulls new workouts from Apple Health / Health Connect when the app opens or returns to the
 // foreground (at most every few hours; see healthSync). Renders nothing.
@@ -34,6 +34,13 @@ export default function HealthAutoSync() {
     );
   }, []);
 
+  // "Ask before importing": scan and open the review sheet instead of adding anything silently.
+  const review = useCallback(() => {
+    const { tracking: t, run: r } = latest.current;
+    return checkHealthForReview({ workouts: t.workoutHistory, runs: r.runHistory, mapStyle: mapHealthActivityToZealStyle });
+  }, []);
+  const askFirst = useHealthReview((st) => st.askFirst);
+
   const merge = useCallback((force = false) => {
     const { tracking: t, run: r } = latest.current;
     void fillRoutesFromHealth({ runs: r.runHistory, applyRuns: r.applyHealthRunData });
@@ -43,13 +50,13 @@ export default function HealthAutoSync() {
     );
   }, []);
 
-  useEffect(() => { void useHealthSyncStatus.getState().hydrate(); }, []);
+  useEffect(() => { void useHealthSyncStatus.getState().hydrate(); void useHealthReview.getState().hydrate(); }, []);
 
   useEffect(() => {
     if (!enabled || !ready) return;
     const refresh = () => {
       void flushPendingHealthWrites();
-      void sync(false);
+      void (askFirst ? review() : sync(false));
       void merge(false);
     };
     refresh();
@@ -57,7 +64,7 @@ export default function HealthAutoSync() {
       if (next === 'active') refresh();
     });
     return () => sub.remove();
-  }, [enabled, ready, sync, merge]);
+  }, [enabled, ready, sync, merge, review, askFirst]);
 
   // A session just saved or imported: look for its Health data straight away.
   const count = tracking.workoutHistory.length + run.runHistory.length;

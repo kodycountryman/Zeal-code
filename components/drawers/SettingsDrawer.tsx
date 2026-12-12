@@ -28,7 +28,9 @@ import { showProGate, PRO_GOLD, PRO_STYLES_SET } from '@/services/proGate';
 import { useZealTheme, useAppContext, type NotifPrefs } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { healthService } from '@/services/healthService';
-import { useHealthSyncStatus } from '@/services/healthSync';
+import { loadHealthReview, useHealthReview, useHealthSyncStatus } from '@/services/healthSync';
+import { mapHealthActivityToZealStyle, useWorkoutTracking } from '@/context/WorkoutTrackingContext';
+import { useRun } from '@/context/RunContext';
 import { useSyncHealthNow } from '@/components/HealthAutoSync';
 import { WORKOUT_STYLE_COLORS, WORKOUT_STYLE_DESCRIPTIONS, SEMANTIC } from '@/theme/color';
 import { getStyleConfig, getDurationSteps, slotTitle } from '@/services/workoutConfig';
@@ -255,6 +257,9 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
 
   const syncHealthNow = useSyncHealthNow();
   const healthSyncing = useHealthSyncStatus((s) => s.syncing);
+  const askFirst = useHealthReview((s) => s.askFirst);
+  const trackingForReview = useWorkoutTracking();
+  const runForReview = useRun();
   const healthLastSyncAt = useHealthSyncStatus((s) => s.lastSyncAt);
 
   const runHealthSyncNow = useCallback(async () => {
@@ -635,6 +640,28 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
             onPress={handleHealthToggle}
             testID="settings-health-sync"
           />
+        ) : null}
+        {Platform.OS !== 'web' && ctx.healthConnected ? (
+          <>
+            <SwitchRow
+              label="Ask before importing"
+              subtitle={`Review new ${healthName} workouts before they are added`}
+              value={askFirst}
+              onValueChange={(v) => useHealthReview.getState().setAskFirst(v)}
+              testID="settings-health-ask-first"
+            />
+            <ListRow
+              label="Review workouts to import"
+              icon="clock"
+              iconColor={colors.textSecondary}
+              chevron
+              onPress={() => void loadHealthReview(
+                { workouts: trackingForReview.workoutHistory, runs: runForReview.runHistory, mapStyle: mapHealthActivityToZealStyle },
+                30,
+              )}
+              testID="settings-health-review"
+            />
+          </>
         ) : null}
       </GroupedSection>
 
