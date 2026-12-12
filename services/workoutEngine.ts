@@ -146,7 +146,7 @@ import {
   type DefaultLoadTable,
   type LoadEntry,
 } from '@/mocks/exerciseDatabase';
-import { isExerciseSafe, isMoveNameSafe, hasSafetyRules, parseHealthDetail, type SafetyProfile } from './safety';
+import { areasToWatch, isExerciseSafe, isMoveNameSafe, hasSafetyRules, parseHealthDetail, type SafetyProfile } from './safety';
 import { arrangeForSplit, usesSplitStructure } from './splitStructure';
 import { normalizeEquipment, canDoWith, weightCapFor, capLoad, type EquipmentSelection } from './equipment';
 
@@ -845,6 +845,7 @@ function stage4Scoring(
   trainingLog: TrainingLogEntry[],
   rng: () => number,
   muscleReadiness?: Record<string, number>,
+  safety?: SafetyProfile,
 ): ScoredExercise[] {
   __DEV__ && console.log('[EngineV2] Stage 4: Exercise Selection & Scoring (Style-Aware)');
 
@@ -908,6 +909,9 @@ function stage4Scoring(
         score -= deficit * SCORING_WEIGHTS.readiness_penalty_per_point;
       }
     }
+
+    // A Be careful area ranks moves that load it below ones that don't; they still fill a thin pool.
+    if (safety) score += SCORING_WEIGHTS.careful_area_penalty * areasToWatch(ex, safety).length;
 
     if (usedFamilies.has(ex.variation_family) && ex.variation_family) {
       score += SCORING_WEIGHTS.variation_family_penalty;
@@ -2180,6 +2184,7 @@ export function runEngine(params: EngineParams): EngineResult {
     params.trainingLog ?? [],
     rng,
     params.muscleReadiness,
+    safety,
   );
 
   const CORE_MUSCLES_SET = new Set(['core', 'obliques', 'transverse_abdominis']);
@@ -2209,6 +2214,23 @@ export function runEngine(params: EngineParams): EngineResult {
       return true;
     });
     __DEV__ && console.log('[EngineV2] Core cap applied:', rawScored.length - scored.length, 'exercises removed, maxCore:', maxCoreExercises);
+  }
+
+  // Health settings can leave a day with too little to fill the chosen time (every shoulder move
+  // ruled out on a push day). Pad with the best safe work from the rest of the pool, after the day's own.
+  if (hasSafetyRules(safety)) {
+    const wanted = getExerciseCountForDuration(s1.effectiveStyle, s1.effectiveDuration)?.min ?? (MIN_EXERCISES_PER_STYLE[s1.effectiveStyle] ?? 4);
+    if (scored.length < wanted) {
+      const have = new Set(scored.map(s => s.exercise.id));
+      const widePool = stage3PoolFiltering(s1.effectiveStyle, [], params.availableEquipment, safety, params.muscleReadiness)
+        .filter(ex => !have.has(ex.id) && !dislikedSet.has(ex.id));
+      const extras = stage4Scoring(
+        widePool, targetMuscles, s1.effectiveStyle, s1.effectiveSplit, params.fitnessLevel, params.availableEquipment,
+        prefs, params.trainingLog ?? [], rng, params.muscleReadiness, safety,
+      ).filter(s => !(isStrengthOrBB && s.exercise.primary_muscles.every(m => CORE_MUSCLES_SET.has(m as string))));
+      scored = [...scored, ...extras.slice(0, wanted - scored.length)];
+      __DEV__ && console.log('[EngineV2] Padded thin day to', scored.length, 'exercises from the wider safe pool');
+    }
   }
 
   // Required movements move to the front and the main lifts are named. Custom muscle picks

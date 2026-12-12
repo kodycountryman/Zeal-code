@@ -38,6 +38,7 @@ export const SCORING_WEIGHTS = {
   recency_window_days: 5,
   difficulty_match: 10,
   pattern_diversity: 15,
+  careful_area_penalty: -40,       // a move that loads a Be careful body area ranks below ones that don't
   variation_family_penalty: -20,  // Increased from -8: prevents 6 bench press variants in one workout
   style_popularity_scale: 0.5, // Scales -100..100 → -50..+50 effective score range
   // ── Muscle readiness hybrid gate (Phase 2 closed-loop) ──

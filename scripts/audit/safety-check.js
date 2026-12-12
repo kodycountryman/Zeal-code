@@ -34,22 +34,42 @@ const PROFILES = {
   'injury shoulder (typed "rotator cuff")': [p('injury', 'rotator cuff'), ['Barbell Bench Press', 'Standing Overhead Press', 'Dip']],
   'injury lower back (typed "back pain")': [p('injury', 'back pain'), ['Conventional Deadlift', 'Barbell Back Squat', 'Romanian Deadlift']],
   'injury knee (typed "torn ACL")': [p('injury', 'torn ACL'), ['Barbell Back Squat', 'Walking Lunge', 'Box Jump', 'Conventional Deadlift', 'Trap Bar Deadlift', 'Sumo Deadlift']],
-  'injury elbow + wrist': [p('injury', 'areas:elbow,wrist'), ['Skull Crusher', 'Dip', 'Push-Up', 'Barbell Curl']],
-  'injury hip + ankle + neck': [p('injury', 'areas:hip,ankle,neck'), ['Walking Lunge', 'Box Jump', 'Neck Stretch']],
+  'injury elbow + wrist': [p('injury', 'areas:elbow,wrist;avoid:elbow,wrist'), ['Skull Crusher', 'Dip', 'Push-Up', 'Barbell Curl']],
+  'injury hip + ankle + neck': [p('injury', 'areas:hip,ankle,neck;avoid:hip,ankle,neck'), ['Walking Lunge', 'Box Jump', 'Neck Stretch']],
+  'injury careful, every area': [p('injury', 'areas:shoulder,neck,lower_back,hip,knee,ankle'), ['Barbell Bench Press', 'Box Jump', 'Power Clean']],
   'pregnant, no date': [p('pregnant'), ['Glute Bridge', 'Dead Bug', 'Lying Leg Curl', 'Push-Up', 'Star Jump', 'Chest-to-Bar Pull-Up', 'Treadmill Run', 'Barbell Hip Thrust', 'Barbell Bent-Over Row', 'Trap Bar Deadlift']],
   'pregnant, first trimester': [p('pregnant', '06/20/2027'), ['Box Jump', 'Power Clean', 'Conventional Deadlift']],
   'pregnant, second trimester': [p('pregnant', '03/20/2027'), ['Glute Bridge', 'Lying Leg Curl', 'Bicycle Crunch', 'Star Jump']],
   'pregnant, third trimester': [p('pregnant', '01/10/2027'), ['Push-Up', 'Treadmill Run', 'Dead Bug']],
   postpartum: [p('postpartum'), ['Burpee', 'Box Jump', 'Jump Squat', 'Treadmill Run', 'Outdoor Run', 'Bicycle Crunch']],
-  'chronic pain, knee': [p('chronic_pain', 'areas:knee'), ['Burpee', 'Barbell Back Squat', 'Treadmill Run']],
+  'chronic pain, knee': [p('chronic_pain', 'areas:knee;avoid:knee'), ['Burpee', 'Barbell Back Squat', 'Treadmill Run']],
   'disability, seated only': [p('disability', 'areas:;seated:1'), ['Barbell Back Squat', 'Walking Lunge', 'Push-Up', 'Treadmill Run']],
   beginner: [p('none', '', 'beginner'), ['Power Clean', 'Clean & Jerk', 'Barbell Snatch', 'Front Squat', 'Toes-to-Bar']],
 };
 
 check(safetyLib.pregnancyTrimester('06/20/2027') === 1 && safetyLib.pregnancyTrimester('03/20/2027') === 2
   && safetyLib.pregnancyTrimester('01/10/2027') === 3 && safetyLib.pregnancyTrimester('') === null, 'due date to trimester');
-const round = safetyLib.parseHealthDetail(safetyLib.formatHealthDetail({ areas: ['knee', 'shoulder'], seatedOnly: true, note: 'left; side' }));
-check(round.areas.join() === 'shoulder,knee' && round.seatedOnly && round.note === 'left; side', 'health detail round trip');
+const round = safetyLib.parseHealthDetail(safetyLib.formatHealthDetail({ areas: ['knee', 'shoulder'], avoid: ['knee'], seatedOnly: true, note: 'left; side' }));
+check(round.areas.join() === 'shoulder,knee' && round.avoid.join() === 'knee' && round.seatedOnly && round.note === 'left; side', 'health detail round trip');
+check(safetyLib.parseHealthDetail('areas:knee').avoid.length === 0, 'ticked area defaults to Be careful');
+check(safetyLib.parseHealthDetail('torn ACL').avoid.join() === 'knee', 'typed note stays strict');
+
+// ── 1b. Be careful keeps plain loading moves, Avoid drops them, both drop specific conditions ──
+const byId = (n) => DB.find((e) => e.name === n);
+const careful = p('injury', 'areas:shoulder');
+const avoiding = p('injury', 'areas:shoulder;avoid:shoulder');
+check(safetyLib.isExerciseSafe(byId('Push-Up'), careful) && !safetyLib.isExerciseSafe(byId('Push-Up'), avoiding), 'careful keeps push-up, avoid drops it');
+check(!safetyLib.isExerciseSafe(byId('Barbell Bench Press'), careful), 'careful still drops impingement-tagged bench press');
+check(safetyLib.areasToWatch(byId('Push-Up'), careful).join() === 'shoulder' && safetyLib.areasToWatch(byId('Push-Up'), avoiding).length === 0, 'areasToWatch lists careful areas only');
+check(!safetyLib.isExerciseSafe(byId('Box Jump'), p('injury', 'areas:knee')), 'careful knee still drops impact');
+// A Push Day with every area ticked is no longer left with a few triceps moves.
+{
+  const w = eng.generateWorkout({ style: 'Strength', split: 'Push Day', targetDuration: 60, restSlider: 0.5, availableEquipment: EQUIPS.commercial, sex: 'male', ...p('injury', 'areas:shoulder,neck,lower_back,hip,knee,ankle'), warmUp: false, coolDown: false, recovery: false, addCardio: false, specificMuscles: [], seedOffset: 0 }, null);
+  check(w.workout.length >= 5, `careful push day with all areas has ${w.workout.length} exercises`);
+  // Avoid on every area rules out all pressing, but the chosen time still gets filled.
+  const strict = eng.generateWorkout({ style: 'Strength', split: 'Push Day', targetDuration: 60, restSlider: 0.5, availableEquipment: EQUIPS.commercial, sex: 'male', ...p('injury', 'areas:shoulder,neck,lower_back,hip,knee,ankle;avoid:shoulder,neck,lower_back,hip,knee,ankle'), warmUp: false, coolDown: false, recovery: false, addCardio: false, specificMuscles: [], seedOffset: 0 }, null);
+  check(strict.estimatedDuration >= 51, `avoid-everything push day fills ${strict.estimatedDuration} of 60 min`);
+}
 
 // ── 2. Sweep every path ──
 const byName = new Map(DB.map((e) => [e.name.toLowerCase(), e]));

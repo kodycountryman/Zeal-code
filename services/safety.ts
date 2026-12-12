@@ -35,6 +35,8 @@ export interface SafetyExercise {
 
 export interface HealthDetail {
   areas: BodyArea[];
+  /** Areas set to Avoid; every other ticked area is Be careful. */
+  avoid: BodyArea[];
   /** Disability only: seated and lying movements. */
   seatedOnly: boolean;
   note: string;
@@ -66,8 +68,12 @@ export function parseHealthDetail(detail: string | undefined): HealthDetail {
     const note = noteAt >= 0 ? text.slice(noteAt + 6) : '';
     const [areaPart, ...flags] = (noteAt >= 0 ? text.slice(0, noteAt) : text).split(';');
     const picked = areaPart.slice(6).split(',');
+    const avoidFlag = flags.find(f => f.startsWith('avoid:'));
+    const avoided = avoidFlag ? avoidFlag.slice(6).split(',') : [];
+    const areas = BODY_AREAS.map(a => a.id).filter(id => picked.includes(id));
     return {
-      areas: BODY_AREAS.map(a => a.id).filter(id => picked.includes(id)),
+      areas,
+      avoid: areas.filter(id => avoided.includes(id)),
       seatedOnly: flags.includes('seated:1'),
       note,
     };
@@ -75,14 +81,17 @@ export function parseHealthDetail(detail: string | undefined): HealthDetail {
   const lower = text.toLowerCase();
   return {
     areas: AREA_WORDS.filter(([, words]) => words.test(lower)).map(([area]) => area),
+    // Older typed notes were always handled strictly, so they stay that way.
+    avoid: AREA_WORDS.filter(([, words]) => words.test(lower)).map(([area]) => area),
     seatedOnly: false,
     note: text.trim(),
   };
 }
 
-export function formatHealthDetail({ areas, seatedOnly, note }: HealthDetail): string {
+export function formatHealthDetail({ areas, avoid, seatedOnly, note }: HealthDetail): string {
   const ordered = BODY_AREAS.map(a => a.id).filter(id => areas.includes(id));
-  return `areas:${ordered.join(',')}${seatedOnly ? ';seated:1' : ''}${note ? `;note:${note}` : ''}`;
+  const avoided = ordered.filter(id => avoid.includes(id));
+  return `areas:${ordered.join(',')}${avoided.length ? `;avoid:${avoided.join(',')}` : ''}${seatedOnly ? ';seated:1' : ''}${note ? `;note:${note}` : ''}`;
 }
 
 /** Weeks pregnant from a mm/dd/yyyy due date, or null when it can't be worked out. */
@@ -121,6 +130,9 @@ const AREA_NAMES: Partial<Record<BodyArea, RegExp>> = {
   hip: /lunge|split squat|clean|snatch/i,
 };
 
+/** A plain "<area>_injury" tag means the movement loads the area; any other tag names a specific condition. */
+const isSevereTag = (tag: string) => !tag.endsWith('_injury');
+
 const OLYMPIC = /\b(clean|snatch|jerk)\b/i;
 const IMPACT = /jump|\bhop|\brun\b|running|sprint|skip|burpee|double under|high knees|butt kicks|skater|star jump|plyo|battle rope/i;
 const RUNNING = /\brun\b|running|sprint|shuttle/i;
@@ -129,6 +141,15 @@ const TRUNK_FLEXION = /crunch|sit-up|leg raise|toes-to-bar|knees-to-elbow|russia
 const FACE_DOWN = /lying leg curl|superman|^prone |snow angel|swimming|back extension|foam roll quads/i;
 
 const isImpact = (ex: SafetyExercise) => ex.movement_pattern === 'plyometric' || IMPACT.test(ex.name);
+
+/** Careful areas an allowed movement still loads: the engine ranks these lower and later lightens them. */
+export function areasToWatch(ex: SafetyExercise, profile: SafetyProfile): BodyArea[] {
+  const { specialLifeCase = 'none', specialLifeCaseDetail = '' } = profile;
+  if (!usesBodyAreas(specialLifeCase)) return [];
+  const { areas, avoid } = parseHealthDetail(specialLifeCaseDetail);
+  const tags = ex.contraindication_tags ?? [];
+  return areas.filter(a => !avoid.includes(a) && tags.some(t => AREA_TAGS[a].includes(t)));
+}
 
 /** True when nothing about the profile restricts movements. */
 export function hasSafetyRules({ specialLifeCase, specialLifeCaseDetail, fitnessLevel }: SafetyProfile): boolean {
@@ -176,7 +197,7 @@ export function isExerciseSafe(ex: SafetyExercise, profile: SafetyProfile): bool
 
   if (!usesBodyAreas(specialLifeCase)) return true;
 
-  const { areas, seatedOnly } = parseHealthDetail(specialLifeCaseDetail);
+  const { areas, avoid, seatedOnly } = parseHealthDetail(specialLifeCaseDetail);
 
   if (specialLifeCase === 'chronic_pain') {
     if (advanced || heavySpine || OLYMPIC.test(ex.name) || isImpact(ex)) return false;
@@ -193,7 +214,11 @@ export function isExerciseSafe(ex: SafetyExercise, profile: SafetyProfile): bool
 
   if (OLYMPIC.test(ex.name)) return false;
   for (const area of areas) {
-    if (tags.some(t => AREA_TAGS[area].includes(t))) return false;
+    const careful = !avoid.includes(area);
+    const areaTags = tags.filter(t => AREA_TAGS[area].includes(t));
+    // Avoid drops anything that loads the area. Be careful keeps plain loading moves (the lighter
+    // ones, picked later) and drops specific-condition tags, advanced lifts and the risky patterns.
+    if (areaTags.length > 0 && (!careful || advanced || areaTags.some(isSevereTag))) return false;
     if (AREA_NAMES[area]?.test(ex.name)) return false;
     if ((area === 'knee' || area === 'ankle' || area === 'hip' || area === 'lower_back') && isImpact(ex)) return false;
     if ((area === 'neck' || area === 'lower_back') && heavySpine) return false;
