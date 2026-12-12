@@ -1,5 +1,8 @@
 import React, { useRef, useState, useCallback, useEffect } from 'react';
-import { FlatList, View, Text } from 'react-native';
+import { View, Text } from 'react-native';
+// The gesture-handler list claims the touch, so a sheet or page behind the wheel does not scroll while a finger is on it
+// (Android and phones below iOS 27, where the sheet's own scroll could win). Phase 30.
+import { FlatList, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { LinearGradient } from 'expo-linear-gradient';
 import { WHITE } from '@/theme/color';
 
@@ -132,7 +135,8 @@ export default function WheelPicker<T extends WheelPickerValue = number>({
   const fadeClear = /^#[0-9a-f]{6}$/i.test(fadeColor) ? `${fadeColor}00` : 'transparent';
 
   return (
-    <View style={[containerStyle, bgColor ? { backgroundColor: bgColor } : undefined]}>
+    // Its own gesture root: inside a React Native Modal on Android the app's root does not reach the wheel.
+    <GestureHandlerRootView style={[containerStyle, bgColor ? { backgroundColor: bgColor } : undefined]}>
       <FlatList
         ref={listRef}
         data={values}
@@ -173,6 +177,6 @@ export default function WheelPicker<T extends WheelPickerValue = number>({
           />
         </>
       )}
-    </View>
+    </GestureHandlerRootView>
   );
 }
