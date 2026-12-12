@@ -1,7 +1,8 @@
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
-import { View, Text, StyleSheet, TextInput, Pressable } from 'react-native';
+import { View, Text, StyleSheet, TextInput, Pressable, Platform } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Drawer } from '@/components/ui';
+import WheelPicker from '@/components/WheelPicker';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import {
   GroupedSection,
@@ -61,6 +62,9 @@ function atMidday(d: Date): Date {
   out.setHours(12, 0, 0, 0);
   return out;
 }
+
+const DURATION_HOURS = [0, 1, 2, 3, 4, 5, 6];
+const DURATION_MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
 
 function formatDuration(min: number): string {
   if (min < 60) return `${min} min`;
@@ -288,17 +292,35 @@ export default function LogWorkoutDrawer({ visible, onClose }: Props) {
                   })}
                 </View>
                 <View style={styles.pickerWrap}>
-                  <DateTimePicker
-                    value={new Date(2000, 0, 1, Math.floor(durationMin / 60), durationMin % 60)}
-                    mode="countdown"
-                    minuteInterval={5}
-                    themeVariant={pickerTheme}
-                    onChange={(_e, d) => {
-                      if (!d) return;
-                      const total = d.getHours() * 60 + d.getMinutes();
-                      if (total > 0) setDurationMin(total);
-                    }}
-                  />
+                  {Platform.OS === 'ios' ? (
+                    <DateTimePicker
+                      value={new Date(2000, 0, 1, Math.floor(durationMin / 60), durationMin % 60)}
+                      mode="countdown"
+                      minuteInterval={5}
+                      themeVariant={pickerTheme}
+                      onChange={(_e, d) => {
+                        if (!d) return;
+                        const total = d.getHours() * 60 + d.getMinutes();
+                        if (total > 0) setDurationMin(total);
+                      }}
+                    />
+                  ) : (
+                    // The countdown picker is iPhone-only; Android gets the same two wheels as About Me.
+                    <View style={styles.wheelRow}>
+                      <WheelPicker
+                        values={DURATION_HOURS}
+                        selectedValue={Math.floor(durationMin / 60)}
+                        onValueChange={(h) => { const t = h * 60 + (durationMin % 60); if (t > 0) setDurationMin(t); }}
+                        width={110} visibleItems={3} suffix=" h" textColor={colors.text}
+                      />
+                      <WheelPicker
+                        values={DURATION_MINUTES}
+                        selectedValue={durationMin % 60}
+                        onValueChange={(m) => { const t = Math.floor(durationMin / 60) * 60 + m; if (t > 0) setDurationMin(t); }}
+                        width={110} visibleItems={3} suffix=" min" textColor={colors.text}
+                      />
+                    </View>
+                  )}
                 </View>
               </ExpandRow>
             </GroupedSection>
@@ -480,6 +502,7 @@ export default function LogWorkoutDrawer({ visible, onClose }: Props) {
 }
 
 const styles = StyleSheet.create({
+  wheelRow: { flexDirection: 'row', gap: 16, justifyContent: 'center' },
   pickerWrap: { paddingHorizontal: 8, paddingBottom: 8, alignItems: 'center' },
   quickRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 },
   quickPill: { minWidth: 48, height: 34, paddingHorizontal: 12, borderRadius: radiusStep.r17, alignItems: 'center', justifyContent: 'center' },
