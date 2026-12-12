@@ -8,8 +8,14 @@ import { Platform } from 'react-native';
  * `Platform.Version` is a string such as "27.2" on iOS. The OS version can't
  * change while the app runs, so this is resolved once at module load.
  */
+/**
+ * Dev only: start Metro with `EXPO_PUBLIC_FORCE_OLDER_LOOK=1` to see the pre-iOS 27 / Android look on an
+ * iOS 27 phone or simulator (the only runtime we can install). Always false in release builds.
+ */
+export const FORCE_OLDER_LOOK = __DEV__ && process.env.EXPO_PUBLIC_FORCE_OLDER_LOOK === '1';
+
 export const IS_IOS_27 =
-  Platform.OS === 'ios' && parseInt(String(Platform.Version), 10) >= 27;
+  !FORCE_OLDER_LOOK && Platform.OS === 'ios' && parseInt(String(Platform.Version), 10) >= 27;
 
 /**
  * Card style toggle. `true`: on iOS 27+ cards become dark-tinted Liquid Glass

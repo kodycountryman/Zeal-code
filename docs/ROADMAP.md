@@ -772,6 +772,8 @@ Done when:
 - [ ] The dock Plus menu is one glass card with its rows on every phone (see phase 30 for the Android bug)
 - [ ] `audit:theme`, `audit:drawers` and tsc clean; no new live blur layers
 
+Wave 1 DONE 2026-12-12 (not signed off): `FORCE_OLDER_LOOK` in `constants/platform.ts` (dev only; start Metro with `EXPO_PUBLIC_FORCE_OLDER_LOOK=1` to see the pre-27 look on the iOS 27 simulator; also turns off real glass in `GlassView`). `GlassCard` now draws look-alike glass on `LIGHT_LOOK` phones: card colour, a soft light wash from the top, the fading rim and the top sheen, no border, no live blur; tokens in `theme/card.ts` (`card.faux`). Seen on Home, Workout and Run with the older look forced. Not yet matched: the week strip, dock, avatar and Plus button, drawers, menus (waves 2 and 3). The card rim is a touch crisper than real iOS 27 glass; tune from your eye.
+
 Needs: a way to force the pre-27 look on the 27 simulator (a Breaker Panel switch in devFlags), and ideally one real older iPhone and one Android phone for the final check.
 
 ### Phase 30: Cross-platform bug and lag sweep

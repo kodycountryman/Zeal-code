@@ -6,6 +6,7 @@ import { useZealTheme } from '@/context/AppContext';
 import { IS_IOS_27, LIGHT_LOOK, LIQUID_GLASS_CARDS } from '@/constants/platform';
 import { useBreaker } from '@/services/breakers';
 import GlassEdge from '@/components/GlassEdge';
+import { LinearGradient } from 'expo-linear-gradient';
 import { card as cardTheme } from '@/theme';
 import { radiusStep } from '@/theme/shape';
 
@@ -46,7 +47,8 @@ export default function GlassCard({
   const cardGlassOn = useBreaker('cardGlass');
   const liquidOn = useBreaker('liquidCards');
   const liquid = IS_IOS_27 && LIQUID_GLASS_CARDS && liquidOn && variant === 'glass';
-  // The lighter look: no live blur, a solid card.
+  // Phones with no real glass (below iOS 27, Android): look-alike glass drawn in layers, no live blur (Phase 29).
+  const faux = LIGHT_LOOK && ((variant === 'glass' && cardGlassOn) || shell);
   const showGlass = !LIGHT_LOOK && ((variant === 'glass' && cardGlassOn) || shell);
 
   const shellFill = isDark ? cardTheme.shellFill.dark : cardTheme.shellFill.light;
@@ -60,7 +62,7 @@ export default function GlassCard({
     style,
     shell ? { borderWidth: 0, borderColor: 'transparent' } : null,
     // Last, so callers' own border/shadow styles can't put an outline on the glass.
-    liquid ? { borderWidth: 0, borderColor: 'transparent', shadowOpacity: 0, elevation: 0 } : null,
+    liquid || faux ? { borderWidth: 0, borderColor: 'transparent', shadowOpacity: 0, elevation: 0 } : null,
   ];
   const glass = (
     <>
@@ -79,10 +81,21 @@ export default function GlassCard({
     </>
   );
 
+  const fauxGlass = (
+    <>
+      <LinearGradient
+        pointerEvents="none"
+        colors={[isDark ? cardTheme.faux.wash.dark : cardTheme.faux.wash.light, 'transparent']}
+        style={[StyleSheet.absoluteFill, { height: cardTheme.faux.washHeight }]}
+      />
+      <GlassEdge radius={radius} stroke={cardTheme.faux.edge.stroke} sheen={cardTheme.faux.edge.sheen} />
+    </>
+  );
+
   if (onPress) {
     return (
       <TouchableOpacity style={cardStyle} onPress={onPress} activeOpacity={activeOpacity} testID={testID} onLayout={onLayout}>
-        {showGlass ? glass : null}
+        {showGlass ? glass : faux ? fauxGlass : null}
         {children}
       </TouchableOpacity>
     );
@@ -90,7 +103,7 @@ export default function GlassCard({
 
   return (
     <View style={cardStyle} testID={testID} onLayout={onLayout}>
-      {showGlass ? glass : null}
+      {showGlass ? glass : faux ? fauxGlass : null}
       {children}
     </View>
   );

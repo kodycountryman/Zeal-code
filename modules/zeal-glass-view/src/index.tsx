@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { BlurView } from 'expo-blur';
+import { FORCE_OLDER_LOOK } from '@/constants/platform';
 
 // ─────────────────────────────────────────────────────────────────
 // <GlassView> — Apple Liquid Glass (iOS 26+) with BlurView fallback.
@@ -14,7 +15,7 @@ let LiquidGlassView: React.ComponentType<any> | null = null;
 let liquidGlassAvailable = false;
 try {
   const glass = require('expo-glass-effect');
-  if (glass.isLiquidGlassAvailable?.()) {
+  if (!FORCE_OLDER_LOOK && glass.isLiquidGlassAvailable?.()) {
     LiquidGlassView = glass.GlassView;
     liquidGlassAvailable = true;
   }
