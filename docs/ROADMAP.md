@@ -737,7 +737,11 @@ Status: **LATER** (ideas first)
 Done when: agreed mockups, then each screen seen built.
 
 ### Phase 28: Run, route planner and guided runs
-Status: **LATER** (spec approved by owner answers 2026-12-12; builds after 23E sign-off). Shoe tracking, goal chips, audio and auto-pause shortcuts and "fill GPS gaps from Health" moved to the Run tab parking lot.
+Status: **ACTIVE** (owner chose it first after signing off 23E, 2026-12-12). Waves: 1 module + engine + tests; 2 planner screen, loops, saved routes, entry points (TestFlight build after this wave); 3 guided run, off-route, plan link, gating. Commit and push after each wave.
+
+Wave 1 DONE 2026-12-12 (not signed off): `modules/zeal-route` (Swift `MKDirections` walking legs; compiled and run on the simulator), `services/routePlanner.ts` (legs joined into a route, loop and out-and-back that scale to the target, markers per mile or km, time at the user's pace, wording), `scripts/audit/route-planner-tests.js` (12 tests, part of `npm run audit:runs`). Spike on the real Apple service from the simulator (a Central Park test point): a 647 m leg returned 23 points and 5 turn steps in under a second; a 5K loop came back 4820 m (3.6% short, inside the 5% target) in 0.43 s using 4 legs per try. Found: Apple's step text is plain ('Take a right') and often has no street name, so spoken prompts say 'Turn right in 200 feet' and add the street only when Apple includes it; Apple allows about 50 directions requests a minute, and a loop uses 4 per try (up to 6 tries), so Shuffle is rate-limited in the screen (one loop at a time). Not yet seen: a real phone, trails and parks, a loop in your own area (owner still to name the test area).
+
+Status before this: **LATER** (spec approved by owner answers 2026-12-12; builds after 23E sign-off). Shoe tracking, goal chips, audio and auto-pause shortcuts and "fill GPS gaps from Health" moved to the Run tab parking lot.
 
 Goal: plan a route on the map, save it, and run it with the planned line, turn prompts and an off-route warning.
 

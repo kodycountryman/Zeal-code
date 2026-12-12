@@ -1,0 +1,11 @@
+{
+  "name": "zeal-route",
+  "version": "1.0.0",
+  "description": "Walking directions between points (Apple MapKit) for the Zeal+ route planner",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "peerDependencies": {
+    "expo": "*",
+    "expo-modules-core": "*"
+  }
+}
