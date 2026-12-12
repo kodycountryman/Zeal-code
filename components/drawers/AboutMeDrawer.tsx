@@ -456,6 +456,17 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
                 />
               ))}
             </GroupedSection>
+            {localSLC !== 'disability' && health.areas.some((a) => !health.avoid.includes(a)) ? (
+              <GroupedSection
+                title="When a move loads a careful area"
+                footer={health.mode === 'lighter'
+                  ? 'Keeps your usual moves but about 40% lighter, 12 to 15 slow reps, with a tip on each one.'
+                  : 'Swaps in a safer move first. If none fits, it goes lighter instead.'}
+              >
+                <OptionRow label="Safer exercise" selected={health.mode === 'safer'} onPress={() => setHealth({ mode: 'safer' })} testID="about-mode-safer" />
+                <OptionRow label="Lighter weight" selected={health.mode === 'lighter'} onPress={() => setHealth({ mode: 'lighter' })} testID="about-mode-lighter" />
+              </GroupedSection>
+            ) : null}
             <GroupedSection>
               {localSLC === 'disability' ? (
                 <SwitchRow label="Seated and lying only" value={health.seatedOnly} onValueChange={(seatedOnly) => setHealth({ seatedOnly })} testID="about-seated" />

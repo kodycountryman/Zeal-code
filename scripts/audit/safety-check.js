@@ -49,9 +49,11 @@ const PROFILES = {
 
 check(safetyLib.pregnancyTrimester('06/20/2027') === 1 && safetyLib.pregnancyTrimester('03/20/2027') === 2
   && safetyLib.pregnancyTrimester('01/10/2027') === 3 && safetyLib.pregnancyTrimester('') === null, 'due date to trimester');
-const round = safetyLib.parseHealthDetail(safetyLib.formatHealthDetail({ areas: ['knee', 'shoulder'], avoid: ['knee'], seatedOnly: true, note: 'left; side' }));
+const round = safetyLib.parseHealthDetail(safetyLib.formatHealthDetail({ areas: ['knee', 'shoulder'], avoid: ['knee'], mode: 'safer', seatedOnly: true, note: 'left; side' }));
 check(round.areas.join() === 'shoulder,knee' && round.avoid.join() === 'knee' && round.seatedOnly && round.note === 'left; side', 'health detail round trip');
 check(safetyLib.parseHealthDetail('areas:knee').avoid.length === 0, 'ticked area defaults to Be careful');
+check(safetyLib.parseHealthDetail('areas:knee').mode === 'safer' && safetyLib.parseHealthDetail('areas:knee;mode:lighter').mode === 'lighter', 'mode defaults to safer exercise');
+check(safetyLib.parseHealthDetail(safetyLib.formatHealthDetail({ areas: ['knee'], avoid: [], mode: 'lighter', seatedOnly: false, note: '' })).mode === 'lighter', 'mode round trip');
 check(safetyLib.parseHealthDetail('torn ACL').avoid.join() === 'knee', 'typed note stays strict');
 
 // ── 1b. Be careful keeps plain loading moves, Avoid drops them, both drop specific conditions ──
@@ -62,6 +64,16 @@ check(safetyLib.isExerciseSafe(byId('Push-Up'), careful) && !safetyLib.isExercis
 check(!safetyLib.isExerciseSafe(byId('Barbell Bench Press'), careful), 'careful still drops impingement-tagged bench press');
 check(safetyLib.areasToWatch(byId('Push-Up'), careful).join() === 'shoulder' && safetyLib.areasToWatch(byId('Push-Up'), avoiding).length === 0, 'areasToWatch lists careful areas only');
 check(!safetyLib.isExerciseSafe(byId('Box Jump'), p('injury', 'areas:knee')), 'careful knee still drops impact');
+// Lighter weight: loading moves come back lightened (12 to 15 reps, tip), Safer exercise ranks them last.
+{
+  const run = (detail) => eng.generateWorkout({ style: 'Strength', split: 'Push Day', targetDuration: 60, restSlider: 0.5, availableEquipment: EQUIPS.commercial, sex: 'male', ...p('injury', detail), warmUp: false, coolDown: false, recovery: false, addCardio: false, specificMuscles: [], seedOffset: 0 }, null).workout;
+  const lighter = run('areas:shoulder;mode:lighter');
+  const tipped = lighter.filter((e) => e.safetyTip);
+  check(tipped.length > 0 && tipped.every((e) => Number(e.reps) >= 12 && Number(e.reps) <= 15), 'lighter moves are 12 to 15 reps with a tip');
+  const none = run('areas:shoulder;avoid:shoulder');
+  check(none.every((e) => !e.safetyTip), 'avoid never lightens, it drops');
+  check(run('areas:').every((e) => !e.safetyTip), 'no areas, no tips');
+}
 // A Push Day with every area ticked is no longer left with a few triceps moves.
 {
   const w = eng.generateWorkout({ style: 'Strength', split: 'Push Day', targetDuration: 60, restSlider: 0.5, availableEquipment: EQUIPS.commercial, sex: 'male', ...p('injury', 'areas:shoulder,neck,lower_back,hip,knee,ankle'), warmUp: false, coolDown: false, recovery: false, addCardio: false, specificMuscles: [], seedOffset: 0 }, null);

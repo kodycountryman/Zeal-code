@@ -26,6 +26,8 @@ export interface WorkoutExercise {
   restSec?: number;
   /** A plan's heavier or lighter week, applied to the weight suggested from your history. */
   planLoadFactor?: number;
+  /** One line shown when a Be careful health area made this move lighter and slower. */
+  safetyTip?: string;
   /** Main lifts: ramp up with lighter sets before the working sets. */
   /** How many lighter sets lead into this lift. They are not part of `sets`. */
   warmupSets?: number;
@@ -146,7 +148,7 @@ import {
   type DefaultLoadTable,
   type LoadEntry,
 } from '@/mocks/exerciseDatabase';
-import { areasToWatch, isExerciseSafe, isMoveNameSafe, hasSafetyRules, parseHealthDetail, type SafetyProfile } from './safety';
+import { areasToWatch, healthMode, lighterTip, isExerciseSafe, isMoveNameSafe, hasSafetyRules, parseHealthDetail, type SafetyProfile } from './safety';
 import { arrangeForSplit, usesSplitStructure } from './splitStructure';
 import { normalizeEquipment, canDoWith, weightCapFor, capLoad, type EquipmentSelection } from './equipment';
 
@@ -158,6 +160,8 @@ import {
   TRANSITION_BUFFER_SECONDS,
   DISTRACTION_BUFFER_FACTOR,
   SCORING_WEIGHTS,
+  LIGHTER_LOAD_FACTOR,
+  LIGHTER_TEMPO_FACTOR,
   MIN_EXERCISES_PER_STYLE,
   MAX_EXERCISES_PER_STYLE,
   STYLE_ENGINE_CONFIGS,
@@ -235,6 +239,8 @@ export interface SelectedExercise {
   restSeconds: number;
   setDurationSeconds: number;
   exerciseTotalSeconds: number;
+  /** Set when a Be careful area made this move lighter and slower. */
+  safetyTip?: string;
   /** Set by Stage 6 when this exercise was paired into a time-saving superset. */
   supersetPartnerId?: string;
 }
@@ -318,6 +324,7 @@ export interface EngineWorkoutExercise {
   groupType: 'superset' | 'circuit' | 'rounds' | null;
   groupId: string | null;
   warmups?: number;
+  safetyTip?: string;
 }
 
 export interface EngineResult {
@@ -911,7 +918,7 @@ function stage4Scoring(
     }
 
     // A Be careful area ranks moves that load it below ones that don't; they still fill a thin pool.
-    if (safety) score += SCORING_WEIGHTS.careful_area_penalty * areasToWatch(ex, safety).length;
+    if (safety && healthMode(safety) === 'safer') score += SCORING_WEIGHTS.careful_area_penalty * areasToWatch(ex, safety).length;
 
     if (usedFamilies.has(ex.variation_family) && ex.variation_family) {
       score += SCORING_WEIGHTS.variation_family_penalty;
@@ -1018,6 +1025,7 @@ function stage5LoadAndReps(
   rng: () => number,
   bodyweightLbs?: number,
   availableEquipment: EquipmentSelection = {},
+  safety?: SafetyProfile,
 ): SelectedExercise[] {
   __DEV__ && console.log('[EngineV2] Stage 5: Load & Rep Assignment');
 
@@ -1121,7 +1129,17 @@ function stage5LoadAndReps(
     const restSeconds = (conditioning ? null : liftingRest(style, lift, sliderMultiplier))
       ?? calculateStyleAwareRest(style, scored.restTier, sliderMultiplier, exerciseRestSec);
     const styleTransition = TRANSITION_BUFFER_BY_STYLE[style] ?? TRANSITION_BUFFER_SECONDS;
-    const setDuration = calculateSetDuration(ex, reps);
+    // A move that still loads a Be careful area is done light and slow: about 60% of the weight,
+    // 12 to 15 reps, a slower tempo, and never taken to failure.
+    const watched = safety ? areasToWatch(ex, safety) : [];
+    let tempoFactor = 1;
+    if (watched.length > 0) {
+      loadLbs = Math.round(loadLbs * LIGHTER_LOAD_FACTOR);
+      if (ex.weight_increment > 0) loadLbs = Math.round(loadLbs / ex.weight_increment) * ex.weight_increment;
+      if (isRepBased) reps = clamp(reps < 12 ? 12 + (reps % 4) : reps, 12, 15);
+      tempoFactor = LIGHTER_TEMPO_FACTOR;
+    }
+    const setDuration = Math.round(calculateSetDuration(ex, reps) * tempoFactor);
     const totalTime = calculateExerciseTime(setDuration, restSeconds, sets, ex.setup_time_seconds, styleTransition);
 
     return {
@@ -1134,6 +1152,7 @@ function stage5LoadAndReps(
       restSeconds,
       setDurationSeconds: setDuration,
       exerciseTotalSeconds: totalTime,
+      ...(watched.length > 0 ? { safetyTip: lighterTip(watched) } : {}),
     };
   });
 }
@@ -2260,6 +2279,7 @@ export function runEngine(params: EngineParams): EngineResult {
     rng,
     params.bodyweightLbs,
     params.availableEquipment,
+    safety,
   );
 
   const fitted = FITTED_STYLES.has(s1.effectiveStyle);
@@ -2304,6 +2324,7 @@ export function runEngine(params: EngineParams): EngineResult {
     exerciseTotalSeconds: sel.exerciseTotalSeconds,
     groupType: null,
     groupId: null,
+    ...(sel.safetyTip ? { safetyTip: sel.safetyTip } : {}),
   }));
 
   // Final compound-before-isolation reorder: Stage 6 may have added overflow
@@ -2753,7 +2774,8 @@ function convertEngineExerciseToLegacy(
     ...(engineEx.warmups ? { warmupSets: engineEx.warmups } : {}),
     muscleGroup: primaryDisplay,
     equipment: equipDisplay,
-    notes: z.name,
+    notes: engineEx.safetyTip ?? z.name,
+    ...(engineEx.safetyTip ? { safetyTip: engineEx.safetyTip } : {}),
     type: displayType,
     movementType,
     groupType: engineEx.groupType,

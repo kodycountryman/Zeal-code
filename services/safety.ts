@@ -37,6 +37,8 @@ export interface HealthDetail {
   areas: BodyArea[];
   /** Areas set to Avoid; every other ticked area is Be careful. */
   avoid: BodyArea[];
+  /** What a Be careful area does to a move that still loads it: swap for a safer one first (default), or keep it lighter. */
+  mode: 'safer' | 'lighter';
   /** Disability only: seated and lying movements. */
   seatedOnly: boolean;
   note: string;
@@ -74,6 +76,7 @@ export function parseHealthDetail(detail: string | undefined): HealthDetail {
     return {
       areas,
       avoid: areas.filter(id => avoided.includes(id)),
+      mode: flags.includes('mode:lighter') ? 'lighter' : 'safer',
       seatedOnly: flags.includes('seated:1'),
       note,
     };
@@ -83,15 +86,16 @@ export function parseHealthDetail(detail: string | undefined): HealthDetail {
     areas: AREA_WORDS.filter(([, words]) => words.test(lower)).map(([area]) => area),
     // Older typed notes were always handled strictly, so they stay that way.
     avoid: AREA_WORDS.filter(([, words]) => words.test(lower)).map(([area]) => area),
+    mode: 'safer',
     seatedOnly: false,
     note: text.trim(),
   };
 }
 
-export function formatHealthDetail({ areas, avoid, seatedOnly, note }: HealthDetail): string {
+export function formatHealthDetail({ areas, avoid, mode, seatedOnly, note }: HealthDetail): string {
   const ordered = BODY_AREAS.map(a => a.id).filter(id => areas.includes(id));
   const avoided = ordered.filter(id => avoid.includes(id));
-  return `areas:${ordered.join(',')}${avoided.length ? `;avoid:${avoided.join(',')}` : ''}${seatedOnly ? ';seated:1' : ''}${note ? `;note:${note}` : ''}`;
+  return `areas:${ordered.join(',')}${avoided.length ? `;avoid:${avoided.join(',')}` : ''}${mode === 'lighter' ? ';mode:lighter' : ''}${seatedOnly ? ';seated:1' : ''}${note ? `;note:${note}` : ''}`;
 }
 
 /** Weeks pregnant from a mm/dd/yyyy due date, or null when it can't be worked out. */
@@ -149,6 +153,17 @@ export function areasToWatch(ex: SafetyExercise, profile: SafetyProfile): BodyAr
   const { areas, avoid } = parseHealthDetail(specialLifeCaseDetail);
   const tags = ex.contraindication_tags ?? [];
   return areas.filter(a => !avoid.includes(a) && tags.some(t => AREA_TAGS[a].includes(t)));
+}
+
+/** Lighter weight keeps loading moves in rotation and lightens them; Safer exercise ranks them last. */
+export function healthMode(profile: SafetyProfile): 'safer' | 'lighter' {
+  return usesBodyAreas(profile.specialLifeCase ?? 'none') ? parseHealthDetail(profile.specialLifeCaseDetail).mode : 'safer';
+}
+
+/** One line shown with a move that was lightened. */
+export function lighterTip(areas: BodyArea[]): string {
+  const names = areas.map(a => BODY_AREAS.find(b => b.id === a)?.label.toLowerCase() ?? a);
+  return `Lighter and slower for your ${names.join(' and ')}. Stop if it hurts.`;
 }
 
 /** True when nothing about the profile restricts movements. */

@@ -393,3 +393,7 @@ export function getDifficultyKey(sex: string, fitnessLevel: string): string {
 export { getStyleRules, ALL_STYLE_RULES, SEVENTY_FIVE_HARD_RULES } from '@/services/styleRules';
 export { FORMAT_DEFINITIONS, getArchitectureForStyle } from '@/services/styleFormats';
 export { FORMAT_AVAILABILITY, REST_PERIOD_MATRIX, SUPERSET_ELIGIBILITY, PROGRESSION_SPEED } from '@/services/styleTables';
+
+// A move that still loads a Be careful body area: about 60% of the usual weight, slower reps.
+export const LIGHTER_LOAD_FACTOR = 0.6;
+export const LIGHTER_TEMPO_FACTOR = 1.5;

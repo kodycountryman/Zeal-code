@@ -196,7 +196,7 @@ function getExecutionSuffix(ex: WorkoutExercise): string {
  */
 function exerciseMetaLine(ex: WorkoutExercise, log?: ExerciseLog): string {
   const plannedWeight = ex.suggestedWeight && !ex.suggestedWeight.includes('NaN') && ex.suggestedWeight !== 'BW' && ex.suggestedWeight !== '0 lb' ? ex.suggestedWeight : '';
-  const planned = `${plannedWeight ? `${plannedWeight} · ` : ''}${ex.sets}×${ex.reps && ex.reps !== 'NaN' ? ex.reps : '—'}${getExecutionSuffix(ex)}`;
+  const planned = `${plannedWeight ? `${plannedWeight} · ` : ''}${ex.sets}×${ex.reps && ex.reps !== 'NaN' ? ex.reps : '—'}${getExecutionSuffix(ex)}${ex.safetyTip ? ' · Light and slow' : ''}`;
   const sets = log?.sets;
   if (!sets || sets.length === 0) return planned;
   const reps = sets.map((x) => x.reps);
