@@ -69,7 +69,7 @@ test('loops still fit when streets are much more winding than the first guess', 
 test('loop generation stays within a small number of directions requests', async () => {
   const counted = { n: 0 };
   await R.generateLoop(START, 10000, fakeFetcher(1.7, counted), { bearingRad: 0.4 });
-  assert.ok(counted.n <= 4 * 6, `used ${counted.n} requests`); // 4 legs x at most 6 tries
+  assert.ok(counted.n <= 4 * 3 * 3, `used ${counted.n} requests`); // 4 legs x 3 tries x 3 directions
 });
 
 test('out and back goes out and returns to the start near the target', async () => {
@@ -91,6 +91,56 @@ test('with nothing routable at any size it returns null, not a throw', async () 
   assert.strictEqual(await R.generateLoop(START, 5000, async () => null, { bearingRad: 1 }), null);
 });
 
+test('the leg cache asks Apple once per leg and skips failures', async () => {
+  const calls = { n: 0 };
+  const cached = R.cachedLegFetcher(fakeFetcher(1.2, calls));
+  const b = R.offsetPoint(START, 0, 500), c = R.offsetPoint(b, Math.PI / 2, 500), d = R.offsetPoint(c, 0, 500);
+  await R.buildRoute([START, b, c], cached);
+  assert.strictEqual(calls.n, 2);
+  await R.buildRoute([START, b, c, d], cached); // one new leg only
+  assert.strictEqual(calls.n, 3);
+  assert.strictEqual(cached.size(), 3);
+  let fail = true;
+  const flaky = R.cachedLegFetcher(async (f, t) => (fail ? null : fakeFetcher(1.2)(f, t)));
+  assert.strictEqual(await flaky(START, b), null);
+  fail = false;
+  assert.ok(await flaky(START, b)); // the failure was not remembered
+});
+
+test('overlap ratio: a ring is clean, an out and back retraces itself', () => {
+  const ring = [];
+  for (let i = 0; i <= 200; i++) ring.push(R.offsetPoint(R.offsetPoint(START, 0, 400), (i / 200) * 2 * Math.PI, 400));
+  assert.ok(R.routeOverlapRatio(ring) < 0.05, `ring ${R.routeOverlapRatio(ring)}`);
+  const out = [];
+  for (let i = 0; i <= 60; i++) out.push(R.offsetPoint(START, 0.5, i * 30));
+  const there = out.concat(out.slice().reverse());
+  assert.ok(R.routeOverlapRatio(there) > 0.4, `out and back ${R.routeOverlapRatio(there)}`);
+  assert.strictEqual(R.routeOverlapRatio([START]), 0);
+});
+
+test('a loop that doubles back in one direction picks another direction', async () => {
+  // Legs heading north-east double back on themselves (a barrier); everything else is clean.
+  const clean = fakeFetcher(1.3);
+  const withBarrier = (counter) => async (from, to) => {
+    counter.n++;
+    const leg = await clean(from, to);
+    if (to.latitude > START.latitude + 0.0005 && to.longitude > START.longitude) {
+      return { ...leg, points: leg.points.concat(leg.points.slice().reverse()), distanceMeters: leg.distanceMeters * 2 };
+    }
+    return leg;
+  };
+  let retried = 0;
+  for (const bearing of [0.3, 0.8, 1.3, 2.5, 4]) {
+    const counter = { n: 0 };
+    const route = await R.generateLoop(START, 5000, withBarrier(counter), { bearingRad: bearing });
+    assert.ok(route, 'no loop');
+    assert.ok(R.routeOverlapRatio(route.points) <= R.LOOP_MAX_OVERLAP, `bearing ${bearing} kept a doubled-back loop`);
+    assert.ok(Math.abs(route.distanceMeters - 5000) / 5000 <= R.LOOP_TOLERANCE);
+    if (counter.n > 8) retried++;
+  }
+  assert.ok(retried >= 1, 'expected at least one bearing to need a second direction');
+});
+
 test('markers sit at each mile or kilometer along the line', () => {
   const end = R.offsetPoint(START, 0, 5200);
   const line = [];
@@ -107,6 +157,29 @@ test('time uses the runner pace, with a default', () => {
   assert.strictEqual(R.estimateDurationSec(5000, 0.3), 1500);
   assert.strictEqual(R.estimateDurationSec(R.METERS_PER_MILE, null), 9 * 60 + 30);
   assert.strictEqual(R.estimateDurationSec(1000, 0), Math.round(1000 * R.DEFAULT_PACE_SEC_PER_METER));
+});
+
+test('usual pace is the median of recent real runs and skips walks', () => {
+  const runs = [
+    { runType: 'easy', averagePaceSecondsPerMeter: 0.3, distanceMeters: 5000 },
+    { runType: 'walk', averagePaceSecondsPerMeter: 0.9, distanceMeters: 3000 },
+    { runType: 'easy', averagePaceSecondsPerMeter: 0.4, distanceMeters: 5000 },
+    { runType: 'tempo', averagePaceSecondsPerMeter: 0.2, distanceMeters: 500 }, // too short
+    { runType: 'easy', averagePaceSecondsPerMeter: 0.5, distanceMeters: 8000 },
+  ];
+  assert.strictEqual(R.usualPaceSecPerMeter(runs), 0.4);
+  assert.strictEqual(R.usualPaceSecPerMeter([]), null);
+  assert.strictEqual(R.usualPaceSecPerMeter([{ runType: 'walk', averagePaceSecondsPerMeter: 1, distanceMeters: 5000 }]), null);
+});
+
+test('a past run becomes a route with its line and no turn steps', () => {
+  const line = [];
+  for (let i = 0; i <= 1000; i++) line.push({ latitude: 28 + i * 0.0001, longitude: -82.5, altitude: null });
+  const r = R.routeFromRun({ id: 'abc', startTime: 0, distanceMeters: 11000, durationSeconds: 3600, route: line });
+  assert.ok(r.points.length <= 302 && r.points.length > 100);
+  assert.strictEqual(r.steps.length, 0);
+  assert.deepStrictEqual(r.points[r.points.length - 1], { latitude: line[1000].latitude, longitude: line[1000].longitude });
+  assert.strictEqual(R.routeFromRun({ id: 'x', startTime: 0, distanceMeters: 0, durationSeconds: 0, route: [line[0]] }), null);
 });
 
 test('distance and time wording follows the unit', () => {

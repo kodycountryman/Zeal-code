@@ -26,6 +26,10 @@ import { useRunDock } from '@/services/runDock';
 import SleepScreenOverlay from '@/components/run/SleepScreenOverlay';
 import RunMap from '@/components/run/RunMap';
 import ExpandedMapModal from '@/components/run/ExpandedMapModal';
+import RoutePlannerModal from '@/components/run/RoutePlannerModal';
+import SavedRoutesDrawer from '@/components/drawers/SavedRoutesDrawer';
+import { registerRoutePlannerOpener } from '@/services/routePlannerOpener';
+import { usualPaceSecPerMeter, type PlannedRoute } from '@/services/routePlanner';
 import LiveRunControls from '@/components/run/LiveRunControls';
 import TreadmillPanel from '@/components/run/TreadmillPanel';
 import RunSummary from '@/components/run/RunSummary';
@@ -234,6 +238,12 @@ export default function RunScreen() {
   const [postRunNotes, setPostRunNotes] = useState('');
   const [prModalVisible, setPRModalVisible] = useState(false);
   const [mapExpanded, setMapExpanded] = useState(false);
+  // Route planner (Phase 28): the planner, its saved list, and the route it opens with.
+  const [plannerVisible, setPlannerVisible] = useState(false);
+  const [plannerRoute, setPlannerRoute] = useState<PlannedRoute | null>(null);
+  const [savedRoutesVisible, setSavedRoutesVisible] = useState(false);
+  const plannerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (plannerTimer.current) clearTimeout(plannerTimer.current); }, []);
   const [planBuilderVisible, setPlanBuilderVisible] = useState(false);
   const [workoutPlanVisible, setWorkoutPlanVisible] = useState(false);
   const [planChooserVisible, setPlanChooserVisible] = useState(false);
@@ -260,6 +270,32 @@ export default function RunScreen() {
     setLiveHubVisible(false);
     hubTimer.current = setTimeout(open, duration.slow + duration.quick);
   };
+
+  /** Opens the route planner after whatever sheet is showing has finished leaving. */
+  const openPlanner = (route?: PlannedRoute | null) => {
+    setMapExpanded(false);
+    setRunWalkVisible(false);
+    setHistoryDrawerVisible(false);
+    setOpenRunId(null);
+    setSavedRoutesVisible(false);
+    if (plannerTimer.current) clearTimeout(plannerTimer.current);
+    plannerTimer.current = setTimeout(() => {
+      setPlannerRoute(route ?? null);
+      setPlannerVisible(true);
+    }, duration.slow + duration.quick);
+  };
+  const openSavedRoutes = () => {
+    setPlannerVisible(false);
+    setRunWalkVisible(false);
+    if (plannerTimer.current) clearTimeout(plannerTimer.current);
+    plannerTimer.current = setTimeout(() => setSavedRoutesVisible(true), duration.slow + duration.quick);
+  };
+  const openPlannerRef = useRef(openPlanner);
+  openPlannerRef.current = openPlanner;
+  useEffect(() => {
+    registerRoutePlannerOpener((route) => openPlannerRef.current(route));
+    return () => registerRoutePlannerOpener(null);
+  }, []);
   const backToHub = () => {
     hubTimer.current = setTimeout(() => setLiveHubVisible(true), duration.slow + duration.quick);
   };
@@ -828,6 +864,8 @@ export default function RunScreen() {
       intervalsForced={selectedRunType === 'interval'}
       onIntervalsOnChange={setIntervalsOn}
       onVoiceChange={(on) => run.updatePreferences({ audioCuesEnabled: on })}
+      onPlanRoute={() => openPlanner()}
+      onSavedRoutes={() => (hasPro ? openSavedRoutes() : showProGate('routePlanner', openPaywall))}
       live={isActive ? {
         active: !!run.intervalSnapshot?.hasIntervals,
         goalMeters: run.liveMetrics.goalMeters ?? null,
@@ -1188,7 +1226,25 @@ export default function RunScreen() {
         onClose={() => setWorkoutPlanVisible(false)}
       />
 
-      <ExpandedMapModal visible={mapExpanded} onClose={() => setMapExpanded(false)} route={[]} />
+      <ExpandedMapModal visible={mapExpanded} onClose={() => setMapExpanded(false)} route={[]} onPlanRoute={() => openPlanner()} />
+
+      {/* Route planner and its saved list */}
+      <RoutePlannerModal
+        visible={plannerVisible}
+        onClose={() => setPlannerVisible(false)}
+        units={run.preferences.units}
+        paceSecPerMeter={usualPaceSecPerMeter([...run.runHistory].sort((a, b) => Date.parse(b.startTime) - Date.parse(a.startTime)))}
+        hasPro={hasPro}
+        onProGate={() => showProGate('routePlanner', openPaywall)}
+        onOpenSaved={openSavedRoutes}
+        initialRoute={plannerRoute}
+      />
+      <SavedRoutesDrawer
+        visible={savedRoutesVisible}
+        onClose={() => setSavedRoutesVisible(false)}
+        units={run.preferences.units}
+        onOpenRoute={(route) => openPlanner(route)}
+      />
 
       {/* Run plan builder */}
       <RunPlanBuilderDrawer

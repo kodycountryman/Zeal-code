@@ -26,6 +26,7 @@ const RULES = [
       'components/FloatingDock.tsx': [1, 'action menu'],
       'components/PaywallModal.tsx': [1, 'paywall'],
       'components/run/ExpandedMapModal.tsx': [1, 'full-screen interactive map, not a sheet'],
+  'components/run/RoutePlannerModal.tsx': [1, 'full-screen route planner map, not a sheet'],
       'components/ui/PopupCard.tsx': [1, 'the shared centered pop-up'],
       'components/share/ShareViewer.tsx': [1, 'full-screen share viewer'],
     },

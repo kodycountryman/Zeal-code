@@ -2,6 +2,11 @@ import React, { useCallback, useMemo } from 'react';
 import Drawer from '@/components/ui/Drawer';
 import { useRun } from '@/context/RunContext';
 import RunSummary from '@/components/run/RunSummary';
+import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
+import { useSubscription } from '@/context/SubscriptionContext';
+import { showProGate } from '@/services/proGate';
+import { canOpenRoutePlanner, openRoutePlanner } from '@/services/routePlannerOpener';
+import { routeFromRun } from '@/services/routePlanner';
 import { RunLog } from '@/types/run';
 
 interface Props {
@@ -13,6 +18,7 @@ interface Props {
 
 export default function RunLogDrawer({ visible, onClose, runId }: Props) {
   const run = useRun();
+  const { hasPro, openPaywall } = useSubscription();
 
   // Resolve the log from run history
   const log: RunLog | null = useMemo(() => {
@@ -39,6 +45,18 @@ export default function RunLogDrawer({ visible, onClose, runId }: Props) {
     [log, run],
   );
 
+  const runAgain = useCallback(() => {
+    if (!log) return;
+    if (!hasPro) {
+      showProGate('routePlanner', openPaywall);
+      return;
+    }
+    const planned = routeFromRun(log, `Run on ${new Date(log.startTime).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`);
+    if (!planned) return;
+    onClose();
+    openRoutePlanner(planned);
+  }, [hasPro, log, onClose, openPaywall]);
+
   const title = useMemo(() => {
     if (!log) return 'Run';
     const d = new Date(log.startTime);
@@ -63,6 +81,11 @@ export default function RunLogDrawer({ visible, onClose, runId }: Props) {
             onSaveEdits={handleSaveEdits}
             onDelete={handleDelete}
           />
+      ) : null}
+      {log && log.route.length > 1 && canOpenRoutePlanner() ? (
+        <GroupedSection title="Route">
+          <ListRow icon="repeat" label="Run this route again" chevron onPress={runAgain} testID="run-log-run-again" />
+        </GroupedSection>
       ) : null}
     </Drawer>
   );

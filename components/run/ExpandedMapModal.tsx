@@ -21,10 +21,12 @@ interface Props {
   /** Live run: shows the follow toggle and the stats strip. */
   live?: boolean;
   stats?: { label: string; value: string }[];
+  /** Idle map: a button to plan a route on this map. */
+  onPlanRoute?: () => void;
 }
 
 /** The full-screen, fully interactive map. Close X top-left, map style top-right, recenter built in. */
-export default function ExpandedMapModal({ visible, onClose, route, live = false, stats }: Props) {
+export default function ExpandedMapModal({ visible, onClose, route, live = false, stats, onPlanRoute }: Props) {
   const { colors, isDark } = useZealTheme();
   const insets = useSafeAreaInsets();
   const [mapType, setMapType] = useState<(typeof MAP_TYPES)[number]>('standard');
@@ -52,6 +54,13 @@ export default function ExpandedMapModal({ visible, onClose, route, live = false
             </TouchableOpacity>
           </MapGlassButton>
           <View style={styles.topRight}>
+            {!live && onPlanRoute && (
+              <MapGlassButton symbol="point.topleft.down.to.point.bottomright.curvepath" onPress={onPlanRoute} testID="expanded-map-plan">
+                <TouchableOpacity style={roundBtn} onPress={onPlanRoute} accessibilityRole="button" accessibilityLabel="Plan a route" testID="expanded-map-plan">
+                  <PlatformIcon name="compass" size={18} color={colors.text} />
+                </TouchableOpacity>
+              </MapGlassButton>
+            )}
             {live && (
               <MapGlassButton symbol={follow ? 'location.fill' : 'location'} onPress={() => setFollow((f) => !f)} testID="expanded-map-follow">
                 <TouchableOpacity style={roundBtn} onPress={() => setFollow((f) => !f)} accessibilityRole="button" accessibilityLabel={follow ? 'Stop following me' : 'Follow me'} testID="expanded-map-follow">

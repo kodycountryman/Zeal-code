@@ -73,6 +73,10 @@ export const PRO_FEATURE_INFO: Record<string, ProFeatureInfo> = {
     title: 'Audio Coaching',
     message: 'Spoken split summaries, pace alerts, halfway cheers, and interval cues during every run.',
   },
+  routePlanner: {
+    title: 'Route Planner',
+    message: 'Make loops and out-and-backs of any distance, save your routes, and run them with turn prompts, with Zeal Pro.',
+  },
   runAdvancedAnalytics: {
     title: 'Advanced Run Analytics',
     message: 'Race-time predictions, heart-rate zones, training load, fastest-split leaderboards, and pace trends.',

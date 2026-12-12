@@ -153,6 +153,99 @@ export async function buildRoute(
   };
 }
 
+/**
+ * Remembers legs already fetched, so tapping one more point asks Apple for one new leg
+ * instead of the whole route again (Apple allows about 50 requests a minute). A failed
+ * leg is not remembered, so a retry asks again.
+ */
+export function cachedLegFetcher(fetchLeg: LegFetcher): LegFetcher & { size: () => number } {
+  const cache = new Map<string, RouteLeg>();
+  const key = (a: LatLng, b: LatLng) =>
+    `${a.latitude.toFixed(6)},${a.longitude.toFixed(6)}>${b.latitude.toFixed(6)},${b.longitude.toFixed(6)}`;
+  const fetcher = (async (from: LatLng, to: LatLng) => {
+    const k = key(from, to);
+    const hit = cache.get(k);
+    if (hit) return hit;
+    const leg = await fetchLeg(from, to);
+    if (leg) cache.set(k, leg);
+    return leg;
+  }) as LegFetcher & { size: () => number };
+  fetcher.size = () => cache.size;
+  return fetcher;
+}
+
+/** Wraps the native walking leg into the planner's shape. */
+export function legFromNative(native: {
+  distanceMeters: number;
+  durationSec: number;
+  points: [number, number][];
+  steps: RouteStep[];
+}): RouteLeg {
+  return {
+    distanceMeters: native.distanceMeters,
+    durationSec: native.durationSec,
+    points: native.points.map(([latitude, longitude]) => ({ latitude, longitude })),
+    steps: native.steps,
+  };
+}
+
+/**
+ * The share of a route that runs back over road it already used (0 = a clean loop,
+ * 1 = every stretch is walked twice, like an out-and-back). Samples the line every
+ * ~10 m and counts samples that sit within `radiusMeters` of a sample from more than
+ * 80 m of walking earlier.
+ */
+export function routeOverlapRatio(points: LatLng[], radiusMeters = 12): number {
+  if (points.length < 2) return 0;
+  const sample: { p: LatLng; at: number }[] = [];
+  let travelled = 0;
+  let nextAt = 0;
+  for (let i = 1; i < points.length; i++) {
+    const seg = distanceMeters(points[i - 1], points[i]);
+    while (seg > 0 && nextAt <= travelled + seg) {
+      const t = (nextAt - travelled) / seg;
+      sample.push({
+        p: {
+          latitude: points[i - 1].latitude + (points[i].latitude - points[i - 1].latitude) * t,
+          longitude: points[i - 1].longitude + (points[i].longitude - points[i - 1].longitude) * t,
+        },
+        at: nextAt,
+      });
+      nextAt += 10;
+    }
+    travelled += seg;
+  }
+  if (sample.length < 3) return 0;
+  const cell = radiusMeters / 111000;
+  const lonCell = (lat: number) => cell / Math.max(Math.cos(toRad(lat)), 0.1);
+  const key = (lat: number, lon: number) => `${Math.floor(lat / cell)}:${Math.floor(lon / lonCell(lat))}`;
+  const grid = new Map<string, { p: LatLng; at: number }[]>();
+  let overlapped = 0;
+  for (const s of sample) {
+    const cy = Math.floor(s.p.latitude / cell);
+    const cx = Math.floor(s.p.longitude / lonCell(s.p.latitude));
+    let hit = false;
+    for (let dy = -1; dy <= 1 && !hit; dy++) {
+      for (let dx = -1; dx <= 1 && !hit; dx++) {
+        const bucket = grid.get(`${cy + dy}:${cx + dx}`);
+        if (!bucket) continue;
+        for (const o of bucket) {
+          if (s.at - o.at > 80 && distanceMeters(s.p, o.p) <= radiusMeters) {
+            hit = true;
+            break;
+          }
+        }
+      }
+    }
+    if (hit) overlapped++;
+    const k = key(s.p.latitude, s.p.longitude);
+    const bucket = grid.get(k);
+    if (bucket) bucket.push(s);
+    else grid.set(k, [s]);
+  }
+  return overlapped / sample.length;
+}
+
 // ─── Loops and out-and-backs ───────────────────────────────────────────────
 
 export interface LoopOptions {
@@ -212,22 +305,49 @@ async function fitToTarget(
   return best;
 }
 
-/** A loop that starts and ends at `start`, close to `targetMeters` long. */
-export function generateLoop(
+/** A loop is clean enough when less than this share of it retraces itself. */
+export const LOOP_MAX_OVERLAP = 0.08;
+const LOOP_DIRECTIONS = 3;
+const TRIES_PER_DIRECTION = 3;
+
+/**
+ * A loop that starts and ends at `start`, close to `targetMeters` long. A ring of waypoints
+ * snaps to whatever streets are there, so some directions double back along the same road
+ * (a highway in the way, a dead end). It tries up to three directions, 120 degrees apart,
+ * stops at the first clean one and otherwise keeps the one with the best mix of length and
+ * little retracing. Budget: at most 3 x 3 x 4 = 36 directions requests.
+ */
+export async function generateLoop(
   start: LatLng,
   targetMeters: number,
   fetchLeg: LegFetcher,
   options: LoopOptions = {},
 ): Promise<PlannedRoute | null> {
-  const bearing = options.bearingRad ?? Math.random() * 2 * Math.PI;
+  const first = options.bearingRad ?? Math.random() * 2 * Math.PI;
+  const tolerance = options.tolerance ?? LOOP_TOLERANCE;
   const radius = targetMeters / (2 * Math.PI * DETOUR_FACTOR);
-  return fitToTarget(
-    targetMeters,
-    radius,
-    (r) => buildRoute(ringWaypoints(start, r, bearing), fetchLeg, 'loop'),
-    options.tolerance ?? LOOP_TOLERANCE,
-    options.maxTries ?? MAX_LOOP_TRIES,
-  );
+  let best: PlannedRoute | null = null;
+  let bestScore = Infinity;
+  for (let d = 0; d < LOOP_DIRECTIONS; d++) {
+    const bearing = (first + (d * 2 * Math.PI) / LOOP_DIRECTIONS) % (2 * Math.PI);
+    const route = await fitToTarget(
+      targetMeters,
+      radius,
+      (r) => buildRoute(ringWaypoints(start, r, bearing), fetchLeg, 'loop'),
+      tolerance,
+      options.maxTries ?? TRIES_PER_DIRECTION,
+    );
+    if (!route) continue;
+    const miss = Math.abs(route.distanceMeters - targetMeters) / targetMeters;
+    const overlap = routeOverlapRatio(route.points);
+    const score = miss + overlap * 1.5;
+    if (score < bestScore) {
+      best = route;
+      bestScore = score;
+    }
+    if (miss <= tolerance && overlap <= LOOP_MAX_OVERLAP) break;
+  }
+  return best;
 }
 
 /** Out to a turnaround point and back to `start`, close to `targetMeters` in all. */
@@ -304,3 +424,48 @@ export const LOOP_PRESETS: { label: string; meters: number }[] = [
   { label: '10K', meters: 10000 },
   { label: '10 mi', meters: 10 * METERS_PER_MILE },
 ];
+
+/**
+ * The runner's usual pace in seconds per meter: the median of recent real runs (walks and
+ * runs with no distance are skipped). Null when there is no history to go on.
+ */
+export function usualPaceSecPerMeter(
+  runs: { runType?: string; averagePaceSecondsPerMeter?: number; distanceMeters?: number }[],
+  recent = 10,
+): number | null {
+  const paces = runs
+    .filter((r) => r.runType !== 'walk' && (r.distanceMeters ?? 0) >= 1000 && (r.averagePaceSecondsPerMeter ?? 0) > 0)
+    .slice(0, recent)
+    .map((r) => r.averagePaceSecondsPerMeter as number)
+    .sort((a, b) => a - b);
+  if (paces.length === 0) return null;
+  const mid = Math.floor(paces.length / 2);
+  return paces.length % 2 ? paces[mid] : (paces[mid - 1] + paces[mid]) / 2;
+}
+
+/**
+ * Turns a past run's GPS line into a route to run again. There are no turn steps (the run
+ * never asked Apple for any), so guidance later shows the line but not turn prompts.
+ */
+export function routeFromRun(
+  run: { id: string; startTime: string | number; distanceMeters: number; durationSeconds: number; route: LatLng[] },
+  name = '',
+  maxPoints = 300,
+): PlannedRoute | null {
+  const pts = run.route.map((p) => ({ latitude: p.latitude, longitude: p.longitude }));
+  if (pts.length < 2) return null;
+  const step = Math.max(1, Math.ceil(pts.length / maxPoints));
+  const points = pts.filter((_, i) => i % step === 0);
+  if (points[points.length - 1] !== pts[pts.length - 1]) points.push(pts[pts.length - 1]);
+  return {
+    id: `run-${run.id}`,
+    name,
+    kind: 'tap',
+    waypoints: [points[0], points[points.length - 1]],
+    points,
+    steps: [],
+    distanceMeters: run.distanceMeters || pathLengthMeters(points),
+    durationSec: run.durationSeconds,
+    createdAt: Date.now(),
+  };
+}
