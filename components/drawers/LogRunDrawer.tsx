@@ -20,6 +20,7 @@ const RUN_TYPES: { value: RunType; label: string }[] = [
   { value: 'interval', label: 'Intervals' },
   { value: 'recovery', label: 'Recovery' },
   { value: 'race', label: 'Race' },
+  { value: 'walk', label: 'Walk' },
 ];
 
 const pad = (n: number) => String(n).padStart(2, '0');

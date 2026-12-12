@@ -1333,6 +1333,11 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     });
   }, []);
 
+  // Bring back a log that clearExerciseLog dropped (Undo after a delete).
+  const restoreExerciseLog = useCallback((log: ExerciseLog) => {
+    setExerciseLogs(prev => (prev[log.exerciseId] ? prev : { ...prev, [log.exerciseId]: log }));
+  }, []);
+
   // Copy an edited value onto this and all later not-yet-logged sets.
   const applyValueToRemainingSets = useCallback((exerciseId: string, fromSetIdx: number, field: 'weight' | 'reps', value: number) => {
     setExerciseLogs(prev => {
@@ -2334,6 +2339,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     cancelRestTimer,
     initExerciseLog,
     clearExerciseLog,
+    restoreExerciseLog,
     updateSetLog,
     applyValueToRemainingSets,
     markSetDone,
@@ -2386,7 +2392,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     currentGeneratedWorkout, setCurrentGeneratedWorkout, discardGeneratedWorkout,
     isGeneratingWorkout, ensureTodayWorkoutGenerated,
     startWorkout, pauseWorkout, resetWorkout, addExerciseToActiveWorkout, setActiveWorkoutName, startRestTimer, adjustRestTimer,
-    setRestPreset, cancelRestTimer, initExerciseLog, clearExerciseLog, updateSetLog, applyValueToRemainingSets,
+    setRestPreset, cancelRestTimer, initExerciseLog, clearExerciseLog, restoreExerciseLog, updateSetLog, applyValueToRemainingSets,
     markSetDone, addSet, removeSet, unmarkExerciseComplete, markExerciseComplete,
     updateExerciseResult, calculateTrainingScore, calculateScore, beginPostWorkout,
     applyFeedbackPatch, openFeedbackForLog, lastSavedLogId, adaptiveOverride, recordAdaptiveOverride,

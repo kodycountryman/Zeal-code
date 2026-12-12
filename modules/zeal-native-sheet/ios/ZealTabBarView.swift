@@ -2,8 +2,9 @@ import ExpoModulesCore
 import UIKit
 
 // ─────────────────────────────────────────────────────────────────
-// ZealTabBarView — the bottom bar, laid out like the iOS Photos app: a glass
-// pill with the tabs pinned to the leading edge and a separate round glass
+// ZealTabBarView — the bottom bar, laid out like the iOS Photos app: Apple's own
+// UISegmentedControl (the same control as the Workout | Run toggle, so the system
+// draws the Liquid Glass, selection bubble, press shimmer and haptics) with the tabs pinned to the leading edge and a separate round glass
 // "+" pinned to the trailing edge, both on one row.
 //
 // iOS 26+: real Liquid Glass (UIGlassEffect for the pill, prominentGlass
@@ -34,12 +35,10 @@ final class ZealTabBarView: ExpoView {
     private let itemWidth: CGFloat = 82
     private let pillPadding: CGFloat = 4
 
-    private let pill = UIVisualEffectView()
-    /// A frosted blur sitting under the glass so content scrolling behind the bar is
-    /// blurred, not just tinted (the glass alone lets list text ghost through).
-    private let frost = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterial))
-    private let selectionBubble = UIView()
-    private var tabButtons: [(key: String, button: UIButton)] = []
+    private let control = UISegmentedControl()
+    /// A plain dark/light wash right behind the system glass (no blur, so the color stays the
+    /// same as the glass) to make the pill less see-through.
+    private let backing = UIView()
     private let plusButton = UIButton(type: .system)
     private let haptics = UISelectionFeedbackGenerator()
 
@@ -47,17 +46,18 @@ final class ZealTabBarView: ExpoView {
         super.init(appContext: appContext)
         backgroundColor = .clear
 
-        if #available(iOS 26.0, *) {
-            let glass = UIGlassEffect()
-            glass.tintColor = UIColor.systemBackground.withAlphaComponent(0.28)
-            pill.effect = glass
-        } else {
-            pill.effect = UIBlurEffect(style: .systemMaterial)
+        // Dark selected bubble, like the Workout | Run toggle in the header.
+        control.selectedSegmentTintColor = UIColor { trait in
+            trait.userInterfaceStyle == .dark ? UIColor.black.withAlphaComponent(0.55) : UIColor.black.withAlphaComponent(0.12)
         }
-        selectionBubble.backgroundColor = UIColor.label.withAlphaComponent(0.12)
-        pill.contentView.addSubview(selectionBubble)
-        addSubview(frost)
-        addSubview(pill)
+        backing.backgroundColor = UIColor { trait in
+            trait.userInterfaceStyle == .dark ? UIColor.black.withAlphaComponent(0.4) : UIColor.white.withAlphaComponent(0.4)
+        }
+        backing.layer.cornerCurve = .continuous
+        backing.clipsToBounds = true
+        addSubview(backing)
+        control.addTarget(self, action: #selector(tabChanged), for: .valueChanged)
+        addSubview(control)
 
         plusButton.showsMenuAsPrimaryAction = true
         plusButton.accessibilityLabel = "Quick Actions"
@@ -70,29 +70,14 @@ final class ZealTabBarView: ExpoView {
     override func layoutSubviews() {
         super.layoutSubviews()
         let height = bounds.height
-        let pillWidth = CGFloat(tabButtons.count) * itemWidth + pillPadding * 2
+        let width = CGFloat(tabs.count) * itemWidth + pillPadding * 2
 
-        // With no tabs (the "+"-only configuration) the pill is hidden entirely.
-        pill.isHidden = tabButtons.isEmpty
-        frost.isHidden = tabButtons.isEmpty
-        frost.frame = CGRect(x: horizontalInset, y: 0, width: pillWidth, height: height)
-        frost.layer.cornerRadius = height / 2
-        frost.layer.cornerCurve = .continuous
-        frost.clipsToBounds = true
-        pill.frame = CGRect(x: horizontalInset, y: 0, width: pillWidth, height: height)
-        pill.layer.cornerRadius = height / 2
-        pill.layer.cornerCurve = .continuous
-        pill.clipsToBounds = true
-
-        for (index, entry) in tabButtons.enumerated() {
-            entry.button.frame = CGRect(
-                x: pillPadding + CGFloat(index) * itemWidth,
-                y: pillPadding,
-                width: itemWidth,
-                height: height - pillPadding * 2
-            )
-        }
-        updateSelection(animated: false)
+        // With no tabs (the "+"-only configuration) the control is hidden entirely.
+        control.isHidden = tabs.isEmpty
+        control.frame = CGRect(x: horizontalInset, y: 0, width: width, height: height)
+        backing.isHidden = tabs.isEmpty
+        backing.frame = control.frame
+        backing.layer.cornerRadius = height / 2
 
         plusButton.frame = CGRect(
             x: bounds.width - horizontalInset - height,
@@ -104,41 +89,29 @@ final class ZealTabBarView: ExpoView {
 
     // MARK: Tabs
 
-    private func rebuildTabs() {
-        tabButtons.forEach { $0.button.removeFromSuperview() }
-        tabButtons = tabs.compactMap { tab in
-            guard let key = tab["key"], let title = tab["title"] else { return nil }
-            let button = UIButton(type: .system)
-            button.accessibilityLabel = tab["accessibilityTitle"] ?? title
-            button.addAction(UIAction { [weak self] _ in
-                guard let self else { return }
-                if self.selectedKey != key { self.haptics.selectionChanged() }
-                self.onSelectTab(["key": key])
-            }, for: .touchUpInside)
-            pill.contentView.addSubview(button)
-            return (key, button)
-        }
+    @objc private func tabChanged() {
+        let index = control.selectedSegmentIndex
+        guard index != UISegmentedControl.noSegment, tabs.indices.contains(index), let key = tabs[index]["key"] else { return }
+        if selectedKey != key { haptics.selectionChanged() }
+        onSelectTab(["key": key])
         applyColors()
+    }
+
+    private func rebuildTabs() {
+        control.removeAllSegments()
+        // Segments share the frame equally, so the control always fills exactly the area the wash sits on.
+        control.apportionsSegmentWidthsByContent = false
+        for index in tabs.indices {
+            control.insertSegment(with: UIImage(), at: index, animated: false)
+        }
+        control.accessibilityLabel = tabs.compactMap { $0["accessibilityTitle"] ?? $0["title"] }.joined(separator: ", ")
+        updateSelection(animated: false)
         setNeedsLayout()
     }
 
     private func updateSelection(animated: Bool) {
-        guard let index = tabButtons.firstIndex(where: { $0.key == selectedKey }) else {
-            selectionBubble.alpha = 0
-            applyColors()
-            return
-        }
-        selectionBubble.alpha = 1
-        let target = tabButtons[index].button.frame
-        selectionBubble.layer.cornerRadius = target.height / 2
-        selectionBubble.layer.cornerCurve = .continuous
-        let move = { self.selectionBubble.frame = target }
-        if animated, selectionBubble.frame != .zero {
-            UIView.animate(withDuration: 0.4, delay: 0, usingSpringWithDamping: 0.82,
-                           initialSpringVelocity: 0, options: [.allowUserInteraction]) { move() }
-        } else {
-            move()
-        }
+        let index = tabs.firstIndex(where: { $0["key"] == selectedKey }) ?? UISegmentedControl.noSegment
+        if control.selectedSegmentIndex != index { control.selectedSegmentIndex = index }
         applyColors()
     }
 
@@ -147,18 +120,16 @@ final class ZealTabBarView: ExpoView {
     private func applyColors() {
         let tint = UIColor(zealHex: tintHex)
 
-        for (index, entry) in tabButtons.enumerated() {
-            let isSelected = entry.key == selectedKey
-            let tab = tabs.indices.contains(index) ? tabs[index] : [:]
+        for index in tabs.indices where index < control.numberOfSegments {
+            let isSelected = index == control.selectedSegmentIndex
+            let tab = tabs[index]
             let symbolName = isSelected ? (tab["selectedSymbol"] ?? tab["symbol"]) : tab["symbol"]
-
-            var configuration = UIButton.Configuration.plain()
-            configuration.image = symbolName.flatMap {
+            let color = isSelected ? tint : UIColor.label.withAlphaComponent(0.78)
+            let base = symbolName.flatMap {
                 UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(pointSize: 21, weight: .bold))
-            }
-            configuration.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0)
-            configuration.baseForegroundColor = isSelected ? tint : UIColor.label.withAlphaComponent(0.78)
-            entry.button.configuration = configuration
+            } ?? UIImage()
+            // alwaysOriginal so the system keeps our color instead of re-tinting the segment.
+            control.setImage(base.withTintColor(color, renderingMode: .alwaysOriginal), forSegmentAt: index)
         }
 
         var plus: UIButton.Configuration

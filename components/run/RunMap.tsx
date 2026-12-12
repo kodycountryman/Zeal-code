@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform, type StyleProp, type ViewStyle } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
+import MapGlassButton from '@/components/run/MapGlassButton';
 import { useZealTheme } from '@/context/AppContext';
 import { RoutePoint } from '@/types/run';
 import * as Location from 'expo-location';
@@ -94,9 +95,12 @@ interface Props {
   idle?: boolean;
   /** Draw the whole route fitted into view (last-run thumbnail). */
   fitRoute?: boolean;
+  /** Full-screen overlay: fully interactive even without a route (your location only). */
+  expanded?: boolean;
+  mapType?: 'standard' | 'satellite' | 'hybrid';
 }
 
-export default function RunMap({ route, compact = false, followRunner = true, onExpand, style, idle = false, fitRoute = false }: Props) {
+export default function RunMap({ route, compact = false, followRunner = true, onExpand, style, idle = false, fitRoute = false, expanded = false, mapType = 'standard' }: Props) {
   const { colors, accent, isDark } = useZealTheme();
   const Maps = useMemo(() => loadMaps(), []);
   const mapRef = useRef<any>(null);
@@ -144,7 +148,7 @@ export default function RunMap({ route, compact = false, followRunner = true, on
 
   // Phone compass: used for the map's direction while you're standing still.
   useEffect(() => {
-    if (!followRunner || idle) return;
+    if (!followRunner || (idle && !expanded)) return;
     let sub: Location.LocationSubscription | null = null;
     let cancelled = false;
     Location.watchHeadingAsync((h) => {
@@ -181,7 +185,7 @@ export default function RunMap({ route, compact = false, followRunner = true, on
 
   // Follow the runner: keep them centered, map rotated to the direction they're heading.
   useEffect(() => {
-    if (!Maps || !followRunner || userOverrodeFollow || idle || fitRoute || compact) return;
+    if (!Maps || !followRunner || userOverrodeFollow || (idle && !expanded) || fitRoute || compact) return;
     moveCamera(800);
   }, [route.length, lastPoint, followRunner, userOverrodeFollow, Maps, idle, fitRoute, compact, moveCamera]);
 
@@ -224,7 +228,8 @@ export default function RunMap({ route, compact = false, followRunner = true, on
 
   const { default: MapView, Polyline, Marker, PROVIDER_GOOGLE } = Maps;
 
-  const interactive = !compact && !idle && !fitRoute;
+  const interactive = !compact && (!idle || expanded) && !fitRoute;
+  const still = compact || (idle && !expanded);
   const initialRegion = fitRoute && route.length > 1
     ? (() => {
         const lats = route.map(p => p.latitude);
@@ -269,8 +274,9 @@ export default function RunMap({ route, compact = false, followRunner = true, on
           if (interactive) moveCamera(0);
         }}
         showsUserLocation={idle || !firstPoint}
-        followsUserLocation={idle}
-        showsCompass={!compact && !idle}
+        followsUserLocation={idle && !expanded}
+        mapType={mapType}
+        showsCompass={!still}
         showsScale={false}
         showsMyLocationButton={false}
         toolbarEnabled={false}
@@ -280,12 +286,12 @@ export default function RunMap({ route, compact = false, followRunner = true, on
         onPanDrag={holdThenRelock}
         onRegionChangeComplete={(_r: unknown, details?: { isGesture?: boolean }) => {
           // Pinch / rotate are gestures too, not just drags.
-          if (details?.isGesture && !compact && !idle && followRunner) holdThenRelock();
+          if (details?.isGesture && !still && followRunner) holdThenRelock();
         }}
-        scrollEnabled={!compact && !idle}
-        zoomEnabled={!compact && !idle}
-        pitchEnabled={!compact && !idle}
-        rotateEnabled={!compact && !idle}
+        scrollEnabled={!still}
+        zoomEnabled={!still}
+        pitchEnabled={!still}
+        rotateEnabled={!still}
       >
         {polylineCoords.length >= 2 && (
           <Polyline
@@ -332,6 +338,24 @@ export default function RunMap({ route, compact = false, followRunner = true, on
         >
           <PlatformIcon name="target" size={18} color={accent} />
         </TouchableOpacity>
+      )}
+
+      {/* Expand to the full-screen map. */}
+      {!compact && !expanded && onExpand && (
+        <View style={styles.expandSlot} pointerEvents="box-none">
+          <MapGlassButton symbol="arrow.up.left.and.arrow.down.right" onPress={onExpand} testID="run-map-expand" label="Expand map">
+            <TouchableOpacity
+              style={[styles.expandBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+              onPress={onExpand}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Expand map"
+              testID="run-map-expand"
+            >
+              <PlatformIcon name="maximize-2" size={16} color={colors.text} />
+            </TouchableOpacity>
+          </MapGlassButton>
+        </View>
       )}
 
       {/* Tap-to-expand for compact mode */}
@@ -400,6 +424,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.meta,
     borderWidth: 2,
   },
+  expandSlot: { position: 'absolute', top: space[3], right: space[3] },
+  expandBtn: { width: 34, height: 34, borderRadius: radiusStep.r17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   recenterButton: {
     position: 'absolute',
     bottom: space[3],

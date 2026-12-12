@@ -11,11 +11,14 @@ import {
   DeviceEventEmitter,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { LinearGradient } from 'expo-linear-gradient';
 import { CLOSE_DRAWERS_EVENT } from '@/components/drawers/BaseDrawer';
 import Drawer from '@/components/ui/Drawer';
 import { askChoice, notice } from '@/services/confirm';
 import { drawerNative } from '@/theme/drawer';
 import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
+import BadgesDrawer from '@/components/drawers/BadgesDrawer';
+import { useAdvent } from '@/components/AdventChallengeCard';
 import AchievementModal, { type Achievement } from '@/components/drawers/AchievementModal';
 import AwardRow, { AwardRing, toAchievement } from '@/components/insights/AwardRow';
 import { PlatformIcon } from '@/components/PlatformIcon';
@@ -28,12 +31,14 @@ import { tierLabel, usePlanMedalStore, type PlanMedal } from '@/services/planMed
 import { showProGate, PRO_GOLD } from '@/services/proGate';
 import { removeAvatarPhoto, saveAvatarPhoto } from '@/services/avatarPhoto';
 import { computeAwards, type Award } from '@/services/awards';
+import { useAwardDates } from '@/services/awardDates';
+import InsightsSegments from '@/components/insights/InsightsSegments';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
-import { withAlpha } from '@/theme/color';
-import { circle, iconSize, space, TOUCH_MIN } from '@/theme/shape';
-import { FONT, text } from '@/theme/type';
+import { withAlpha, WHITE, BLACK } from '@/theme/color';
+import { circle, iconSize, radius, space, TOUCH_MIN } from '@/theme/shape';
+import { FONT, TYPE_SIZE, text } from '@/theme/type';
 
 interface Props {
   visible: boolean;
@@ -42,6 +47,12 @@ interface Props {
   onOpenInsights: () => void;
   onOpenSettings: () => void;
 }
+
+const ACH_FILTERS: { key: 'all' | 'earned' | 'progress'; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'earned', label: 'Earned' },
+  { key: 'progress', label: 'In progress' },
+];
 
 type SharePick =
   | { kind: 'plan'; medal: PlanMedal }
@@ -61,7 +72,9 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
     return () => sub.remove();
   }, [onClose]);
 
-  const [view, setView] = useState<'main' | 'achievements'>('main');
+  const [achOpen, setAchOpen] = useState(false);
+  const [badgesOpen, setBadgesOpen] = useState(false);
+  const [achFilter, setAchFilter] = useState<'all' | 'earned' | 'progress'>('all');
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(userName);
   const [selectedAchievement, setSelectedAchievement] = useState<Achievement | null>(null);
@@ -71,13 +84,28 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
   useEffect(() => {
     if (visible) {
       setNameInput(userName);
-      setView('main');
+      setAchOpen(false);
+      setBadgesOpen(false);
       setEditingName(false);
     }
   }, [visible, userName]);
 
   // The same list Insights > Awards shows.
   const awards = useMemo(() => computeAwards(workoutHistory, prHistory, weight), [workoutHistory, prHistory, weight]);
+
+  // Most recent earned first (by the date each was first seen), then the closest to unlocking.
+  const awardDates = useAwardDates((st) => st.dates);
+  const noteAwards = useAwardDates((st) => st.note);
+  const awardsLoaded = useAwardDates((st) => st.loaded);
+  useEffect(() => {
+    if (awardsLoaded) noteAwards(awards.all.filter((a) => a.earned).map((a) => a.id));
+  }, [awards, awardsLoaded, noteAwards]);
+  const badgeStrip = useMemo(() => {
+    const earned = awards.all.filter((a) => a.earned)
+      .sort((a, b) => (awardDates[b.id] ?? '').localeCompare(awardDates[a.id] ?? ''));
+    const strip = earned.length > 0 ? earned : awards.closest;
+    return strip.slice(0, 5);
+  }, [awards, awardDates]);
 
   // saveState() writes the values of the render it was made in, so save after the
   // new name or photo has rendered rather than right after setting it.
@@ -150,6 +178,14 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
     return [...plan, ...xmas];
   }, [planMedals, christmasMedals]);
 
+  const adventNow = useAdvent();
+  const stripMedals = medals.slice(0, 4);
+  const nextTier: MedalTier = adventNow.totalMiles >= 75 ? 'gold' : adventNow.totalMiles >= 50 ? 'silver' : 'bronze';
+  const challengeLabel = adventNow.phase === 'hidden' ? 'Earn medals from challenges and plans' : 'Christmas challenge';
+  const challengeCaption = adventNow.phase === 'active' || adventNow.phase === 'finale'
+    ? `${Math.round(adventNow.totalMiles)}/${nextTier === 'bronze' ? 50 : nextTier === 'silver' ? 75 : 100} mi`
+    : 'Advent Run';
+
   const lockedRow = (gate: 'aboutMe' | 'insights') => (hasPro ? undefined : () => showProGate(gate, openPaywall));
   const crown = <PlatformIcon name="crown" size={iconSize.sm} color={PRO_GOLD} strokeWidth={2} />;
 
@@ -163,28 +199,36 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
       <Drawer
         visible={visible}
         onClose={onClose}
-        title={view === 'main' ? 'Athlete Profile' : 'Achievements'}
-        onBack={view === 'main' ? undefined : () => setView('main')}
-        scrollResetKey={view}
+        title="Athlete Profile"
         groupedBackground
         hasTextInput
+        bleed
+        resizable
+        openFraction={0.85}
       >
         {shareMedal ? <ShareViewer visible onClose={() => setSharePick(null)} pages={medalSharePages(shareMedal)} fallbackText={medalShareText(shareMedal)} /> : null}
-        {view === 'main' ? (
-          <>
-            {/* Identity: photo, name, plan */}
-            <View style={styles.identity}>
-              <Pressable onPress={handlePhotoPress} accessibilityRole="button" accessibilityLabel="Change profile photo" testID="profile-avatar-picker" style={[styles.avatar, { backgroundColor: colors.card }]}>
-                {userPhotoUri ? (
-                  <Image source={{ uri: userPhotoUri }} style={styles.avatarImage} />
-                ) : (
-                  <PlatformIcon name="camera" size={30} color={colors.textSecondary} />
-                )}
-              </Pressable>
-              <Pressable onPress={handlePhotoPress} hitSlop={8} accessibilityRole="button" testID="profile-photo-edit">
-                <Text style={[styles.photoAction, { color: accent }]}>{userPhotoUri ? 'Edit photo' : 'Add photo'}</Text>
-              </Pressable>
-
+        <>
+            {/* Identity: the photo fills the top square; name and plan sit on a fade at its foot. */}
+            <View style={[styles.hero, { backgroundColor: colors.card }]}>
+            <Pressable onPress={handlePhotoPress} accessibilityRole="button" accessibilityLabel="Change profile photo" testID="profile-avatar-picker" style={StyleSheet.absoluteFill}>
+              {userPhotoUri ? (
+                <Image source={{ uri: userPhotoUri }} style={styles.heroImage} />
+              ) : (
+                <LinearGradient colors={[withAlpha(accent, 0.55), withAlpha(accent, 0.12)]} style={styles.heroImage}>
+                  <Text style={styles.heroInitial}>{(userName || '?').trim().charAt(0).toUpperCase()}</Text>
+                </LinearGradient>
+              )}
+              <LinearGradient
+                colors={[withAlpha(BLACK, 0), withAlpha(BLACK, 0.72)]}
+                style={styles.heroFade}
+                pointerEvents="none"
+              />
+              <View style={styles.heroBadge} pointerEvents="none">
+                <PlatformIcon name="camera" size={14} color={WHITE} />
+                <Text style={styles.heroBadgeText}>{userPhotoUri ? 'Edit' : 'Add photo'}</Text>
+              </View>
+            </Pressable>
+            <View style={styles.heroText} pointerEvents="box-none">
               {editingName ? (
                 <View style={styles.nameEdit}>
                   <TextInput
@@ -193,29 +237,30 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
                     autoFocus
                     onSubmitEditing={handleSaveName}
                     returnKeyType="done"
-                    style={[styles.nameInput, { color: colors.text, borderBottomColor: accent }]}
-                    selectionColor={accent}
+                    style={[styles.nameInput, { color: WHITE, borderBottomColor: WHITE }]}
+                    selectionColor={WHITE}
                     testID="profile-name-input"
                   />
                   <Pressable onPress={handleSaveName} hitSlop={10} accessibilityRole="button">
-                    <Text style={[styles.nameDone, { color: accent }]}>Done</Text>
+                    <Text style={[styles.nameDone, { color: WHITE }]}>Done</Text>
                   </Pressable>
                 </View>
               ) : (
                 <Pressable onPress={() => setEditingName(true)} accessibilityRole="button" accessibilityLabel="Edit name" testID="profile-name-edit">
-                  <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>{userName}</Text>
+                  <Text style={[styles.heroName]} numberOfLines={1}>{userName}</Text>
                 </Pressable>
               )}
-
               <Pressable onPress={() => showProGate('subscription', openPaywall)} hitSlop={8} accessibilityRole="button" testID="profile-member-badge" style={styles.plan}>
-                <PlatformIcon name={hasPro ? 'sparkles' : 'crown'} size={13} color={accent} />
-                <Text style={[styles.planText, { color: hasPro ? accent : colors.textSecondary }]}>
+                <PlatformIcon name={hasPro ? 'sparkles' : 'crown'} size={13} color={WHITE} />
+                <Text style={styles.heroPlan}>
                   {hasPro ? 'Zeal Pro' : 'Zeal Core'}
-                  {!hasPro ? <Text style={{ color: accent }}>  ·  Upgrade</Text> : null}
+                  {!hasPro ? '  ·  Upgrade' : ''}
                 </Text>
               </Pressable>
             </View>
+            </View>
 
+            <View style={styles.body}>
             {/* Menu */}
             <GroupedSection>
               <ListRow label="About Me" icon="person-standing" chevron={hasPro} trailing={hasPro ? undefined : crown} onPress={hasPro ? onOpenAboutMe : lockedRow('aboutMe')} testID="profile-about-me" />
@@ -223,53 +268,85 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
               <ListRow label="Settings" icon="settings" chevron onPress={onOpenSettings} testID="profile-settings-btn" />
             </GroupedSection>
 
-            {/* Achievements: a summary with a preview; tap for the full list */}
-            <GroupedSection title="Achievements">
-              <Pressable
-                onPress={() => (hasPro ? setView('achievements') : showProGate('achievements', openPaywall))}
-                accessibilityRole="button"
-                testID="profile-achievements"
-                style={({ pressed }) => [styles.achSummary, pressed && { backgroundColor: withAlpha(colors.border, 0.33) }]}
-              >
-                <View style={styles.achTop}>
-                  <Text style={[styles.rowLabel, { color: colors.text }]}>{hasPro ? `${awards.earned} of ${awards.total} earned` : 'Achievements and milestones'}</Text>
-                  <View style={{ flex: 1 }} />
-                  {hasPro ? <PlatformIcon name="chevron-right" size={13} color={colors.textMuted} strokeWidth={2.6} /> : crown}
-                </View>
-                <View style={[styles.achPreview, !hasPro && { opacity: 0.4 }]}>
-                  {awards.closest.slice(0, 5).map((a) => (
-                    <AwardRing key={a.id} item={a} size={TOUCH_MIN} />
-                  ))}
-                </View>
-              </Pressable>
+            {/* Badges sit straight on the background; tap for the full Badges drawer */}
+            <Pressable
+              onPress={() => setBadgesOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Badges"
+              testID="profile-badges"
+              style={styles.badgesBlock}
+            >
+              <View style={styles.achTop}>
+                <Text style={[styles.badgesTitle, { color: colors.textSecondary }]}>Badges</Text>
+                <View style={{ flex: 1 }} />
+                <PlatformIcon name="chevron-right" size={13} color={colors.textMuted} strokeWidth={2.6} />
+              </View>
+              <View style={styles.badgeStrip}>
+                {stripMedals.map((m) => (
+                  <View key={m.key} style={styles.badgeItem}>
+                    {m.pick.kind === 'plan'
+                      ? <PlanMedalArt tier={m.pick.medal.tier} mode={m.pick.medal.mode} size={56} />
+                      : <AdventMedal tier={m.pick.tier} size={56} />}
+                  </View>
+                ))}
+                {stripMedals.length < 4 && adventNow.phase !== 'hidden' ? (
+                  <View style={styles.badgeItem}>
+                    <AdventMedal tier={nextTier} size={56} locked />
+                    <Text style={[styles.badgeCaption, { color: colors.textSecondary }]} numberOfLines={1}>{challengeCaption}</Text>
+                  </View>
+                ) : null}
+                {stripMedals.length === 0 && adventNow.phase === 'hidden' ? (
+                  <>
+                    <View style={styles.badgeItem}><AdventMedal tier="bronze" size={56} locked /></View>
+                    <View style={styles.badgeItem}><PlanMedalArt tier="bronze" mode="strength" size={56} locked /></View>
+                  </>
+                ) : null}
+              </View>
+            </Pressable>
+
+            <GroupedSection>
+              <ListRow
+                label="Milestones and Achievements"
+                icon="trophy"
+                chevron
+                testID="profile-milestones"
+                onPress={() => (hasPro ? setAchOpen(true) : showProGate('achievements', openPaywall))}
+              />
             </GroupedSection>
 
-            {/* Medals: plan and Christmas together, one swipeable shelf; tap to share */}
-            {medals.length > 0 ? (
-              <GroupedSection title="Medals" footer="Tap a medal to share it.">
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shelf} testID="plan-medal-shelf">
-                  {medals.map((m) => (
-                    <Pressable key={m.key} onPress={() => setSharePick(m.pick)} accessibilityRole="button" accessibilityLabel={`Share ${m.label} medal, ${m.sub}`} style={styles.medal}>
-                      {m.pick.kind === 'plan'
-                        ? <PlanMedalArt tier={m.pick.medal.tier} mode={m.pick.medal.mode} size={56} />
-                        : <AdventMedal tier={m.pick.tier} size={56} />}
-                      <Text style={[styles.medalLabel, { color: colors.text }]} numberOfLines={1}>{m.label}</Text>
-                      <Text style={[styles.medalSub, { color: colors.textSecondary }]} numberOfLines={1}>{m.sub}</Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
-              </GroupedSection>
-            ) : null}
-          </>
-        ) : (
-          awards.groups.map((g) => (
+            </View>
+        </>
+      </Drawer>
+
+      <BadgesDrawer
+        visible={badgesOpen && visible}
+        onClose={() => setBadgesOpen(false)}
+        onSharePlan={(medal) => setSharePick({ kind: 'plan', medal })}
+        onShareAdvent={(tier, year) => setSharePick({ kind: 'advent', tier, year })}
+        onOpenMilestones={() => (hasPro ? setAchOpen(true) : showProGate('achievements', openPaywall))}
+      />
+
+      <Drawer
+        visible={achOpen && visible}
+        onClose={() => setAchOpen(false)}
+        title="Achievements"
+        headerExtra={<InsightsSegments items={ACH_FILTERS} value={achFilter} onChange={setAchFilter} testIDPrefix="ach-filter" />}
+        scrollResetKey={achFilter}
+        groupedBackground
+        resizable
+        openFraction={0.85}
+      >
+        {awards.groups.map((g) => {
+          const items = g.items.filter((a) => achFilter === 'all' || (achFilter === 'earned' ? a.earned : !a.earned));
+          if (items.length === 0) return null;
+          return (
             <GroupedSection key={g.key} title={g.label}>
-              {g.items.map((a) => (
+              {items.map((a) => (
                 <AwardRow key={a.id} item={a} onPress={() => openAchievement(a)} testID={`achievement-${a.id}`} />
               ))}
             </GroupedSection>
-          ))
-        )}
+          );
+        })}
       </Drawer>
 
       <AchievementModal visible={achievementModalVisible} achievement={selectedAchievement} onClose={() => setAchievementModalVisible(false)} />
@@ -278,20 +355,32 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
 }
 
 const styles = StyleSheet.create({
-  identity: { alignItems: 'center', paddingTop: space[1], paddingBottom: space[6] },
-  avatar: { ...circle(92), alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  avatarImage: { ...circle(92) },
+  hero: { width: '100%', aspectRatio: 1.25, overflow: 'hidden', marginBottom: space[5] },
+  heroImage: { width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center' },
+  heroInitial: { fontSize: TYPE_SIZE.display, ...FONT.bold, color: WHITE, opacity: 0.85 },
+  heroFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '45%' },
+  heroBadge: { position: 'absolute', top: space[3], right: space[3], flexDirection: 'row', alignItems: 'center', gap: space[1], paddingHorizontal: space[3], height: 30, borderRadius: radius.pill, backgroundColor: withAlpha(BLACK, 0.35) },
+  heroBadgeText: { ...text.footnote, ...FONT.semibold, color: WHITE },
+  heroText: { position: 'absolute', left: drawerNative.gutter, right: drawerNative.gutter, bottom: space[4], gap: space[1] },
+  heroName: { ...text.title, color: WHITE, maxWidth: 320 },
+  heroPlan: { ...text.subhead, ...FONT.medium, color: WHITE },
+  body: { paddingHorizontal: drawerNative.gutter, paddingBottom: drawerNative.contentBottom },
   photoAction: { ...text.subhead, ...FONT.medium, marginTop: space[2] },
   name: { ...text.title, marginTop: space[3], textAlign: 'center', maxWidth: 320 },
   nameEdit: { marginTop: space[3], alignItems: 'center', gap: space[2] },
   nameInput: { ...text.title, minWidth: 180, textAlign: 'center', paddingVertical: 2, borderBottomWidth: 1.5 },
   nameDone: { ...text.subhead, ...FONT.semibold },
-  plan: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginTop: space[2] },
+  plan: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   planText: { ...text.subhead, ...FONT.medium },
   rowLabel: { ...text.body },
   achSummary: { paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: space[4], gap: space[3] },
+  badgesBlock: { paddingHorizontal: drawerNative.rowPaddingH, paddingTop: space[4], paddingBottom: space[2], gap: space[3] },
+  badgesTitle: { ...text.footnote, ...FONT.semibold },
   achTop: { flexDirection: 'row', alignItems: 'center' },
   achPreview: { flexDirection: 'row', justifyContent: 'space-between' },
+  badgeStrip: { flexDirection: 'row', gap: space[4], alignItems: 'flex-start', minHeight: 60 },
+  badgeItem: { alignItems: 'center', width: 64 },
+  badgeCaption: { ...text.caption, marginTop: 2 },
   shelf: { paddingHorizontal: space[3], paddingVertical: space[4], gap: space[1] },
   medal: { width: 92, alignItems: 'center' },
   medalLabel: { ...text.footnote, ...FONT.semibold, marginTop: space[1] },

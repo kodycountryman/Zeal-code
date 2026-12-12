@@ -409,6 +409,21 @@ export default function LiveTrackScreen() {
     ], undefined, 'Keep Going');
   }, [exercises, title, tracking, router]);
 
+  // ── Cancel: nothing logged yet, so just drop the session ──────────────────
+  const handleCancel = useCallback(() => {
+    const doCancel = () => {
+      tracking.resetWorkout();
+      router.back();
+    };
+    if (exercises.length === 0) {
+      doCancel();
+      return;
+    }
+    askChoice('Cancel Workout?', 'Nothing has been logged yet, so this workout will be discarded.', [
+      { label: 'Discard Workout', destructive: true, onPress: doCancel },
+    ], undefined, 'Keep Going');
+  }, [exercises, tracking, router]);
+
   // ── Minimize (dismiss modal, session stays alive) ─────────────────────────
   const handleMinimize = useCallback(() => {
     router.back();
@@ -471,13 +486,24 @@ export default function LiveTrackScreen() {
           )}
         </View>
 
-        <TouchableOpacity
-          onPress={handleFinish}
-          activeOpacity={0.8}
-          style={[styles.finishBtn, { backgroundColor: accent }]}
-        >
-          <Text style={styles.finishBtnText}>Finish</Text>
-        </TouchableOpacity>
+        {completedSetsCount === 0 ? (
+          <TouchableOpacity
+            onPress={handleCancel}
+            activeOpacity={0.8}
+            style={[styles.finishBtn, { backgroundColor: colors.card }]}
+            testID="live-track-cancel"
+          >
+            <Text style={[styles.finishBtnText, { color: colors.text }]}>Cancel</Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            onPress={handleFinish}
+            activeOpacity={0.8}
+            style={[styles.finishBtn, { backgroundColor: accent }]}
+          >
+            <Text style={styles.finishBtnText}>Finish</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* ── Rest timer (same component as workout tab) ── */}

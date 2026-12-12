@@ -38,6 +38,7 @@ interface DrawerProps {
   doneTestID?: string;
   /** iOS 27+: open at half height (see-through), drag up for full. */
   resizable?: boolean;
+  openFraction?: number;
   /** For a drawer with its own artwork: sheet color, title color, and no content padding. */
   sheetColor?: string;
   titleColor?: string;
@@ -46,7 +47,7 @@ interface DrawerProps {
 
 export default function Drawer({
   visible, onClose, title, onBack, rightContent, headerExtra, children, footer, pinnedFooter,
-  expand, scrollResetKey, snapPoints, hasTextInput, groupedBackground = false, look = DEFAULT_DRAWER_LOOK, onDone, doneDisabled, doneTestID, resizable, stackBehavior, sheetColor, titleColor, bleed,
+  expand, scrollResetKey, snapPoints, hasTextInput, groupedBackground = false, look = DEFAULT_DRAWER_LOOK, onDone, doneDisabled, doneTestID, resizable, openFraction, stackBehavior, sheetColor, titleColor, bleed,
 }: DrawerProps) {
   const { colors } = useZealTheme();
   const header = (
@@ -69,6 +70,7 @@ export default function Drawer({
       backgroundColor={groupedBackground ? colors.background : undefined}
       look={look}
       resizable={resizable}
+      openFraction={openFraction}
       stackBehavior={stackBehavior}
       sheetColor={sheetColor}
     >

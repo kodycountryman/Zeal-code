@@ -1,15 +1,14 @@
-// Subtle snow behind the Home screen, only while the Advent challenge is in its window
-// (same dates as the Advent banner: Nov 17 through Dec 27 for joined users, Nov 17 to Dec 6 to invite).
+// Subtle snow behind the Home screen for everyone in December and January (switch in Color Theme).
 import React, { useState } from 'react';
 import { Dimensions } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Snowfall } from '@/components/advent/ChristmasEffects';
-import { useAdvent } from '@/components/AdventChallengeCard';
+import { isSnowSeason, useSnowSetting } from '@/services/seasonalSnow';
 
 const HEIGHT = Dimensions.get('window').height;
 
 export default function HomeSnow() {
-  const advent = useAdvent();
+  const enabled = useSnowSetting((st) => st.enabled);
   const [focused, setFocused] = useState(true);
 
   // Only animate while Home is the visible tab.
@@ -20,6 +19,6 @@ export default function HomeSnow() {
     }, []),
   );
 
-  if (advent.phase === 'hidden' || !focused) return null;
+  if (!enabled || !isSnowSeason() || !focused) return null;
   return <Snowfall height={HEIGHT} count={24} subtle slow={3} />;
 }

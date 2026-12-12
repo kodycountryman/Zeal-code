@@ -35,8 +35,12 @@ import { useNativeUI } from '@/services/breakers';
 import Drawer from '@/components/ui/Drawer';
 import { GroupedSection } from '@/components/drawers/GroupedList';
 import { drawerNative } from '@/theme/drawer';
-import { space, radiusStep, radius } from '@/theme/shape';
+import { space, radiusStep, radius, circle } from '@/theme/shape';
 import { WHITE, white, black } from '@/theme/color';
+import { useSubscription } from '@/context/SubscriptionContext';
+import { showProGate } from '@/services/proGate';
+import { askChoice } from '@/services/confirm';
+import { SEMANTIC, withAlpha } from '@/theme/color';
 import { sayWorkout } from '@/services/workoutVoice';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -73,8 +77,14 @@ interface Props {
   workout: GeneratedWorkout;
   accent: string;
   onClose: () => void;
+  /** Shows a subtle red X (top left) that, after a confirm, ends the workout without saving. */
+  onCancelWorkout?: () => void;
   /** The list's set-done handler (starts the workout, rest timer, superset rest skip). */
   onToggleSet: (exId: string, setIdx: number, exercise?: WorkoutExercise) => void;
+  /** Thumbs-down offered a swap and the user said yes. */
+  onSwap?: (exercise: WorkoutExercise) => void;
+  /** Hide the screen without losing its place (e.g. a drawer is open over it). */
+  suspended?: boolean;
 }
 
 function formatClock(totalSeconds: number): string {
@@ -102,14 +112,21 @@ function isEmomGroup(workout: GeneratedWorkout, group: SessionGroup): boolean {
     && (group.groupType === 'rounds' || group.groupType === 'circuit');
 }
 
-export default function WalkthroughMode({ visible, workout, accent, onClose, onToggleSet }: Props) {
+export default function WalkthroughMode({ visible, workout, accent, onClose, onToggleSet, onSwap, suspended, onCancelWorkout }: Props) {
   const { colors, isDark } = useZealTheme();
   const ctx = useAppContext();
+  const { hasPro, openPaywall } = useSubscription();
   const insets = useSafeAreaInsets();
   const tracking = useWorkoutTracking();
   const elapsed = useWorkoutElapsed();
   const restRemaining = useRestTimeRemaining();
   const restActive = tracking.isRestActive && restRemaining > 0;
+  // Inputs shrink while resting and spring back when it ends.
+  const prevRest = useRef(restActive);
+  if (prevRest.current !== restActive) {
+    LayoutAnimation.configureNext(LayoutAnimation.create(280, 'easeInEaseOut', 'opacity'));
+    prevRest.current = restActive;
+  }
 
   const plan = useMemo(
     () => planSession(workout, tracking.previewSets, ctx.restBetweenSets, tracking.previewWarmups),
@@ -214,6 +231,19 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
     LayoutAnimation.configureNext(LayoutAnimation.create(260, 'easeInEaseOut', 'opacity'));
   }, [hasStageForAnim]);
 
+  const rateExercise = (ex: WorkoutExercise, p: 'liked' | 'disliked') => {
+    if (!hasPro) { showProGate('exercisePrefs', openPaywall); return; }
+    const current = ctx.exercisePreferences[ex.id] ?? 'neutral';
+    const next = current === p ? 'neutral' : p;
+    ctx.saveExercisePreferences({ ...ctx.exercisePreferences, [ex.id]: next });
+    Haptics.selectionAsync();
+    if (next === 'disliked' && onSwap) {
+      askChoice(`Swap ${ex.name}?`, 'Noted: you will see it less. Swap it out now?', [
+        { label: 'Swap it', onPress: () => onSwap(ex) },
+      ], undefined, 'Keep it');
+    }
+  };
+
   if (!group) return null;
 
   const groupLabel = emom ? 'EMOM'
@@ -226,6 +256,63 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
   const focusStep: SessionStep = target ?? groupSteps[groupSteps.length - 1];
   const title = focusStep?.exercise.name ?? group.exercises[0].name;
 
+  // Quick tools for the movement on screen, grouped beside the back button.
+  const toolsEx = focusStep?.exercise;
+  const toolsPref = toolsEx ? (ctx.exercisePreferences[toolsEx.id] ?? 'neutral') : 'neutral';
+  const tools = emom ? null : (
+    <>
+      {!isGroup && toolsEx && (
+        <>
+          {isGlassButtonAvailable ? (
+            <GlassButton
+              symbol={toolsPref === 'liked' ? 'hand.thumbsup.fill' : 'hand.thumbsup'}
+              kind="secondary"
+              size="small"
+              diameter={34}
+              tint={toolsPref === 'liked' ? SEMANTIC.success : undefined}
+              onPress={() => rateExercise(toolsEx, 'liked')}
+              accessibilityLabel={`Like ${title}`}
+            />
+          ) : (
+            <TouchableOpacity onPress={() => rateExercise(toolsEx, 'liked')} style={[styles.thumbBtn, { backgroundColor: toolsPref === 'liked' ? withAlpha(SEMANTIC.success, 0.2) : colors.card }]} accessibilityLabel={`Like ${title}`}>
+              <PlatformIcon name="thumbs-up" size={15} color={toolsPref === 'liked' ? SEMANTIC.success : colors.textSecondary} strokeWidth={2} />
+            </TouchableOpacity>
+          )}
+          {isGlassButtonAvailable ? (
+            <GlassButton
+              symbol={toolsPref === 'disliked' ? 'hand.thumbsdown.fill' : 'hand.thumbsdown'}
+              kind="secondary"
+              size="small"
+              diameter={34}
+              tint={toolsPref === 'disliked' ? SEMANTIC.danger : undefined}
+              onPress={() => rateExercise(toolsEx, 'disliked')}
+              accessibilityLabel={`Dislike ${title}`}
+            />
+          ) : (
+            <TouchableOpacity onPress={() => rateExercise(toolsEx, 'disliked')} style={[styles.thumbBtn, { backgroundColor: toolsPref === 'disliked' ? withAlpha(SEMANTIC.danger, 0.2) : colors.card }]} accessibilityLabel={`Dislike ${title}`}>
+              <PlatformIcon name="thumbs-down" size={15} color={toolsPref === 'disliked' ? SEMANTIC.danger : colors.textSecondary} strokeWidth={2} />
+            </TouchableOpacity>
+          )}
+        </>
+      )}
+      {isGlassButtonAvailable ? (
+        <GlassButton
+          symbol="play.fill"
+          kind="secondary"
+          size="small"
+          diameter={34}
+          onPress={() => setHowToVisible(true)}
+          testID="walkthrough-howto"
+          accessibilityLabel={`How to do ${title}`}
+        />
+      ) : (
+        <TouchableOpacity onPress={() => setHowToVisible(true)} style={[styles.howToBtn, { backgroundColor: colors.card }]} accessibilityLabel={`How to do ${title}`}>
+          <PlatformIcon name="play" size={14} color={colors.textSecondary} />
+        </TouchableOpacity>
+      )}
+    </>
+  );
+
   // Dots: sets for a single movement, rounds for a superset/circuit.
   const rounds = Math.max(0, ...groupSteps.map(s => s.round + 1));
   const dots = isGroup
@@ -235,22 +322,23 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
       }))
     : groupSteps.map(s => ({ done: s.done, current: !!target && target.key === s.key, warm: !!s.warmup }));
 
-  // Up next: the superset partner / next station, else the next movement.
+  // Up next: always shown, whether or not this set is logged. The superset partner / next
+  // station when there is one, else the next movement with its sets and target.
   const upNext = ((): { label: string; title: string } | null => {
-    if (!target) return null;
-    const after = plan.allSteps.slice(plan.allSteps.findIndex(s => s.key === target.key) + 1).find(s => !s.done);
-    if (!after) return null;
-    if (after.exercise.id === target.exercise.id) {
-      // Same movement's next set: show the next movement instead.
-      const nextOther = plan.allSteps.find(s => !s.done && s.group.key !== group.key && plan.allSteps.indexOf(s) > plan.allSteps.indexOf(after));
-      if (!nextOther) return null;
-      return { label: 'NEXT EXERCISE', title: nextOther.exercise.name };
-    }
-    const sameGroup = after.group.key === group.key;
-    return {
-      label: sameGroup ? (group.groupType === 'superset' ? 'THEN' : 'NEXT STATION') : 'NEXT EXERCISE',
-      title: after.exercise.name,
+    const describe = (ex: WorkoutExercise): string => {
+      const steps = plan.allSteps.filter(s => s.exercise.id === ex.id && !s.warmup);
+      const step = steps.find(s => !s.done) ?? steps[0];
+      if (!step) return ex.name;
+      return `${ex.name} · ${steps.length} ${steps.length === 1 ? 'set' : 'sets'} · ${formatStepTarget(step)}`;
     };
+    if (target && isGroup) {
+      const after = plan.allSteps.slice(plan.allSteps.findIndex(s => s.key === target.key) + 1).find(s => !s.done && s.group.key === group.key && s.exercise.id !== target.exercise.id);
+      if (after) return { label: group.groupType === 'superset' ? 'THEN' : 'NEXT STATION', title: describe(after.exercise) };
+    }
+    const here = plan.groups.findIndex(g => g.key === group.key);
+    const nextGroup = plan.groups.slice(here + 1).find(g => plan.allSteps.some(s => s.group.key === g.key && !s.done));
+    if (!nextGroup) return { label: 'LAST EXERCISE', title: '' };
+    return { label: 'NEXT EXERCISE', title: describe(nextGroup.exercises[0]) };
   })();
 
   const lastTime = (() => {
@@ -263,7 +351,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
   const muted = isDark ? white(0.14) : black(0.1);
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={visible && !suspended} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={[styles.root, {
         backgroundColor: colors.background,
         paddingTop: Math.max(insets.top, 16) + 2,
@@ -283,6 +371,21 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
 
         {/* ── Header: clock centered, mode switch right (mirrors the list header) ── */}
         <View style={styles.header}>
+          {onCancelWorkout ? (
+            <TouchableOpacity
+              onPress={() => {
+                askChoice('Cancel Workout?', 'This ends the workout without saving it. Nothing will be logged.', [
+                  { label: 'Cancel Workout', destructive: true, onPress: onCancelWorkout },
+                ], undefined, 'Keep Going');
+              }}
+              style={[styles.cancelBtn, { backgroundColor: withAlpha(SEMANTIC.danger, 0.14) }]}
+              activeOpacity={0.7}
+              testID="walkthrough-cancel"
+              accessibilityLabel="Cancel workout"
+            >
+              <PlatformIcon name="x" size={14} color={withAlpha(SEMANTIC.danger, 0.85)} strokeWidth={2.4} />
+            </TouchableOpacity>
+          ) : null}
           {/* Elapsed sits just left of the mode switch, no pill around it. */}
           <Text style={[styles.clockValue, { color: colors.textSecondary }]}>{formatClock(elapsed)}</Text>
           {isGlassButtonAvailable ? (
@@ -354,27 +457,6 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
                 <Text style={[styles.title, { color: colors.text }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>
                   {emom ? `${workout.metconTimeCap ?? group.exercises.length} min EMOM` : title}
                 </Text>
-                {!emom && (
-                  isGlassButtonAvailable ? (
-                    <GlassButton
-                      symbol="play.fill"
-                      kind="secondary"
-                      size="small"
-                      diameter={34}
-                      onPress={() => setHowToVisible(true)}
-                      testID="walkthrough-howto"
-                      accessibilityLabel={`How to do ${title}`}
-                    />
-                  ) : (
-                    <TouchableOpacity
-                      onPress={() => setHowToVisible(true)}
-                      style={[styles.howToBtn, { backgroundColor: colors.card }]}
-                      accessibilityLabel={`How to do ${title}`}
-                    >
-                      <PlatformIcon name="play" size={14} color={colors.textSecondary} />
-                    </TouchableOpacity>
-                  )
-                )}
               </View>
 
               {!emom && dots.length > 0 && (
@@ -398,7 +480,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
               )}
 
               {!emom && !restActive && lastTime && !isGroup && !target?.warmup && (
-                <Text style={[styles.lastTime, { color: colors.textMuted }]}>Last time · {lastTime}</Text>
+                <Text style={[styles.lastTime, { color: withAlpha(colors.textMuted, 0.6) }]}>Last time · {lastTime}</Text>
               )}
 
               {!emom && target && (
@@ -413,6 +495,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
                       open={activeField === 'weight'}
                       onToggle={() => toggleField('weight')}
                       accent={accent}
+                      compact={restActive}
                     />
                   )}
                   <ValueTile
@@ -423,6 +506,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
                     open={activeField === 'reps'}
                     onToggle={() => toggleField('reps')}
                     accent={accent}
+                    compact={restActive}
                     formatValue={target.metric === 'hold' ? formatHold : undefined}
                   />
                 </View>
@@ -466,8 +550,8 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
               </TouchableOpacity>
             )}
 
-            {/* Up next: a quiet line above Log Set, shown only while resting. */}
-            {upNext && restActive && (
+            {/* Up next: a quiet line above Log Set, always shown. */}
+            {upNext && (
               <Text
                 style={[styles.upNext, { color: colors.textMuted }]}
                 numberOfLines={1}
@@ -495,15 +579,18 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
         <View style={styles.nav}>
           {isGlassButtonAvailable ? (
             <>
-              <GlassButton
-                symbol="chevron.left"
-                kind="secondary"
-                size="small"
-                diameter={34}
-                disabled={index === 0}
-                onPress={goPrev}
-                accessibilityLabel="Previous movement"
-              />
+              <View style={styles.navLeft}>
+                <GlassButton
+                  symbol="chevron.left"
+                  kind="secondary"
+                  size="small"
+                  diameter={34}
+                  disabled={index === 0}
+                  onPress={goPrev}
+                  accessibilityLabel="Previous movement"
+                />
+                {tools}
+              </View>
               <GlassButton
                 title={isLast ? 'Done' : 'Next movement'}
                 kind="secondary"
@@ -514,15 +601,18 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
             </>
           ) : (
             <>
-              <TouchableOpacity
-                onPress={goPrev}
-                disabled={index === 0}
-                style={[styles.navBack, { backgroundColor: colors.card, opacity: index === 0 ? 0.35 : 1 }]}
-                activeOpacity={0.7}
-                accessibilityLabel="Previous movement"
-              >
-                <PlatformIcon name="chevron-left" size={16} color={colors.textSecondary} />
-              </TouchableOpacity>
+              <View style={styles.navLeft}>
+                <TouchableOpacity
+                  onPress={goPrev}
+                  disabled={index === 0}
+                  style={[styles.navBack, { backgroundColor: colors.card, opacity: index === 0 ? 0.35 : 1 }]}
+                  activeOpacity={0.7}
+                  accessibilityLabel="Previous movement"
+                >
+                  <PlatformIcon name="chevron-left" size={16} color={colors.textSecondary} />
+                </TouchableOpacity>
+                {tools}
+              </View>
               <TouchableOpacity
                 onPress={goNext}
                 style={[styles.navNext, { backgroundColor: colors.card }]}
@@ -636,7 +726,7 @@ function PulsingDot({ color }: { color: string }) {
 
 /** A big value tile; tapping opens its wheel in place. */
 function ValueTile({
-  label, unit, values, value, onChange, open, onToggle, accent, formatValue, 
+  label, unit, values, value, onChange, open, onToggle, accent, formatValue, compact,
 }: {
   label: string;
   unit?: string;
@@ -647,6 +737,8 @@ function ValueTile({
   onToggle: () => void;
   accent: string;
   formatValue?: (v: number) => string;
+  /** Shrunk and dimmed while the rest timer is up. */
+  compact?: boolean;
 }) {
   const { colors } = useZealTheme();
   // Drag the tile to change the value, open or closed; a quick tap on a closed
@@ -654,7 +746,7 @@ function ValueTile({
   // so a drag can never be mistaken for a tap.
   const touch = useRef({ y: 0, t: 0 });
   return (
-    <View style={styles.tileWrap}>
+    <View style={[styles.tileWrap, compact && { opacity: 0.55 }]}>
       {/* The label sits above the tile; tapping it expands or collapses the wheel. */}
       <TouchableOpacity activeOpacity={0.7} onPress={onToggle} style={styles.tileHead}>
         <Text style={[styles.tileLabel, { color: colors.textMuted }]}>{label}</Text>
@@ -676,8 +768,8 @@ function ValueTile({
           onValueChange={onChange}
           textColor={colors.text}
           visibleItems={open ? 3 : 1}
-          itemHeight={open ? 50 : 58}
-          selectedFontSize={open ? 34 : 42}
+          itemHeight={compact ? 36 : open ? 50 : 58}
+          selectedFontSize={compact ? 26 : open ? 34 : 42}
           scrollEnabled
           formatValue={formatValue}
         />
@@ -698,7 +790,7 @@ function RestRing({
   onAdjust: (deltaSeconds: number) => void;
 }) {
   const { colors, isDark } = useZealTheme();
-  const size = 196;
+  const size = 176;
   const stroke = 10;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
@@ -719,37 +811,37 @@ function RestRing({
   const ringColor = restProgressColor(progress);
   return (
     <View style={styles.rest}>
-      <View style={{ width: size, height: size }}>
-        <Svg width={size} height={size}>
-          <Circle cx={size / 2} cy={size / 2} r={r} stroke={isDark ? white(0.08) : black(0.07)} strokeWidth={stroke} fill="none" />
-          <Circle
-            cx={size / 2}
-            cy={size / 2}
-            r={r}
-            stroke={ringColor}
-            strokeWidth={stroke}
-            fill="none"
-            strokeLinecap="round"
-            strokeDasharray={`${c} ${c}`}
-            strokeDashoffset={c * (1 - progress)}
-            transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          />
-        </Svg>
-        <View style={styles.restCenter} pointerEvents="none">
-          <Text style={[styles.restLabel, { color: colors.textMuted }]}>REST</Text>
-          <Text style={[styles.restValue, { color: colors.text }]}>{formatClock(remaining)}</Text>
-          <PartnerRestTime />
+      <View style={styles.restRow}>
+        <TouchableOpacity onPress={() => onAdjust(-15)} hitSlop={{ top: 16, bottom: 16, left: 12, right: 12 }} activeOpacity={0.5} style={styles.restSide}>
+          <Text style={[styles.restBtnText, { color: colors.textMuted }]}>−15s</Text>
+        </TouchableOpacity>
+        <View style={{ width: size, height: size }}>
+          <Svg width={size} height={size}>
+            <Circle cx={size / 2} cy={size / 2} r={r} stroke={isDark ? white(0.08) : black(0.07)} strokeWidth={stroke} fill="none" />
+            <Circle
+              cx={size / 2}
+              cy={size / 2}
+              r={r}
+              stroke={ringColor}
+              strokeWidth={stroke}
+              fill="none"
+              strokeLinecap="round"
+              strokeDasharray={`${c} ${c}`}
+              strokeDashoffset={c * (1 - progress)}
+              transform={`rotate(-90 ${size / 2} ${size / 2})`}
+            />
+          </Svg>
+          <View style={styles.restCenter} pointerEvents="box-none">
+            <Text style={[styles.restLabel, { color: colors.textMuted }]} pointerEvents="none">REST</Text>
+            <Text style={[styles.restValue, { color: colors.text }]} pointerEvents="none">{formatClock(remaining)}</Text>
+            <PartnerRestTime />
+            <TouchableOpacity onPress={onSkip} hitSlop={{ top: 8, bottom: 8, left: 16, right: 16 }} activeOpacity={0.6} testID="walkthrough-skip-rest" style={styles.restSkip}>
+              <Text style={[styles.restBtnText, { color: accent }]}>Skip</Text>
+            </TouchableOpacity>
+          </View>
         </View>
-      </View>
-      <View style={styles.restControls}>
-        <TouchableOpacity onPress={() => onAdjust(-15)} style={[styles.restBtn, { backgroundColor: colors.card }]} activeOpacity={0.7}>
-          <Text style={[styles.restBtnText, { color: colors.textSecondary }]}>−15s</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={onSkip} style={[styles.restBtn, { backgroundColor: `${accent}1f` }]} activeOpacity={0.7} testID="walkthrough-skip-rest">
-          <Text style={[styles.restBtnText, { color: accent }]}>Skip rest</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => onAdjust(15)} style={[styles.restBtn, { backgroundColor: colors.card }]} activeOpacity={0.7}>
-          <Text style={[styles.restBtnText, { color: colors.textSecondary }]}>+15s</Text>
+        <TouchableOpacity onPress={() => onAdjust(15)} hitSlop={{ top: 16, bottom: 16, left: 12, right: 12 }} activeOpacity={0.5} style={styles.restSide}>
+          <Text style={[styles.restBtnText, { color: colors.textMuted }]}>+15s</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -847,7 +939,6 @@ function EmomPanel({
   const secLeft = startedAt ? 60 - Math.floor((elapsedMs % 60000) / 1000) : 60;
   const finished = !!startedAt && minute >= totalMinutes;
   const station = group.exercises[minute % group.exercises.length];
-  const nextStation = group.exercises[(minute + 1) % group.exercises.length];
   const stationStep = steps.find(s => s.exercise.id === station.id);
 
   // Haptic at each new minute.
@@ -906,11 +997,17 @@ function EmomPanel({
 
       {!finished && (
         <>
-          <Text style={[styles.emomStation, { color: colors.text }]} numberOfLines={1}>{station.name}</Text>
+          <Text style={[styles.emomStation, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{station.name}</Text>
           {stationStep && <Text style={[styles.emomTarget, { color: accent }]}>{formatStepTarget(stationStep)}</Text>}
-          {group.exercises.length > 1 && (
-            <Text style={[styles.emomNext, { color: colors.textMuted }]}>Next minute · {nextStation.name}</Text>
-          )}
+          {group.exercises.length > 1 && [1, 2].map((ahead) => {
+            const ex = group.exercises[(minute + ahead) % group.exercises.length];
+            const st = steps.find(x => x.exercise.id === ex.id);
+            return (
+              <Text key={ahead} style={[styles.emomNext, { color: ahead === 1 ? colors.textSecondary : colors.textMuted }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                {ahead === 1 ? 'Next' : 'After'} · {ex.name}{st ? `  ${formatStepTarget(st)}` : ''}
+              </Text>
+            );
+          })}
           {startedAt ? (
             <TouchableOpacity
               onPress={() => { setDoneMinute(minute); logEntries([station]); tap(Haptics.ImpactFeedbackStyle.Medium); }}
@@ -942,7 +1039,10 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
   progressLine: { flexDirection: 'row', gap: 4, paddingHorizontal: 16, marginTop: 2 },
+  cancelBtn: { ...circle(32), alignItems: 'center', justifyContent: 'center', marginRight: 'auto' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 14, paddingHorizontal: 16, paddingTop: 10 },
+  navLeft: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  thumbBtn: { width: 34, height: 34, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   listBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 34, borderRadius: radius.pill },
   listBtnText: { fontSize: TYPE_SIZE.footnote, ...FONT.semibold },
   movementSeg: { flex: 1, height: 3, borderRadius: radiusStep.r2 },
@@ -971,19 +1071,20 @@ const styles = StyleSheet.create({
   restCenter: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
   restLabel: { fontSize: TYPE_SIZE.mini, ...FONT.semibold, letterSpacing: 1.4 },
   restValue: { fontSize: TYPE_SIZE.huge, ...FONT.bold, fontVariant: ['tabular-nums'], letterSpacing: -1 },
-  restControls: { flexDirection: 'row', gap: 10 },
-  restBtn: { paddingHorizontal: 16, height: 36, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  restRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', alignSelf: 'stretch' },
+  restSide: { width: 64, alignItems: 'center', justifyContent: 'center' },
+  restSkip: { marginTop: 4 },
   restBtnText: { fontSize: TYPE_SIZE.small, ...FONT.semibold },
   rail: { alignSelf: 'stretch', gap: 8, marginTop: 22 },
-  railRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, height: 50, borderRadius: radiusStep.r25, borderWidth: 1 },
+  railRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, height: 64, borderRadius: radiusStep.r25, borderWidth: 1 },
   railMark: { width: 20, height: 20, borderRadius: radiusStep.r10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  railName: { flex: 1, fontSize: TYPE_SIZE.subhead, ...FONT.semibold },
-  railTarget: { fontSize: TYPE_SIZE.footnote, ...FONT.semibold, fontVariant: ['tabular-nums'] },
+  railName: { flex: 1, fontSize: TYPE_SIZE.title3, ...FONT.semibold },
+  railTarget: { fontSize: TYPE_SIZE.callout, ...FONT.semibold, fontVariant: ['tabular-nums'] },
   railMore: { fontSize: TYPE_SIZE.caption, ...FONT.medium, textAlign: 'center' },
   railHint: { fontSize: TYPE_SIZE.caption, ...FONT.regular, textAlign: 'center', marginTop: 4 },
-  emomStation: { fontSize: TYPE_SIZE.title, ...FONT.bold },
-  emomTarget: { fontSize: TYPE_SIZE.callout, ...FONT.semibold, marginTop: -8 },
-  emomNext: { fontSize: TYPE_SIZE.footnote, ...FONT.medium },
+  emomStation: { fontSize: TYPE_SIZE.timer, ...FONT.bold, letterSpacing: -0.8, textAlign: 'center' },
+  emomTarget: { fontSize: TYPE_SIZE.headline, ...FONT.semibold, marginTop: -6 },
+  emomNext: { fontSize: TYPE_SIZE.body, ...FONT.medium, textAlign: 'center' },
   emomBtn: { alignSelf: 'stretch', height: 58, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   bottom: { paddingHorizontal: 16, gap: 10 },
   // The extra bottom margin lifts the tiles toward the middle of the screen.
@@ -999,7 +1100,7 @@ const styles = StyleSheet.create({
   upNextLabel: { fontSize: TYPE_SIZE.micro, ...FONT.semibold, letterSpacing: 1.2 },
   logBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 62, borderRadius: radius.pill },
   logBtnText: { color: WHITE, fontSize: TYPE_SIZE.heading, ...FONT.bold, letterSpacing: -0.3 },
-  nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, marginTop: 10 },
+  nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, marginTop: 22 },
   navBack: { width: 34, height: 34, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   navNext: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, height: 34, borderRadius: radius.pill },
   navNextText: { fontSize: TYPE_SIZE.footnote, ...FONT.semibold },

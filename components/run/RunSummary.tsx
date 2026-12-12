@@ -10,7 +10,7 @@ import { Platform } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { GroupedSection, ListRow, FieldRow, NotesRow } from '@/components/drawers/GroupedList';
 import { drawerNative } from '@/theme/drawer';
-import { space, radiusStep } from '@/theme/shape';
+import { space, radiusStep, circle } from '@/theme/shape';
 import Button from '@/components/Button';
 import { useZealTheme } from '@/context/AppContext';
 import { useRun } from '@/context/RunContext';
@@ -31,7 +31,7 @@ import { DrawerLookContext } from '@/components/drawers/drawerLook';
 import { RunLog, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
 import { FONT, TYPE_SIZE } from '@/theme/type';
-import { confirm, notice } from '@/services/confirm';
+import { confirm, notice, askChoice } from '@/services/confirm';
 import { white, black, withAlpha } from '@/theme/color';
 import { swatch } from '@/theme/palette';
 
@@ -370,31 +370,36 @@ export default function RunSummary({
         </GroupedSection>
       )}
 
-      <Button variant="secondary" icon="image" label="Share" fullWidth onPress={() => setSharing(true)} testID="run-share" />
+      {!(mode === 'post_run' && !hideActions) && (
+        <Button variant="secondary" icon="image" label="Share" fullWidth onPress={() => setSharing(true)} testID="run-share" />
+      )}
 
       {/* ─── Action buttons ──────────────────────────────────────────── */}
       {!hideActions && mode === 'post_run' && (
-        <View style={{ gap: 8 }}>
-          <Button
-            variant="primary"
-            label="Save Run"
-            fullWidth
-            loading={isSaving}
-            onPress={() => onSave?.()}
-          />
+        <View style={styles.actionRow}>
+          <Button variant="secondary" icon="image" label="Share" onPress={() => setSharing(true)} testID="run-share" style={{ flex: 1 }} />
+          <Button variant="primary" label="Save Run" loading={isSaving} onPress={() => onSave?.()} style={{ flex: 1.4 }} />
           <TouchableOpacity
             onPress={() => {
-              void confirm({ title: 'Discard run?', message: 'This run will not be saved.', cancelLabel: 'Keep run', confirmLabel: 'Discard', destructive: true }).then((yes) => {
-                if (!yes) return;
-                void run?.deleteRun(log.id);
-                onDiscard?.();
-              });
+              askChoice('Run options', '', [{
+                label: 'Discard Run',
+                destructive: true,
+                onPress: () => {
+                  void confirm({ title: 'Discard run?', message: 'This run will not be saved.', cancelLabel: 'Keep run', confirmLabel: 'Discard', destructive: true }).then((yes) => {
+                    if (!yes) return;
+                    void run?.deleteRun(log.id);
+                    onDiscard?.();
+                  });
+                },
+              }], undefined, 'Cancel');
             }}
             disabled={isSaving}
-            style={{ alignItems: 'center', paddingVertical: 8 }}
+            style={[styles.moreBtn, { backgroundColor: colors.card }]}
             activeOpacity={0.6}
+            accessibilityLabel="More options"
+            testID="run-more"
           >
-            <Text style={{ ...FONT.medium, fontSize: TYPE_SIZE.footnote, color: colors.textMuted }}>Discard run</Text>
+            <PlatformIcon name="more-horizontal" size={20} color={colors.textSecondary} />
           </TouchableOpacity>
         </View>
       )}
@@ -490,8 +495,10 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     paddingVertical: 6,
   },
+  moreBtn: { ...circle(48), alignItems: 'center', justifyContent: 'center' },
   actionRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: 10,
     marginTop: 4,
   },

@@ -36,6 +36,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { runOnJS } from 'react-native-reanimated';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTrain } from '@/context/TrainContext';
@@ -178,6 +180,14 @@ export default function TrainScreen() {
 
   // ── Content slide ───────────────────────────────────────────────────────
   // translateX: 0 when workout visible, -screenWidth when run visible.
+  const edgeToRun = Gesture.Pan()
+    .activeOffsetX([-12, 12])
+    .failOffsetY([-24, 24])
+    .onEnd((e) => { if (e.translationX < -40) runOnJS(setMode)('run'); });
+  const edgeToWorkout = Gesture.Pan()
+    .activeOffsetX([-12, 12])
+    .failOffsetY([-24, 24])
+    .onEnd((e) => { if (e.translationX > 40) runOnJS(setMode)('workout'); });
   const translateX = useSharedValue(mode === 'workout' ? 0 : -screenWidth);
   useEffect(() => {
     translateX.value = withTiming(
@@ -280,6 +290,14 @@ export default function TrainScreen() {
         </View>
       </Animated.View>
 
+      {/* Edge swipes: drag in from the right edge for Run, from the left edge for Workout. */}
+      <GestureDetector gesture={edgeToRun}>
+        <View style={[styles.edge, styles.edgeRight]} />
+      </GestureDetector>
+      <GestureDetector gesture={edgeToWorkout}>
+        <View style={[styles.edge, styles.edgeLeft]} />
+      </GestureDetector>
+
       {/* Static overlay header — anchored at the top, never slides. Custom
           (not TabHeader) so we can cross-fade the title text in place.
           iOS 27+: replaced by the native navigation bar (NativeHeaderScreen). */}
@@ -368,6 +386,9 @@ const styles = StyleSheet.create({
     // Clip the off-screen half of the sliding row.
     overflow: 'hidden',
   },
+  edge: { position: 'absolute', top: 120, bottom: 0, width: 22, zIndex: 5 },
+  edgeLeft: { left: 0 },
+  edgeRight: { right: 0 },
   slideRow: {
     flex: 1,
     flexDirection: 'row',

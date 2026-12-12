@@ -1,0 +1,133 @@
+// Badges: the Christmas challenge medals, finished training plan medals, and a way into milestones.
+import React from 'react';
+import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import Drawer from '@/components/ui/Drawer';
+import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
+import AdventMedal from '@/components/advent/AdventMedal';
+import PlanMedalArt from '@/components/medals/PlanMedalArt';
+import { useAdvent } from '@/components/AdventChallengeCard';
+import { useZealTheme } from '@/context/AppContext';
+import {
+  ADVENT_TOTAL_MILES,
+  MEDAL_TIERS,
+  earnedTiers,
+  todayForAdvent,
+  useMedalStore,
+  type MedalTier,
+} from '@/services/adventChallenge';
+import { PLAN_MEDAL_TIERS, tierLabel, usePlanMedalStore, type PlanMedal } from '@/services/planMedals';
+import { space } from '@/theme/shape';
+import { FONT, text } from '@/theme/type';
+
+interface Props {
+  visible: boolean;
+  onClose: () => void;
+  onSharePlan: (medal: PlanMedal) => void;
+  onShareAdvent: (tier: MedalTier, year: number) => void;
+  onOpenMilestones: () => void;
+}
+
+const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
+
+export default function BadgesDrawer({ visible, onClose, onSharePlan, onShareAdvent, onOpenMilestones }: Props) {
+  const { colors } = useZealTheme();
+  const advent = useAdvent();
+  const stored = useMedalStore((s) => s.medals);
+  const planMedals = usePlanMedalStore((s) => s.medals);
+  const year = todayForAdvent().getFullYear();
+
+  // This year's tiers: earned in the store, or reached by the progress right now.
+  const reached = new Set<MedalTier>([
+    ...stored.filter((m) => m.year === year).map((m) => m.tier),
+    ...(advent.phase === 'hidden' ? [] : earnedTiers(advent)),
+  ]);
+  const past = stored.filter((m) => m.year !== year).sort((a, b) => b.year - a.year);
+  const plans = [...planMedals].sort((a, b) => b.finishedAt.localeCompare(a.finishedAt));
+
+  const challengeNote = advent.phase === 'active' || advent.phase === 'finale'
+    ? `${fmt(advent.totalMiles)} of ${fmt(ADVENT_TOTAL_MILES)} miles · ${advent.daysDone} of 24 days`
+    : advent.phase === 'upcoming'
+      ? 'You are in. It starts December 1.'
+      : advent.phase === 'invite'
+        ? 'Join Advent Run from the Run tab to start earning these.'
+        : 'Advent Run comes back every December.';
+
+  return (
+    <Drawer visible={visible} onClose={onClose} title="Badges" resizable openFraction={0.85} groupedBackground>
+      <GroupedSection title={`Christmas challenge ${year}`} footer={challengeNote}>
+        <View style={styles.tiers}>
+          {MEDAL_TIERS.map((t) => {
+            const got = reached.has(t.tier);
+            return (
+              <Pressable
+                key={t.tier}
+                disabled={!got}
+                onPress={() => onShareAdvent(t.tier, year)}
+                accessibilityRole="button"
+                accessibilityLabel={`${t.label} medal, ${t.blurb}${got ? ', earned' : ', locked'}`}
+                style={styles.tier}
+              >
+                <AdventMedal tier={t.tier} size={60} locked={!got} />
+                <Text style={[styles.tierLabel, { color: colors.text }]} numberOfLines={1}>{t.label}</Text>
+                <Text style={[styles.tierSub, { color: colors.textSecondary }]} numberOfLines={1}>{t.blurb}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </GroupedSection>
+
+      {past.length > 0 ? (
+        <GroupedSection title="Past Christmas medals" footer="Tap a medal to share it.">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shelf}>
+            {past.map((m) => (
+              <Pressable key={`${m.year}-${m.tier}`} onPress={() => onShareAdvent(m.tier, m.year)} style={styles.tier} accessibilityRole="button">
+                <AdventMedal tier={m.tier} size={60} />
+                <Text style={[styles.tierLabel, { color: colors.text }]} numberOfLines={1}>{MEDAL_TIERS.find((t) => t.tier === m.tier)?.label}</Text>
+                <Text style={[styles.tierSub, { color: colors.textSecondary }]}>{m.year}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </GroupedSection>
+      ) : null}
+
+      <GroupedSection
+        title="Training plans"
+        footer={plans.length > 0 ? 'Tap a medal to share it.' : 'Finish a training plan to earn bronze, silver or gold.'}
+      >
+        {plans.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shelf}>
+            {plans.map((m) => (
+              <Pressable key={m.planId} onPress={() => onSharePlan(m)} style={styles.tier} accessibilityRole="button" accessibilityLabel={`${tierLabel(m.tier)} medal, ${m.planName}`}>
+                <PlanMedalArt tier={m.tier} mode={m.mode} size={60} />
+                <Text style={[styles.tierLabel, { color: colors.text }]} numberOfLines={1}>{tierLabel(m.tier)}</Text>
+                <Text style={[styles.tierSub, { color: colors.textSecondary }]} numberOfLines={1}>{m.planName}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        ) : (
+          <View style={styles.tiers}>
+            {PLAN_MEDAL_TIERS.map((t) => (
+              <View key={t.tier} style={styles.tier}>
+                <PlanMedalArt tier={t.tier} mode="strength" size={60} locked />
+                <Text style={[styles.tierLabel, { color: colors.text }]} numberOfLines={1}>{t.label}</Text>
+                <Text style={[styles.tierSub, { color: colors.textSecondary }]}>{t.minPct}%+ done</Text>
+              </View>
+            ))}
+          </View>
+        )}
+      </GroupedSection>
+
+      <GroupedSection>
+        <ListRow label="Milestones and awards" icon="trophy" chevron onPress={onOpenMilestones} testID="badges-milestones" />
+      </GroupedSection>
+    </Drawer>
+  );
+}
+
+const styles = StyleSheet.create({
+  tiers: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: space[4], paddingHorizontal: space[2] },
+  shelf: { paddingHorizontal: space[3], paddingVertical: space[4], gap: space[2] },
+  tier: { width: 84, alignItems: 'center' },
+  tierLabel: { ...text.footnote, ...FONT.semibold, marginTop: space[1] },
+  tierSub: { ...text.caption, marginTop: 1, textAlign: 'center' },
+});

@@ -61,6 +61,13 @@ export function groupWorkout(workout: GeneratedWorkout): SessionGroup[] {
       groups.push({ key: ex.id, groupType: null, exercises: [ex] });
     }
   }
+  // The same movement can appear twice in a workout; every group needs its own key.
+  const seen = new Map<string, number>();
+  for (const g of groups) {
+    const n = seen.get(g.key) ?? 0;
+    seen.set(g.key, n + 1);
+    if (n > 0) g.key = `${g.key}#${n}`;
+  }
   return groups;
 }
 
@@ -183,6 +190,14 @@ export function planSession(
         });
       });
     }
+  }
+
+  // Steps of a repeated movement would share a key; make each one unique.
+  const seenKeys = new Map<string, number>();
+  for (const st of allSteps) {
+    const n = seenKeys.get(st.key) ?? 0;
+    seenKeys.set(st.key, n + 1);
+    if (n > 0) st.key = `${st.key}#${n}`;
   }
 
   const remaining = allSteps.filter(s => !s.done);

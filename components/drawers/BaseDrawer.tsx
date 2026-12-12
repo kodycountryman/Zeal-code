@@ -65,6 +65,8 @@ interface BaseDrawerProps {
   look?: DrawerLook;
   /** iOS 27+: rests at half height or full, like Apple's own long sheets. */
   resizable?: boolean;
+  /** With resizable: open at this share of the screen height (0-1) instead of the medium detent. */
+  openFraction?: number;
 }
 
 /**
@@ -117,6 +119,7 @@ function NativeSheetDrawer({
   scrollResetKey,
   look = DEFAULT_DRAWER_LOOK,
   resizable = false,
+  openFraction,
 }: BaseDrawerProps) {
   const { colors } = useZealTheme();
   const surface = useNativeSurface();
@@ -143,7 +146,7 @@ function NativeSheetDrawer({
   // which is exactly its content height when the content fits on screen,
   // otherwise the full viewport with the content scrolling.
   const detents = useMemo<SheetDetent[]>(() => {
-    if (resizable) return ['medium', 'large'];
+    if (resizable) return openFraction ? [Math.round(SCREEN_HEIGHT * openFraction), 'large'] : ['medium', 'large'];
     if (expand) return ['large'];
     // Until the content has been measured (a frame or two, while the sheet is
     // still sliding in), use a neutral mid height.
@@ -156,7 +159,7 @@ function NativeSheetDrawer({
       : own;
     const fullViewport = SCREEN_HEIGHT - Math.max(insets.top, 0) - FULL_TOP_MARGIN;
     return fit < fullViewport ? [fit] : ['large'];
-  }, [resizable, expand, headerHeight, contentHeight, pinnedHeight, insets.top, insets.bottom, picker.isOpen, pickerHeaderHeight, pickerContentHeight]);
+  }, [resizable, openFraction, expand, headerHeight, contentHeight, pinnedHeight, insets.top, insets.bottom, picker.isOpen, pickerHeaderHeight, pickerContentHeight]);
 
   // Reset measurements so the drawer re-fits on the next open. This runs from the
   // Modal's onDismiss (after the close animation has finished), not when `visible`

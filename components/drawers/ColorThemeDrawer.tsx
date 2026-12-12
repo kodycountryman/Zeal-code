@@ -5,6 +5,7 @@ import { useZealTheme, useAppContext, AppTheme } from '@/context/AppContext';
 import { LinearGradient } from 'expo-linear-gradient';
 import Drawer from '@/components/ui/Drawer';
 import { GroupedSection, OptionRow, SwitchRow } from '@/components/drawers/GroupedList';
+import { useSnowSetting } from '@/services/seasonalSnow';
 import { drawerNative } from '@/theme/drawer';
 import { BRAND_ORANGE, white, withAlpha } from '@/theme/color';
 import { swatch } from '@/theme/palette';
@@ -44,6 +45,8 @@ const SWATCH_PREVIEWS: Partial<Record<AppTheme, {
 export default function ColorThemeDrawer({ visible, onClose }: Props) {
   const { appTheme, setAppTheme, reflectWorkoutColor, setReflectWorkoutColor, saveState } = useAppContext();
 
+  const snowOn = useSnowSetting((st) => st.enabled);
+  const setSnowOn = useSnowSetting((st) => st.setEnabled);
   const [localTheme, setLocalTheme] = useState<AppTheme>(appTheme);
   const [localReflect, setLocalReflect] = useState(reflectWorkoutColor);
 
@@ -146,6 +149,10 @@ export default function ColorThemeDrawer({ visible, onClose }: Props) {
           <SwitchRow label="Reflect workout color" value={localReflect} onValueChange={handleReflectToggle} />
         </GroupedSection>
       )}
+
+      <GroupedSection footer="Gentle snow on Home through December and January.">
+        <SwitchRow label="Winter snow" value={snowOn} onValueChange={setSnowOn} />
+      </GroupedSection>
     </Drawer>
   );
 }

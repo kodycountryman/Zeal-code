@@ -12,7 +12,7 @@ export const brandScreen = {
   wash: ['#1a0a00', '#0e0e0e', '#0e0e0e'] as const,
   washStops: [0, 0.4, 1] as const,
   /** The orange gradient of the big button, left to right. */
-  button: ['#ff8c35', Colors.accent, Colors.accentDark] as const,
+  button: ['#A8D0FF', Colors.accent, Colors.accentDark] as const,
   buttonHeight: 56,
 } as const;
 

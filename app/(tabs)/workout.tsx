@@ -119,6 +119,7 @@ import { toast as toastTheme } from '@/theme/toast';
 import { toast } from '@/services/toast';
 import { minutesLabel } from '@/utils/duration';
 import { confirm, askChoice } from '@/services/confirm';
+import PrepFocus from '@/components/PrepFocus';
 import { themed, workoutInk, workoutAccent, workoutRadius } from '@/theme/workout';
 import { radius } from '@/theme/shape';
 
@@ -756,6 +757,7 @@ export default function WorkoutScreen() {
   const [warmupHidden, setWarmupHidden] = useState(false);
   const [warmupChecked, setWarmupChecked] = useState<Set<number>>(new Set());
   const [warmupComplete, setWarmupComplete] = useState(false);
+  const [prepFocus, setPrepFocus] = useState<null | 'warmup' | 'cooldown'>(null);
   const [cooldownChecked, setCooldownChecked] = useState<Set<number>>(new Set());
   const [cooldownComplete, setCooldownComplete] = useState(false);
   const [recoveryChecked, setRecoveryChecked] = useState<Set<number>>(new Set());
@@ -796,6 +798,8 @@ export default function WorkoutScreen() {
   const [infoLabel, setInfoLabel] = useState<string | null>(null);
   const [regenCounter, setRegenCounter] = useState<number>(() => Math.floor(Math.random() * 9999) + 1);
   const [walkthroughVisible, setWalkthroughVisible] = useState(false);
+  // Focus mode steps aside (stays mounted) while the swap drawer is open over it.
+  const [swapFromFocus, setSwapFromFocus] = useState(false);
   // Edit mode: drag handles, delete minus and rest chips are only shown while editing.
   const [editMode, setEditMode] = useState(false);
   const [restEditor, setRestEditor] = useState<{ title: string; ids: string[]; seconds: number } | null>(null);
@@ -1950,10 +1954,22 @@ export default function WorkoutScreen() {
         return;
       }
     }
+    const previousLog = tracking.exerciseLogs[exId];
     setWorkout(updated);
     tracking.setCurrentGeneratedWorkout(updated);
     tracking.clearExerciseLog(exId);
     setSwipeOpenId(null);
+    const removedName = (workout.workout.find(e => e.id === exId) ?? workout.coreFinisher?.find(e => e.id === exId))?.name;
+    toast.show({
+      kind: 'info',
+      title: removedName ? `Removed ${removedName}` : 'Exercise removed',
+      actionLabel: 'Undo',
+      onAction: () => {
+        setWorkout(workout);
+        tracking.setCurrentGeneratedWorkout(workout);
+        if (previousLog) tracking.restoreExerciseLog(previousLog);
+      },
+    });
     __DEV__ && console.log('[WorkoutScreen] Deleted exercise:', exId);
     if (Platform.OS !== 'web') {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -2237,13 +2253,38 @@ export default function WorkoutScreen() {
     setWorkout({ ...workout, warmup: workout.warmup.filter((_, i) => i !== idx) });
   }, [workout]);
 
-  const handleStartWorkout = useCallback(() => {
+  const beginWorkout = useCallback(() => {
     if (!workout) return;
     tracking.startWorkout(workout);
     // Starting goes straight into the guided walk-through; the list is one tap away.
     // The Live Activity follows the session automatically (LiveActivitySync).
     setWalkthroughVisible(true);
   }, [workout, tracking]);
+
+  const handleStartWorkout = useCallback(() => {
+    if (!workout) return;
+    const hasWarm = !!ctx.warmUp && !warmupHidden && workout.warmup.length > 0 && warmupChecked.size < workout.warmup.length;
+    if (!hasWarm) { beginWorkout(); return; }
+    askChoice('Start Workout', undefined, [
+      {
+        label: 'Start with warm-up',
+        // The clock starts now: the warm-up is part of the session.
+        onPress: () => { tracking.startWorkout(workout); setPrepFocus('warmup'); },
+      },
+      { label: 'Skip warm-up', onPress: beginWorkout },
+    ]);
+  }, [workout, ctx.warmUp, warmupHidden, warmupChecked.size, beginWorkout, tracking]);
+
+  const finishWarmup = useCallback(() => {
+    if (workout) setWarmupChecked(new Set(workout.warmup.map((_, i) => i)));
+    setPrepFocus(null);
+    setWalkthroughVisible(true);
+  }, [workout]);
+
+  const skipWarmup = useCallback(() => {
+    setPrepFocus(null);
+    setWalkthroughVisible(true);
+  }, []);
 
   const handleCompleteWorkout = useCallback(() => {
     askChoice('Finish Workout?', 'Save this session, or discard it without logging anything.', [
@@ -3555,7 +3596,7 @@ export default function WorkoutScreen() {
                 if (fmt === 'Ladder' && rds) chips.push(`+${rds}/rd`);
                 return (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, paddingLeft: 21 }}>
-                    {chips.map((chip) => (
+                    {[...new Set(chips)].map((chip) => (
                       <View key={chip} style={[styles.wodChip, { backgroundColor: `${colors.textSecondary}18` }]}>
                         <Text style={[styles.wodChipText, { color: colors.textSecondary }]}>{chip}</Text>
                       </View>
@@ -4089,6 +4130,22 @@ export default function WorkoutScreen() {
     return { done, total: trackable.length };
   }, [workout, tracking.exerciseLogs, ctx.coreFinisher, ctx.addCardio]);
 
+  // Last set logged: offer the cool-down (only when the cool-down option is on).
+  const coolOfferedRef = useRef(false);
+  useEffect(() => {
+    if (!tracking.isWorkoutActive) { coolOfferedRef.current = false; return; }
+    if (coolOfferedRef.current || !workout) return;
+    if (!ctx.coolDown || workout.cooldown.length === 0) return;
+    if (exerciseProgress.total === 0 || exerciseProgress.done < exerciseProgress.total) return;
+    coolOfferedRef.current = true;
+    setWalkthroughVisible(false);
+    setTimeout(() => {
+      askChoice('Nice work', 'Start your cool-down?', [
+        { label: 'Start cool-down', onPress: () => setPrepFocus('cooldown') },
+      ], undefined, 'Not now');
+    }, 500);
+  }, [tracking.isWorkoutActive, workout, ctx.coolDown, exerciseProgress.done, exerciseProgress.total]);
+
   const handleCancelGenerate = useCallback(() => {
     if (!workout) return;
     if (generatingTimerRef.current) {
@@ -4483,6 +4540,9 @@ export default function WorkoutScreen() {
           alignSelf: 'flex-start' as const,
           width: screenWidth - 32,
         }]}>
+          {activePanel !== 1 && visibleTabs.length > 1 && (
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(activePanel === 0 ? workoutAccent.iosRed : workoutAccent.iosBlue, 0.03) }]} />
+          )}
           {/* Tab Bar — three equal segments, glass active pill */}
           {visibleTabs.length > 1 && <View style={styles.tabBarOuter}>
             {/* Glass pill — position measured directly from each tab's onLayout */}
@@ -4497,7 +4557,11 @@ export default function WorkoutScreen() {
                   style={[styles.tabIndicator, {
                     width: tabItemWidth,
                     transform: [{ translateX: pillLeft }],
-                  }]}
+                  }, activePanel === 0
+                    ? { backgroundColor: withAlpha(workoutAccent.iosRed, 0.12), borderColor: withAlpha(workoutAccent.iosRed, 0.28) }
+                    : activePanel === 2
+                      ? { backgroundColor: withAlpha(workoutAccent.iosBlue, 0.12), borderColor: withAlpha(workoutAccent.iosBlue, 0.28) }
+                      : null]}
                 />
               );
             })()}
@@ -4559,7 +4623,7 @@ export default function WorkoutScreen() {
 
           {/* One quiet line: summary / progress on the left, plain Edit / Done on the right. */}
           {activePanel === 1 && !!workout && (
-            <View style={styles.editRow}>
+            <View style={[styles.editRow, !editMode && !tracking.isWorkoutActive && styles.editRowFloat]}>
               <View style={styles.editRowProgress}>
                 {tracking.isWorkoutActive && exerciseProgress.total > 0 && !editMode && (
                   <View style={styles.progressDots}>
@@ -4579,7 +4643,7 @@ export default function WorkoutScreen() {
                     ? 'Drag to reorder · tap a rest to change it'
                     : tracking.isWorkoutActive && exerciseProgress.total > 0
                       ? `${exerciseProgress.done} of ${exerciseProgress.total} exercises`
-                      : `${workout.workout.length} exercises`}
+                      : ''}
                 </Text>
               </View>
               <TouchableOpacity
@@ -4590,7 +4654,7 @@ export default function WorkoutScreen() {
                 }}
                 activeOpacity={0.6}
                 hitSlop={{ top: 12, bottom: 12, left: 16, right: 8 }}
-                style={styles.editTextBtn}
+                style={[styles.editTextBtn, !editMode && !tracking.isWorkoutActive && styles.editTextBtnFloat, !editMode && !tracking.isWorkoutActive && !workout?.workout?.[0]?.groupType && styles.editTextBtnFloatNoHeader]}
                 testID="edit-workout"
                 accessibilityRole="button"
                 accessibilityLabel={editMode ? 'Finish editing' : 'Edit workout'}
@@ -4606,96 +4670,17 @@ export default function WorkoutScreen() {
             style={{ paddingTop: 0, gap: 12, paddingBottom: 0 }}
           >
           {/* Pre-Workout Panel */}
-          {activePanel === 0 && null}
-
-        {activePanel === 1 && (
-          <TabContentSpring>
-          <View style={styles.tabContentOuter}>
-            <View style={styles.tabContent}>
-              <View style={[styles.workoutSection, {
-                backgroundColor: 'transparent',
-                borderWidth: 0,
-                borderTopLeftRadius: 0,
-                borderTopRightRadius: 0,
-              }]}>
-                <View
-                  ref={(ref) => { exercisesSectionRef.current = ref; }}
-                  collapsable={false}
-                  onLayout={() => {
-                    exercisesSectionRef.current?.measureInWindow((x, y) => {
-                      baseSectionPageY.current = y + scrollOffsetRef.current;
-                    });
-                  }}
-                >
-                  {renderWorkoutExercises()}
-                </View>
-                {/* The empty row at the end of the list: add an exercise, superset or circuit. */}
-                <View style={styles.addRowWrap}>
-                  <TouchableOpacity
-                    onPress={() => { LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); setAddMenuVisible(v => !v); }}
-                    activeOpacity={0.75}
-                    style={[styles.addRow, { borderColor: `${colors.textMuted}55` }]}
-                    testID="add-to-workout"
-                    accessibilityLabel="Add to workout"
-                  >
-                    <PlatformIcon name="plus" size={16} color={colors.textMuted} strokeWidth={2.4} />
-                    <Text style={{ fontSize: TYPE_SIZE.subhead, ...FONT.semibold, color: colors.textMuted }}>Add to workout</Text>
-                  </TouchableOpacity>
-                  {/* Tapping the row expands it in place into matching dotted rows. */}
-                  {addMenuVisible && (
-                    <View style={{ gap: 8, marginTop: 8 }}>
-                      {([
-                        { label: 'Add Exercise', icon: 'plus' as const, mode: 'exercise' as AddMode },
-                        { label: 'Add Superset', icon: 'link' as const, mode: 'superset' as AddMode },
-                        { label: 'Add Circuit', icon: 'refresh' as const, mode: 'circuit' as AddMode },
-                      ]).map((item) => (
-                        <TouchableOpacity
-                          key={item.mode}
-                          onPress={() => handleOpenAddSheet(item.mode)}
-                          activeOpacity={0.75}
-                          style={[styles.addRow, { borderColor: `${colors.textMuted}55` }]}
-                          testID={`add-${item.mode}`}
-                        >
-                          <PlatformIcon name={item.icon} size={15} color={colors.textMuted} strokeWidth={2.2} />
-                          <Text style={{ fontSize: TYPE_SIZE.subhead, ...FONT.semibold, color: colors.textMuted }}>{item.label}</Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
-                  )}
-                </View>
+                {activePanel === 0 && (!hasCompletedToday || postWorkoutDismissed) && (!isPlanRestDay || !!workout) && ctx.warmUp && !warmupHidden && (workout?.warmup?.length ?? 0) > 0 && (
+          <View>
+            {tracking.isWorkoutActive && (
+            <View style={styles.editRow}>
+              <View style={styles.editRowProgress}>
+                <Text style={[styles.progressHint, { color: colors.textMuted }]} numberOfLines={1}>
+                  {tracking.isWorkoutActive ? `${warmupChecked.size} of ${workout?.warmup?.length ?? 0} moves` : ''}
+                </Text>
               </View>
-
             </View>
-          </View>
-          </TabContentSpring>
-        )}
-
-        {activePanel === 2 && null}
-
-          </View>
-        </Card>}
-
-        {/* ── Warm-Up — standalone card below unified tab card ── */}
-        {activePanel === 0 && (!hasCompletedToday || postWorkoutDismissed) && (!isPlanRestDay || !!workout) && ctx.warmUp && !warmupHidden && (workout?.warmup?.length ?? 0) > 0 && (
-          <Card padded={false} style={[styles.checklistCard, { marginHorizontal: 16, marginTop: 10 }]}>
-            <View style={[styles.checklistSectionHeader, warmupChecked.size === (workout?.warmup?.length ?? 0) && warmupChecked.size > 0 && { opacity: 0.5 }]}>
-              <View style={[styles.checklistSectionIconBadge, { backgroundColor: withAlpha(BRAND_ORANGE, 0.15) }]}>
-                <PlatformIcon name="flame" size={13} color={BRAND_ORANGE} />
-              </View>
-              <Text style={[styles.checklistSectionLabel, { color: colors.text }]}>WARM-UP</Text>
-              <View style={{ flex: 1 }} />
-              {warmupChecked.size === (workout?.warmup?.length ?? 0) && warmupChecked.size > 0 ? (
-                <View style={styles.checklistProgressPillDone}>
-                  <PlatformIcon name="check" size={11} color={WHITE} />
-                </View>
-              ) : (
-                <View style={[styles.checklistProgressPill, { backgroundColor: isDark ? white(0.08) : black(0.06) }]}>
-                  <Text style={[styles.checklistProgressText, { color: colors.textSecondary }]}>
-                    {warmupChecked.size}/{workout?.warmup?.length ?? 0}
-                  </Text>
-                </View>
-              )}
-            </View>
+            )}
             {workout?.warmup.map((item, idx) => {
               const isChecked = warmupChecked.has(idx);
               const isLast = idx === (workout?.warmup?.length ?? 1) - 1;
@@ -4738,8 +4723,134 @@ export default function WorkoutScreen() {
                 </TouchableOpacity>
               );
             })}
-          </Card>
+          </View>
         )}
+
+
+        {activePanel === 1 && (
+          <TabContentSpring>
+          <View style={styles.tabContentOuter}>
+            <View style={styles.tabContent}>
+              <View style={[styles.workoutSection, {
+                backgroundColor: 'transparent',
+                borderWidth: 0,
+                borderTopLeftRadius: 0,
+                borderTopRightRadius: 0,
+              }]}>
+                <View
+                  ref={(ref) => { exercisesSectionRef.current = ref; }}
+                  collapsable={false}
+                  onLayout={() => {
+                    exercisesSectionRef.current?.measureInWindow((x, y) => {
+                      baseSectionPageY.current = y + scrollOffsetRef.current;
+                    });
+                  }}
+                >
+                  {renderWorkoutExercises()}
+                </View>
+                {/* The empty row at the end of the list: add an exercise, superset or circuit. */}
+                <View style={styles.addRowWrap}>
+                  <TouchableOpacity
+                    onPress={() => { LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); setAddMenuVisible(v => !v); }}
+                    activeOpacity={0.75}
+                    style={[styles.addRow, { borderColor: addMenuVisible ? `${currentAccent}88` : `${colors.textMuted}55` }]}
+                    testID="add-to-workout"
+                    accessibilityLabel={addMenuVisible ? 'Close add options' : 'Add to workout'}
+                  >
+                    <PlatformIcon name={addMenuVisible ? 'x' : 'plus'} size={16} color={addMenuVisible ? currentAccent : colors.textMuted} strokeWidth={2.4} />
+                    <Text style={{ fontSize: TYPE_SIZE.subhead, ...FONT.semibold, color: addMenuVisible ? currentAccent : colors.textMuted }}>{addMenuVisible ? 'Close' : 'Add to workout'}</Text>
+                  </TouchableOpacity>
+                  {/* Tapping the row expands it in place into matching dotted rows. */}
+                  {addMenuVisible && (
+                    <View style={{ gap: 8, marginTop: 8 }}>
+                      {([
+                        { label: 'Add Exercise', icon: 'plus' as const, mode: 'exercise' as AddMode },
+                        { label: 'Add Superset', icon: 'link' as const, mode: 'superset' as AddMode },
+                        { label: 'Add Circuit', icon: 'refresh' as const, mode: 'circuit' as AddMode },
+                      ]).map((item) => (
+                        <TouchableOpacity
+                          key={item.mode}
+                          onPress={() => handleOpenAddSheet(item.mode)}
+                          activeOpacity={0.75}
+                          style={[styles.addRow, { borderColor: `${colors.textMuted}55` }]}
+                          testID={`add-${item.mode}`}
+                        >
+                          <PlatformIcon name={item.icon} size={15} color={colors.textMuted} strokeWidth={2.2} />
+                          <Text style={{ fontSize: TYPE_SIZE.subhead, ...FONT.semibold, color: colors.textMuted }}>{item.label}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  )}
+                </View>
+              </View>
+
+            </View>
+          </View>
+          </TabContentSpring>
+        )}
+
+                {activePanel === 2 && (!hasCompletedToday || postWorkoutDismissed) && (!isPlanRestDay || !!workout) && ctx.coolDown && workout && workout.cooldown.length > 0 && (
+          <View>
+            {tracking.isWorkoutActive && (
+            <View style={styles.editRow}>
+              <View style={styles.editRowProgress}>
+                <Text style={[styles.progressHint, { color: colors.textMuted }]} numberOfLines={1}>
+                  {tracking.isWorkoutActive ? `${cooldownChecked.size} of ${workout.cooldown.length} moves` : ''}
+                </Text>
+              </View>
+            </View>
+            )}
+            {workout.cooldown.map((item, idx) => {
+              const isChecked = cooldownChecked.has(idx);
+              const isLast = idx === workout.cooldown.length - 1;
+              return (
+                <TouchableOpacity
+                  key={idx}
+                  style={[styles.checklistRow, !isLast && { borderBottomWidth: 1, borderBottomColor: isDark ? white(0.06) : black(0.06) }]}
+                  onPress={() => {
+                    const next = new Set(cooldownChecked);
+                    if (next.has(idx)) next.delete(idx); else next.add(idx);
+                    setCooldownChecked(next);
+                    if (next.size === workout.cooldown.length) setCooldownComplete(true);
+                    if (Platform.OS !== 'web') Haptics.selectionAsync();
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <View style={[
+                    styles.checklistCheckbox,
+                    { borderColor: isChecked ? workoutAccent.cyan : isDark ? white(0.2) : black(0.2) },
+                    isChecked && { backgroundColor: withAlpha(workoutAccent.cyan, 0.15) },
+                  ]}>
+                    {isChecked && <PlatformIcon name="check" size={11} color={workoutAccent.cyan} strokeWidth={3} />}
+                  </View>
+                  <View style={styles.checklistRowInfo}>
+                    <Text style={[
+                      styles.checklistRowName,
+                      { color: isChecked ? colors.textMuted : colors.text },
+                      isChecked && { textDecorationLine: 'line-through' as const },
+                    ]}>{item.name}</Text>
+                    <Text style={[styles.checklistRowDesc, { color: colors.textSecondary }]} numberOfLines={1}>
+                      {item.description}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => setItemDetail({ name: item.name, description: item.description, color: workoutAccent.cyan, type: 'cooldown' })}
+                    activeOpacity={0.7}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <View style={styles.checklistInfoPill}>
+                      <PlatformIcon name="info" size={13} color={colors.textMuted} />
+                    </View>
+                  </TouchableOpacity>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+
+
+          </View>
+        </Card>}
 
         {/* ── Core Finisher — standalone card below unified tab card ── */}
         {activePanel === 1 && (!hasCompletedToday || postWorkoutDismissed) && (!isPlanRestDay || !!workout) && ctx.coreFinisher && workout?.coreFinisher && workout.coreFinisher.length > 0 && (
@@ -4907,75 +5018,6 @@ export default function WorkoutScreen() {
               );
             })}
           </View>
-        )}
-
-        {/* ── Cool-Down — standalone card below unified tab card ── */}
-        {activePanel === 2 && (!hasCompletedToday || postWorkoutDismissed) && (!isPlanRestDay || !!workout) && ctx.coolDown && workout && workout.cooldown.length > 0 && (
-          <Card padded={false} style={[styles.checklistCard, { marginHorizontal: 16, marginTop: 10 }]}>
-            <View style={[styles.checklistSectionHeader, cooldownChecked.size === workout.cooldown.length && cooldownChecked.size > 0 && { opacity: 0.5 }]}>
-              <View style={[styles.checklistSectionIconBadge, { backgroundColor: withAlpha(workoutAccent.cyan, 0.15) }]}>
-                <PlatformIcon name="snowflake" size={13} color={workoutAccent.cyan} />
-              </View>
-              <Text style={[styles.checklistSectionLabel, { color: colors.text }]}>COOL-DOWN</Text>
-              <View style={{ flex: 1 }} />
-              {cooldownChecked.size === workout.cooldown.length && cooldownChecked.size > 0 ? (
-                <View style={styles.checklistProgressPillDone}>
-                  <PlatformIcon name="check" size={11} color={WHITE} />
-                </View>
-              ) : (
-                <View style={[styles.checklistProgressPill, { backgroundColor: isDark ? white(0.08) : black(0.06) }]}>
-                  <Text style={[styles.checklistProgressText, { color: colors.textSecondary }]}>
-                    {cooldownChecked.size}/{workout.cooldown.length}
-                  </Text>
-                </View>
-              )}
-            </View>
-            {workout.cooldown.map((item, idx) => {
-              const isChecked = cooldownChecked.has(idx);
-              const isLast = idx === workout.cooldown.length - 1;
-              return (
-                <TouchableOpacity
-                  key={idx}
-                  style={[styles.checklistRow, !isLast && { borderBottomWidth: 1, borderBottomColor: isDark ? white(0.06) : black(0.06) }]}
-                  onPress={() => {
-                    const next = new Set(cooldownChecked);
-                    if (next.has(idx)) next.delete(idx); else next.add(idx);
-                    setCooldownChecked(next);
-                    if (next.size === workout.cooldown.length) setCooldownComplete(true);
-                    if (Platform.OS !== 'web') Haptics.selectionAsync();
-                  }}
-                  activeOpacity={0.7}
-                >
-                  <View style={[
-                    styles.checklistCheckbox,
-                    { borderColor: isChecked ? workoutAccent.cyan : isDark ? white(0.2) : black(0.2) },
-                    isChecked && { backgroundColor: withAlpha(workoutAccent.cyan, 0.15) },
-                  ]}>
-                    {isChecked && <PlatformIcon name="check" size={11} color={workoutAccent.cyan} strokeWidth={3} />}
-                  </View>
-                  <View style={styles.checklistRowInfo}>
-                    <Text style={[
-                      styles.checklistRowName,
-                      { color: isChecked ? colors.textMuted : colors.text },
-                      isChecked && { textDecorationLine: 'line-through' as const },
-                    ]}>{item.name}</Text>
-                    <Text style={[styles.checklistRowDesc, { color: colors.textSecondary }]} numberOfLines={1}>
-                      {item.description}
-                    </Text>
-                  </View>
-                  <TouchableOpacity
-                    onPress={() => setItemDetail({ name: item.name, description: item.description, color: workoutAccent.cyan, type: 'cooldown' })}
-                    activeOpacity={0.7}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <View style={styles.checklistInfoPill}>
-                      <PlatformIcon name="info" size={13} color={colors.textMuted} />
-                    </View>
-                  </TouchableOpacity>
-                </TouchableOpacity>
-              );
-            })}
-          </Card>
         )}
 
         {/* ── Recovery — standalone card below unified tab card ── */}
@@ -5212,7 +5254,7 @@ export default function WorkoutScreen() {
         workoutStyle={currentStyle}
         muscleGroupFilter={addSheetMuscleFilter}
         swapSourceExercise={swapTargetExercise}
-        onClose={() => { setAddSheetVisible(false); setSwapTargetExercise(null); }}
+        onClose={() => { setAddSheetVisible(false); setSwapTargetExercise(null); setSwapFromFocus(false); }}
         onAdd={handleAddExercises}
       />
 
@@ -5275,12 +5317,26 @@ export default function WorkoutScreen() {
       />
 
       {workout && (
+        <PrepFocus
+          visible={prepFocus !== null}
+          kind={prepFocus ?? 'warmup'}
+          items={(prepFocus === 'cooldown' ? workout.cooldown : workout.warmup).map(i => ({ name: i.name, description: i.description }))}
+          tint={prepFocus === 'cooldown' ? workoutAccent.iosBlue : workoutAccent.iosRed}
+          onFinish={prepFocus === 'cooldown' ? () => { setCooldownChecked(new Set(workout.cooldown.map((_, i) => i))); setPrepFocus(null); } : finishWarmup}
+          onSkip={prepFocus === 'cooldown' ? () => setPrepFocus(null) : skipWarmup}
+        />
+      )}
+
+      {workout && (
         <WalkthroughMode
           visible={walkthroughVisible}
           workout={workout}
           accent={currentAccent}
           onClose={() => setWalkthroughVisible(false)}
           onToggleSet={handleToggleSet}
+          suspended={swapFromFocus}
+          onCancelWorkout={tracking.isWorkoutActive ? () => { setWalkthroughVisible(false); tracking.resetWorkout(); } : undefined}
+          onSwap={(ex) => { setSwapFromFocus(true); handleSwapExercise(ex); }}
         />
       )}
 
@@ -5856,6 +5912,10 @@ const styles = StyleSheet.create({
   },
   editRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, marginTop: 6, minHeight: 30 },
   editRowProgress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  editRowFloat: { height: 0, minHeight: 0, marginTop: 0, zIndex: 2 },
+  editTextBtnFloat: { position: 'absolute', right: 18, top: 6 },
+  // No group label on the first row: sit in the gap above it, clear of the row's chevron.
+  editTextBtnFloatNoHeader: { top: -16 },
   editTextBtn: { height: 30, justifyContent: 'center', paddingLeft: 12 },
   addRowWrap: { position: 'relative', marginHorizontal: 16, marginTop: 6, marginBottom: 16 },
   addRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 54, borderRadius: workoutRadius.tray, borderCurve: 'continuous', borderWidth: 1.5, borderStyle: 'dashed' },

@@ -3,10 +3,10 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import Drawer from '@/components/ui/Drawer';
 import EmptyState from '@/components/ui/EmptyState';
 import Stat from '@/components/ui/Stat';
-import Chip from '@/components/Chip';
 import InsightsSegments from '@/components/insights/InsightsSegments';
-import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
+import { GroupedSection, ListRow, MenuRow, OptionRow, SwitchRow } from '@/components/drawers/GroupedList';
 import { PlatformIcon } from '@/components/PlatformIcon';
+import type { AppIconName } from '@/constants/iconMap';
 import { useZealTheme } from '@/context/AppContext';
 import { useRun } from '@/context/RunContext';
 import RunLogDrawer from '@/components/drawers/RunLogDrawer';
@@ -33,13 +33,14 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: 'calendar', label: 'Calendar' },
 ];
 
-type FilterRange = 'last_7' | 'this_month' | 'last_30' | 'all';
+type FilterRange = 'last_7' | 'this_month' | 'last_30' | 'year' | 'all';
 
 const FILTER_OPTIONS: { value: FilterRange; label: string }[] = [
-  { value: 'last_7', label: '7d' },
-  { value: 'this_month', label: 'Month' },
-  { value: 'last_30', label: '30d' },
-  { value: 'all', label: 'All' },
+  { value: 'last_7', label: 'Last 7 days' },
+  { value: 'this_month', label: 'This month' },
+  { value: 'last_30', label: 'Last 30 days' },
+  { value: 'year', label: 'This year' },
+  { value: 'all', label: 'All time' },
 ];
 
 /** Whole days, today included: "7d" starts at midnight six days ago. */
@@ -47,6 +48,7 @@ function filterStartMs(filter: FilterRange): number {
   if (filter === 'all') return 0;
   const d = new Date();
   d.setHours(0, 0, 0, 0);
+  if (filter === 'year') { d.setMonth(0, 1); return d.getTime(); }
   if (filter === 'this_month') d.setDate(1);
   else d.setDate(d.getDate() - (filter === 'last_7' ? 6 : 29));
   return d.getTime();
@@ -142,12 +144,71 @@ function buildMonthGrid(year: number, month: number, runsByDate: Record<string, 
   return cells;
 }
 
+type SortKey = 'newest' | 'oldest' | 'longest' | 'fastest';
+const SORTS: { key: SortKey; label: string }[] = [
+  { key: 'newest', label: 'Newest first' },
+  { key: 'oldest', label: 'Oldest first' },
+  { key: 'longest', label: 'Longest distance' },
+  { key: 'fastest', label: 'Fastest pace' },
+];
+type SourceKey = 'all' | 'tracked' | 'imported' | 'manual';
+const SOURCE_OPTIONS: { key: SourceKey; label: string }[] = [
+  { key: 'all', label: 'Everything' },
+  { key: 'tracked', label: 'Tracked in Zeal' },
+  { key: 'imported', label: 'Imported (Health, etc.)' },
+  { key: 'manual', label: 'Logged by hand' },
+];
+function sourceOf(r: RunLog): SourceKey {
+  if (r.importedFrom) return 'imported';
+  if (r.source === 'manual') return 'manual';
+  return 'tracked';
+}
+/** Chips shown for the type filter, in this order, when the history has any of that type. */
+const TYPE_ORDER: RunType[] = ['free', 'easy', 'tempo', 'long_run', 'interval', 'recovery', 'race', 'fartlek', 'hill_repeats', 'progression', 'walk'];
+const typeChipLabel = (t: RunType) => (t === 'free' ? 'Runs' : t === 'walk' ? 'Walks' : runTypeLabel(t));
+const typeKey = (r: RunLog): RunType => r.runType ?? 'free';
+
+function weekStartMs(iso: string): number {
+  const d = new Date(iso);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - d.getDay());
+  return d.getTime();
+}
+
+/** One color per kind of run, so a glance down the list shows the mix. */
+function runTypeColor(type: RunType, fallback: string): string {
+  switch (type) {
+    case 'easy': return SEMANTIC.success;
+    case 'recovery': return SEMANTIC.info;
+    case 'tempo': case 'progression': case 'hill_repeats': return SEMANTIC.warning;
+    case 'interval': case 'fartlek': return SEMANTIC.danger;
+    case 'long_run': return SEMANTIC.recovery;
+    case 'race': return SEMANTIC.warning;
+    default: return fallback;
+  }
+}
+
+/** Where the run came from. Zeal's own GPS runs get no icon. */
+function runSourceIcon(r: RunLog): AppIconName | null {
+  if (r.importedFrom || r.healthWorkoutId) return 'watch';
+  if (r.source === 'treadmill') return 'activity';
+  if (r.source === 'manual') return 'pencil';
+  return null;
+}
+
 export default function RunHistoryDrawer({ visible, onClose }: Props) {
   const { colors, accent } = useZealTheme();
   const run = useRun();
 
   const [tab, setTab] = useState<TabKey>('list');
   const [filter, setFilter] = useState<FilterRange>('last_7');
+  const [types, setTypes] = useState<RunType[]>([]); // empty = every type
+  const [sort, setSort] = useState<SortKey>('newest');
+  const [source, setSource] = useState<SourceKey>('all');
+  const [walksInTotals, setWalksInTotals] = useState(true);
+  const [byWeek, setByWeek] = useState(false);
+  const [optionsVisible, setOptionsVisible] = useState(false);
+  const [picker, setPicker] = useState<'time' | 'type' | null>(null);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [logDrawerVisible, setLogDrawerVisible] = useState(false);
 
@@ -155,25 +216,71 @@ export default function RunHistoryDrawer({ visible, onClose }: Props) {
   const [calMonth, setCalMonth] = useState(today.getMonth());
   const [calYear, setCalYear] = useState(today.getFullYear());
 
+  const presentTypes = useMemo(() => {
+    const have = new Set(run.runHistory.map(typeKey));
+    return TYPE_ORDER.filter((t) => have.has(t));
+  }, [run.runHistory]);
+
   const filteredRuns = useMemo(() => {
     const cutoff = filterStartMs(filter);
     const filtered = run.runHistory.filter(r => {
       const t = new Date(r.startTime).getTime();
-      return cutoff === 0 || t >= cutoff;
+      if (cutoff !== 0 && t < cutoff) return false;
+      if (types.length > 0 && !types.includes(typeKey(r))) return false;
+      if (source !== 'all' && sourceOf(r) !== source) return false;
+      return true;
     });
-    // Most recent first
-    return filtered.sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime());
-  }, [run.runHistory, filter]);
+    const time = (r: RunLog) => new Date(r.startTime).getTime();
+    return filtered.sort((a, b) => {
+      if (sort === 'oldest') return time(a) - time(b);
+      if (sort === 'longest') return b.distanceMeters - a.distanceMeters;
+      if (sort === 'fastest') {
+        const pa = a.averagePaceSecondsPerMeter > 0 ? a.averagePaceSecondsPerMeter : Infinity;
+        const pb = b.averagePaceSecondsPerMeter > 0 ? b.averagePaceSecondsPerMeter : Infinity;
+        return pa - pb;
+      }
+      return time(b) - time(a);
+    });
+  }, [run.runHistory, filter, types, source, sort]);
 
   const filterTotals = useMemo(() => {
+    let count = 0;
     let totalMeters = 0;
     let totalSeconds = 0;
     for (const r of filteredRuns) {
+      if (!walksInTotals && r.runType === 'walk') continue;
+      count++;
       totalMeters += r.distanceMeters;
       totalSeconds += r.durationSeconds;
     }
-    return { count: filteredRuns.length, totalMeters, totalSeconds };
-  }, [filteredRuns]);
+    return { count, totalMeters, totalSeconds };
+  }, [filteredRuns, walksInTotals]);
+
+  // Week sections only make sense when the list runs in date order.
+  const weekGroups = useMemo(() => {
+    if (!byWeek || (sort !== 'newest' && sort !== 'oldest')) return null;
+    const map = new Map<number, RunLog[]>();
+    for (const r of filteredRuns) {
+      const k = weekStartMs(r.startTime);
+      map.set(k, [...(map.get(k) ?? []), r]);
+    }
+    return [...map.entries()].map(([k, list]) => {
+      const start = new Date(k);
+      const end = new Date(k + 6 * 86400000);
+      const fmt = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const meters = list.reduce((sum, r) => sum + r.distanceMeters, 0);
+      return { key: k, title: `${fmt(start)} – ${fmt(end)} · ${formatDist(meters, run.preferences.units)}`, list };
+    });
+  }, [byWeek, sort, filteredRuns, run.preferences.units]);
+
+  const timeLabel = FILTER_OPTIONS.find((o) => o.value === filter)?.label ?? '';
+  const typeLabel = types.length === 0
+    ? 'All types'
+    : types.length === 1 ? typeChipLabel(types[0]) : `${types.length} types`;
+
+  const toggleType = useCallback((t: RunType) => {
+    setTypes((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t]));
+  }, []);
 
   // Group runs by date for calendar lookup
   const runsByDate = useMemo(() => {
@@ -224,7 +331,7 @@ export default function RunHistoryDrawer({ visible, onClose }: Props) {
 
   // Every opening starts on the last 7 days.
   useEffect(() => {
-    if (!visible) setFilter('last_7');
+    if (!visible) { setFilter('last_7'); setTypes([]); setOptionsVisible(false); setPicker(null); }
   }, [visible]);
 
   return (
@@ -233,6 +340,17 @@ export default function RunHistoryDrawer({ visible, onClose }: Props) {
         visible={visible}
         onClose={onClose}
         title="Run History"
+        rightContent={
+          <TouchableOpacity
+            onPress={() => setOptionsVisible(true)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel="History options"
+            testID="history-options"
+          >
+            <PlatformIcon name="sliders-horizontal" size={20} color={accent} />
+          </TouchableOpacity>
+        }
         headerExtra={<InsightsSegments items={TABS} value={tab} onChange={setTab} testIDPrefix="history-tab" />}
         scrollResetKey={tab}
         expand
@@ -241,44 +359,66 @@ export default function RunHistoryDrawer({ visible, onClose }: Props) {
         {tab === 'list' && (
           <>
             <View style={styles.filterRow}>
-              {FILTER_OPTIONS.map((opt) => (
-                <Chip
-                  key={opt.value}
-                  label={opt.label}
-                  variant="selectable"
-                  selected={filter === opt.value}
-                  onPress={() => setFilter(opt.value)}
-                />
-              ))}
+              <TouchableOpacity
+                style={[styles.selectBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+                onPress={() => setPicker('time')}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={`Time range: ${timeLabel}`}
+                testID="history-time-select"
+              >
+                <Text style={[text.subhead, { color: colors.text, ...FONT.medium }]} numberOfLines={1}>{timeLabel}</Text>
+                <PlatformIcon name="chevron-down" size={14} color={colors.textSecondary} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.selectBtn, { backgroundColor: types.length ? withAlpha(accent, 0.14) : colors.card, borderColor: types.length ? accent : colors.border }]}
+                onPress={() => setPicker('type')}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={`Types: ${typeLabel}`}
+                testID="history-type-select"
+              >
+                <Text style={[text.subhead, { color: colors.text, ...FONT.medium }]} numberOfLines={1}>{typeLabel}</Text>
+                <PlatformIcon name="chevron-down" size={14} color={colors.textSecondary} />
+              </TouchableOpacity>
             </View>
 
             <GroupedSection>
               <View style={styles.totalsRow}>
-                <Stat value={String(filterTotals.count)} label="Runs" color={accent} />
+                <Stat value={String(filterTotals.count)} label={filterTotals.count === 1 ? 'Activity' : 'Activities'} color={accent} />
                 <Stat value={formatDist(filterTotals.totalMeters, units).split(' ')[0]} label={units === 'metric' ? 'km' : 'mi'} color={accent} />
                 <Stat value={formatDuration(filterTotals.totalSeconds)} label="Time" color={accent} />
               </View>
             </GroupedSection>
 
             {filteredRuns.length === 0 ? (
-              <EmptyState icon="figure-run" title="No runs in this range" message="Your runs will show up here after you save them." />
+              <EmptyState icon="figure-run" title="Nothing in this range" message="Runs and walks show up here after you save them. Try a wider range or fewer filters." />
             ) : (
-              <GroupedSection>
-                {filteredRuns.map((r) => (
-                  <ListRow
-                    key={r.id}
-                    icon="figure-run"
-                    iconColor={r.runType === 'race' ? SEMANTIC.warning : r.runType === 'long_run' ? SEMANTIC.recovery : accent}
-                    label={formatDist(r.distanceMeters, r.splitUnit)}
-                    subtitle={`${relativeDate(r.startTime)} · ${runTypeLabel(r.runType)} · ${formatPaceForUnit(r.averagePaceSecondsPerMeter, r.splitUnit)} pace`}
-                    value={formatDuration(r.durationSeconds)}
-                    badge={recordRunIds.has(r.id) ? 'PR' : undefined}
-                    chevron
-                    onPress={() => handleOpenRun(r.id)}
-                    accessibilityLabel={`Run on ${relativeDate(r.startTime)}, ${formatDist(r.distanceMeters, r.splitUnit)}, ${formatDuration(r.durationSeconds)}${recordRunIds.has(r.id) ? ', personal record' : ''}`}
-                  />
+              <>
+                {(weekGroups ?? [{ key: 0, title: undefined as string | undefined, list: filteredRuns }]).map((g) => (
+                  <GroupedSection key={g.key} title={g.title}>
+                  {g.list.map((r) => (
+                    <ListRow
+                      key={r.id}
+                      icon={r.runType === 'walk' ? 'footprints' : 'figure-run'}
+                      iconColor={runTypeColor(r.runType, accent)}
+                      label={formatDist(r.distanceMeters, r.splitUnit)}
+                      subtitle={`${relativeDate(r.startTime)} · ${runTypeLabel(r.runType)} · ${formatPaceForUnit(r.averagePaceSecondsPerMeter, r.splitUnit)} pace`}
+                      badge={recordRunIds.has(r.id) ? 'PR' : undefined}
+                      trailing={(
+                        <View style={styles.trailing}>
+                          <Text style={[text.body, { color: colors.textSecondary }]}>{formatDuration(r.durationSeconds)}</Text>
+                          {runSourceIcon(r) ? <PlatformIcon name={runSourceIcon(r)!} size={14} color={colors.textMuted} /> : null}
+                          <PlatformIcon name="chevron-right" size={13} color={colors.textMuted} strokeWidth={2.6} />
+                        </View>
+                      )}
+                      onPress={() => handleOpenRun(r.id)}
+                      accessibilityLabel={`${r.runType === 'walk' ? 'Walk' : 'Run'} on ${relativeDate(r.startTime)}, ${formatDist(r.distanceMeters, r.splitUnit)}, ${formatDuration(r.durationSeconds)}${recordRunIds.has(r.id) ? ', personal record' : ''}`}
+                    />
+                  ))}
+                  </GroupedSection>
                 ))}
-              </GroupedSection>
+              </>
             )}
           </>
         )}
@@ -367,6 +507,52 @@ export default function RunHistoryDrawer({ visible, onClose }: Props) {
         )}
       </Drawer>
 
+      <Drawer
+        visible={picker !== null && visible}
+        onClose={() => setPicker(null)}
+        onDone={() => setPicker(null)}
+        title={picker === 'type' ? 'Types' : 'Time Range'}
+        resizable
+      >
+        {picker === 'time' ? (
+          <GroupedSection>
+            {FILTER_OPTIONS.map((opt) => (
+              <OptionRow key={opt.value} label={opt.label} selected={filter === opt.value} onPress={() => { setFilter(opt.value); setPicker(null); }} />
+            ))}
+          </GroupedSection>
+        ) : (
+          <GroupedSection footer="Pick as many as you like.">
+            <OptionRow label="All types" selected={types.length === 0} onPress={() => setTypes([])} />
+            {presentTypes.map((t) => (
+              <OptionRow key={t} label={typeChipLabel(t)} selected={types.includes(t)} onPress={() => toggleType(t)} />
+            ))}
+          </GroupedSection>
+        )}
+      </Drawer>
+
+      <Drawer visible={optionsVisible && visible} onClose={() => setOptionsVisible(false)} onDone={() => setOptionsVisible(false)} title="History Options" resizable>
+        <GroupedSection title="Show">
+          <MenuRow
+            label="Sort by"
+            options={SORTS.map((o) => ({ title: o.label }))}
+            selectedIndex={SORTS.findIndex((o) => o.key === sort)}
+            onSelect={(i) => setSort(SORTS[i].key)}
+            testID="history-sort"
+          />
+          <MenuRow
+            label="Source"
+            options={SOURCE_OPTIONS.map((o) => ({ title: o.label }))}
+            selectedIndex={SOURCE_OPTIONS.findIndex((o) => o.key === source)}
+            onSelect={(i) => setSource(SOURCE_OPTIONS[i].key)}
+            testID="history-source"
+          />
+        </GroupedSection>
+        <GroupedSection title="Layout" footer="Week sections follow date order, so they apply to Newest and Oldest first.">
+          <SwitchRow label="Group by week" value={byWeek} onValueChange={setByWeek} testID="history-group-week" />
+          <SwitchRow label="Count walks in totals" subtitle="Walks still show in the list either way." value={walksInTotals} onValueChange={setWalksInTotals} testID="history-walks-totals" />
+        </GroupedSection>
+      </Drawer>
+
       {/* Nested run log drawer */}
       <RunLogDrawer
         visible={logDrawerVisible}
@@ -381,7 +567,9 @@ export default function RunHistoryDrawer({ visible, onClose }: Props) {
 }
 
 const styles = StyleSheet.create({
-  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], marginBottom: space[4] },
+  trailing: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  filterRow: { flexDirection: 'row', gap: space[2], marginBottom: space[4] },
+  selectBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2], height: 40, paddingHorizontal: space[4], borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
   totalsRow: { flexDirection: 'row', paddingVertical: space[4], paddingHorizontal: space[3] },
   calendarBlock: { paddingHorizontal: space[2], paddingVertical: space[3] },
   monthHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: space[3] },

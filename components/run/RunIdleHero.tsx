@@ -17,12 +17,13 @@ interface Props {
   gpsTone: 'ready' | 'warn' | 'neutral';
   treadmill: boolean;
   onGpsPress: () => void;
+  onExpandMap?: () => void;
 }
 
 const TONES = { ready: SEMANTIC.success, warn: SEMANTIC.warning, neutral: swatch.gray400 } as const;
 
 /** The map-first top of the Run tab: your location with a GPS status chip. Treadmill mode swaps the map for a calm panel. */
-export default function RunIdleHero({ gpsIcon, gpsLabel, gpsTone, treadmill, onGpsPress }: Props) {
+export default function RunIdleHero({ gpsIcon, gpsLabel, gpsTone, treadmill, onGpsPress, onExpandMap }: Props) {
   const { colors, isDark } = useZealTheme();
   const tone = TONES[gpsTone];
 
@@ -36,7 +37,7 @@ export default function RunIdleHero({ gpsIcon, gpsLabel, gpsTone, treadmill, onG
         </Card>
       ) : (
         <View style={[styles.mapShell, { backgroundColor: colors.card }]}>
-          <RunMap key={gpsTone} route={[]} idle style={styles.map} />
+          <RunMap key={gpsTone} route={[]} idle onExpand={onExpandMap} style={styles.map} />
         </View>
       )}
 

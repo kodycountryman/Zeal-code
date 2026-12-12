@@ -8,11 +8,11 @@ export function getContrastTextColor(bgColor: string): string {
 }
 
 export const Colors = {
-  accent: '#f87116',
-  accentDark: '#d96010',
+  accent: '#89BFFF',
+  accentDark: '#6AA3E8',
   brand: {
-    primary: '#f87116',
-    primaryDark: '#d96010',
+    primary: '#89BFFF',
+    primaryDark: '#6AA3E8',
     pro: '#d4a93e',
   },
   status: {
@@ -64,8 +64,8 @@ export const Colors = {
       recovery: '#8b5cf6',
     },
     brand: {
-      primary: '#f87116',
-      primaryDark: '#d96010',
+      primary: '#89BFFF',
+      primaryDark: '#6AA3E8',
       pro: '#d4a93e',
     },
   },
@@ -111,8 +111,8 @@ export const Colors = {
       recovery: '#8b5cf6',
     },
     brand: {
-      primary: '#f87116',
-      primaryDark: '#d96010',
+      primary: '#89BFFF',
+      primaryDark: '#6AA3E8',
       pro: '#d4a93e',
     },
   },
@@ -264,19 +264,19 @@ export const Colors = {
 };
 
 export const WORKOUT_STYLE_COLORS: Record<string, string> = {
-  Strength: '#f87116',
+  Strength: '#89BFFF',
   Bodybuilding: '#ef4444',
   CrossFit: '#06b6d4',
-  Hyrox: '#f87116',
+  Hyrox: '#89BFFF',
   HIIT: '#60a5fa',
   Mobility: '#22c55e',
   Pilates: '#ec4899',
   'Low-Impact': '#86efac',
-  Hybrid: '#f87116',
+  Hybrid: '#89BFFF',
 };
 
 export const ZEAL_ACCENT_COLORS = [
-  '#f87116',
+  '#89BFFF',
   '#06b6d4',
   '#ec4899',
   '#22c55e',

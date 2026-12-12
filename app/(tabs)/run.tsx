@@ -25,6 +25,7 @@ import RunMetrics from '@/components/run/RunMetrics';
 import { useRunDock } from '@/services/runDock';
 import SleepScreenOverlay from '@/components/run/SleepScreenOverlay';
 import RunMap from '@/components/run/RunMap';
+import ExpandedMapModal from '@/components/run/ExpandedMapModal';
 import LiveRunControls from '@/components/run/LiveRunControls';
 import TreadmillPanel from '@/components/run/TreadmillPanel';
 import RunSummary from '@/components/run/RunSummary';
@@ -51,7 +52,7 @@ import RunStartRow from '@/components/run/RunStartRow';
 import RunGroupedList, { type RunListRow } from '@/components/run/RunGroupedList';
 import { Card, CardTitle } from '@/components/ui';
 import RunPlanCard from '@/components/run/RunPlanCard';
-import { GUTTER, radius, space, text, TOUCH_MIN, SEMANTIC, TYPE_SIZE } from '@/theme';
+import { GUTTER, radius, space, text, TOUCH_MIN, SEMANTIC, TYPE_SIZE, duration } from '@/theme';
 import Button from '@/components/Button';
 import FrostReveal from '@/components/train/FrostReveal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -59,6 +60,8 @@ import { nextPlannedSession } from '@/services/workoutSession';
 import ModeToggleIcons from '@/components/train/ModeToggleIcons';
 import IntervalRunner from '@/components/run/IntervalRunner';
 import RunWalkDrawer from '@/components/drawers/RunWalkDrawer';
+import LiveRunSettingsDrawer from '@/components/drawers/LiveRunSettingsDrawer';
+import VoiceDrawer from '@/components/drawers/VoiceDrawer';
 import { DEFAULT_RUN_WALK, clock, distanceLabel, runWalkSummary } from '@/services/runWalk';
 import Snowy from '@/components/run/SnowCap';
 import LiveSplits from '@/components/run/LiveSplits';
@@ -230,6 +233,7 @@ export default function RunScreen() {
   const [postRunRating, setPostRunRating] = useState<number | null>(null);
   const [postRunNotes, setPostRunNotes] = useState('');
   const [prModalVisible, setPRModalVisible] = useState(false);
+  const [mapExpanded, setMapExpanded] = useState(false);
   const [planBuilderVisible, setPlanBuilderVisible] = useState(false);
   const [workoutPlanVisible, setWorkoutPlanVisible] = useState(false);
   const [planChooserVisible, setPlanChooserVisible] = useState(false);
@@ -246,17 +250,32 @@ export default function RunScreen() {
   const [badgeQueue, setBadgeQueue] = useState<RunBadge[]>([]);
   const [runSettingsVisible, setRunSettingsVisible] = useState(false);
   const [runWalkVisible, setRunWalkVisible] = useState(false);
+  // Live-run settings hub: each row opens its drawer, and closing that drawer returns here.
+  const [liveHubVisible, setLiveHubVisible] = useState(false);
+  const [liveVoiceVisible, setLiveVoiceVisible] = useState(false);
+  const hubTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (hubTimer.current) clearTimeout(hubTimer.current); }, []);
+  // iOS drops a sheet that opens while another is still leaving, so each hop waits a beat.
+  const hopTo = (open: () => void) => {
+    setLiveHubVisible(false);
+    hubTimer.current = setTimeout(open, duration.slow + duration.quick);
+  };
+  const backToHub = () => {
+    hubTimer.current = setTimeout(() => setLiveHubVisible(true), duration.slow + duration.quick);
+  };
   /** Run/walk intervals on the next run, for any run type (an Intervals run always has them). */
   const [intervalsOn, setIntervalsOn] = useState(false);
   // Register the drawer opener with the module-scoped registry so
   // TrainScreen's overlay header can trigger it. See openRunSettingsDrawer.
+  // During a live run the same gear opens this run's own settings instead.
+  const runLive = run.status === 'running' || run.status === 'paused';
   useEffect(() => {
-    const handler = () => setRunSettingsVisible(true);
+    const handler = () => (runLive ? setLiveHubVisible(true) : setRunSettingsVisible(true));
     _openRunSettingsDrawer = handler;
     return () => {
       if (_openRunSettingsDrawer === handler) _openRunSettingsDrawer = null;
     };
-  }, []);
+  }, [runLive]);
   const router = useRouter();
 
   // ─── Plan progress data ─────────────────────────────────────────────────
@@ -799,7 +818,7 @@ export default function RunScreen() {
   const runWalkDrawer = (
     <RunWalkDrawer
       visible={runWalkVisible}
-      onClose={() => setRunWalkVisible(false)}
+      onClose={() => { const fromHub = isActive; setRunWalkVisible(false); if (fromHub) backToHub(); }}
       settings={runWalk}
       onSave={(next) => run.updatePreferences({ runWalk: next })}
       units={run.preferences.units}
@@ -819,6 +838,24 @@ export default function RunScreen() {
     />
   );
 
+  const liveHubDrawers = (
+    <>
+      <LiveRunSettingsDrawer
+        visible={liveHubVisible}
+        onClose={() => setLiveHubVisible(false)}
+        intervalsActive={!!run.intervalSnapshot?.hasIntervals}
+        onOpenIntervals={() => hopTo(() => setRunWalkVisible(true))}
+        onOpenGoal={() => hopTo(() => setRunWalkVisible(true))}
+        onOpenVoice={() => hopTo(() => setLiveVoiceVisible(true))}
+      />
+      <VoiceDrawer
+        mode="run"
+        visible={liveVoiceVisible}
+        onClose={() => { setLiveVoiceVisible(false); backToHub(); }}
+      />
+    </>
+  );
+
   // ─── Render: active run ─────────────────────────────────────────────────
 
   if (isActive) {
@@ -827,7 +864,6 @@ export default function RunScreen() {
       onToggleVoice: toggleVoice,
       canSleep: run.status === 'running',
       onSleep: () => setSleepActive(true),
-      onAdjust: () => setRunWalkVisible(true),
     };
     return (
       <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -842,6 +878,7 @@ export default function RunScreen() {
                 <RunMap
                   route={runTrackingService.getRoute()}
                   followRunner={!isPaused}
+                  onExpand={() => setMapExpanded(true)}
                   style={[styles.liveMap, styles.liveMapSize]}
                 />
               </Snowy>
@@ -943,6 +980,22 @@ export default function RunScreen() {
           />
         </SafeAreaView>
         {runWalkDrawer}
+        {liveHubDrawers}
+        <ExpandedMapModal
+          visible={mapExpanded}
+          onClose={() => setMapExpanded(false)}
+          route={runTrackingService.getRoute()}
+          live
+          stats={[
+            { label: 'Time', value: (() => {
+              const t = Math.max(0, Math.floor(run.liveMetrics.elapsedSeconds));
+              const h = Math.floor(t / 3600); const m = Math.floor((t % 3600) / 60); const sec = t % 60;
+              return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
+            })() },
+            { label: 'Distance', value: formatDistance(run.liveMetrics.distanceMeters, run.preferences.units) },
+            { label: run.preferences.units === 'metric' ? 'Pace /km' : 'Pace /mi', value: run.liveMetrics.currentPaceSecondsPerMeter ? formatPaceForUnit(run.liveMetrics.currentPaceSecondsPerMeter, run.preferences.units) : '—:—' },
+          ]}
+        />
       </View>
     );
   }
@@ -999,6 +1052,7 @@ export default function RunScreen() {
             gpsTone={run.isTreadmillMode ? 'neutral' : permissionStatus === 'granted' ? 'ready' : permissionStatus === 'denied' ? 'warn' : 'neutral'}
             treadmill={run.isTreadmillMode}
             onGpsPress={() => setRunSettingsVisible(true)}
+            onExpandMap={() => setMapExpanded(true)}
           />
 
           {/* Top: run type + Start Run right under the map, inside the plan card when a plan is started.
@@ -1133,6 +1187,8 @@ export default function RunScreen() {
         visible={workoutPlanVisible}
         onClose={() => setWorkoutPlanVisible(false)}
       />
+
+      <ExpandedMapModal visible={mapExpanded} onClose={() => setMapExpanded(false)} route={[]} />
 
       {/* Run plan builder */}
       <RunPlanBuilderDrawer

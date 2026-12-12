@@ -40,6 +40,8 @@ Fact that drives the order: the public App Store listing still shows **1.0** (ch
 | 12 | 27. Plans overhaul and visual refresh | later | Ideas pass |
 | 13 | 28. Run: route planner and extras (spec first) | later | Routing source |
 | 14 | 29. Friends and Community (spec first) | later | Spec, privacy |
+| 15 | 31. Live Activity and Dynamic Island | after 23E sign-off | Device for testing |
+| 16 | 32. Run Replay video | after 31 | Real phone with a run that has a route |
 
 ---
 
@@ -656,6 +658,11 @@ Findings: `docs/engine-audit.md`. Ask the owner tappable questions before each w
 23D DONE (signed off by owner 2026-12-04; 23E started): `npm run audit:plans` covers weights, easy weeks, body-part days, rotation and add-ons (new `services/planLoad.ts`). HIIT, Hyrox, CrossFit and Low-Impact easy weeks cut 31 to 41% of sets; a Hyrox easy week builds a half simulation, not a full one. Timing mismatches unchanged (31 on both this change and the commit before it, same day). Plans saved earlier get the new weights, easy weeks and body-part days; their rotation order stays as stored.
 23E Run tab (owner 2026-12-05, promoted into 23E): the This Week card holds mileage, the trend, the last run and All runs. With no plan started, the buttons sit in their own card under the map: the run type as the title, then hourglass, Change and Start (no plan details); a plan card looks as before. The three personal records are one card with three tappable sections. The location warning card under the start card is gone (the map badge already says Location Required). The separate Intervals row is gone: the start card shows the run/walk lengths while intervals are on. A round glass hourglass left of the run-type pill opens Run Setup for intervals, on every run including the Advent run. Walk is a choice in the run type pop-up (on the Advent card too, which also holds the way out of the challenge). The Train tab always opens on Workout after an app launch. A walk is saved as runType `walk`: it counts toward weekly mileage and the Advent challenge, but not pace, race predictions, pace charts or records.
 - **23E Detailed heart rate and pace graphs** (owner 2026-12-05, promoted into 23E): run summaries and workout logs draw every Apple Health heart rate reading over time, with zones from age (220 minus age, else 190), recovery heart rate after 1 and 2 minutes, and VO2 max when Health has it; the pace graph runs over time with the slowest pace at the bottom so walk breaks show. Both graphs draw 70 points over the session and read out under a sliding finger. Runs without Health readings keep the per-split chart. Not wanted: Zepp power, stride, grade-adjusted pace or route.
+- **23E Warm-up and cool-down as part of the session** (owner 2026-12-11): the Warm-Up tab is red-tinted glass and the Cool-Down tab blue (tab pill and card header). Start Workout asks `Start with warm-up` / `Skip warm-up`; the warm-up runs in a full-screen one-move-at-a-time focus mode (`components/PrepFocus.tsx`) with `Skip warm-up` always on screen, on the same session clock, and ends in the workout. When the last exercise is logged and the cool-down option is on, an offer opens the same focus mode in blue. Swipe buttons are now small glass discs with no labels; edge swipes move between Workout and Run. Seen in the simulator: the tinted tab, the start choice, the warm-up screen and Skip. Not exercised: the full cool-down offer after a real last set.
+- **23E Focus page tools and one-card prep lists** (owner 2026-12-11): the walkthrough bottom row is now back, thumbs up, thumbs down and how-to play on the left with Next movement on the right, 16 pt under Log Set. Thumbs save the exercise preference (Pro); a thumbs-down offers a swap. Warm-up and cool-down lists sit inside the same card as the tab bar with a faint red or blue tint. The count lines ("N of M moves", "N exercises") show only once the workout has started. Seen in the simulator: the bottom row and the hidden count before start. Not exercised: thumbs-down swap prompt, merged card while a workout is running.
+- **23E Swipe left, rebuilt** (owner 2026-12-11): exercise rows (`SwipeableExerciseRow`) now reveal three solid iOS-style pills (Info, Swap, Delete with icon and label) with a softer spring, a haptic when the reveal opens and when a drag locks into a full swipe, and a starts-only-when-clearly-sideways drag (18pt) so scrolling and reorder pass through. A full swipe deletes, and the screen shows a `Removed <name>` toast with Undo (restores the workout and the exercise's logged sets; `restoreExerciseLog` in the tracking context). Seen in the simulator (pills, full-swipe delete, Undo toast); the Undo tap itself was not exercised.
+- **23E Polish pass** (owner 2026-12-11): Home/Workout tab pill is a native `UISegmentedControl` (iOS glass, dark selected bubble, flat 0.4 wash, fixed width); Edit button sits above the first row when there is no group label; Add to workout turns into a blue Close row when open; focus mode has a red X (confirm) top-left; live-track Cancel replaces Finish when nothing is logged; Winter snow on Home in December and January with a Theme toggle; Badges card and drawer on the profile (Milestones and Achievements below it); Personal Records are three centered cards; Run History icons are colored by run type with a source icon (watch, treadmill, pencil); rest timer has plain -15s / +15s beside the ring and Skip inside it, Weight and Reps shrink to 60% and dim while resting; Last time line is dimmer; post-run actions are Share + Save Run with Discard behind a ... menu (still confirms); expand button on both run maps opens a full-screen interactive map (recenter, map style, and on a live run follow and a stats strip). Seen in the simulator: tab pill, red X and confirm, Edit and Close row, Personal Records, Run History colors, expanded home map and style toggle. Not exercised: rest timer layout, post-run screen, live-run expanded map, light mode.
+- **23E Walkthrough next-up** (owner 2026-12-11): the Next Exercise line now always shows above Log Set (not only while resting) with sets and target, e.g. `Bodyweight Squat · 3 sets · 10 reps`; `LAST EXERCISE` on the final movement. EMOM shows the next two minutes (Next / After) with weight and reps. Repeated movements no longer share group or step keys (fixes the red 'two children with the same key' toast). Bigger EMOM text (current move 44pt, target 26pt, Next/After 17pt) and bigger metcon rail rows (AMRAP, For Time, Chipper, Ladder, supersets). Seen in the simulator (EMOM).
 - **23E Live-run settings and lighter look** (owner 2026-12-11): (1) a settings button on the live run opens Adjust Run: turn run/walk intervals on from now (distance so far stays a normal run), change their lengths (restarts them from now), turn them off, set/change/clear the distance goal, voice. Engine: `startRunWalkNow`/`stopIntervals`; context: `startIntervalsNow`, `stopIntervalsNow`, `setRunGoal`; tests in `advent-tests.js`. (2) `LIGHT_LOOK` (every phone below iOS 27 and Android): cards, dock, workout menus and the Train frost use solid fills instead of live blur (`components/ui/Blur.tsx`, `GlassCard`), for older phones that lag. iOS 27 keeps glass. Not yet seen on a phone.
 - **23E Exercise line follows edits** (owner 2026-12-11): the line under an exercise title now reads from the logged sets: weight · sets×reps (e.g. `135 lb · 3×10`, mixed sets `10/8/6`, mixed weights `95–135 lb`), updating as you change reps, weight or set count. Plan values show until a set exists. Strength, bodybuilding and default rows (`exerciseMetaLine` in `workout.tsx`). Not yet seen in the simulator.
 - **23E Advent doors and Health routes** (owner 2026-12-11): a day's runs and walks are added together for the Advent doors (2 mi walk + 2 mi run opens the 4 mile door; different days still do not combine). Runs and walks imported from Apple Health bring their map (new Health route permission; older imports are filled in 8 per sync). Map path lines are a fixed burnt orange (`ROUTE_LINE`, #cc5500) on the live map, run review and share map, not the theme accent. Checks: `npm run audit:runs` (adds `advent-tests.js`). Not yet seen on a phone with a real Zepp run.
@@ -759,6 +766,47 @@ Done when:
 - [x] Seen on the simulator, exported images shown to the owner
 - [x] `tsc`, `audit:theme`, `audit:drawers` pass
 
+### Phase 31: Live Activity and Dynamic Island for workouts and runs
+Status: **PLANNED** (spec approved in questions 2026-12-11; build not started; waits for sign-off of 23E)
+
+Goal: during a workout or run, the lock screen and Dynamic Island show what matters and let you act without opening the app.
+
+Owner decisions 2026-12-11: lifting shows all four of: rest countdown ring, current exercise and set (e.g. "Bench 3/5" with what is next), a Log Set button on the lock screen, and workout elapsed time.
+
+Plan:
+- Native widget extension (ActivityKit + SwiftUI) inside `modules/` with an Expo config plugin; one Live Activity type with two layouts (lift, run). Dynamic Island compact, expanded and minimal views.
+- JS bridge: start, update and end calls from `WorkoutTrackingContext` (lift) and the run tracker (run: time, distance, pace). Rest timer sends its end time so the ring counts down on its own without per-second pushes.
+- Log Set / Skip rest buttons: App Intents (iOS 17+) that write the set into the shared store and wake the app; falls back to opening the app if the intent cannot run.
+- Behind a dev flag (breaker panel) until it passes on a real phone. Live Activities do not appear in the simulator reliably, so a device test is required.
+- Risks: needs a new native target and entitlements (`NSSupportsLiveActivities`), so one native rebuild and an EAS check; battery and update limits (about 16 updates an hour budget unless the end time is used); the intent-to-app handoff for Log Set.
+
+Done when:
+- [ ] A lift shows rest ring, exercise and set, elapsed time on the lock screen and in the island (screenshots on a device)
+- [ ] Log Set from the lock screen adds the set; Skip rest ends the rest
+- [ ] A run shows time, distance, pace and updates while the phone is locked
+- [ ] Ending or cancelling a workout or run removes the activity; a crash or force quit does not leave a stuck one
+- [ ] `tsc`, `audit:theme`, a release build passes `check:release`
+
+### Phase 32: Run Replay (shareable flyover video)
+Status: **PLANNED** (spec approved in questions 2026-12-11; build not started)
+
+Goal: after a run, a short animated 3D flyover of the route, the line colored by pace, stats counting up, exported as a video to share.
+
+Plan:
+- Replay screen from the run summary: camera follows the route (Apple Maps 3D camera via `react-native-maps` `animateCamera`, pitch and heading from the route), line drawn progressively in the route colors; pace colors from splits.
+- Stats overlay (distance, time, pace, elevation) driven by the same timeline; "zeal+" mark; hero stat at the end.
+- Export: record the replay to an MP4 (screen-record the view on a fixed timeline, or render frames and encode with a native module); then the share sheet. Reuses the Phase 30 share viewer for the card around it.
+- Settings: speed (15 / 30 / 60 s), map style, show or hide stats.
+- Open question: Apple Maps 3D on iOS needs a real device to look right; the simulator world view is flat. Imported Health runs with a route can replay too (Phase 23E routes).
+- Risks: reliable frame capture of a native map view (may need `ReplayKit` or snapshots per frame); video encoding time on older phones; long runs need route thinning.
+
+Done when:
+- [ ] Replay plays for a run with a route (screenshots or screen recording)
+- [ ] Line colored by pace; stats overlay matches the run
+- [ ] Export makes a playable MP4 that shares to Photos and Messages
+- [ ] Runs without a route show no replay button
+- [ ] `tsc`, `audit:theme`, `audit:drawers` pass
+
 ### Not scheduled
 - Dev tools: tab bar breaker, live font reload, the other breaker panels
 - PR medals and Santa-voice callouts: dropped
@@ -769,6 +817,18 @@ Done when:
 ## Parking lot (not scheduled; promote only when the owner says so)
 
 Rule: nothing leaves this list unless it was built (move it to a phase) or the owner drops it. Review it at every phase end. The game plan above says which phase each note belongs to; the notes stay here as the detail.
+
+### "Wow" feature ideas (owner asked 2026-12-11; ranked, not scheduled)
+- **Strength map of the body**: a body figure that glows by muscle readiness and recent volume; tap a muscle to get a workout for it. Muscle readiness data already exists in `AppContext`.
+- **Adaptive workout mid-session**: say "my shoulder hurts" or "20 minutes left" and the rest of the session is rebuilt on the spot. Builds on the engine and the thumbs-up/down swap flow.
+- **Apple Watch app**: log sets and see rest from the wrist. Most requested, biggest build (see Phase 26 wearables).
+- **Ghost partner**: race your last run, or a friend's, as a dot on the live map. Pairs with Phase 29 friends.
+- **Year in review**: a "Wrapped"-style story of miles, lifts, PRs and streaks from the share-card engine; only pays off once a year.
+
+### Plan a run on the map, with turn directions (owner idea 2026-12-11)
+- On the expanded map (and the Run home map), a "Plan route" mode: tap points or a start and end, and the app draws a route that follows runnable streets and paths, shows the distance and elevation, and saves it.
+- During the run: turn-by-turn directions (spoken and on screen, e.g. "Left on Main St in 200 ft"), off-route warning and re-route.
+- Likely pieces: a walking/foot routing service (Apple MapKit directions work on-device and need no key; check terms for pedestrian use), loop-from-here ("give me a 5 mile loop"), saved routes, and showing the planned line in burnt orange under the live line. Needs a quick check of the cost and licence of any routing service before promoting.
 
 ### Type or dictate a workout, no AI (owner idea 2026-12-05, likely next feature)
 - Type or dictate e.g. "5 sets bench press, 3 sets incline bench, 4 sets shoulder fly"; the app reads set counts and exercise names with plain rules (no AI), shows them in a pop-up to check and fix, then "Load into Workout tab". Not to be built until promoted.

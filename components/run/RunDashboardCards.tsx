@@ -253,7 +253,7 @@ export function RunWeekTrend({
   );
 }
 
-/** One card, three sections; each opens the run that holds the record. */
+/** Three small record tiles side by side; each opens the run that holds the record. */
 export function RunPRCards({ prs, units, onPress }: { prs: RunPR[]; units: RunUnits; onPress?: (runId: string) => void }) {
   const { colors } = useZealTheme();
   const cells: { type: string; label: string }[] = [
@@ -263,8 +263,8 @@ export function RunPRCards({ prs, units, onPress }: { prs: RunPR[]; units: RunUn
   ];
 
   return (
-    <Card padded={false} style={styles.prRow}>
-      {cells.map((c, i) => {
+    <View style={styles.prRow}>
+      {cells.map((c) => {
         const pr = prs.find((p) => p.type === c.type);
         return (
           <Pressable
@@ -273,20 +273,16 @@ export function RunPRCards({ prs, units, onPress }: { prs: RunPR[]; units: RunUn
             disabled={!pr || !onPress}
             accessibilityRole="button"
             testID={`run-record-${c.type}`}
-            style={({ pressed }) => [
-              styles.prSection,
-              i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.border },
-              pressed && styles.prPressed,
-            ]}
+            style={({ pressed }) => [styles.prTile, { backgroundColor: colors.card }, pressed && styles.prPressed]}
           >
             <Text style={[styles.statLabel, { color: colors.textMuted, textAlign: 'center' }]} numberOfLines={1}>{c.label}</Text>
-            <Text style={[styles.prValue, { color: colors.text, textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+            <Text style={[styles.prValue, { color: colors.text, textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
               {pr ? (pr.unit === 'seconds' ? fmtTime(pr.value) : fmtDist(pr.value, units, 2)) : '—'}
             </Text>
           </Pressable>
         );
       })}
-    </Card>
+    </View>
   );
 }
 
@@ -322,8 +318,8 @@ const styles = StyleSheet.create({
   barTrack: { height: 26, justifyContent: 'flex-end' },
   barAxis: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
   axisText: { ...IOS_TEXT.caption1, ...FONT.regular },
-  prRow: { flexDirection: 'row', overflow: 'hidden' },
-  prSection: { flex: 1, paddingVertical: space[2], paddingHorizontal: space[2], gap: 1, alignItems: 'center' },
+  prRow: { flexDirection: 'row', gap: space[2] },
+  prTile: { flex: 1, borderRadius: radiusStep.r25, borderCurve: 'continuous', paddingVertical: space[3], paddingHorizontal: space[2], gap: 4, alignItems: 'center' },
   prPressed: { opacity: 0.7 },
   prValue: { fontSize: TYPE_SIZE.title3, lineHeight: 24, ...FONT.bold },
 });

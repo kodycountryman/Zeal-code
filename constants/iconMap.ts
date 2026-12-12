@@ -11,7 +11,7 @@ import {
   PartyPopper, Play, PlayCircle, Plus, RefreshCw, Repeat2, RotateCcw, Save, Scale, Search,
   Settings, Settings2, Shield, Shuffle, Skull, SlidersHorizontal, Snowflake, Sparkles,
   Star, Stethoscope, Target, ThumbsDown, ThumbsUp, Timer, Trash2, TrendingDown,
-  TrendingUp, Trophy, TreePine, Sun, ImageIcon, Utensils, User, Volume2, VolumeX, Watch, Waves, Wind, X, Zap,
+  TrendingUp, Trophy, TreePine, Sun, ImageIcon, Utensils, User, Volume2, VolumeX, Watch, Waves, Wind, X, Zap, Maximize2,
   type LucideIcon,
 } from 'lucide-react-native';
 
@@ -33,7 +33,7 @@ export type AppIconName =
   | 'settings-2' | 'shield' | 'skull' | 'sliders-horizontal' | 'snowflake' | 'sparkles'
   | 'star' | 'stethoscope' | 'target' | 'thumbs-down' | 'thumbs-up' | 'timer' | 'trash'
   | 'droplets' | 'image' | 'sun' | 'tree-pine' | 'trending-down' | 'trending-up' | 'trophy'
-  | 'apple' | 'party-popper' | 'shuffle' | 'user' | 'utensils' | 'watch' | 'waves' | 'wind' | 'x' | 'zap';
+  | 'apple' | 'party-popper' | 'shuffle' | 'user' | 'utensils' | 'watch' | 'waves' | 'wind' | 'x' | 'zap' | 'maximize-2';
 
 export const SF_SYMBOL_MAP: Record<AppIconName, string> = {
   'apple':                  'apple.logo',
@@ -150,6 +150,7 @@ export const SF_SYMBOL_MAP: Record<AppIconName, string> = {
   'wind':                   'wind',
   'x':                      'xmark',
   'zap':                    'bolt',
+  'maximize-2':             'arrow.up.left.and.arrow.down.right',
 };
 
 export const LUCIDE_MAP: Record<AppIconName, LucideIcon> = {
@@ -267,4 +268,5 @@ export const LUCIDE_MAP: Record<AppIconName, LucideIcon> = {
   'wind':               Wind,
   'x':                  X,
   'zap':                Zap,
+  'maximize-2':         Maximize2,
 };

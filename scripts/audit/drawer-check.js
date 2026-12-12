@@ -17,6 +17,7 @@ const RULES = [
     allowed: {
       'components/drawers/BaseDrawer.tsx': [1, 'the shared sheet itself'],
       'components/live-track/ExercisePicker.tsx': [1, 'page sheet over the live-track screen, shared header and list'],
+      'components/PrepFocus.tsx': [1, 'full-screen warm-up and cool-down focus mode'],
       'components/WalkthroughMode.tsx': [2, 'full-screen walk-through, and How-to on older systems'],
       'components/drawers/ActivePlanDrawer.tsx': [1, 'full-screen photo viewer'],
       'components/SeventyFiveHardChecklist.tsx': [1, 'full-screen photo viewer'],
@@ -24,6 +25,7 @@ const RULES = [
       'components/run/SleepScreenOverlay.tsx': [1, 'full-screen overlay'],
       'components/FloatingDock.tsx': [1, 'action menu'],
       'components/PaywallModal.tsx': [1, 'paywall'],
+      'components/run/ExpandedMapModal.tsx': [1, 'full-screen interactive map, not a sheet'],
       'components/ui/PopupCard.tsx': [1, 'the shared centered pop-up'],
       'components/share/ShareViewer.tsx': [1, 'full-screen share viewer'],
     },
