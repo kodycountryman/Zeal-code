@@ -938,6 +938,8 @@ export default function RunScreen() {
         {adventLook ? <AdventRunWrap /> : null}
         {isZeal && <ZealBackground />}
         <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+          {/* Same header row as the idle screen: it holds the space under the Train overlay header (older phones), so the map's top and its Expand button are not covered. Draws nothing on iOS 27 (native bar). */}
+          <TabHeader title="Run" onAvatarPress={() => openWorkoutProfileDrawer()} avatarTestID="run-live-profile-avatar" />
           {/* A guided run: the next turn sits above the map. */}
           {!run.isTreadmillMode && guided.live && (
             <RouteGuidanceBanner units={run.preferences.units} style={styles.guidanceBanner} />

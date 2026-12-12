@@ -25,7 +25,8 @@
     "audit:health": "node scripts/audit/health-dedupe-tests.js && node scripts/audit/health-merge-tests.js",
     "audit:theme": "node scripts/audit/theme-audit.js",
     "audit:radar": "node scripts/audit/radar-tests.js",
-    "audit:drawers": "node scripts/audit/drawer-check.js"
+    "audit:drawers": "node scripts/audit/drawer-check.js",
+    "audit:surfaces": "node scripts/audit/surface-check.js"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.55",

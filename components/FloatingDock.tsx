@@ -345,6 +345,7 @@ export default function FloatingDock() {
           <View style={styles.pillContainer}>
             <GestureDetector gesture={panGesture}>
               <BreakerGlass breaker="tabBarGlass"
+                kind="bar"
                 intensity={isDark ? 70 : 55}
                 tint={dockBlurTint}
                 style={[styles.pill, { borderColor: dockBorderColor, shadowColor: colors.shadow }]}

@@ -187,7 +187,7 @@ export default function ZealTipBanner() {
           ]}
           {...panResponder.panHandlers}
         >
-         <BreakerGlass breaker="toastGlass" intensity={isDark ? 70 : 55} tint={isDark ? 'dark' : 'light'} style={[styles.glass, { backgroundColor: isDark ? withAlpha(swatch.gray800, 0.9) : white(0.9) }]}>
+         <BreakerGlass breaker="toastGlass" kind="popup" intensity={isDark ? 70 : 55} tint={isDark ? 'dark' : 'light'} style={[styles.glass, { backgroundColor: isDark ? withAlpha(swatch.gray800, 0.9) : white(0.9) }]}>
           <TouchableOpacity
             onPress={handleTap}
             activeOpacity={0.88}

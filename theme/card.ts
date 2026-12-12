@@ -16,15 +16,6 @@ export const card = {
   glassTint: { dark: 'rgba(24,24,24,0.45)', light: undefined as string | undefined },
   /** Rim of a shell card: `stroke` = the thin light outline, `sheen` = the faint highlight across the top. */
   edge: { stroke: false, sheen: true },
-  /**
-   * Look-alike glass for phones with no real glass (every iPhone below iOS 27, and Android): no live blur. A solid card
-   * colour, a soft light wash fading down from the top, the fading rim (stroke) and the top sheen. Phase 29.
-   */
-  faux: {
-    wash: { dark: 'rgba(255,255,255,0.05)', light: 'rgba(255,255,255,0.45)' },
-    washHeight: '70%' as `${number}%`,
-    edge: { stroke: true, sheen: true },
-  },
   /** Blur strength behind a glass card. */
   blur: { dark: 70, light: 55 },
   /** Gap between stacked cards. */

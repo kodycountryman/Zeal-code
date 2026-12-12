@@ -55,6 +55,7 @@ import WorkoutScreen, { openWorkoutProfileDrawer, openWorkoutFocus } from './wor
 import RunScreen, { openRunSettingsDrawer } from './run';
 import { FONT, TYPE_SIZE } from '@/theme/type';
 import { radiusStep, radius } from '@/theme/shape';
+import { GlassView } from '@/modules/zeal-glass-view/src';
 
 // Shared timing for the content slide, gear entrance, and title crossfade.
 // `withTiming` (not `withSpring`) because a spring's tail-end overshoot was
@@ -130,9 +131,12 @@ function FocusPill() {
   );
 }
 
+/** Diameter of the round settings button next to the Workout/Run toggle. */
+const GEAR_SIZE = 38;
+
 export default function TrainScreen() {
   const { mode, setMode, loaded, syncFromQueryParam } = useTrain();
-  const { colors } = useZealTheme();
+  const { colors, isDark } = useZealTheme();
   const { userPhotoUri, activePlan, activeRunPlan } = useAppContext();
   const tracking = useWorkoutTracking();
   const params = useLocalSearchParams<{ mode?: string }>();
@@ -209,7 +213,8 @@ export default function TrainScreen() {
   }, [mode, gearProgress]);
   const gearStyle = useAnimatedStyle(() => ({
     opacity: gearProgress.value,
-    width: interpolate(gearProgress.value, [0, 1], [0, 32]),
+    width: interpolate(gearProgress.value, [0, 1], [0, GEAR_SIZE]),
+    marginLeft: interpolate(gearProgress.value, [0, 1], [0, 8]),
     transform: [{ translateX: interpolate(gearProgress.value, [0, 1], [16, 0]) }],
   }));
 
@@ -351,22 +356,26 @@ export default function TrainScreen() {
                 workout it's the Focus pill instead. */}
             <View style={styles.rightCluster}>
               {mode === 'run' && <HeaderRunClock />}
-              {inWorkout ? <><HeaderElapsedClock /><FocusPill /></> : <ModeToggleIcons
-                trailingStyle={gearStyle}
-                trailing={
-                  <TouchableOpacity
-                    onPress={handleGearPress}
-                    activeOpacity={0.7}
-                    style={styles.gearBtn}
-                    hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-                    accessibilityRole="button"
-                    accessibilityLabel="Run settings"
-                    testID="train-overlay-settings"
-                  >
-                    <PlatformIcon name="settings" size={15} color={colors.textSecondary} />
-                  </TouchableOpacity>
-                }
-              />}
+              {inWorkout ? <><HeaderElapsedClock /><FocusPill /></> : (
+                <View style={styles.toggleRow}>
+                  <ModeToggleIcons />
+                  {/* The settings gear is its own round glass button beside the toggle, like the native bar on iOS 27. */}
+                  <Animated.View style={[styles.gearSlot, gearStyle]}>
+                    <GlassView kind="control" intensity={isDark ? 70 : 55} tint={isDark ? 'dark' : 'light'} style={styles.gearCircle}>
+                      <TouchableOpacity
+                        onPress={handleGearPress}
+                        activeOpacity={0.7}
+                        style={styles.gearBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel="Run settings"
+                        testID="train-overlay-settings"
+                      >
+                        <PlatformIcon name="settings" size={16} color={colors.textSecondary} />
+                      </TouchableOpacity>
+                    </GlassView>
+                  </Animated.View>
+                </View>
+              )}
             </View>
           </View>
         </SafeAreaView>
@@ -491,9 +500,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   // No background/border of its own — it lives inside the toggle's glass container.
+  toggleRow: { flexDirection: 'row', alignItems: 'center' },
+  gearSlot: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  gearCircle: { width: GEAR_SIZE, height: GEAR_SIZE, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   gearBtn: {
-    width: 32,
-    height: 30,
+    width: GEAR_SIZE,
+    height: GEAR_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
   },

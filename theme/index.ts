@@ -4,6 +4,7 @@ export * from './color';
 export * from './type';
 export * from './shape';
 export * from './card';
+export * from './surface';
 export * from './drawer';
 export * from './toast';
 export * from './motion';

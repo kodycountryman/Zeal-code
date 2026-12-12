@@ -17,6 +17,8 @@ export default function GlassEdge({ radius = 28, stroke = true, sheen = true }: 
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [id] = useState(() => `ge${++seq}`);
   const onLayout = (e: LayoutChangeEvent) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height });
+  // A pill has a huge corner radius; the outline can never round more than half the shorter side.
+  const r = size.w > 0 ? Math.min(radius, size.w / 2, size.h / 2) : radius;
   const hi = isDark ? '255,255,255' : '255,255,255';
   const lo = isDark ? '255,255,255' : '0,0,0';
 
@@ -35,7 +37,7 @@ export default function GlassEdge({ radius = 28, stroke = true, sheen = true }: 
               <Stop offset="1" stopColor={rgbOf(lo)} stopOpacity={isDark ? 0.16 : 0.12} />
             </SvgGradient>
           </Defs>
-          <Rect x={0.5} y={0.5} width={size.w - 1} height={size.h - 1} rx={radius - 0.5} ry={radius - 0.5} fill="none" stroke={`url(#${id})`} strokeWidth={1} />
+          <Rect x={0.5} y={0.5} width={size.w - 1} height={size.h - 1} rx={Math.max(r - 0.5, 0)} ry={Math.max(r - 0.5, 0)} fill="none" stroke={`url(#${id})`} strokeWidth={1} />
         </Svg>
       ) : null}
     </View>

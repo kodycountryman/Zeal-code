@@ -7,6 +7,7 @@ import GlassEdge from '@/components/GlassEdge';
 import { GlassView } from '@/modules/zeal-glass-view/src';
 import { useZealTheme } from '@/context/AppContext';
 import { card } from '@/theme';
+import { LIGHT_LOOK } from '@/constants/platform';
 import { GUTTER, TOUCH_MIN, radius, space } from '@/theme/shape';
 import { text } from '@/theme/type';
 
@@ -58,9 +59,10 @@ export default function PopupCard({
           <GlassView
             intensity={isDark ? card.blur.dark : card.blur.light}
             tint={isDark ? 'dark' : 'light'}
+            kind="popup"
             style={StyleSheet.absoluteFill}
           />
-          <GlassEdge radius={radius.card} />
+          {LIGHT_LOOK ? null : <GlassEdge radius={radius.card} />}
           <ScrollView contentContainerStyle={styles.content} bounces={false} showsVerticalScrollIndicator={false}>
             {art ? <View style={styles.art}>{art}</View> : null}
             <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">{title}</Text>

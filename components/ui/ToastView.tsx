@@ -31,6 +31,7 @@ export default function ToastView({ kind = 'success', title, message, actionLabe
   return (
     <BreakerGlass
       breaker="toastGlass"
+      kind="popup"
       intensity={isDark ? toastTheme.blur.dark : toastTheme.blur.light}
       tint={isDark ? 'dark' : 'light'}
       style={[styles.toast, { backgroundColor: isDark ? toastTheme.fill.dark : toastTheme.fill.light }]}

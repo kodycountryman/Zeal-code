@@ -6,7 +6,7 @@ import { useZealTheme } from '@/context/AppContext';
 import { IS_IOS_27, LIGHT_LOOK, LIQUID_GLASS_CARDS } from '@/constants/platform';
 import { useBreaker } from '@/services/breakers';
 import GlassEdge from '@/components/GlassEdge';
-import { LinearGradient } from 'expo-linear-gradient';
+import SurfaceLayers from '@/components/ui/SurfaceLayers';
 import { card as cardTheme } from '@/theme';
 import { radiusStep } from '@/theme/shape';
 
@@ -81,16 +81,7 @@ export default function GlassCard({
     </>
   );
 
-  const fauxGlass = (
-    <>
-      <LinearGradient
-        pointerEvents="none"
-        colors={[isDark ? cardTheme.faux.wash.dark : cardTheme.faux.wash.light, 'transparent']}
-        style={[StyleSheet.absoluteFill, { height: cardTheme.faux.washHeight }]}
-      />
-      <GlassEdge radius={radius} stroke={cardTheme.faux.edge.stroke} sheen={cardTheme.faux.edge.sheen} />
-    </>
-  );
+  const fauxGlass = <SurfaceLayers kind="card" radius={radius} />;
 
   if (onPress) {
     return (
