@@ -130,6 +130,7 @@ import {
   expectedOutsideSeconds, fitSession, markRampLifts, sessionSeconds, type SessionClock,
   SHORT_SESSION_MINUTES, SHORT_WARMUP_ITEMS, SHORT_COOLDOWN_ITEMS,
 } from '@/services/sessionTime';
+import { pickCooldown, pickWarmup, type SessionMove } from '@/services/warmupCooldown';
 import { EASY_WEEK_DURATION, EASY_WEEK_SETS, isEasyWeek, planLoadFactor, planStamp, sessionMinutes } from '@/services/planLoad';
 import { MUSCLE_CHIPS } from '@/services/workoutConfig';
 import {
@@ -163,7 +164,6 @@ import {
   STYLE_DURATION_OVERRIDES,
   PROGRESSIVE_OVERLOAD,
   FEEDBACK_ADJUSTMENT,
-  WARMUP_EXERCISE_COUNT,
   COOLDOWN_EXERCISE_COUNT,
   SPLIT_TO_MUSCLES,
   UPPER_BODY_MUSCLES,
@@ -1346,115 +1346,64 @@ function cutForEasyWeek(selected: SelectedExercise[], requiredCount: number): Se
 
 const BODY_PART_DAYS = new Set(['Chest', 'Back', 'Shoulders', 'Arms']);
 
-function getMobilityWarmupDescription(exerciseName: string): string {
-  const lower = exerciseName.toLowerCase();
-  const isHeldStretch =
-    lower.includes('stretch') ||
-    lower.includes('pigeon') ||
-    lower.includes('downward') ||
-    lower.includes('90/90') ||
-    lower.includes("child") ||
-    lower.includes('couch') ||
-    lower.includes('doorway') ||
-    lower.includes('fold');
-  if (isHeldStretch) return 'Hold 30-45 seconds each side, breathe into the stretch';
-  return '10-12 reps each side, slow and controlled';
+const WARMUP_ITEMS = 4;
+const COOLDOWN_ITEMS = 3;
+
+/** The muscles and sets of a session, from the database entry where there is one. */
+function sessionMovesOf(exercises: { name: string; sets: number; muscleGroup?: string; exerciseRef?: unknown }[]): SessionMove[] {
+  const db = getZealExerciseDatabase();
+  return exercises.map((e) => {
+    const ref = (e.exerciseRef as ZealExercise | null | undefined) ?? db.find((x) => x.name === e.name);
+    const primary = ref?.primary_muscles?.length ? ref.primary_muscles : normalizeMuscleGroupToEnums(e.muscleGroup ?? '');
+    return { name: e.name, primary, secondary: ref?.secondary_muscles ?? [], sets: e.sets };
+  });
 }
 
-function buildMobilityFirstWarmup(
-  workedMuscles: Set<string>,
-  targetMuscles: string[],
-  count: number,
+/** Warm-up and cool-down for a session. `short` sessions keep both to their shortest. */
+function buildPrep(
+  session: SessionMove[],
+  include: { warmUp: boolean; coolDown: boolean },
+  short: boolean,
   rng: () => number,
   safety: SafetyProfile,
   gear: Record<string, number>,
-): EngineWarmupItem[] {
-  const allMuscles = new Set([...Array.from(workedMuscles), ...targetMuscles]);
-  const db = getZealExerciseDatabase().filter(ex => isExerciseSafe(ex, safety) && canDoWith(ex, gear));
+): { warmup: EngineWarmupItem[]; cooldown: EngineCooldownItem[] } {
+  const pool = getZealExerciseDatabase().filter((ex) => isExerciseSafe(ex, safety) && canDoWith(ex, gear));
 
-  const mobilityTargeted = db.filter(ex =>
-    ex.is_warmup_eligible &&
-    ex.movement_pattern === 'mobility' &&
-    ex.warmup_for_muscles.some(m => allMuscles.has(m))
-  );
-
-  const mobilityGeneral = db.filter(ex =>
-    ex.is_warmup_eligible &&
-    ex.movement_pattern === 'mobility' &&
-    !mobilityTargeted.some(t => t.id === ex.id)
-  );
-
-  const otherTargeted = db.filter(ex =>
-    ex.is_warmup_eligible &&
-    ex.movement_pattern !== 'mobility' &&
-    ex.warmup_for_muscles.some(m => allMuscles.has(m))
-  );
-
-  const mobilitySlots = Math.ceil(count * 0.8);
   const warmup: EngineWarmupItem[] = [];
-
-  for (const ex of shuffleArray(mobilityTargeted, rng)) {
-    if (warmup.length >= mobilitySlots) break;
-    warmup.push({
-      name: ex.name,
-      description: getMobilityWarmupDescription(ex.name),
-      swappable: true,
-      targetMuscles: ex.warmup_for_muscles,
-    });
-  }
-
-  if (warmup.length < mobilitySlots) {
-    for (const ex of shuffleArray(mobilityGeneral, rng)) {
-      if (warmup.length >= mobilitySlots) break;
-      if (!warmup.some(w => w.name === ex.name)) {
-        warmup.push({
-          name: ex.name,
-          description: getMobilityWarmupDescription(ex.name),
-          swappable: true,
-          targetMuscles: ex.warmup_for_muscles,
-        });
-      }
-    }
-  }
-
-  for (const ex of shuffleArray(otherTargeted, rng)) {
-    if (warmup.length >= count) break;
-    if (!warmup.some(w => w.name === ex.name)) {
-      warmup.push({
-        name: ex.name,
-        description: `${ex.default_tempo_seconds_per_rep * 10} seconds, controlled pace`,
-        swappable: true,
-        targetMuscles: ex.warmup_for_muscles,
-      });
-    }
-  }
-
-  if (warmup.length < count) {
+  if (include.warmUp) {
+    const count = short ? SHORT_WARMUP_ITEMS : WARMUP_ITEMS;
+    warmup.push(...pickWarmup(pool, session, count, rng).map((w) => ({ ...w, swappable: true })));
+    // Health settings or a session with nothing to read can leave too little: general moves fill in.
     for (const w of shuffleArray(ownedByName(safeByName(WARMUP_EXERCISES, safety), gear), rng)) {
-      if (warmup.length >= count) break;
-      if (!warmup.some(existing => existing.name === w.name)) {
-        warmup.push({
-          name: w.name,
-          description: w.description,
-          swappable: w.swappable,
-          targetMuscles: [],
-        });
+      if (warmup.length >= SHORT_WARMUP_ITEMS) break;
+      if (!warmup.some((x) => x.name === w.name)) {
+        warmup.push({ name: w.name, description: w.description, swappable: w.swappable, targetMuscles: [] });
       }
     }
   }
 
-  const mobilityCount = warmup.filter(w =>
-    db.find(ex => ex.name === w.name)?.movement_pattern === 'mobility'
-  ).length;
-  __DEV__ && console.log(`[WarmupBuilder] ${warmup.length} exercises — ${mobilityCount} mobility/stretch (${Math.round(mobilityCount / warmup.length * 100)}%), targeted muscles: ${Array.from(allMuscles).join(', ')}`);
-  return warmup;
+  const cooldown: EngineCooldownItem[] = [];
+  if (include.coolDown) {
+    const count = short ? SHORT_COOLDOWN_ITEMS : COOLDOWN_ITEMS;
+    cooldown.push(...pickCooldown(pool, session, count, short ? count : COOLDOWN_EXERCISE_COUNT.max, rng));
+    for (const c of shuffleArray(ownedByName(safeByName(COOLDOWN_EXERCISES, safety), gear), rng)) {
+      if (cooldown.length >= COOLDOWN_EXERCISE_COUNT.min) break;
+      if (!cooldown.some((x) => x.name === c.name)) {
+        cooldown.push({ name: c.name, description: c.description, targetMuscles: [] });
+      }
+    }
+  }
+
+  __DEV__ && console.log('[EngineV2] Warmup:', warmup.map((w) => w.name).join(', '), '| Cooldown:', cooldown.map((c) => c.name).join(', '));
+  return { warmup, cooldown };
 }
 
 function stage7WarmupCooldown(
-  targetMuscles: string[],
   warmUp: boolean,
   coolDown: boolean,
   recoveryEnabled: boolean,
+  short: boolean,
   rng: () => number,
   exercises: EngineWorkoutExercise[],
   safety: SafetyProfile,
@@ -1466,54 +1415,10 @@ function stage7WarmupCooldown(
 } {
   __DEV__ && console.log('[EngineV2] Stage 7: Warmup/Cooldown Generation');
 
-  const warmup: EngineWarmupItem[] = [];
-  if (warmUp) {
-    const workedMuscles = new Set(exercises.flatMap(e => e.exerciseRef.primary_muscles));
-    const count = WARMUP_EXERCISE_COUNT.min + Math.floor(rng() * (WARMUP_EXERCISE_COUNT.max - WARMUP_EXERCISE_COUNT.min + 1));
-    const built = buildMobilityFirstWarmup(workedMuscles, targetMuscles, count, rng, safety, gear);
-    warmup.push(...built);
-    __DEV__ && console.log('[EngineV2] Warmup:', warmup.length, 'exercises (80%+ mobility/stretching targeted)');
-  }
-
-  const cooldown: EngineCooldownItem[] = [];
-  if (coolDown) {
-    const workedMuscles = new Set(exercises.flatMap(e => e.exerciseRef.primary_muscles));
-
-    const cooldownEligible = getZealExerciseDatabase().filter(ex =>
-      ex.is_cooldown_eligible &&
-      isExerciseSafe(ex, safety) &&
-      canDoWith(ex, gear) &&
-      ex.cooldown_for_muscles.some(m => workedMuscles.has(m) || targetMuscles.includes(m))
-    );
-
-    const count = COOLDOWN_EXERCISE_COUNT.min + Math.floor(rng() * (COOLDOWN_EXERCISE_COUNT.max - COOLDOWN_EXERCISE_COUNT.min + 1));
-
-    if (cooldownEligible.length >= count) {
-      const shuffled = shuffleArray(cooldownEligible, rng).slice(0, count);
-      for (const ex of shuffled) {
-        cooldown.push({
-          name: ex.name,
-          description: `Hold 30-45 seconds each side`,
-          targetMuscles: ex.cooldown_for_muscles,
-        });
-      }
-    }
-
-    if (cooldown.length < COOLDOWN_EXERCISE_COUNT.min) {
-      const fallback = shuffleArray(ownedByName(safeByName(COOLDOWN_EXERCISES, safety), gear), rng);
-      for (const c of fallback) {
-        if (cooldown.length >= count) break;
-        if (!cooldown.some(existing => existing.name === c.name)) {
-          cooldown.push({
-            name: c.name,
-            description: c.description,
-            targetMuscles: [],
-          });
-        }
-      }
-    }
-    __DEV__ && console.log('[EngineV2] Cooldown:', cooldown.length, 'exercises');
-  }
+  const { warmup, cooldown } = buildPrep(
+    sessionMovesOf(exercises.map((e) => ({ name: e.exerciseRef.name, sets: e.sets, exerciseRef: e.exerciseRef }))),
+    { warmUp, coolDown }, short, rng, safety, gear,
+  );
 
   const recovery: { name: string; description: string; benefit: string }[] = [];
   if (recoveryEnabled) {
@@ -2479,21 +2384,18 @@ export function runEngine(params: EngineParams): EngineResult {
   }
   const easyRounds = easyWeek && cutsRounds && metconRounds ? Math.max(1, Math.round(metconRounds * EASY_WEEK_SETS)) : metconRounds;
 
+  const shortSession = fitted && s1.effectiveDuration <= SHORT_SESSION_MINUTES;
   const { warmup, cooldown, recovery } = stage7WarmupCooldown(
-    targetMuscles,
     params.warmUp,
     params.coolDown,
     params.recovery,
+    shortSession,
     rng,
     workoutExercises,
     safety,
     normalizeEquipment(params.availableEquipment),
   );
 
-  if (fitted && s1.effectiveDuration <= SHORT_SESSION_MINUTES) {
-    warmup.splice(SHORT_WARMUP_ITEMS);
-    cooldown.splice(SHORT_COOLDOWN_ITEMS);
-  }
   const supplementalSeconds =
     warmup.length * WARMUP_ITEM_SECONDS +
     cooldown.length * COOLDOWN_ITEM_SECONDS +
@@ -2519,6 +2421,16 @@ export function runEngine(params: EngineParams): EngineResult {
       dropRequired: s1.effectiveDuration <= 20,
     });
   }
+  // Fitting can change which muscles get the work, so the moves are matched to the final session.
+  const prep = buildPrep(
+    sessionMovesOf(workoutExercises.map((e) => ({ name: e.exerciseRef.name, sets: e.sets, exerciseRef: e.exerciseRef }))),
+    { warmUp: params.warmUp, coolDown: params.coolDown },
+    shortSession, seededRandom(getDaySeed() + (params.seedOffset ?? 0) * 97 + 17), safety, normalizeEquipment(params.availableEquipment),
+  );
+  clock.outsideSeconds += (prep.warmup.length - warmup.length) * WARMUP_ITEM_SECONDS
+    + (prep.cooldown.length - cooldown.length) * COOLDOWN_ITEM_SECONDS;
+  warmup.splice(0, warmup.length, ...prep.warmup);
+  cooldown.splice(0, cooldown.length, ...prep.cooldown);
   const estimatedWorkingSeconds = workoutExercises.reduce((sum, e) => sum + e.exerciseTotalSeconds, 0);
   // Cardio is added by the caller, which owns that block.
   const estimatedTotalSeconds = fitted
@@ -2969,44 +2881,6 @@ export function calculateRest(movementType: MovementType, sliderValue: number): 
   return calculateTieredRest(restTier, sliderMultiplier);
 }
 
-const DISPLAY_TO_MUSCLE_KEYS: Record<string, string[]> = {
-  'Chest': ['chest', 'upper_chest', 'lower_chest'],
-  'Back': ['lats', 'upper_back', 'rhomboids', 'traps'],
-  'Lats': ['lats'],
-  'Shoulders': ['front_delt', 'side_delt', 'rear_delt'],
-  'Rear Delts': ['rear_delt'],
-  'Biceps': ['biceps'],
-  'Triceps': ['triceps'],
-  'Forearms': ['forearms'],
-  'Quads': ['quads'],
-  'Hamstrings': ['hamstrings'],
-  'Glutes': ['glutes'],
-  'Calves': ['calves'],
-  'Core': ['core', 'obliques', 'transverse_abdominis'],
-  'Obliques': ['obliques'],
-  'Hip Flexors': ['hip_flexors'],
-  'Adductors': ['adductors'],
-  'Abductors': ['abductors'],
-  'Lower Back': ['lower_back'],
-  'Traps': ['traps'],
-  'Full Body': ['chest', 'lats', 'quads', 'hamstrings', 'core', 'glutes'],
-};
-
-function extractWorkedMusclesFromLegacy(exercises: WorkoutExercise[]): Set<string> {
-  const worked = new Set<string>();
-  for (const ex of exercises) {
-    const ref = ex.exerciseRef as { primary_muscles?: string[] } | null;
-    const primaryMuscles = ref?.primary_muscles;
-    if (Array.isArray(primaryMuscles) && primaryMuscles.length > 0) {
-      primaryMuscles.forEach(m => worked.add(m));
-    } else {
-      const keys = DISPLAY_TO_MUSCLE_KEYS[ex.muscleGroup];
-      if (keys) keys.forEach(m => worked.add(m));
-    }
-  }
-  return worked;
-}
-
 /** Build full workout rows from saved-workout refs (id + display name only). */
 export function workoutExercisesFromSavedRefs(
   refs: { exerciseId: string; name: string }[],
@@ -3088,46 +2962,9 @@ export function generateWorkoutFromSavedExercises(
   __DEV__ && console.log('[WorkoutEngine] generateWorkoutFromSavedExercises:', exercises.length, 'exercises');
   const rng = seededRandom(getDaySeed() + exercises.length * 7);
 
-  const workedMuscles = extractWorkedMusclesFromLegacy(exercises);
-  __DEV__ && console.log('[WorkoutEngine] Saved workout worked muscles:', Array.from(workedMuscles).join(', '));
-
-  const warmupItems: WarmupItem[] = [];
-  if (warmUp) {
-    const count = 4 + Math.floor(rng() * 3);
-    const built = buildMobilityFirstWarmup(workedMuscles, [], count, rng, safety, gear);
-    for (const item of built) {
-      warmupItems.push({ name: item.name, description: item.description, swappable: item.swappable });
-    }
-    __DEV__ && console.log('[WorkoutEngine] Saved warmup:', warmupItems.length, 'items (80%+ mobility/stretching targeted)');
-  }
-
-  const cooldownItems: CooldownItem[] = [];
-  if (coolDown) {
-    const cooldownEligible = getZealExerciseDatabase().filter(ex =>
-      ex.is_cooldown_eligible &&
-      isExerciseSafe(ex, safety) &&
-      canDoWith(ex, gear) &&
-      ex.cooldown_for_muscles.some(m => workedMuscles.has(m))
-    );
-    const count = 3 + Math.floor(rng() * 2);
-    const shuffledCooldown = shuffleArray(cooldownEligible, rng).slice(0, count);
-    for (const ex of shuffledCooldown) {
-      cooldownItems.push({
-        name: ex.name,
-        description: 'Hold 30-45 seconds each side',
-      });
-    }
-    if (cooldownItems.length < count) {
-      const fallback = shuffleArray(ownedByName(safeByName(COOLDOWN_EXERCISES, safety), gear), rng);
-      for (const c of fallback) {
-        if (cooldownItems.length >= count) break;
-        if (!cooldownItems.some(e => e.name === c.name)) {
-          cooldownItems.push({ name: c.name, description: c.description });
-        }
-      }
-    }
-    __DEV__ && console.log('[WorkoutEngine] Saved cooldown:', cooldownItems.length, 'items (', cooldownEligible.length, 'eligible from DB)');
-  }
+  const prep = buildPrep(sessionMovesOf(exercises), { warmUp, coolDown }, false, rng, safety, gear);
+  const warmupItems: WarmupItem[] = prep.warmup.map((w) => ({ name: w.name, description: w.description, swappable: w.swappable }));
+  const cooldownItems: CooldownItem[] = prep.cooldown.map((c) => ({ name: c.name, description: c.description }));
 
   const recoveryItems: RecoveryItem[] = recovery
     ? shuffleArray(RECOVERY_ITEMS, rng).slice(0, 2 + Math.floor(rng() * 2))
@@ -3285,48 +3122,16 @@ export function buildWarmupCooldownRecovery(
   const safety = safetyOf(params);
   const gear = normalizeEquipment(params.availableEquipment);
 
-  const workedMuscles = new Set(
-    workoutExercises.flatMap(e => normalizeMuscleGroupToEnums(e.muscleGroup ?? ''))
+  const prep = buildPrep(
+    sessionMovesOf(workoutExercises),
+    { warmUp: params.warmUp, coolDown: params.coolDown },
+    params.targetDuration <= SHORT_SESSION_MINUTES,
+    rng,
+    safety,
+    gear,
   );
-  const targetMuscles = params.specificMuscles.length > 0
-    ? params.specificMuscles
-    : Array.from(workedMuscles);
-
-  // Warmup
-  const warmup: WarmupItem[] = [];
-  if (params.warmUp) {
-    const count = WARMUP_EXERCISE_COUNT.min +
-      Math.floor(rng() * (WARMUP_EXERCISE_COUNT.max - WARMUP_EXERCISE_COUNT.min + 1));
-    const built = buildMobilityFirstWarmup(workedMuscles, targetMuscles, count, rng, safety, gear);
-    warmup.push(...built.map(w => ({ name: w.name, description: w.description, swappable: w.swappable })));
-  }
-
-  // Cooldown — target muscles worked, fallback to classic static stretches
-  const cooldown: CooldownItem[] = [];
-  if (params.coolDown) {
-    const cooldownEligible = getZealExerciseDatabase().filter(ex =>
-      ex.is_cooldown_eligible &&
-      isExerciseSafe(ex, safety) &&
-      canDoWith(ex, gear) &&
-      ex.cooldown_for_muscles.some(m => workedMuscles.has(m) || targetMuscles.includes(m))
-    );
-    const count = COOLDOWN_EXERCISE_COUNT.min +
-      Math.floor(rng() * (COOLDOWN_EXERCISE_COUNT.max - COOLDOWN_EXERCISE_COUNT.min + 1));
-
-    if (cooldownEligible.length >= count) {
-      shuffleArray(cooldownEligible, rng).slice(0, count).forEach(ex => {
-        cooldown.push({ name: ex.name, description: 'Hold 30–45 seconds each side' });
-      });
-    }
-    if (cooldown.length < COOLDOWN_EXERCISE_COUNT.min) {
-      for (const c of shuffleArray(ownedByName(safeByName(COOLDOWN_EXERCISES, safety), gear), rng)) {
-        if (cooldown.length >= count) break;
-        if (!cooldown.some(e => e.name === c.name)) {
-          cooldown.push({ name: c.name, description: c.description });
-        }
-      }
-    }
-  }
+  const warmup: WarmupItem[] = prep.warmup.map((w) => ({ name: w.name, description: w.description, swappable: w.swappable }));
+  const cooldown: CooldownItem[] = prep.cooldown.map((c) => ({ name: c.name, description: c.description }));
 
   // Style-aware recovery
   const recovery: RecoveryItem[] = [];

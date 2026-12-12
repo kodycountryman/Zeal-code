@@ -281,7 +281,6 @@ export const FEEDBACK_ADJUSTMENT = {
   intensity_increase_factor: 1.05,
 };
 
-export const WARMUP_EXERCISE_COUNT = { min: 3, max: 5 };
 export const COOLDOWN_EXERCISE_COUNT = { min: 2, max: 4 };
 
 export const WARMUP_DURATION_ESTIMATE_SECONDS = 300;

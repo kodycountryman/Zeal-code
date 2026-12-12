@@ -12320,7 +12320,8 @@
    "warmup_for_muscles": [
     "calves",
     "hamstrings",
-    "front_delt"
+    "front_delt",
+    "lats"
    ],
    "cooldown_for_muscles": [
     "calves",
@@ -12419,7 +12420,8 @@
    "warmup_for_muscles": [],
    "cooldown_for_muscles": [
     "glutes",
-    "hip_flexors"
+    "hip_flexors",
+    "abductors"
    ],
    "substitutes": [
     "hip_90_90_stretch",
@@ -12778,7 +12780,9 @@
    "is_cooldown_eligible": true,
    "warmup_for_muscles": [
     "front_delt",
-    "rear_delt"
+    "rear_delt",
+    "chest",
+    "side_delt"
    ],
    "cooldown_for_muscles": [
     "front_delt",
@@ -13053,7 +13057,8 @@
    "warmup_for_muscles": [],
    "cooldown_for_muscles": [
     "glutes",
-    "hip_flexors"
+    "hip_flexors",
+    "abductors"
    ],
    "substitutes": [
     "pigeon_stretch",
@@ -17441,7 +17446,8 @@
    "warmup_for_muscles": [
     "front_delt",
     "rear_delt",
-    "traps"
+    "traps",
+    "side_delt"
    ],
    "cooldown_for_muscles": [],
    "substitutes": [
@@ -18500,7 +18506,8 @@
    "warmup_for_muscles": [],
    "cooldown_for_muscles": [
     "rear_delt",
-    "upper_back"
+    "upper_back",
+    "side_delt"
    ],
    "substitutes": [
     "shoulder_pass_through"
@@ -25442,9 +25449,13 @@
      "absolute_fallback_lbs": 0
     }
    },
-   "is_warmup_eligible": false,
+   "is_warmup_eligible": true,
    "is_cooldown_eligible": false,
-   "warmup_for_muscles": [],
+   "warmup_for_muscles": [
+    "lats",
+    "upper_back",
+    "biceps"
+   ],
    "cooldown_for_muscles": [],
    "substitutes": [
     "dumbbell_row",
@@ -25534,9 +25545,13 @@
      "absolute_fallback_lbs": 0
     }
    },
-   "is_warmup_eligible": false,
+   "is_warmup_eligible": true,
    "is_cooldown_eligible": false,
-   "warmup_for_muscles": [],
+   "warmup_for_muscles": [
+    "rear_delt",
+    "upper_back",
+    "traps"
+   ],
    "cooldown_for_muscles": [],
    "substitutes": [
     "face_pull"
@@ -25715,9 +25730,13 @@
      "absolute_fallback_lbs": 0
     }
    },
-   "is_warmup_eligible": false,
+   "is_warmup_eligible": true,
    "is_cooldown_eligible": false,
-   "warmup_for_muscles": [],
+   "warmup_for_muscles": [
+    "upper_back",
+    "rear_delt",
+    "lats"
+   ],
    "cooldown_for_muscles": [],
    "substitutes": [
     "prone_y_raise",
@@ -25804,9 +25823,13 @@
      "absolute_fallback_lbs": 0
     }
    },
-   "is_warmup_eligible": false,
+   "is_warmup_eligible": true,
    "is_cooldown_eligible": false,
-   "warmup_for_muscles": [],
+   "warmup_for_muscles": [
+    "lats",
+    "upper_back",
+    "rear_delt"
+   ],
    "cooldown_for_muscles": [],
    "substitutes": [
     "cable_lat_pulldown",
@@ -29456,6 +29479,519 @@
    "standard_rx_weight": null,
    "media_url": null,
    "notes": ""
+  },
+  {
+   "id": "standing_lat_reach",
+   "name": "Standing Lat Reach",
+   "aliases": [],
+   "movement_pattern": "mobility",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "mobility"
+   ],
+   "primary_muscles": [
+    "lats"
+   ],
+   "secondary_muscles": [
+    "obliques"
+   ],
+   "joints_loaded": [
+    "shoulder",
+    "spine"
+   ],
+   "equipment_required": [
+    "bodyweight"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": true,
+   "is_compound": false,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 0,
+   "contraindication_tags": [
+    "shoulder_injury"
+   ],
+   "rom_requirement": "full",
+   "spinal_load": "none",
+   "position": "standing",
+   "weight_increment": 0,
+   "rep_range_floor": 8,
+   "rep_range_ceiling": 15,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    }
+   },
+   "is_warmup_eligible": true,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [
+    "lats",
+    "obliques"
+   ],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "childs_pose"
+   ],
+   "variation_family": "standing_lat_reach_family",
+   "style_popularity": {
+    "mobility": 0,
+    "low_impact": 0
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "per_side",
+   "default_rest_sec": 15,
+   "standard_rx_weight": null,
+   "media_url": ""
+  },
+  {
+   "id": "elbow_circles",
+   "name": "Elbow Circles",
+   "aliases": [],
+   "movement_pattern": "mobility",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "mobility"
+   ],
+   "primary_muscles": [
+    "triceps"
+   ],
+   "secondary_muscles": [
+    "biceps",
+    "forearms"
+   ],
+   "joints_loaded": [
+    "elbow"
+   ],
+   "equipment_required": [
+    "bodyweight"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": false,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 0,
+   "contraindication_tags": [
+    "elbow_injury"
+   ],
+   "rom_requirement": "full",
+   "spinal_load": "none",
+   "position": "standing",
+   "weight_increment": 0,
+   "rep_range_floor": 8,
+   "rep_range_ceiling": 15,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    }
+   },
+   "is_warmup_eligible": true,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [
+    "triceps",
+    "biceps",
+    "forearms"
+   ],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "arm_circles"
+   ],
+   "variation_family": "elbow_circles_family",
+   "style_popularity": {
+    "mobility": 0,
+    "low_impact": 0
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 15,
+   "standard_rx_weight": null,
+   "media_url": ""
+  },
+  {
+   "id": "wall_slide",
+   "name": "Wall Slide",
+   "aliases": [],
+   "movement_pattern": "mobility",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "mobility"
+   ],
+   "primary_muscles": [
+    "side_delt"
+   ],
+   "secondary_muscles": [
+    "front_delt",
+    "upper_back"
+   ],
+   "joints_loaded": [
+    "shoulder"
+   ],
+   "equipment_required": [
+    "bodyweight"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": false,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 0,
+   "contraindication_tags": [
+    "shoulder_injury",
+    "shoulder_impingement",
+    "overhead_restricted"
+   ],
+   "rom_requirement": "full",
+   "spinal_load": "none",
+   "position": "standing",
+   "weight_increment": 0,
+   "rep_range_floor": 8,
+   "rep_range_ceiling": 15,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    }
+   },
+   "is_warmup_eligible": true,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [
+    "side_delt",
+    "front_delt",
+    "upper_back"
+   ],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "arm_circles"
+   ],
+   "variation_family": "wall_slide_family",
+   "style_popularity": {
+    "mobility": 0,
+    "low_impact": 0
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 15,
+   "standard_rx_weight": null,
+   "media_url": ""
+  },
+  {
+   "id": "slow_lateral_arm_raise",
+   "name": "Slow Lateral Arm Raise",
+   "aliases": [],
+   "movement_pattern": "isolation",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "mobility"
+   ],
+   "primary_muscles": [
+    "side_delt"
+   ],
+   "secondary_muscles": [
+    "front_delt"
+   ],
+   "joints_loaded": [
+    "shoulder"
+   ],
+   "equipment_required": [
+    "bodyweight"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": false,
+   "default_tempo_seconds_per_rep": 3,
+   "setup_time_seconds": 0,
+   "contraindication_tags": [
+    "shoulder_injury"
+   ],
+   "rom_requirement": "full",
+   "spinal_load": "none",
+   "position": "standing",
+   "weight_increment": 0,
+   "rep_range_floor": 8,
+   "rep_range_ceiling": 15,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    }
+   },
+   "is_warmup_eligible": true,
+   "is_cooldown_eligible": false,
+   "warmup_for_muscles": [
+    "side_delt",
+    "front_delt"
+   ],
+   "cooldown_for_muscles": [],
+   "substitutes": [
+    "arm_circles"
+   ],
+   "variation_family": "slow_lateral_arm_raise_family",
+   "style_popularity": {
+    "mobility": 0,
+    "low_impact": 0
+   },
+   "tracking_metric": {
+    "primary": "reps",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 15,
+   "standard_rx_weight": null,
+   "media_url": ""
+  },
+  {
+   "id": "wrist_flexor_stretch",
+   "name": "Wrist Flexor Stretch",
+   "aliases": [],
+   "movement_pattern": "mobility",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "mobility"
+   ],
+   "primary_muscles": [
+    "forearms"
+   ],
+   "secondary_muscles": [],
+   "joints_loaded": [
+    "wrist"
+   ],
+   "equipment_required": [
+    "bodyweight"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": true,
+   "is_compound": false,
+   "default_tempo_seconds_per_rep": 30,
+   "setup_time_seconds": 0,
+   "contraindication_tags": [
+    "wrist_injury",
+    "carpal_tunnel"
+   ],
+   "rom_requirement": "full",
+   "spinal_load": "none",
+   "position": "standing",
+   "weight_increment": 0,
+   "rep_range_floor": 1,
+   "rep_range_ceiling": 3,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": true,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [
+    "forearms"
+   ],
+   "substitutes": [
+    "wrist_circles"
+   ],
+   "variation_family": "wrist_flexor_stretch_family",
+   "style_popularity": {
+    "mobility": 0,
+    "low_impact": 0
+   },
+   "tracking_metric": {
+    "primary": "time_seconds",
+    "alternates": []
+   },
+   "execution_logic": "per_side",
+   "default_rest_sec": 15,
+   "standard_rx_weight": null,
+   "media_url": ""
+  },
+  {
+   "id": "butterfly_stretch",
+   "name": "Butterfly Stretch",
+   "aliases": [],
+   "movement_pattern": "mobility",
+   "difficulty_tier": "beginner",
+   "eligible_styles": [
+    "mobility"
+   ],
+   "primary_muscles": [
+    "adductors"
+   ],
+   "secondary_muscles": [],
+   "joints_loaded": [
+    "hip"
+   ],
+   "equipment_required": [
+    "bodyweight"
+   ],
+   "equipment_optional": [],
+   "is_unilateral": false,
+   "is_compound": false,
+   "default_tempo_seconds_per_rep": 30,
+   "setup_time_seconds": 0,
+   "contraindication_tags": [
+    "hip_injury",
+    "hip_replacement"
+   ],
+   "rom_requirement": "full",
+   "spinal_load": "none",
+   "position": "seated",
+   "weight_increment": 0,
+   "rep_range_floor": 1,
+   "rep_range_ceiling": 3,
+   "default_load_table": {
+    "male_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "male_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_beginner": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_intermediate": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    },
+    "female_advanced": {
+     "multiplier": 0,
+     "absolute_fallback_lbs": 0
+    }
+   },
+   "is_warmup_eligible": false,
+   "is_cooldown_eligible": true,
+   "warmup_for_muscles": [],
+   "cooldown_for_muscles": [
+    "adductors"
+   ],
+   "substitutes": [
+    "hip_90_90_stretch"
+   ],
+   "variation_family": "butterfly_stretch_family",
+   "style_popularity": {
+    "mobility": 0,
+    "low_impact": 0
+   },
+   "tracking_metric": {
+    "primary": "time_seconds",
+    "alternates": []
+   },
+   "execution_logic": "bilateral",
+   "default_rest_sec": 15,
+   "standard_rx_weight": null,
+   "media_url": ""
   }
  ]
 }
