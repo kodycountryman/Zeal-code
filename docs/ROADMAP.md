@@ -17,6 +17,26 @@ Current audit baseline (deterministic since Phase 1: the sweep pins the date and
 
 ---
 
+## Fine-tuning roadmap (reordered 2026-12-12, owner) <- READ THIS FIRST
+
+The app is feature-rich; the goal now is that it looks and works the same for everyone. Numbers 33 and 35 keep their numbers (they are built and committed under them). 28 stays as is. Old 29 to 34 were reordered; numbers 31, 32 and 34 are retired. Friends and Community is no longer a phase: it is Project 2.
+
+| Order | Phase | Status | Why here |
+| --- | --- | --- | --- |
+| 1 | **29. Look-alike glass for every phone below iOS 27 and Android** (new) | **ACTIVE** | Owner: super important. Those phones see a different, flatter app |
+| 2 | **30. Cross-platform bug and lag sweep** (new) | NEXT | A tester on Android hit real bugs (see phase) |
+| 3 | Sign-off pass (no new work): Phase 28 guided runs, Phase 33 Health import, Phase 20B, Phase 23R voice, Phase 35 (tentative) | WAITING | Needs a real phone, outdoors for 28 |
+| 4 | 36. Remodel the finish screens and Insights (was 34) | PLANNED | Restyle once, after glass is settled |
+| 5 | 37. Share cards redesign (was 30) | LATER | |
+| 6 | 38. Live Activity and Dynamic Island, finish and prove it (was 31) | LATER | Needs a real phone |
+| 7 | 39. Run Replay video (was 32) | LATER | After 38 |
+| Project 2 | **Friends and Community** (was Phase 29): its own project with its own phases, see "Project 2" at the bottom | LATER (spec first) | Biggest, needs a privacy spec; starts after this roadmap |
+| Dates | 22. iOS 27 SDK (Apple rejects iOS 26 SDK builds from April 2027); 24. Android release (after 29 and 30, so Android ships looking right); 25. Exercise art (alongside); 26. Wearables; 27. Plans overhaul | LATER | Slot in by date, not by number |
+
+The older "Game plan" table below is superseded by this one.
+
+---
+
 ## Game plan (written 2026-12-02, PROPOSED until the owner approves the order)
 
 Covers every open item in this file, `docs/design-system-spec.md` and `docs/gif-cleanup-worksheet.md`. Details for each phase are under "Game plan phases" near the bottom. Nothing here is built until the owner says so; still one ACTIVE phase at a time.
@@ -736,8 +756,40 @@ Status: **LATER** (ideas first)
 
 Done when: agreed mockups, then each screen seen built.
 
+### Phase 29: Look-alike glass for every phone below iOS 27 and Android
+Status: **ACTIVE** (owner 2026-12-12, first in the fine-tuning roadmap)
+
+Why: `constants/platform.ts` sets `LIGHT_LOOK = !IS_IOS_27`, so every phone below iOS 27 and all of Android get solid cards and menus with no blur or sheen ("the lighter look"), added to stop old phones stuttering. Those people see a flatter, different app. Real Liquid Glass shipped in iOS 26 but the app only turns it on at 27.
+
+Owner decisions (2026-12-12, tappable answers): everything below iOS 27 plus Android gets the same new look; drawn in layers with NO live blur (translucent tinted fill, soft gradient, the fading light edge and top sheen we already have in `GlassEdge`, at most a static backdrop on big surfaces) so it still runs smoothly; this phase goes first; first-wave surfaces are cards (Home, Train, Run) and drawers/sheets.
+
+Owner decisions, second round (2026-12-12): copy the iOS 27 cards exactly (dark tint, no border, fading light edge and top sheen); NO backdrop (tint only, no glow or snapshot behind the cards); 3 waves (1 switch + cards, 2 drawers/sheets + Plus menu, 3 press feedback, fixes and Android check); testing only on the iOS 27 phone and simulator for now (older look forced on the simulator; no real older iPhone or Android yet, so "feels smooth" stays unproven until one is tried).
+
+Done when:
+- [ ] One faux-glass shell used by cards, menus and drawers, set in `theme/` (no hardcoded values), shown when `LIGHT_LOOK` is on; iOS 27 real glass unchanged
+- [ ] Home, Train, Run cards and the drawers look like the iOS 27 versions on the same screens, side by side screenshots (forced pre-27 mode on the 27 simulator, since only the iOS 27 runtime is installed) plus Android if an emulator is available
+- [ ] Press and open behavior matches (spring, press feedback), no extra lag on scroll
+- [ ] The dock Plus menu is one glass card with its rows on every phone (see phase 30 for the Android bug)
+- [ ] `audit:theme`, `audit:drawers` and tsc clean; no new live blur layers
+
+Needs: a way to force the pre-27 look on the 27 simulator (a Breaker Panel switch in devFlags), and ideally one real older iPhone and one Android phone for the final check.
+
+### Phase 30: Cross-platform bug and lag sweep
+Status: **NEXT** (owner 2026-12-12, after Phase 29)
+
+What a tester on a non-iOS-27 phone found: it feels laggy; scrolling the height picker scrolled the whole screen instead of turning the wheel; the Plus button did not let him start building a workout; the Plus button opened six separate cards instead of the one glass card with six rows that iOS shows.
+
+Plan: a full sweep with the lighter look forced on, then on Android and an older iPhone if available, covering every wheel picker (`WheelPicker`, height, weight, time) inside scrolling drawers, the Plus menu and each of its six actions, the Build Workout flow, lists and long scrolls for lag, and every spot where the iOS 27 path and the other path differ (`IS_IOS_27`, `LIGHT_LOOK`, `Platform.OS`). Findings go in a list here, each fixed or parked with a reason.
+
+Done when:
+- [ ] Every wheel picker turns without scrolling the screen behind it, on the non-27 path
+- [ ] Plus button opens one card with six rows on every phone, and each row starts its flow
+- [ ] Build Workout can be started and finished from the Plus menu on the non-27 path
+- [ ] A written discrepancy list (iOS 27 vs the rest) with each item fixed or parked
+- [ ] Scroll lag checked on the heaviest screens (Home, Workout, Insights) with numbers or a clear before/after
+
 ### Phase 28: Run, route planner and guided runs
-Status: **ACTIVE** (owner chose it first after signing off 23E, 2026-12-12). Waves: 1 module + engine + tests; 2 planner screen, loops, saved routes, entry points (TestFlight build after this wave); 3 guided run, off-route, plan link, gating. Commit and push after each wave.
+Status: **BUILT, WAITING on real-phone checks** (was ACTIVE; all 3 waves committed 2026-12-12; owner put Phase 29 first). Waves: 1 module + engine + tests; 2 planner screen, loops, saved routes, entry points (TestFlight build after this wave); 3 guided run, off-route, plan link, gating. Commit and push after each wave.
 
 Wave 1 DONE 2026-12-12 (not signed off): `modules/zeal-route` (Swift `MKDirections` walking legs; compiled and run on the simulator), `services/routePlanner.ts` (legs joined into a route, loop and out-and-back that scale to the target, markers per mile or km, time at the user's pace, wording), `scripts/audit/route-planner-tests.js` (12 tests, part of `npm run audit:runs`). Spike on the real Apple service from the simulator (a Central Park test point): a 647 m leg returned 23 points and 5 turn steps in under a second; a 5K loop came back 4820 m (3.6% short, inside the 5% target) in 0.43 s using 4 legs per try. Found: Apple's step text is plain ('Take a right') and often has no street name, so spoken prompts say 'Turn right in 200 feet' and add the street only when Apple includes it; Apple allows about 50 directions requests a minute, and a loop uses 4 per try (up to 6 tries), so Shuffle is rate-limited in the screen (one loop at a time). Not yet seen: a real phone, trails and parks, a loop in your own area (owner still to name the test area).
 
@@ -777,12 +829,14 @@ Done when:
 - [ ] A planned run in a Run plan starts guided
 - [ ] `tsc`, `audit:theme`, `audit:drawers`, `audit:runs`, `check:release` pass
 
-### Phase 29: Friends and Community
-Status: **LATER** (spec first)
+## Project 2: Friends and Community
+Status: **LATER** (owner 2026-12-12: this is its own project, not a numbered phase of the fine-tuning roadmap)
 
-Done when: the spec, including data and privacy, is approved.
+Ideas so far (not built): Strava-like friends and partners, shared plans, a feed. It gets its own phases (P2-1, P2-2, ...) written when the project starts, beginning with a spec that covers data and privacy.
 
-### Phase 30: Share cards redesign
+Done when (project level): the spec, including data and privacy, is approved; then each P2 phase has its own Done-when list.
+
+### Phase 37: Share cards redesign (was 30)
 Status: **BUILDING** (owner asked for it 2026-12-04, alongside the phase already in progress)
 
 Owner decisions:
@@ -802,7 +856,7 @@ Done when:
 - [x] Seen on the simulator, exported images shown to the owner
 - [x] `tsc`, `audit:theme`, `audit:drawers` pass
 
-### Phase 31: Live Activity and Dynamic Island, finish and prove it
+### Phase 38: Live Activity and Dynamic Island, finish and prove it (was 31)
 Status: **PLANNED** (found already built 2026-12-11; needs a real-phone check and polish)
 
 What already exists (found in the code, not new work): `targets/widget/` (ZealLiveActivityWidget with lock screen and Dynamic Island, `LogNextSetIntent`, shared session store), `modules/zeal-live-activity` (JS bridge) and `plugins/withLiveActivity.js`. A workout shows the next exercise and set, a rest line that drains and shifts green to red, a countdown and a Log button; a run shows live stats. The build already signs `com.kodycountryman.zealplus.LiveActivity`.
@@ -823,7 +877,7 @@ Done when:
 - [ ] Ending or cancelling removes the activity; a force quit leaves nothing stuck
 - [ ] Accent matches the app; `tsc` and `check:release` pass
 
-### Phase 32: Run Replay (shareable flyover video)
+### Phase 39: Run Replay (shareable flyover video) (was 32)
 Status: **PLANNED** (spec approved in questions 2026-12-11; build not started)
 
 Goal: after a run, a short animated 3D flyover of the route, the line colored by pace, stats counting up, exported as a video to share.
@@ -844,7 +898,7 @@ Done when:
 - [ ] `tsc`, `audit:theme`, `audit:drawers` pass
 
 ### Phase 33: Apple Health import review and All Activity
-Status: **BUILDING** (owner asked for it 2026-12-12; put ahead of Phase 28 wave 3)
+Status: **BUILT, WAITING on sign-off** (owner asked for it 2026-12-12; real Health data check still open)
 
 Owner decisions (2026-12-12):
 - Import pop-up appears only when Health has items Zeal does not. A picker at the top sets how far back (30 days, 6 months, 1 year, all).
@@ -875,8 +929,8 @@ Done when:
 - [ ] Waves 2 and 3 built and seen
 - [ ] `tsc`, `audit:theme`, `audit:drawers`, `audit:runs`, `check:release` pass
 
-### Phase 34: Remodel the finish screens and Insights
-Status: **PLANNED**, not started (owner asked 2026-12-12). Ask tappable questions before the first wave.
+### Phase 36: Remodel the finish screens and Insights (was 34)
+Status: **PLANNED**, not started (owner asked 2026-12-12; reordered to 36 on 2026-12-12). Ask tappable questions before the first wave.
 
 Owner asks:
 - Remodel the post-workout drawer and the post-run drawer (what you see right after you finish).
