@@ -857,7 +857,7 @@ Owner decisions (2026-12-12):
 Waves:
 - Wave 1 (built 2026-12-12, reworked same day): one Activity drawer with a Calendar | List switch, opened from the calendar icon in the Home strip (icon enlarged; the card row was removed). List has search, then three native pop-up pills (30D / Type / Source). Type is one choice, not several. The Workout tab had no way to open the old calendar, so its unused mount was removed (`FullCalendarModal` is now unused). Not yet: "Not imported" rows, custom date range, swipe actions.
 - Wave 2 (built 2026-12-12): with "Ask before importing" on (default, in Settings under the Health row), opening the app scans Health (last 30 days, at most every 3 hours) and opens a review sheet when something new exists: checklist, new ones ticked, 30 days / 6 months / 1 year / All picker, route sketch on runs, Import N or Not now. Skipped items are remembered and shown unticked later; they do not bring the sheet back alone. Import runs in batches with a progress bar and ends with a toast. Same de-duplication as the silent sync; Zeal's copy always wins. Settings also has "Review workouts to import". Seen on the simulator with sample rows only (Health has no data there); the real scan and import need a phone with Health data. Not yet: "Not imported" rows inside All Activity.
-- Wave 3: swipe actions, Hide from stats, Ask before importing switch, polish.
+- Wave 3 (built 2026-12-12): in All Activity, swipe a row left for a red Delete (asks first), press and hold for Share, Re-sync from Health (only when connected) and Delete; with Health connected, workouts Health has that Zeal does not appear at the top as "Not imported" with an Import button each (follows the Date, Search and Source filters). The Ask-before-importing switch shipped in wave 2. Seen on the simulator: swipe, long-press menu, Share; not exercised: Delete confirm, Re-sync and Not imported rows (they need Health data on a phone). Hide from stats was skipped by the owner decision and is in the Parking lot.
 
 Also shipped 2026-12-12 (run fixes): tap the map on a run summary opens a full-screen map; the pace chart shades stretches with no GPS. Still open: why the first half of a run had no GPS, and records that look wrong after a run recorded on both Zeal and a watch.
 
@@ -874,6 +874,9 @@ Done when:
 ---
 
 ## Parking lot (not scheduled; promote only when the owner says so)
+
+### Hide a run or workout from stats (owner chose to skip it in Phase 33 wave 3, 2026-12-12)
+- A row action in All Activity that keeps an item in the log but out of records, weekly mileage, streaks, training score and Advent. Touches about 45 files that read `runHistory` and `workoutHistory`, so it needs a plan first.
 
 Rule: nothing leaves this list unless it was built (move it to a phase) or the owner drops it. Review it at every phase end. The game plan above says which phase each note belongs to; the notes stay here as the detail.
 

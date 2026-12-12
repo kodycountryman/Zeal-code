@@ -128,6 +128,8 @@ interface ListRowProps {
   /** Icon color. Default: the accent. */
   iconColor?: string;
   onPress?: () => void;
+  /** Press and hold, e.g. to open an action menu. */
+  onLongPress?: () => void;
   destructive?: boolean;
   /** Custom trailing content (replaces value/chevron). */
   trailing?: React.ReactNode;
@@ -146,6 +148,7 @@ export function ListRow({
   subtitle,
   iconColor,
   onPress,
+  onLongPress,
   destructive,
   trailing,
   badge,
@@ -189,6 +192,7 @@ export function ListRow({
   return (
     <Pressable
       onPress={onPress}
+      onLongPress={onLongPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? [label, value, subtitle].filter(Boolean).join(', ')}
       testID={testID}
