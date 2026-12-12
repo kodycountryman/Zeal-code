@@ -261,8 +261,23 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
 
   const health = parseHealthDetail(localSLCDetail);
   const setHealth = (next: Partial<HealthDetail>) => setLocalSLCDetail(formatHealthDetail({ ...health, ...next }));
-  const toggleArea = (area: BodyArea) =>
-    setHealth({ areas: health.areas.includes(area) ? health.areas.filter((x) => x !== area) : [...health.areas, area] });
+  // Not picked, then Be careful, then Avoid, then off. A disability list is always Avoid.
+  const cycleArea = (area: BodyArea) => {
+    const picked = health.areas.includes(area);
+    const avoiding = health.avoid.includes(area);
+    if (localSLC === 'disability') {
+      setHealth({
+        areas: picked ? health.areas.filter((x) => x !== area) : [...health.areas, area],
+        avoid: picked ? health.avoid.filter((x) => x !== area) : [...health.avoid, area],
+      });
+    } else if (!picked) {
+      setHealth({ areas: [...health.areas, area] });
+    } else if (!avoiding) {
+      setHealth({ avoid: [...health.avoid, area] });
+    } else {
+      setHealth({ areas: health.areas.filter((x) => x !== area), avoid: health.avoid.filter((x) => x !== area) });
+    }
+  };
 
   const trimester = localSLC === 'pregnant' ? pregnancyTrimester(localSLCDetail) : null;
   const healthFooter =
@@ -273,10 +288,12 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
         : undefined;
   const areasFooter =
     localSLC === 'chronic_pain'
-      ? 'Movements that load these areas are left out. No jumping, running or heavy loading.'
-      : health.areas.length === 0 && !health.seatedOnly
-        ? 'Pick at least one area, or nothing is left out.'
-        : 'Movements that load these areas are left out.';
+      ? 'Tap an area to be careful with it, tap again to avoid it. Careful keeps gentler moves, avoid leaves out everything that loads it. No jumping, running or heavy loading.'
+      : localSLC === 'disability'
+        ? (health.areas.length === 0 && !health.seatedOnly ? 'Pick at least one area, or nothing is left out.' : 'Movements that load these areas are left out.')
+        : health.areas.length === 0
+          ? 'Pick at least one area, or nothing is changed.'
+          : 'Tap an area to be careful with it, tap again to avoid it. Careful keeps gentler moves, avoid leaves out everything that loads it.';
 
   return (
     <BaseDrawer
@@ -433,7 +450,8 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
                   key={area.id}
                   label={area.label}
                   selected={health.areas.includes(area.id)}
-                  onPress={() => toggleArea(area.id)}
+                  detail={localSLC !== 'disability' && health.areas.includes(area.id) ? (health.avoid.includes(area.id) ? 'Avoid' : 'Be careful') : undefined}
+                  onPress={() => cycleArea(area.id)}
                   testID={`about-area-${area.id}`}
                 />
               ))}
