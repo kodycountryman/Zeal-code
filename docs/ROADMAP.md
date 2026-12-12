@@ -38,7 +38,7 @@ Fact that drives the order: the public App Store listing still shows **1.0** (ch
 | 10 | 25. Original exercise art | runs alongside | Lock a 3D style, produce frames |
 | 11 | 26. Wearables (spec first) | owner wants soon | Spec answers |
 | 12 | 27. Plans overhaul and visual refresh | later | Ideas pass |
-| 13 | 28. Run: route planner and extras (spec first) | later | Routing source |
+| 13 | 28. Run: route planner and guided runs (spec approved) | after 23E sign-off | Real phone outdoor run |
 | 14 | 29. Friends and Community (spec first) | later | Spec, privacy |
 | 15 | 31. Live Activity, finish and prove it (already built) | after 23E sign-off | A real phone |
 | 16 | 32. Run Replay video | after 31 | Real phone with a run that has a route |
@@ -734,12 +734,38 @@ Status: **LATER** (ideas first)
 
 Done when: agreed mockups, then each screen seen built.
 
-### Phase 28: Run, route planner and extras
-Status: **LATER** (spec first)
+### Phase 28: Run, route planner and guided runs
+Status: **LATER** (spec approved by owner answers 2026-12-12; builds after 23E sign-off). Shoe tracking, goal chips, audio and auto-pause shortcuts and "fill GPS gaps from Health" moved to the Run tab parking lot.
 
-- Plan Route from the map; shoe tracking; goal chips; audio and auto-pause shortcuts; fill GPS gaps from Health; the "Run setup" map button (owner said not now)
+Goal: plan a route on the map, save it, and run it with the planned line, turn prompts and an off-route warning.
 
-Done when: the spec is approved; build steps get their own list.
+Owner decisions (2026-12-12):
+- **Start from**: a "Plan route" button on the expanded map, a row in Run setup / Run plan, and "Run this route again" on a past run.
+- **Build**: tap points that snap to streets and paths; "Loop from here" for a chosen distance (1 mi, 5K, 10K, 10 mi, custom); out and back. Loops prefer quiet streets and paths, give one best loop with a Shuffle button.
+- **Routing**: Apple MapKit directions (walking), no key, no cost. Needs a new native module `modules/zeal-route` (Swift wrapper around `MKDirections`, like zeal-native-sheet); native rebuild and a TestFlight check. Loop generator is our own: pick out-and-back or ring waypoints around the start at the right radius, ask MapKit for the legs, measure, adjust radius until within about 5% of the target.
+- **While planning**: distance and estimated time (from the user's usual pace), mile / km markers on the line. Units follow the app's setting.
+- **Saved routes**: on the phone, with a Saved Routes list (name, distance, thumbnail map). Shaped so a later Supabase sync (Phase 29) can be added.
+- **Run plans**: a planned run in a training plan can carry a chosen route and start guided.
+- **During the run**: planned line (lighter) under the live burnt-orange line; on-screen next turn ("Left on Main St in 200 ft"); spoken turn prompts through `runAudioService`; off-route warning at 100 m with a re-route offer. Route line, turn list and street names are stored with the route so guidance works with no signal (the map may be blank).
+- **Tiers**: Free = tap points and save nothing beyond the current run; Pro = loops, out and back, saved routes, guided turns, plan link. Gate through `proGate.ts`.
+
+Plan:
+1. Spike `zeal-route` (walking directions between 2 to 10 points, steps with street names) and read back distance. Decide the loop algorithm from real results.
+2. `services/routePlanner.ts` (waypoints to legs to route, loop generator, markers every mile / km), `services/savedRoutes.ts` (AsyncStorage store, thumbnails), tests in `audit:runs` for the loop distance and marker maths.
+3. Planner screen: full-screen map mode on `ExpandedMapModal` (tap to add, drag to move, undo, clear, distance and time chip, Loop / Out and back sheet, Shuffle, Save).
+4. Entry points: Run setup row, plan day, history "Run this route again".
+5. Guidance: `routeGuidance.ts` (next step, distance to it, off-route check at 100 m, re-route), banner on the live run screen, spoken prompts, planned line under the live line in `RunMap`.
+6. Gating, unit handling, empty and error states (no route found, no signal, location off).
+
+Risks: MapKit walking directions are weaker on trails and parks; a loop can come out lopsided; spoken prompts must not fight with music or heart-rate cues; guidance must keep working with the screen locked (background location already runs).
+
+Done when:
+- [ ] Simulator: plan by tapping, make a loop, shuffle, save, start a guided run and watch turns advance on a simulated GPS route
+- [ ] Real phone: one outdoor walk or run with spoken prompts, and an off-route test at 100 m
+- [ ] Screenshots of every planner state: empty, building, loop options, saved list, in-run banner, off-route warning
+- [ ] Free vs Pro gate check (free: tap points only; Pro: loops, save, guidance, plan link)
+- [ ] A planned run in a Run plan starts guided
+- [ ] `tsc`, `audit:theme`, `audit:drawers`, `audit:runs`, `check:release` pass
 
 ### Phase 29: Friends and Community
 Status: **LATER** (spec first)
@@ -825,10 +851,8 @@ Rule: nothing leaves this list unless it was built (move it to a phase) or the o
 - **Ghost partner**: race your last run, or a friend's, as a dot on the live map. Pairs with Phase 29 friends.
 - **Year in review**: a "Wrapped"-style story of miles, lifts, PRs and streaks from the share-card engine; only pays off once a year.
 
-### Plan a run on the map, with turn directions (owner idea 2026-12-11)
-- On the expanded map (and the Run home map), a "Plan route" mode: tap points or a start and end, and the app draws a route that follows runnable streets and paths, shows the distance and elevation, and saves it.
-- During the run: turn-by-turn directions (spoken and on screen, e.g. "Left on Main St in 200 ft"), off-route warning and re-route.
-- Likely pieces: a walking/foot routing service (Apple MapKit directions work on-device and need no key; check terms for pedestrian use), loop-from-here ("give me a 5 mile loop"), saved routes, and showing the planned line in burnt orange under the live line. Needs a quick check of the cost and licence of any routing service before promoting.
+### Plan a run on the map, with turn directions
+- Promoted: now Phase 28 (spec approved 2026-12-12).
 
 ### Type or dictate a workout, no AI (owner idea 2026-12-05, likely next feature)
 - Type or dictate e.g. "5 sets bench press, 3 sets incline bench, 4 sets shoulder fly"; the app reads set counts and exercise names with plain rules (no AI), shows them in a pop-up to check and fix, then "Load into Workout tab". Not to be built until promoted.
@@ -886,8 +910,8 @@ Rule: nothing leaves this list unless it was built (move it to a phase) or the o
 - Sled/carry and other small oddities found later go here first.
 
 ### Run tab
-- **Route planner** (owner note 2026-12-01, its own wave, big build-out): tap the pre-run map to open "Plan Route". Quick options generated from where you are (1 mi, 5K, 10K, 10 mi and so on) that loop back to the start, plus custom pin drops. Needs a routing source (Apple Maps / MapKit directions or a routing API), a loop generator, route preview on the map, and follow-the-route guidance during the run. Spec first.
-- Run tab extras: shoe tracking, goal chips, audio and auto-pause shortcuts.
+- Route planner: now Phase 28.
+- Run tab extras: shoe tracking, goal chips, audio and auto-pause shortcuts, fill GPS gaps from Health (moved out of Phase 28).
 - Run recovery gap (found 2026-12-01): if the OS kills location updates for a while, the route draws a straight line between the last and next point. Could fill the gap from Apple Health / Health Connect distance samples.
 
 ### Dev tools
