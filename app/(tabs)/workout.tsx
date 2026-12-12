@@ -81,7 +81,6 @@ import HealthImportBanner from '@/components/HealthImportBanner';
 import HealthImportSheet from '@/components/HealthImportSheet';
 import { MoveInfoDrawer, SectionInfoDrawer } from '@/components/drawers/WorkoutInfoDrawers';
 import WorkoutLogDetail from '@/components/WorkoutLogDetail';
-import FullCalendarModal from '@/components/FullCalendarModal';
 import ExerciseCatalogDrawer from '@/components/drawers/ExerciseCatalogDrawer';
 import HelpFaqDrawer from '@/components/drawers/HelpFaqDrawer';
 import WheelPicker from '@/components/WheelPicker';
@@ -5408,7 +5407,6 @@ export default function WorkoutScreen() {
 
       <PostWorkoutSheet />
       <WorkoutLogDetail />
-      <FullCalendarModal />
       <HealthImportSheet />
 
       <WheelGuideModal

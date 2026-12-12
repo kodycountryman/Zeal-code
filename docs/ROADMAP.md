@@ -841,6 +841,31 @@ Done when:
 - [ ] Runs without a route show no replay button
 - [ ] `tsc`, `audit:theme`, `audit:drawers` pass
 
+### Phase 33: Apple Health import review and All Activity
+Status: **BUILDING** (owner asked for it 2026-12-12; put ahead of Phase 28 wave 3)
+
+Owner decisions (2026-12-12):
+- Import pop-up appears only when Health has items Zeal does not. A picker at the top sets how far back (30 days, 6 months, 1 year, all).
+- Checklist, all ticked. Each row: type, date and time, distance and duration, source device, mini route map. All workout types are offered.
+- Same workout in Zeal and Health (same time window) is hidden and merged quietly: Zeal's data stays, watch heart rate or route fills what Zeal lacks.
+- Skip asks again when something new arrives; skipped items stay in All Activity with an Import button.
+- Imports count toward PRs, score and streaks.
+- Big imports show a progress bar and run in the background.
+- Settings keeps Sync now and gets an "Ask before importing" switch, on by default.
+- All Activity: bottom row of the first Home card, opens as a drawer that looks like Run History. One list of runs and workouts, grouped by month, with select buttons for time range, type and source, plus search. Row tap opens the full detail. Swipe or long-press: Delete, Hide from stats, Share, Re-sync from Health.
+
+Waves:
+- Wave 1 (built 2026-12-12, reworked same day): one Activity drawer with a Calendar | List switch, opened from the calendar icon in the Home strip (icon enlarged; the card row was removed). List has search, then three native pop-up pills (30D / Type / Source). Type is one choice, not several. The Workout tab had no way to open the old calendar, so its unused mount was removed (`FullCalendarModal` is now unused). Not yet: "Not imported" rows, custom date range, swipe actions.
+- Wave 2: import review pop-up, dedupe, progress.
+- Wave 3: swipe actions, Hide from stats, Ask before importing switch, polish.
+
+Also shipped 2026-12-12 (run fixes): tap the map on a run summary opens a full-screen map; the pace chart shades stretches with no GPS. Still open: why the first half of a run had no GPS, and records that look wrong after a run recorded on both Zeal and a watch.
+
+Done when:
+- [ ] Wave 1 seen on the simulator (drawer, Type picker, workout and run detail opened from it, expanded run map)
+- [ ] Waves 2 and 3 built and seen
+- [ ] `tsc`, `audit:theme`, `audit:drawers`, `audit:runs`, `check:release` pass
+
 ### Not scheduled
 - Dev tools: tab bar breaker, live font reload, the other breaker panels
 - PR medals and Santa-voice callouts: dropped

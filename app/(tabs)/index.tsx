@@ -36,7 +36,6 @@ import AboutMeDrawer from '@/components/drawers/AboutMeDrawer';
 import SettingsDrawer from '@/components/drawers/SettingsDrawer';
 import ColorThemeDrawer from '@/components/drawers/ColorThemeDrawer';
 import EquipmentDrawer from '@/components/drawers/EquipmentDrawer';
-import FullCalendarModal from '@/components/FullCalendarModal';
 import PostWorkoutSheet from '@/components/drawers/PostWorkoutSheet';
 import WorkoutLogDetail from '@/components/WorkoutLogDetail';
 import InsightsDrawer from '@/components/drawers/InsightsDrawer';
@@ -64,6 +63,7 @@ import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import { useRun } from '@/context/RunContext';
 import SeventyFiveHardBanner from '@/components/SeventyFiveHardBanner';
 import FinishProfileCard from '@/components/home/FinishProfileCard';
+import AllActivityDrawer from '@/components/drawers/AllActivityDrawer';
 import HomeTodayCard, { type TodayMode, type TodayRunRow } from '@/components/home/HomeTodayCard';
 import { nextPlannedSession } from '@/services/workoutSession';
 import { useStreak } from '@/hooks/useStreak';
@@ -286,6 +286,7 @@ export default function HomeScreen() {
   const [colorThemeVisible, setColorThemeVisible] = useState(false);
   const [equipmentVisible, setEquipmentVisible] = useState(false);
   const [insightsVisible, setInsightsVisible] = useState(false);
+  const [allActivityVisible, setAllActivityVisible] = useState(false);
   const [scoreSheetVisible, setScoreSheetVisible] = useState(false);
   const [helpFaqVisible, setHelpFaqVisible] = useState(false);
   const [previewVisible, setPreviewVisible] = useState(false);
@@ -398,8 +399,8 @@ export default function HomeScreen() {
   );
 
   const handleCalendarPress = useCallback(() => {
-    tracking.setCalendarModalVisible(true);
-  }, [tracking]);
+    setAllActivityVisible(true);
+  }, []);
 
   const completedDates = useMemo(() => {
     const set = new Set<string>();
@@ -970,7 +971,7 @@ export default function HomeScreen() {
         onClose={() => setEquipmentVisible(false)}
       />
 
-      <FullCalendarModal />
+      <AllActivityDrawer visible={allActivityVisible} onClose={() => setAllActivityVisible(false)} initialTab="calendar" />
       <WorkoutLogDetail />
       <PostWorkoutSheet />
       <TrainingScoreSheet visible={scoreSheetVisible} onClose={() => setScoreSheetVisible(false)} result={scoreResult} />

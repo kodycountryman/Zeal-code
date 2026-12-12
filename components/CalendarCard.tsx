@@ -123,7 +123,7 @@ export default function CalendarCard({
           testID="calendar-all"
           activeOpacity={0.7}
         >
-          <PlatformIcon name="calendar" size={26} color={colors.textSecondary} strokeWidth={1.8} />
+          <PlatformIcon name="calendar" size={40} color={colors.textSecondary} strokeWidth={1.8} />
         </TouchableOpacity>
 
         <View style={[styles.edgeDivider, { backgroundColor: colors.glass.controlStrong }]} pointerEvents="none" />

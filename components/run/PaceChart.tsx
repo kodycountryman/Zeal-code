@@ -2,7 +2,7 @@
 // Walk breaks show as drops. Drag across it to read the pace at any moment.
 import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import Svg, { Path, Defs, LinearGradient, Stop, Line, Circle } from 'react-native-svg';
+import Svg, { Path, Defs, LinearGradient, Stop, Line, Circle, Rect } from 'react-native-svg';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { useZealTheme } from '@/context/AppContext';
 import { RoutePoint, RunUnits, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
@@ -66,7 +66,16 @@ export default function PaceChart({ route, units, startTime, endTime, distanceMe
       const line = points.map((p, i) => `${i ? 'L' : 'M'} ${x(p.at).toFixed(1)} ${y(p.pace).toFixed(1)}`).join(' ');
       return { line, area: `${line} L ${x(points[points.length - 1].at)} ${height} L ${x(points[0].at)} ${height} Z` };
     });
-    return { x, y, paths };
+    // Stretches with no GPS points, shaded so a blank reads as missing data, not a standstill.
+    const spans = stretches.filter((p) => p.length).map((p) => [p[0].at, p[p.length - 1].at] as const).sort((a, b) => a[0] - b[0]);
+    const holes: { from: number; to: number }[] = [];
+    let covered = 0;
+    for (const [from, to] of spans) {
+      if (from - covered > duration * 0.03) holes.push({ from: covered, to: from });
+      covered = Math.max(covered, to);
+    }
+    if (duration - covered > duration * 0.03) holes.push({ from: covered, to: duration });
+    return { x, y, paths, holes };
   }, [series, width, height]);
 
   const move = (touchX: number) => {
@@ -113,6 +122,9 @@ export default function PaceChart({ route, units, startTime, endTime, distanceMe
                   <Stop offset="1" stopColor={SEMANTIC.danger} stopOpacity={0} />
                 </LinearGradient>
               </Defs>
+              {shape.holes.map((h, i) => (
+                <Rect key={`h${i}`} x={shape.x(h.from)} y={EDGE} width={Math.max(0, shape.x(h.to) - shape.x(h.from))} height={height - EDGE - FLOOR_GAP} fill={colors.textMuted} fillOpacity={0.12} />
+              ))}
               {shape.paths.map((p, i) => <Path key={`a${i}`} d={p.area} fill="url(#paceFill)" />)}
               {averageY !== null && averageY > EDGE && averageY < height - FLOOR_GAP ? (
                 <Line x1={SIDE} x2={width - SIDE} y1={averageY} y2={averageY} stroke={colors.textMuted} strokeWidth={1} strokeDasharray="4 4" />
@@ -136,6 +148,9 @@ export default function PaceChart({ route, units, startTime, endTime, distanceMe
           ) : null}
         </View>
       </GestureDetector>
+      {shape && shape.holes.length > 0 ? (
+        <Text style={[styles.gapNote, { color: colors.textMuted }]}>Shaded: no GPS recorded</Text>
+      ) : null}
       <TimeAxis duration={duration} />
     </View>
   );
@@ -144,5 +159,6 @@ export default function PaceChart({ route, units, startTime, endTime, distanceMe
 const styles = StyleSheet.create({
   empty: { alignItems: 'center', justifyContent: 'center' },
   marker: { ...text.caption, fontWeight: '700', position: 'absolute', top: 0, width: 104, textAlign: 'center' },
+  gapNote: { ...text.caption, textAlign: 'center' },
   readout: { ...text.footnote, textAlign: 'center', marginBottom: space[1] },
 });

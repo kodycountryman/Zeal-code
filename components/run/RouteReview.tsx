@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Platform } from 'react-native';
+import { View, Text, StyleSheet, Platform, Modal, TouchableOpacity } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { RoutePoint, Split, RunUnits, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
@@ -7,6 +8,7 @@ import { FONT, TYPE_SIZE } from '@/theme/type';
 import { WHITE, SEMANTIC, white, black, withAlpha, ROUTE_LINE } from '@/theme/color';
 import { swatch } from '@/theme/palette';
 import { radiusStep, radius } from '@/theme/shape';
+import { space, circle } from '@/theme/shape';
 
 function loadMaps(): any {
   try {
@@ -105,6 +107,8 @@ export default function RouteReview({ route, splits, units, height = 240 }: Prop
   const Maps = useMemo(() => loadMaps(), []);
   const mapRef = useRef<any>(null);
   const [mapReady, setMapReady] = useState(false);
+  const [full, setFull] = useState(false);
+  const insets = useSafeAreaInsets();
 
   const region = useMemo(() => computeRegion(route), [route]);
 
@@ -208,81 +212,97 @@ export default function RouteReview({ route, splits, units, height = 240 }: Prop
 
   const { default: MapView, Polyline, Marker, PROVIDER_GOOGLE } = Maps;
 
+  // One map, drawn inline and again full screen.
+  const renderMap = (big: boolean) => (
+    <MapView
+      ref={big ? undefined : mapRef}
+      style={StyleSheet.absoluteFill}
+      provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+      initialRegion={region}
+      showsCompass={big}
+      showsScale={false}
+      showsMyLocationButton={false}
+      toolbarEnabled={false}
+      loadingEnabled
+      loadingBackgroundColor={isDark ? swatch.gray875 : swatch.gray25}
+      scrollEnabled
+      zoomEnabled
+      pitchEnabled={false}
+      rotateEnabled={false}
+      onMapReady={big ? undefined : () => setMapReady(true)}
+      onPress={big ? undefined : () => setFull(true)}
+    >
+      {polylineSegments.map((seg, i) => (
+        <Polyline key={i} coordinates={seg.coords} strokeColor={seg.color} strokeWidth={big ? 6 : 5} lineCap="round" lineJoin="round" />
+      ))}
+      {firstPoint && (
+        <Marker coordinate={{ latitude: firstPoint.latitude, longitude: firstPoint.longitude }} anchor={{ x: 0.5, y: 0.5 }}>
+          <View style={[styles.endpointMarker, { backgroundColor: SEMANTIC.success }]} />
+        </Marker>
+      )}
+      {lastPoint && (
+        <Marker coordinate={{ latitude: lastPoint.latitude, longitude: lastPoint.longitude }} anchor={{ x: 0.5, y: 0.5 }}>
+          <View style={[styles.endpointMarker, { backgroundColor: SEMANTIC.danger }]} />
+        </Marker>
+      )}
+      {mileMarkers.map((m, i) => (
+        <Marker key={`mile-${i}`} coordinate={m.coordinate} anchor={{ x: 0.5, y: 0.5 }}>
+          <View style={[styles.mileMarker, { backgroundColor: isDark ? swatch.gray875 : WHITE, borderColor: accent }]}>
+            <Text style={[styles.mileMarkerText, { color: accent }]}>{m.label}</Text>
+          </View>
+        </Marker>
+      ))}
+    </MapView>
+  );
+
+  const legend = (top: number) => (
+    <View style={[styles.legend, { top, backgroundColor: isDark ? withAlpha(swatch.gray900, 0.85) : white(0.85), borderColor: colors.border }]}>
+      <View style={[styles.legendDot, { backgroundColor: SEMANTIC.success }]} />
+      <Text style={[styles.legendText, { color: colors.textSecondary }]}>fast</Text>
+      <View style={[styles.legendDot, { backgroundColor: SEMANTIC.warning }]} />
+      <Text style={[styles.legendText, { color: colors.textSecondary }]}>avg</Text>
+      <View style={[styles.legendDot, { backgroundColor: SEMANTIC.danger }]} />
+      <Text style={[styles.legendText, { color: colors.textSecondary }]}>slow</Text>
+    </View>
+  );
+
   return (
     <View style={[styles.container, { height, borderColor: colors.border }]}>
-      <MapView
-        ref={mapRef}
-        style={StyleSheet.absoluteFill}
-        provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
-        initialRegion={region}
-        showsCompass={false}
-        showsScale={false}
-        showsMyLocationButton={false}
-        toolbarEnabled={false}
-        loadingEnabled
-        loadingBackgroundColor={isDark ? swatch.gray875 : swatch.gray25}
-        scrollEnabled
-        zoomEnabled
-        pitchEnabled={false}
-        rotateEnabled={false}
-        onMapReady={() => setMapReady(true)}
+      {renderMap(false)}
+      {legend(8)}
+      <TouchableOpacity
+        style={[styles.expandBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+        onPress={() => setFull(true)}
+        accessibilityRole="button"
+        accessibilityLabel="Open full-screen map"
+        testID="route-review-expand"
       >
-        {polylineSegments.map((seg, i) => (
-          <Polyline
-            key={i}
-            coordinates={seg.coords}
-            strokeColor={seg.color}
-            strokeWidth={5}
-            lineCap="round"
-            lineJoin="round"
-          />
-        ))}
+        <PlatformIcon name="maximize-2" size={16} color={colors.text} />
+      </TouchableOpacity>
 
-        {firstPoint && (
-          <Marker
-            coordinate={{ latitude: firstPoint.latitude, longitude: firstPoint.longitude }}
-            anchor={{ x: 0.5, y: 0.5 }}
+      <Modal visible={full} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setFull(false)}>
+        <View style={[styles.fullRoot, { backgroundColor: colors.background }]}>
+          {full && renderMap(true)}
+          {full && legend(insets.top + space[2] + 4)}
+          <TouchableOpacity
+            style={[styles.closeBtn, { top: insets.top + space[2], backgroundColor: colors.card, borderColor: colors.border }]}
+            onPress={() => setFull(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Close map"
+            testID="route-review-close"
           >
-            <View style={[styles.endpointMarker, { backgroundColor: SEMANTIC.success }]} />
-          </Marker>
-        )}
-
-        {lastPoint && (
-          <Marker
-            coordinate={{ latitude: lastPoint.latitude, longitude: lastPoint.longitude }}
-            anchor={{ x: 0.5, y: 0.5 }}
-          >
-            <View style={[styles.endpointMarker, { backgroundColor: SEMANTIC.danger }]} />
-          </Marker>
-        )}
-
-        {mileMarkers.map((m, i) => (
-          <Marker
-            key={`mile-${i}`}
-            coordinate={m.coordinate}
-            anchor={{ x: 0.5, y: 0.5 }}
-          >
-            <View style={[styles.mileMarker, { backgroundColor: isDark ? swatch.gray875 : WHITE, borderColor: accent }]}>
-              <Text style={[styles.mileMarkerText, { color: accent }]}>{m.label}</Text>
-            </View>
-          </Marker>
-        ))}
-      </MapView>
-
-      {/* Pace gradient legend */}
-      <View style={[styles.legend, { backgroundColor: isDark ? withAlpha(swatch.gray900, 0.85) : white(0.85), borderColor: colors.border }]}>
-        <View style={[styles.legendDot, { backgroundColor: SEMANTIC.success }]} />
-        <Text style={[styles.legendText, { color: colors.textSecondary }]}>fast</Text>
-        <View style={[styles.legendDot, { backgroundColor: SEMANTIC.warning }]} />
-        <Text style={[styles.legendText, { color: colors.textSecondary }]}>avg</Text>
-        <View style={[styles.legendDot, { backgroundColor: SEMANTIC.danger }]} />
-        <Text style={[styles.legendText, { color: colors.textSecondary }]}>slow</Text>
-      </View>
+            <PlatformIcon name="x" size={18} color={colors.text} />
+          </TouchableOpacity>
+        </View>
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  fullRoot: { flex: 1 },
+  expandBtn: { position: 'absolute', top: space[2], right: space[2], width: 34, height: 34, borderRadius: radiusStep.r17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  closeBtn: { position: 'absolute', right: space[3], ...circle(40), borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   container: {
     borderRadius: radiusStep.r18,
     borderWidth: 1,
