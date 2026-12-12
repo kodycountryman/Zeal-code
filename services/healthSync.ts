@@ -5,8 +5,10 @@ import {
   heartStats,
   matchSession,
   mergePatch,
+  mergeRouteGaps,
   metersBetween,
   needsMerge,
+  routeHasHoles,
   sourceLabel,
   splitsWithHeartRate,
   type HealthPatch,
@@ -439,6 +441,7 @@ export async function fillRoutesFromHealth(deps: {
 // ─── Merging Health data into sessions Zeal already has ─────────────────────
 
 const BACKFILL_KEY = '@zeal_health_merge_backfill_v1';
+const GAP_TRIED_KEY = '@zeal_health_route_gap_tried_v1';
 const HAS_WATCH_KEY = '@zeal_health_has_watch_v1';
 const PENDING_WRITES_KEY = '@zeal_health_pending_writes_v1';
 const MERGE_INTERVAL_MS = 10 * 60 * 1000;
@@ -462,7 +465,7 @@ export interface MergeDeps {
   workouts: (LoggedSession & { duration: number })[];
   runs: (LoggedSession & { durationSeconds: number; splits: Split[]; route: RoutePoint[]; isTentative?: boolean })[];
   applyWorkouts: (patches: Record<string, HealthPatch>) => void;
-  applyRuns: (patches: Record<string, HealthPatch & { splits?: Split[] }>) => void;
+  applyRuns: (patches: Record<string, HealthPatch & { splits?: Split[]; route?: RoutePoint[] }>) => void;
 }
 
 let merging = false;
@@ -492,7 +495,16 @@ export async function mergeFromHealth(deps: MergeDeps, opts: { force?: boolean }
       ...runs.map((r) => ({ run: r, target: toTarget(r, r.durationSeconds / 60) })),
       ...deps.workouts.map((w) => ({ run: null, target: toTarget(w, w.duration) })),
     ].filter((x): x is { run: (typeof runs)[number] | null; target: MergeTarget } => x.target !== null);
-    if (targets.length === 0) return 0;
+    // Runs whose own route has holes (the phone slept, or thinning once cut them) get the gaps
+    // filled from the watch's route. Each run is tried once.
+    const gapTriedRaw = await AsyncStorage.getItem(GAP_TRIED_KEY);
+    const gapTried = new Set<string>(gapTriedRaw ? (JSON.parse(gapTriedRaw) as string[]) : []);
+    const gapRuns = runs.filter((r) => {
+      if (gapTried.has(r.id) || !r.startTime || r.id.startsWith('health_') || r.isManualLog) return false;
+      const { start, end } = toSpan(r.startTime, r.durationSeconds / 60, r.endTime);
+      return start >= since && end <= now && routeHasHoles(r.route, start, end);
+    });
+    if (targets.length === 0 && gapRuns.length === 0) return 0;
 
     const sessions = await healthService.getRecentWorkouts(days, backfilled ? 100 : 600);
     // One Health workout belongs to one Zeal session.
@@ -500,7 +512,7 @@ export async function mergeFromHealth(deps: MergeDeps, opts: { force?: boolean }
     [...deps.runs, ...deps.workouts].forEach((l) => { if (l.healthWorkoutId) taken.add(l.healthWorkoutId); });
 
     const workoutPatches: Record<string, HealthPatch> = {};
-    const runPatches: Record<string, HealthPatch & { splits?: Split[] }> = {};
+    const runPatches: Record<string, HealthPatch & { splits?: Split[]; route?: RoutePoint[] }> = {};
     let sawData = sessions.length > 0;
 
     for (const { run, target } of targets) {
@@ -519,6 +531,17 @@ export async function mergeFromHealth(deps: MergeDeps, opts: { force?: boolean }
       }
     }
 
+    for (const r of gapRuns) {
+      const { start, end } = toSpan(r.startTime as string, r.durationSeconds / 60, r.endTime);
+      const own = r.healthWorkoutId ?? runPatches[r.id]?.healthWorkoutId;
+      const session = own ? sessions.find((x) => x.id === own) : matchSession({ start, end }, sessions);
+      if (!session) continue; // the watch's copy may not have arrived yet: try again next time
+      gapTried.add(r.id);
+      const fill = mergeRouteGaps(r.route, await routeFor(session.id), start, end);
+      if (fill) runPatches[r.id] = { ...runPatches[r.id], route: fill, healthWorkoutId: session.id };
+    }
+    if (gapRuns.length) await AsyncStorage.setItem(GAP_TRIED_KEY, JSON.stringify(Array.from(gapTried).slice(-300)));
+
     // Seeing a watch's workout beside a Zeal one means later saves should wait for it.
     if (taken.size > 0) await AsyncStorage.setItem(HAS_WATCH_KEY, '1');
     const changed = Object.keys(workoutPatches).length + Object.keys(runPatches).length;
@@ -527,7 +550,7 @@ export async function mergeFromHealth(deps: MergeDeps, opts: { force?: boolean }
     // Nothing readable at all may just mean access isn't granted yet; look back again next time.
     if (sawData) await AsyncStorage.setItem(BACKFILL_KEY, '1');
     lastMergeAt = now;
-    __DEV__ && console.log(`[HealthMerge] ${targets.length} checked, ${changed} updated`);
+    __DEV__ && console.log(`[HealthMerge] ${targets.length} checked, ${gapRuns.length} with route holes, ${changed} updated`);
     return changed;
   } catch (e) {
     __DEV__ && console.log('[HealthMerge] failed:', e);

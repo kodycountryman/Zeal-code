@@ -116,22 +116,9 @@ function perpendicularDistanceMeters(
  * @param toleranceMeters  Larger = more aggressive thinning. 5m is a good
  *                          default for run routes (GPS noise is ~3-10m).
  */
-/**
- * Evenly downsample a route to at most `maxPoints`, always keeping the first
- * and last points. Unlike Douglas-Peucker, this preserves the time
- * distribution of samples, so pace-over-time and elevation charts rendered
- * from stored history stay faithful — DP collapses straight stretches to a
- * few points, which starved those charts (and their render gates) of data.
- */
-export function downsampleRoute<T>(route: T[], maxPoints: number): T[] {
-  if (route.length <= maxPoints || maxPoints < 2) return route;
-  const out: T[] = [];
-  const step = (route.length - 1) / (maxPoints - 1);
-  for (let i = 0; i < maxPoints; i++) {
-    out.push(route[Math.round(i * step)]);
-  }
-  return out;
-}
+/** Thins a route to about `maxPoints` evenly in time, keeping sparse stretches whole (see routeThin.ts). */
+import { thinByTime } from '@/services/routeThin';
+export { downsampleRoute } from '@/services/routeThin';
 
 export function simplifyRoute<T extends { latitude: number; longitude: number }>(
   points: T[],
@@ -861,20 +848,21 @@ class RunTrackingService {
     this._checkAndRecordSplit();
 
     // ── Long-run safety: cap in-memory route size ─────────────────────
-    // A typical run captures one point every ~5 seconds. A 6-hour ultra
-    // would accumulate 4,300+ points; left unchecked, this slows down the
-    // map polyline render and grows AsyncStorage on every persist tick.
-    // Simplify in-place once we exceed the cap, preserving the most recent
-    // 200 points exactly so live splits + current-pace math stay accurate.
-    const ROUTE_SOFT_CAP = 2000;
+    // A foreground run records about one point a second, so a 6-hour ultra would pile up
+    // 20,000 points and slow the map and every save. Past the cap, older points are thinned
+    // BY TIME (one every 8 s) and the latest 200 stay exact for live splits and pace.
+    // Shape-based simplification (Douglas-Peucker) was used here before: on a run past ~35
+    // minutes it collapsed the whole first half into one point per straight road, which blanked
+    // the pace chart and skewed records.
+    const ROUTE_SOFT_CAP = 4000;
     const PRESERVE_RECENT = 200;
     if (this.state.route.length > ROUTE_SOFT_CAP) {
       const headLength = this.state.route.length - PRESERVE_RECENT;
       const head = this.state.route.slice(0, headLength);
       const tail = this.state.route.slice(headLength);
-      const simplifiedHead = simplifyRoute(head, 8);
-      this.state.route = [...simplifiedHead, ...tail];
-      __DEV__ && console.log(`[RunTracking] In-memory thinning: ${head.length} → ${simplifiedHead.length} head points (preserved ${tail.length} recent)`);
+      const thinnedHead = thinByTime(head, 8000);
+      this.state.route = [...thinnedHead, ...tail];
+      __DEV__ && console.log(`[RunTracking] In-memory thinning: ${head.length} → ${thinnedHead.length} head points (preserved ${tail.length} recent)`);
     }
 
     this._notify();

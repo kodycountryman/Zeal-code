@@ -73,4 +73,30 @@ test('splits: left alone without a route', () => {
   assert.strictEqual(M.splitsWithHeartRate(splits, [], every(0, 10, 1)), splits);
 });
 
+// Filling holes in Zeal's route from a watch's route.
+const rp = (sec, lat = 37) => ({ latitude: lat + sec * 1e-5, longitude: -122, timestamp: T(6, 0) + sec * 1000, accuracy: 5, speed: 3, pace: null });
+const secs = (from, to, step) => { const o = []; for (let t = from; t <= to; t += step) o.push(t); return o; };
+test('route holes: sparse Zeal points are a hole, steady ones are not', () => {
+  const start = T(6, 0), end = T(6, 0) + 600000;
+  assert.ok(M.routeHasHoles([rp(0), rp(120), rp(600)], start, end));
+  assert.ok(!M.routeHasHoles(secs(0, 600, 10).map((s) => rp(s)), start, end));
+  assert.ok(M.routeHasHoles(secs(200, 600, 10).map((s) => rp(s)), start, end), 'late start counts');
+});
+test('route fill: watch points land in the hole, Zeal points stay exactly as they were', () => {
+  const start = T(6, 0), end = T(6, 0) + 600000;
+  const zeal = [...secs(0, 100, 10), ...secs(400, 600, 10)].map((s) => rp(s));
+  const watchPts = secs(0, 600, 5).map((s) => rp(s, 38));
+  const out = M.mergeRouteGaps(zeal, watchPts, start, end);
+  zeal.forEach((z) => assert.ok(out.includes(z), 'every Zeal point is still there, untouched'));
+  const inHole = out.filter((p) => p.timestamp > T(6, 0) + 101000 && p.timestamp < T(6, 0) + 399000);
+  assert.ok(inHole.length > 50 && inHole.every((p) => p.latitude > 37.5), 'the hole is filled from the watch');
+  assert.strictEqual(out.length, zeal.length + inHole.length, 'nothing outside the hole is added');
+  for (let i = 1; i < out.length; i++) assert.ok(out[i].timestamp >= out[i - 1].timestamp);
+});
+test('route fill: nothing to add when there is no hole or the watch has no points there', () => {
+  const start = T(6, 0), end = T(6, 0) + 600000;
+  assert.strictEqual(M.mergeRouteGaps(secs(0, 600, 10).map((s) => rp(s)), secs(0, 600, 5).map((s) => rp(s, 38)), start, end), null);
+  assert.strictEqual(M.mergeRouteGaps([rp(0), rp(300), rp(600)], secs(700, 760, 5).map((s) => rp(s, 38)), start, end), null);
+});
+
 console.log(`health merge: ${passed} tests passed`);

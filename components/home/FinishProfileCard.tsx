@@ -7,14 +7,14 @@ import { radius } from '@/theme';
 import Button from '@/components/Button';
 import WheelPicker from '@/components/WheelPicker';
 import Drawer from '@/components/ui/Drawer';
-import { GroupedSection, OptionRow } from '@/components/drawers/GroupedList';
+import { GroupedSection, ListRow, OptionRow } from '@/components/drawers/GroupedList';
 import { drawerNative } from '@/theme/drawer';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import type { AppIconName } from '@/constants/iconMap';
 import { useAppContext, useZealTheme } from '@/context/AppContext';
 import type { Sex } from '@/context/AppContext';
 import { requestNotificationPermissions } from '@/services/notificationService';
-import { healthService } from '@/services/healthService';
+import { healthPermissionTip, healthService } from '@/services/healthService';
 import { FONT, TYPE_SIZE } from '@/theme/type';
 import { radiusStep } from '@/theme/shape';
 
@@ -228,6 +228,16 @@ function FinishProfileSheet({
         </View>
         <Text style={[styles.stepTitle, { color: colors.text }]}>{meta.title}</Text>
         <Text style={[styles.stepSub, { color: colors.textSecondary }]}>{meta.subtitle}</Text>
+
+        {step === 'health' && (
+          <>
+            <GroupedSection style={styles.choices} footer={healthPermissionTip()}>
+              <ListRow icon="moon" label="Sleep and heart rate" subtitle="Sharpen your readiness each day" />
+              <ListRow icon="scale" label="Weight" subtitle="Sets your starting weights" />
+              <ListRow icon="watch" label="Workouts" subtitle="Watch workouts come in; yours save back to Health" />
+            </GroupedSection>
+          </>
+        )}
 
         {step === 'name' && (
           <TextInput

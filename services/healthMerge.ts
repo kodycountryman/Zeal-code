@@ -151,3 +151,34 @@ export function mergePatch(
   patch.healthSource = sourceLabel(match?.sourceName ?? sampleSource);
   return patch;
 }
+
+/** A stretch with no recorded points longer than this is a hole worth filling from another device. */
+export const ROUTE_HOLE_MS = 45_000;
+
+/** True when the route has a hole, or stops well short of the session's start or end. */
+export function routeHasHoles(route: RoutePoint[], start: number, end: number): boolean {
+  if (route.length < 2) return false;
+  if (route[0].timestamp - start > ROUTE_HOLE_MS || end - route[route.length - 1].timestamp > ROUTE_HOLE_MS) return true;
+  for (let i = 1; i < route.length; i++) if (route[i].timestamp - route[i - 1].timestamp > ROUTE_HOLE_MS) return true;
+  return false;
+}
+
+/**
+ * Zeal's route with the points another device recorded added into the holes. Zeal's own points
+ * are never moved or dropped. Returns null when nothing could be added.
+ */
+export function mergeRouteGaps(zeal: RoutePoint[], other: RoutePoint[], start: number, end: number): RoutePoint[] | null {
+  if (zeal.length < 2 || other.length < 2) return null;
+  const sorted = [...other].sort((a, b) => a.timestamp - b.timestamp);
+  const holes: { from: number; to: number }[] = [];
+  if (zeal[0].timestamp - start > ROUTE_HOLE_MS) holes.push({ from: start, to: zeal[0].timestamp });
+  for (let i = 1; i < zeal.length; i++) {
+    if (zeal[i].timestamp - zeal[i - 1].timestamp > ROUTE_HOLE_MS) holes.push({ from: zeal[i - 1].timestamp, to: zeal[i].timestamp });
+  }
+  const tail = zeal[zeal.length - 1].timestamp;
+  if (end - tail > ROUTE_HOLE_MS) holes.push({ from: tail, to: end });
+  if (holes.length === 0) return null;
+  const added = sorted.filter((p) => holes.some((h) => p.timestamp > h.from + 1000 && p.timestamp < h.to - 1000));
+  if (added.length === 0) return null;
+  return [...zeal, ...added].sort((a, b) => a.timestamp - b.timestamp);
+}

@@ -16,6 +16,8 @@ import {
   METERS_PER_MILE,
 } from '@/types/run';
 
+/** The smallest distance the app shows: 0.01 mi. */
+const HUNDREDTH_MILE = METERS_PER_MILE / 100;
 const FIVE_K_METERS = 5000;
 const TEN_K_METERS = 10000;
 const HALF_MARATHON_METERS = 21097.5;
@@ -113,7 +115,7 @@ export function fastestTimes(run: RunLog): Partial<Record<RunPRType, number>> {
   return times;
 }
 
-/** Every record, worked out from the whole history. A tie stays with the earlier run. */
+/** Every record, worked out from the whole history. A tie stays with the earlier run, except longest distance, where a tie at the shown distance goes to the newer run. */
 export function computeAllPRs(history: RunLog[]): RunPR[] {
   return history
     .filter((r) => !r.isTentative && !isWalkRun(r))
@@ -154,6 +156,10 @@ export function detectNewPRs(run: RunLog, existingPRs: RunPR[]): RunPR[] {
       isBetter = true;
     } else if (isFasterIsBetter(type)) {
       isBetter = value < existing.value;
+    } else if (type === 'longest_distance') {
+      // Two runs that show the same distance (to 0.01 mi) are a tie, and the newer one holds it:
+      // a GPS 5.996 mi must not lose to a typed-in 6.00 mi.
+      isBetter = Math.round(value / HUNDREDTH_MILE) >= Math.round(existing.value / HUNDREDTH_MILE);
     } else {
       isBetter = value > existing.value;
     }

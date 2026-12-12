@@ -859,12 +859,55 @@ Waves:
 - Wave 2 (built 2026-12-12): with "Ask before importing" on (default, in Settings under the Health row), opening the app scans Health (last 30 days, at most every 3 hours) and opens a review sheet when something new exists: checklist, new ones ticked, 30 days / 6 months / 1 year / All picker, route sketch on runs, Import N or Not now. Skipped items are remembered and shown unticked later; they do not bring the sheet back alone. Import runs in batches with a progress bar and ends with a toast. Same de-duplication as the silent sync; Zeal's copy always wins. Settings also has "Review workouts to import". Seen on the simulator with sample rows only (Health has no data there); the real scan and import need a phone with Health data. Not yet: "Not imported" rows inside All Activity.
 - Wave 3 (built 2026-12-12): in All Activity, swipe a row left for a red Delete (asks first), press and hold for Share, Re-sync from Health (only when connected) and Delete; with Health connected, workouts Health has that Zeal does not appear at the top as "Not imported" with an Import button each (follows the Date, Search and Source filters). The Ask-before-importing switch shipped in wave 2. Seen on the simulator: swipe, long-press menu, Share; not exercised: Delete confirm, Re-sync and Not imported rows (they need Health data on a phone). Hide from stats was skipped by the owner decision and is in the Parking lot.
 
-Also shipped 2026-12-12 (run fixes): tap the map on a run summary opens a full-screen map; the pace chart shades stretches with no GPS. Still open: why the first half of a run had no GPS, and records that look wrong after a run recorded on both Zeal and a watch.
+Also shipped 2026-12-12 (run fixes): tap the map on a run summary opens a full-screen map; the pace chart shades stretches with no GPS.
+Run fixes found from the owner's 6.00 mi run recorded on Zeal and an Amazfit (2026-12-12, read from the cloud copy):
+- Cause of the blank first half: while recording, Zeal kept at most 2,000 points and past that ran shape-based simplification on everything older. A 6 mile run at one point a second crosses that around halfway, so the first half became one point per straight road (100 to 250 seconds apart). Now older points are thinned by time (one every 8 s) at 4,000 points, so nothing collapses. The saved copy was also thinned by position, which kept sparse stretches sparse; it is now thinned by time (`services/routeThin.ts`), so a sparse stretch keeps all its points.
+- Best of both: runs already saved with holes get the watch's route added into the holes, never moving or replacing Zeal's own points (`mergeRouteGaps`, runs once per run when the Health copy arrives). Heart rate and calories were already merged this way.
+- Records: the cloud shows Fastest 5K 28:07 matches Zeal's full-resolution GPS (the thinned copy gives 28:23, slower, so Zeal was not flattering itself). Longest distance: the run (5.996 mi) lost to a typed-in 6.00 mi from Dec 5 although both show 6.00 mi; two runs that show the same distance now go to the newer one. Fastest times still keep the earlier run on a tie.
+- Not fixed: this run's own saved distance and splits were never wrong (they are totalled while running); only the route shape and chart were. If the Amazfit shows a different 5K or distance than Zeal, that is two devices measuring differently, not a bug.
+
+Quick updates 2026-12-12 (owner asked, outside the waves): the splash image is now the blue logo (native splash, shows after the next native build); the login screen's logo is the blue lockup (`assets/images/logo-blue.png`, no longer a remote orange image); the Connect Health step (Home card) and Settings now tell people to tap "Turn On All" before Apple's sheet opens, because an app cannot pre-tick that sheet. A fade or left-to-right sweep from orange to blue on app open was tried and dropped: the blue layer would not draw reliably over the native splash.
 
 Done when:
 - [ ] Wave 1 seen on the simulator (drawer, Type picker, workout and run detail opened from it, expanded run map)
 - [ ] Waves 2 and 3 built and seen
 - [ ] `tsc`, `audit:theme`, `audit:drawers`, `audit:runs`, `check:release` pass
+
+### Phase 34: Remodel the finish screens and Insights
+Status: **PLANNED**, not started (owner asked 2026-12-12). Ask tappable questions before the first wave.
+
+Owner asks:
+- Remodel the post-workout drawer and the post-run drawer (what you see right after you finish).
+- Remodel every tab in the Insights drawer.
+- Quick links from other drawers straight to the matching Insights tab (for example from a run summary to the run insights, from a workout summary to its muscle or volume tab).
+- A friend's feedback is to be added right after the Phase 33 run-records fixes (owner will share it).
+
+Done when:
+- [ ] Owner has answered the design questions and approved a layout per screen
+- [ ] Post-workout and post-run drawers rebuilt on the shared drawer pieces
+- [ ] Each Insights tab rebuilt, and linkable
+- [ ] Links from other drawers open the right Insights tab
+- [ ] `tsc`, `audit:theme`, `audit:drawers`, `check:release` pass
+
+### Phase 35: Injury-smart workouts (from a friend's feedback)
+Status: **PLANNED**, not started. Owner put it ahead of Phase 28 wave 3, after Phase 33 signs off (2026-12-12).
+
+What the friend found (a tester with shoulder, neck, lower back, hip, knee and ankle ticked): a 60 min push day became 2 tricep exercises. Today any movement tagged for a ticked area is removed (`services/safety.ts`), nothing replaces it and nothing is explained.
+
+Owner decisions (2026-12-12):
+- Each body area gets a level: **Avoid** (movement removed) or **Be careful** (kept, in a gentler form). Default for a newly ticked area is Be careful, so ticking many areas does not gut the workout.
+- One switch under Health picks the style for Be careful: **Safer exercise** or **Lighter weight**. Default Safer exercise; falls back to Lighter weight when no safe swap exists.
+- Lighter weight means about 60% of normal load, 12 to 15 reps, slow tempo, never to failure, with a one-line tip on the exercise.
+- Always fill to the chosen workout time: when safe options run short, pad with the gentlest safe exercises rather than shrinking the workout.
+- Not chosen (left out for now): a "why this changed" note on the workout, and a warning when 4 or more areas are ticked.
+- Needs checking before building: the exercise data has a `substitutes` field that looks empty, so safer swaps may need data work first.
+
+Done when:
+- [ ] Per-area Avoid / Be careful in the About Me drawer
+- [ ] Safer-exercise and Lighter-weight styles work and fall back correctly
+- [ ] A push day with shoulder ticked stays a full push day
+- [ ] A workout is never shorter than the chosen time because of the filter (test in `audit:safety`)
+- [ ] `tsc`, `audit:theme`, `audit:drawers`, `check:release` pass
 
 ### Not scheduled
 - Dev tools: tab bar breaker, live font reload, the other breaker panels

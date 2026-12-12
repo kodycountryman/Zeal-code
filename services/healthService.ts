@@ -787,3 +787,10 @@ class HealthService {
 }
 
 export const healthService = new HealthService();
+
+/** What to tell someone right before the system Health sheet opens: apps cannot pre-tick its switches. */
+export function healthPermissionTip(): string {
+  return Platform.OS === 'ios'
+    ? 'On the next screen, tap "Turn On All" at the top so Zeal can read everything it needs.'
+    : 'On the next screen, tick "Allow all" so Zeal can read everything it needs.';
+}

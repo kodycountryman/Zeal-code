@@ -3,6 +3,7 @@ const assert = require('assert');
 const { require: req } = require('./harness.js');
 const P = req('services/runPRService.ts');
 const D = req('services/runDeletions.ts');
+const T = req('services/routeThin.ts');
 
 const MILE = 1609.344;
 // A straight route at a steady pace.
@@ -52,8 +53,19 @@ test('an unsaved run counts for nothing', () => {
 test('fastest times saved with the run win over its thinned route', () => {
   assert.strictEqual(record([{ ...short, bests: { fastest_mile: 400 } }], 'fastest_mile').value, 400);
 });
-test('a tie stays with the earlier run', () => {
-  assert.strictEqual(record([run('b', 5, 3), run('a', 4, 3)], 'longest_distance').runId, 'a');
+test('a tie on fastest time stays with the earlier run', () => {
+  const a = { ...run('a', 4, 3.2), bests: { fastest_5k: 1700 } };
+  const b = { ...run('b', 5, 3.2), bests: { fastest_5k: 1700 } };
+  assert.strictEqual(record([b, a], 'fastest_5k').runId, 'a');
+});
+test('longest distance: the same distance to 0.01 mi goes to the newer run', () => {
+  // A GPS 5.996 mi after a typed-in 6.00 mi shows the same, so it takes the record.
+  const typed = run('typed', 4, 6, 600, { route: [], distanceMeters: 6 * MILE });
+  const gps = run('gps', 6, 6, 540, { distanceMeters: 5.996 * MILE });
+  assert.strictEqual(record([typed, gps], 'longest_distance').runId, 'gps');
+  // A clearly shorter one (5.98 mi) does not.
+  const shorter = run('shorter', 7, 6, 540, { distanceMeters: 5.98 * MILE });
+  assert.strictEqual(record([typed, gps, shorter], 'longest_distance').runId, 'gps');
 });
 
 test('a walk never sets a record, even a longer one', () => {
@@ -75,6 +87,33 @@ test('Apple Health cannot re-import a deleted run under another id', () => {
 });
 test('deletions from two devices merge without doubles', () => {
   assert.strictEqual(D.mergeDeleted(gone, gone, [D.rememberDeleted(long)]).length, 2);
+});
+
+// Thinning a saved route: sparse stretches keep their points, dense ones shrink.
+const pts = (times) => times.map((t, i) => ({ latitude: 37 + i * 1e-5, longitude: -122, timestamp: t }));
+test('thin route: a run short of the limit is returned whole', () => {
+  const r = pts([0, 1000, 2000]);
+  assert.strictEqual(T.downsampleRoute(r, 10), r);
+});
+test('thin route: a sparse first half keeps its points and the dense half shrinks', () => {
+  const times = [];
+  for (let t = 0; t < 1_620_000; t += 15_000) times.push(t);            // 27 min, a point every 15 s
+  for (let t = 1_620_000; t <= 3_300_000; t += 1_000) times.push(t);    // 28 min, one a second
+  const out = T.downsampleRoute(pts(times), 300);
+  assert.ok(out.length <= 301, `kept ${out.length}`);
+  assert.strictEqual(out[0].timestamp, 0);
+  assert.strictEqual(out[out.length - 1].timestamp, 3_300_000);
+  const firstHalf = out.filter((p) => p.timestamp < 1_620_000);
+  assert.strictEqual(firstHalf.length, 108, 'every sparse point stays');
+  for (let i = 1; i < out.length; i++) assert.ok(out[i].timestamp - out[i - 1].timestamp <= 30_000, 'no long jump introduced');
+});
+
+test('live thinning by time never leaves a long jump, however straight the road', () => {
+  const times = []; for (let t = 0; t <= 3_300_000; t += 1000) times.push(t);
+  const out = T.thinByTime(pts(times), 8000);
+  assert.ok(out.length < 450, `kept ${out.length}`);
+  assert.strictEqual(out[out.length - 1].timestamp, 3_300_000);
+  for (let i = 1; i < out.length; i++) assert.ok(out[i].timestamp - out[i - 1].timestamp <= 9000);
 });
 
 console.log(`run records: ${passed} tests passed`);

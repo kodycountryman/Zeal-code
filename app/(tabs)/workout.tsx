@@ -4129,6 +4129,9 @@ export default function WorkoutScreen() {
     return { done, total: trackable.length };
   }, [workout, tracking.exerciseLogs, ctx.coreFinisher, ctx.addCardio]);
 
+  // Edit floats on the first group header's line when there is one; otherwise it gets its own slim row.
+  const floatEdit = !editMode && !tracking.isWorkoutActive && !!workout?.workout?.[0]?.groupType;
+
   // Last set logged: offer the cool-down (only when the cool-down option is on).
   const coolOfferedRef = useRef(false);
   useEffect(() => {
@@ -4620,9 +4623,11 @@ export default function WorkoutScreen() {
             </View>}
           </View>}
 
-          {/* One quiet line: summary / progress on the left, plain Edit / Done on the right. */}
+          {/* One quiet line: summary / progress on the left, plain Edit / Done on the right. With a
+              group header on the first row, Edit floats on that header's line; without one it gets
+              its own slim row ("6 exercises   Edit") so it never overlaps or clips. */}
           {activePanel === 1 && !!workout && (
-            <View style={[styles.editRow, !editMode && !tracking.isWorkoutActive && styles.editRowFloat]}>
+            <View style={[styles.editRow, floatEdit && styles.editRowFloat]}>
               <View style={styles.editRowProgress}>
                 {tracking.isWorkoutActive && exerciseProgress.total > 0 && !editMode && (
                   <View style={styles.progressDots}>
@@ -4642,7 +4647,9 @@ export default function WorkoutScreen() {
                     ? 'Drag to reorder · tap a rest to change it'
                     : tracking.isWorkoutActive && exerciseProgress.total > 0
                       ? `${exerciseProgress.done} of ${exerciseProgress.total} exercises`
-                      : ''}
+                      : !floatEdit
+                        ? `${workout?.workout?.length ?? 0} exercises`
+                        : ''}
                 </Text>
               </View>
               <TouchableOpacity
@@ -4653,7 +4660,7 @@ export default function WorkoutScreen() {
                 }}
                 activeOpacity={0.6}
                 hitSlop={{ top: 12, bottom: 12, left: 16, right: 8 }}
-                style={[styles.editTextBtn, !editMode && !tracking.isWorkoutActive && styles.editTextBtnFloat, !editMode && !tracking.isWorkoutActive && !workout?.workout?.[0]?.groupType && styles.editTextBtnFloatNoHeader]}
+                style={[styles.editTextBtn, floatEdit && styles.editTextBtnFloat]}
                 testID="edit-workout"
                 accessibilityRole="button"
                 accessibilityLabel={editMode ? 'Finish editing' : 'Edit workout'}
@@ -5912,8 +5919,6 @@ const styles = StyleSheet.create({
   editRowProgress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   editRowFloat: { height: 0, minHeight: 0, marginTop: 0, zIndex: 2 },
   editTextBtnFloat: { position: 'absolute', right: 18, top: 6 },
-  // No group label on the first row: sit in the gap above it, clear of the row's chevron.
-  editTextBtnFloatNoHeader: { top: -16 },
   editTextBtn: { height: 30, justifyContent: 'center', paddingLeft: 12 },
   addRowWrap: { position: 'relative', marginHorizontal: 16, marginTop: 6, marginBottom: 16 },
   addRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 54, borderRadius: workoutRadius.tray, borderCurve: 'continuous', borderWidth: 1.5, borderStyle: 'dashed' },

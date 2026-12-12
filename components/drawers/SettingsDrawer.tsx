@@ -27,7 +27,7 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { showProGate, PRO_GOLD, PRO_STYLES_SET } from '@/services/proGate';
 import { useZealTheme, useAppContext, type NotifPrefs } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
-import { healthService } from '@/services/healthService';
+import { healthPermissionTip, healthService } from '@/services/healthService';
 import { loadHealthReview, useHealthReview, useHealthSyncStatus } from '@/services/healthSync';
 import { mapHealthActivityToZealStyle, useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useRun } from '@/context/RunContext';
@@ -315,6 +315,12 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
       );
       return;
     }
+    const go = await confirm({
+      title: Platform.OS === 'ios' ? 'Connect Apple Health' : 'Connect Health Connect',
+      message: healthPermissionTip(),
+      confirmLabel: 'Continue',
+    });
+    if (!go) return;
     setHealthConnecting(true);
     try {
       const result = await healthService.requestPermissions();

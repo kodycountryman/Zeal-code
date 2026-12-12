@@ -229,7 +229,7 @@ export default function LoginScreen() {
           <View style={styles.logoBlock}>
             <Animated.View style={[styles.logoWrap, { transform: [{ scale: logoScale }] }]}>
               <Image
-                source={{ uri: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/xstmi3v2rshzl2exxxh6k' }}
+                source={require('@/assets/images/logo-blue.png')}
                 style={styles.logoImage}
                 resizeMode="contain"
               />
