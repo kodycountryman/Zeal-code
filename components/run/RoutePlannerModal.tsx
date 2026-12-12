@@ -3,7 +3,9 @@ import { ActivityIndicator, Modal, Platform, StyleSheet, Text, TouchableOpacity,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import MapGlassButton from '@/components/run/MapGlassButton';
-import Chip from '@/components/Chip';
+import GlassCard from '@/components/GlassCard';
+import GlassSegments from '@/components/run/GlassSegments';
+import GlassIconButton from '@/components/run/GlassIconButton';
 import Button from '@/components/Button';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
@@ -32,7 +34,7 @@ import { defaultRouteName, saveRoute } from '@/services/savedRoutes';
 import { FONT, IOS_TEXT } from '@/theme/type';
 import { space } from '@/theme';
 import { circle, radiusStep } from '@/theme/shape';
-import { ROUTE_LINE, WHITE, black, white, withAlpha } from '@/theme/color';
+import { ROUTE_LINE, WHITE, black } from '@/theme/color';
 import { swatch } from '@/theme/palette';
 
 function loadMaps(): any {
@@ -319,7 +321,6 @@ export default function RoutePlannerModal({
   const markers = useMemo(() => (route ? routeMarkers(route.points, units) : []), [route, units]);
   const durationSec = route ? estimateDurationSec(route.distanceMeters, paceSecPerMeter) : 0;
   const roundBtn = [styles.btn, { backgroundColor: colors.card, borderColor: colors.border }];
-  const panelBg = isDark ? withAlpha(swatch.iosGray6, 0.92) : white(0.94);
   const loopMode = mode !== 'tap';
   const targetLabel = formatRouteDistance(targetMeters, units);
 
@@ -385,86 +386,73 @@ export default function RoutePlannerModal({
           </MapGlassButton>
         </View>
 
-        <View style={[styles.panel, { bottom: insets.bottom + space[3], backgroundColor: panelBg }]}>
-          <View style={styles.row}>
-            {MODES.map((m) => (
-              <Chip
-                key={m.key}
-                label={m.label}
-                variant="selectable"
-                selected={mode === m.key}
-                onPress={() => pickMode(m.key)}
-                style={styles.flex}
-                testID={`planner-mode-${m.key}`}
-              />
-            ))}
-          </View>
+        <GlassCard shell radius={radiusStep.r30} style={[styles.panel, { bottom: insets.bottom + space[3] }]}>
+          <GlassSegments
+            options={MODES.map((m) => ({ key: m.key, label: m.label, testID: `planner-mode-${m.key}` }))}
+            value={mode}
+            onChange={pickMode}
+          />
 
           {loopMode && (
-            <>
-              <View style={styles.row}>
-                {LOOP_PRESETS.map((p) => (
-                  <Chip
-                    key={p.label}
-                    label={p.label}
-                    variant="selectable"
-                    selected={Math.abs(targetMeters - p.meters) < 1}
-                    onPress={() => pickTarget(p.meters)}
-                    style={styles.flex}
-                  />
-                ))}
-              </View>
-              <View style={styles.stepper}>
-                <TouchableOpacity style={roundBtn} onPress={() => stepTarget(-1)} accessibilityRole="button" accessibilityLabel="Shorter" testID="planner-shorter">
-                  <PlatformIcon name="minus" size={18} color={colors.text} />
-                </TouchableOpacity>
-                <Text style={[styles.stepperValue, { color: colors.text }]}>{targetLabel}</Text>
-                <TouchableOpacity style={roundBtn} onPress={() => stepTarget(1)} accessibilityRole="button" accessibilityLabel="Longer" testID="planner-longer">
-                  <PlatformIcon name="plus" size={18} color={colors.text} />
-                </TouchableOpacity>
-              </View>
-            </>
+            <GlassSegments
+              compact
+              options={LOOP_PRESETS.map((p) => ({ key: p.label, label: p.label }))}
+              value={LOOP_PRESETS.find((p) => Math.abs(targetMeters - p.meters) < 1)?.label ?? null}
+              onChange={(label) => {
+                const preset = LOOP_PRESETS.find((p) => p.label === label);
+                if (preset) pickTarget(preset.meters);
+              }}
+            />
           )}
 
-          <View style={styles.statsRow}>
-            {route ? (
-              <Text style={[styles.stats, { color: colors.text }]} testID="planner-stats">
-                {formatRouteDistance(route.distanceMeters, units)}
-                <Text style={{ color: colors.textMuted }}>{`  ·  ${formatRouteDuration(durationSec)}`}</Text>
-              </Text>
-            ) : (
-              <Text style={[styles.hint, { color: colors.textMuted }]}>
-                {!available
-                  ? 'Route planning needs the latest version of the app.'
-                  : loopMode
-                    ? waypoints.length || here
-                      ? 'Pick a distance. Tap the map to move the start.'
-                      : 'Allow location, or tap the map to choose a start.'
-                    : 'Tap the map to add points. The line follows streets and paths.'}
-              </Text>
-            )}
+          <View style={styles.infoRow}>
+            <View style={styles.infoText}>
+              {route ? (
+                <Text style={[styles.stats, { color: colors.text }]} testID="planner-stats">
+                  {formatRouteDistance(route.distanceMeters, units)}
+                  <Text style={[styles.statsTime, { color: colors.textMuted }]}>{`  ${formatRouteDuration(durationSec)}`}</Text>
+                </Text>
+              ) : (
+                <Text style={[styles.hint, { color: colors.textMuted }]}>
+                  {!available
+                    ? 'Route planning needs the latest version of the app.'
+                    : loopMode
+                      ? waypoints.length || here
+                        ? 'Pick a distance, or tap the map to move the start.'
+                        : 'Allow location, or tap the map to choose a start.'
+                      : 'Tap the map to add points. The line follows streets and paths.'}
+                </Text>
+              )}
+              {error ? <Text style={[styles.error, { color: colors.textMuted }]}>{error}</Text> : null}
+            </View>
             {busy && <ActivityIndicator color={colors.textMuted} />}
+            {loopMode && (
+              <View style={styles.stepper}>
+                <GlassIconButton icon="minus" label="Shorter" onPress={() => stepTarget(-1)} testID="planner-shorter" />
+                <Text style={[styles.stepperValue, { color: colors.text }]}>{targetLabel}</Text>
+                <GlassIconButton icon="plus" label="Longer" onPress={() => stepTarget(1)} testID="planner-longer" />
+              </View>
+            )}
           </View>
-          {error && <Text style={[styles.error, { color: colors.textMuted }]}>{error}</Text>}
 
-          <View style={styles.row}>
+          <View style={styles.actions}>
             {loopMode ? (
-              <Button
-                label="Shuffle"
+              <GlassIconButton
                 icon="shuffle"
-                variant="secondary"
-                size="md"
+                label="Shuffle"
                 onPress={() => void generate(mode as 'loop' | 'out_and_back', targetMeters, true)}
                 disabled={busy}
                 testID="planner-shuffle"
               />
             ) : (
-              <Button label="Undo" icon="rotate-ccw" variant="secondary" size="md" onPress={undo} disabled={waypoints.length === 0 || busy} testID="planner-undo" />
+              <GlassIconButton icon="rotate-ccw" label="Undo" onPress={undo} disabled={waypoints.length === 0 || busy} testID="planner-undo" />
             )}
-            <Button label="Clear" variant="secondary" size="md" onPress={clear} disabled={!route && waypoints.length === 0} testID="planner-clear" />
-            <Button label="Save" icon="save" variant="primary" size="md" onPress={save} disabled={!route || busy} testID="planner-save" />
+            <GlassIconButton icon="trash" label="Clear" onPress={clear} disabled={!route && waypoints.length === 0} testID="planner-clear" />
+            <View style={styles.flex}>
+              <Button label="Save route" icon="save" variant="primary" size="md" fullWidth onPress={save} disabled={!route || busy} testID="planner-save" />
+            </View>
           </View>
-        </View>
+        </GlassCard>
       </View>
     </Modal>
   );
@@ -474,15 +462,17 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   topRow: { position: 'absolute', left: space[3], right: space[3], flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   btn: { ...circle(34), borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  panel: { position: 'absolute', left: space[3], right: space[3], borderRadius: radiusStep.r26, padding: space[3], gap: space[3] },
-  row: { flexDirection: 'row', gap: space[2], alignItems: 'center' },
+  panel: { position: 'absolute', left: space[3], right: space[3], padding: space[3], gap: space[3] },
   flex: { flex: 1 },
-  stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[4] },
-  stepperValue: { ...IOS_TEXT.title3, ...FONT.bold, minWidth: 96, textAlign: 'center', fontVariant: ['tabular-nums'] },
-  statsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 28 },
+  infoRow: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 44 },
+  infoText: { flex: 1, gap: 2 },
   stats: { ...IOS_TEXT.title2, ...FONT.bold, fontVariant: ['tabular-nums'] },
-  hint: { ...IOS_TEXT.subheadline, ...FONT.regular, flex: 1 },
-  error: { ...IOS_TEXT.footnote, ...FONT.regular },
+  statsTime: { ...IOS_TEXT.callout, ...FONT.medium },
+  hint: { ...IOS_TEXT.subheadline, ...FONT.regular },
+  error: { ...IOS_TEXT.caption1, ...FONT.regular },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  stepperValue: { ...IOS_TEXT.subheadline, ...FONT.semibold, minWidth: 64, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   pin: { ...circle(16), borderWidth: 2 },
   mile: { ...circle(20), borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   mileText: { ...IOS_TEXT.caption1, ...FONT.bold, color: black(1) },

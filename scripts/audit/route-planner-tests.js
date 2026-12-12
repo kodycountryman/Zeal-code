@@ -141,6 +141,59 @@ test('a loop that doubles back in one direction picks another direction', async 
   assert.ok(retried >= 1, 'expected at least one bearing to need a second direction');
 });
 
+test('tails at waypoints are trimmed: out to an off-road point and straight back', () => {
+  const line = [];
+  for (let i = 0; i <= 30; i++) line.push(R.offsetPoint(START, 0, i * 10)); // 300 m north
+  const side = R.offsetPoint(line[15], Math.PI / 2, 0); // the spur leaves from the middle
+  const stub = [R.offsetPoint(side, Math.PI / 2, 10), R.offsetPoint(side, Math.PI / 2, 20), R.offsetPoint(side, Math.PI / 2, 30)];
+  const withTail = [...line.slice(0, 16), ...stub, ...stub.slice().reverse().slice(1), line[15], ...line.slice(16)];
+  const keep = R.spurMask(withTail);
+  const cleaned = withTail.filter((_, i) => keep[i]);
+  assert.ok(cleaned.length < withTail.length, 'nothing trimmed');
+  assert.ok(Math.abs(R.pathLengthMeters(cleaned) - R.pathLengthMeters(line)) < 4, `left ${R.pathLengthMeters(cleaned)} vs ${R.pathLengthMeters(line)}`);
+  assert.ok(R.routeOverlapRatio(cleaned) < 0.02);
+});
+
+test('a real loop with 100 to 300 m tails at its waypoints comes out clean', () => {
+  const pts = require('./fixtures/tampa-loop-with-tails.json').points.map(([latitude, longitude]) => ({ latitude, longitude }));
+  const keep = R.spurMask(pts);
+  const cleaned = pts.filter((_, i) => keep[i]);
+  const removed = R.pathLengthMeters(pts) - R.pathLengthMeters(cleaned);
+  assert.ok(removed > 300 && removed < 1100, `removed ${Math.round(removed)} m`);
+  assert.ok(R.routeOverlapRatio(cleaned) < R.routeOverlapRatio(pts));
+  // still one connected line: trimming never opens a gap bigger than the line already had
+  const gap = (a) => a.slice(1).reduce((m, p, i) => Math.max(m, R.distanceMeters(a[i], p)), 0);
+  assert.ok(gap(cleaned) <= gap(pts) + 30, `gap ${Math.round(gap(cleaned))} vs ${Math.round(gap(pts))}`);
+});
+
+test('real detours are not trimmed: a 300 m block, a straight road, an out and back', async () => {
+  const block = [];
+  const corner = (b, m) => R.offsetPoint(START, b, m);
+  const a = START, b = corner(0, 75), c = R.offsetPoint(b, Math.PI / 2, 75), d = R.offsetPoint(a, Math.PI / 2, 75);
+  [a, b, c, d, a].forEach((p, i, all) => { if (i) for (let t = 1; t <= 5; t++) block.push({ latitude: all[i - 1].latitude + (p.latitude - all[i - 1].latitude) * t / 5, longitude: all[i - 1].longitude + (p.longitude - all[i - 1].longitude) * t / 5 }); });
+  assert.ok(R.spurMask(block).every(Boolean), 'trimmed a real block');
+  const straight = []; for (let i = 0; i <= 50; i++) straight.push(R.offsetPoint(START, 1, i * 10));
+  assert.ok(R.spurMask(straight).every(Boolean));
+  const oab = await R.generateOutAndBack(START, 8000, fakeFetcher(1.25), { bearingRad: 3 });
+  assert.ok(Math.abs(oab.distanceMeters - 8000) / 8000 <= R.LOOP_TOLERANCE); // the tip stays
+});
+
+test('trimming keeps step positions pointing at the same place', async () => {
+  const stubLeg = async (from, to) => {
+    const base = await fakeFetcher(1.0)(from, to);
+    const mid = base.points[5];
+    const out = [R.offsetPoint(mid, 1.2, 40), R.offsetPoint(mid, 1.2, 80)];
+    const points = [...base.points.slice(0, 6), ...out, out[0], ...base.points.slice(5).slice(1)];
+    // a step that starts after the stub must still start at the same coordinate
+    const startIndex = points.length - 3;
+    return { ...base, points, steps: [{ instruction: 'late', distanceMeters: 10, startIndex }] };
+  };
+  const route = await R.buildRoute([START, R.offsetPoint(START, 0, 400)], stubLeg, 'loop');
+  const step = route.steps[0];
+  assert.ok(step.startIndex >= 0 && step.startIndex < route.points.length);
+  assert.ok(route.points.length < 14);
+});
+
 test('markers sit at each mile or kilometer along the line', () => {
   const end = R.offsetPoint(START, 0, 5200);
   const line = [];

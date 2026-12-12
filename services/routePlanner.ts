@@ -102,6 +102,57 @@ export function offsetPoint(origin: LatLng, bearingRad: number, meters: number):
   return { latitude: toDeg(lat2), longitude: ((toDeg(lon2) + 540) % 360) - 180 };
 }
 
+// ─── Cleaning the line ─────────────────────────────────────────────────────
+
+const TAIL_ALLOWANCE = 1.12;
+const SPUR_MAX_PATH_METERS = 700;
+const SPUR_MAX_REACH_METERS = 350;
+const SPUR_RETURN_METERS = 35;
+const SPUR_RETRACE_METERS = 45;
+
+/**
+ * Removes the little tails a route gets at its waypoints: a waypoint sits off the road, so
+ * the line runs out to it and straight back along the same stub. A spur is a stretch of
+ * at most ~700 m that leaves a point, never gets more than ~350 m from it, comes back to within
+ * 35 m of it, and walks back over the road it went out on (the way back may run a few metres to
+ * one side). Returns which points to keep.
+ */
+export function spurMask(points: LatLng[]): boolean[] {
+  const keep = points.map(() => true);
+  let i = 0;
+  while (i < points.length - 2) {
+    let travelled = 0;
+    let reach = 0;
+    let cut = -1;
+    for (let j = i + 1; j < points.length && travelled <= SPUR_MAX_PATH_METERS; j++) {
+      travelled += distanceMeters(points[j - 1], points[j]);
+      const away = distanceMeters(points[i], points[j]);
+      reach = Math.max(reach, away);
+      if (reach > SPUR_MAX_REACH_METERS) break;
+      if (j > i + 1 && away <= SPUR_RETURN_METERS && reach > SPUR_RETURN_METERS) {
+        // Back near the start: only a spur when the way back follows the way out.
+        const mid = i + Math.floor((j - i) / 2);
+        let retraced = true;
+        for (let k = mid + 1; k < j && retraced; k++) {
+          let nearest = Infinity;
+          for (let m = i; m <= mid; m++) nearest = Math.min(nearest, distanceMeters(points[k], points[m]));
+          if (nearest > SPUR_RETRACE_METERS) retraced = false;
+        }
+        if (retraced) cut = j;
+      }
+    }
+    if (cut > i) {
+      // Keep the point we left from and drop the stub including where it came back.
+      for (let k = i + 1; k <= cut; k++) keep[k] = false;
+      keep[cut] = i + 1 === cut ? true : false;
+      i = cut;
+    } else {
+      i++;
+    }
+  }
+  return keep;
+}
+
 // ─── Building a route from waypoints ───────────────────────────────────────
 
 function newId(): string {
@@ -140,13 +191,34 @@ export async function buildRoute(
     distance += leg.distanceMeters;
     duration += leg.durationSec;
   }
+  // Only generated loops are cleaned: an out-and-back tip is a spur by shape, and a detour the
+  // runner tapped in is theirs to keep.
+  let cleanPoints = points;
+  let cleanSteps = steps;
+  if (kind === 'loop') {
+    const keep = spurMask(points);
+    if (keep.some((k) => !k)) {
+      const newIndex: number[] = [];
+      let count = 0;
+      cleanPoints = [];
+      points.forEach((p, i) => {
+        newIndex.push(count);
+        if (keep[i]) {
+          cleanPoints.push(p);
+          count++;
+        }
+      });
+      cleanSteps = steps.map((st) => ({ ...st, startIndex: Math.min(newIndex[st.startIndex] ?? 0, cleanPoints.length - 1) }));
+      distance = Math.max(0, distance - (pathLengthMeters(points) - pathLengthMeters(cleanPoints)));
+    }
+  }
   return {
     id: newId(),
     name,
     kind,
     waypoints,
-    points,
-    steps,
+    points: cleanPoints,
+    steps: cleanSteps,
     distanceMeters: distance,
     durationSec: duration,
     createdAt: Date.now(),
@@ -325,7 +397,8 @@ export async function generateLoop(
 ): Promise<PlannedRoute | null> {
   const first = options.bearingRad ?? Math.random() * 2 * Math.PI;
   const tolerance = options.tolerance ?? LOOP_TOLERANCE;
-  const radius = targetMeters / (2 * Math.PI * DETOUR_FACTOR);
+  // Start a little wide: trimming the tails at the waypoints takes roughly a tenth off the line.
+  const radius = (targetMeters / (2 * Math.PI * DETOUR_FACTOR)) * TAIL_ALLOWANCE;
   let best: PlannedRoute | null = null;
   let bestScore = Infinity;
   for (let d = 0; d < LOOP_DIRECTIONS; d++) {
