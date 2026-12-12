@@ -33,6 +33,9 @@ interface Props {
   /** Idle only: open the route planner / the saved routes. */
   onPlanRoute?: () => void;
   onSavedRoutes?: () => void;
+  /** The route picked for this run (guided turns), with a way to drop it. */
+  chosenRoute?: { name: string; distanceLabel: string } | null;
+  onClearRoute?: () => void;
   onClose: () => void;
   settings: RunWalkSettings | undefined;
   onSave: (settings: RunWalkSettings) => void;
@@ -51,7 +54,7 @@ interface Props {
   };
 }
 
-export default function RunWalkDrawer({ visible, intervalsOn, intervalsForced, onIntervalsOnChange, onVoiceChange, onPlanRoute, onSavedRoutes, onClose, settings, onSave, units, voiceOn, planHasIntervals, live }: Props) {
+export default function RunWalkDrawer({ visible, intervalsOn, intervalsForced, onIntervalsOnChange, onVoiceChange, onPlanRoute, onSavedRoutes, chosenRoute, onClearRoute, onClose, settings, onSave, units, voiceOn, planHasIntervals, live }: Props) {
   const [draft, setDraft] = useState(settings ?? DEFAULT_RUN_WALK);
   const [custom, setCustom] = useState(false);
   const [liveOn, setLiveOn] = useState(false);
@@ -178,6 +181,9 @@ export default function RunWalkDrawer({ visible, intervalsOn, intervalsForced, o
 
       {!live && onPlanRoute ? (
         <GroupedSection title="Routes" footer="Plan a loop or a route on the map. Loops and saved routes are part of Zeal Pro.">
+          {chosenRoute ? (
+            <ListRow icon="flag" label={chosenRoute.name} subtitle={`${chosenRoute.distanceLabel} · turn by turn on your next run`} value="Remove" onPress={() => onClearRoute?.()} testID="run-setup-chosen-route" />
+          ) : null}
           <ListRow icon="compass" label="Plan a route" chevron onPress={() => { close(); onPlanRoute(); }} testID="run-setup-plan-route" />
           {onSavedRoutes ? (
             <ListRow icon="bookmark" label="Saved routes" chevron onPress={() => { close(); onSavedRoutes(); }} testID="run-setup-saved-routes" />

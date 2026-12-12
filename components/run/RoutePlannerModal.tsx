@@ -66,6 +66,8 @@ interface Props {
   /** A free user touched a Pro action (loops, save, saved routes). */
   onProGate: () => void;
   onOpenSaved: () => void;
+  /** Follow this route on the next run (guided turns). Pro. */
+  onRunRoute: (route: PlannedRoute) => void;
   /** Open with this route already drawn (a saved route, or a past run). */
   initialRoute?: PlannedRoute | null;
 }
@@ -79,6 +81,7 @@ export default function RoutePlannerModal({
   hasPro,
   onProGate,
   onOpenSaved,
+  onRunRoute,
   initialRoute,
 }: Props) {
   const { colors, isDark } = useZealTheme();
@@ -562,9 +565,23 @@ export default function RoutePlannerModal({
             )}
             <GlassIconButton icon="trash" label="Clear" onPress={clear} disabled={!route && waypoints.length === 0} testID="planner-clear" />
             <View style={styles.flex}>
-              <Button label="Save route" icon="save" variant="primary" size="md" fullWidth onPress={save} disabled={!route || busy} testID="planner-save" />
+              <Button label="Save route" icon="save" variant="secondary" size="md" fullWidth onPress={save} disabled={!route || busy} testID="planner-save" />
             </View>
           </View>
+          <Button
+            label="Run this route"
+            icon="play"
+            variant="primary"
+            size="md"
+            fullWidth
+            onPress={() => {
+              if (!route) return;
+              if (!hasPro) onProGate();
+              else onRunRoute(route);
+            }}
+            disabled={!route || busy}
+            testID="planner-run"
+          />
         </GlassCard>
       </View>
     </Modal>

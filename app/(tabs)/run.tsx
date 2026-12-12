@@ -29,7 +29,11 @@ import ExpandedMapModal from '@/components/run/ExpandedMapModal';
 import RoutePlannerModal from '@/components/run/RoutePlannerModal';
 import SavedRoutesDrawer from '@/components/drawers/SavedRoutesDrawer';
 import { registerRoutePlannerOpener } from '@/services/routePlannerOpener';
-import { usualPaceSecPerMeter, type PlannedRoute } from '@/services/routePlanner';
+import RouteGuidanceBanner from '@/components/run/RouteGuidanceBanner';
+import { getPlanDayRouteId, loadPlanDayRoutes } from '@/services/planDayRoutes';
+import { getSavedRoutes, loadSavedRoutes } from '@/services/savedRoutes';
+import { attachGuidance, chooseGuidedRoute, detachGuidance, getChosenRoute, loadGuidedRoute, useGuidedRoute } from '@/services/guidedRoute';
+import { formatRouteDistance, usualPaceSecPerMeter, type PlannedRoute } from '@/services/routePlanner';
 import LiveRunControls from '@/components/run/LiveRunControls';
 import TreadmillPanel from '@/components/run/TreadmillPanel';
 import RunSummary from '@/components/run/RunSummary';
@@ -239,6 +243,21 @@ export default function RunScreen() {
   const [prModalVisible, setPRModalVisible] = useState(false);
   const [mapExpanded, setMapExpanded] = useState(false);
   // Route planner (Phase 28): the planner, its saved list, and the route it opens with.
+  // Guided run: the route picked for this run. It follows the live GPS from the service, so it
+  // keeps speaking with the screen locked; here it is only started and stopped with the run.
+  const guided = useGuidedRoute();
+  useEffect(() => { void loadGuidedRoute(); }, [run.status]);
+  const guidanceWasActive = useRef(false);
+  useEffect(() => {
+    const active = run.status === 'running' || run.status === 'paused';
+    if (active) {
+      guidanceWasActive.current = true;
+      if (hasPro && !run.isTreadmillMode && guided.route) attachGuidance(run.preferences.units);
+    } else if (guidanceWasActive.current) {
+      guidanceWasActive.current = false;
+      detachGuidance(true);
+    }
+  }, [run.status, run.isTreadmillMode, run.preferences.units, hasPro, guided.route]);
   const [plannerVisible, setPlannerVisible] = useState(false);
   const [plannerRoute, setPlannerRoute] = useState<PlannedRoute | null>(null);
   const [savedRoutesVisible, setSavedRoutesVisible] = useState(false);
@@ -433,6 +452,14 @@ export default function RunScreen() {
       targetDistanceMeters = advent.targetDay.miles * METERS_PER_MILE;
     }
 
+    // A route linked to today's plan day guides the run, unless one was picked by hand.
+    if (planDayId && hasPro && !run.isTreadmillMode && !getChosenRoute()) {
+      await Promise.all([loadSavedRoutes(), loadPlanDayRoutes()]);
+      const linkedId = getPlanDayRouteId(planDayId);
+      const linked = linkedId ? getSavedRoutes().find((r) => r.id === linkedId) : null;
+      if (linked) chooseGuidedRoute(linked);
+    }
+
     const ok = await run.startRun({
       runType: planLinkedRunType,
       runWalk: intervalsOn,
@@ -462,7 +489,7 @@ export default function RunScreen() {
     } else if (!isTreadmill) {
       setPermissionStatus('granted');
     }
-  }, [run, selectedRunType, intervalsOn, ctx, advent]);
+  }, [run, selectedRunType, intervalsOn, ctx, advent, hasPro]);
 
   // Ending is a press-and-hold on the dock's End button (the hold is the confirmation),
   // so there is no alert here.
@@ -866,6 +893,8 @@ export default function RunScreen() {
       onVoiceChange={(on) => run.updatePreferences({ audioCuesEnabled: on })}
       onPlanRoute={() => openPlanner()}
       onSavedRoutes={() => (hasPro ? openSavedRoutes() : showProGate('routePlanner', openPaywall))}
+      chosenRoute={guided.route ? { name: guided.route.name || 'Planned route', distanceLabel: formatRouteDistance(guided.route.distanceMeters, run.preferences.units) } : null}
+      onClearRoute={() => chooseGuidedRoute(null)}
       live={isActive ? {
         active: !!run.intervalSnapshot?.hasIntervals,
         goalMeters: run.liveMetrics.goalMeters ?? null,
@@ -909,6 +938,10 @@ export default function RunScreen() {
         {adventLook ? <AdventRunWrap /> : null}
         {isZeal && <ZealBackground />}
         <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+          {/* A guided run: the next turn sits above the map. */}
+          {!run.isTreadmillMode && guided.live && (
+            <RouteGuidanceBanner units={run.preferences.units} style={styles.guidanceBanner} />
+          )}
           {/* Outdoor runs: the map sits at the very top, as its own card. */}
           {!run.isTreadmillMode && (
             <View style={[styles.liveMapSlot, styles.liveMapFill, denseLive && styles.liveMapDense]}>
@@ -1237,6 +1270,13 @@ export default function RunScreen() {
         hasPro={hasPro}
         onProGate={() => showProGate('routePlanner', openPaywall)}
         onOpenSaved={openSavedRoutes}
+        onRunRoute={(route) => {
+          // Switching route mid-run starts the new guidance; before a run it is picked for the next one.
+          if (guided.live) detachGuidance(false);
+          chooseGuidedRoute(route);
+          setPlannerVisible(false);
+          toast.success(run.status === 'idle' ? 'Route ready' : 'Following route', run.status === 'idle' ? 'Press Start to be guided along it.' : undefined);
+        }}
         initialRoute={plannerRoute}
       />
       <SavedRoutesDrawer
@@ -1336,6 +1376,7 @@ function runBadgeToAchievement(b: RunBadge): Achievement {
 }
 
 const styles = StyleSheet.create({
+  guidanceBanner: { marginHorizontal: GUTTER, marginTop: space[2] },
   liveMapSlot: { paddingHorizontal: GUTTER, paddingVertical: space[2] },
   fill: { flex: 1 },
   liveMapFill: { flex: 1, minHeight: LIVE_MAP_MIN_HEIGHT },

@@ -9,7 +9,7 @@
     "lint": "expo lint",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "audit:runs": "node scripts/audit/run-records-tests.js && node scripts/audit/run-walk-tests.js && node scripts/audit/voice-tests.js && node scripts/audit/session-graph-tests.js && node scripts/audit/advent-tests.js && node scripts/audit/route-planner-tests.js",
+    "audit:runs": "node scripts/audit/run-records-tests.js && node scripts/audit/run-walk-tests.js && node scripts/audit/voice-tests.js && node scripts/audit/session-graph-tests.js && node scripts/audit/advent-tests.js && node scripts/audit/route-planner-tests.js && node scripts/audit/route-guidance-tests.js",
     "check:release": "node scripts/check-release-flags.js",
     "eas-build-pre-install": "node scripts/check-release-flags.js",
     "postinstall": "node scripts/patch-native-event-emitter.js && node scripts/patch-modal-presenter.js && bash scripts/patch-expo-constants-ios.sh",

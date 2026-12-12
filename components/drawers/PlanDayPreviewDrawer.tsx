@@ -20,6 +20,12 @@ import { planStamp } from '@/services/planLoad';
 import { formatPace } from '@/services/runTrackingService';
 import { METERS_PER_KM, METERS_PER_MILE } from '@/types/run';
 import { drawerNative } from '@/theme/drawer';
+import { useSubscription } from '@/context/SubscriptionContext';
+import { showProGate } from '@/services/proGate';
+import { askChoice, notice } from '@/services/confirm';
+import { formatRouteDistance } from '@/services/routePlanner';
+import { loadSavedRoutes, useSavedRoutes } from '@/services/savedRoutes';
+import { loadPlanDayRoutes, planDayKey, setPlanDayRoute, usePlanDayRoutes } from '@/services/planDayRoutes';
 import { space } from '@/theme/shape';
 
 const PLAN_DAY_CACHE_PREFIX = '@zeal_plan_day_workout_';
@@ -89,6 +95,11 @@ export default function PlanDayPreviewDrawer({ visible, onClose, onClosePlan, da
   const run = useRun();
   const router = useRouter();
   const { setMode: setTrainMode } = useTrain();
+
+  const { hasPro, openPaywall } = useSubscription();
+  const savedRoutes = useSavedRoutes();
+  const dayRoutes = usePlanDayRoutes();
+  useEffect(() => { void loadSavedRoutes(); void loadPlanDayRoutes(); }, []);
 
   const [workout, setWorkout] = useState<GeneratedWorkout | null>(null);
   const [loading, setLoading] = useState(false);
@@ -248,6 +259,27 @@ export default function PlanDayPreviewDrawer({ visible, onClose, onClosePlan, da
     else sections.push({ title: 'Exercises', items: [item.exercise], single: true });
   }
 
+  // A planned run can carry a saved route; Start Run on that day then begins guided (Pro).
+  const dayKey = isRunDay ? planDayKey((ctx.activeRunPlan ?? ctx.activePlan)?.id, day.date) : null;
+  const linkedRoute = dayKey ? savedRoutes.find((r) => r.id === dayRoutes[dayKey]) ?? null : null;
+  const pickRoute = () => {
+    if (!dayKey) return;
+    if (!hasPro) { showProGate('routePlanner', openPaywall); return; }
+    if (savedRoutes.length === 0) {
+      void notice('No saved routes yet', 'Plan a route on the Run tab and tap Save, then pick it here.');
+      return;
+    }
+    const recent = [...savedRoutes].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6);
+    askChoice('Route for this run', undefined, [
+      ...recent.map((r) => ({
+        // Default names already carry the distance; a renamed route gets it added.
+        label: /\d/.test(r.name) ? r.name : `${r.name || 'Route'} · ${formatRouteDistance(r.distanceMeters, run.preferences.units)}`,
+        onPress: () => { void setPlanDayRoute(dayKey, r.id); },
+      })),
+      ...(linkedRoute ? [{ label: 'Remove route', destructive: true, onPress: () => { void setPlanDayRoute(dayKey, null); } }] : []),
+    ]);
+  };
+
   const startLabel = isRunDay ? (isTodayRunDay ? 'Start This Run' : 'Open Run Tab') : 'Start This Workout';
 
   return (
@@ -275,6 +307,15 @@ export default function PlanDayPreviewDrawer({ visible, onClose, onClosePlan, da
         {isRunDay && runDistance ? <ListRow label="Distance" value={runDistance} /> : null}
         {isRunDay && runPace ? <ListRow label="Pace" value={runPace} /> : null}
         {isRunDay && day.run_type ? <ListRow label="Run type" value={toTitle(day.run_type)} /> : null}
+        {isRunDay && dayKey ? (
+          <ListRow
+            label="Route"
+            value={linkedRoute ? linkedRoute.name || 'Planned route' : 'Choose'}
+            chevron
+            onPress={pickRoute}
+            testID="plan-day-route"
+          />
+        ) : null}
       </GroupedSection>
 
       {fatigued.length > 0 ? (

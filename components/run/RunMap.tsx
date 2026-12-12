@@ -7,7 +7,8 @@ import { RoutePoint } from '@/types/run';
 import * as Location from 'expo-location';
 import { FONT } from '@/theme/type';
 import { space, TOUCH_MIN } from '@/theme';
-import { WHITE, white, black, ROUTE_LINE } from '@/theme/color';
+import { WHITE, white, black, ROUTE_LINE, withAlpha } from '@/theme/color';
+import { useGuidedRoute } from '@/services/guidedRoute';
 import { swatch } from '@/theme/palette';
 import { radiusStep, radius } from '@/theme/shape';
 
@@ -112,6 +113,11 @@ export default function RunMap({ route, compact = false, followRunner = true, on
   // centre, so a pinch to zoom in or out sticks.
   const mapReady = useRef(false);
   const zoomUntil = useRef<number | null>(null);
+
+  // A guided run draws its planned line lighter under the live one; the idle map previews the
+  // route picked for the next run. Past-run thumbnails (fitRoute) never show it.
+  const guided = useGuidedRoute();
+  const plannedLine = fitRoute ? null : (guided.line ?? (idle ? guided.route : null))?.points ?? null;
 
   const lastPoint = route.length > 0 ? route[route.length - 1] : null;
   const firstPoint = route.length > 0 ? route[0] : null;
@@ -293,6 +299,16 @@ export default function RunMap({ route, compact = false, followRunner = true, on
         pitchEnabled={!still}
         rotateEnabled={!still}
       >
+        {plannedLine && plannedLine.length >= 2 && (
+          <Polyline
+            coordinates={plannedLine}
+            strokeColor={withAlpha(ROUTE_LINE, 0.4)}
+            strokeWidth={compact ? 4 : 7}
+            lineCap="round"
+            lineJoin="round"
+          />
+        )}
+
         {polylineCoords.length >= 2 && (
           <Polyline
             coordinates={polylineCoords}
