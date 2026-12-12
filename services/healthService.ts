@@ -212,6 +212,10 @@ class HealthService {
             AHK.Constants.Permissions.HeartRateVariability,
             AHK.Constants.Permissions.SleepAnalysis,
             AHK.Constants.Permissions.Weight,
+            // Shown beside a run or workout's heart rate graph.
+            AHK.Constants.Permissions.Vo2Max,
+            // The map a watch or phone saved with a run or walk.
+            AHK.Constants.Permissions.WorkoutRoute,
           ],
           write: [
             AHK.Constants.Permissions.Workout,
@@ -467,6 +471,20 @@ class HealthService {
     return { steps, activeCalories, restingHeartRate: restingBpm ?? recentHeartRate, hrvMs, sleepHours, bodyWeightLbs };
   }
 
+  /** The newest VO2 max (ml/kg/min) in the 30 days up to `date`. iOS only. */
+  async getVo2Max(date: Date): Promise<number | null> {
+    const day = 86400000;
+    return this._ahk(
+      (ahk, done) => ahk.getVo2MaxSamples({
+        startDate: new Date(date.getTime() - 30 * day).toISOString(),
+        endDate: new Date(date.getTime() + day).toISOString(),
+        ascending: false,
+        limit: 1,
+      }, done),
+      (res: any[]) => (res[0]?.value > 0 ? Math.round(res[0].value as number) : null),
+    );
+  }
+
   /** Every heart rate reading between two times. iOS only. */
   async getHeartRateSamples(start: Date, end: Date): Promise<{ t: number; bpm: number; sourceName?: string }[]> {
     const samples = await this._ahk(
@@ -474,6 +492,30 @@ class HealthService {
       (res: any[]) => res.map((r) => ({ t: new Date(r.startDate).getTime(), bpm: r.value as number, sourceName: r.sourceName as string | undefined })),
     );
     return samples ?? [];
+  }
+
+  /** The GPS route Health holds for one workout (iOS), oldest point first. Empty when it has none. */
+  async getWorkoutRoute(workoutId: string): Promise<{ latitude: number; longitude: number; altitude: number | null; timestamp: number }[]> {
+    if (Platform.OS !== 'ios' || !this._appleHealthKit || !this.isConnected()) return [];
+    return new Promise((resolve) => {
+      try {
+        this._appleHealthKit.getWorkoutRouteSamples({ id: workoutId }, (err: any, results: any) => {
+          const rows: any[] = Array.isArray(results?.data?.locations) ? results.data.locations : [];
+          if (err || rows.length === 0) { resolve([]); return; }
+          resolve(rows
+            .map((r) => ({
+              latitude: Number(r.latitude),
+              longitude: Number(r.longitude),
+              altitude: typeof r.altitude === 'number' ? r.altitude : null,
+              timestamp: new Date(r.timestamp).getTime(),
+            }))
+            .filter((r) => isFinite(r.latitude) && isFinite(r.longitude))
+            .sort((a, b) => a.timestamp - b.timestamp));
+        });
+      } catch {
+        resolve([]);
+      }
+    });
   }
 
   async getRecentWorkouts(days: number = 7, limit: number = 100): Promise<HealthWorkoutSession[]> {

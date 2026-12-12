@@ -5,6 +5,7 @@ import {
   heartStats,
   matchSession,
   mergePatch,
+  metersBetween,
   needsMerge,
   sourceLabel,
   splitsWithHeartRate,
@@ -69,7 +70,7 @@ export interface SyncDeps {
   }[]) => number;
   importRuns: (items: {
     id: string; startDate: string; endDate: string; durationSeconds: number;
-    distanceMeters: number; calories?: number; source: string;
+    distanceMeters: number; calories?: number; source: string; route?: RoutePoint[];
   }[]) => number;
   mapStyle: (activityType: string) => string;
 }
@@ -139,6 +140,7 @@ export async function syncFromHealth(deps: SyncDeps, opts: { force?: boolean } =
           distanceMeters: s.distanceMeters as number,
           calories: s.calories,
           source,
+          route: await routeFor(s.id),
         });
       } else {
         workoutItems.push({
@@ -169,6 +171,54 @@ export async function syncFromHealth(deps: SyncDeps, opts: { force?: boolean } =
     inFlight = false;
     useHealthSyncStatus.setState({ syncing: false });
   }
+}
+
+// ─── Routes ──────────────────────────────────────────────────────────────
+
+const ROUTE_POINTS = 300;
+const ROUTE_TRIED_KEY = '@zeal_health_route_tried_v1';
+const ROUTE_BACKFILL_PER_SYNC = 8;
+
+/** A Health route as Zeal route points, thinned. Empty when Health has none. */
+async function routeFor(workoutId: string): Promise<RoutePoint[]> {
+  const raw = await healthService.getWorkoutRoute(workoutId);
+  const points: RoutePoint[] = raw.map((p, i) => {
+    const prev = raw[i - 1];
+    const meters = prev ? metersBetween(prev, p) : 0;
+    const seconds = prev ? (p.timestamp - prev.timestamp) / 1000 : 0;
+    return {
+      latitude: p.latitude, longitude: p.longitude, altitude: p.altitude, timestamp: p.timestamp, accuracy: null,
+      speed: seconds > 0 ? meters / seconds : null,
+      pace: meters > 0 && seconds > 0 ? seconds / meters : null,
+    };
+  });
+  if (points.length <= ROUTE_POINTS) return points;
+  const step = (points.length - 1) / (ROUTE_POINTS - 1);
+  return Array.from({ length: ROUTE_POINTS }, (_, i) => points[Math.round(i * step)]);
+}
+
+/** Gives runs imported from Health earlier, before routes were read, their map. Never touches Zeal's own routes. */
+export async function fillRoutesFromHealth(deps: {
+  runs: { id: string; route: RoutePoint[] }[];
+  applyRuns: (patches: Record<string, { route: RoutePoint[] }>) => void;
+}): Promise<number> {
+  if (!healthService.isConnected()) return 0;
+  const triedRaw = await AsyncStorage.getItem(ROUTE_TRIED_KEY);
+  const tried = new Set<string>(triedRaw ? (JSON.parse(triedRaw) as string[]) : []);
+  const todo = deps.runs
+    .filter((r) => r.id.startsWith('health_') && r.route.length === 0 && !tried.has(r.id))
+    .slice(0, ROUTE_BACKFILL_PER_SYNC);
+  if (todo.length === 0) return 0;
+  const patches: Record<string, { route: RoutePoint[] }> = {};
+  for (const r of todo) {
+    const route = await routeFor(r.id.slice('health_'.length));
+    tried.add(r.id);
+    if (route.length >= 2) patches[r.id] = { route };
+  }
+  await AsyncStorage.setItem(ROUTE_TRIED_KEY, JSON.stringify(Array.from(tried).slice(-500)));
+  const n = Object.keys(patches).length;
+  if (n) deps.applyRuns(patches);
+  return n;
 }
 
 // ─── Merging Health data into sessions Zeal already has ─────────────────────

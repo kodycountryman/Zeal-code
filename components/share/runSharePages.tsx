@@ -8,7 +8,7 @@ import {
 } from '@/components/share/shareParts';
 import { formatPace, paceToSecondsPerKm, paceToSecondsPerMile } from '@/services/runTrackingService';
 import { METERS_PER_KM, METERS_PER_MILE, type RunLog, type RunType } from '@/types/run';
-import { WHITE, black, white } from '@/theme/color';
+import { WHITE, black, white, ROUTE_LINE } from '@/theme/color';
 import { swatch } from '@/theme/palette';
 import { space } from '@/theme/shape';
 import { FONT, TYPE_SIZE } from '@/theme/type';
@@ -29,7 +29,7 @@ const DARK_MAP_STYLE = [
 
 const TITLES: Record<RunType, string> = {
   easy: 'Easy run', tempo: 'Tempo run', interval: 'Intervals', long_run: 'Long run', race: 'Race',
-  fartlek: 'Fartlek', recovery: 'Recovery run', hill_repeats: 'Hill repeats', progression: 'Progression run', free: '',
+  fartlek: 'Fartlek', recovery: 'Recovery run', hill_repeats: 'Hill repeats', progression: 'Progression run', walk: 'Walk', free: '',
 };
 
 function runTitle(log: RunLog): string {
@@ -212,7 +212,7 @@ function RouteMap({ log, accent }: { log: RunLog; accent: string }) {
         customMapStyle={Platform.OS === 'android' ? DARK_MAP_STYLE : undefined}
         userInterfaceStyle="dark"
       >
-        <Polyline coordinates={log.route.map((p) => ({ latitude: p.latitude, longitude: p.longitude }))} strokeColor={accent} strokeWidth={5} lineCap="round" lineJoin="round" />
+        <Polyline coordinates={log.route.map((p) => ({ latitude: p.latitude, longitude: p.longitude }))} strokeColor={ROUTE_LINE} strokeWidth={5} lineCap="round" lineJoin="round" />
       </MapView>
     </View>
   );

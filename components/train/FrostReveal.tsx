@@ -1,6 +1,6 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { BlurView } from 'expo-blur';
+import Blur from '@/components/ui/Blur';
 import * as Haptics from 'expo-haptics';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
@@ -72,7 +72,7 @@ export default function FrostReveal({
         accessibilityRole="button"
         accessibilityLabel={`${eyebrow}. ${title} ${subtitle}`}
       >
-        <BlurView intensity={isDark ? 38 : 30} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+        <Blur intensity={isDark ? 38 : 30} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
         <View style={[StyleSheet.absoluteFill, { backgroundColor: isDark ? withAlpha(swatch.gray900, 0.45) : withAlpha(swatch.gray25, 0.45) }]} />
         <Animated.View style={[compact ? styles.copyCompact : styles.copy, { opacity: copyOpacity }]}>
           {!compact && (

@@ -34,7 +34,7 @@ import Animated, {
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BreakerGlass } from '@/components/BreakerGlass';
-import { BlurView } from 'expo-blur';
+import Blur from '@/components/ui/Blur';
 import { useRouter, usePathname } from 'expo-router';
 import RunDockControls from '@/components/run/RunDockControls';
 import { useRunDock } from '@/services/runDock';
@@ -323,7 +323,7 @@ export default function FloatingDock() {
             activeOpacity={0.82}
             style={styles.resumePillTouchable}
           >
-            <BlurView
+            <Blur
               intensity={isDark ? 70 : 55}
               tint={dockBlurTint}
               style={[styles.resumePill, { borderColor: `${accent}50`, shadowColor: accent }]}
@@ -335,7 +335,7 @@ export default function FloatingDock() {
               </Text>
               <Text style={[styles.resumePillTimer, { color: accent }]}>{fmtElapsed(liveElapsed)}</Text>
               <PlatformIcon name="chevron-up" size={13} color={colors.textSecondary} />
-            </BlurView>
+            </Blur>
           </TouchableOpacity>
         )}
 
@@ -441,7 +441,7 @@ export default function FloatingDock() {
             {/* Backdrop fades in/out with the same animation as the items */}
             <RNAnimated.View style={[StyleSheet.absoluteFill, { opacity: fadeAnim }]}>
               {Platform.OS !== 'web' ? (
-                <BlurView
+                <Blur
                   intensity={isDark ? 55 : 40}
                   tint={isDark ? 'dark' : 'light'}
                   style={StyleSheet.absoluteFill}

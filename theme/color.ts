@@ -330,6 +330,8 @@ export const TRAINING_SPLITS: Record<string, string[]> = {
 
 /** Fixed brand orange: tab bar, Play, FAB, Pro surfaces. Never follows the accent pick. */
 export const BRAND_ORANGE = Colors.brand.primary;
+/** Burnt orange for the path line on run maps. Fixed: never follows the accent pick or the theme. */
+export const ROUTE_LINE = '#cc5500';
 /** White for text and icons on accent / brand fills (buttons, the Play circle). */
 export const ON_ACCENT = '#ffffff';
 /** Advent candy cane (seasonal Start Run button). */

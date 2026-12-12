@@ -89,7 +89,7 @@ export function heartStats(samples: HeartSample[], start: number, end: number): 
   return { avg: Math.round(sum / inside.length), max: Math.round(Math.max(...inside.map((s) => s.bpm))) };
 }
 
-function metersBetween(a: RoutePoint, b: RoutePoint): number {
+export function metersBetween(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }): number {
   const rad = Math.PI / 180;
   const dLat = (b.latitude - a.latitude) * rad;
   const dLon = (b.longitude - a.longitude) * rad;

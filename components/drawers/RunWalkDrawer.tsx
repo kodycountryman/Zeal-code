@@ -23,6 +23,13 @@ const MEASURES = [{ title: 'Time' }, { title: 'Distance' }];
 
 interface Props {
   visible: boolean;
+  /** Use these intervals on the next run, whatever its type. */
+  intervalsOn: boolean;
+  /** An Intervals run always uses them. */
+  intervalsForced: boolean;
+  onIntervalsOnChange: (on: boolean) => void;
+  /** The voice-cue setting (the same one as in Run Settings). */
+  onVoiceChange: (on: boolean) => void;
   onClose: () => void;
   settings: RunWalkSettings | undefined;
   onSave: (settings: RunWalkSettings) => void;
@@ -30,11 +37,23 @@ interface Props {
   voiceOn: boolean;
   /** Today's plan run brings its own intervals, which win over these. */
   planHasIntervals: boolean;
+  /** On a run in progress: changes apply to that run from now, not to the next one. */
+  live?: {
+    /** Intervals are running right now. */
+    active: boolean;
+    goalMeters: number | null;
+    onApplyIntervals: (settings: RunWalkSettings) => void;
+    onStopIntervals: () => void;
+    onGoal: (meters: number | null) => void;
+  };
 }
 
-export default function RunWalkDrawer({ visible, onClose, settings, onSave, units, voiceOn, planHasIntervals }: Props) {
+export default function RunWalkDrawer({ visible, intervalsOn, intervalsForced, onIntervalsOnChange, onVoiceChange, onClose, settings, onSave, units, voiceOn, planHasIntervals, live }: Props) {
   const [draft, setDraft] = useState(settings ?? DEFAULT_RUN_WALK);
   const [custom, setCustom] = useState(false);
+  const [liveOn, setLiveOn] = useState(false);
+  const [goalOn, setGoalOn] = useState(false);
+  const [goalUnits, setGoalUnits] = useState(3);
   const { colors } = useZealTheme();
 
   useEffect(() => {
@@ -42,23 +61,57 @@ export default function RunWalkDrawer({ visible, onClose, settings, onSave, unit
     const saved = settings ?? DEFAULT_RUN_WALK;
     setDraft(saved);
     setCustom(presetIndex(saved) < 0);
+    if (live) {
+      setLiveOn(live.active);
+      setGoalOn(live.goalMeters !== null);
+      setGoalUnits(live.goalMeters ? Math.round((live.goalMeters / perUnit(units)) * 10) / 10 : 3);
+    }
     // Only when it opens: a save or sync while it's open must not undo edits.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
   const close = () => {
-    if (JSON.stringify(draft) !== JSON.stringify(settings ?? DEFAULT_RUN_WALK)) onSave(draft);
+    const changed = JSON.stringify(draft) !== JSON.stringify(settings ?? DEFAULT_RUN_WALK);
+    if (changed) onSave(draft);
+    if (live) {
+      if (liveOn && (!live.active || changed)) live.onApplyIntervals(draft);
+      else if (!liveOn && live.active) live.onStopIntervals();
+      const goal = goalOn ? Math.round(goalUnits * perUnit(units)) : null;
+      if (goal !== live.goalMeters) live.onGoal(goal);
+    }
     onClose();
   };
   const update = (changes: Partial<RunWalkSettings>) => setDraft((d) => ({ ...d, ...changes }));
   const selected = custom ? -1 : presetIndex(draft);
 
   return (
-    <Drawer visible={visible} onClose={close} title="Intervals" onDone={close} doneTestID="run-walk-done" expand>
+    <Drawer visible={visible} onClose={close} title={live ? 'Adjust Run' : 'Run Setup'} onDone={close} doneTestID="run-walk-done" expand>
       <GroupedSection
-        title="Run and walk"
-        footer={planHasIntervals ? "Today's plan run has its own intervals, so those are used for it." : undefined}
+        title="Intervals"
+        footer={live
+          ? 'Intervals begin the moment you tap Done. Distance so far stays a normal run.'
+          : planHasIntervals
+          ? "Today's plan run has its own intervals, so those are used for it."
+          : intervalsForced
+            ? 'An Intervals run always uses these.'
+            : 'Turn on to use run and walk intervals on this run.'}
       >
+        <SwitchRow
+          label="Use intervals"
+          value={live ? liveOn : intervalsForced || intervalsOn}
+          onValueChange={(on) => { if (live) setLiveOn(on); else if (!intervalsForced) onIntervalsOnChange(on); }}
+          testID="run-walk-use-intervals"
+        />
+        <SwitchRow
+          label="Spoken callouts"
+          subtitle="Same setting as voice cues in Run Settings"
+          value={voiceOn}
+          onValueChange={onVoiceChange}
+          testID="run-walk-voice"
+        />
+      </GroupedSection>
+
+      <GroupedSection title="Run and walk">
         {RUN_WALK_PRESETS.map((p, i) => (
           <OptionRow
             key={`${p.run}-${p.walk}`}
@@ -102,6 +155,23 @@ export default function RunWalkDrawer({ visible, onClose, settings, onSave, unit
           />
         ) : null}
       </GroupedSection>
+
+      {live ? (
+        <GroupedSection title="Goal" footer="Set or change the distance you are aiming for on this run.">
+          <SwitchRow label="Distance goal" value={goalOn} onValueChange={setGoalOn} testID="run-live-goal-switch" />
+          {goalOn ? (
+            <SliderRow
+              label="Distance"
+              valueText={distanceLabel(goalUnits * perUnit(units), units)}
+              value={goalUnits}
+              minimumValue={0.5}
+              maximumValue={units === 'metric' ? 42 : 26}
+              step={0.5}
+              onValueChange={setGoalUnits}
+            />
+          ) : null}
+        </GroupedSection>
+      ) : null}
 
       <Text style={[styles.note, { color: colors.textSecondary }]}>
         {voiceOn ? 'Each switch is spoken.' : 'Voice cues are muted, so switches are not spoken.'} A buzz counts down the last 3 seconds of a timed step.

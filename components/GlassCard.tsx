@@ -3,7 +3,7 @@ import React from 'react';
 import { View, StyleSheet, TouchableOpacity, type StyleProp, type ViewStyle, type LayoutChangeEvent } from 'react-native';
 import { GlassView } from '@/modules/zeal-glass-view/src';
 import { useZealTheme } from '@/context/AppContext';
-import { IS_IOS_27, LIQUID_GLASS_CARDS } from '@/constants/platform';
+import { IS_IOS_27, LIGHT_LOOK, LIQUID_GLASS_CARDS } from '@/constants/platform';
 import { useBreaker } from '@/services/breakers';
 import GlassEdge from '@/components/GlassEdge';
 import { card as cardTheme } from '@/theme';
@@ -46,16 +46,17 @@ export default function GlassCard({
   const cardGlassOn = useBreaker('cardGlass');
   const liquidOn = useBreaker('liquidCards');
   const liquid = IS_IOS_27 && LIQUID_GLASS_CARDS && liquidOn && variant === 'glass';
-  const showGlass = (variant === 'glass' && cardGlassOn) || shell;
+  // The lighter look: no live blur, a solid card.
+  const showGlass = !LIGHT_LOOK && ((variant === 'glass' && cardGlassOn) || shell);
 
   const shellFill = isDark ? cardTheme.shellFill.dark : cardTheme.shellFill.light;
   const cardStyle: StyleProp<ViewStyle> = [
     styles.base,
     shell
-      ? { backgroundColor: shellFill, borderWidth: 0, borderRadius: radius }
+      ? { backgroundColor: LIGHT_LOOK ? colors.card : shellFill, borderWidth: 0, borderRadius: radius }
       : liquid
         ? { backgroundColor: colors.card }
-        : { borderColor, backgroundColor: variant === 'glass' && cardGlassOn ? tint : colors.card },
+        : { borderColor, backgroundColor: variant === 'glass' && cardGlassOn && !LIGHT_LOOK ? tint : colors.card },
     style,
     shell ? { borderWidth: 0, borderColor: 'transparent' } : null,
     // Last, so callers' own border/shadow styles can't put an outline on the glass.

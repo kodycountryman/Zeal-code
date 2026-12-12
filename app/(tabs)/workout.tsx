@@ -27,7 +27,7 @@ import {
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { BlurView } from 'expo-blur';
+import Blur from '@/components/ui/Blur';
 import { useFocusEffect, useLocalSearchParams, router } from 'expo-router';
 import { useZealTheme, useAppContext, type ExercisePreference } from '@/context/AppContext';
 import { resolvePushPullLegs, isAutoPPL } from '@/utils/training';
@@ -188,6 +188,25 @@ function getExecutionSuffix(ex: WorkoutExercise): string {
   if (logic === 'per_side') return ' /side';
   if (logic === 'alternating') return ' alt';
   return '';
+}
+
+/**
+ * The line under an exercise title: weight · sets×reps. Once sets are logged or edited it follows
+ * them (3×10 at 135 lb; mixed sets read 10/8/6), otherwise it shows the plan.
+ */
+function exerciseMetaLine(ex: WorkoutExercise, log?: ExerciseLog): string {
+  const plannedWeight = ex.suggestedWeight && !ex.suggestedWeight.includes('NaN') && ex.suggestedWeight !== 'BW' && ex.suggestedWeight !== '0 lb' ? ex.suggestedWeight : '';
+  const planned = `${plannedWeight ? `${plannedWeight} · ` : ''}${ex.sets}×${ex.reps && ex.reps !== 'NaN' ? ex.reps : '—'}${getExecutionSuffix(ex)}`;
+  const sets = log?.sets;
+  if (!sets || sets.length === 0) return planned;
+  const reps = sets.map((x) => x.reps);
+  const weights = sets.map((x) => x.weight);
+  const repText = reps.every((r) => r === reps[0]) ? `${sets.length}×${reps[0]}` : reps.join('/');
+  const maxW = Math.max(...weights);
+  const weightText = maxW > 0
+    ? (weights.every((w) => w === weights[0]) ? `${weights[0]} lb` : `${Math.min(...weights)}–${maxW} lb`)
+    : '';
+  return `${weightText ? `${weightText} · ` : ''}${repText}${getExecutionSuffix(ex)}`;
 }
 
 function parseNumberPrefix(raw: string): number | null {
@@ -3263,7 +3282,7 @@ export default function WorkoutScreen() {
           </TouchableOpacity>
           {!isCompleted && (
             <Text style={[styles.exerciseMeta, { color: colors.textSecondary }]}>
-              {weight ? `${weight} · ` : ''}{ex.sets}×{reps}{exSuffix}
+              {exerciseMetaLine(ex, tracking.exerciseLogs[ex.id])}
             </Text>
           )}
           {/* Edit mode: this exercise's rest, as a quiet tappable line. Group members have none (the group has one). */}
@@ -3300,7 +3319,7 @@ export default function WorkoutScreen() {
           </TouchableOpacity>
           {!isCompleted && (
             <Text style={[styles.exerciseMeta, { color: colors.textSecondary }]}>
-              {weight ? `${weight} · ` : ''}{ex.sets}×{repRange}{exSuffix}
+              {tracking.exerciseLogs[ex.id]?.sets?.length ? exerciseMetaLine(ex, tracking.exerciseLogs[ex.id]) : `${weight ? `${weight} · ` : ''}${ex.sets}×${repRange}${exSuffix}`}
             </Text>
           )}
           {/* Edit mode: this exercise's rest, as a quiet tappable line. Group members have none (the group has one). */}
@@ -3336,7 +3355,7 @@ export default function WorkoutScreen() {
           </TouchableOpacity>
           {!isCompleted && (
             <Text style={[styles.exerciseMeta, { color: colors.textSecondary }]}>
-              {weight ? `${weight} · ` : ''}{ex.sets}×{reps}{exSuffix}
+              {exerciseMetaLine(ex, tracking.exerciseLogs[ex.id])}
             </Text>
           )}
           {/* Edit mode: this exercise's rest, as a quiet tappable line. Group members have none (the group has one). */}
@@ -3496,7 +3515,7 @@ export default function WorkoutScreen() {
                       <View style={styles.exerciseInfo}>
                         <Text style={[styles.exerciseName, { color: colors.text, ...(isCFExpanded ? FONT.bold : FONT.semibold) }]}>{ex.name}</Text>
                         <Text style={[styles.exerciseMeta, { color: colors.textSecondary }]}>
-                          {ex.suggestedWeight && !ex.suggestedWeight.includes('NaN') && ex.suggestedWeight !== 'BW' && ex.suggestedWeight !== '0 lb' ? `${ex.suggestedWeight} · ` : ''}{ex.sets}×{ex.reps && ex.reps !== 'NaN' ? ex.reps : '—'}{getExecutionSuffix(ex)}
+                          {exerciseMetaLine(ex, tracking.exerciseLogs[ex.id])}
                         </Text>
                       </View>
                       {renderTrackButton(ex)}
@@ -3977,7 +3996,7 @@ export default function WorkoutScreen() {
                         </Text>
                         {!isCompleted && (
                           <Text style={[styles.exerciseMeta, { color: colors.textSecondary }]}>
-                            {ex.suggestedWeight && !ex.suggestedWeight.includes('NaN') && ex.suggestedWeight !== 'BW' && ex.suggestedWeight !== '0 lb' ? `${ex.suggestedWeight} · ` : ''}{ex.sets}×{ex.reps && ex.reps !== 'NaN' ? ex.reps : '—'}{getExecutionSuffix(ex)}
+                            {exerciseMetaLine(ex, tracking.exerciseLogs[ex.id])}
                           </Text>
                         )}
                       </View>
@@ -4780,7 +4799,7 @@ export default function WorkoutScreen() {
                         </TouchableOpacity>
                         {!isCompleted && (
                           <Text style={[styles.exerciseMeta, { color: colors.textSecondary }]}>
-                            {ex.suggestedWeight && !ex.suggestedWeight.includes('NaN') && ex.suggestedWeight !== 'BW' && ex.suggestedWeight !== '0 lb' ? `${ex.suggestedWeight} · ` : ''}{ex.sets}×{ex.reps && ex.reps !== 'NaN' ? ex.reps : '—'}{getExecutionSuffix(ex)}
+                            {exerciseMetaLine(ex, tracking.exerciseLogs[ex.id])}
                           </Text>
                         )}
                       </View>
@@ -5046,7 +5065,7 @@ export default function WorkoutScreen() {
                     {addMenuVisible && (
                       <View style={[styles.addMenuUp, { borderColor: isDark ? white(0.1) : black(0.1) }]}>
                         {Platform.OS !== 'web' ? (
-                          <BlurView intensity={65} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+                          <Blur intensity={65} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
                         ) : null}
                         <View style={[styles.addMenuSurface, { backgroundColor: themed(workoutInk.menu, isDark) }]} />
                         {([
@@ -5109,7 +5128,7 @@ export default function WorkoutScreen() {
                   {addMenuVisible && (
                     <View style={[styles.addMenuUp, { borderColor: isDark ? white(0.1) : black(0.1) }]}>
                       {Platform.OS !== 'web' ? (
-                        <BlurView intensity={65} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+                        <Blur intensity={65} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
                       ) : null}
                       <View style={[styles.addMenuSurface, { backgroundColor: themed(workoutInk.menu, isDark) }]} />
                       {([

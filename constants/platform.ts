@@ -18,3 +18,10 @@ export const IS_IOS_27 =
  * are always native.
  */
 export const LIQUID_GLASS_CARDS = true;
+
+/**
+ * The lighter look: solid cards and menus with no live blur. Every phone below iOS 27 (and
+ * Android) gets it, because a blur behind every card is what makes older phones stutter.
+ * Colours and layout stay the same; only iOS 27 keeps the glass.
+ */
+export const LIGHT_LOOK = !IS_IOS_27;

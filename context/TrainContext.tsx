@@ -1,11 +1,9 @@
 import createContextHook from '@nkzw/create-context-hook';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useAppContext } from '@/context/AppContext';
 
 // ─── Storage keys ──────────────────────────────────────────────────────────
 
-const LAST_MODE_KEY = '@zeal_train_last_mode_v1';
 const COACHMARK_SEEN_KEY = '@zeal_train_tab_coachmark_seen_v1';
 
 // ─── Types ────────────────────────────────────────────────────────────────
@@ -15,11 +13,11 @@ export type TrainMode = 'workout' | 'run';
 interface TrainContextValue {
   /** Current mode shown by the Train tab. Flips on toggle tap / swipe. */
   mode: TrainMode;
-  /** True on first mount until AsyncStorage has returned the last-used mode. */
+  /** False on first mount until the stored coachmark flag has been read. */
   loaded: boolean;
   /** Has the one-time swipe-coachmark been dismissed already? */
   coachmarkSeen: boolean;
-  /** Manually set the mode. Persists as the new last-used mode. */
+  /** Manually set the mode. Lasts until the app is closed. */
   setMode: (next: TrainMode) => void;
   /** Apply a legacy `?mode=run` query param exactly once (on route entry). */
   syncFromQueryParam: (param?: string | string[]) => void;
@@ -27,50 +25,21 @@ interface TrainContextValue {
   dismissCoachmark: () => void;
 }
 
-// ─── Default resolution ────────────────────────────────────────────────────
-
-/**
- * Resolve the initial mode when the Train tab first mounts.
- *
- * Priority order:
- *   1. Last-used mode from AsyncStorage
- *   2. Fallback: 'workout' (the primary modality, always default to workout on startup)
- */
-function resolveDefaultMode(
-  _prescription: { activity_type?: string; is_rest?: boolean } | null | undefined,
-  lastUsed: TrainMode | null,
-): TrainMode {
-  return lastUsed ?? 'workout';
-}
-
 // ─── Context ───────────────────────────────────────────────────────────────
 
 export const [TrainProvider, useTrain] = createContextHook<TrainContextValue>(() => {
-  const { getTodayPrescription } = useAppContext();
-
-  const [mode, setModeState] = useState<TrainMode>('workout');
-  const [lastUsed, setLastUsed] = useState<TrainMode | null>(null);
+  // Every app launch opens on Workout; the last-used mode is deliberately not restored.
+  const [mode, setMode] = useState<TrainMode>('workout');
   const [loaded, setLoaded] = useState(false);
   const [coachmarkSeen, setCoachmarkSeen] = useState(true); // default true = don't show
 
-  // Track whether we've already resolved the initial mode this mount so the
-  // plan-prescription effect doesn't fight the user every time they flip modes.
-  const [initialResolved, setInitialResolved] = useState(false);
-
-  // ── Initial load: pull last-used mode + coachmark flag from storage ──
+  // ── Initial load: pull the coachmark flag from storage ──
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const [rawMode, rawCoachmark] = await Promise.all([
-          AsyncStorage.getItem(LAST_MODE_KEY),
-          AsyncStorage.getItem(COACHMARK_SEEN_KEY),
-        ]);
+        const rawCoachmark = await AsyncStorage.getItem(COACHMARK_SEEN_KEY);
         if (cancelled) return;
-
-        const parsedMode: TrainMode | null =
-          rawMode === 'run' || rawMode === 'workout' ? rawMode : null;
-        setLastUsed(parsedMode);
         // Coachmark: show ONLY if we've never seen the flag before (first launch)
         setCoachmarkSeen(rawCoachmark === 'true');
       } catch (e) {
@@ -84,26 +53,7 @@ export const [TrainProvider, useTrain] = createContextHook<TrainContextValue>(()
     };
   }, []);
 
-  // ── Once loaded, resolve the initial mode from plan + last-used ──
-  useEffect(() => {
-    if (!loaded) return;
-    if (initialResolved) return;
-    const prescription = getTodayPrescription?.() ?? null;
-    const next = resolveDefaultMode(prescription, lastUsed);
-    setModeState(next);
-    setInitialResolved(true);
-  }, [loaded, initialResolved, lastUsed, getTodayPrescription]);
-
   // ── Actions ──
-
-  const setMode = useCallback((next: TrainMode) => {
-    setModeState(next);
-    setLastUsed(next);
-    // Fire-and-forget persist
-    AsyncStorage.setItem(LAST_MODE_KEY, next).catch((e) => {
-      __DEV__ && console.log('[TrainContext] Persist last-mode error:', e);
-    });
-  }, []);
 
   /**
    * Exactly-once URL-param application. Legacy redirects from /workout and
@@ -120,7 +70,7 @@ export const [TrainProvider, useTrain] = createContextHook<TrainContextValue>(()
     if (queryParamApplied === value) return; // already applied
     setQueryParamApplied(value);
     setMode(value);
-  }, [queryParamApplied, setMode]);
+  }, [queryParamApplied]);
 
   const dismissCoachmark = useCallback(() => {
     setCoachmarkSeen(true);
@@ -138,6 +88,6 @@ export const [TrainProvider, useTrain] = createContextHook<TrainContextValue>(()
       syncFromQueryParam,
       dismissCoachmark,
     }),
-    [mode, loaded, coachmarkSeen, setMode, syncFromQueryParam, dismissCoachmark],
+    [mode, loaded, coachmarkSeen, syncFromQueryParam, dismissCoachmark],
   );
 });

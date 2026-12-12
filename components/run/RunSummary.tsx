@@ -15,6 +15,8 @@ import Button from '@/components/Button';
 import { useZealTheme } from '@/context/AppContext';
 import { useRun } from '@/context/RunContext';
 import { computeHRZones, formatZoneDuration } from '@/utils/hrZones';
+import HeartRateSections from '@/components/health/HeartRateSections';
+import { useMaxHeartRate } from '@/components/health/useSessionHeart';
 import RouteReview from '@/components/run/RouteReview';
 import ElevationChart from '@/components/run/ElevationChart';
 import SplitTable from '@/components/run/SplitTable';
@@ -111,6 +113,7 @@ export default function RunSummary({
 }: Props) {
   const { colors, accent, isDark } = useZealTheme();
   const run = useRun();
+  const maxHR = useMaxHeartRate();
 
   // ─── Tentative save on mount (post_run only) — crash protection ──────
   useEffect(() => {
@@ -264,14 +267,24 @@ export default function RunSummary({
           <PaceChart
             route={log.route}
             units={log.splitUnit}
+            startTime={log.startTime}
+            endTime={log.endTime}
             distanceMeters={log.distanceMeters}
             averagePaceSecondsPerMeter={log.averagePaceSecondsPerMeter}
           />
         </Block>
       )}
 
-      {/* ─── Heart rate ──────────────────────────────────────────────── */}
-      {(log.averageHeartRate || log.splits.some(s => s.averageHeartRate)) && (
+      {/* ─── Heart rate: every Health reading, else the per-split values ─ */}
+      <HeartRateSections
+        startTime={log.startTime}
+        durationMin={log.durationSeconds / 60}
+        endTime={log.endTime}
+        style={styles.flush}
+        groupStyle={group}
+        fallback={
+          <>
+            {(log.averageHeartRate || log.splits.some(s => s.averageHeartRate)) && (
         <Block winter={winter} title="Heart rate" footer={log.healthSource ? `Added from ${log.healthSource}.` : undefined}>
           <HeartRateChart
             splits={log.splits}
@@ -281,9 +294,8 @@ export default function RunSummary({
         </Block>
       )}
 
-      {/* ─── HR Zones ─────────────────────────────────────────────────── */}
-      {(() => {
-        const zones = computeHRZones(log.splits);
+            {(() => {
+        const zones = computeHRZones(log.splits, maxHR);
         if (zones.length === 0) return null;
         return (
           <Block winter={winter} title="Heart rate zones">
@@ -305,6 +317,9 @@ export default function RunSummary({
           </Block>
         );
       })()}
+          </>
+        }
+      />
 
       {/* ─── Stats ───────────────────────────────────────────────────── */}
       <GroupedSection style={styles.flush} groupStyle={group}>

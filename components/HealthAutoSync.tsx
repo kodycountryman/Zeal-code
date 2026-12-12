@@ -3,7 +3,7 @@ import { AppState, Platform } from 'react-native';
 import { useAppContext } from '@/context/AppContext';
 import { mapHealthActivityToZealStyle, useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useRun } from '@/context/RunContext';
-import { flushPendingHealthWrites, mergeFromHealth, syncFromHealth, useHealthSyncStatus } from '@/services/healthSync';
+import { fillRoutesFromHealth, flushPendingHealthWrites, mergeFromHealth, syncFromHealth, useHealthSyncStatus } from '@/services/healthSync';
 
 // Pulls new workouts from Apple Health / Health Connect when the app opens or returns to the
 // foreground (at most every few hours; see healthSync). Renders nothing.
@@ -36,6 +36,7 @@ export default function HealthAutoSync() {
 
   const merge = useCallback((force = false) => {
     const { tracking: t, run: r } = latest.current;
+    void fillRoutesFromHealth({ runs: r.runHistory, applyRuns: r.applyHealthRunData });
     return mergeFromHealth(
       { workouts: t.workoutHistory, runs: r.runHistory, applyWorkouts: t.applyHealthData, applyRuns: r.applyHealthRunData },
       { force },
@@ -85,6 +86,7 @@ export function useSyncHealthNow() {
       },
       { force: true },
     );
+    await fillRoutesFromHealth({ runs: run.runHistory, applyRuns: run.applyHealthRunData });
     await mergeFromHealth(
       { workouts: tracking.workoutHistory, runs: run.runHistory, applyWorkouts: tracking.applyHealthData, applyRuns: run.applyHealthRunData },
       { force: true },

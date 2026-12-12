@@ -6,7 +6,7 @@ import { RoutePoint } from '@/types/run';
 import * as Location from 'expo-location';
 import { FONT } from '@/theme/type';
 import { space, TOUCH_MIN } from '@/theme';
-import { WHITE, white, black } from '@/theme/color';
+import { WHITE, white, black, ROUTE_LINE } from '@/theme/color';
 import { swatch } from '@/theme/palette';
 import { radiusStep, radius } from '@/theme/shape';
 
@@ -290,7 +290,7 @@ export default function RunMap({ route, compact = false, followRunner = true, on
         {polylineCoords.length >= 2 && (
           <Polyline
             coordinates={polylineCoords}
-            strokeColor={accent}
+            strokeColor={ROUTE_LINE}
             strokeWidth={compact ? 3 : 5}
             lineCap="round"
             lineJoin="round"

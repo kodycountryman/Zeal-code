@@ -7,6 +7,7 @@
  * a 10K run can also set a new fastest 5K PR if the runner ran a fast 5K split.
  */
 
+import { isWalkRun } from '@/services/runWalk';
 import {
   RunLog,
   RunPR,
@@ -115,7 +116,7 @@ export function fastestTimes(run: RunLog): Partial<Record<RunPRType, number>> {
 /** Every record, worked out from the whole history. A tie stays with the earlier run. */
 export function computeAllPRs(history: RunLog[]): RunPR[] {
   return history
-    .filter((r) => !r.isTentative)
+    .filter((r) => !r.isTentative && !isWalkRun(r))
     .sort((a, b) => (a.startTime < b.startTime ? -1 : a.startTime > b.startTime ? 1 : 0))
     .reduce<RunPR[]>((prs, run) => mergePRs(prs, detectNewPRs(run, prs)), []);
 }
@@ -128,6 +129,7 @@ export function computeAllPRs(history: RunLog[]): RunPR[] {
  * For "fastest_*" types, lower is better. For "longest_*" / "highest_*", higher is better.
  */
 export function detectNewPRs(run: RunLog, existingPRs: RunPR[]): RunPR[] {
+  if (isWalkRun(run)) return [];
   const candidates = computeRunPRCandidates(run);
   const newPRs: RunPR[] = [];
 

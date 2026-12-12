@@ -1,5 +1,5 @@
-// Run tab, with a plan started: laid out like Today's Workout on the Workout tab
-// (label, big title, chip + details, then Plan and Start inside the card).
+// Run tab's start card, laid out like Today's Workout on the Workout tab (label, big title,
+// chip + details, then the buttons inside the card). With no plan it is just the title and buttons.
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Card } from '@/components/ui';
@@ -12,20 +12,23 @@ import { METERS_PER_KM, METERS_PER_MILE, type RunUnits } from '@/types/run';
 
 interface Props {
   /** "Today's Run", or "Next Run · Thursday, Dec 3". */
-  label: string;
+  label?: string;
   /** Right of the label, e.g. "Week 1 of 8". */
   context?: string;
   title: string;
-  planName: string;
+  planName?: string;
   /** The planned session; missing when nothing is left to run. */
-  day: DayPrescription | null;
+  day?: DayPrescription | null;
   units: RunUnits;
   /** A quiet line under the details (interval spec, or what the plan calls for). */
   note?: string;
   /** Replaces the session details beside the chip (used for a challenge run). */
   meta?: string;
+  /** Run/walk lengths, shown only while intervals are on. */
+  intervals?: string;
   /** The Plan and Start Run buttons. */
   children?: React.ReactNode;
+  testID?: string;
 }
 
 function details(day: DayPrescription, units: RunUnits): string {
@@ -41,24 +44,29 @@ function details(day: DayPrescription, units: RunUnits): string {
   ].filter(Boolean).join(' · ');
 }
 
-export default function RunPlanCard({ label, context, title, planName, day, units, note, meta, children }: Props) {
+export default function RunPlanCard({ label, context, title, planName, day, units, note, meta, intervals, children, testID = 'run-plan-card' }: Props) {
   const { colors } = useZealTheme();
   const line = meta ?? (day ? details(day, units) : '');
   return (
-    <Card padded={false} style={styles.card} testID="run-plan-card">
+    <Card padded={false} style={styles.card} testID={testID}>
       <View style={styles.top}>
-        <View style={styles.labelRow}>
-          <Text style={[text.caption, styles.label, { color: colors.textSecondary }]} numberOfLines={1}>{label}</Text>
-          {context ? <Text style={[text.caption, { color: colors.textSecondary }]}>{context}</Text> : null}
-        </View>
+        {label ? (
+          <View style={styles.labelRow}>
+            <Text style={[text.caption, styles.label, { color: colors.textSecondary }]} numberOfLines={1}>{label}</Text>
+            {context ? <Text style={[text.caption, { color: colors.textSecondary }]}>{context}</Text> : null}
+          </View>
+        ) : null}
         <Text style={[text.bigNumber, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{title}</Text>
-        <View style={styles.metaRow}>
-          <Chip variant="neutral" label={planName} />
-          {line ? (
-            <Text style={[text.footnote, styles.meta, { color: colors.textSecondary }]} numberOfLines={1}>{line}</Text>
-          ) : null}
-        </View>
+        {planName ? (
+          <View style={styles.metaRow}>
+            <Chip variant="neutral" label={planName} />
+            {line ? (
+              <Text style={[text.footnote, styles.meta, { color: colors.textSecondary }]} numberOfLines={1}>{line}</Text>
+            ) : null}
+          </View>
+        ) : null}
         {note ? <Text style={[text.footnote, { color: colors.textMuted }]} numberOfLines={2}>{note}</Text> : null}
+        {intervals ? <Text style={[text.footnote, { color: colors.textSecondary }]} numberOfLines={1}>{intervals}</Text> : null}
       </View>
       <View style={styles.actions}>{children}</View>
     </Card>

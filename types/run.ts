@@ -18,6 +18,7 @@ export type RunType =
   | 'recovery'     // very easy effort, post-hard-day
   | 'hill_repeats' // hill-focused intervals
   | 'progression'  // negative-split / pace decreasing
+  | 'walk'         // a walk: tracked as a workout, kept out of pace and records
   | 'free';        // no specific structure (default)
 
 export type RunStatus = 'idle' | 'warming_up' | 'running' | 'paused' | 'completed';

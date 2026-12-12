@@ -95,6 +95,8 @@ const RUN_TYPE_OPTIONS: { value: RunType; label: string }[] = [
   { value: 'long_run', label: 'Long Run' },
   { value: 'interval', label: 'Intervals' },
   { value: 'recovery', label: 'Recovery' },
+  // Counts as a workout and toward mileage, but never toward pace or records.
+  { value: 'walk', label: 'Walk' },
 ];
 
 const RUN_BLUE = SEMANTIC.info;
@@ -109,6 +111,7 @@ const RUN_TYPE_COLORS: Record<string, string> = {
   long_run: SEMANTIC.info, // blue
   interval: swatch.purple500, // purple
   recovery: swatch.teal500, // teal
+  walk:     swatch.coolGray500,
 };
 
 /**
@@ -122,6 +125,7 @@ const HR_ZONE_FOR_RUN_TYPE: Record<string, { label: string; color: string }> = {
   tempo:    { label: 'Zone 3–4 · 75–85% max HR',   color: swatch.orange500 },
   interval: { label: 'Zone 4–5 · 85–95% max HR',   color: swatch.purple500 },
   free:     { label: 'Aerobic · Comfortable effort', color: swatch.coolGray500 },
+  walk:     { label: 'Easy effort', color: swatch.coolGray500 },
 };
 
 function formatDistance(meters: number, units: 'imperial' | 'metric'): string {
@@ -197,6 +201,11 @@ export default function RunScreen() {
   }, [params]);
 
   const [selectedRunType, setSelectedRunType] = useState<RunType>('free');
+  // What to go back to after a walk, so the next run isn't a walk by accident.
+  const lastRunTypeRef = useRef<RunType>('free');
+  useEffect(() => {
+    if (selectedRunType !== 'walk') lastRunTypeRef.current = selectedRunType;
+  }, [selectedRunType]);
 
   // Run-plan rest day: the run setup sits behind a frost until revealed; the
   // reveal lasts until local midnight.
@@ -237,6 +246,8 @@ export default function RunScreen() {
   const [badgeQueue, setBadgeQueue] = useState<RunBadge[]>([]);
   const [runSettingsVisible, setRunSettingsVisible] = useState(false);
   const [runWalkVisible, setRunWalkVisible] = useState(false);
+  /** Run/walk intervals on the next run, for any run type (an Intervals run always has them). */
+  const [intervalsOn, setIntervalsOn] = useState(false);
   // Register the drawer opener with the module-scoped registry so
   // TrainScreen's overlay header can trigger it. See openRunSettingsDrawer.
   useEffect(() => {
@@ -356,7 +367,7 @@ export default function RunScreen() {
       }
       const paceMin = todayPrescription.target_pace_min_sec_per_mile;
       const paceMax = todayPrescription.target_pace_max_sec_per_mile;
-      if (paceMin && paceMax && paceMin > 0 && paceMax > 0) {
+      if (selectedRunType !== 'walk' && paceMin && paceMax && paceMin > 0 && paceMax > 0) {
         const middlePaceSecPerMile = (paceMin + paceMax) / 2;
         targetPaceSecondsPerMeter = middlePaceSecPerMile / METERS_PER_MILE;
       }
@@ -369,6 +380,7 @@ export default function RunScreen() {
 
     const ok = await run.startRun({
       runType: planLinkedRunType,
+      runWalk: intervalsOn,
       planDayId,
       planId,
       targetDistanceMeters,
@@ -378,6 +390,11 @@ export default function RunScreen() {
       treadmillInitialSpeedMps: isTreadmill ? TREADMILL_DEFAULT_SPEED_MPS : undefined,
     });
     if (ok) useAdventRunWrap.getState().startIfArmed(advent.phase === 'active' && advent.targetDay ? advent.targetDay.miles : null);
+    // Walk and intervals are choices for one run, so the next one isn't a walk by accident.
+    if (ok) {
+      if (planLinkedRunType === 'walk') setSelectedRunType(lastRunTypeRef.current);
+      setIntervalsOn(false);
+    }
     if (!ok) {
       // Treadmill failures are extremely rare (no permissions in play); only
       // show the location alert when we actually needed GPS.
@@ -390,7 +407,7 @@ export default function RunScreen() {
     } else if (!isTreadmill) {
       setPermissionStatus('granted');
     }
-  }, [run, selectedRunType, ctx, advent]);
+  }, [run, selectedRunType, intervalsOn, ctx, advent]);
 
   // Ending is a press-and-hold on the dock's End button (the hold is the confirmation),
   // so there is no alert here.
@@ -563,13 +580,14 @@ export default function RunScreen() {
 
   // Advent run armed: Start Run wears the candy cane and names today's distance.
   const adventStart = run.status === 'idle' && !!(adventLook && adventTarget);
-  const startLabel = adventStart ? `Start ${adventTarget} mi run` : 'Start Run';
+  const activity = selectedRunType === 'walk' ? 'walk' : 'run';
+  const startLabel = adventStart ? `Start ${adventTarget} mi ${activity}` : activity === 'walk' ? 'Start Walk' : 'Start Run';
   // While it does, the card above is about the challenge, not the run plan.
   const challengeCard = adventStart && advent.targetDay
     ? {
         label: "Today's Challenge",
         context: `Day ${advent.targetDay.day} of ${advent.days.length}`,
-        title: `${adventTarget} mi Run`,
+        title: `${adventTarget} mi ${activity === 'walk' ? 'Walk' : 'Run'}`,
         meta: `${Math.floor(advent.totalMiles)} of 100 mi · ${advent.daysDone} ${advent.daysDone === 1 ? 'day' : 'days'} done`,
       }
     : null;
@@ -610,6 +628,19 @@ export default function RunScreen() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cardDayKey]);
 
+  // The challenge card's left button: the run type list, plus the way out of the challenge.
+  const exitChallengeLabel = planCard ? 'Back to My Plan' : 'Cancel Challenge';
+  const pickChallengeRunType = () => {
+    const labels = [...RUN_TYPE_OPTIONS.map((o) => o.label), exitChallengeLabel];
+    ActionSheetIOS.showActionSheetWithOptions(
+      { title: 'Run type', options: [...labels, 'Cancel'], cancelButtonIndex: labels.length },
+      (i) => {
+        if (i < RUN_TYPE_OPTIONS.length) setSelectedRunType(RUN_TYPE_OPTIONS[i].value);
+        else if (i === RUN_TYPE_OPTIONS.length) useAdventRunWrap.getState().disarm();
+      },
+    );
+  };
+
   const openPlanMenu = () => {
     if (Platform.OS !== 'ios') { setRunActivePlanVisible(true); return; }
     const options = ['Change Run Type', ...(planCard?.canViewPlan ? ['View Run Plan'] : [])];
@@ -635,32 +666,35 @@ export default function RunScreen() {
     : ctx.activePlan?.mode === 'hybrid' ? ctx.getTodayPrescription() : null;
   const planHasIntervals = !!(todayDay && !todayDay.is_rest && todayDay.activity_type === 'run' && todayDay.intervals);
   const runWalk = run.preferences.runWalk;
-  const intervalRows: RunListRow[] = [{
-    key: 'intervals',
-    icon: 'timer',
-    title: 'Intervals',
-    value: planHasIntervals ? "Today's plan" : undefined,
-    subtitle: planHasIntervals ? undefined : runWalkSummary(runWalk ?? DEFAULT_RUN_WALK, run.preferences.units),
-    onPress: () => setRunWalkVisible(true),
-  }];
+  // Today's plan intervals win; otherwise they're on from Run Setup or the Intervals run type.
+  const intervalsActive = planHasIntervals || intervalsOn || selectedRunType === 'interval';
+  // The lengths shown in the start card (a plan's own intervals are described by its note).
+  const intervalsText = intervalsActive && !planHasIntervals
+    ? runWalkSummary(runWalk ?? DEFAULT_RUN_WALK, run.preferences.units).replace(' · until you end', '')
+    : undefined;
 
   const startRow = run.status === 'idle' ? (
     <RunStartRow
       secondary={
         challengeCard
-          // The way out of the challenge: back to the plan card, or to the plain start row.
-          ? { label: planCard ? 'My Plan' : 'Cancel', icon: planCard ? 'sparkles' : 'x', onPress: () => useAdventRunWrap.getState().disarm(), testID: 'run-challenge-exit' }
+          // iOS: change the run type (or walk) here, and leave the challenge from the same list.
+          // Android has the type chips above, so this button just leaves.
+          ? (Platform.OS === 'ios'
+            ? { label: runTypeLabel, onPress: pickChallengeRunType, testID: 'run-type-pill', accessibilityLabel: `Run type: ${runTypeLabel}` }
+            : { label: planCard ? 'My Plan' : 'Cancel', icon: planCard ? 'sparkles' : 'x', onPress: () => useAdventRunWrap.getState().disarm(), testID: 'run-challenge-exit' })
           : planCard
           ? (Platform.OS === 'ios' || planCard.canViewPlan
             ? { label: 'Plan', icon: 'sparkles', onPress: openPlanMenu, testID: 'run-plan-button' }
             : undefined)
+          // No plan: the card title names the type, so the button just says Change.
           : (Platform.OS === 'ios'
-            ? { label: runTypeLabel, icon: 'figure-run', onPress: pickRunType, testID: 'run-type-pill', accessibilityLabel: `Run type: ${runTypeLabel}` }
+            ? { label: 'Change', onPress: pickRunType, testID: 'run-type-pill', accessibilityLabel: `Change run type, now ${runTypeLabel}` }
             : undefined)
       }
       onStart={() => { void handleStart(); }}
       startLabel={startLabel}
       candy={adventStart}
+      setup={{ active: intervalsActive, onPress: () => setRunWalkVisible(true) }}
     />
   ) : null;
 
@@ -717,6 +751,15 @@ export default function RunScreen() {
         onPress: () => setOpenRunId(lastRun?.id ?? null),
       });
     }
+    if (hasRunHistory) {
+      recent.push({
+        key: 'all',
+        icon: 'list-checks',
+        title: 'All runs',
+        value: String(run.stats.totalRuns),
+        onPress: () => setHistoryDrawerVisible(true),
+      });
+    }
     return { weekRows: rows, recentRows: recent };
   })();
 
@@ -753,6 +796,29 @@ export default function RunScreen() {
     );
   }
 
+  const runWalkDrawer = (
+    <RunWalkDrawer
+      visible={runWalkVisible}
+      onClose={() => setRunWalkVisible(false)}
+      settings={runWalk}
+      onSave={(next) => run.updatePreferences({ runWalk: next })}
+      units={run.preferences.units}
+      voiceOn={run.preferences.audioCuesEnabled}
+      planHasIntervals={planHasIntervals}
+      intervalsOn={intervalsOn}
+      intervalsForced={selectedRunType === 'interval'}
+      onIntervalsOnChange={setIntervalsOn}
+      onVoiceChange={(on) => run.updatePreferences({ audioCuesEnabled: on })}
+      live={isActive ? {
+        active: !!run.intervalSnapshot?.hasIntervals,
+        goalMeters: run.liveMetrics.goalMeters ?? null,
+        onApplyIntervals: run.startIntervalsNow,
+        onStopIntervals: run.stopIntervalsNow,
+        onGoal: run.setRunGoal,
+      } : undefined}
+    />
+  );
+
   // ─── Render: active run ─────────────────────────────────────────────────
 
   if (isActive) {
@@ -761,6 +827,7 @@ export default function RunScreen() {
       onToggleVoice: toggleVoice,
       canSleep: run.status === 'running',
       onSleep: () => setSleepActive(true),
+      onAdjust: () => setRunWalkVisible(true),
     };
     return (
       <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -875,6 +942,7 @@ export default function RunScreen() {
             })()}
           />
         </SafeAreaView>
+        {runWalkDrawer}
       </View>
     );
   }
@@ -981,6 +1049,7 @@ export default function RunScreen() {
               meta={challengeCard.meta}
               day={null}
               units={run.preferences.units}
+              intervals={intervalsText}
             >
               {startRow}
             </RunPlanCard>
@@ -993,12 +1062,15 @@ export default function RunScreen() {
               day={planCard.day}
               units={run.preferences.units}
               note={planCard.note}
+              intervals={intervalsText}
             >
               {startRow}
             </RunPlanCard>
-          ) : startRow}
-          {/* Run/walk lengths, only for an Intervals run. */}
-          {run.status === 'idle' && selectedRunType === 'interval' && !challengeCard ? <RunGroupedList rows={intervalRows} /> : null}
+          ) : startRow ? (
+            <RunPlanCard title={runTypeLabel} units={run.preferences.units} intervals={intervalsText} testID="run-open-card">
+              {startRow}
+            </RunPlanCard>
+          ) : null}
           {runFrosted && (
             <FrostReveal
               compact
@@ -1010,21 +1082,13 @@ export default function RunScreen() {
           )}
           </View>
 
-          {/* Permission hint */}
-          {permissionStatus === 'denied' && (
-            <Card style={[styles.sectionCard, styles.permissionCard]}>
-              <PlatformIcon name="alert-triangle" size={16} color={SEMANTIC.warning} />
-              <Text style={[styles.permissionText, { color: colors.text }]}>
-                Location access is required for GPS tracking. Please enable it in your device Settings.
-              </Text>
-            </Card>
-          )}
-
+          {/* One card for the week: mileage, the trend and the last run. */}
           <View style={styles.section}>
             <CardTitle title="This Week" />
             <RunGroupedList
               rows={weekRows}
               footer={hasRunHistory ? <RunWeekTrend runs={run.runHistory} units={run.preferences.units} onPress={() => setHistoryDrawerVisible(true)} /> : undefined}
+              trailer={recentRows}
             />
           </View>
 
@@ -1033,20 +1097,6 @@ export default function RunScreen() {
             {adventVisible && <CardTitle title="Challenges" />}
             <AdventChallengeCard />
           </View>
-
-          {recentRows.length > 0 && (
-            <View style={styles.section}>
-              <CardTitle
-                title="Recent Activity"
-                right={
-                  <Pressable onPress={() => setHistoryDrawerVisible(true)} hitSlop={space[3]} accessibilityRole="button" accessibilityLabel="See all runs" testID="run-see-all">
-                    <Text style={[text.sectionTitle, { color: accent }]}>See All</Text>
-                  </Pressable>
-                }
-              />
-              <RunGroupedList rows={recentRows} />
-            </View>
-          )}
 
           {hasRunHistory && (
             <View style={styles.section}>
@@ -1111,15 +1161,7 @@ export default function RunScreen() {
       />
 
       {/* Run settings — units, auto-pause, audio (nested), HR, mileage goal */}
-      <RunWalkDrawer
-        visible={runWalkVisible}
-        onClose={() => setRunWalkVisible(false)}
-        settings={runWalk}
-        onSave={(next) => run.updatePreferences({ runWalk: next })}
-        units={run.preferences.units}
-        voiceOn={run.preferences.audioCuesEnabled}
-        planHasIntervals={planHasIntervals}
-      />
+      {runWalkDrawer}
 
       <RunSettingsDrawer
         visible={runSettingsVisible}
@@ -1298,17 +1340,6 @@ const styles = StyleSheet.create({
     fontSize: TYPE_SIZE.caption,
     ...FONT.semibold,
     letterSpacing: 0,
-  },
-  permissionCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  permissionText: {
-    flex: 1,
-    fontSize: TYPE_SIZE.caption,
-    ...FONT.medium,
-    lineHeight: 17,
   },
   gpsBanner: {
     flexDirection: 'row',

@@ -102,3 +102,11 @@ export function switchCue(segment: IntervalSegment, units: RunUnits): string {
 }
 
 export const INTERVALS_DONE_CUE = 'Intervals complete.';
+
+/** A walk is tracked as a workout (mileage, Advent, history) but has no pace or records. */
+export const isWalkRun = (run: { runType?: string }): boolean => run.runType === 'walk';
+
+/** The runs that count toward pace and records: everything except walks. */
+export function paceRuns<T extends { runType?: string }>(runs: T[]): T[] {
+  return runs.filter((r) => !isWalkRun(r));
+}

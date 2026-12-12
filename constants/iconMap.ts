@@ -5,7 +5,7 @@ import {
   Building2, Calendar, CalendarPlus, CalendarRange, Camera, Check, CheckCircle2,
   ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsUpDown, Circle, ClipboardList,
   Clock, Compass, Copy, Crown, Download, Dumbbell, FileText, Flag, Flame, Footprints,
-  GripVertical, Hammer, Heart, HeartPulse, HelpCircle, Home, Info, Layers,
+  GripVertical, Hammer, Heart, HeartPulse, HelpCircle, Home, Hourglass, Info, Layers,
   Leaf, Lightbulb, Link2, ListChecks, Lock, LogIn, LogOut, Medal, MessageCircle, Minus, MoreHorizontal,
   Moon, Mountain, MousePointerClick, Move, Palette, Pause, Pencil, PersonStanding,
   PartyPopper, Play, PlayCircle, Plus, RefreshCw, Repeat2, RotateCcw, Save, Scale, Search,
@@ -26,7 +26,7 @@ export type AppIconName =
   | 'chevron-left' | 'chevron-right' | 'chevron-up' | 'chevron-up-down' | 'circle' | 'clipboard-list'
   | 'clock' | 'compass' | 'copy' | 'crown' | 'download' | 'dumbbell' | 'file-text' | 'flag' | 'flame'
   | 'figure-run' | 'footprints' | 'grip-vertical' | 'hammer' | 'heart' | 'heart-pulse' | 'help-circle'
-  | 'home' | 'info' | 'layers' | 'leaf' | 'lightbulb' | 'link' | 'list-checks' | 'lock'
+  | 'home' | 'hourglass' | 'info' | 'layers' | 'leaf' | 'lightbulb' | 'link' | 'list-checks' | 'lock'
   | 'log-in' | 'log-out' | 'medal' | 'message-circle' | 'minus' | 'more-horizontal' | 'moon' | 'mountain' | 'mouse-pointer-click'
   | 'move' | 'palette' | 'pause' | 'pencil' | 'person-standing' | 'play' | 'play-circle'
   | 'plus' | 'refresh' | 'repeat' | 'rotate-ccw' | 'save' | 'scale' | 'search' | 'settings'
@@ -95,6 +95,7 @@ export const SF_SYMBOL_MAP: Record<AppIconName, string> = {
   'heart':                  'heart',
   'heart-pulse':            'waveform.path.ecg',
   'help-circle':            'questionmark.circle',
+  'hourglass':              'hourglass',
   'home':                   'house',
   'info':                   'info.circle',
   'layers':                 'square.stack.3d.up',
@@ -211,6 +212,7 @@ export const LUCIDE_MAP: Record<AppIconName, LucideIcon> = {
   'heart':              Heart,
   'heart-pulse':        HeartPulse,
   'help-circle':        HelpCircle,
+  'hourglass':          Hourglass,
   'home':               Home,
   'info':               Info,
   'layers':             Layers,

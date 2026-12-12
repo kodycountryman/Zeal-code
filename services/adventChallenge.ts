@@ -101,10 +101,15 @@ export function computeAdvent(now: Date, joinedYear: number | null, runs: RunLog
     phase = 'invite';
   }
 
-  // Counted runs: any run (GPS, treadmill, manual, imported) dated Dec 1..31 of this year.
-  const decRuns = runs
-    .filter((r) => r.date >= dateKey(year, 12, 1) && r.date <= dateKey(year, 12, 31))
-    .map((r) => ({ date: r.date, miles: r.distanceMeters / METERS_PER_MILE }))
+  // Counted miles: every run and walk (GPS, treadmill, manual, imported) dated Dec 1..31 of this year,
+  // added up per day, so a 2 mile walk and a 2 mile run on one day count as a 4 mile day.
+  const byDate = new Map<string, number>();
+  for (const r of runs) {
+    if (r.date < dateKey(year, 12, 1) || r.date > dateKey(year, 12, 31)) continue;
+    byDate.set(r.date, (byDate.get(r.date) ?? 0) + r.distanceMeters / METERS_PER_MILE);
+  }
+  const decRuns = [...byDate.entries()]
+    .map(([date, miles]) => ({ date, miles }))
     .sort((a, b) => a.date.localeCompare(b.date));
 
   const days: AdventDay[] = ADVENT_MILES.map((miles, i) => ({
@@ -116,7 +121,7 @@ export function computeAdvent(now: Date, joinedYear: number | null, runs: RunLog
     status: 'future' as AdventDay['status'],
   }));
 
-  // Assign each run to a day, chronologically. A run fills its own day when it meets the
+  // Assign each day's miles to a door, chronologically. A day's total fills its own day when it meets the
   // distance; otherwise (or if that day is taken) it can make up the longest earlier open day it meets.
   for (const r of decRuns) {
     const runDay = Number(r.date.slice(8, 10));

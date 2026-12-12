@@ -10,6 +10,7 @@ import { METERS_PER_MILE, METERS_PER_KM, type RunLog, type RunPR, type RunUnits 
 import { prTypeLabel } from '@/services/runPRService';
 import { BRAND_ORANGE, withAlpha } from '@/theme/color';
 import { radiusStep, radius } from '@/theme/shape';
+import { space } from '@/theme';
 
 const RUN_ORANGE = BRAND_ORANGE;
 
@@ -252,7 +253,7 @@ export function RunWeekTrend({
   );
 }
 
-/** Each chip opens the run that holds the record. */
+/** One card, three sections; each opens the run that holds the record. */
 export function RunPRCards({ prs, units, onPress }: { prs: RunPR[]; units: RunUnits; onPress?: (runId: string) => void }) {
   const { colors } = useZealTheme();
   const cells: { type: string; label: string }[] = [
@@ -262,8 +263,8 @@ export function RunPRCards({ prs, units, onPress }: { prs: RunPR[]; units: RunUn
   ];
 
   return (
-    <View style={styles.prRow}>
-      {cells.map((c) => {
+    <Card padded={false} style={styles.prRow}>
+      {cells.map((c, i) => {
         const pr = prs.find((p) => p.type === c.type);
         return (
           <Pressable
@@ -272,18 +273,20 @@ export function RunPRCards({ prs, units, onPress }: { prs: RunPR[]; units: RunUn
             disabled={!pr || !onPress}
             accessibilityRole="button"
             testID={`run-record-${c.type}`}
-            style={{ flex: 1 }}
+            style={({ pressed }) => [
+              styles.prSection,
+              i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.border },
+              pressed && styles.prPressed,
+            ]}
           >
-            <Card padded={false} style={styles.prCard}>
-              <Text style={[styles.statLabel, { color: colors.textMuted, textAlign: 'center' }]} numberOfLines={1}>{c.label}</Text>
-              <Text style={[styles.prValue, { color: colors.text, textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                {pr ? (pr.unit === 'seconds' ? fmtTime(pr.value) : fmtDist(pr.value, units, 2)) : '—'}
-              </Text>
-            </Card>
+            <Text style={[styles.statLabel, { color: colors.textMuted, textAlign: 'center' }]} numberOfLines={1}>{c.label}</Text>
+            <Text style={[styles.prValue, { color: colors.text, textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+              {pr ? (pr.unit === 'seconds' ? fmtTime(pr.value) : fmtDist(pr.value, units, 2)) : '—'}
+            </Text>
           </Pressable>
         );
       })}
-    </View>
+    </Card>
   );
 }
 
@@ -319,7 +322,8 @@ const styles = StyleSheet.create({
   barTrack: { height: 26, justifyContent: 'flex-end' },
   barAxis: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
   axisText: { ...IOS_TEXT.caption1, ...FONT.regular },
-  prRow: { flexDirection: 'row', gap: 10 },
-  prCard: { paddingVertical: 9, paddingHorizontal: 8, gap: 1, alignItems: 'center' },
+  prRow: { flexDirection: 'row', overflow: 'hidden' },
+  prSection: { flex: 1, paddingVertical: space[2], paddingHorizontal: space[2], gap: 1, alignItems: 'center' },
+  prPressed: { opacity: 0.7 },
   prValue: { fontSize: TYPE_SIZE.title3, lineHeight: 24, ...FONT.bold },
 });

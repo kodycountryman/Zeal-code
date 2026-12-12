@@ -14,6 +14,8 @@ interface Props {
   /** Off while paused: the sleep screen is only for a run that is recording. */
   canSleep: boolean;
   onSleep: () => void;
+  /** Opens the run's own settings: intervals, goal, voice. */
+  onAdjust?: () => void;
   /** On the map the buttons stack; in the treadmill status line they sit in a row. */
   inline?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -24,7 +26,7 @@ const SIZE = space[6] + space[3];
 const SLOP = (TOUCH_MIN - SIZE) / 2;
 
 /** The live run's two small buttons, voice and sleep screen, each with its pop-up. */
-export default function LiveRunControls({ voiceOn, onToggleVoice, canSleep, onSleep, inline = false, style }: Props) {
+export default function LiveRunControls({ voiceOn, onToggleVoice, canSleep, onSleep, onAdjust, inline = false, style }: Props) {
   const { colors, accent } = useZealTheme();
   const [popup, setPopup] = useState<'voice' | 'sleep' | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -57,6 +59,7 @@ export default function LiveRunControls({ voiceOn, onToggleVoice, canSleep, onSl
     <>
       <View style={[styles.group, inline && styles.row, style]}>
         {button(voiceOn ? 'volume-2' : 'volume-x', voiceOn ? 'Run voice, on' : 'Run voice, off', 'run-voice-btn', () => setPopup('voice'))}
+        {onAdjust ? button('settings', 'Adjust this run', 'run-adjust-btn', onAdjust) : null}
         {canSleep ? button('moon', 'Sleep screen', 'run-sleep-screen-btn', () => setPopup('sleep')) : null}
       </View>
 

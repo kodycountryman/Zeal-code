@@ -739,6 +739,8 @@ export const [RunProvider, useRun] = createContextHook(() => {
     source?: 'gps' | 'treadmill';
     /** Initial treadmill speed in m/s — only used when source='treadmill' */
     treadmillInitialSpeedMps?: number;
+    /** Use your run/walk intervals on this run, whatever its type. */
+    runWalk?: boolean;
   }): Promise<boolean> => {
     if (status === 'running' || status === 'paused') {
       __DEV__ && console.log('[RunContext] startRun called while a run is active — ignoring');
@@ -770,10 +772,11 @@ export const [RunProvider, useRun] = createContextHook(() => {
     setGoalMeters(options?.targetDistanceMeters ?? null);
     targetPaceSecPerMeterRef.current = options?.targetPaceSecondsPerMeter ?? null;
 
-    // A plan day with its own intervals wins; otherwise your run/walk, on an Intervals run.
+    // A plan day with its own intervals wins; otherwise your run/walk, on an Intervals run
+    // or any run where you turned it on.
     lastBuzzRef.current = '';
     const runWalk = preferences.runWalk ?? DEFAULT_RUN_WALK;
-    const useRunWalk = !options?.prescription?.intervals && options?.runType === 'interval';
+    const useRunWalk = !options?.prescription?.intervals && (options?.runType === 'interval' || !!options?.runWalk);
     if (useRunWalk) intervalEngine.loadRunWalk(runWalk, preferences.units);
     else intervalEngine.loadFromPrescription(options?.prescription);
 
@@ -793,6 +796,30 @@ export const [RunProvider, useRun] = createContextHook(() => {
 
     return true;
   }, [status, preferences.units, preferences.runWalk]);
+
+  /** Begin run/walk intervals on the run in progress, starting now (or restart them with new lengths). */
+  const startIntervalsNow = useCallback((settings: NonNullable<typeof preferences.runWalk>) => {
+    if (status !== 'running' && status !== 'paused') return;
+    lastBuzzRef.current = '';
+    intervalEngine.startRunWalkNow(settings, preferences.units);
+    const first = intervalEngine.getSnapshot().currentSegment;
+    if (first && status === 'running') void runAudioService.speakInterval(switchCue(first, preferences.units));
+  }, [status, preferences.units]);
+
+  /** Drop the intervals and carry on as an ordinary run. */
+  const stopIntervalsNow = useCallback(() => {
+    intervalEngine.stopIntervals();
+  }, []);
+
+  /** Set, change or clear (null) the distance goal of the run in progress. */
+  const setRunGoal = useCallback((meters: number | null) => {
+    targetDistanceMetersRef.current = meters;
+    setGoalMeters(meters);
+    const done = snapshot?.totalDistanceMeters ?? 0;
+    // Cues for a goal already behind you stay quiet.
+    halfwayAnnouncedRef.current = meters !== null && done >= meters / 2;
+    goalAnnouncedRef.current = meters !== null && done >= meters;
+  }, [snapshot]);
 
   const pauseRun = useCallback(() => {
     if (status !== 'running') return;
@@ -1019,6 +1046,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
     distanceMeters: number;
     calories?: number;
     source: string;
+    route?: RunLog['route'];
   }[]): number => {
     if (items.length === 0) return 0;
     const logs: RunLog[] = items.map((it) => {
@@ -1035,7 +1063,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
         bestPaceSecondsPerMeter: pace,
         elevationGainMeters: 0,
         elevationLossMeters: 0,
-        route: [],
+        route: it.route ?? [],
         splits: [],
         splitUnit: preferences.units,
         calories: it.calories ?? null,
@@ -1065,7 +1093,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
   }, [preferences.units]);
 
   /** Heart rate, calories and source merged in from Apple Health, keyed by run id. */
-  const applyHealthRunData = useCallback((patches: Record<string, HealthPatch & { splits?: RunLog['splits'] }>) => {
+  const applyHealthRunData = useCallback((patches: Record<string, HealthPatch & { splits?: RunLog['splits']; route?: RunLog['route'] }>) => {
     setStoredRuns(prev => {
       const updated = prev.map(l => (patches[l.id] ? { ...l, ...patches[l.id] } : l));
       persistRunHistory(updated).catch(() => {});
@@ -1363,6 +1391,9 @@ export const [RunProvider, useRun] = createContextHook(() => {
     // Interval workout
     intervalSnapshot,
     getIntervalSegments,
+    startIntervalsNow,
+    stopIntervalsNow,
+    setRunGoal,
 
     // Treadmill controls
     treadmillSpeedMps: snapshot?.treadmillSpeedMps ?? 0,
@@ -1402,7 +1433,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
     status, activeRunId, activeRunStartTime, activeRunType, activePlanDayId, activePlanId,
     liveMetrics, snapshot,
     lastSavedRun, lastNewPRs, lastNewBadges,
-    intervalSnapshot, getIntervalSegments,
+    intervalSnapshot, getIntervalSegments, startIntervalsNow, stopIntervalsNow, setRunGoal,
     setTreadmillSpeed, setTreadmillIncline,
     startRun, pauseRun, resumeRun, stopRun, saveRun, importHealthRuns, applyHealthRunData, discardRun, discardPendingRun, recoverPendingRun,
     updatePreferences, deleteRun, updateRun,

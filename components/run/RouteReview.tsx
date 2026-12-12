@@ -4,7 +4,7 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { RoutePoint, Split, RunUnits, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
 import { FONT, TYPE_SIZE } from '@/theme/type';
-import { WHITE, SEMANTIC, white, black, withAlpha } from '@/theme/color';
+import { WHITE, SEMANTIC, white, black, withAlpha, ROUTE_LINE } from '@/theme/color';
 import { swatch } from '@/theme/palette';
 import { radiusStep, radius } from '@/theme/shape';
 
@@ -113,13 +113,13 @@ export default function RouteReview({ route, splits, units, height = 240 }: Prop
   const polylineSegments = useMemo(() => {
     if (route.length < 4) {
       return route.length >= 2
-        ? [{ coords: route.map(p => ({ latitude: p.latitude, longitude: p.longitude })), color: accent }]
+        ? [{ coords: route.map(p => ({ latitude: p.latitude, longitude: p.longitude })), color: ROUTE_LINE }]
         : [];
     }
     const SEGMENT_COUNT = Math.min(25, Math.floor(route.length / 4));
     const chunkSize = Math.floor(route.length / SEGMENT_COUNT);
     if (chunkSize < 2) {
-      return [{ coords: route.map(p => ({ latitude: p.latitude, longitude: p.longitude })), color: accent }];
+      return [{ coords: route.map(p => ({ latitude: p.latitude, longitude: p.longitude })), color: ROUTE_LINE }];
     }
     // Compute median pace from route segments
     const allPaces: number[] = [];
@@ -128,7 +128,7 @@ export default function RouteReview({ route, splits, units, height = 240 }: Prop
       if (p !== null && p > 0 && isFinite(p)) allPaces.push(p);
     }
     if (allPaces.length === 0) {
-      return [{ coords: route.map(p => ({ latitude: p.latitude, longitude: p.longitude })), color: accent }];
+      return [{ coords: route.map(p => ({ latitude: p.latitude, longitude: p.longitude })), color: ROUTE_LINE }];
     }
     const sortedPaces = [...allPaces].sort((a, b) => a - b);
     const medianPace = sortedPaces[Math.floor(sortedPaces.length / 2)];

@@ -13,6 +13,7 @@ import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking, type WorkoutLog } from '@/context/WorkoutTrackingContext';
 import { WORKOUT_STYLE_COLORS, BRAND_ORANGE, withAlpha } from '@/theme/color';
 import { useRun } from '@/context/RunContext';
+import HeartRateSections from '@/components/health/HeartRateSections';
 import { METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
 import { haptic } from '@/theme/motion';
 import { radius, space, TOUCH_MIN } from '@/theme/shape';
@@ -227,6 +228,10 @@ export default function WorkoutLogDetail() {
                 </View>
               </GlassCard>
             )}
+
+            {visible ? (
+              <HeartRateSections startTime={log.startTime} durationMin={log.duration} endTime={log.endTime} />
+            ) : null}
 
             {/* The whole card opens the rating sheet; the boxes only show the current rating. */}
             {!log.isManualLog && (

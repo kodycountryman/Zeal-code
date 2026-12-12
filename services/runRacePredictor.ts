@@ -13,6 +13,7 @@
  */
 
 import { RunLog, Split, METERS_PER_MILE } from '@/types/run';
+import { paceRuns } from '@/services/runWalk';
 
 const FIVE_K_M = 5000;
 const TEN_K_M = 10000;
@@ -169,7 +170,7 @@ function computeConfidence(sourceMeters: number, targetMeters: number, daysAgo: 
 }
 
 export function getRacePredictions(history: RunLog[]): RacePrediction[] {
-  const benchmark = findBestBenchmark(history);
+  const benchmark = findBestBenchmark(paceRuns(history));
   if (!benchmark) return [];
 
   const distances: RaceDistanceKey[] = ['5k', '10k', 'half_marathon', 'marathon'];

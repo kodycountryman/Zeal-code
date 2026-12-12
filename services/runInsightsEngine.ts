@@ -11,6 +11,7 @@
  */
 
 import { RunLog, Split, RunType, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
+import { paceRuns } from '@/services/runWalk';
 
 const DAY_MS = 86_400_000;
 
@@ -81,9 +82,17 @@ export function getWeeklyTrend(history: RunLog[], weeks = 12): WeeklyTrendBucket
     buckets[idx].runCount += 1;
   }
 
-  for (const b of buckets) {
-    b.averagePaceSecondsPerMeter = b.totalMeters > 0 ? b.totalSeconds / b.totalMeters : null;
+  // Walks count toward the week's distance and time, but not its pace.
+  const pace = buckets.map(() => ({ meters: 0, seconds: 0 }));
+  for (const r of paceRuns(history)) {
+    const idx = indexByKey.get(weekKey(new Date(r.startTime)));
+    if (idx === undefined) continue;
+    pace[idx].meters += r.distanceMeters;
+    pace[idx].seconds += r.durationSeconds;
   }
+  buckets.forEach((b, i) => {
+    b.averagePaceSecondsPerMeter = pace[i].meters > 0 ? pace[i].seconds / pace[i].meters : null;
+  });
 
   return buckets;
 }
@@ -109,9 +118,11 @@ const RUN_TYPE_LABELS: Record<RunType, string> = {
   progression: 'Progression',
   race: 'Race',
   free: 'Free',
+  walk: 'Walk',
 };
 
 export function getPaceByRunType(history: RunLog[]): PaceByTypeBucket[] {
+  history = paceRuns(history);
   const groups = new Map<RunType, { totalSec: number; totalMeters: number; count: number }>();
   for (const r of history) {
     if (r.distanceMeters < 100) continue;
@@ -153,6 +164,7 @@ export interface PaceHistogramBucket {
  * windows from 5:00/mi to 14:00/mi. Returns only buckets with ≥1 run.
  */
 export function getPaceHistogram(history: RunLog[]): PaceHistogramBucket[] {
+  history = paceRuns(history);
   const BUCKET_WIDTH = 30; // seconds per mile
   const MIN = 300; // 5:00/mi
   const MAX = 840; // 14:00/mi
@@ -193,6 +205,7 @@ export interface FastestSplit {
  * Top N fastest splits across all runs (across mile-or-km splits).
  */
 export function getFastestSplits(history: RunLog[], n = 10): FastestSplit[] {
+  history = paceRuns(history);
   const all: FastestSplit[] = [];
   for (const r of history) {
     for (const s of r.splits) {
@@ -331,10 +344,13 @@ export function getAggregateStats(history: RunLog[]): RunAggregateStats {
   let totalElev = 0;
   let longestRun: RunLog | null = null;
   let fastestPace: number | null = null;
+  // Walks count toward totals, but not toward pace or the longest run.
   for (const r of history) {
     totalMeters += r.distanceMeters;
     totalSec += r.durationSeconds;
     totalElev += r.elevationGainMeters;
+  }
+  for (const r of paceRuns(history)) {
     if (!longestRun || r.distanceMeters > longestRun.distanceMeters) longestRun = r;
     if (r.averagePaceSecondsPerMeter > 0) {
       if (fastestPace === null || r.averagePaceSecondsPerMeter < fastestPace) {

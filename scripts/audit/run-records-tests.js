@@ -56,6 +56,12 @@ test('a tie stays with the earlier run', () => {
   assert.strictEqual(record([run('b', 5, 3), run('a', 4, 3)], 'longest_distance').runId, 'a');
 });
 
+test('a walk never sets a record, even a longer one', () => {
+  const walk = run('walk', 6, 9, 900, { runType: 'walk' });
+  assert.strictEqual(record([short, walk], 'longest_distance').runId, 'short');
+  assert.strictEqual(P.detectNewPRs(walk, []).length, 0);
+});
+
 const gone = [D.rememberDeleted({ ...short, healthWorkoutId: 'H1' })];
 test('a deleted run is recognised by id and by its Health copy', () => {
   assert.ok(D.isDeletedRun({ id: 'short' }, gone));

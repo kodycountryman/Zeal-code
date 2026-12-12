@@ -205,6 +205,25 @@ class IntervalEngine {
     this.notify(false);
   }
 
+  /**
+   * Your run/walk intervals, begun partway through a run: the first interval starts now and
+   * everything before it stays an ordinary run. Also restarts them with new lengths.
+   */
+  startRunWalkNow(settings: RunWalkSettings, units: RunUnits): void {
+    const at = { sec: this.lastTickElapsedSec, meters: this.lastTickDistanceMeters };
+    this.loadRunWalk(settings, units);
+    this.segmentStartElapsedSec = at.sec;
+    this.segmentStartDistanceMeters = at.meters;
+    this.lastTickElapsedSec = at.sec;
+    this.lastTickDistanceMeters = at.meters;
+    this.notify(false);
+  }
+
+  /** Back to an ordinary run for the rest of this run. */
+  stopIntervals(): void {
+    this.reset();
+  }
+
   /** Open-ended run/walk always has the current interval and the one after it. */
   private extend(): void {
     if (!this.runWalk || this.runWalk.settings.rounds) return;

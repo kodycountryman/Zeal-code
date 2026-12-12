@@ -1,13 +1,16 @@
-// Pace along the run as a heat line: up is faster, colour follows speed, fastest and slowest marked.
-// Drag across it to read the pace at any point.
+// Pace over the run's time as a heat line: up is faster, colour follows speed, fastest marked.
+// Walk breaks show as drops. Drag across it to read the pace at any moment.
 import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Path, Defs, LinearGradient, Stop, Line, Circle } from 'react-native-svg';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { GestureDetector } from 'react-native-gesture-handler';
 import { useZealTheme } from '@/context/AppContext';
 import { RoutePoint, RunUnits, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
 import { formatPace } from '@/services/runTrackingService';
-import { paceSeries } from '@/services/runPaceSeries';
+import { paceOverTime, type PacePoint } from '@/services/runPaceSeries';
+import TimeAxis, { clockTime } from '@/components/health/TimeAxis';
+import { useScrub } from '@/components/health/useScrub';
+import { GRAPH_POINTS, mean, slices } from '@/services/graphPoints';
 import { SEMANTIC } from '@/theme/color';
 import { space } from '@/theme/shape';
 import { text } from '@/theme/type';
@@ -15,6 +18,9 @@ import { text } from '@/theme/type';
 interface Props {
   route: RoutePoint[];
   units: RunUnits;
+  /** The run's clock times (ISO). */
+  startTime: string;
+  endTime: string;
   /** The run's saved distance; the route's own length can differ a little. */
   distanceMeters: number;
   /** Average pace reference line (sec/meter). */
@@ -22,15 +28,29 @@ interface Props {
   height?: number;
 }
 
-/** Room above and below the line for the fastest and slowest labels. */
+/** Room above the line for the fastest label. */
 const EDGE = 22;
+/** The slowest pace sits just off the bottom, so every change in speed reads big. */
+const FLOOR_GAP = 6;
 const SIDE = 6;
 
-export default function PaceChart({ route, units, distanceMeters, averagePaceSecondsPerMeter, height = 180 }: Props) {
+export default function PaceChart({ route, units, startTime, endTime, distanceMeters, averagePaceSecondsPerMeter, height = 180 }: Props) {
   const { colors } = useZealTheme();
   const [width, setWidth] = useState(0);
-  const [cursor, setCursor] = useState<number | null>(null);
-  const series = useMemo(() => paceSeries(route), [route]);
+  const [cursor, setCursor] = useState<PacePoint | null>(null);
+  const series = useMemo(() => {
+    const raw = paceOverTime(route, Date.parse(startTime), Date.parse(endTime));
+    if (!raw) return null;
+    const stretches = raw.stretches.map((points) => slices(points, (p) => p.at, raw.duration / GRAPH_POINTS).map((group) => ({
+      at: mean(group.map((p) => p.at)),
+      meters: group[group.length - 1].meters,
+      pace: mean(group.map((p) => p.pace)),
+    })));
+    const all: PacePoint[] = stretches.flat();
+    const fastest = all.reduce((best, p) => (p.pace < best.pace ? p : best), all[0]);
+    const slowest = all.reduce((n, p) => Math.max(n, p.pace), 0);
+    return { ...raw, stretches, fastest, slowest };
+  }, [route, startTime, endTime]);
 
   const unitMeters = units === 'metric' ? METERS_PER_KM : METERS_PER_MILE;
   const unit = units === 'metric' ? 'km' : 'mi';
@@ -38,23 +58,23 @@ export default function PaceChart({ route, units, distanceMeters, averagePaceSec
 
   const shape = useMemo(() => {
     if (!series || width <= 0) return null;
-    const { points, fastest, slowest } = series;
-    // A window at least 8% of the pace wide keeps a very even run from looking like wild swings.
-    const middle = (points[fastest].pace + points[slowest].pace) / 2;
-    const half = Math.max(points[slowest].pace - points[fastest].pace, middle * 0.08) / 2;
-    const top = middle - half;
-    const x = (i: number) => SIDE + (i / (points.length - 1)) * (width - SIDE * 2);
-    const y = (pace: number) => EDGE + ((pace - top) / (half * 2)) * (height - EDGE * 2);
-    const xy = points.map((p, i) => ({ x: x(i), y: y(p.pace) }));
-    // Curves through the midpoints, so the line has no corners.
-    let line = `M ${xy[0].x} ${xy[0].y}`;
-    for (let i = 1; i < xy.length - 1; i++) {
-      line += ` Q ${xy[i].x} ${xy[i].y} ${(xy[i].x + xy[i + 1].x) / 2} ${(xy[i].y + xy[i + 1].y) / 2}`;
-    }
-    const end = xy[xy.length - 1];
-    line += ` L ${end.x} ${end.y}`;
-    return { xy, line, area: `${line} L ${end.x} ${height} L ${xy[0].x} ${height} Z`, y };
+    const { stretches, fastest, slowest, duration } = series;
+    const x = (at: number) => SIDE + (at / duration) * (width - SIDE * 2);
+    const range = Math.max(slowest - fastest.pace, fastest.pace * 0.02);
+    const y = (pace: number) => EDGE + ((pace - fastest.pace) / range) * (height - EDGE - FLOOR_GAP);
+    const paths = stretches.map((points) => {
+      const line = points.map((p, i) => `${i ? 'L' : 'M'} ${x(p.at).toFixed(1)} ${y(p.pace).toFixed(1)}`).join(' ');
+      return { line, area: `${line} L ${x(points[points.length - 1].at)} ${height} L ${x(points[0].at)} ${height} Z` };
+    });
+    return { x, y, paths };
   }, [series, width, height]);
+
+  const move = (touchX: number) => {
+    if (!series) return;
+    const at = Math.min(1, Math.max(0, (touchX - SIDE) / Math.max(1, width - SIDE * 2))) * series.duration;
+    setCursor(series.stretches.flat().reduce((best, p) => (Math.abs(p.at - at) < Math.abs(best.at - at) ? p : best)));
+  };
+  const drag = useScrub(move, () => setCursor(null));
 
   if (!series) {
     return (
@@ -64,43 +84,25 @@ export default function PaceChart({ route, units, distanceMeters, averagePaceSec
     );
   }
 
-  const { points, fastest, slowest, totalMeters } = series;
+  const { fastest, duration, totalMeters } = series;
   const scale = distanceMeters > 0 ? distanceMeters / totalMeters : 1;
-  const move = (touchX: number) => {
-    const share = Math.min(1, Math.max(0, (touchX - SIDE) / Math.max(1, width - SIDE * 2)));
-    setCursor(Math.round(share * (points.length - 1)));
-  };
-  const clear = () => setCursor(null);
-  const drag = Gesture.Pan()
-    .runOnJS(true)
-    .activeOffsetX([-6, 6])
-    .failOffsetY([-12, 12])
-    .onStart((e) => move(e.x))
-    .onUpdate((e) => move(e.x))
-    .onFinalize(clear);
 
   const average = averagePaceSecondsPerMeter ?? null;
   const averageY = shape && average ? shape.y(average) : null;
 
-  // Fastest sits at the top edge, slowest at the bottom edge; each label stays inside the chart.
-  const marker = (i: number, color: string, above: boolean) => {
-    if (!shape) return null;
-    const left = Math.min(Math.max(0, shape.xy[i].x - 52), Math.max(0, width - 104));
-    return (
-      <Text style={[styles.marker, { left, color, top: above ? shape.xy[i].y - EDGE + 2 : shape.xy[i].y + 6 }]}>
-        {paceText(points[i].pace)}
-      </Text>
-    );
-  };
-
   return (
     <View>
+      <Text style={[styles.readout, { color: cursor ? colors.text : colors.textSecondary }]}>
+        {cursor
+          ? `${paceText(cursor.pace)} at ${clockTime(cursor.at)} · ${((cursor.meters * scale) / unitMeters).toFixed(2)} ${unit}`
+          : average ? `Average ${paceText(average)} · slide to read` : 'Slide to read'}
+      </Text>
       <GestureDetector gesture={drag}>
         <View style={{ height }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} collapsable={false}>
           {shape ? (
             <Svg width={width} height={height}>
               <Defs>
-                <LinearGradient id="paceLine" x1="0" y1={EDGE} x2="0" y2={height - EDGE} gradientUnits="userSpaceOnUse">
+                <LinearGradient id="paceLine" x1="0" y1={EDGE} x2="0" y2={height - FLOOR_GAP} gradientUnits="userSpaceOnUse">
                   <Stop offset="0" stopColor={SEMANTIC.success} />
                   <Stop offset="0.5" stopColor={SEMANTIC.warning} />
                   <Stop offset="1" stopColor={SEMANTIC.danger} />
@@ -111,44 +113,36 @@ export default function PaceChart({ route, units, distanceMeters, averagePaceSec
                   <Stop offset="1" stopColor={SEMANTIC.danger} stopOpacity={0} />
                 </LinearGradient>
               </Defs>
-              <Path d={shape.area} fill="url(#paceFill)" />
-              {averageY !== null && averageY > EDGE && averageY < height - EDGE ? (
+              {shape.paths.map((p, i) => <Path key={`a${i}`} d={p.area} fill="url(#paceFill)" />)}
+              {averageY !== null && averageY > EDGE && averageY < height - FLOOR_GAP ? (
                 <Line x1={SIDE} x2={width - SIDE} y1={averageY} y2={averageY} stroke={colors.textMuted} strokeWidth={1} strokeDasharray="4 4" />
               ) : null}
-              <Path d={shape.line} stroke="url(#paceLine)" strokeWidth={3.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
-              <Circle cx={shape.xy[fastest].x} cy={shape.xy[fastest].y} r={4.5} fill={SEMANTIC.success} />
-              <Circle cx={shape.xy[slowest].x} cy={shape.xy[slowest].y} r={4.5} fill={SEMANTIC.danger} />
-              {cursor !== null ? (
+              {shape.paths.map((p, i) => (
+                <Path key={`l${i}`} d={p.line} stroke="url(#paceLine)" strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+              ))}
+              <Circle cx={shape.x(fastest.at)} cy={shape.y(fastest.pace)} r={4} fill={SEMANTIC.success} />
+              {cursor ? (
                 <>
-                  <Line x1={shape.xy[cursor].x} x2={shape.xy[cursor].x} y1={0} y2={height} stroke={colors.textSecondary} strokeWidth={1} />
-                  <Circle cx={shape.xy[cursor].x} cy={shape.xy[cursor].y} r={5} fill={colors.text} />
+                  <Line x1={shape.x(cursor.at)} x2={shape.x(cursor.at)} y1={0} y2={height} stroke={colors.textSecondary} strokeWidth={1} />
+                  <Circle cx={shape.x(cursor.at)} cy={shape.y(cursor.pace)} r={5} fill={colors.text} />
                 </>
               ) : null}
             </Svg>
           ) : null}
-          {marker(fastest, SEMANTIC.success, true)}
-          {marker(slowest, SEMANTIC.danger, false)}
+          {shape ? (
+            <Text style={[styles.marker, { color: SEMANTIC.success, left: Math.min(Math.max(0, shape.x(fastest.at) - 52), Math.max(0, width - 104)) }]}>
+              {paceText(fastest.pace)}
+            </Text>
+          ) : null}
         </View>
       </GestureDetector>
-      <View style={styles.axis}>
-        {cursor !== null ? (
-          <Text style={[text.footnote, { color: colors.text }]}>
-            {`${paceText(points[cursor].pace)} at ${((points[cursor].meters * scale) / unitMeters).toFixed(2)} ${unit}`}
-          </Text>
-        ) : (
-          <>
-            <Text style={[text.caption, { color: colors.textMuted }]}>Start</Text>
-            {average ? <Text style={[text.caption, { color: colors.textSecondary }]}>{`Average ${paceText(average)}`}</Text> : null}
-            <Text style={[text.caption, { color: colors.textMuted }]}>{`${((totalMeters * scale) / unitMeters).toFixed(2)} ${unit}`}</Text>
-          </>
-        )}
-      </View>
+      <TimeAxis duration={duration} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   empty: { alignItems: 'center', justifyContent: 'center' },
-  marker: { ...text.caption, fontWeight: '700', position: 'absolute', width: 104, textAlign: 'center' },
-  axis: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space[1], minHeight: space[5] },
+  marker: { ...text.caption, fontWeight: '700', position: 'absolute', top: 0, width: 104, textAlign: 'center' },
+  readout: { ...text.footnote, textAlign: 'center', marginBottom: space[1] },
 });
