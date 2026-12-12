@@ -774,6 +774,8 @@ Done when:
 
 Wave 1 DONE 2026-12-12 (not signed off): `FORCE_OLDER_LOOK` in `constants/platform.ts` (dev only; start Metro with `EXPO_PUBLIC_FORCE_OLDER_LOOK=1` to see the pre-27 look on the iOS 27 simulator; also turns off real glass in `GlassView`). `GlassCard` now draws look-alike glass on `LIGHT_LOOK` phones: card colour, a soft light wash from the top, the fading rim and the top sheen, no border, no live blur; tokens in `theme/card.ts` (`card.faux`). Seen on Home, Workout and Run with the older look forced. Not yet matched: the week strip, dock, avatar and Plus button, drawers, menus (waves 2 and 3). The card rim is a touch crisper than real iOS 27 glass; tune from your eye.
 
+Wave 2 DONE 2026-12-12 (not signed off): the dock Plus menu is now ONE glass card with six rows and hairline dividers (`FloatingDock.tsx`, used by every phone without the native iOS 27 bar) instead of six separate pills; the sheet surface on those phones (`BaseDrawer.tsx`, `FauxSheetBackground`) gets the same soft top wash, rim and sheen as the cards. Seen with the older look forced: Plus menu, Build Workout drawer opened from it. Not yet: other pop-ups and menus (`PopupCard`, `Blur` users), press feedback (wave 3). Could not reproduce "Plus does not start building a workout" on iOS (that is Phase 30, Android).
+
 Needs: a way to force the pre-27 look on the 27 simulator (a Breaker Panel switch in devFlags), and ideally one real older iPhone and one Android phone for the final check.
 
 ### Phase 30: Cross-platform bug and lag sweep

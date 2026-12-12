@@ -15,6 +15,7 @@ import {
   BottomSheetModal,
   BottomSheetBackdrop,
   BottomSheetScrollView,
+  type BottomSheetBackgroundProps,
 } from '@gorhom/bottom-sheet';
 import { useAppContext, useZealTheme } from '@/context/AppContext';
 import { drawerNative, DEFAULT_DRAWER_LOOK, type DrawerLook } from '@/theme/drawer';
@@ -28,6 +29,8 @@ import { useNativeUI } from '@/services/breakers';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SheetConfigurator, type SheetDetent } from '@/modules/zeal-native-sheet/src';
 import { radiusStep } from '@/theme/shape';
+import GlassEdge from '@/components/GlassEdge';
+import { card as cardTheme } from '@/theme';
 
 /** Emit (DeviceEventEmitter) to close drawers that stay open under a navigation (e.g. sign in/out). */
 export const CLOSE_DRAWERS_EVENT = 'zeal:closeDrawers';
@@ -388,6 +391,7 @@ function GorhomDrawer({
       onDismiss={handleDismiss}
       backdropComponent={renderBackdrop}
       backgroundStyle={[styles.sheetBg, { backgroundColor: sheetBgColor }]}
+      backgroundComponent={FauxSheetBackground}
       handleIndicatorStyle={[styles.handle, { backgroundColor: colors.border }]}
       enablePanDownToClose
       enableOverDrag={false}
@@ -419,6 +423,20 @@ function GorhomDrawer({
   );
 }
 
+/** Sheet surface for phones with no real glass: the solid sheet colour plus the soft top wash, rim and sheen (Phase 29). */
+function FauxSheetBackground({ style }: BottomSheetBackgroundProps) {
+  const { isDark } = useZealTheme();
+  return (
+    <View pointerEvents="none" style={[style, styles.fauxSheet]}>
+      <LinearGradient
+        colors={[isDark ? cardTheme.faux.wash.dark : cardTheme.faux.wash.light, 'transparent']}
+        style={[StyleSheet.absoluteFill, { height: cardTheme.faux.washHeight }]}
+      />
+      <GlassEdge radius={radiusStep.r26} stroke={cardTheme.faux.edge.stroke} sheen={cardTheme.faux.edge.sheen} />
+    </View>
+  );
+}
+
 export { BaseDrawer };
 export type { BaseDrawerProps };
 
@@ -438,6 +456,9 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 24,
+  },
+  fauxSheet: {
+    overflow: 'hidden',
   },
   sheetBg: {
     borderTopLeftRadius: radiusStep.r26,

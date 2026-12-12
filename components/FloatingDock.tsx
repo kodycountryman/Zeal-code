@@ -35,6 +35,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BreakerGlass } from '@/components/BreakerGlass';
 import Blur from '@/components/ui/Blur';
+import GlassCard from '@/components/GlassCard';
 import { useRouter, usePathname } from 'expo-router';
 import RunDockControls from '@/components/run/RunDockControls';
 import { useRunDock } from '@/services/runDock';
@@ -461,28 +462,25 @@ export default function FloatingDock() {
                   },
                 ]}
               >
-                {menuItems.map((item, i) => (
-                  <TouchableOpacity
-                    key={i}
-                    style={[
-                      styles.menuPill,
-                      {
-                        backgroundColor: isDark ? withAlpha(swatch.iosGray6, 0.92) : white(0.92),
-                        borderColor: colors.glass.controlStrong,
-                        shadowColor: colors.shadow,
-                      },
-                      item.locked && { opacity: PRO_LOCKED_OPACITY },
-                    ]}
-                    onPress={item.onPress}
-                    activeOpacity={0.75}
-                  >
-                    <View style={[styles.menuPillIcon, { backgroundColor: `${accent}20` }]}>
-                      {item.icon}
-                    </View>
-                    <Text style={[styles.menuPillLabel, { color: colors.text }]}>{item.label}</Text>
-                    {item.locked && <PlatformIcon name="crown" size={14} color={PRO_GOLD} strokeWidth={2} />}
-                  </TouchableOpacity>
-                ))}
+                {/* One glass card with a row per action, like the native menu on iOS 27 (Phase 29) */}
+                <GlassCard shell radius={radius.card} style={styles.menuCard}>
+                  {menuItems.map((item, i) => (
+                    <React.Fragment key={i}>
+                      {i > 0 ? <View style={[styles.menuDivider, { backgroundColor: colors.border }]} /> : null}
+                      <TouchableOpacity
+                        style={[styles.menuRow, item.locked && { opacity: PRO_LOCKED_OPACITY }]}
+                        onPress={item.onPress}
+                        activeOpacity={0.6}
+                      >
+                        <View style={[styles.menuPillIcon, { backgroundColor: `${accent}20` }]}>
+                          {item.icon}
+                        </View>
+                        <Text style={[styles.menuPillLabel, { color: colors.text }]}>{item.label}</Text>
+                        {item.locked && <PlatformIcon name="crown" size={14} color={PRO_GOLD} strokeWidth={2} />}
+                      </TouchableOpacity>
+                    </React.Fragment>
+                  ))}
+                </GlassCard>
               </RNAnimated.View>
             </View>
           </Pressable>
@@ -669,9 +667,23 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
+    alignItems: 'flex-end',
+    paddingHorizontal: 20,
+  },
+  menuCard: {
+    width: 280,
+    overflow: 'hidden',
+  },
+  menuDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 68,
+  },
+  menuRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 40,
+    gap: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
   },
   menuPill: {
     flexDirection: 'row',
