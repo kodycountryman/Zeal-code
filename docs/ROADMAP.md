@@ -892,7 +892,7 @@ Done when:
 - [ ] `tsc`, `audit:theme`, `audit:drawers`, `check:release` pass
 
 ### Phase 35: Injury-smart workouts (from a friend's feedback)
-Status: **PLANNED**, not started. Owner put it ahead of Phase 28 wave 3, after Phase 33 signs off (2026-12-12).
+Status: **TENTATIVELY SIGNED OFF** (owner, 2026-12-12; all 3 waves committed. Reopen if the owner brings it up: hand-check of the ~30 most common lifts and real injured-user testing are not done).
 
 What the friend found (a tester with shoulder, neck, lower back, hip, knee and ankle ticked): a 60 min push day became 2 tricep exercises. Today any movement tagged for a ticked area is removed (`services/safety.ts`), nothing replaces it and nothing is explained.
 
