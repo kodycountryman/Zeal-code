@@ -785,7 +785,15 @@ Splash and login: `assets/images/splash.png` and `app/login.tsx` (logo-blue.png)
 Needs: a way to force the pre-27 look on the 27 simulator (a Breaker Panel switch in devFlags), and ideally one real older iPhone and one Android phone for the final check.
 
 ### Phase 30: Cross-platform bug and lag sweep
-Status: **NEXT** (owner 2026-12-12, after Phase 29)
+Status: **BUILT, WAITING on a real Android phone and older iPhone** (waves 1 to 3 committed 2026-12-12; owner OK'd moving on)
+
+Wave 1 DONE (`d28daf3`): `WheelPicker` now sits in its own gesture root and uses the gesture-handler list, so a wheel claims the touch from a sheet or page (seen on iOS 27 and the forced older look; the Height wheel turns, the sheet stays put).
+Wave 2 DONE (`5fd8f38`): Log a Workout Duration used an iOS-only countdown picker, so on Android it showed nothing; it is now an hours and minutes wheel pair there.
+Wave 3 DONE (`4ab7495`): lag pass by code reading. Looping animations (snow, lights, pulses) already run natively; the look-alike glass redrew on every parent update, so `GlassEdge` and `SurfaceLayers` are memoized and the rim ignores same-size layout events. No profiler numbers: this Mac has no older iPhone or Android.
+Discrepancy list (iOS 27 vs the rest) was delivered in chat, every item has a fallback; gaps that need a real Android phone: Health Connect, Google Maps, the foreground run-tracking service.
+Cosmetic, parked: on the older look the About Me wheels sit on a slightly lighter rectangle (`wheelBg` is `groupSolid`, not the look-alike card colour).
+
+Friend's Android checklist: (1) height, weight and time wheels turn without moving the sheet; (2) Plus shows one card with six rows; (3) Plus > Build Workout starts and finishes; (4) Log a Workout > Duration wheels; (5) scroll Home, Workout and Insights for lag; (6) Health Connect connect and import; (7) a run with Google Maps and tracking with the screen locked.
 
 What a tester on a non-iOS-27 phone found: it feels laggy; scrolling the height picker scrolled the whole screen instead of turning the wheel; the Plus button did not let him start building a workout; the Plus button opened six separate cards instead of the one glass card with six rows that iOS shows.
 
