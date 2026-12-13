@@ -8,7 +8,7 @@ import GlassEdge from '@/components/GlassEdge';
 import { useZealTheme } from '@/context/AppContext';
 import { surface, type SurfaceKind } from '@/theme/surface';
 
-export default function SurfaceLayers({ kind, radius }: { kind: SurfaceKind; radius: number }) {
+function SurfaceLayers({ kind, radius }: { kind: SurfaceKind; radius: number }) {
   const { isDark } = useZealTheme();
   const edge = surface.kinds[kind];
   return (
@@ -22,3 +22,6 @@ export default function SurfaceLayers({ kind, radius }: { kind: SurfaceKind; rad
     </>
   );
 }
+
+// Props are two primitives, so a card re-rendering does not redraw its layers.
+export default React.memo(SurfaceLayers);

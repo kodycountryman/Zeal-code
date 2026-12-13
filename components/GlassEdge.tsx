@@ -12,11 +12,15 @@ let seq = 0;
  * the bottom-right (light catching the rim), and a faint sheen across the top. Pointer-transparent; place it inside
  * any rounded card with `overflow: 'hidden'`, after the card's fill and before its content.
  */
-export default function GlassEdge({ radius = 28, stroke = true, sheen = true }: { radius?: number; stroke?: boolean; sheen?: boolean }) {
+function GlassEdge({ radius = 28, stroke = true, sheen = true }: { radius?: number; stroke?: boolean; sheen?: boolean }) {
   const { isDark } = useZealTheme();
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [id] = useState(() => `ge${++seq}`);
-  const onLayout = (e: LayoutChangeEvent) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height });
+  // Same size again is a no-op: no re-render, no redrawn SVG (matters on slower phones with many cards).
+  const onLayout = (e: LayoutChangeEvent) => {
+    const { width: w, height: h } = e.nativeEvent.layout;
+    setSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+  };
   // A pill has a huge corner radius; the outline can never round more than half the shorter side.
   const r = size.w > 0 ? Math.min(radius, size.w / 2, size.h / 2) : radius;
   const hi = isDark ? '255,255,255' : '255,255,255';
@@ -43,3 +47,5 @@ export default function GlassEdge({ radius = 28, stroke = true, sheen = true }: 
     </View>
   );
 }
+
+export default React.memo(GlassEdge);
