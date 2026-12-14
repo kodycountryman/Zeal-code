@@ -188,7 +188,10 @@ function parseNumberPrefix(raw: string): number | null {
   return Math.round(Number(m[1]));
 }
 
-const TopBarElapsedTimer = React.memo(function TopBarElapsedTimer({ elapsed, isPaused }: { elapsed: number; isPaused: boolean }) {
+// Owns the 500 ms elapsed subscription so only this label re-renders each second,
+// not the whole workout screen.
+const TopBarElapsedTimer = React.memo(function TopBarElapsedTimer({ isPaused }: { isPaused: boolean }) {
+  const elapsed = useWorkoutElapsed();
   const m = Math.floor(elapsed / 60);
   const s = elapsed % 60;
   const label = isPaused ? 'PAUSED' : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
@@ -722,7 +725,6 @@ export default function WorkoutScreen() {
   const currentWorkoutTitleRef = useRef(ctx.currentWorkoutTitle);
   currentWorkoutTitleRef.current = ctx.currentWorkoutTitle;
   const tracking = useWorkoutTracking();
-  const workoutElapsed = useWorkoutElapsed();
   const { hasPro, openPaywall } = useSubscription();
 
   const [workout, setWorkout] = useState<GeneratedWorkout | null>(null);
@@ -4166,7 +4168,7 @@ export default function WorkoutScreen() {
                   });
                 }}
               >
-                <TopBarElapsedTimer elapsed={workoutElapsed} isPaused={tracking.isPaused} />
+                <TopBarElapsedTimer isPaused={tracking.isPaused} />
                 <PlatformIcon name="rotate-ccw" size={16} color={white(0.55)} strokeWidth={2} />
               </TouchableOpacity>
             ) : null

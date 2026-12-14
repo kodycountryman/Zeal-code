@@ -14,6 +14,7 @@ import {
   Easing,
 } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
+import Reanimated, { interpolateColor, useAnimatedProps, useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -29,7 +30,7 @@ import {
   type SessionStep,
 } from '@/services/workoutSession';
 import { FONT, text, TYPE_SIZE } from '@/theme/type';
-import { restProgressColor } from '@/utils/restColor';
+import { REST_COLOR_STOPS } from '@/utils/restColor';
 import { GlassButton, isGlassButtonAvailable } from '@/modules/zeal-native-sheet/src';
 import { useNativeUI } from '@/services/breakers';
 import Drawer from '@/components/ui/Drawer';
@@ -104,6 +105,13 @@ function formatHold(s: number): string {
   return m > 0 ? `${m}:${String(sec).padStart(2, '0')}` : `${sec}s`;
 }
 
+// Owns the per-second elapsed subscription so only the clock text re-renders each tick,
+// not the whole walkthrough.
+const ElapsedClock = React.memo(function ElapsedClock({ color }: { color: string }) {
+  const elapsed = useWorkoutElapsed();
+  return <Text style={[styles.clockValue, { color }]}>{formatClock(elapsed)}</Text>;
+});
+
 function tap(style: Haptics.ImpactFeedbackStyle = Haptics.ImpactFeedbackStyle.Light) {
   if (Platform.OS !== 'web') void Haptics.impactAsync(style);
 }
@@ -120,7 +128,6 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
   const { hasPro, openPaywall } = useSubscription();
   const insets = useSafeAreaInsets();
   const tracking = useWorkoutTracking();
-  const elapsed = useWorkoutElapsed();
   const restRemaining = useRestTimeRemaining();
   const restActive = tracking.isRestActive && restRemaining > 0;
   // Inputs shrink while resting and spring back when it ends.
@@ -401,7 +408,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
             </TouchableOpacity>
           ) : null}
           {/* Elapsed sits just left of the mode switch, no pill around it. */}
-          <Text style={[styles.clockValue, { color: colors.textSecondary }]}>{formatClock(elapsed)}</Text>
+          <ElapsedClock color={colors.textSecondary} />
           {isGlassButtonAvailable ? (
             <GlassButton
               title="List"
@@ -793,6 +800,10 @@ function ValueTile({
 }
 
 /** Rest countdown woven into the flow: a ring that drains, with skip and ±15s. */
+const AnimatedRingCircle = Reanimated.createAnimatedComponent(Circle);
+const REST_STOP_POSITIONS = REST_COLOR_STOPS.map((s) => s[0]);
+const REST_STOP_COLORS = REST_COLOR_STOPS.map((s) => s[1]);
+
 function RestRing({
   remaining, endsAtRef, total, accent, onSkip, onAdjust,
 }: {
@@ -808,40 +819,49 @@ function RestRing({
   const stroke = 12;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
-  // Redraw every frame from the rest's end time so the ring sweeps smoothly
-  // instead of ticking once a second.
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    let raf = 0;
-    const loop = () => { setNow(Date.now()); raf = requestAnimationFrame(loop); };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
-  }, []);
-  const endsAt = endsAtRef.current;
-  const progress = total > 0
-    ? Math.min(1, Math.max(0, endsAt > 0 ? (endsAt - now) / (total * 1000) : remaining / total))
-    : 0;
-  // Green → yellow → red as the rest runs out.
-  const ringColor = restProgressColor(progress);
+  // The ring sweeps smoothly on the UI thread: the progress is worked out from the
+  // rest's end time every frame without re-rendering this component 60 times a second.
+  const endsAt = useSharedValue(endsAtRef.current);
+  const totalMs = useSharedValue(total * 1000);
+  const fallback = useSharedValue(total > 0 ? remaining / total : 0);
+  const progress = useSharedValue(0);
+  const syncTimes = useCallback(() => {
+    endsAt.value = endsAtRef.current;
+    totalMs.value = total * 1000;
+    fallback.value = total > 0 ? remaining / total : 0;
+  }, [endsAt, totalMs, fallback, endsAtRef, total, remaining]);
+  useEffect(() => { syncTimes(); }, [syncTimes]);
+  // ±15s moves the end time at once; pick it up without waiting for the next tick.
+  const adjust = (d: number) => { onAdjust(d); endsAt.value = endsAtRef.current; };
+  useFrameCallback(() => {
+    const t = totalMs.value;
+    if (t <= 0) { progress.value = 0; return; }
+    const raw = endsAt.value > 0 ? (endsAt.value - Date.now()) / t : fallback.value;
+    progress.value = Math.min(1, Math.max(0, raw));
+  });
+  const ringProps = useAnimatedProps(() => ({
+    strokeDashoffset: c * (1 - progress.value),
+    // Green → yellow → red as the rest runs out (same stops as restProgressColor).
+    stroke: interpolateColor(progress.value, REST_STOP_POSITIONS, REST_STOP_COLORS),
+  }));
   return (
     <View style={styles.rest}>
       <View style={styles.restRow}>
-        <TouchableOpacity onPress={() => onAdjust(-15)} hitSlop={{ top: 16, bottom: 16, left: 12, right: 12 }} activeOpacity={0.5} style={styles.restSide}>
+        <TouchableOpacity onPress={() => adjust(-15)} hitSlop={{ top: 16, bottom: 16, left: 12, right: 12 }} activeOpacity={0.5} style={styles.restSide}>
           <Text style={[styles.restBtnText, { color: colors.textMuted }]}>−15s</Text>
         </TouchableOpacity>
         <View style={{ width: size, height: size }}>
           <Svg width={size} height={size}>
             <Circle cx={size / 2} cy={size / 2} r={r} stroke={isDark ? white(0.08) : black(0.07)} strokeWidth={stroke} fill="none" />
-            <Circle
+            <AnimatedRingCircle
               cx={size / 2}
               cy={size / 2}
               r={r}
-              stroke={ringColor}
+              animatedProps={ringProps}
               strokeWidth={stroke}
               fill="none"
               strokeLinecap="round"
               strokeDasharray={`${c} ${c}`}
-              strokeDashoffset={c * (1 - progress)}
               transform={`rotate(-90 ${size / 2} ${size / 2})`}
             />
           </Svg>
@@ -854,7 +874,7 @@ function RestRing({
             </TouchableOpacity>
           </View>
         </View>
-        <TouchableOpacity onPress={() => onAdjust(15)} hitSlop={{ top: 16, bottom: 16, left: 12, right: 12 }} activeOpacity={0.5} style={styles.restSide}>
+        <TouchableOpacity onPress={() => adjust(15)} hitSlop={{ top: 16, bottom: 16, left: 12, right: 12 }} activeOpacity={0.5} style={styles.restSide}>
           <Text style={[styles.restBtnText, { color: colors.textMuted }]}>+15s</Text>
         </TouchableOpacity>
       </View>
