@@ -261,7 +261,8 @@ export default function RunHistoryDrawer({ visible, onClose }: Props) {
     const map = new Map<number, RunLog[]>();
     for (const r of filteredRuns) {
       const k = weekStartMs(r.startTime);
-      map.set(k, [...(map.get(k) ?? []), r]);
+      const bucket = map.get(k);
+      if (bucket) bucket.push(r); else map.set(k, [r]);
     }
     return [...map.entries()].map(([k, list]) => {
       const start = new Date(k);

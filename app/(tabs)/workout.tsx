@@ -2310,7 +2310,11 @@ export default function WorkoutScreen() {
     let join: string | null = null;
     if (moving.length === 1 && rects) {
       const groups = new Map<string, WorkoutExercise[]>();
-      rest.forEach(e => { if (e.groupId) groups.set(e.groupId, [...(groups.get(e.groupId) ?? []), e]); });
+      rest.forEach(e => {
+        if (!e.groupId) return;
+        const bucket = groups.get(e.groupId);
+        if (bucket) bucket.push(e); else groups.set(e.groupId, [e]);
+      });
       groups.forEach((members, gid) => {
         if (members.length < 2) return;
         const first = rects.get(members[0].id);
