@@ -102,5 +102,9 @@ export const text = {
   chartLabel: { fontSize: 11, lineHeight: 14, ...FONT.medium },
   /** The total time at the top of the finish and saved-workout drawer. */
   finishTime: { fontSize: 64, lineHeight: 68, fontWeight: '700', letterSpacing: -2 },
+  /** The big total at the top of Run History. */
+  historyTotal: { fontSize: 56, lineHeight: 58, fontWeight: '700', letterSpacing: -1.8 },
+  /** The distance at the top of a finished run. */
+  runHero: { fontSize: 72, lineHeight: 72, fontWeight: '700', letterSpacing: -2.4 },
   statNumber: { fontSize: 22, lineHeight: 26, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.4 },
 } as const;

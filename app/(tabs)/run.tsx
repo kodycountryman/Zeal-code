@@ -36,9 +36,6 @@ import { attachGuidance, chooseGuidedRoute, detachGuidance, getChosenRoute, load
 import { formatRouteDistance, usualPaceSecPerMeter, type PlannedRoute } from '@/services/routePlanner';
 import LiveRunControls from '@/components/run/LiveRunControls';
 import TreadmillPanel from '@/components/run/TreadmillPanel';
-import RunSummary from '@/components/run/RunSummary';
-import RunActionBar from '@/components/run/RunActionBar';
-import { FLOATING_BAR_CLEARANCE } from '@/theme/drawer';
 import RunPlanBuilderDrawer from '@/components/drawers/RunPlanBuilderDrawer';
 import WorkoutPlanDrawer from '@/components/drawers/WorkoutPlanDrawer';
 import PlanTypeChooserSheet from '@/components/drawers/PlanTypeChooserSheet';
@@ -849,36 +846,25 @@ export default function RunScreen() {
 
   // ─── Render: post-run summary ──────────────────────────────────────────
 
-  if (showPostRun && pendingRunLog) {
-    return (
-      <View style={[styles.root, { backgroundColor: colors.background }]}>
-        <AmbientGlow color={accent} />
-        {adventLook ? <AdventRunWrap /> : null}
-        {isZeal && <ZealBackground />}
-        <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-          <View style={styles.topBar}>
-            <Text style={[styles.summaryTitle, { color: colors.text }]}>Run Complete</Text>
-          </View>
-          <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-            <AdventDoorFinish log={pendingRunLog} targetMiles={wrapActive ? wrapTarget : null} />
-            <RunSummary
-              winter={wrapActive}
-              log={pendingRunLog}
-              mode="post_run"
-              rating={postRunRating}
-              onRatingChange={setPostRunRating}
-              notes={postRunNotes}
-              onNotesChange={setPostRunNotes}
-            />
-            <View style={{ height: FLOATING_BAR_CLEARANCE }} />
-          </ScrollView>
-          <View style={styles.floatingBar} pointerEvents="box-none">
-            <RunActionBar log={pendingRunLog} mode="post_run" onSave={handleSaveRun} onDiscard={handleDiscardSummary} isSaving={isSavingRun} />
-          </View>
-        </SafeAreaView>
-      </View>
-    );
-  }
+  const postRunDrawer = (
+    <RunLogDrawer
+      visible={showPostRun}
+      onClose={() => {}}
+      runId={null}
+      pending={pendingRunLog ? {
+        log: pendingRunLog,
+        rating: postRunRating,
+        onRatingChange: setPostRunRating,
+        notes: postRunNotes,
+        onNotesChange: setPostRunNotes,
+        onSave: handleSaveRun,
+        onDiscard: handleDiscardSummary,
+        isSaving: isSavingRun,
+        winter: wrapActive,
+        top: <AdventDoorFinish log={pendingRunLog} targetMiles={wrapActive ? wrapTarget : null} />,
+      } : undefined}
+    />
+  );
 
   const runWalkDrawer = (
     <RunWalkDrawer
@@ -1055,6 +1041,7 @@ export default function RunScreen() {
           />
         </SafeAreaView>
         {runWalkDrawer}
+        {postRunDrawer}
         {liveHubDrawers}
         <ExpandedMapModal
           visible={mapExpanded}
@@ -1318,6 +1305,7 @@ export default function RunScreen() {
 
       {/* Run settings — units, auto-pause, audio (nested), HR, mileage goal */}
       {runWalkDrawer}
+        {postRunDrawer}
 
       <RunSettingsDrawer
         visible={runSettingsVisible}

@@ -17,7 +17,7 @@ import {
   METERS_PER_KM,
 } from '@/types/run';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
-import { FONT, text } from '@/theme/type';
+import { FONT, text, TYPE_SIZE } from '@/theme/type';
 import { SEMANTIC, withAlpha } from '@/theme/color';
 import { radius, space } from '@/theme/shape';
 
@@ -273,6 +273,21 @@ export default function RunHistoryDrawer({ visible, onClose }: Props) {
     });
   }, [byWeek, sort, filteredRuns, run.preferences.units]);
 
+  // Newest/Oldest first: one section per day, titled Today, Yesterday, Friday... (week mode keeps its own sections).
+  const dayGroups = useMemo(() => {
+    if (byWeek || (sort !== 'newest' && sort !== 'oldest')) return null;
+    const out: { key: string; title: string; list: RunLog[] }[] = [];
+    for (const r of filteredRuns) {
+      const d = new Date(r.startTime);
+      d.setHours(0, 0, 0, 0);
+      const key = String(d.getTime());
+      const last = out[out.length - 1];
+      if (last && last.key === key) last.list.push(r);
+      else out.push({ key, title: relativeDate(r.startTime), list: [r] });
+    }
+    return out;
+  }, [byWeek, sort, filteredRuns]);
+
   const timeLabel = FILTER_OPTIONS.find((o) => o.value === filter)?.label ?? '';
   const typeLabel = types.length === 0
     ? 'All types'
@@ -358,6 +373,17 @@ export default function RunHistoryDrawer({ visible, onClose }: Props) {
       >
         {tab === 'list' && (
           <>
+            <View style={styles.totalsHead}>
+              <Text style={[styles.totalsEyebrow, { color: colors.textSecondary }]}>{timeLabel.toUpperCase()}</Text>
+              <View style={styles.totalsRowBig}>
+                <Text style={[text.historyTotal, { color: colors.text }]}>{formatDist(filterTotals.totalMeters, units).split(' ')[0]}</Text>
+                <Text style={[styles.totalsUnit, { color: colors.textSecondary }]}>{units === 'metric' ? 'km' : 'mi'}</Text>
+              </View>
+              <Text style={[text.subhead, { color: colors.textSecondary }]}>
+                {filterTotals.count} {filterTotals.count === 1 ? 'activity' : 'activities'} · {formatDuration(filterTotals.totalSeconds)}
+              </Text>
+            </View>
+
             <View style={styles.filterRow}>
               <TouchableOpacity
                 style={[styles.selectBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
@@ -383,19 +409,12 @@ export default function RunHistoryDrawer({ visible, onClose }: Props) {
               </TouchableOpacity>
             </View>
 
-            <GroupedSection>
-              <View style={styles.totalsRow}>
-                <Stat value={String(filterTotals.count)} label={filterTotals.count === 1 ? 'Activity' : 'Activities'} color={accent} />
-                <Stat value={formatDist(filterTotals.totalMeters, units).split(' ')[0]} label={units === 'metric' ? 'km' : 'mi'} color={accent} />
-                <Stat value={formatDuration(filterTotals.totalSeconds)} label="Time" color={accent} />
-              </View>
-            </GroupedSection>
 
             {filteredRuns.length === 0 ? (
               <EmptyState icon="figure-run" title="Nothing in this range" message="Runs and walks show up here after you save them. Try a wider range or fewer filters." />
             ) : (
               <>
-                {(weekGroups ?? [{ key: 0, title: undefined as string | undefined, list: filteredRuns }]).map((g) => (
+                {(weekGroups ?? dayGroups ?? [{ key: 0, title: undefined as string | undefined, list: filteredRuns }]).map((g) => (
                   <GroupedSection key={g.key} title={g.title}>
                   {g.list.map((r) => (
                     <ListRow
@@ -403,7 +422,7 @@ export default function RunHistoryDrawer({ visible, onClose }: Props) {
                       icon={r.runType === 'walk' ? 'footprints' : 'figure-run'}
                       iconColor={runTypeColor(r.runType, accent)}
                       label={formatDist(r.distanceMeters, r.splitUnit)}
-                      subtitle={`${relativeDate(r.startTime)} · ${runTypeLabel(r.runType)} · ${formatPaceForUnit(r.averagePaceSecondsPerMeter, r.splitUnit)} pace`}
+                      subtitle={`${dayGroups ? '' : `${relativeDate(r.startTime)} · `}${runTypeLabel(r.runType)} · ${formatPaceForUnit(r.averagePaceSecondsPerMeter, r.splitUnit)} pace`}
                       badge={recordRunIds.has(r.id) ? 'PR' : undefined}
                       trailing={(
                         <View style={styles.trailing}>
@@ -568,8 +587,12 @@ export default function RunHistoryDrawer({ visible, onClose }: Props) {
 
 const styles = StyleSheet.create({
   trailing: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  totalsHead: { paddingHorizontal: space[2], marginBottom: space[2], gap: space[1] },
+  totalsEyebrow: { fontSize: TYPE_SIZE.footnote, letterSpacing: 0.6, fontWeight: '600' },
+  totalsRowBig: { flexDirection: 'row', alignItems: 'baseline', gap: space[2] },
+  totalsUnit: { fontSize: TYPE_SIZE.title3, fontWeight: '600' },
   filterRow: { flexDirection: 'row', gap: space[2], marginBottom: space[4] },
-  selectBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2], height: 40, paddingHorizontal: space[4], borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
+  selectBtn: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingVertical: space[2], paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
   totalsRow: { flexDirection: 'row', paddingVertical: space[4], paddingHorizontal: space[3] },
   calendarBlock: { paddingHorizontal: space[2], paddingVertical: space[3] },
   monthHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: space[3] },

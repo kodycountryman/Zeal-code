@@ -17,17 +17,32 @@ interface Props {
   onClose: () => void;
   /** The run to display. Caller should clear this when the drawer closes. */
   runId: string | null;
+  /** A run that was just finished and not saved yet. Same drawer, with Save and Discard on the bar. */
+  pending?: {
+    log: RunLog;
+    rating: number | null;
+    onRatingChange: (v: number) => void;
+    notes: string;
+    onNotesChange: (v: string) => void;
+    onSave: () => void;
+    onDiscard: () => void;
+    isSaving: boolean;
+    winter?: boolean;
+    /** Shown above the summary (the Advent door sheet). */
+    top?: React.ReactNode;
+  };
 }
 
-export default function RunLogDrawer({ visible, onClose, runId }: Props) {
+export default function RunLogDrawer({ visible, onClose, runId, pending }: Props) {
   const run = useRun();
   const { hasPro, openPaywall } = useSubscription();
 
   // Resolve the log from run history
   const log: RunLog | null = useMemo(() => {
+    if (pending) return pending.log;
     if (!runId) return null;
     return run.runHistory.find(r => r.id === runId) ?? null;
-  }, [run.runHistory, runId]);
+  }, [run.runHistory, runId, pending]);
 
   const handleDelete = useCallback(async () => {
     if (!log) return;
@@ -77,9 +92,11 @@ export default function RunLogDrawer({ visible, onClose, runId }: Props) {
   return (
     <Drawer
       visible={visible}
-      onClose={onClose}
-      title={title}
-      pinnedFooter={log ? (
+      onClose={pending ? pending.onSave : onClose}
+      title={pending ? '' : title}
+      pinnedFooter={pending && log ? (
+        <RunActionBar log={log} mode="post_run" onSave={pending.onSave} onDiscard={pending.onDiscard} isSaving={pending.isSaving} />
+      ) : log ? (
         <RunActionBar
           log={log}
           mode="log_view"
@@ -89,13 +106,24 @@ export default function RunLogDrawer({ visible, onClose, runId }: Props) {
         />
       ) : undefined}
     >
-      {log ? (
-          <RunSummary
-            log={log}
-            mode="log_view"
-            editable
-            onSaveEdits={handleSaveEdits}
-          />
+      {pending?.top}
+      {log && pending ? (
+        <RunSummary
+          log={log}
+          mode="post_run"
+          winter={pending.winter}
+          rating={pending.rating}
+          onRatingChange={pending.onRatingChange}
+          notes={pending.notes}
+          onNotesChange={pending.onNotesChange}
+        />
+      ) : log ? (
+        <RunSummary
+          log={log}
+          mode="log_view"
+          editable
+          onSaveEdits={handleSaveEdits}
+        />
       ) : null}
       <View style={{ height: FLOATING_BAR_CLEARANCE }} />
     </Drawer>

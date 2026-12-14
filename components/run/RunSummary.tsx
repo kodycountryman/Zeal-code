@@ -10,7 +10,7 @@ import { Platform } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { GroupedSection, ListRow, FieldRow, NotesRow } from '@/components/drawers/GroupedList';
 import { drawerNative } from '@/theme/drawer';
-import { space, radiusStep, radius } from '@/theme/shape';
+import { space, radiusStep, radius, circle } from '@/theme/shape';
 import { text } from '@/theme/type';
 import Button from '@/components/Button';
 import { useZealTheme } from '@/context/AppContext';
@@ -25,25 +25,16 @@ import IntervalSplits from '@/components/run/IntervalSplits';
 import PaceChart from '@/components/run/PaceChart';
 import HeartRateChart from '@/components/run/HeartRateChart';
 import { DrawerLookContext } from '@/components/drawers/drawerLook';
-import { RunLog, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
+import { RunLog, RunPRType, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
 import { FONT, TYPE_SIZE } from '@/theme/type';
-import { white, black, withAlpha } from '@/theme/color';
+import { withAlpha, ON_ACCENT } from '@/theme/color';
 import { swatch } from '@/theme/palette';
 
 type Mode = 'post_run' | 'log_view';
 
 /** Frosted winter glass for the groups of an Advent run. */
 const WINTER_GROUP = { backgroundColor: withAlpha(swatch.blue200, 0.1), borderColor: withAlpha(swatch.blue150, 0.28), borderWidth: 1 } as const;
-
-/** One titled block of the summary, drawn like a section of any other drawer. */
-function Block({ winter, title, footer, children }: { winter: boolean; title?: string; footer?: string; children: React.ReactNode }) {
-  return (
-    <GroupedSection title={title} footer={footer} style={styles.flush} groupStyle={winter ? WINTER_GROUP : undefined}>
-      <View style={styles.blockBody}>{children}</View>
-    </GroupedSection>
-  );
-}
 
 interface Props {
   /** Advent run: frosted winter-glass cards to match the live run. */
@@ -98,12 +89,6 @@ export default function RunSummary({
   onRatingChange,
   notes,
   onNotesChange,
-  onSave,
-  onDiscard,
-  isSaving = false,
-  hideActions = false,
-  onDelete,
-  editable = false,
   onSaveEdits,
   winter = false,
 }: Props) {
@@ -111,346 +96,295 @@ export default function RunSummary({
   const run = useRun();
   const maxHR = useMaxHeartRate();
 
-  // ─── Tentative save on mount (post_run only) — crash protection ──────
+  // Crash protection: a run that was just finished is saved tentatively as soon as this opens.
   useEffect(() => {
-    if (mode === 'post_run') {
-      run?.saveRunTentative(log);
-    }
-  }, []); // once on mount
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (mode === 'post_run') run?.saveRunTentative(log);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  // ─── Edit-mode state (log_view only) ─────────────────────────────────
-  const [isEditing, setIsEditing] = useState(false);
-  const [editRating, setEditRating] = useState<number | null>(log.rating);
-  const [editNotes, setEditNotes] = useState(log.notes ?? '');
-  const [editAvgHr, setEditAvgHr] = useState(log.averageHeartRate != null ? String(log.averageHeartRate) : '');
-  const [editMaxHr, setEditMaxHr] = useState(log.maxHeartRate != null ? String(log.maxHeartRate) : '');
-
-
-  const handleStartEdit = () => {
-    setEditRating(log.rating);
-    setEditNotes(log.notes ?? '');
-    setEditAvgHr(log.averageHeartRate != null ? String(log.averageHeartRate) : '');
-    setEditMaxHr(log.maxHeartRate != null ? String(log.maxHeartRate) : '');
-    setIsEditing(true);
+  // Saved runs edit in place: a rating tap or leaving the notes box saves straight away.
+  const [localRating, setLocalRating] = useState<number | null>(log.rating);
+  const [localNotes, setLocalNotes] = useState(log.notes ?? '');
+  const effectiveRating = mode === 'post_run' ? rating ?? null : localRating;
+  const effectiveNotes = mode === 'post_run' ? notes ?? '' : localNotes;
+  const saveEdits = (next: { rating?: number | null; notes?: string }) => {
+    onSaveEdits?.({
+      rating: next.rating !== undefined ? next.rating : localRating,
+      notes: next.notes !== undefined ? next.notes : localNotes,
+      averageHeartRate: log.averageHeartRate ?? null,
+      maxHeartRate: log.maxHeartRate ?? null,
+    });
   };
-
-  const handleCancelEdit = () => {
-    setIsEditing(false);
-    setEditRating(log.rating);
-    setEditNotes(log.notes ?? '');
-    setEditAvgHr(log.averageHeartRate != null ? String(log.averageHeartRate) : '');
-    setEditMaxHr(log.maxHeartRate != null ? String(log.maxHeartRate) : '');
-  };
-
-  const handleConfirmEdits = () => {
-    if (onSaveEdits) {
-      const toNum = (t: string) => {
-        const n = parseInt(t.trim(), 10);
-        return Number.isFinite(n) && n > 0 ? n : null;
-      };
-      onSaveEdits({
-        rating: editRating,
-        notes: editNotes,
-        averageHeartRate: toNum(editAvgHr),
-        maxHeartRate: toNum(editMaxHr),
-      });
-    }
-    setIsEditing(false);
-  };
-
-  // ─── Derived values ──────────────────────────────────────────────────
-  const distanceDisplay = useMemo(() => formatDistance(log.distanceMeters, log.splitUnit), [log]);
-  const timeDisplay = useMemo(() => formatDuration(log.durationSeconds), [log]);
-  const paceDisplay = useMemo(() => formatPaceForUnit(log.averagePaceSecondsPerMeter, log.splitUnit), [log]);
-
-  // Effective values for rating/notes based on mode
-  const effectiveRating = mode === 'log_view' ? (isEditing ? editRating : log.rating) : rating;
-  const effectiveNotes = mode === 'log_view' ? (isEditing ? editNotes : (log.notes ?? '')) : (notes ?? '');
-  const ratingIsInteractive = mode === 'post_run' || (mode === 'log_view' && isEditing);
-  const notesAreInteractive = mode === 'post_run' || (mode === 'log_view' && isEditing);
-
   const onRatingTap = (value: number) => {
-    if (mode === 'post_run' && onRatingChange) {
-      onRatingChange(value);
-    } else if (mode === 'log_view' && isEditing) {
-      setEditRating(value);
-    }
+    if (mode === 'post_run') onRatingChange?.(value);
+    else { setLocalRating(value); saveEdits({ rating: value }); }
   };
-
   const onNotesUpdate = (value: string) => {
-    if (mode === 'post_run' && onNotesChange) {
-      onNotesChange(value);
-    } else if (mode === 'log_view' && isEditing) {
-      setEditNotes(value);
-    }
+    if (mode === 'post_run') onNotesChange?.(value);
+    else setLocalNotes(value);
   };
 
-  const stats = [
-    { label: 'Time', value: timeDisplay },
-    { label: 'Avg pace', value: paceDisplay },
-    { label: 'Calories', value: log.calories != null ? String(log.calories) : '—' },
-    ...(log.averageHeartRate ? [{ label: 'Avg HR', value: `${log.averageHeartRate} bpm` }] : []),
-    ...(log.maxHeartRate ? [{ label: 'Max HR', value: `${log.maxHeartRate} bpm` }] : []),
-    ...(log.steps ? [
-      { label: 'Steps', value: log.steps.toLocaleString() },
-      { label: 'Cadence', value: `${Math.round(log.steps / (log.durationSeconds / 60) / 2)} spm` },
-    ] : []),
-  ];
+  const units = log.splitUnit;
+  const distParts = formatDistance(log.distanceMeters, units).split(' ');
+  const timeDisplay = formatDuration(log.durationSeconds);
+  const paceDisplay = formatPaceForUnit(log.averagePaceSecondsPerMeter, units);
+  const fill = winter ? WINTER_GROUP.backgroundColor : drawerNative[isDark ? 'dark' : 'light'].group;
+  const divider = drawerNative[isDark ? 'dark' : 'light'].divider;
+  const dateLine = new Date(log.startTime).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 
-  const ratingBody = (
-    <>
-      <View style={styles.ratingRow}>
-          {[1, 2, 3, 4, 5].map((value) => {
-            const selected = effectiveRating === value;
+  // Records this run set (the holder of a record is this run).
+  const records = (run?.runPRs ?? []).filter((pr) => pr.runId === log.id);
+  const recordRows = records.map((pr) => ({
+    key: pr.type,
+    label: RECORD_LABEL[pr.type],
+    value: pr.unit === 'seconds' ? formatDuration(pr.value) : formatDistance(pr.value, units),
+  }));
+
+  const fastest = log.splits.length ? Math.min(...log.splits.map((sp) => sp.paceSecondsPerMeter).filter((v) => v > 0)) : 0;
+  const slowest = log.splits.length ? Math.max(...log.splits.map((sp) => sp.paceSecondsPerMeter)) : 0;
+
+  const Label = ({ children }: { children: string }) => (
+    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>{children}</Text>
+  );
+  const Group = ({ children }: { children: React.ReactNode }) => (
+    <View style={[styles.group, { backgroundColor: fill }]}>{children}</View>
+  );
+
+  return (
+    <DrawerLookContext.Provider value="native">
+      <View style={styles.container}>
+        {/* ── Header ── */}
+        <View style={styles.headBlock}>
+          {mode === 'post_run' ? <Text style={[styles.eyebrow, { color: accent }]}>RUN COMPLETE</Text> : null}
+          <View style={styles.bigRow}>
+            <Text style={[styles.bigDistance, { color: colors.text }]}>{distParts[0]}</Text>
+            <Text style={[styles.bigUnit, { color: colors.textMuted }]}>{distParts[1]}</Text>
+          </View>
+          <Text style={[text.subhead, { color: colors.textMuted }]}>{dateLine}</Text>
+        </View>
+
+        {/* ── Route ── */}
+        {log.route.length >= 2 ? (
+          <View style={styles.mapCard}>
+            <RouteReview route={log.route} splits={log.splits} units={units} height={250} />
+          </View>
+        ) : null}
+
+        {/* ── Tiles ── */}
+        <View style={styles.tiles}>
+          {[
+            { label: 'time', value: timeDisplay },
+            { label: `avg pace /${units === 'metric' ? 'km' : 'mi'}`, value: paceDisplay },
+            { label: 'kcal', value: log.calories != null ? String(log.calories) : '—' },
+          ].map((t) => (
+            <View key={t.label} style={[styles.tile, { backgroundColor: fill }]}>
+              <Text style={[styles.tileValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>{t.value}</Text>
+              <Text style={[text.caption, { color: colors.textMuted }]}>{t.label}</Text>
+            </View>
+          ))}
+        </View>
+
+        {/* ── Records ── */}
+        {recordRows.length > 0 ? (
+          <>
+            <Label>RECORDS</Label>
+            <Group>
+              {recordRows.map((r, i) => (
+                <View key={r.key} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: divider }]}>
+                  <View style={styles.rowMain}>
+                    <Text style={[text.body, { color: colors.text, flexShrink: 1 }]} numberOfLines={1}>{r.label}</Text>
+                    <View style={[styles.badge, { backgroundColor: withAlpha(accent, 0.16) }]}><Text style={[styles.badgeText, { color: accent }]}>NEW</Text></View>
+                  </View>
+                  <Text style={[text.body, { color: colors.textSecondary }]}>{r.value}</Text>
+                </View>
+              ))}
+            </Group>
+          </>
+        ) : null}
+
+        {/* ── Splits ── */}
+        {log.splits.length > 0 ? (
+          <>
+            <Label>SPLITS</Label>
+            <Group>
+              {log.splits.map((sp, i) => {
+                const share = slowest > fastest ? 0.55 + 0.45 * ((slowest - sp.paceSecondsPerMeter) / (slowest - fastest)) : 0.8;
+                return (
+                  <View key={sp.index} style={[styles.splitRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: divider }]}>
+                    <Text style={[text.subhead, styles.splitIndex, { color: colors.textSecondary }]}>{sp.index}</Text>
+                    <View style={[styles.splitTrack, { backgroundColor: isDark ? drawerNative.dark.groupSolid : colors.cardSecondary }]}>
+                      <View style={[styles.splitBar, { width: `${Math.round(share * 100)}%`, backgroundColor: accent }]} />
+                    </View>
+                    <Text style={[text.body, styles.splitPace, { color: colors.text }]}>{formatPaceForUnit(sp.paceSecondsPerMeter, units)}</Text>
+                  </View>
+                );
+              })}
+            </Group>
+          </>
+        ) : null}
+
+        {/* ── Intervals ── */}
+        {log.intervalSplits?.length ? (
+          <IntervalSplits splits={log.intervalSplits} units={units} style={styles.flush} groupStyle={winter ? WINTER_GROUP : undefined} />
+        ) : null}
+
+        {/* ── Heart rate and zones ── */}
+        <HeartRateSections
+          startTime={log.startTime}
+          durationMin={log.durationSeconds / 60}
+          endTime={log.endTime}
+          style={styles.flush}
+          groupStyle={winter ? WINTER_GROUP : undefined}
+          fallback={
+            <>
+              {(log.averageHeartRate || log.splits.some((sp) => sp.averageHeartRate)) ? (
+                <>
+                  <Label>HEART RATE</Label>
+                  <Group>
+                    <View style={styles.chartPad}>
+                      <HeartRateChart splits={log.splits} averageHeartRate={log.averageHeartRate} maxHeartRate={log.maxHeartRate} />
+                    </View>
+                  </Group>
+                </>
+              ) : null}
+              {(() => {
+                const zones = computeHRZones(log.splits, maxHR);
+                if (zones.length === 0) return null;
+                return (
+                  <>
+                    <Label>TIME IN HEART RATE ZONES</Label>
+                    <Group>
+                      {zones.map((zone, i) => (
+                        <View key={zone.label} style={[styles.zoneRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: divider }]}>
+                          <View style={styles.zoneHead}>
+                            <Text style={[text.body, { color: zone.color, ...FONT.bold }]}>{zone.label}</Text>
+                            <Text style={[text.body, { color: colors.textSecondary }]}>{formatZoneDuration(zone.durationSeconds)}</Text>
+                          </View>
+                          <View style={[styles.zoneTrack, { backgroundColor: isDark ? drawerNative.dark.groupSolid : colors.cardSecondary }]}>
+                            <View style={[styles.zoneBar, { width: `${Math.max(2, Math.round(zone.percentage * 100))}%`, backgroundColor: zone.color }]} />
+                          </View>
+                        </View>
+                      ))}
+                    </Group>
+                  </>
+                );
+              })()}
+            </>
+          }
+        />
+
+        {/* ── Pace ── */}
+        {log.route.length >= 10 ? (
+          <>
+            <Label>PACE</Label>
+            <Group>
+              <View style={styles.chartPad}>
+                <PaceChart
+                  route={log.route}
+                  units={units}
+                  startTime={log.startTime}
+                  endTime={log.endTime}
+                  distanceMeters={log.distanceMeters}
+                  averagePaceSecondsPerMeter={log.averagePaceSecondsPerMeter}
+                />
+              </View>
+            </Group>
+          </>
+        ) : null}
+
+        {/* ── Elevation ── */}
+        {log.source === 'gps' && log.route.filter((pt) => pt.altitude !== null).length >= 4 ? (
+          <>
+            <Label>ELEVATION</Label>
+            <Group>
+              <View style={styles.chartPad}>
+                <ElevationChart route={log.route} units={units} gain={log.elevationGainMeters} loss={log.elevationLossMeters} />
+              </View>
+            </Group>
+          </>
+        ) : null}
+
+        {/* ── How did it feel ── */}
+        <Label>HOW DID IT FEEL?</Label>
+        <View style={[styles.group, styles.feelRow, { backgroundColor: fill }]}>
+          {[1, 2, 3, 4, 5].map((v) => {
+            const selected = effectiveRating === v;
             return (
               <TouchableOpacity
-                key={value}
-                style={[
-                  styles.ratingButton,
-                  {
-                    backgroundColor: selected ? `${accent}25` : 'transparent',
-                    borderColor: selected ? accent : colors.border,
-                    opacity: ratingIsInteractive ? 1 : 0.95,
-                  },
-                ]}
-                onPress={() => onRatingTap(value)}
+                key={v}
+                onPress={() => onRatingTap(v)}
                 activeOpacity={0.7}
-                disabled={!ratingIsInteractive}
+                accessibilityRole="button"
+                accessibilityLabel={`Effort ${v} of 5`}
+                accessibilityState={{ selected }}
+                style={[styles.feelDot, { backgroundColor: selected ? accent : isDark ? drawerNative.dark.groupSolid : colors.cardSecondary }]}
               >
-                <Text style={[styles.ratingValue, { color: selected ? accent : colors.text }]}>{value}</Text>
+                <Text style={[styles.feelText, { color: selected ? ON_ACCENT : colors.text }]}>{v}</Text>
               </TouchableOpacity>
             );
           })}
         </View>
-        <View style={styles.ratingLegendRow}>
-          <Text style={[styles.ratingLegendText, { color: colors.textMuted }]}>Easy</Text>
-          <Text style={[styles.ratingLegendText, { color: colors.textMuted }]}>Brutal</Text>
+        <View style={styles.feelEnds}>
+          <Text style={[text.caption, { color: colors.textMuted }]}>Easy</Text>
+          <Text style={[text.caption, { color: colors.textMuted }]}>Brutal</Text>
         </View>
-    </>
-  );
 
-  const group = winter ? WINTER_GROUP : undefined;
-
-  return (
-    // The full-screen summary is not inside a drawer, so it asks for the drawer look itself.
-    <DrawerLookContext.Provider value="native">
-    <View style={styles.container}>
-      {/* ─── Hero distance ────────────────────────────────────────────── */}
-      <GroupedSection style={styles.flush} groupStyle={group}>
-        <View style={styles.hero}>
-          <Text style={[styles.heroValue, { color: colors.text }]}>{distanceDisplay}</Text>
-        </View>
-      </GroupedSection>
-
-      {/* ─── Route map ────────────────────────────────────────────────── */}
-      {log.route.length >= 2 && (
-        <RouteReview route={log.route} splits={log.splits} units={log.splitUnit} />
-      )}
-
-      {/* ─── Elevation ───────────────────────────────────────────────── */}
-      {log.source === 'gps' && log.route.filter((p) => p.altitude !== null).length >= 4 && (
-        <Block winter={winter} title="Elevation">
-          <ElevationChart route={log.route} units={log.splitUnit} gain={log.elevationGainMeters} loss={log.elevationLossMeters} />
-        </Block>
-      )}
-
-      {/* ─── Pace over time ──────────────────────────────────────────── */}
-      {log.route.length >= 10 && (
-        <Block winter={winter} title="Pace">
-          <PaceChart
-            route={log.route}
-            units={log.splitUnit}
-            startTime={log.startTime}
-            endTime={log.endTime}
-            distanceMeters={log.distanceMeters}
-            averagePaceSecondsPerMeter={log.averagePaceSecondsPerMeter}
+        {/* ── Notes ── */}
+        <Label>NOTES</Label>
+        <GroupedSection style={styles.flush} groupStyle={winter ? WINTER_GROUP : undefined}>
+          <NotesRow
+            value={effectiveNotes}
+            onChangeText={onNotesUpdate}
+            onEndEditing={() => { if (mode === 'log_view') saveEdits({ notes: localNotes }); }}
+            placeholder="Add a note"
           />
-        </Block>
-      )}
-
-      {/* ─── Heart rate: every Health reading, else the per-split values ─ */}
-      <HeartRateSections
-        startTime={log.startTime}
-        durationMin={log.durationSeconds / 60}
-        endTime={log.endTime}
-        style={styles.flush}
-        groupStyle={group}
-        fallback={
-          <>
-            {(log.averageHeartRate || log.splits.some(s => s.averageHeartRate)) && (
-        <Block winter={winter} title="Heart rate" footer={log.healthSource ? `Added from ${log.healthSource}.` : undefined}>
-          <HeartRateChart
-            splits={log.splits}
-            averageHeartRate={log.averageHeartRate}
-            maxHeartRate={log.maxHeartRate}
-          />
-        </Block>
-      )}
-
-            {(() => {
-        const zones = computeHRZones(log.splits, maxHR);
-        if (zones.length === 0) return null;
-        return (
-          <Block winter={winter} title="Heart rate zones">
-            <View style={{ gap: 6 }}>
-              {zones.map(zone => (
-                <View key={zone.label} style={{ gap: 3 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={{ ...FONT.semibold, fontSize: TYPE_SIZE.caption, color: zone.color }}>{zone.label}</Text>
-                    <Text style={{ ...FONT.medium, fontSize: TYPE_SIZE.mini, color: colors.textMuted }}>
-                      {formatZoneDuration(zone.durationSeconds)} · {Math.round(zone.percentage * 100)}%
-                    </Text>
-                  </View>
-                  <View style={{ height: 6, borderRadius: radiusStep.r3, backgroundColor: isDark ? white(0.08) : black(0.06), overflow: 'hidden' }}>
-                    <View style={{ width: `${Math.round(zone.percentage * 100)}%`, height: 6, borderRadius: radiusStep.r3, backgroundColor: zone.color }} />
-                  </View>
-                </View>
-              ))}
-            </View>
-          </Block>
-        );
-      })()}
-          </>
-        }
-      />
-
-      {/* ─── Stats ───────────────────────────────────────────────────── */}
-      <View style={styles.tiles}>
-        {stats.map((stat) => (
-          <View key={stat.label} style={[styles.tile, { backgroundColor: winter ? WINTER_GROUP.backgroundColor : drawerNative[isDark ? 'dark' : 'light'].group }]}>
-            <Text style={[styles.tileValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>{stat.value}</Text>
-            <Text style={[styles.tileLabel, { color: colors.textMuted }]}>{stat.label}</Text>
-          </View>
-        ))}
+        </GroupedSection>
       </View>
-
-      {/* ─── Intervals ───────────────────────────────────────────────── */}
-      {log.intervalSplits?.length ? (
-        <IntervalSplits splits={log.intervalSplits} units={log.splitUnit} style={styles.flush} groupStyle={group} />
-      ) : null}
-
-      {/* ─── Splits ──────────────────────────────────────────────────── */}
-      {log.splits.length > 0 && (
-        <Block winter={winter} title="Splits">
-          <SplitTable splits={log.splits} units={log.splitUnit} />
-        </Block>
-      )}
-
-      {/* ─── Rating ──────────────────────────────────────────────────── */}
-      <Block winter={winter} title="How did it feel?">{ratingBody}</Block>
-
-      {/* ─── Notes ───────────────────────────────────────────────────── */}
-      <GroupedSection title="Notes" style={styles.flush} groupStyle={group}>
-        {notesAreInteractive ? (
-          <NotesRow value={effectiveNotes} onChangeText={onNotesUpdate} placeholder="How was the run?" />
-        ) : (
-          <View style={styles.blockBody}>
-            <Text style={[styles.notesReadOnly, { color: effectiveNotes ? colors.text : colors.textMuted }]}>
-              {effectiveNotes || 'No notes for this run.'}
-            </Text>
-          </View>
-        )}
-      </GroupedSection>
-
-      {/* ─── Heart rate (edit mode) — backfill wearable metrics ───────── */}
-      {mode === 'log_view' && isEditing && (
-        <GroupedSection title="Heart rate" style={styles.flush} groupStyle={group}>
-          <FieldRow label="Average" unit="bpm" value={editAvgHr} onChangeText={setEditAvgHr} keyboardType="number-pad" placeholder="—" maxLength={3} testID="run-edit-avg-hr" />
-          <FieldRow label="Max" unit="bpm" value={editMaxHr} onChangeText={setEditMaxHr} keyboardType="number-pad" placeholder="—" maxLength={3} />
-        </GroupedSection>
-      )}
-
-      {mode === 'log_view' && editable && !isEditing && (
-        <GroupedSection style={styles.flush} groupStyle={group}>
-          <ListRow label="Edit rating and notes" icon="pencil" onPress={handleStartEdit} testID="run-edit" />
-        </GroupedSection>
-      )}
-
-      {/* ─── Action buttons ──────────────────────────────────────────── */}
-      {!hideActions && mode === 'log_view' && isEditing && (
-        <View style={styles.actionRow}>
-          <View style={{ flex: 1 }}>
-            <Button
-              variant="secondary"
-              label="Cancel"
-              fullWidth
-              onPress={handleCancelEdit}
-            />
-          </View>
-          <View style={{ flex: 2 }}>
-            <Button
-              variant="primary"
-              label="Save Changes"
-              fullWidth
-              onPress={handleConfirmEdits}
-            />
-          </View>
-        </View>
-      )}
-
-    </View>
     </DrawerLookContext.Provider>
   );
 }
 
+const RECORD_LABEL: Record<RunPRType, string> = {
+  fastest_mile: 'Fastest mile',
+  fastest_5k: 'Fastest 5K',
+  fastest_10k: 'Fastest 10K',
+  fastest_half_marathon: 'Fastest half marathon',
+  fastest_marathon: 'Fastest marathon',
+  longest_distance: 'Longest run',
+  longest_duration: 'Longest time',
+  highest_elevation_gain: 'Most climbing',
+};
+
 const styles = StyleSheet.create({
-  container: { gap: drawerNative.sectionGap },
-  hero: { alignItems: 'center', paddingVertical: space[5] },
-  heroValue: {
-    fontSize: TYPE_SIZE.heroNumber,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -1.5,
-  },
-  flush: {
-    marginBottom: 0,
-  },
-  blockBody: {
-    paddingHorizontal: drawerNative.rowPaddingH,
-    paddingVertical: space[4],
-    gap: space[3],
-  },
-  ratingRow: {
-    flexDirection: 'row',
-    gap: 8,
-    justifyContent: 'space-between',
-  },
-  ratingButton: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: radiusStep.r14,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ratingValue: {
-    fontSize: TYPE_SIZE.lead,
-    ...FONT.bold,
-  },
-  ratingLegendRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-  },
-  ratingLegendText: {
-    fontSize: TYPE_SIZE.micro,
-    ...FONT.medium,
-    letterSpacing: 0.3,
-  },
-  notesReadOnly: {
-    fontSize: TYPE_SIZE.small,
-    ...FONT.regular,
-    lineHeight: 20,
-    paddingVertical: 6,
-  },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
-  tile: { flexGrow: 1, flexBasis: '30%', borderRadius: radius.group, paddingVertical: space[4], paddingHorizontal: space[3], gap: space[1] },
+  container: { gap: 0 },
+  flush: { marginBottom: 0 },
+  headBlock: { paddingHorizontal: space[2], gap: 2 },
+  eyebrow: { fontSize: TYPE_SIZE.footnote, fontWeight: '600', letterSpacing: 0.6 },
+  bigRow: { flexDirection: 'row', alignItems: 'baseline', gap: space[2], marginTop: space[1] },
+  bigDistance: { ...text.runHero },
+  bigUnit: { fontSize: TYPE_SIZE.title, fontWeight: '600' },
+  mapCard: { height: 250, borderRadius: radiusStep.r26, overflow: 'hidden', marginTop: space[4] },
+  tiles: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  tile: { flex: 1, borderRadius: radius.group, paddingVertical: 14, paddingHorizontal: space[2], alignItems: 'center', gap: 3 },
   tileValue: { ...text.statNumber },
-  tileLabel: { ...text.caption },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginTop: 4,
-  },
+  sectionLabel: { fontSize: TYPE_SIZE.footnote, letterSpacing: 0.4, marginTop: drawerNative.sectionGap, marginBottom: space[2], marginLeft: space[2] },
+  group: { borderRadius: radiusStep.r22, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 13, paddingHorizontal: 18, gap: space[3] },
+  rowMain: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexShrink: 1 },
+  badge: { flexShrink: 0, borderRadius: radiusStep.r7, paddingVertical: 3, paddingHorizontal: 7 },
+  badgeText: { fontSize: TYPE_SIZE.micro, fontWeight: '700' },
+  splitRow: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: 12, paddingHorizontal: 18 },
+  splitIndex: { width: 22 },
+  splitTrack: { flex: 1, height: 10, borderRadius: radiusStep.r5, overflow: 'hidden' },
+  splitBar: { height: 10, borderRadius: radiusStep.r5 },
+  splitPace: { width: 56, textAlign: 'right' },
+  chartPad: { paddingHorizontal: 18, paddingVertical: space[4] },
+  zoneRow: { paddingVertical: 12, paddingHorizontal: 18, gap: space[2] },
+  zoneHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  zoneTrack: { height: 8, borderRadius: radiusStep.r4_5, overflow: 'hidden' },
+  zoneBar: { height: 8, borderRadius: radiusStep.r4_5 },
+  feelRow: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: space[4], paddingHorizontal: 10 },
+  feelDot: { ...circle(48), alignItems: 'center', justifyContent: 'center' },
+  feelText: { fontSize: TYPE_SIZE.lead, ...FONT.bold },
+  feelEnds: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space[2], marginTop: space[2] },
 });

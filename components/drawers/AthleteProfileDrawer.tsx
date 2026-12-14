@@ -268,41 +268,42 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
               <ListRow label="Settings" icon="settings" chevron onPress={onOpenSettings} testID="profile-settings-btn" />
             </GroupedSection>
 
-            {/* Badges sit straight on the background; tap for the full Badges drawer */}
-            <Pressable
-              onPress={() => setBadgesOpen(true)}
-              accessibilityRole="button"
-              accessibilityLabel="Badges"
-              testID="profile-badges"
-              style={styles.badgesBlock}
-            >
-              <View style={styles.achTop}>
-                <Text style={[styles.badgesTitle, { color: colors.textSecondary }]}>Badges</Text>
-                <View style={{ flex: 1 }} />
+            {/* Badges: a card like every other section; tap for the full Badges drawer */}
+            <GroupedSection title="Badges">
+              <Pressable
+                onPress={() => setBadgesOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Badges"
+                testID="profile-badges"
+                style={styles.badgesBlock}
+              >
+                <View style={styles.badgeStrip}>
+                  {stripMedals.map((m) => (
+                    <View key={m.key} style={styles.badgeItem}>
+                      {m.pick.kind === 'plan'
+                        ? <PlanMedalArt tier={m.pick.medal.tier} mode={m.pick.medal.mode} size={48} />
+                        : <AdventMedal tier={m.pick.tier} size={48} />}
+                    </View>
+                  ))}
+                  {stripMedals.length < 4 && adventNow.phase !== 'hidden' ? (
+                    <View style={styles.badgeItem}>
+                      <AdventMedal tier={nextTier} size={48} locked />
+                      <Text style={[styles.badgeCaption, { color: colors.text }]} numberOfLines={1}>Advent Run</Text>
+                      {challengeCaption !== 'Advent Run' ? (
+                        <Text style={[styles.badgeCaption, { color: colors.textSecondary }]} numberOfLines={1}>{challengeCaption}</Text>
+                      ) : null}
+                    </View>
+                  ) : null}
+                  {stripMedals.length === 0 && adventNow.phase === 'hidden' ? (
+                    <>
+                      <View style={styles.badgeItem}><AdventMedal tier="bronze" size={48} locked /></View>
+                      <View style={styles.badgeItem}><PlanMedalArt tier="bronze" mode="strength" size={48} locked /></View>
+                    </>
+                  ) : null}
+                </View>
                 <PlatformIcon name="chevron-right" size={13} color={colors.textMuted} strokeWidth={2.6} />
-              </View>
-              <View style={styles.badgeStrip}>
-                {stripMedals.map((m) => (
-                  <View key={m.key} style={styles.badgeItem}>
-                    {m.pick.kind === 'plan'
-                      ? <PlanMedalArt tier={m.pick.medal.tier} mode={m.pick.medal.mode} size={56} />
-                      : <AdventMedal tier={m.pick.tier} size={56} />}
-                  </View>
-                ))}
-                {stripMedals.length < 4 && adventNow.phase !== 'hidden' ? (
-                  <View style={styles.badgeItem}>
-                    <AdventMedal tier={nextTier} size={56} locked />
-                    <Text style={[styles.badgeCaption, { color: colors.textSecondary }]} numberOfLines={1}>{challengeCaption}</Text>
-                  </View>
-                ) : null}
-                {stripMedals.length === 0 && adventNow.phase === 'hidden' ? (
-                  <>
-                    <View style={styles.badgeItem}><AdventMedal tier="bronze" size={56} locked /></View>
-                    <View style={styles.badgeItem}><PlanMedalArt tier="bronze" mode="strength" size={56} locked /></View>
-                  </>
-                ) : null}
-              </View>
-            </Pressable>
+              </Pressable>
+            </GroupedSection>
 
             <GroupedSection>
               <ListRow
@@ -374,12 +375,12 @@ const styles = StyleSheet.create({
   planText: { ...text.subhead, ...FONT.medium },
   rowLabel: { ...text.body },
   achSummary: { paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: space[4], gap: space[3] },
-  badgesBlock: { paddingHorizontal: drawerNative.rowPaddingH, paddingTop: space[4], paddingBottom: space[2], gap: space[3] },
+  badgesBlock: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: space[4], gap: space[3] },
   badgesTitle: { ...text.footnote, ...FONT.semibold },
   achTop: { flexDirection: 'row', alignItems: 'center' },
   achPreview: { flexDirection: 'row', justifyContent: 'space-between' },
-  badgeStrip: { flexDirection: 'row', gap: space[4], alignItems: 'flex-start', minHeight: 60 },
-  badgeItem: { alignItems: 'center', width: 64 },
+  badgeStrip: { flex: 1, flexDirection: 'row', gap: space[3], alignItems: 'flex-start' },
+  badgeItem: { alignItems: 'center', width: 76 },
   badgeCaption: { ...text.caption, marginTop: 2 },
   shelf: { paddingHorizontal: space[3], paddingVertical: space[4], gap: space[1] },
   medal: { width: 92, alignItems: 'center' },
