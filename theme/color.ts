@@ -413,6 +413,6 @@ export const MEDAL_SHARE: Record<'bronze' | 'silver' | 'gold' | 'advent', { wash
 
 /** Body diagram (MuscleMap): opaque on purpose, since anatomy shapes overlap and see-through fills would show the seams. */
 export const MUSCLE_MAP = {
-  dark: { silhouette: '#38383D', idle: '#46464C' },
-  light: { silhouette: '#DCDCE0', idle: '#C9C9CE' },
+  dark: { silhouette: '#38383D', idle: '#46464C', card: '#121214' },
+  light: { silhouette: '#DCDCE0', idle: '#C9C9CE', card: '#FFFFFF' },
 } as const;

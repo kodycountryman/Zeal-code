@@ -4,21 +4,22 @@ import * as Haptics from 'expo-haptics';
 import { useIsFocused } from '@react-navigation/native';
 import Drawer from '@/components/ui/Drawer';
 import Pill from '@/components/ui/Pill';
-import Stat from '@/components/ui/Stat';
-import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
-import Chip from '@/components/Chip';
-import Button from '@/components/Button';
+import { GroupedSection, ListRow, FieldRow, NotesRow } from '@/components/drawers/GroupedList';
+import CustomSlider from '@/components/CustomSlider';
+import MuscleMap from '@/components/exercise/MuscleMap';
+import FloatingActionBar from '@/components/ui/FloatingActionBar';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
-import { WORKOUT_STYLE_COLORS, withAlpha } from '@/theme/color';
+import { WORKOUT_STYLE_COLORS, withAlpha, MUSCLE_MAP } from '@/theme/color';
 import { MUSCLE_GROUPS } from '@/constants/workoutStyles';
 import { getWorkoutComparison } from '@/services/workoutComparison';
 import ShareViewer from '@/components/share/ShareViewer';
 import { workoutSharePages } from '@/components/share/workoutSharePages';
-import { drawerNative } from '@/theme/drawer';
-import { radius, space } from '@/theme/shape';
-import { TYPE_SIZE } from '@/theme/type';
+import { confirm } from '@/services/confirm';
+import { drawerNative, FLOATING_BAR_CLEARANCE } from '@/theme/drawer';
+import { radius, radiusStep, circle, space } from '@/theme/shape';
+import { TYPE_SIZE, text } from '@/theme/type';
 
 type Mood = 'rough' | 'low' | 'neutral' | 'good' | 'great';
 
@@ -77,7 +78,7 @@ function triggerHaptic(kind: 'select' | 'success' | 'light' | 'medium') {
  *   - Soreness selections feed AppContext.applySoreness on Save.
  */
 export default function PostWorkoutSheet() {
-  const { colors, accent } = useZealTheme();
+  const { colors, accent, isDark } = useZealTheme();
   const tracking = useWorkoutTracking();
 
   // Mounted on both Home and Workout; only the tab in front presents it.
@@ -102,6 +103,11 @@ export default function PostWorkoutSheet() {
   const [chips, setChips] = useState<string[]>([]);
   const [sore, setSore] = useState<string[]>([]);
   const [touched, setTouched] = useState<boolean>(false);
+  const [notes, setNotes] = useState('');
+  const [avgHr, setAvgHr] = useState('');
+  const [maxHr, setMaxHr] = useState('');
+  const [cal, setCal] = useState('');
+  const isPast = tracking.postWorkoutIsPast;
 
   // Re-seed each time the sheet opens for a (potentially different) log.
   useEffect(() => {
@@ -111,6 +117,10 @@ export default function PostWorkoutSheet() {
     setRpe(log.rpe ?? 6);
     setChips(log.whatWentWell ?? []);
     setSore(log.soreMuscles ?? []);
+    setNotes(log.notes ?? '');
+    setAvgHr(log.averageHeartRate != null ? String(log.averageHeartRate) : '');
+    setMaxHr(log.maxHeartRate != null ? String(log.maxHeartRate) : '');
+    setCal(log.calories != null ? String(log.calories) : '');
     setTouched(false);
   }, [visible, log?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -169,18 +179,37 @@ export default function PostWorkoutSheet() {
         mood: mood ?? undefined,
         soreMuscles: sore,
       });
-      // TODO Phase 4: ctx.applySoreness(sore) to feed muscle readiness.
+      const toNum = (t: string) => { const n = parseInt(t.trim(), 10); return Number.isFinite(n) && n > 0 ? n : null; };
+      if (log) {
+        tracking.updateWorkoutLog(log.id, {
+          notes: notes.trim() || undefined,
+          ...(isPast ? { averageHeartRate: toNum(avgHr), maxHeartRate: toNum(maxHr), calories: toNum(cal) ?? undefined } : {}),
+        });
+      }
     } else {
       triggerHaptic('light');
     }
     tracking.dismissPostWorkout();
-  }, [touched, stars, rpe, chips, mood, sore, tracking]);
+  }, [touched, stars, rpe, chips, mood, sore, notes, avgHr, maxHr, cal, isPast, log, tracking]);
 
   const [sharing, setSharing] = useState(false);
   const handleShareTap = useCallback(() => {
     triggerHaptic('medium');
     setSharing(true);
   }, []);
+
+  const handleDelete = useCallback(async () => {
+    if (!log) return;
+    const ok = await confirm({
+      title: 'Delete this workout?',
+      message: 'It will be removed from your history. This can\'t be undone.',
+      confirmLabel: 'Delete',
+      destructive: true,
+    });
+    if (!ok) return;
+    tracking.removeWorkoutLog(log.id);
+    tracking.dismissPostWorkout();
+  }, [log, tracking]);
 
   if (!visible || !log) return null;
 
@@ -189,6 +218,30 @@ export default function PostWorkoutSheet() {
   // ─── Render ─────────────────────────────────────────────────────────────
 
   const prs = tracking.confirmedPRs;
+  const records: { name: string; value: string }[] = !isPast && prs.length > 0
+    ? prs.map((pr) => ({ name: pr.exerciseName, value: `${pr.value} ${pr.type === 'weight' ? 'lbs' : pr.type === 'reps' ? 'reps' : 'lbs vol'}` }))
+    : log.exercises.filter((ex) => ex.prHit).map((ex) => {
+        const done = ex.sets.filter((st) => st.done);
+        const best = done.reduce((m, st) => (st.weight > m.weight || (st.weight === m.weight && st.reps > m.reps) ? st : m), done[0]);
+        return { name: ex.exerciseName, value: best ? (best.weight > 0 ? `${best.weight} lb × ${best.reps}` : `${best.reps} reps`) : '' };
+      });
+  const tileFill = drawerNative[isDark ? 'dark' : 'light'].group;
+  const divider = drawerNative[isDark ? 'dark' : 'light'].divider;
+  const doneExercises = log.exercises.filter((ex) => ex.sets.some((st) => st.done));
+  const tiles = [
+    { label: 'lb moved', value: Math.round(log.totalVolume).toLocaleString() },
+    { label: 'sets', value: String(log.totalSets) },
+    { label: 'records', value: String(records.length), color: accent },
+    { label: 'kcal', value: log.calories != null ? String(log.calories) : '—' },
+  ];
+  const headDate = new Date(log.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+  const mapTone = MUSCLE_MAP[isDark ? 'dark' : 'light'];
+  const muscleCounts = log.muscleSetCounts ?? {};
+  const maxSets = Math.max(1, ...Object.values(muscleCounts));
+  const muscleWeights: Record<string, number> = {};
+  Object.entries(muscleCounts).forEach(([m, n]) => { muscleWeights[m] = n / maxSets; });
+  const hasMuscles = Object.keys(muscleWeights).length > 0;
+  const legend = Object.entries(muscleWeights).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, w]) => ({ name, w }));
   const stats = [
     { label: 'Time', value: log.duration > 0 ? `${log.duration}m` : '<1m' },
     { label: 'Sets', value: String(log.totalSets) },
@@ -196,116 +249,128 @@ export default function PostWorkoutSheet() {
     { label: 'Score', value: String(log.trainingScore), color: accent },
   ];
 
-  const chipGroup = (title: string, items: string[], selected: string[], onToggle: (item: string) => void) => (
-    <GroupedSection title={title}>
-      <View style={styles.chipGrid}>
-        {items.map((item) => (
-          <Chip key={item} label={item} variant="selectable" selected={selected.includes(item)} onPress={() => onToggle(item)} />
-        ))}
-      </View>
-    </GroupedSection>
-  );
-
   return (<>
     <Drawer
       visible={visible}
       onClose={handleClose}
-      title="Workout Complete"
+      title=""
       groupedBackground
-      footer={
-        <View style={styles.footer}>
-          <Button
-            label={touched ? 'Save Feedback' : 'Skip'}
-            variant="primary"
-            size="lg"
-            fullWidth
-            onPress={handleClose}
-            testID="post-workout-footer-button"
-          />
-        </View>
+      pinnedFooter={
+        <FloatingActionBar
+          primaryLabel={touched ? 'Save Workout' : 'Done'}
+          onPrimary={handleClose}
+          onShare={handleShareTap}
+          onDelete={handleDelete}
+          deleteLabel="Delete workout"
+          testID="post-workout-bar"
+        />
       }
     >
-      <GroupedSection title={log.workoutName} footer={comparison ?? undefined}>
-        <View style={styles.hero}>
-          <Pill text={log.workoutStyle} color={styleColor} />
-          <View style={styles.statRow}>
-            {stats.map((stat) => (
-              <Stat key={stat.label} value={stat.value} label={stat.label} color={stat.color} />
+      {/* ── Header block ── */}
+      <View style={styles.headBlock}>
+        <Text style={[styles.eyebrow, { color: accent }]}>{isPast ? headDate.toUpperCase() : 'WORKOUT COMPLETE'}</Text>
+        <Text style={[styles.headTitle, { color: colors.text }]} numberOfLines={2}>{log.workoutName}</Text>
+        <Text style={[text.subhead, { color: colors.textMuted }]}>{log.workoutStyle}{log.split ? ` · ${log.split}` : ''}</Text>
+        <View style={styles.bigRow}>
+          <Text style={[styles.bigTime, { color: colors.text }]}>{log.duration > 0 ? log.duration : '<1'}</Text>
+          <Text style={[styles.bigUnit, { color: colors.textMuted }]}> min</Text>
+        </View>
+        <Text style={[text.footnote, { color: colors.textMuted }]}>Total time</Text>
+      </View>
+
+      {/* ── Stat tiles ── */}
+      <View style={styles.tiles}>
+        {tiles.map((t) => (
+          <View key={t.label} style={[styles.tile, { backgroundColor: tileFill }]}>
+            <Text style={[styles.tileValue, { color: t.color ?? colors.text }]} numberOfLines={1} adjustsFontSizeToFit>{t.value}</Text>
+            <Text style={[text.caption, { color: colors.textMuted }]}>{t.label}</Text>
+          </View>
+        ))}
+      </View>
+
+      {/* ── Muscle map ── */}
+      {hasMuscles ? (
+        <View style={[styles.mapCard, { backgroundColor: mapTone.card }]}>
+          <MuscleMap weights={muscleWeights} accent={accent} base={mapTone.silhouette} idle={mapTone.idle} labelColor={colors.textMuted} figureWidth={132} hideLabels />
+          <View style={styles.legend}>
+            {legend.map((m) => (
+              <View key={m.name} style={[styles.legendChip, { backgroundColor: tileFill }]}>
+                <View style={[styles.legendDot, { backgroundColor: accent, opacity: 0.3 + 0.7 * m.w }]} />
+                <Text style={[text.footnote, { color: colors.text }]}>{m.name} <Text style={{ color: colors.textMuted }}>{Math.round(m.w * 100)}%</Text></Text>
+              </View>
             ))}
           </View>
         </View>
-      </GroupedSection>
-
-      {prs.length > 0 ? (
-        <GroupedSection title={prs.length === 1 ? 'New Personal Record!' : `${prs.length} New Personal Records!`}>
-          {prs.map((pr, i) => (
-            <ListRow
-              key={`${pr.exerciseName}-${pr.type}-${i}`}
-              label={pr.exerciseName}
-              icon="trophy"
-              value={`${pr.value} ${pr.type === 'weight' ? 'lbs' : pr.type === 'reps' ? 'reps' : 'lbs vol'}`}
-            />
-          ))}
-        </GroupedSection>
       ) : null}
 
-      <GroupedSection title="How did it feel mentally?">
-        <View style={styles.moodRow}>
-          {MOOD_OPTIONS.map(opt => {
-            const selected = mood === opt.id;
-            return (
-              <Pressable
-                key={opt.id}
-                onPress={() => handleMoodPress(opt.id)}
-                style={[styles.moodCell, selected && { backgroundColor: withAlpha(accent, 0.13), borderColor: accent }]}
-                accessibilityRole="button"
-                accessibilityLabel={opt.label}
-                accessibilityState={{ selected }}
-              >
-                <Text style={styles.moodEmoji}>{opt.emoji}</Text>
-              </Pressable>
-            );
-          })}
+      {/* ── Records ── */}
+      {records.length > 0 ? (
+        <>
+          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>RECORDS</Text>
+          <View style={[styles.group, { backgroundColor: tileFill }]}>
+            {records.map((r, i) => (
+              <View key={`${r.name}-${i}`} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: divider }]}>
+                <View style={styles.rowMain}>
+                  <Text style={[text.body, { color: colors.text, flexShrink: 1 }]} numberOfLines={1}>{r.name}</Text>
+                  <View style={[styles.prBadge, { backgroundColor: withAlpha(accent, 0.16) }]}><Text style={[styles.prText, { color: accent }]}>PR</Text></View>
+                </View>
+                <Text style={[text.body, { color: colors.textSecondary, flexShrink: 0 }]}>{r.value}</Text>
+              </View>
+            ))}
+          </View>
+        </>
+      ) : null}
+
+      {/* ── Exercises ── */}
+      <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>EXERCISES</Text>
+      <View style={[styles.group, { backgroundColor: tileFill }]}>
+        {doneExercises.map((ex, i) => {
+          const done = ex.sets.filter((st) => st.done);
+          const best = done.reduce((m, st) => (st.weight > m.weight || (st.weight === m.weight && st.reps > m.reps) ? st : m), done[0]);
+          return (
+            <View key={ex.exerciseId + ex.exerciseName} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: divider }]}>
+              <View style={styles.rowMain}>
+                <View style={{ flexShrink: 1 }}>
+                  <Text style={[text.body, { color: colors.text }]} numberOfLines={1}>{ex.exerciseName}</Text>
+                  <Text style={[text.footnote, { color: colors.textSecondary }]}>{best.weight > 0 ? `Best ${best.weight} × ${best.reps}` : `Best ${best.reps} reps`}</Text>
+                </View>
+              </View>
+              <Text style={[text.body, { color: colors.textSecondary }]}>{done.length} {done.length === 1 ? 'set' : 'sets'}</Text>
+            </View>
+          );
+        })}
+      </View>
+
+      {/* ── Effort ── */}
+      <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>EFFORT</Text>
+      <View style={[styles.group, styles.rpeBox, { backgroundColor: tileFill }]}>
+        <View style={styles.rpeHead}>
+          <Text style={[text.body, { color: colors.text }]}>Rate of perceived effort</Text>
+          <Text style={[text.statNumber, { color: accent }]}>{rpe}</Text>
         </View>
-      </GroupedSection>
-
-      <GroupedSection title="Rate the workout">
-        <View style={styles.starRow}>
-          {[1, 2, 3, 4, 5].map(n => (
-            <Pressable
-              key={n}
-              onPress={() => handleStarPress(n)}
-              style={styles.starButton}
-              accessibilityRole="button"
-              accessibilityLabel={`${n} star${n === 1 ? '' : 's'}`}
-              accessibilityState={{ selected: stars === n }}
-            >
-              <PlatformIcon name="star" size={32} color={n <= stars ? accent : colors.textMuted} fill={n <= stars ? accent : 'transparent'} />
-            </Pressable>
-          ))}
-        </View>
-      </GroupedSection>
-
-      <GroupedSection title="Effort (RPE)">
-        <View style={styles.chipGrid}>
-          {RPE_VALUES.map(v => (
-            <Chip key={v} label={String(v)} variant="selectable" selected={rpe === v} onPress={() => handleRpePress(v)} />
-          ))}
-        </View>
-      </GroupedSection>
-
-      {chipGroup('What went well?', WHAT_WENT_WELL_CHIPS, chips, handleChipToggle)}
-      {chipGroup('Anything sore? (helps us plan tomorrow)', [...MUSCLE_GROUPS], sore, handleSoreToggle)}
-
-      <GroupedSection>
-        <ListRow
-          label="Share Workout Card"
-          icon="image"
-          onPress={handleShareTap}
-          testID="post-workout-share-button"
-          accessibilityLabel="Share workout card"
+        <CustomSlider
+          value={rpe}
+          minimumValue={1}
+          maximumValue={10}
+          step={1}
+          onValueChange={(v) => handleRpePress(Math.round(v))}
+          minimumTrackColor={accent}
+          maximumTrackColor={divider}
+          thumbColor={accent}
         />
+        <View style={styles.rpeEnds}>
+          <Text style={[text.caption, { color: colors.textMuted }]}>Easy</Text>
+          <Text style={[text.caption, { color: colors.textMuted }]}>Max effort</Text>
+        </View>
+      </View>
+
+      <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>NOTES</Text>
+      <GroupedSection>
+        <NotesRow value={notes} onChangeText={(t) => { setNotes(t); markTouched(); }} placeholder="How did it go?" />
       </GroupedSection>
+
+
+      <View style={{ height: FLOATING_BAR_CLEARANCE }} />
     </Drawer>
 
     <ShareViewer visible={sharing} onClose={() => setSharing(false)} pages={sharing ? workoutSharePages(log, accent) : []} />
@@ -322,7 +387,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: drawerNative.rowPaddingH,
     paddingVertical: space[4],
   },
-  moodRow: { flexDirection: 'row', gap: space[2], padding: space[3] },
+  moodRow: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: space[4], paddingHorizontal: 10 },
   moodCell: {
     flex: 1,
     aspectRatio: 1,
@@ -335,5 +400,30 @@ const styles = StyleSheet.create({
   moodEmoji: { fontSize: TYPE_SIZE.stat }, // theme-ignore: emoji size, not text
   starRow: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: space[3] },
   starButton: { padding: space[1] },
-  footer: { paddingHorizontal: drawerNative.gutter, paddingTop: space[3], paddingBottom: space[5] },
+  rpeBox: { paddingVertical: space[4], paddingHorizontal: space[4], gap: space[2] },
+  rpeHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  rpeEnds: { flexDirection: 'row', justifyContent: 'space-between' },
+  headBlock: { paddingHorizontal: space[2], gap: 2 },
+  eyebrow: { fontSize: TYPE_SIZE.footnote, fontWeight: '600', letterSpacing: 0.6 },
+  headTitle: { fontSize: TYPE_SIZE.largeTitle, lineHeight: 40, fontWeight: '700', letterSpacing: -0.6, marginTop: 2 },
+  bigRow: { flexDirection: 'row', alignItems: 'baseline', marginTop: space[3] },
+  bigTime: { ...text.finishTime },
+  bigUnit: { fontSize: TYPE_SIZE.title1, fontWeight: '600' },
+  mapCard: { borderRadius: radiusStep.r26, paddingVertical: space[4], paddingHorizontal: space[2], alignItems: 'center', marginTop: drawerNative.sectionGap },
+  legend: { flexDirection: 'row', gap: space[2], marginTop: space[2], flexWrap: 'wrap', justifyContent: 'center' },
+  legendChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: radiusStep.r14, paddingVertical: 6, paddingHorizontal: 11 },
+  legendDot: { ...circle(8) },
+  sectionLabel: { fontSize: TYPE_SIZE.footnote, letterSpacing: 0.4, marginTop: drawerNative.sectionGap, marginBottom: space[2], marginLeft: space[2] },
+  group: { borderRadius: radiusStep.r22, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 13, paddingHorizontal: 18, gap: space[3] },
+  rowMain: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexShrink: 1 },
+  prBadge: { flexShrink: 0, borderRadius: radiusStep.r7, paddingVertical: 3, paddingHorizontal: 7 },
+  prText: { fontSize: TYPE_SIZE.micro, fontWeight: '700' },
+  moodDot: { ...circle(48), alignItems: 'center', justifyContent: 'center' },
+  headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: drawerNative.sectionGap, marginBottom: space[3] },
+  tiles: { flexDirection: 'row', gap: 10, marginTop: space[5] },
+  tile: { flex: 1, borderRadius: radius.group, paddingVertical: 14, paddingHorizontal: space[2], alignItems: 'center', gap: 3 },
+  tileValue: { ...text.statNumber },
+  comparison: { paddingHorizontal: space[1], marginTop: space[3] },
+  mapWrap: { alignItems: 'center', paddingVertical: space[4] },
 });

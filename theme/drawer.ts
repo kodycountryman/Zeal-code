@@ -59,3 +59,20 @@ export const DEFAULT_DRAWER_LOOK: DrawerLook = 'native';
  */
 export type PickerStyle = 'page' | 'menu';
 export const DEFAULT_PICKER_STYLE: PickerStyle = 'page';
+
+/** The floating glass action bar pinned over a drawer's content (post-workout, post-run, saved workout and run). */
+export const floatingBar = {
+  height: 68,
+  /** Round icon buttons and the wide primary pill, inside the bar's padding. */
+  control: 52,
+  padding: 8,
+  gap: 8,
+  /** Distance from the drawer's side edges and from its bottom. */
+  inset: 16,
+  bottomGap: 12,
+  /** Soft fade of the content under the bar. */
+  fadeHeight: 120,
+} as const;
+
+/** Space a scrolling drawer leaves at its end so the last row clears the floating bar. */
+export const FLOATING_BAR_CLEARANCE = floatingBar.height + floatingBar.bottomGap + 32;

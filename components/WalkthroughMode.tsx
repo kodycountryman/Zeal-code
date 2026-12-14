@@ -39,7 +39,7 @@ import { space, radiusStep, radius, circle } from '@/theme/shape';
 import { WHITE, white, black } from '@/theme/color';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { showProGate } from '@/services/proGate';
-import { askChoice } from '@/services/confirm';
+import { askChoice, confirm } from '@/services/confirm';
 import { SEMANTIC, withAlpha } from '@/theme/color';
 import { sayWorkout } from '@/services/workoutVoice';
 
@@ -77,8 +77,10 @@ interface Props {
   workout: GeneratedWorkout;
   accent: string;
   onClose: () => void;
-  /** Shows a subtle red X (top left) that, after a confirm, ends the workout without saving. */
+  /** Shows a stop square (top left): finish and save, or discard, each after a confirm. */
   onCancelWorkout?: () => void;
+  /** Finish and save from the stop square. */
+  onFinishWorkout?: () => void;
   /** The list's set-done handler (starts the workout, rest timer, superset rest skip). */
   onToggleSet: (exId: string, setIdx: number, exercise?: WorkoutExercise) => void;
   /** Thumbs-down offered a swap and the user said yes. */
@@ -112,7 +114,7 @@ function isEmomGroup(workout: GeneratedWorkout, group: SessionGroup): boolean {
     && (group.groupType === 'rounds' || group.groupType === 'circuit');
 }
 
-export default function WalkthroughMode({ visible, workout, accent, onClose, onToggleSet, onSwap, suspended, onCancelWorkout }: Props) {
+export default function WalkthroughMode({ visible, workout, accent, onClose, onToggleSet, onSwap, suspended, onCancelWorkout, onFinishWorkout }: Props) {
   const { colors, isDark } = useZealTheme();
   const ctx = useAppContext();
   const { hasPro, openPaywall } = useSubscription();
@@ -371,19 +373,31 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
 
         {/* ── Header: clock centered, mode switch right (mirrors the list header) ── */}
         <View style={styles.header}>
-          {onCancelWorkout ? (
+          {onCancelWorkout || onFinishWorkout ? (
             <TouchableOpacity
               onPress={() => {
-                askChoice('Cancel Workout?', 'This ends the workout without saving it. Nothing will be logged.', [
-                  { label: 'Cancel Workout', destructive: true, onPress: onCancelWorkout },
+                askChoice('End workout?', 'Save this session, or discard it without logging anything.', [
+                  ...(onFinishWorkout ? [{
+                    label: 'Finish & Save',
+                    onPress: async () => {
+                      if (await confirm({ title: 'Finish workout?', message: 'Your session will be saved.', confirmLabel: 'Finish' })) onFinishWorkout();
+                    },
+                  }] : []),
+                  ...(onCancelWorkout ? [{
+                    label: 'Discard Workout',
+                    destructive: true,
+                    onPress: async () => {
+                      if (await confirm({ title: 'Discard workout?', message: 'Nothing will be logged. This can\'t be undone.', confirmLabel: 'Discard', destructive: true })) onCancelWorkout();
+                    },
+                  }] : []),
                 ], undefined, 'Keep Going');
               }}
               style={[styles.cancelBtn, { backgroundColor: withAlpha(SEMANTIC.danger, 0.14) }]}
               activeOpacity={0.7}
-              testID="walkthrough-cancel"
-              accessibilityLabel="Cancel workout"
+              testID="walkthrough-stop"
+              accessibilityLabel="End workout"
             >
-              <PlatformIcon name="x" size={14} color={withAlpha(SEMANTIC.danger, 0.85)} strokeWidth={2.4} />
+              <PlatformIcon name="stop" size={13} color={withAlpha(SEMANTIC.danger, 0.9)} fill={withAlpha(SEMANTIC.danger, 0.9)} strokeWidth={2.4} />
             </TouchableOpacity>
           ) : null}
           {/* Elapsed sits just left of the mode switch, no pill around it. */}
@@ -790,8 +804,8 @@ function RestRing({
   onAdjust: (deltaSeconds: number) => void;
 }) {
   const { colors, isDark } = useZealTheme();
-  const size = 176;
-  const stroke = 10;
+  const size = 230;
+  const stroke = 12;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   // Redraw every frame from the rest's end time so the ring sweeps smoothly

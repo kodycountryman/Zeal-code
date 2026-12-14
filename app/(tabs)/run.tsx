@@ -37,6 +37,8 @@ import { formatRouteDistance, usualPaceSecPerMeter, type PlannedRoute } from '@/
 import LiveRunControls from '@/components/run/LiveRunControls';
 import TreadmillPanel from '@/components/run/TreadmillPanel';
 import RunSummary from '@/components/run/RunSummary';
+import RunActionBar from '@/components/run/RunActionBar';
+import { FLOATING_BAR_CLEARANCE } from '@/theme/drawer';
 import RunPlanBuilderDrawer from '@/components/drawers/RunPlanBuilderDrawer';
 import WorkoutPlanDrawer from '@/components/drawers/WorkoutPlanDrawer';
 import PlanTypeChooserSheet from '@/components/drawers/PlanTypeChooserSheet';
@@ -867,12 +869,12 @@ export default function RunScreen() {
               onRatingChange={setPostRunRating}
               notes={postRunNotes}
               onNotesChange={setPostRunNotes}
-              onSave={handleSaveRun}
-              onDiscard={handleDiscardSummary}
-              isSaving={isSavingRun}
             />
-            <View style={{ height: 120 }} />
+            <View style={{ height: FLOATING_BAR_CLEARANCE }} />
           </ScrollView>
+          <View style={styles.floatingBar} pointerEvents="box-none">
+            <RunActionBar log={pendingRunLog} mode="post_run" onSave={handleSaveRun} onDiscard={handleDiscardSummary} isSaving={isSavingRun} />
+          </View>
         </SafeAreaView>
       </View>
     );
@@ -1378,6 +1380,7 @@ function runBadgeToAchievement(b: RunBadge): Achievement {
 }
 
 const styles = StyleSheet.create({
+  floatingBar: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   guidanceBanner: { marginHorizontal: GUTTER, marginTop: space[2] },
   liveMapSlot: { paddingHorizontal: GUTTER, paddingVertical: space[2] },
   fill: { flex: 1 },

@@ -424,6 +424,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
   const [expandedExercise, setExpandedExercise] = useState<string | null>(null);
 
   const [postWorkoutStep, setPostWorkoutStep] = useState<PostWorkoutStep>(null);
+  /** True when the summary drawer shows a saved workout (opened from history), false right after finishing one. */
+  const [postWorkoutIsPast, setPostWorkoutIsPast] = useState(false);
   const [selectedDifficulty, setSelectedDifficulty] = useState<DifficultyLevel>('moderate');
   const [selectedStarRating, setSelectedStarRating] = useState<number>(3);
   const [selectedRpe, setSelectedRpe] = useState<number>(6);
@@ -1698,6 +1700,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     // Persist immediately with defaults — workout cannot be lost from here on.
     const savedId = _persistInitialLog(realPRs);
     setLastSavedLogId(savedId);
+    setPostWorkoutIsPast(false);
+    setPostWorkoutStep('feedback');
 
     // Ending cuts off whatever is waiting, so only the summary is heard.
     stopWorkoutVoice();
@@ -1791,6 +1795,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
   const openFeedbackForLog = useCallback((logId: string) => {
     __DEV__ && console.log('[Tracking] Opening feedback for existing log:', logId);
     setLastSavedLogId(logId);
+    setPostWorkoutIsPast(true);
     setPostWorkoutStep('feedback');
   }, []);
 
@@ -2282,6 +2287,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     expandedExercise,
     setExpandedExercise,
     postWorkoutStep,
+    postWorkoutIsPast,
     setPostWorkoutStep,
     selectedDifficulty,
     selectedStarRating,
@@ -2383,7 +2389,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
   }), [
     isWorkoutActive, isPaused, isRestActive,
     restTimeTotal, showRestTimer, isTimerMinimized, setIsTimerMinimized, autoRestTimer, handleSetAutoRestTimer, exerciseLogs, expandedExercise,
-    postWorkoutStep, selectedDifficulty, selectedStarRating, selectedRpe, whatWentWell,
+    postWorkoutStep, postWorkoutIsPast, selectedDifficulty, selectedStarRating, selectedRpe, whatWentWell,
     sessionScoreBreakdown, sessionPRs, confirmedPRs, workoutHistory, prHistory, activeWorkout,
     logPreviousVisible, todayManualLogs, calendarModalVisible, workoutLogDetailVisible,
     buildWorkoutVisible, workoutPlanVisible, planChooserVisible, exerciseCatalogVisible, activePlanVisible,

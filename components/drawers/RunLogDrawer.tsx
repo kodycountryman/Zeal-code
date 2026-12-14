@@ -1,7 +1,10 @@
 import React, { useCallback, useMemo } from 'react';
+import { View } from 'react-native';
 import Drawer from '@/components/ui/Drawer';
 import { useRun } from '@/context/RunContext';
 import RunSummary from '@/components/run/RunSummary';
+import RunActionBar from '@/components/run/RunActionBar';
+import { FLOATING_BAR_CLEARANCE } from '@/theme/drawer';
 import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { showProGate } from '@/services/proGate';
@@ -72,21 +75,29 @@ export default function RunLogDrawer({ visible, onClose, runId }: Props) {
   }, [log]);
 
   return (
-    <Drawer visible={visible} onClose={onClose} title={title}>
+    <Drawer
+      visible={visible}
+      onClose={onClose}
+      title={title}
+      pinnedFooter={log ? (
+        <RunActionBar
+          log={log}
+          mode="log_view"
+          onDelete={handleDelete}
+          onRunAgain={log.route.length > 1 && canOpenRoutePlanner() ? runAgain : undefined}
+          onDone={onClose}
+        />
+      ) : undefined}
+    >
       {log ? (
           <RunSummary
             log={log}
             mode="log_view"
             editable
             onSaveEdits={handleSaveEdits}
-            onDelete={handleDelete}
           />
       ) : null}
-      {log && log.route.length > 1 && canOpenRoutePlanner() ? (
-        <GroupedSection title="Route">
-          <ListRow icon="repeat" label="Run this route again" chevron onPress={runAgain} testID="run-log-run-again" />
-        </GroupedSection>
-      ) : null}
+      <View style={{ height: FLOATING_BAR_CLEARANCE }} />
     </Drawer>
   );
 }

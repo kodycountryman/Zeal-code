@@ -100,5 +100,7 @@ export const text = {
   heroNumber: { fontSize: 48, lineHeight: 56, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -1.5 },
   /** Axis labels under bars and on charts. */
   chartLabel: { fontSize: 11, lineHeight: 14, ...FONT.medium },
+  /** The total time at the top of the finish and saved-workout drawer. */
+  finishTime: { fontSize: 64, lineHeight: 68, fontWeight: '700', letterSpacing: -2 },
   statNumber: { fontSize: 22, lineHeight: 26, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.4 },
 } as const;

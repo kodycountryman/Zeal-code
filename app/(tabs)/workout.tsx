@@ -5342,6 +5342,7 @@ export default function WorkoutScreen() {
           onToggleSet={handleToggleSet}
           suspended={swapFromFocus}
           onCancelWorkout={tracking.isWorkoutActive ? () => { setWalkthroughVisible(false); tracking.resetWorkout(); } : undefined}
+          onFinishWorkout={tracking.isWorkoutActive ? () => { setWalkthroughVisible(false); setTimeout(() => tracking.beginPostWorkout(), 500); } : undefined}
           onSwap={(ex) => { setSwapFromFocus(true); handleSwapExercise(ex); }}
         />
       )}

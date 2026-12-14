@@ -10,7 +10,8 @@ import { Platform } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { GroupedSection, ListRow, FieldRow, NotesRow } from '@/components/drawers/GroupedList';
 import { drawerNative } from '@/theme/drawer';
-import { space, radiusStep, circle } from '@/theme/shape';
+import { space, radiusStep, radius } from '@/theme/shape';
+import { text } from '@/theme/type';
 import Button from '@/components/Button';
 import { useZealTheme } from '@/context/AppContext';
 import { useRun } from '@/context/RunContext';
@@ -23,15 +24,10 @@ import SplitTable from '@/components/run/SplitTable';
 import IntervalSplits from '@/components/run/IntervalSplits';
 import PaceChart from '@/components/run/PaceChart';
 import HeartRateChart from '@/components/run/HeartRateChart';
-import ShareViewer from '@/components/share/ShareViewer';
-import { runSharePages } from '@/components/share/runSharePages';
-import { adventSharePages } from '@/components/share/adventSharePages';
-import { useAdventStore } from '@/services/adventChallenge';
 import { DrawerLookContext } from '@/components/drawers/drawerLook';
 import { RunLog, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
 import { FONT, TYPE_SIZE } from '@/theme/type';
-import { confirm, notice, askChoice } from '@/services/confirm';
 import { white, black, withAlpha } from '@/theme/color';
 import { swatch } from '@/theme/palette';
 
@@ -130,8 +126,6 @@ export default function RunSummary({
   const [editAvgHr, setEditAvgHr] = useState(log.averageHeartRate != null ? String(log.averageHeartRate) : '');
   const [editMaxHr, setEditMaxHr] = useState(log.maxHeartRate != null ? String(log.maxHeartRate) : '');
 
-  const [sharing, setSharing] = useState(false);
-  const adventYearJoined = useAdventStore((s) => s.joinedYear);
 
   const handleStartEdit = () => {
     setEditRating(log.rating);
@@ -322,11 +316,14 @@ export default function RunSummary({
       />
 
       {/* ─── Stats ───────────────────────────────────────────────────── */}
-      <GroupedSection style={styles.flush} groupStyle={group}>
+      <View style={styles.tiles}>
         {stats.map((stat) => (
-          <ListRow key={stat.label} label={stat.label} value={stat.value} />
+          <View key={stat.label} style={[styles.tile, { backgroundColor: winter ? WINTER_GROUP.backgroundColor : drawerNative[isDark ? 'dark' : 'light'].group }]}>
+            <Text style={[styles.tileValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>{stat.value}</Text>
+            <Text style={[styles.tileLabel, { color: colors.textMuted }]}>{stat.label}</Text>
+          </View>
         ))}
-      </GroupedSection>
+      </View>
 
       {/* ─── Intervals ───────────────────────────────────────────────── */}
       {log.intervalSplits?.length ? (
@@ -370,40 +367,7 @@ export default function RunSummary({
         </GroupedSection>
       )}
 
-      {!(mode === 'post_run' && !hideActions) && (
-        <Button variant="secondary" icon="image" label="Share" fullWidth onPress={() => setSharing(true)} testID="run-share" />
-      )}
-
       {/* ─── Action buttons ──────────────────────────────────────────── */}
-      {!hideActions && mode === 'post_run' && (
-        <View style={styles.actionRow}>
-          <Button variant="secondary" icon="image" label="Share" onPress={() => setSharing(true)} testID="run-share" style={{ flex: 1 }} />
-          <Button variant="primary" label="Save Run" loading={isSaving} onPress={() => onSave?.()} style={{ flex: 1.4 }} />
-          <TouchableOpacity
-            onPress={() => {
-              askChoice('Run options', '', [{
-                label: 'Discard Run',
-                destructive: true,
-                onPress: () => {
-                  void confirm({ title: 'Discard run?', message: 'This run will not be saved.', cancelLabel: 'Keep run', confirmLabel: 'Discard', destructive: true }).then((yes) => {
-                    if (!yes) return;
-                    void run?.deleteRun(log.id);
-                    onDiscard?.();
-                  });
-                },
-              }], undefined, 'Cancel');
-            }}
-            disabled={isSaving}
-            style={[styles.moreBtn, { backgroundColor: colors.card }]}
-            activeOpacity={0.6}
-            accessibilityLabel="More options"
-            testID="run-more"
-          >
-            <PlatformIcon name="more-horizontal" size={20} color={colors.textSecondary} />
-          </TouchableOpacity>
-        </View>
-      )}
-
       {!hideActions && mode === 'log_view' && isEditing && (
         <View style={styles.actionRow}>
           <View style={{ flex: 1 }}>
@@ -425,22 +389,6 @@ export default function RunSummary({
         </View>
       )}
 
-      {!hideActions && mode === 'log_view' && !isEditing && onDelete && (
-        <Button
-          variant="secondary"
-          icon="trash"
-          label="Delete Run"
-          fullWidth
-          destructive
-          onPress={() => {
-            void confirm({ title: 'Delete Run?', message: 'This run will be permanently removed from your history.', confirmLabel: 'Delete', destructive: true }).then((yes) => {
-              if (yes) onDelete?.();
-            });
-          }}
-        />
-      )}
-
-      <ShareViewer visible={sharing} onClose={() => setSharing(false)} pages={sharing ? [...adventSharePages(log, run?.runHistory ?? [], adventYearJoined), ...runSharePages(log, accent)] : []} />
     </View>
     </DrawerLookContext.Provider>
   );
@@ -495,7 +443,10 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     paddingVertical: 6,
   },
-  moreBtn: { ...circle(48), alignItems: 'center', justifyContent: 'center' },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+  tile: { flexGrow: 1, flexBasis: '30%', borderRadius: radius.group, paddingVertical: space[4], paddingHorizontal: space[3], gap: space[1] },
+  tileValue: { ...text.statNumber },
+  tileLabel: { ...text.caption },
   actionRow: {
     flexDirection: 'row',
     alignItems: 'center',
