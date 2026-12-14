@@ -719,6 +719,15 @@ export function openWorkoutFocus() {
   _openWorkoutFocus?.();
 }
 
+// One list row that only re-renders when something it shows changes. `sig` lists those things;
+// the row body is built lazily from `render`, so an unchanged row skips building its elements too.
+const MemoRow = React.memo(
+  function MemoRow({ render }: { sig: readonly unknown[]; render: () => React.ReactNode }) {
+    return <>{render()}</>;
+  },
+  (a, b) => a.sig.length === b.sig.length && a.sig.every((v, i) => Object.is(v, b.sig[i])),
+);
+
 export default function WorkoutScreen() {
   const { colors, accent, isZeal, isDark } = useZealTheme();
   const ctx = useAppContext();
@@ -4046,9 +4055,19 @@ export default function WorkoutScreen() {
       case 'Mobility': return renderMobilityContent();
       case 'Pilates': return renderPilatesContent();
       default:
-        return workout.workout.map((ex, idx) => renderExerciseRow(ex, idx, workout.workout));
+        return workout.workout.map((ex, idx) => {
+          const all = workout.workout;
+          // An open row also shows the set-logging panel, which reads a lot of live state: always redraw it.
+          const open = expandedTrack === ex.id;
+          const sig = [
+            ex, all[idx - 1], all[idx + 1], idx, workout, tracking.exerciseLogs[ex.id], tracking.isWorkoutActive,
+            open ? {} : null, swipeOpenId === ex.id, activeDragId, dragInsertIdx, dragJoinGroupId, editMode,
+            colors, currentAccent, currentStyle, ctx.restBetweenSets, completedSets[ex.id],
+          ];
+          return <MemoRow key={ex.id} sig={sig} render={() => renderExerciseRow(ex, idx, all)} />;
+        });
     }
-  }, [workout, currentStyle, renderCrossFitContent, renderHyroxContent, renderHIITContent, renderCardioContent, renderMobilityContent, renderPilatesContent, renderExerciseRow]);
+  }, [workout, currentStyle, renderCrossFitContent, renderHyroxContent, renderHIITContent, renderCardioContent, renderMobilityContent, renderPilatesContent, renderExerciseRow, expandedTrack, tracking.exerciseLogs, tracking.isWorkoutActive, swipeOpenId, activeDragId, dragInsertIdx, dragJoinGroupId, editMode, colors, currentAccent, ctx.restBetweenSets, completedSets]);
 
   const displayDuration = snapToPreset(ctx.workoutOverride?.duration ?? ctx.lastModifyState?.duration ?? ctx.targetDuration);
   const displaySplit = workout?.split ?? ctx.workoutOverride?.split ?? ctx.trainingSplit;
