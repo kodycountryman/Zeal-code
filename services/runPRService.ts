@@ -43,7 +43,7 @@ const PR_MINIMUM_DISTANCE: Record<RunPRType, number> = {
  * samples are irregular, we accumulate distance between consecutive points
  * and find the shortest time window that covers >= targetMeters.
  */
-function fastestSegmentSeconds(route: RoutePoint[], targetMeters: number): number | null {
+function fastestSegmentSeconds(route: RoutePoint[], targetMeters: number, runMeters?: number): number | null {
   if (route.length < 2) return null;
 
   // Pre-compute cumulative distance between consecutive points
@@ -62,7 +62,15 @@ function fastestSegmentSeconds(route: RoutePoint[], targetMeters: number): numbe
     cumDistance.push(cumDistance[i - 1] + 6371000 * c);
   }
 
-  const totalDistance = cumDistance[cumDistance.length - 1];
+  let totalDistance = cumDistance[cumDistance.length - 1];
+  // The saved distance is what the run list shows, but the (thinned) line is often a few metres
+  // shorter. A 3.11 mi run whose line measures 4,990 m must still count as a 5K, so stretch the
+  // line to the saved distance when the two agree within 10%.
+  if (runMeters && totalDistance > 0 && totalDistance < runMeters && runMeters / totalDistance <= 1.1) {
+    const k = runMeters / totalDistance;
+    for (let i = 0; i < cumDistance.length; i++) cumDistance[i] *= k;
+    totalDistance = runMeters;
+  }
   if (totalDistance < targetMeters) return null;
 
   let bestSeconds = Infinity;
@@ -92,8 +100,10 @@ function fastestSegmentSeconds(route: RoutePoint[], targetMeters: number): numbe
  * Returns a partial record — only includes types where the run has data.
  */
 export function computeRunPRCandidates(run: RunLog): Partial<Record<RunPRType, number>> {
-  // No route (typed in, Apple Health, treadmill): only the distance can be trusted for a record.
-  if (!run.route || run.route.length < 2) return { longest_distance: run.distanceMeters };
+  // No route (typed in, Apple Health, treadmill): only the distance can be trusted for a record,
+  // plus the time for a run that is itself the record distance (up to 10% over): its average pace is
+  // then the best the run can show.
+  if (!run.route || run.route.length < 2) return { ...wholeRunTimes(run), longest_distance: run.distanceMeters };
 
   return {
     ...fastestTimes(run),
@@ -103,13 +113,25 @@ export function computeRunPRCandidates(run: RunLog): Partial<Record<RunPRType, n
   };
 }
 
+/** Fastest-time records for a run with no route that is (nearly) exactly a record distance. */
+function wholeRunTimes(run: RunLog): Partial<Record<RunPRType, number>> {
+  const times: Partial<Record<RunPRType, number>> = {};
+  if (!(run.durationSeconds > 0)) return times;
+  for (const type of Object.keys(PR_MINIMUM_DISTANCE) as RunPRType[]) {
+    const target = PR_MINIMUM_DISTANCE[type];
+    if (!type.startsWith('fastest_') || run.distanceMeters < target || run.distanceMeters > target * 1.1) continue;
+    times[type] = (run.durationSeconds * target) / run.distanceMeters;
+  }
+  return times;
+}
+
 /** Best time over each record distance found anywhere inside the run's route. */
 export function fastestTimes(run: RunLog): Partial<Record<RunPRType, number>> {
   const times: Partial<Record<RunPRType, number>> = {};
   for (const type of Object.keys(PR_MINIMUM_DISTANCE) as RunPRType[]) {
     const target = PR_MINIMUM_DISTANCE[type];
     if (!type.startsWith('fastest_') || run.distanceMeters < target) continue;
-    const t = run.bests?.[type] ?? fastestSegmentSeconds(run.route, target);
+    const t = run.bests?.[type] ?? fastestSegmentSeconds(run.route, target, run.distanceMeters);
     if (t !== null) times[type] = t;
   }
   return times;

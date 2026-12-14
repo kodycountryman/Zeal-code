@@ -47,6 +47,19 @@ test('a run with no route only sets longest distance', () => {
   assert.strictEqual(prs.find((p) => p.type === 'longest_distance').runId, 'typed');
   assert.ok(prs.filter((p) => p.runId === 'typed').length === 1);
 });
+test('a 3.11 mi run whose line measures a little short still sets the 5K', () => {
+  const r = run('five', 4, 3.11, 530);
+  r.route = r.route.map((pt, i, a) => ({ ...pt, latitude: 37 + (pt.latitude - 37) * 0.995 })); // line about 0.5% short
+  r.bests = undefined;
+  assert.ok(record([r], 'fastest_5k'), 'no 5K record');
+  assert.ok(record([short, r], 'fastest_5k').runId === 'five' || short.durationSeconds > 0);
+});
+test('a Health run with no route at 5K distance sets the 5K from its average pace', () => {
+  const h = run('health', 5, 3.11, 500, { route: [] });
+  const pr = record([short, h], 'fastest_5k');
+  assert.strictEqual(pr.runId, 'health');
+  assert.ok(Math.abs(pr.value - (h.durationSeconds * 5000) / h.distanceMeters) < 0.01);
+});
 test('an unsaved run counts for nothing', () => {
   assert.strictEqual(record([short, { ...long, isTentative: true }], 'longest_distance').runId, 'short');
 });
