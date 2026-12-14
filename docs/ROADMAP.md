@@ -948,7 +948,7 @@ Done when:
 - [ ] `tsc`, `audit:theme`, `audit:drawers`, `audit:runs`, `check:release` pass
 
 ### Phase 36: Remodel the finish screens and Insights (was 34)
-Status: **PLANNED**, not started (owner asked 2026-12-12; reordered to 36 on 2026-12-12). Ask tappable questions before the first wave.
+Status: **IN PROGRESS** (2026-12-13). Built and committed, not signed off: floating action bar, Workout Complete and saved workout (one drawer), Run History list, post-run and saved run (one drawer), Athlete Profile Badges card. Not built yet: Insights tabs and quick links. Not seen on a phone: post-run drawer with a live run, timer ring, light theme, Android.
 
 Owner asks:
 - Remodel the post-workout drawer and the post-run drawer (what you see right after you finish).
@@ -995,6 +995,15 @@ Done when:
 ---
 
 ## Parking lot (not scheduled; promote only when the owner says so)
+
+### A fleet of earnable badges (owner asked 2026-12-13)
+- Today badges come only from Advent Run and plan medals, so the Profile Badges card is nearly empty outside December. Idea: bronze, silver and gold tiers using the existing medal art for:
+  - Streaks (7, 30, 100, 365 days) and lifetime distance (25, 100, 500, 1,000 mi)
+  - Firsts (first run, 5K, 10K, half marathon, workout, PR)
+  - Strength (lb moved 100k, 500k, 1M; 10, 50, 100 workouts)
+  - Consistency (a plan week, a full plan, 4 weeks hitting the weekly goal) and variety (3 and 5 training styles, run and workout on one day)
+  - More yearly seasonal challenges next to Advent Run
+- Profile Badges card would show the latest earned plus the closest to unlocking with progress; "See all" opens the full shelf. Needs owner answers on the list and art before any build.
 
 ### Hide a run or workout from stats (owner chose to skip it in Phase 33 wave 3, 2026-12-12)
 - A row action in All Activity that keeps an item in the log but out of records, weekly mileage, streaks, training score and Advent. Touches about 45 files that read `runHistory` and `workoutHistory`, so it needs a plan first.
