@@ -20,7 +20,7 @@ import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { showProGate } from '@/services/proGate';
 import { useWorkoutTracking, type WorkoutLog } from '@/context/WorkoutTrackingContext';
-import { WORKOUT_STYLE_COLORS, SEMANTIC, withAlpha, ON_ACCENT, white, black } from '@/theme/color';
+import { WORKOUT_STYLE_COLORS, SEMANTIC, withAlpha, ON_ACCENT, white, black, MUSCLE_MAP } from '@/theme/color';
 import type { WorkoutExercise } from '@/services/workoutEngine';
 import { getZealExerciseDatabase } from '@/mocks/exerciseDatabase';
 import { drawerNative } from '@/theme/drawer';
@@ -418,8 +418,8 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
     primary: primaryMuscles,
     secondary: secondaryMuscles,
     accent: styleAccent,
-    base: isDark ? white(0.1) : black(0.08),
-    idle: isDark ? white(0.045) : black(0.035),
+    base: MUSCLE_MAP[isDark ? 'dark' : 'light'].silhouette,
+    idle: MUSCLE_MAP[isDark ? 'dark' : 'light'].idle,
     labelColor: colors.textMuted,
   };
 
@@ -515,7 +515,7 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
         <GroupedSection title="Muscles worked">
           {mediaUrl ? (
             <View style={styles.mapWrap}>
-              <MuscleMap {...mapProps} figureWidth={88} />
+              <MuscleMap {...mapProps} figureWidth={120} />
             </View>
           ) : null}
           {primaryMuscles.length > 0 ? (

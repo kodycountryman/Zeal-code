@@ -410,3 +410,9 @@ export const MEDAL_SHARE: Record<'bronze' | 'silver' | 'gold' | 'advent', { wash
   gold: { wash: ['#a87c14', '#43330a', '#0b0b0c'], word: '#ffd54a' },
   advent: { wash: ['#8a1620', '#1d3a2a', '#0b0b0c'], word: '#ffd54a' },
 };
+
+/** Body diagram (MuscleMap): opaque on purpose, since anatomy shapes overlap and see-through fills would show the seams. */
+export const MUSCLE_MAP = {
+  dark: { silhouette: '#38383D', idle: '#46464C' },
+  light: { silhouette: '#DCDCE0', idle: '#C9C9CE' },
+} as const;
