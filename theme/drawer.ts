@@ -35,6 +35,9 @@ export const drawerNative = {
     /** Solid version of `group`, for fades drawn over a group (wheel pickers). */
     groupSolid: '#2C2C2E',
     group: 'rgba(255,255,255,0.07)',
+    /** A "deep" drawer (Insights): near-black sheet, so the cards on it stand out. */
+    deepSheet: '#000000',
+    deepGroup: '#1C1C1E',
     divider: 'rgba(255,255,255,0.12)',
     pressed: 'rgba(255,255,255,0.08)',
   },

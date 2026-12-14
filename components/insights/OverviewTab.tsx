@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, Platform, StyleSheet } from 'react-native';
+import { View, Text, Pressable, Platform, StyleSheet } from 'react-native';
 import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import MuscleReadinessDrawer from '@/components/drawers/MuscleReadinessDrawer';
 import StyleTrackerDrawer from '@/components/drawers/StyleTrackerDrawer';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { Block, Bars, EmptyRow, MeterRow, ProRow, Spark, StatTiles, Trend, fmtDuration, fmtNum } from '@/components/insights/parts';
+import MuscleMap from '@/components/exercise/MuscleMap';
 import { RadarChart } from '@/components/insights/RadarChart';
 import AxisDrawer from '@/components/insights/AxisDrawer';
 import { useInsightsSource } from '@/components/insights/useInsightsSource';
@@ -20,16 +21,11 @@ import {
   getTrainingLoadTrend,
   getWeekDayBars,
   getStyleInsights,
-  getDurationTrend,
-  getPeakPerformanceWindow,
-  getSplitAdherence,
   getCalorieTrend,
 } from '@/services/insightsEngine';
-import { FONT, IOS_TEXT } from '@/theme/type';
-import { space } from '@/theme/shape';
-import { BRAND_ORANGE, SEMANTIC, readinessColor } from '@/theme/color';
-
-const SPLIT_COLORS: Record<string, string> = { Push: BRAND_ORANGE, Pull: SEMANTIC.info, Legs: SEMANTIC.success };
+import { FONT, IOS_TEXT, text } from '@/theme/type';
+import { radius, space } from '@/theme/shape';
+import { BRAND_ORANGE, MUSCLE_MAP, SEMANTIC, readinessColor } from '@/theme/color';
 
 function mondayStart(): Date {
   const d = new Date();
@@ -38,11 +34,36 @@ function mondayStart(): Date {
   return d;
 }
 
+/** A small List / Map switch for a section header. */
+function ViewToggle({ value, onChange }: { value: 'list' | 'map'; onChange: (v: 'list' | 'map') => void }) {
+  const { colors } = useZealTheme();
+  return (
+    <View style={[styles.toggle, { backgroundColor: colors.cardSecondary }]} accessibilityRole="tablist">
+      {(['list', 'map'] as const).map((v) => {
+        const on = v === value;
+        return (
+          <Pressable
+            key={v}
+            onPress={() => onChange(v)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            hitSlop={6}
+            style={[styles.toggleItem, on && { backgroundColor: colors.card }]}
+          >
+            <Text style={[styles.toggleText, { color: on ? colors.text : colors.textSecondary }]}>{v === 'list' ? 'List' : 'Map'}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export default function OverviewTab() {
-  const { colors, accent } = useZealTheme();
+  const { colors, accent, isDark } = useZealTheme();
   const { ctx, hasPro, openPaywall, history, prHistory, runHistory } = useInsightsSource();
   const [axis, setAxis] = useState<RadarCategory | null>(null);
   const [readinessOpen, setReadinessOpen] = useState(false);
+  const [readinessView, setReadinessView] = useState<'list' | 'map'>('list');
   const [trackerOpen, setTrackerOpen] = useState(false);
 
   // ─── Health (today) ───────────────────────────────────────
@@ -84,9 +105,6 @@ export default function OverviewTab() {
     () => getStyleInsights(ctx.workoutStyle, history, prHistory, { sex: ctx.sex, weight: bodyweight }),
     [ctx.workoutStyle, history, prHistory, ctx.sex, bodyweight],
   );
-  const duration = useMemo(() => getDurationTrend(history), [history]);
-  const peak = useMemo(() => getPeakPerformanceWindow(history), [history]);
-  const split = useMemo(() => getSplitAdherence(history), [history]);
   const calories = useMemo(() => getCalorieTrend(history), [history]);
 
   const muscles = ctx.muscleReadiness ?? [];
@@ -105,6 +123,28 @@ export default function OverviewTab() {
         { label: 'Core', value: avg(['Core']) },
       ],
     };
+  }, [muscles]);
+
+  // Each worked area on the figure, tinted by how recovered it is.
+  const mapColors = useMemo(() => {
+    const out: Record<string, string> = {};
+    const paint = (names: string[], keys: string[]) => {
+      const vals = names.map((n) => muscles.find((m) => m.name === n)?.value).filter((v): v is number => v != null);
+      if (vals.length === 0) return;
+      const color = readinessColor(Math.round(vals.reduce((a, b) => a + b, 0) / vals.length));
+      keys.forEach((k) => { out[k] = color; });
+    };
+    paint(['Chest'], ['chest']);
+    paint(['Back'], ['upper_back', 'lower_back', 'traps']);
+    paint(['Shoulders'], ['shoulders']);
+    paint(['Biceps'], ['biceps']);
+    paint(['Triceps'], ['triceps']);
+    paint(['Core'], ['abs', 'obliques']);
+    paint(['Quads'], ['quads']);
+    paint(['Hamstrings'], ['hamstrings']);
+    paint(['Glutes'], ['glutes']);
+    paint(['Calves'], ['calves']);
+    return out;
   }, [muscles]);
 
   const hasLoad = load.weeks.some((w) => w.totalVolume > 0);
@@ -131,20 +171,6 @@ export default function OverviewTab() {
         {hasPro && scored < 3 ? <EmptyRow text="Log a few lifts and runs to see your profile take shape." /> : null}
       </GroupedSection>
 
-      {/* ─── Muscle readiness ─── */}
-      {readiness ? (
-        <GroupedSection
-          title="Muscle readiness"
-          footer="How recovered each area is from recent volume and difficulty. Green is ready, amber is building, red is still recovering."
-        >
-          <MeterRow label="Overall" value={readiness.overall / 100} valueText={`${readiness.overall}%`} color={readinessColor(readiness.overall)} />
-          {readiness.groups.map((g) => (
-            <MeterRow key={g.label} label={g.label} value={g.value / 100} valueText={`${g.value}%`} color={readinessColor(g.value)} />
-          ))}
-          <ListRow label="All muscles" chevron onPress={() => setReadinessOpen(true)} />
-        </GroupedSection>
-      ) : null}
-
       {/* ─── This week ─── */}
       <GroupedSection title="This week" footer="Workouts, time, streak and new PRs since Monday.">
         <StatTiles
@@ -159,6 +185,29 @@ export default function OverviewTab() {
           <Bars values={dayBars.map((b) => b.duration)} labels={dayBars.map((b) => b.dayLabel.slice(0, 1))} highlight={dayBars.findIndex((b) => b.isToday)} height={48} />
         ) : null}
       </GroupedSection>
+
+      {/* ─── Muscle readiness ─── */}
+      {readiness ? (
+        <GroupedSection
+          title="Muscle readiness"
+          accessory={<ViewToggle value={readinessView} onChange={setReadinessView} />}
+          footer="How recovered each area is from recent volume and difficulty. Green is ready, amber is building, red is still recovering."
+        >
+          {readinessView === 'map' ? (
+            <Block style={styles.mapBlock}>
+              <MuscleMap colors={mapColors} accent={accent} base={MUSCLE_MAP[isDark ? 'dark' : 'light'].silhouette} idle={MUSCLE_MAP[isDark ? 'dark' : 'light'].idle} labelColor={colors.textMuted} figureWidth={132} />
+            </Block>
+          ) : (
+            <>
+              <MeterRow label="Overall" value={readiness.overall / 100} valueText={`${readiness.overall}%`} color={readinessColor(readiness.overall)} />
+              {readiness.groups.map((g) => (
+                <MeterRow key={g.label} label={g.label} value={g.value / 100} valueText={`${g.value}%`} color={readinessColor(g.value)} />
+              ))}
+            </>
+          )}
+          <ListRow label="All muscles" chevron onPress={() => setReadinessOpen(true)} />
+        </GroupedSection>
+      ) : null}
 
       {/* ─── Training load ─── */}
       <GroupedSection
@@ -254,36 +303,6 @@ export default function OverviewTab() {
         </GroupedSection>
       ) : null}
 
-      {/* ─── Session length + peak window ─── */}
-      {duration.dataPoints.length >= 3 ? (
-        <GroupedSection title="Session length" footer="Your last sessions. Trending up means you're spending more time per workout.">
-          <Spark values={duration.dataPoints} height={48} />
-          <ListRow
-            label="Average"
-            trailing={
-              <View style={styles.liftRight}>
-                <Text style={[styles.liftValue, { color: colors.text }]}>{duration.avgRecent}m</Text>
-                <Trend dir={duration.trend} text="" />
-              </View>
-            }
-          />
-          {peak.bestWindow ? <ListRow label="Best time of day" value={peak.bestWindow} /> : null}
-        </GroupedSection>
-      ) : peak.bestWindow ? (
-        <GroupedSection title="Best time of day">
-          <ListRow label="Your best sessions" value={peak.bestWindow} />
-        </GroupedSection>
-      ) : null}
-
-      {/* ─── Split this month ─── */}
-      {split.splits.some((s) => s.sets > 0) ? (
-        <GroupedSection title="Training split this month" footer="Where your sets went, so you can spot an imbalance early.">
-          {split.splits.filter((s) => s.sets > 0).map((s) => (
-            <MeterRow key={s.name} label={s.name} value={s.pct / 100} valueText={`${s.pct}%`} color={SPLIT_COLORS[s.name] ?? SEMANTIC.recovery} />
-          ))}
-        </GroupedSection>
-      ) : null}
-
       {/* ─── Calories ─── */}
       {healthOn && calories.weeklyTotals.some((w) => w.calories > 0) ? (
         <GroupedSection title="Weekly calories burned" footer="Estimated from your logged workouts, week by week.">
@@ -302,6 +321,10 @@ const styles = StyleSheet.create({
   radarBlock: { alignItems: 'center', paddingVertical: space[2] },
   radarWrap: { alignSelf: 'stretch' },
   locked: { opacity: 0.3 },
+  mapBlock: { alignItems: 'center', paddingVertical: space[3] },
+  toggle: { flexDirection: 'row', borderRadius: radius.meta, padding: 2 },
+  toggleItem: { paddingHorizontal: space[3], paddingVertical: 4, borderRadius: radius.meta },
+  toggleText: { ...text.chartLabel, ...FONT.semibold },
   liftRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   liftValue: { ...IOS_TEXT.body, ...FONT.semibold },
   statusText: { ...IOS_TEXT.body, ...FONT.semibold },

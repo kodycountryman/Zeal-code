@@ -1,5 +1,5 @@
 // SHARED UI: grouped lists for drawers. Sizes live in theme/drawer.ts: edit there to change every drawer.
-import React, { Children, Fragment, isValidElement, useEffect, useId, useRef, useState } from 'react';
+import React, { Children, Fragment, createContext, isValidElement, useContext, useEffect, useId, useRef, useState } from 'react';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import {
   View,
@@ -48,13 +48,17 @@ import Pill from '@/components/ui/Pill';
 // ─────────────────────────────────────────────────────────────────
 
 /** Sizes and fills of the surrounding drawer's look. */
+/** True inside a drawer that draws a near-black sheet (dark theme only), so its cards use a lighter fill. */
+export const DeepSheetContext = createContext(false);
+
 function useListLook() {
   const native = useDrawerLook() === 'native';
+  const deep = useContext(DeepSheetContext);
   const { colors, isDark } = useZealTheme();
   const surface = drawerNative[isDark ? 'dark' : 'light'];
   return {
     native,
-    group: native ? surface.group : colors.card,
+    group: native ? (deep && isDark ? drawerNative.dark.deepGroup : surface.group) : colors.card,
     divider: native ? surface.divider : colors.border,
     pressed: native ? surface.pressed : `${colors.border}55`,
     // Footers and row details: the muted grey is too faint on the glass sheet.
@@ -75,10 +79,12 @@ interface GroupedSectionProps {
   style?: StyleProp<ViewStyle>;
   /** Fill or border of the rounded group itself (seasonal looks). */
   groupStyle?: StyleProp<ViewStyle>;
+  /** Small control at the right end of the title line, e.g. a List / Map toggle. */
+  accessory?: React.ReactNode;
 }
 
 /** A rounded group of rows with hairline dividers between them. */
-export function GroupedSection({ title, footer, children, style, groupStyle }: GroupedSectionProps) {
+export function GroupedSection({ title, footer, children, style, groupStyle, accessory }: GroupedSectionProps) {
   const { colors } = useZealTheme();
   const look = useListLook();
   const rows = Children.toArray(children);
@@ -86,16 +92,20 @@ export function GroupedSection({ title, footer, children, style, groupStyle }: G
   return (
     <View style={[styles.section, look.native && styles.sectionNative, style]}>
       {title ? (
-        <Text
-          style={[
-            styles.sectionTitle,
-            look.native && styles.sectionTitleNative,
-            { color: look.native ? colors.textSecondary : colors.textMuted },
-          ]}
-          accessibilityRole="header"
-        >
-          {look.native ? title : title.toUpperCase()}
-        </Text>
+        <View style={accessory ? styles.titleRow : undefined}>
+          <Text
+            style={[
+              styles.sectionTitle,
+              look.native && styles.sectionTitleNative,
+              { color: look.native ? colors.textSecondary : colors.textMuted },
+              accessory ? styles.titleInRow : undefined,
+            ]}
+            accessibilityRole="header"
+          >
+            {look.native ? title : title.toUpperCase()}
+          </Text>
+          {accessory ? <View style={styles.titleAccessory}>{accessory}</View> : null}
+        </View>
       ) : null}
       <View style={[styles.group, look.native && styles.groupNative, { backgroundColor: look.group }, groupStyle]}>
         {rows.map((row, i) => (
@@ -607,6 +617,9 @@ export function NotesRow({ ...inputProps }: Omit<TextInputProps, 'style' | 'mult
 const styles = StyleSheet.create({
   datePickerWrap: { alignItems: 'center', paddingHorizontal: space[2] },
   section: { marginBottom: 22 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  titleInRow: { marginBottom: 0 },
+  titleAccessory: { marginRight: drawerNative.rowPaddingH },
   sectionTitle: {
     ...IOS_TEXT.footnote,
     ...FONT.medium,

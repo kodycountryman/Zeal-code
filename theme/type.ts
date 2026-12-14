@@ -106,5 +106,7 @@ export const text = {
   historyTotal: { fontSize: 56, lineHeight: 58, fontWeight: '700', letterSpacing: -1.8 },
   /** The distance at the top of a finished run. */
   runHero: { fontSize: 72, lineHeight: 72, fontWeight: '700', letterSpacing: -2.4 },
+  /** A slim stat tile's number: Insights rows keep their height low. */
+  statCompact: { fontSize: 17, lineHeight: 22, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.3 },
   statNumber: { fontSize: 22, lineHeight: 26, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.4 },
 } as const;

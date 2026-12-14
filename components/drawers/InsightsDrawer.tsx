@@ -16,9 +16,9 @@ type InsightsTab = 'overview' | 'awards' | 'stats' | 'running';
 
 const TABS: { key: InsightsTab; label: string }[] = [
   { key: 'overview', label: 'Overview' },
-  { key: 'awards', label: 'Awards' },
-  { key: 'stats', label: 'Stats' },
+  { key: 'stats', label: 'Strength' },
   { key: 'running', label: 'Running' },
+  { key: 'awards', label: 'Awards' },
 ];
 
 /**
@@ -46,6 +46,7 @@ export default function InsightsDrawer({ visible, onClose }: Props) {
         expand
         scrollResetKey={tab}
         groupedBackground
+        deep
         snapPoints={['90%']}
       >
         {visible && tab === 'overview' ? <OverviewTab /> : null}

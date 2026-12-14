@@ -4,6 +4,7 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
 import DrawerHeader from '@/components/drawers/DrawerHeader';
+import { DeepSheetContext } from '@/components/drawers/GroupedList';
 import { useZealTheme } from '@/context/AppContext';
 import { drawer, drawerNative, DEFAULT_DRAWER_LOOK, type DrawerLook } from '@/theme/drawer';
 
@@ -26,6 +27,8 @@ interface DrawerProps {
   scrollResetKey?: string | number;
   snapPoints?: string[];
   hasTextInput?: boolean;
+  /** Dark theme only: a near-black sheet with lighter cards, for chart-heavy screens like Insights. */
+  deep?: boolean;
   /** Stack over an open drawer instead of replacing it (non-native sheets). */
   stackBehavior?: 'push' | 'replace';
   /** Use the screen background instead of the drawer default (grouped-list drawers). */
@@ -47,9 +50,10 @@ interface DrawerProps {
 
 export default function Drawer({
   visible, onClose, title, onBack, rightContent, headerExtra, children, footer, pinnedFooter,
-  expand, scrollResetKey, snapPoints, hasTextInput, groupedBackground = false, look = DEFAULT_DRAWER_LOOK, onDone, doneDisabled, doneTestID, resizable, openFraction, stackBehavior, sheetColor, titleColor, bleed,
+  expand, scrollResetKey, snapPoints, hasTextInput, groupedBackground = false, look = DEFAULT_DRAWER_LOOK, onDone, doneDisabled, doneTestID, resizable, openFraction, stackBehavior, sheetColor, titleColor, bleed, deep,
 }: DrawerProps) {
-  const { colors } = useZealTheme();
+  const { colors, isDark } = useZealTheme();
+  const deepOn = !!deep && isDark;
   const header = (
     <View style={headerExtra ? styles.headerWithExtra : undefined}>
       <DrawerHeader title={title} onBack={onBack} onClose={onClose} rightContent={rightContent} onDone={onDone} doneDisabled={doneDisabled} doneTestID={doneTestID} titleColor={titleColor} />
@@ -72,9 +76,11 @@ export default function Drawer({
       resizable={resizable}
       openFraction={openFraction}
       stackBehavior={stackBehavior}
-      sheetColor={sheetColor}
+      sheetColor={sheetColor ?? (deepOn ? drawerNative.dark.deepSheet : undefined)}
     >
-      {bleed ? children : <View style={[styles.content, look === 'native' && styles.contentNative]}>{children}</View>}
+      <DeepSheetContext.Provider value={deepOn}>
+        {bleed ? children : <View style={[styles.content, look === 'native' && styles.contentNative]}>{children}</View>}
+      </DeepSheetContext.Provider>
     </BaseDrawer>
   );
 }

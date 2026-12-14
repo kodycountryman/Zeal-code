@@ -183,10 +183,10 @@ export const fmtDuration = (min: number) => {
 
 const styles = StyleSheet.create({
   block: { paddingHorizontal: 16, paddingVertical: 14 },
-  tilesRow: { flexDirection: 'row', gap: 8, paddingVertical: 16 },
-  tile: { flex: 1, alignItems: 'center', gap: 2 },
-  tileValue: { ...textStyle.statNumber },
-  tileLabel: { ...IOS_TEXT.footnote, ...FONT.regular },
+  tilesRow: { flexDirection: 'row', gap: 8, paddingVertical: 10 },
+  tile: { flex: 1, alignItems: 'center', gap: 0 },
+  tileValue: { ...textStyle.statCompact },
+  tileLabel: { ...textStyle.chartLabel, ...FONT.regular },
   barsRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
   barCol: { flex: 1, justifyContent: 'flex-end' },
   barsLabels: { flexDirection: 'row', gap: 6, marginTop: 6 },

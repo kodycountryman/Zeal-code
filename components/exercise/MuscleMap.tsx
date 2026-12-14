@@ -53,6 +53,8 @@ interface Props {
   secondary?: string[];
   /** Muscle -> 0..1. When given it replaces primary and secondary. */
   weights?: Record<string, number>;
+  /** Muscle -> its own fill colour (for example recovery). Replaces `weights`, `primary` and `secondary`. */
+  colors?: Record<string, string>;
   accent: string;
   /** Silhouette colour (head, neck, hands, feet). Use an opaque colour. */
   base: string;
@@ -70,6 +72,7 @@ export default function MuscleMap({
   primary = [],
   secondary = [],
   weights,
+  colors,
   accent,
   base,
   idle,
@@ -90,13 +93,18 @@ export default function MuscleMap({
       secondary.forEach((m) => raise(m, 0.45));
       primary.forEach((m) => raise(m, 1));
     }
-    const lit: ExtendedBodyPart[] = [...level.entries()].map(([slug, w]) => ({
-      slug,
-      styles: { fill: withAlpha(accent, 0.3 + 0.7 * w) },
-    }));
+    const own = new Map<Slug, string>();
+    if (colors) Object.entries(colors).forEach(([m, c]) => {
+      const slug = SLUG[m.trim().toLowerCase().replace(/[\s-]+/g, '_')];
+      if (slug) own.set(slug, c);
+    });
+    const lit: ExtendedBodyPart[] = colors
+      ? [...own.entries()].map(([slug, fill]) => ({ slug, styles: { fill } }))
+      : [...level.entries()].map(([slug, w]) => ({ slug, styles: { fill: withAlpha(accent, 0.3 + 0.7 * w) } }));
+    if (colors) { level.clear(); own.forEach((_, k) => level.set(k, 1)); }
     const silhouette: ExtendedBodyPart[] = SILHOUETTE.filter((s) => !level.has(s)).map((slug) => ({ slug, styles: { fill: base } }));
     return [...silhouette, ...lit];
-  }, [primary, secondary, weights, accent, base]);
+  }, [primary, secondary, weights, colors, accent, base]);
 
   const scale = figureWidth / 200;
   const figure = (side: 'front' | 'back') => (
