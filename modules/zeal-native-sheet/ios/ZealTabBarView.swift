@@ -38,7 +38,8 @@ final class ZealTabBarView: ExpoView {
     private let control = UISegmentedControl()
     /// A plain dark/light wash right behind the system glass (no blur, so the color stays the
     /// same as the glass) to make the pill less see-through.
-    private let backing = UIView()
+    /// The pill's own glass: a real blur of what is behind (the segmented control's glass is only a clear lens).
+    private let backing = UIVisualEffectView(effect: nil)
     private let plusButton = UIButton(type: .system)
     private let haptics = UISelectionFeedbackGenerator()
 
@@ -48,10 +49,17 @@ final class ZealTabBarView: ExpoView {
 
         // Dark selected bubble, like the Workout | Run toggle in the header.
         control.selectedSegmentTintColor = UIColor { trait in
-            trait.userInterfaceStyle == .dark ? UIColor.black.withAlphaComponent(0.55) : UIColor.black.withAlphaComponent(0.12)
+            trait.userInterfaceStyle == .dark ? UIColor.black.withAlphaComponent(0.65) : UIColor.black.withAlphaComponent(0.1)
         }
-        backing.backgroundColor = UIColor { trait in
-            trait.userInterfaceStyle == .dark ? UIColor.black.withAlphaComponent(0.4) : UIColor.white.withAlphaComponent(0.4)
+        if #available(iOS 26.0, *) {
+            // Dark smoked glass (like Instagram's bar): still blurs and refracts, content behind stays faint.
+            let glass = UIGlassEffect(style: .regular)
+            glass.tintColor = UIColor { trait in
+                trait.userInterfaceStyle == .dark ? UIColor.black.withAlphaComponent(0.6) : UIColor.white.withAlphaComponent(0.25)
+            }
+            backing.effect = glass
+        } else {
+            backing.effect = UIBlurEffect(style: .systemThinMaterial)
         }
         backing.layer.cornerCurve = .continuous
         backing.clipsToBounds = true
@@ -124,7 +132,7 @@ final class ZealTabBarView: ExpoView {
             let isSelected = index == control.selectedSegmentIndex
             let tab = tabs[index]
             let symbolName = isSelected ? (tab["selectedSymbol"] ?? tab["symbol"]) : tab["symbol"]
-            let color = isSelected ? tint : UIColor.label.withAlphaComponent(0.78)
+            let color = isSelected ? tint : UIColor.label.withAlphaComponent(0.92)
             let base = symbolName.flatMap {
                 UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(pointSize: 21, weight: .bold))
             } ?? UIImage()

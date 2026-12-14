@@ -14,10 +14,12 @@ interface Props {
   strokeWidth?: number;
   /** Full colour when done, softer while still filling. */
   done?: boolean;
+  /** Set false to draw only the children (keeps the same footprint, e.g. an earned medal). Default true. */
+  ring?: boolean;
   children?: React.ReactNode;
 }
 
-export default function ProgressRing({ progress, size = 40, strokeWidth = 3, done, children }: Props) {
+export default function ProgressRing({ progress, size = 40, strokeWidth = 3, done, ring = true, children }: Props) {
   const { colors, accent } = useZealTheme();
   const r = (size - strokeWidth) / 2;
   const c = 2 * Math.PI * r;
@@ -25,7 +27,7 @@ export default function ProgressRing({ progress, size = 40, strokeWidth = 3, don
   const mid = size / 2;
   return (
     <View style={circle(size)}>
-      <Svg width={size} height={size}>
+      {ring ? <Svg width={size} height={size}>
         <Circle cx={mid} cy={mid} r={r} fill="none" stroke={colors.border} strokeWidth={strokeWidth} />
         {share > 0 ? (
           <Circle
@@ -36,7 +38,7 @@ export default function ProgressRing({ progress, size = 40, strokeWidth = 3, don
             transform={`rotate(-90 ${mid} ${mid})`}
           />
         ) : null}
-      </Svg>
+      </Svg> : null}
       <View style={styles.center} pointerEvents="none">{children}</View>
     </View>
   );
