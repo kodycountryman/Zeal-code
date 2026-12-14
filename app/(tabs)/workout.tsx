@@ -1,7 +1,8 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import ChoicePrompt from '@/components/ui/ChoicePrompt';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming, withRepeat, withSequence, cancelAnimation, runOnJS } from 'react-native-reanimated';
-import ExpandingPanel from '@/components/ExpandingPanel';
+import ExpandingPanel, { ROW_GLIDE } from '@/components/ExpandingPanel';
+import DragValueChip from '@/components/DragValueChip';
 import * as Haptics from 'expo-haptics';
 
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Pressable, ActionSheetIOS, LayoutAnimation, Platform, UIManager, RefreshControl, useWindowDimensions, Animated as RNAnimated, PanResponder, TextInput, type ViewStyle } from 'react-native';
@@ -80,6 +81,10 @@ const ZEAL_ORANGE = BRAND_ORANGE;
 
 const SPRING_BTN = { damping: 15, stiffness: 400, mass: 0.5 } as const;
 const CHIP_H = 44;
+/** Set rows an opening panel builds on its first frame; the rest follow on the next. */
+const PANEL_FIRST_ROWS = 4;
+/** Height of one set row: the 48 pt check button plus the row's 3 pt top and bottom padding. */
+const SET_ROW_H = 54;
 const PICKER_H = 132;
 const CHIP_SPRING = { damping: 22, stiffness: 280, mass: 0.8 } as const;
 
@@ -201,6 +206,28 @@ const TopBarElapsedTimer = React.memo(function TopBarElapsedTimer({ isPaused }: 
     </Text>
   );
 });
+
+/**
+ * Builds the first few rows of an opening panel at once and the rest on the next frame,
+ * so the panel's slide starts on the tap instead of after every row is built. The
+ * switch is local, so the second pass touches only this list, not the whole screen.
+ */
+function DeferredRows({ count, first, children }: { count: number; first: number; children: (limit: number) => React.ReactNode }) {
+  const [all, setAll] = useState(count <= first);
+  useEffect(() => {
+    if (all) return;
+    const raf = requestAnimationFrame(() => setAll(true));
+    return () => cancelAnimationFrame(raf);
+  }, [all]);
+  const limit = all ? count : first;
+  return (
+    <>
+      {children(limit)}
+      {/* Holds the space of the rows still to come, so nothing below jumps when they arrive. */}
+      {limit < count && <View style={{ height: (count - limit) * SET_ROW_H }} />}
+    </>
+  );
+}
 
 type SetCheckmarkCircleProps = {
   done: boolean;
@@ -755,6 +782,9 @@ export default function WorkoutScreen() {
   const [trackedExercises, setTrackedExercises] = useState<Set<string>>(new Set());
   const [doneExercises, setDoneExercises] = useState<Set<string>>(new Set());
   const [expandedTrack, setExpandedTrack] = useState<string | null>(null);
+  // True for a moment after a drag-reorder drop, so the reordered rows land in place
+  // instead of gliding from where they were (the drag already showed the move).
+  const [dropSettling, setDropSettling] = useState(false);
   const [activeEditCell, setActiveEditCell] = useState<{ exId: string; setIdx: number; field: 'weight' | 'reps' } | null>(null);
   const [completedSets, setCompletedSets] = useState<Record<string, Set<number>>>({});
   const [profileVisible, setProfileVisible] = useState(false);
@@ -2376,6 +2406,8 @@ export default function WorkoutScreen() {
       setDragInsertIdx(null);
       setDragJoinGroupId(null);
       setDragGhostItems([]);
+      setDropSettling(true);
+      setTimeout(() => setDropSettling(false), 120);
     };
 
     const responder = PanResponder.create({
@@ -2763,7 +2795,7 @@ export default function WorkoutScreen() {
               </View>
             )}
 
-            {rows.map(({ set, setIdx, warm }) => {
+            <DeferredRows count={rows.length} first={PANEL_FIRST_ROWS}>{(limit) => rows.slice(0, limit).map(({ set, setIdx, warm }) => {
               const hasWeight = !isRepsOnly && !isHoldForTime && !isCaloriesMovement && !isDistanceOnly;
               const isWeightActive = activeEditCell?.exId === ex.id && activeEditCell?.setIdx === setIdx && activeEditCell?.field === 'weight';
               const isRepsActive = activeEditCell?.exId === ex.id && activeEditCell?.setIdx === setIdx && activeEditCell?.field === 'reps';
@@ -2826,6 +2858,8 @@ export default function WorkoutScreen() {
                                 values={isDumbbell ? DUMBBELL_WEIGHT_VALUES : WEIGHT_VALUES}
                                 selectedValue={set.weight}
                                 onValueChange={(v) => {
+                                  // The wheel reports where it starts too; only a real change counts.
+                                  if (v === set.weight) return;
                                   tracking.updateSetLog(ex.id, setIdx, 'weight', v);
                                   // Offer the new weight to the sets still to do, if any differ
                                   const remaining = warm ? [] : setsData.filter((s, i) => i > setIdx && !s.done);
@@ -2844,35 +2878,30 @@ export default function WorkoutScreen() {
                             </Animated.View>
                           </TouchableOpacity>
                         ) : (
-                          <TouchableOpacity
-                            onPress={chipInteractive ? () => openChip({ exId: ex.id, setIdx, field: 'weight' }) : undefined}
-                            activeOpacity={chipInteractive ? 0.85 : 1}
-                            style={{ flex: 2 }}
-                            disabled={!chipInteractive}
-                          >
-                            <View
-                              style={{
-                                borderRadius: radius.sub,
-                                borderWidth: 1,
-                                borderColor: colors.border,
-                                backgroundColor: chipBg,
-                                alignItems: 'center' as const,
-                                justifyContent: 'center' as const,
-                                height: CHIP_H,
-                                overflow: 'hidden' as const,
-                              }}
-                            >
-                              <WheelPicker
-                                values={isDumbbell ? DUMBBELL_WEIGHT_VALUES : WEIGHT_VALUES}
-                                selectedValue={set.weight}
-                                onValueChange={(v) => tracking.updateSetLog(ex.id, setIdx, 'weight', v)}
-                                textColor={valueColor}
-                                visibleItems={1}
-                                scrollEnabled={false}
-                              />
-                              {chipInteractive && <PlatformIcon name="chevron-down" size={12} color={`${colors.textMuted}50`} style={{ position: 'absolute', right: 5, bottom: 3 }} />}
-                            </View>
-                          </TouchableOpacity>
+                          // Drag the closed box up or down to change it; tap opens the full wheel.
+                          <DragValueChip
+                            value={set.weight}
+                            values={isDumbbell ? DUMBBELL_WEIGHT_VALUES : WEIGHT_VALUES}
+                            onCommit={(v) => {
+                              tracking.updateSetLog(ex.id, setIdx, 'weight', v);
+                              // Same offer as the open wheel: carry the new weight to the sets still to do
+                              const remaining = warm ? [] : setsData.filter((s, i) => i > setIdx && !s.done);
+                              if (remaining.length > 0 && remaining.some(s => s.weight !== v)) {
+                                offerWeight({ exId: ex.id, setIdx, weight: v });
+                              } else {
+                                offerWeight(null);
+                              }
+                            }}
+                            onTap={() => openChip({ exId: ex.id, setIdx, field: 'weight' })}
+                            interactive={chipInteractive}
+                            height={CHIP_H}
+                            flex={2}
+                            chipBg={chipBg}
+                            borderColor={colors.border}
+                            textColor={valueColor}
+                            chevronColor={`${colors.textMuted}50`}
+                            scrollGesture={scrollGesture}
+                          />
                         )
                       )}
                       {isRepsActive && chipInteractive ? (
@@ -2897,7 +2926,7 @@ export default function WorkoutScreen() {
                             <WheelPicker
                               values={repsPickerValues}
                               selectedValue={set.reps}
-                              onValueChange={(v) => tracking.updateSetLog(ex.id, setIdx, 'reps', v)}
+                              onValueChange={(v) => { if (v !== set.reps) tracking.updateSetLog(ex.id, setIdx, 'reps', v); }}
                               textColor={valueColor}
                               mutedColor={mutedWheelColor}
                               accentColor={currentAccent}
@@ -2908,36 +2937,21 @@ export default function WorkoutScreen() {
                           </Animated.View>
                         </TouchableOpacity>
                       ) : (
-                        <TouchableOpacity
-                          onPress={chipInteractive ? () => openChip({ exId: ex.id, setIdx, field: 'reps' }) : undefined}
-                          activeOpacity={chipInteractive ? 0.85 : 1}
-                          style={{ flex: 1 }}
-                          disabled={!chipInteractive}
-                        >
-                          <View
-                            style={{
-                              borderRadius: radius.sub,
-                              borderWidth: 1,
-                              borderColor: colors.border,
-                              backgroundColor: chipBg,
-                              alignItems: 'center' as const,
-                              justifyContent: 'center' as const,
-                              height: CHIP_H,
-                              overflow: 'hidden' as const,
-                            }}
-                          >
-                            <WheelPicker
-                              values={repsPickerValues}
-                              selectedValue={set.reps}
-                              onValueChange={(v) => tracking.updateSetLog(ex.id, setIdx, 'reps', v)}
-                              textColor={valueColor}
-                              visibleItems={1}
-                              scrollEnabled={false}
-                              formatValue={isHoldForTime ? formatHoldTime : undefined}
-                            />
-                            {chipInteractive && <PlatformIcon name="chevron-down" size={12} color={`${colors.textMuted}50`} style={{ position: 'absolute', right: 5, bottom: 3 }} />}
-                          </View>
-                        </TouchableOpacity>
+                        <DragValueChip
+                          value={set.reps}
+                          values={repsPickerValues}
+                          onCommit={(v) => tracking.updateSetLog(ex.id, setIdx, 'reps', v)}
+                          onTap={() => openChip({ exId: ex.id, setIdx, field: 'reps' })}
+                          interactive={chipInteractive}
+                          formatValue={isHoldForTime ? formatHoldTime : undefined}
+                          height={CHIP_H}
+                          flex={1}
+                          chipBg={chipBg}
+                          borderColor={colors.border}
+                          textColor={valueColor}
+                          chevronColor={`${colors.textMuted}50`}
+                          scrollGesture={scrollGesture}
+                        />
                       )}
                     </View>
                     {logEditMode ? (
@@ -2966,7 +2980,7 @@ export default function WorkoutScreen() {
                 </SwipeableSetRow>
                 </React.Fragment>
               );
-            })}
+            })}</DeferredRows>
 
             {/* "How did that feel?" after the first set: nudges the remaining sets toward failure-ish effort */}
             {feelPrompt && feelPrompt.exId === ex.id && (
@@ -3436,9 +3450,22 @@ export default function WorkoutScreen() {
     const joinLine = joining ? { marginLeft: 34, marginRight: 14 } : null;
     const isRowBeingDragged = activeDragId !== null && dragMovingIds.current.includes(ex.id);
     const isFirstExercise = idx === 0;
+    // Rows glide when one opens, closes, is added or removed; not while a drag is moving them.
+    const glide = activeDragId === null && !dropSettling ? ROW_GLIDE : undefined;
     return (
-      <RNAnimated.View
+      <Animated.View
         key={ex.id}
+        layout={glide}
+        // Clip to the row's moving frame so an opening panel is revealed as the row grows.
+        style={glide ? styles.rowClip : undefined}
+        onLayout={(e) => {
+          rowLayoutsRef.current.set(ex.id, {
+            y: e.nativeEvent.layout.y,
+            height: e.nativeEvent.layout.height,
+          });
+        }}
+      >
+      <RNAnimated.View
         {...getLiftHandlers(ex.id)}
         ref={(n: any) => {
           if (n) rowWrapRefs.current.set(ex.id, n); else rowWrapRefs.current.delete(ex.id);
@@ -3446,12 +3473,6 @@ export default function WorkoutScreen() {
         }}
         collapsable={false}
         style={{ transform: [{ translateY: getRowTranslateAnim(ex.id, rowTranslateAnims.current) }] }}
-        onLayout={(e) => {
-          rowLayoutsRef.current.set(ex.id, {
-            y: e.nativeEvent.layout.y,
-            height: e.nativeEvent.layout.height,
-          });
-        }}
       >
         {inJoinedBlock && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `${currentAccent}2e`, borderLeftWidth: 3, borderLeftColor: currentAccent }]} />}
         {isDropTarget && <View style={[styles.dropIndicator, joinLine, { backgroundColor: currentAccent }]} />}
@@ -3500,8 +3521,9 @@ export default function WorkoutScreen() {
         {isDropAfterJoined && <View style={[styles.dropIndicator, joinLine, { backgroundColor: currentAccent }]} />}
         {isDropTargetAfterLast && <View style={[styles.dropIndicator, { backgroundColor: currentAccent }]} />}
       </RNAnimated.View>
+      </Animated.View>
     );
-  }, [currentStyle, colors, currentAccent, supersetBar, renderGroupSeparator, renderStrengthRow, renderBodybuildingRow, renderDefaultRow, renderTrackButton, renderTrackingPanel, renderGripDots, handleToggleTrackPanel, dragInsertIdx, dragJoinGroupId, activeDragId, swipeOpenId, handleDeleteExercise, handleSwapExercise, handleExerciseTap, handleExerciseLongPress, expandedTrack]);
+  }, [currentStyle, colors, currentAccent, supersetBar, renderGroupSeparator, renderStrengthRow, renderBodybuildingRow, renderDefaultRow, renderTrackButton, renderTrackingPanel, renderGripDots, handleToggleTrackPanel, dragInsertIdx, dragJoinGroupId, activeDragId, swipeOpenId, handleDeleteExercise, handleSwapExercise, handleExerciseTap, handleExerciseLongPress, expandedTrack, dropSettling]);
 
   const renderCrossFitContent = useCallback(() => {
     if (!cfData || !workout) return null;
@@ -4062,12 +4084,12 @@ export default function WorkoutScreen() {
           const sig = [
             ex, all[idx - 1], all[idx + 1], idx, workout, tracking.exerciseLogs[ex.id], tracking.isWorkoutActive,
             open ? {} : null, swipeOpenId === ex.id, activeDragId, dragInsertIdx, dragJoinGroupId, editMode,
-            colors, currentAccent, currentStyle, ctx.restBetweenSets, completedSets[ex.id],
+            colors, currentAccent, currentStyle, ctx.restBetweenSets, completedSets[ex.id], dropSettling,
           ];
           return <MemoRow key={ex.id} sig={sig} render={() => renderExerciseRow(ex, idx, all)} />;
         });
     }
-  }, [workout, currentStyle, renderCrossFitContent, renderHyroxContent, renderHIITContent, renderCardioContent, renderMobilityContent, renderPilatesContent, renderExerciseRow, expandedTrack, tracking.exerciseLogs, tracking.isWorkoutActive, swipeOpenId, activeDragId, dragInsertIdx, dragJoinGroupId, editMode, colors, currentAccent, ctx.restBetweenSets, completedSets]);
+  }, [workout, currentStyle, renderCrossFitContent, renderHyroxContent, renderHIITContent, renderCardioContent, renderMobilityContent, renderPilatesContent, renderExerciseRow, expandedTrack, tracking.exerciseLogs, tracking.isWorkoutActive, swipeOpenId, activeDragId, dragInsertIdx, dragJoinGroupId, editMode, colors, currentAccent, ctx.restBetweenSets, completedSets, dropSettling]);
 
   const displayDuration = snapToPreset(ctx.workoutOverride?.duration ?? ctx.lastModifyState?.duration ?? ctx.targetDuration);
   const displaySplit = workout?.split ?? ctx.workoutOverride?.split ?? ctx.trainingSplit;
@@ -5576,6 +5598,7 @@ const generatingStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  rowClip: { overflow: 'hidden' },
   root: {
     flex: 1,
   },

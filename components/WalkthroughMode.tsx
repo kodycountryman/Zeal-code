@@ -762,9 +762,9 @@ function ValueTile({
   compact?: boolean;
 }) {
   const { colors } = useZealTheme();
-  // Drag the tile to change the value, open or closed; a quick tap on a closed
-  // tile expands it. The tap is detected from raw touches (not a button wrapper),
-  // so a drag can never be mistaken for a tap.
+  // Drag the tile to change the value, open or closed; a quick tap opens a closed
+  // tile and closes an open one. The tap is detected from raw touches (not a button
+  // wrapper), so a drag can never be mistaken for a tap.
   const touch = useRef({ y: 0, t: 0 });
   return (
     <View style={[styles.tileWrap, compact && { opacity: 0.55 }]}>
@@ -778,7 +778,7 @@ function ValueTile({
         onTouchStart={(e) => { touch.current = { y: e.nativeEvent.pageY, t: Date.now() }; }}
         onTouchEnd={(e) => {
           const moved = Math.abs(e.nativeEvent.pageY - touch.current.y);
-          if (!open && moved < 8 && Date.now() - touch.current.t < 300) onToggle();
+          if (moved < 8 && Date.now() - touch.current.t < 300) onToggle();
         }}
         accessibilityLabel={`${label} ${formatValue ? formatValue(value) : value}${unit ? ` ${unit}` : ''}. Swipe up or down to change.`}
         accessibilityRole="adjustable"

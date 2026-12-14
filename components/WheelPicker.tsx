@@ -142,6 +142,8 @@ export default function WheelPicker<T extends WheelPickerValue = number>({
         data={values}
         keyExtractor={(_, i) => String(i)}
         renderItem={renderItem}
+        // Redraw rows when the centre value moves so the number in the middle is always the bold one.
+        extraData={selIdx}
         getItemLayout={getItemLayout}
         initialScrollIndex={initIndex}
         showsVerticalScrollIndicator={false}

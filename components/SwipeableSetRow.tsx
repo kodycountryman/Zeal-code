@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, memo } from 'react';
+import React, { useCallback, useEffect, useRef, useState, memo } from 'react';
 import { View, Pressable, Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { PlatformIcon } from '@/components/PlatformIcon';
@@ -91,6 +91,10 @@ function LogReveal({ progress, color }: { progress: SharedValue<number>; color: 
 function SwipeableSetRow({ id, isOpen, onOpen, onDelete, onLog, logColor = BRAND_ORANGE, waitForGesture, children }: Props) {
   const swipeableRef = useRef<SwipeableMethods>(null);
   const progressRef = useRef<SharedValue<number> | null>(null);
+  // The Delete and Log buttons are only built once a swipe starts, so opening a panel
+  // with many sets doesn't build two hidden buttons for every one of them.
+  const [armed, setArmed] = useState(false);
+  const arm = useCallback(() => setArmed(true), []);
 
   useEffect(() => {
     if (!isOpen) swipeableRef.current?.close();
@@ -119,16 +123,17 @@ function SwipeableSetRow({ id, isOpen, onOpen, onDelete, onLog, logColor = BRAND
 
   const renderRightActions = useCallback((progress: SharedValue<number>) => {
     progressRef.current = progress;
+    if (!armed) return <View style={{ width: REVEAL_W }} />;
     return (
       <View style={{ width: REVEAL_W, alignItems: 'center', justifyContent: 'center', paddingHorizontal: BTN_PAD }}>
         <DeleteButton progress={progress} onPress={handleDelete} />
       </View>
     );
-  }, [handleDelete]);
+  }, [handleDelete, armed]);
 
   const renderLeftActions = useCallback(
-    (progress: SharedValue<number>) => <LogReveal progress={progress} color={logColor} />,
-    [logColor],
+    (progress: SharedValue<number>) => (armed ? <LogReveal progress={progress} color={logColor} /> : <View style={{ width: REVEAL_W }} />),
+    [logColor, armed],
   );
 
   return (
@@ -144,6 +149,7 @@ function SwipeableSetRow({ id, isOpen, onOpen, onDelete, onLog, logColor = BRAND
       friction={1}
       onSwipeableOpen={handleSwipeOpen}
       onSwipeableClose={handleSwipeClose}
+      onSwipeableOpenStartDrag={arm}
       simultaneousWithExternalGesture={waitForGesture}
       dragOffsetFromRightEdge={5}
       dragOffsetFromLeftEdge={5}

@@ -19,7 +19,13 @@ export const SWIFT_REANIMATED_SPRING = {
 } as const;
 
 /** Durations in ms. */
-export const duration = { quick: 150, normal: 220, slow: 320 } as const;
+export const duration = { quick: 150, normal: 220, slow: 320, expand: 250 } as const;
+
+/** Standard iOS ease (in-out) for layout motion such as rows opening. */
+export const EASE_STANDARD = [0.4, 0, 0.2, 1] as const;
+
+/** Finger travel (pt) per step when dragging a number up or down. */
+export const DRAG_STEP_PT = 16;
 
 /** Haptic feedback by meaning. Prefer these over calling expo-haptics directly. */
 export const haptic = {
