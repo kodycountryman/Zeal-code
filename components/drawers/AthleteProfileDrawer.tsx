@@ -8,6 +8,7 @@ import { askChoice, notice } from '@/services/confirm';
 import { drawerNative } from '@/theme/drawer';
 import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import BadgesDrawer from '@/components/drawers/BadgesDrawer';
+import InsightsLinkRow from '@/components/insights/InsightsLinkRow';
 import { useAdvent } from '@/components/AdventChallengeCard';
 import AchievementModal, { type Achievement } from '@/components/drawers/AchievementModal';
 import AwardRow, { toAchievement } from '@/components/insights/AwardRow';
@@ -303,6 +304,7 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
                 testID="profile-milestones"
                 onPress={() => (hasPro ? setAchOpen(true) : showProGate('achievements', openPaywall))}
               />
+              <InsightsLinkRow tab="awards" label="See awards in Insights" />
             </GroupedSection>
 
             </View>

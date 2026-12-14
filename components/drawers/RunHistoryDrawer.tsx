@@ -4,6 +4,7 @@ import Drawer from '@/components/ui/Drawer';
 import EmptyState from '@/components/ui/EmptyState';
 import InsightsSegments from '@/components/insights/InsightsSegments';
 import { GroupedSection, ListRow, MenuRow, OptionRow, SwitchRow } from '@/components/drawers/GroupedList';
+import InsightsLinkRow from '@/components/insights/InsightsLinkRow';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import type { AppIconName } from '@/constants/iconMap';
 import { useZealTheme } from '@/context/AppContext';
@@ -524,6 +525,10 @@ export default function RunHistoryDrawer({ visible, onClose }: Props) {
             </View>
           </GroupedSection>
         )}
+
+        <GroupedSection>
+          <InsightsLinkRow tab="running" label="See running insights" />
+        </GroupedSection>
       </Drawer>
 
       <Drawer

@@ -10,9 +10,11 @@ import StatsTab from '@/components/insights/StatsTab';
 interface Props {
   visible: boolean;
   onClose: () => void;
+  /** Tab to open on. Defaults to Overview. */
+  initialTab?: InsightsTab;
 }
 
-type InsightsTab = 'overview' | 'awards' | 'stats' | 'running';
+export type InsightsTab = 'overview' | 'awards' | 'stats' | 'running';
 
 const TABS: { key: InsightsTab; label: string }[] = [
   { key: 'overview', label: 'Overview' },
@@ -25,14 +27,14 @@ const TABS: { key: InsightsTab; label: string }[] = [
  * Insights: a native-style sheet with a segmented control and one tab body at a time.
  * Each tab lives in components/insights and only mounts (and computes) while it is showing.
  */
-export default function InsightsDrawer({ visible, onClose }: Props) {
-  const [tab, setTab] = useState<InsightsTab>('overview');
+export default function InsightsDrawer({ visible, onClose, initialTab = 'overview' }: Props) {
+  const [tab, setTab] = useState<InsightsTab>(initialTab);
   const [runLogId, setRunLogId] = useState<string | null>(null);
 
-  // Always open on Overview.
+  // Open on the tab asked for (Overview unless a link picked one).
   useEffect(() => {
-    if (visible) setTab('overview');
-  }, [visible]);
+    if (visible) setTab(initialTab);
+  }, [visible, initialTab]);
 
   const openRun = useCallback((id: string) => setRunLogId(id), []);
 
@@ -55,7 +57,8 @@ export default function InsightsDrawer({ visible, onClose }: Props) {
         {visible && tab === 'running' ? <RunInsights onOpenRun={openRun} /> : null}
       </Drawer>
 
-      <RunLogDrawer visible={runLogId !== null} runId={runLogId} onClose={() => setRunLogId(null)} />
+      {/* A run opened from Insights has no link back into Insights (that would stack a loop). */}
+      <RunLogDrawer visible={runLogId !== null} runId={runLogId} onClose={() => setRunLogId(null)} insightsLink={false} />
     </>
   );
 }

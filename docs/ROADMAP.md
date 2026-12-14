@@ -948,7 +948,7 @@ Done when:
 - [ ] `tsc`, `audit:theme`, `audit:drawers`, `audit:runs`, `check:release` pass
 
 ### Phase 36: Remodel the finish screens and Insights (was 34)
-Status: **IN PROGRESS** (2026-12-13). Built and committed, not signed off: floating action bar, Workout Complete and saved workout (one drawer), Run History list, post-run and saved run (one drawer), Athlete Profile Badges card. Not built yet: Insights tabs and quick links. Not seen on a phone: post-run drawer with a live run, timer ring, light theme, Android.
+Status: **SIGNED OFF** (owner, 2026-12-14). Built and committed, not signed off: floating action bar, Workout Complete and saved workout (one drawer), Run History list, post-run and saved run (one drawer), Athlete Profile Badges card, all four Insights tabs (Overview, Strength, Running, Awards), and quick links. Quick links (2026-12-14, owner's choices: a row at the bottom, Insights stacks on top, free users see a crown that opens the upgrade prompt): Workout Complete and a saved workout open Strength; the run drawer (post-run and saved) and Run History open Running; the Athlete Profile and the Badges drawer open Awards (`InsightsLinkRow`, `InsightsDrawer initialTab`). A run opened from inside Insights has no link back. All five checked on the simulator; the free-user crown path was not (DEV_FORCE_PRO on). Not seen on a phone: post-run drawer with a live run, timer ring, light theme, Android. Done alongside, outside the phase at the owner's request (2026-12-14): workout list rows slide open and closed, closed weight and reps boxes can be dragged to change, focus-mode wheel closes on tap, faster row open (commits ad7dd89 and earlier perf commits).
 
 Owner asks:
 - Remodel the post-workout drawer and the post-run drawer (what you see right after you finish).
@@ -959,8 +959,8 @@ Owner asks:
 Done when:
 - [ ] Owner has answered the design questions and approved a layout per screen
 - [ ] Post-workout and post-run drawers rebuilt on the shared drawer pieces
-- [ ] Each Insights tab rebuilt, and linkable
-- [ ] Links from other drawers open the right Insights tab
+- [x] Each Insights tab rebuilt, and linkable
+- [x] Links from other drawers open the right Insights tab
 - [ ] `tsc`, `audit:theme`, `audit:drawers`, `check:release` pass
 
 ### Phase 35: Injury-smart workouts (from a friend's feedback)

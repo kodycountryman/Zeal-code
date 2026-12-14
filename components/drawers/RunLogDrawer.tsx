@@ -4,12 +4,14 @@ import Drawer from '@/components/ui/Drawer';
 import { useRun } from '@/context/RunContext';
 import RunSummary from '@/components/run/RunSummary';
 import RunActionBar from '@/components/run/RunActionBar';
-import { FLOATING_BAR_CLEARANCE } from '@/theme/drawer';
+import { drawerNative, FLOATING_BAR_CLEARANCE } from '@/theme/drawer';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { showProGate } from '@/services/proGate';
 import { canOpenRoutePlanner, openRoutePlanner } from '@/services/routePlannerOpener';
 import { routeFromRun } from '@/services/routePlanner';
 import { RunLog } from '@/types/run';
+import { GroupedSection } from '@/components/drawers/GroupedList';
+import InsightsLinkRow from '@/components/insights/InsightsLinkRow';
 
 interface Props {
   visible: boolean;
@@ -30,9 +32,11 @@ interface Props {
     /** Shown above the summary (the Advent door sheet). */
     top?: React.ReactNode;
   };
+  /** Show the "See running insights" row. Off when this drawer is opened from Insights. */
+  insightsLink?: boolean;
 }
 
-export default function RunLogDrawer({ visible, onClose, runId, pending }: Props) {
+export default function RunLogDrawer({ visible, onClose, runId, pending, insightsLink = true }: Props) {
   const run = useRun();
   const { hasPro, openPaywall } = useSubscription();
 
@@ -123,6 +127,12 @@ export default function RunLogDrawer({ visible, onClose, runId, pending }: Props
           editable
           onSaveEdits={handleSaveEdits}
         />
+      ) : null}
+      {log && insightsLink ? (
+        // The summary above ends in a plain box, not a grouped section, so this row brings its own gap.
+        <GroupedSection style={{ marginTop: drawerNative.sectionGap }}>
+          <InsightsLinkRow tab="running" label="See running insights" />
+        </GroupedSection>
       ) : null}
       <View style={{ height: FLOATING_BAR_CLEARANCE }} />
     </Drawer>

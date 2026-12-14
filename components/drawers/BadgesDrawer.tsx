@@ -3,6 +3,7 @@ import React from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import Drawer from '@/components/ui/Drawer';
 import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
+import InsightsLinkRow from '@/components/insights/InsightsLinkRow';
 import AdventMedal from '@/components/advent/AdventMedal';
 import PlanMedalArt from '@/components/medals/PlanMedalArt';
 import { useAdvent } from '@/components/AdventChallengeCard';
@@ -119,6 +120,7 @@ export default function BadgesDrawer({ visible, onClose, onSharePlan, onShareAdv
 
       <GroupedSection>
         <ListRow label="Milestones and awards" icon="trophy" chevron onPress={onOpenMilestones} testID="badges-milestones" />
+        <InsightsLinkRow tab="awards" label="See awards in Insights" />
       </GroupedSection>
     </Drawer>
   );

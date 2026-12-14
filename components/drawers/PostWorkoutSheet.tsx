@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { useIsFocused } from '@react-navigation/native';
 import Drawer from '@/components/ui/Drawer';
 import { GroupedSection, NotesRow } from '@/components/drawers/GroupedList';
+import InsightsLinkRow from '@/components/insights/InsightsLinkRow';
 import CustomSlider from '@/components/CustomSlider';
 import MuscleMap from '@/components/exercise/MuscleMap';
 import FloatingActionBar from '@/components/ui/FloatingActionBar';
@@ -364,6 +365,10 @@ export default function PostWorkoutSheet() {
       <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>NOTES</Text>
       <GroupedSection>
         <NotesRow value={notes} onChangeText={(t) => { setNotes(t); markTouched(); }} placeholder="How did it go?" />
+      </GroupedSection>
+
+      <GroupedSection>
+        <InsightsLinkRow tab="stats" label="See strength insights" />
       </GroupedSection>
 
 
