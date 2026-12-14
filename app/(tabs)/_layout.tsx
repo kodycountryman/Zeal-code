@@ -15,7 +15,6 @@ import LogWorkoutDrawer from '@/components/drawers/LogWorkoutDrawer';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useLogRun } from '@/services/logRun';
 import { AppTourProvider } from '@/context/AppTourContext';
-import { IS_IOS_27 } from '@/constants/platform';
 import { useNativeUI } from '@/services/breakers';
 import UnsavedRunGate from '@/components/run/UnsavedRunGate';
 

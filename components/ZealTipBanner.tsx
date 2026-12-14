@@ -1,16 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Animated,
-  Easing,
-  TouchableOpacity,
-  Modal,
-  Platform,
-  PanResponder,
-} from 'react-native';
+import { View, Text, StyleSheet, Animated, Easing, TouchableOpacity, PanResponder } from 'react-native';
 import { BreakerGlass } from '@/components/BreakerGlass';
 import Drawer from '@/components/ui/Drawer';
 import { GroupedSection, SwitchRow } from '@/components/drawers/GroupedList';
@@ -120,7 +110,7 @@ export default function ZealTipBanner() {
       if (autoTimerRef.current) clearTimeout(autoTimerRef.current);
       if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
     };
-  }, [tourActive, subLoaded, appOpenCount]); // eslint-disable-line react-hooks/exhaustive-deps — re-check when tour ends / subscription hydrates
+  }, [tourActive, subLoaded, appOpenCount]); // eslint-disable-line react-hooks/exhaustive-deps -- re-check when tour ends / subscription hydrates
 
   const handleTap = () => {
     if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);

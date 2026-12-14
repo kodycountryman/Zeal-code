@@ -1,18 +1,14 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
 } from 'react-native';
-import * as Haptics from 'expo-haptics';
-import { Platform } from 'react-native';
-import { PlatformIcon } from '@/components/PlatformIcon';
-import { GroupedSection, ListRow, FieldRow, NotesRow } from '@/components/drawers/GroupedList';
+import { GroupedSection, NotesRow } from '@/components/drawers/GroupedList';
 import { drawerNative } from '@/theme/drawer';
 import { space, radiusStep, radius, circle } from '@/theme/shape';
 import { text } from '@/theme/type';
-import Button from '@/components/Button';
 import { useZealTheme } from '@/context/AppContext';
 import { useRun } from '@/context/RunContext';
 import { computeHRZones, formatZoneDuration } from '@/utils/hrZones';
@@ -20,7 +16,6 @@ import HeartRateSections from '@/components/health/HeartRateSections';
 import { useMaxHeartRate } from '@/components/health/useSessionHeart';
 import RouteReview from '@/components/run/RouteReview';
 import ElevationChart from '@/components/run/ElevationChart';
-import SplitTable from '@/components/run/SplitTable';
 import IntervalSplits from '@/components/run/IntervalSplits';
 import PaceChart from '@/components/run/PaceChart';
 import HeartRateChart from '@/components/run/HeartRateChart';

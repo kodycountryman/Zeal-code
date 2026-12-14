@@ -6,20 +6,10 @@ import { BRAND_ORANGE, SEMANTIC, WORKOUT_STYLE_COLORS } from '@/theme/color';
 import { drawerNative } from '@/theme/drawer';
 import { radius, space } from '@/theme/shape';
 import { text } from '@/theme/type';
-import Svg, { Polyline, Line, Circle as SvgCircle } from 'react-native-svg';
+import Svg, { Polyline, Circle as SvgCircle } from 'react-native-svg';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
-import {
-  getStyleTrackerData,
-  type StyleTrackerData,
-  type StrengthTrackerData,
-  type BodybuildingTrackerData,
-  type CrossFitTrackerData,
-  type HIITTrackerData,
-  type HyroxTrackerData,
-  type MobilityTrackerData,
-  type LowImpactTrackerData,
-} from '@/services/insightsEngine';
+import { getStyleTrackerData, type StrengthTrackerData, type BodybuildingTrackerData, type CrossFitTrackerData, type HIITTrackerData, type HyroxTrackerData, type MobilityTrackerData, type LowImpactTrackerData } from '@/services/insightsEngine';
 
 interface Props {
   visible: boolean;

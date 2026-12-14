@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet, LayoutChangeEvent, Animated } from 'react-native';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
-import { IS_IOS_27 } from '@/constants/platform';
 import { useNativeUI } from '@/services/breakers';
 import { Slider, isSliderAvailable } from '@/modules/zeal-native-sheet/src';
 import { BLACK } from '@/theme/color';

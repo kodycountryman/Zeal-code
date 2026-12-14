@@ -50,8 +50,7 @@ import { useTourTarget } from '@/context/AppTourContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useDockQuickActions } from '@/components/dock/useDockQuickActions';
 import { SWIFT_SPRING, SWIFT_REANIMATED_SPRING } from '@/theme/motion';
-import { white, black, withAlpha, rgbaOf } from '@/theme/color';
-import { swatch } from '@/theme/palette';
+import { white, black, rgbaOf } from '@/theme/color';
 import { radiusStep, radius } from '@/theme/shape';
 
 type TabDef = {

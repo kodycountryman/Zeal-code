@@ -1,7 +1,7 @@
 // SHARED TOKENS: the Workout tab and its parts (set logger, rest timer, timer and overview cards,
 // section checklists). Values are exactly what the screen used before they got names (Phase 21d).
 // The Workout tab keeps its own look on purpose; edit here to change it.
-import { Colors, WORKOUT_STYLE_COLORS, RADAR_AREA_COLORS, withAlpha, white, black, grey, WHITE, INK_DARK } from './color';
+import { Colors, WORKOUT_STYLE_COLORS, RADAR_AREA_COLORS, withAlpha, white, black, WHITE, INK_DARK } from './color';
 
 /** Light / dark pairs. Pick with `themed(pair, isDark)`. */
 export const themed = <T>(pair: { dark: T; light: T }, isDark: boolean): T => (isDark ? pair.dark : pair.light);

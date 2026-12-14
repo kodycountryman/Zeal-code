@@ -1,5 +1,5 @@
 import createContextHook from '@nkzw/create-context-hook';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -301,7 +301,7 @@ export const [SubscriptionProvider, useSubscription] = createContextHook(() => {
     },
   });
 
-  return {
+  return useMemo(() => ({
     subscriptionState,
     hasPro,
     proStatusReady,
@@ -322,5 +322,11 @@ export const [SubscriptionProvider, useSubscription] = createContextHook(() => {
     // can gate behavior on the user's lifetime app-open count without
     // maintaining their own persisted counter.
     appOpenCount: persisted.appOpenCount,
-  };
+  }), [
+    subscriptionState, hasPro, proStatusReady, paywallVersion, paywallOpen,
+    openPaywall, closePaywall, triggerAppOpen,
+    purchaseMutation.mutate, purchaseMutation.isPending, purchaseMutation.error,
+    restoreMutation.mutate, restoreMutation.isPending, restoreMutation.error,
+    persistedLoaded, offeringsQuery.data, persisted.appOpenCount,
+  ]);
 });

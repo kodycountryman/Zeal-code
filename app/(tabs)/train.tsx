@@ -41,7 +41,6 @@ import { runOnJS } from 'react-native-reanimated';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTrain } from '@/context/TrainContext';
-import { useAppTour } from '@/context/AppTourContext';
 import { useAppContext, useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking, useWorkoutElapsed } from '@/context/WorkoutTrackingContext';
 import { PlatformIcon } from '@/components/PlatformIcon';

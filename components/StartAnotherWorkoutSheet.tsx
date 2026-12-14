@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Text, StyleSheet, TouchableOpacity } from 'react-native';
 import Drawer from '@/components/ui/Drawer';
 import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
 import { GroupedSection, OptionRow } from '@/components/drawers/GroupedList';

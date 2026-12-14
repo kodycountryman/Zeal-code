@@ -185,7 +185,7 @@ export default function HelpFaqDrawer({ visible, onClose }: Props) {
       {activeTab === 'science' && (
         <>
           <Text style={[styles.intro, { color: colors.textSecondary }]}>
-            Every workout style in zeal is built on the methods of world-leading coaches, researchers, and competitive athletes. We don't make up generic routines — we program like the best do.
+            Every workout style in zeal is built on the methods of world-leading coaches, researchers, and competitive athletes. We don&apos;t make up generic routines — we program like the best do.
           </Text>
 
           {SCIENCE_DATA.map((card) => (

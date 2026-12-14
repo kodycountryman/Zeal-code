@@ -4,7 +4,7 @@ import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import MuscleReadinessDrawer from '@/components/drawers/MuscleReadinessDrawer';
 import StyleTrackerDrawer from '@/components/drawers/StyleTrackerDrawer';
 import { PlatformIcon } from '@/components/PlatformIcon';
-import { Block, Bars, EmptyRow, MeterRow, ProRow, Spark, StatTiles, Trend, fmtDuration, fmtNum } from '@/components/insights/parts';
+import { Block, Bars, EmptyRow, MeterRow, ProRow, Spark, StatTiles, fmtDuration, fmtNum } from '@/components/insights/parts';
 import MuscleMap from '@/components/exercise/MuscleMap';
 import { RadarChart } from '@/components/insights/RadarChart';
 import AxisDrawer from '@/components/insights/AxisDrawer';

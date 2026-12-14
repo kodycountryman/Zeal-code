@@ -5,7 +5,6 @@ import { useRun } from '@/context/RunContext';
 import RunSummary from '@/components/run/RunSummary';
 import RunActionBar from '@/components/run/RunActionBar';
 import { FLOATING_BAR_CLEARANCE } from '@/theme/drawer';
-import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { showProGate } from '@/services/proGate';
 import { canOpenRoutePlanner, openRoutePlanner } from '@/services/routePlannerOpener';

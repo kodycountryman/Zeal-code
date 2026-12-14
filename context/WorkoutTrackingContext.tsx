@@ -7,7 +7,6 @@ import * as Haptics from 'expo-haptics';
 import { useAppContext } from '@/context/AppContext';
 import * as CloudSync from '@/services/cloudSync';
 import type { GeneratedWorkout, WorkoutExercise } from '@/services/workoutEngine';
-import { healthService } from '@/services/healthService';
 import { saveSessionToHealth } from '@/services/healthSync';
 import type { HealthPatch } from '@/services/healthMerge';
 import { generateWorkoutAsync } from '@/services/aiWorkoutGenerator';
@@ -17,11 +16,7 @@ import { buildTrainingLog, buildFeedbackData } from '@/services/feedbackProjecti
 import { maybeAdaptiveDeload } from '@/services/adaptivePlanOverride';
 import { PRO_STYLES_SET } from '@/services/proGate';
 import { useSubscription } from '@/context/SubscriptionContext';
-import {
-  scheduleRestCompleteNotification,
-  cancelRestCompleteNotification,
-  scheduleWeeklySummary,
-} from '@/services/notificationService';
+import { scheduleRestCompleteNotification, cancelRestCompleteNotification } from '@/services/notificationService';
 import { buildCreativeWorkoutTitle } from '@/services/workoutTitle';
 import {
   recalculateReadinessFromHistory,

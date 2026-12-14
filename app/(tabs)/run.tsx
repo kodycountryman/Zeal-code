@@ -1,17 +1,5 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  TextInput,
-  Platform,
-  Pressable,
-  Animated,
-  ActionSheetIOS,
-  useWindowDimensions,
-} from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform, Animated, ActionSheetIOS, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { PlatformIcon } from '@/components/PlatformIcon';
@@ -59,8 +47,7 @@ import RunStartRow from '@/components/run/RunStartRow';
 import RunGroupedList, { type RunListRow } from '@/components/run/RunGroupedList';
 import { Card, CardTitle } from '@/components/ui';
 import RunPlanCard from '@/components/run/RunPlanCard';
-import { GUTTER, radius, space, text, TOUCH_MIN, SEMANTIC, TYPE_SIZE, duration } from '@/theme';
-import Button from '@/components/Button';
+import { GUTTER, radius, space, TOUCH_MIN, SEMANTIC, TYPE_SIZE, duration } from '@/theme';
 import FrostReveal from '@/components/train/FrostReveal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { nextPlannedSession } from '@/services/workoutSession';

@@ -20,7 +20,7 @@ import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { showProGate } from '@/services/proGate';
 import { useWorkoutTracking, type WorkoutLog } from '@/context/WorkoutTrackingContext';
-import { WORKOUT_STYLE_COLORS, SEMANTIC, withAlpha, ON_ACCENT, white, black, MUSCLE_MAP } from '@/theme/color';
+import { WORKOUT_STYLE_COLORS, SEMANTIC, withAlpha, ON_ACCENT, MUSCLE_MAP } from '@/theme/color';
 import type { WorkoutExercise } from '@/services/workoutEngine';
 import { getZealExerciseDatabase } from '@/mocks/exerciseDatabase';
 import { drawerNative } from '@/theme/drawer';

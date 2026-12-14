@@ -14,7 +14,6 @@ import { useZealTheme } from '@/context/AppContext';
 import { useTrain, type TrainMode } from '@/context/TrainContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useRun } from '@/context/RunContext';
-import { IS_IOS_27 } from '@/constants/platform';
 import { useNativeUI } from '@/services/breakers';
 import { SegmentedControl, isSegmentedControlAvailable } from '@/modules/zeal-native-sheet/src';
 import { GlassView } from '@/modules/zeal-glass-view/src';

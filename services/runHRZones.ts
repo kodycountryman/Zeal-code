@@ -109,11 +109,4 @@ export function getTimeInZoneAcrossHistory(history: RunLog[], maxHR: number): Ti
   });
 }
 
-/**
- * Aggregate time-in-zone for a single run.
- */
-export function getTimeInZoneForRun(run: RunLog, maxHR: number): TimeInZoneBucket[] {
-  return getTimeInZoneAcrossHistory([run], maxHR);
-}
-
 export const HR_ZONE_DEFINITIONS = ZONE_DEFINITIONS;

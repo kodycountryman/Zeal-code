@@ -20,12 +20,7 @@ import MetricPickerSheet from '@/components/MetricPickerSheet';
 import MetricDetailSheet from '@/components/MetricDetailSheet';
 import { SWIFT_SPRING } from '@/theme/motion';
 import { useMetricSlots } from '@/hooks/useMetricSlots';
-import {
-  resolveMetricValue,
-  getMetricDef,
-  type MetricSlotKey,
-  type MetricSlotInput,
-} from '@/constants/metricSlots';
+import { resolveMetricValue, getMetricDef, type MetricSlotInput } from '@/constants/metricSlots';
 import { FONT, TYPE_SIZE } from '@/theme/type';
 import { WHITE, white, black } from '@/theme/color';
 import { swatch } from '@/theme/palette';

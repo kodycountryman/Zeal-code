@@ -4,26 +4,7 @@ import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming, wit
 import ExpandingPanel from '@/components/ExpandingPanel';
 import * as Haptics from 'expo-haptics';
 
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Pressable,
-  ActionSheetIOS,
-  LayoutAnimation,
-  Platform,
-  UIManager,
-  Modal,
-  RefreshControl,
-  useWindowDimensions,
-  Animated as RNAnimated,
-  PanResponder,
-  InteractionManager,
-  TextInput,
-  type ViewStyle,
-} from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Pressable, ActionSheetIOS, LayoutAnimation, Platform, UIManager, RefreshControl, useWindowDimensions, Animated as RNAnimated, PanResponder, TextInput, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -36,15 +17,7 @@ import { feelFactor, roundLoad } from '@/services/loadSuggestion';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useWorkoutTracking, useWorkoutElapsed, type ExerciseLog } from '@/context/WorkoutTrackingContext';
 import { WORKOUT_STYLE_COLORS, getContrastTextColor, WHITE, BLACK, white, black, grey, withAlpha } from '@/theme/color';
-import {
-  generateWorkoutFromSavedExercises,
-  workoutExercisesFromSavedRefs,
-  generateWorkout,
-  buildWarmupCooldownRecovery,
-  type GeneratedWorkout,
-  type WorkoutExercise,
-  type SeventyFiveHardSession,
-} from '@/services/workoutEngine';
+import { generateWorkoutFromSavedExercises, workoutExercisesFromSavedRefs, type GeneratedWorkout, type WorkoutExercise, type SeventyFiveHardSession } from '@/services/workoutEngine';
 import { generateWorkoutAsync } from '@/services/aiWorkoutGenerator';
 import { generateCoreFinisherFromEngine } from '@/services/workoutEngine';
 import { buildCreativeWorkoutTitle } from '@/services/workoutTitle';
@@ -71,7 +44,7 @@ import WorkoutTimerCard from '@/components/WorkoutTimerCard';
 import PartnerRestPill from '@/components/PartnerRestPill';
 import { usePartnerStore, usePartnerSession, startPartnerRest } from '@/services/partners';
 import WalkthroughMode from '@/components/WalkthroughMode';
-import { getExerciseTrackingType, type ExerciseTrackingType } from '@/services/exerciseTracking';
+import { getExerciseTrackingType } from '@/services/exerciseTracking';
 import { isWarmupIndex, warmupSetIndex, warmupSlot, WARMUP_REST_SECONDS } from '@/services/warmupSets';
 import { restAfterSet, exerciseRest, nextPlannedSession as nextPlannedSessionFor } from '@/services/workoutSession';
 import { parseRest } from '@/services/restRules';
@@ -111,7 +84,7 @@ const PICKER_H = 132;
 const CHIP_SPRING = { damping: 22, stiffness: 280, mass: 0.8 } as const;
 
 import { PRO_STYLES_SET, showProGate } from '@/services/proGate';
-import { PHASE_COLORS, PHASE_DISPLAY_NAMES } from '@/services/planConstants';
+import { PHASE_DISPLAY_NAMES } from '@/services/planConstants';
 import type { PlanPhase } from '@/services/planConstants';
 import { BRAND_ORANGE, SEMANTIC } from '@/theme';
 import { toast as toastTheme } from '@/theme/toast';

@@ -9,7 +9,7 @@ import { workoutSharePages } from '@/components/share/workoutSharePages';
 import Drawer from '@/components/ui/Drawer';
 import EmptyState from '@/components/ui/EmptyState';
 import InsightsSegments from '@/components/insights/InsightsSegments';
-import { GroupedSection, ListRow, OptionRow, SearchRow } from '@/components/drawers/GroupedList';
+import { GroupedSection, ListRow, SearchRow } from '@/components/drawers/GroupedList';
 import RunLogDrawer from '@/components/drawers/RunLogDrawer';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import type { AppIconName } from '@/constants/iconMap';

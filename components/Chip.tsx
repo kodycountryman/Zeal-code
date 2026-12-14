@@ -4,7 +4,6 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import type { AppIconName } from '@/constants/iconMap';
 import { FONT, TYPE_SIZE } from '@/theme/type';
-import { IS_IOS_27 } from '@/constants/platform';
 import { useNativeUI } from '@/services/breakers';
 import { WHITE } from '@/theme/color';
 import { radius } from '@/theme/shape';

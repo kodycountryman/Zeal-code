@@ -8,13 +8,7 @@ import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { type RelationPropType } from 'react-native-gesture-handler/lib/typescript/components/utils';
-import Animated, {
-  interpolate,
-  Extrapolation,
-  useAnimatedStyle,
-  useSharedValue,
-  type SharedValue,
-} from 'react-native-reanimated';
+import Animated, { interpolate, Extrapolation, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { BRAND_ORANGE } from '@/theme';
 import { withAlpha } from '@/theme/color';
 import { workoutAccent } from '@/theme/workout';

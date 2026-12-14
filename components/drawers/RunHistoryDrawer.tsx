@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import Drawer from '@/components/ui/Drawer';
 import EmptyState from '@/components/ui/EmptyState';
-import Stat from '@/components/ui/Stat';
 import InsightsSegments from '@/components/insights/InsightsSegments';
 import { GroupedSection, ListRow, MenuRow, OptionRow, SwitchRow } from '@/components/drawers/GroupedList';
 import { PlatformIcon } from '@/components/PlatformIcon';

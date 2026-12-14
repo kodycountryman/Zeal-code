@@ -1,15 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Pressable,
-  TextInput,
-  Image,
-  Platform,
-  ScrollView,
-  DeviceEventEmitter,
-} from 'react-native';
+import { View, Text, StyleSheet, Pressable, TextInput, Image, Platform, DeviceEventEmitter } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { CLOSE_DRAWERS_EVENT } from '@/components/drawers/BaseDrawer';
@@ -20,7 +10,7 @@ import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import BadgesDrawer from '@/components/drawers/BadgesDrawer';
 import { useAdvent } from '@/components/AdventChallengeCard';
 import AchievementModal, { type Achievement } from '@/components/drawers/AchievementModal';
-import AwardRow, { AwardRing, toAchievement } from '@/components/insights/AwardRow';
+import AwardRow, { toAchievement } from '@/components/insights/AwardRow';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import AdventMedal from '@/components/advent/AdventMedal';
 import ShareViewer from '@/components/share/ShareViewer';
@@ -37,7 +27,7 @@ import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { withAlpha, WHITE, BLACK } from '@/theme/color';
-import { circle, iconSize, radius, space, TOUCH_MIN } from '@/theme/shape';
+import { iconSize, radius, space } from '@/theme/shape';
 import { FONT, TYPE_SIZE, text } from '@/theme/type';
 
 interface Props {

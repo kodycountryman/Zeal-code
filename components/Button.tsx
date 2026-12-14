@@ -10,7 +10,6 @@ import {
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { SF_SYMBOL_MAP, type AppIconName } from '@/constants/iconMap';
-import { IS_IOS_27 } from '@/constants/platform';
 import { useNativeUI } from '@/services/breakers';
 import { GlassButton, isGlassButtonAvailable, type GlassButtonSize } from '@/modules/zeal-native-sheet/src';
 import { FONT, TYPE_SIZE } from '@/theme/type';

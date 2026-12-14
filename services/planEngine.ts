@@ -1,28 +1,6 @@
 import { EASY_WEEK_DURATION } from '@/services/planLoad';
-import {
-  type PlanGoal,
-  type PlanPhase,
-  type PlanLength,
-  type ExperienceLevel,
-  type PhaseWeek,
-  type WeeklyTemplate,
-  type RunType,
-  type RunPlanConfig,
-  type HybridSlot,
-  RUN_PLAN_CONFIGS,
-  isRunPlanGoal,
-  buildHybridWeeklyTemplate,
-  getPhaseStructure,
-  EXPERIENCE_MODIFIERS,
-  REST_DAY_SUGGESTIONS,
-  EVENT_TAPER_WEEKS,
-  EVENT_SPECIFIC_MODIFICATIONS,
-  VOLUME_GUARDRAILS,
-  MISSED_DAY_RULES,
-  PHASE_REP_RANGES,
-} from '@/services/planConstants';
+import { type PlanGoal, type PlanPhase, type PlanLength, type ExperienceLevel, type PhaseWeek, type WeeklyTemplate, type RunType, type RunPlanConfig, RUN_PLAN_CONFIGS, isRunPlanGoal, buildHybridWeeklyTemplate, getPhaseStructure, EXPERIENCE_MODIFIERS, REST_DAY_SUGGESTIONS, EVENT_TAPER_WEEKS, EVENT_SPECIFIC_MODIFICATIONS, VOLUME_GUARDRAILS, MISSED_DAY_RULES } from '@/services/planConstants';
 
-import { WORKOUT_SESSION_CONFIG } from '@/services/workoutConfig';
 
 export interface DayPrescription {
   day_of_week: number;
@@ -1166,28 +1144,6 @@ export function generateHybridPlanSchedule(input: GenerateHybridPlanInput): Gene
     total_rest_days: totalRest,
     phases_used: [...phasesUsed],
   };
-}
-
-export function getPrescriptionForDate(
-  schedule: GeneratedPlanSchedule,
-  dateStr: string,
-): DayPrescription | null {
-  for (const week of schedule.weeks) {
-    for (const day of week.days) {
-      if (day.date === dateStr) return day;
-    }
-  }
-  return null;
-}
-
-export function getCurrentWeekFromSchedule(
-  schedule: GeneratedPlanSchedule,
-  dateStr: string,
-): WeekSchedule | null {
-  for (const week of schedule.weeks) {
-    if (week.days.some(d => d.date === dateStr)) return week;
-  }
-  return null;
 }
 
 export interface MissedDayResult {

@@ -1,4 +1,4 @@
-import { Platform, Linking } from 'react-native';
+import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 
 const isExpoGo = Constants.executionEnvironment === 'storeClient';
@@ -118,14 +118,6 @@ export async function getNotificationPermissionStatus(): Promise<NotifPermission
     return status as NotifPermissionStatus;
   } catch (e) {
     return 'undetermined';
-  }
-}
-
-export function openNotificationSettings(): void {
-  if (Platform.OS === 'ios') {
-    void Linking.openURL('app-settings:');
-  } else {
-    void Linking.openSettings();
   }
 }
 

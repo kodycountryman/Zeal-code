@@ -1,6 +1,5 @@
 import React from 'react';
 import { Switch, type SwitchProps } from 'react-native';
-import { IS_IOS_27 } from '@/constants/platform';
 import { useNativeUI } from '@/services/breakers';
 import { BRAND_ORANGE } from '@/theme/color';
 

@@ -7,10 +7,7 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { Card } from '@/components/ui';
 import { useRun } from '@/context/RunContext';
-import {
-  type IntervalSegment,
-  type SegmentType,
-} from '@/services/intervalEngine';
+import { type SegmentType } from '@/services/intervalEngine';
 import { distanceLabel } from '@/services/runWalk';
 import { FONT, TYPE_SIZE } from '@/theme/type';
 import { SEMANTIC, white, black } from '@/theme/color';
@@ -106,7 +103,7 @@ export default function IntervalRunner({ dense = false }: { dense?: boolean }) {
           </Text>
         </View>
         <Text style={[styles.completeSub, { color: colors.textSecondary }]}>
-          Keep cruising or stop the run when you're ready.
+          Keep cruising or stop the run when you&apos;re ready.
         </Text>
       </Card>
     );

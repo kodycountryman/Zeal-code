@@ -10,7 +10,7 @@
  * mile/km conversion.
  */
 
-import { RunLog, Split, RunType, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
+import { RunLog, RunType } from '@/types/run';
 import { paceRuns } from '@/services/runWalk';
 
 const DAY_MS = 86_400_000;
@@ -157,36 +157,6 @@ export interface PaceHistogramBucket {
   paceHighSecPerMile: number;
   count: number;
   totalMeters: number;
-}
-
-/**
- * Histogram of average pace across all runs, bucketed in 30-second-per-mile
- * windows from 5:00/mi to 14:00/mi. Returns only buckets with ≥1 run.
- */
-export function getPaceHistogram(history: RunLog[]): PaceHistogramBucket[] {
-  history = paceRuns(history);
-  const BUCKET_WIDTH = 30; // seconds per mile
-  const MIN = 300; // 5:00/mi
-  const MAX = 840; // 14:00/mi
-  const buckets: PaceHistogramBucket[] = [];
-  for (let p = MIN; p < MAX; p += BUCKET_WIDTH) {
-    buckets.push({
-      paceLowSecPerMile: p,
-      paceHighSecPerMile: p + BUCKET_WIDTH,
-      count: 0,
-      totalMeters: 0,
-    });
-  }
-  for (const r of history) {
-    if (r.distanceMeters < 100 || r.averagePaceSecondsPerMeter <= 0) continue;
-    const paceSecPerMile = r.averagePaceSecondsPerMeter * METERS_PER_MILE;
-    if (paceSecPerMile < MIN || paceSecPerMile >= MAX) continue;
-    const bucketIdx = Math.floor((paceSecPerMile - MIN) / BUCKET_WIDTH);
-    if (bucketIdx < 0 || bucketIdx >= buckets.length) continue;
-    buckets[bucketIdx].count += 1;
-    buckets[bucketIdx].totalMeters += r.distanceMeters;
-  }
-  return buckets.filter(b => b.count > 0);
 }
 
 // ─── Fastest Splits Leaderboard ─────────────────────────────────────────

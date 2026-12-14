@@ -69,7 +69,6 @@ import { nextPlannedSession } from '@/services/workoutSession';
 import { useStreak } from '@/hooks/useStreak';
 import OutdoorWorkoutCard from '@/components/OutdoorWorkoutCard';
 import RunOverviewCard from '@/components/run/RunOverviewCard';
-import RunPlanOverviewCard from '@/components/run/RunPlanOverviewCard';
 import TabHeader from '@/components/TabHeader';
 import NativeHeaderScreen from '@/components/NativeHeaderScreen';
 import SeventyFiveHardChecklist from '@/components/SeventyFiveHardChecklist';
@@ -1060,7 +1059,7 @@ export default function HomeScreen() {
         message={
           <>
             You selected <Text style={{ color: accent, ...FONT.bold }}>{ctx.workoutStyle}</Text>, a Zeal Pro training style.
-            {'\n\n'}Start a free trial to train in it. If you close without upgrading, we'll switch you to{' '}
+            {'\n\n'}Start a free trial to train in it. If you close without upgrading, we&apos;ll switch you to{' '}
             <Text style={{ color: colors.text, ...FONT.bold }}>Strength</Text>.
           </>
         }

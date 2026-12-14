@@ -1,5 +1,4 @@
 import React from 'react';
-import { IS_IOS_27 } from '@/constants/platform';
 import { useNativeUI } from '@/services/breakers';
 import {
   GlassButton,

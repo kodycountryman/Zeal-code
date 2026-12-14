@@ -24,7 +24,6 @@ import { DrawerPickerContext, useDrawerPickerState } from '@/components/drawers/
 import PickerList from '@/components/drawers/PickerPage';
 import DrawerHeader from '@/components/drawers/DrawerHeader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { IS_IOS_27 } from '@/constants/platform';
 import { useNativeUI } from '@/services/breakers';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SheetConfigurator, type SheetDetent } from '@/modules/zeal-native-sheet/src';

@@ -135,19 +135,7 @@ import {
 import { pickCooldown, pickWarmup, type SessionMove } from '@/services/warmupCooldown';
 import { EASY_WEEK_DURATION, EASY_WEEK_SETS, isEasyWeek, planLoadFactor, planStamp, sessionMinutes } from '@/services/planLoad';
 import { MUSCLE_CHIPS } from '@/services/workoutConfig';
-import {
-  getZealExerciseDatabase,
-  getExerciseDatabase,
-  WARMUP_EXERCISES,
-  COOLDOWN_EXERCISES,
-  RECOVERY_ITEMS,
-  type Exercise,
-  type MovementType,
-  type ZealExercise,
-  type MuscleGroup,
-  type DefaultLoadTable,
-  type LoadEntry,
-} from '@/mocks/exerciseDatabase';
+import { getZealExerciseDatabase, getExerciseDatabase, WARMUP_EXERCISES, COOLDOWN_EXERCISES, RECOVERY_ITEMS, type Exercise, type MovementType, type ZealExercise, type DefaultLoadTable, type LoadEntry } from '@/mocks/exerciseDatabase';
 import { areasToWatch, healthMode, lighterTip, isExerciseSafe, isMoveNameSafe, hasSafetyRules, parseHealthDetail, type SafetyProfile } from './safety';
 import { arrangeForSplit, usesSplitStructure } from './splitStructure';
 import { normalizeEquipment, canDoWith, weightCapFor, capLoad, type EquipmentSelection } from './equipment';
@@ -185,32 +173,9 @@ import {
 import { recommendSplit } from '@/services/splitRecommender';
 import { suggestLoad, minLoadFor } from '@/services/loadSuggestion';
 
-import {
-  getStyleRules,
-  calculateStyleRestSeconds,
-  selectFormatForStyle,
-  selectMetconFormat,
-  getAMRAPParams,
-  getEMOMParams,
-  getRFTParams,
-  getChipperParams,
-  getLadderParams,
-  getTabataParams,
-  getHyroxRunDistance,
-  getHyroxStationCount,
-  getPilatesPositionOrder,
-  getMobilityRegionOrder,
-  getExerciseCountForPhase,
-  type FitnessLevel,
-  type StyleGenerationRules,
-} from '@/services/styleRules';
+import { getStyleRules, selectFormatForStyle, selectMetconFormat, getAMRAPParams, getEMOMParams, getRFTParams, getChipperParams, getLadderParams, getTabataParams, getPilatesPositionOrder, getExerciseCountForPhase, type FitnessLevel } from '@/services/styleRules';
 
-import {
-  getArchitectureForStyle,
-  type SessionArchitecture,
-  type SessionPhase,
-  type WorkoutFormatId,
-} from '@/services/styleFormats';
+import { getArchitectureForStyle, type WorkoutFormatId } from '@/services/styleFormats';
 
 import {
   lookupRestForStyleAndTier,

@@ -5,7 +5,7 @@
  * and feeds them data from context.
  */
 
-import type { WorkoutLog, PersonalRecord, ExerciseLog } from '@/context/WorkoutTrackingContext';
+import type { WorkoutLog, PersonalRecord } from '@/context/WorkoutTrackingContext';
 import { est1RM, findStandard } from '@/constants/strengthStandards';
 import { normalizeMuscleGroup } from '@/utils/muscleGroups';
 
@@ -116,207 +116,6 @@ interface MuscleReadiness {
   lastWorked: string;
 }
 
-export function detectInsightPatterns(
-  history: WorkoutLog[],
-  prHistory: PersonalRecord[],
-  muscleReadiness: MuscleReadiness[],
-  userProfile: { sex: string; weight: number; workoutStyle: string },
-): InsightTip[] {
-  const tips: InsightTip[] = [];
-  const today = new Date();
-  const fourWeeksAgo = daysAgo(28);
-  const recentHistory = history.filter(l => new Date(l.date + 'T00:00:00') >= fourWeeksAgo);
-  const oneWeekAgo = daysAgo(7);
-  const thisWeek = history.filter(l => new Date(l.date + 'T00:00:00') >= oneWeekAgo);
-
-  // 1. Time-of-day pattern
-  const withTime = recentHistory.filter(l => l.startTime);
-  if (withTime.length >= 3) {
-    const hours = withTime.map(l => new Date(l.startTime!).getHours());
-    const morningCount = hours.filter(h => h < 9).length;
-    const eveningCount = hours.filter(h => h >= 17).length;
-
-    if (morningCount / withTime.length > 0.6) {
-      tips.push({
-        id: 'morning_trainer',
-        icon: 'sunrise',
-        title: 'Early Bird Advantage',
-        body: 'You tend to train in the morning. A small protein + carb snack 30 minutes before can boost performance by up to 12%.',
-        priority: 7,
-      });
-    } else if (eveningCount / withTime.length > 0.6) {
-      tips.push({
-        id: 'evening_trainer',
-        icon: 'moon',
-        title: 'Evening Warrior',
-        body: 'You usually train after 5 PM. Try to finish 2+ hours before bed and avoid screens right after — your sleep quality will thank you.',
-        priority: 7,
-      });
-    }
-  }
-
-  // 2. Leg day avoidance
-  if (recentHistory.length >= 4) {
-    const legSessions = recentHistory.filter(l => {
-      const split = (l.split || '').toLowerCase();
-      const muscles = (l.muscleGroups || []).map(m => m.toLowerCase());
-      return split.includes('leg') || split.includes('lower') ||
-        muscles.some(m => m.includes('quad') || m.includes('ham') || m.includes('glute'));
-    }).length;
-    const legPct = Math.round((legSessions / recentHistory.length) * 100);
-
-    if (legPct < 25 && recentHistory.length >= 6) {
-      tips.push({
-        id: 'skipping_legs',
-        icon: 'footprints',
-        title: 'Don\'t Skip Leg Day',
-        body: `Only ${legPct}% of your recent sessions target lower body. Adding a dedicated leg day improves total-body strength and hormonal response.`,
-        priority: 4,
-      });
-    }
-  }
-
-  // 3. Push/Pull imbalance
-  if (recentHistory.length >= 4) {
-    let pushVol = 0;
-    let pullVol = 0;
-    for (const log of recentHistory) {
-      for (const ex of log.exercises) {
-        const mg = (ex.muscleGroup || '').toLowerCase();
-        const sets = ex.sets.length;
-        if (mg.includes('chest') || mg.includes('delt') || mg.includes('shoulder') || mg.includes('tricep')) {
-          pushVol += sets;
-        } else if (mg.includes('back') || mg.includes('lat') || mg.includes('bicep') || mg.includes('rear') || mg.includes('rhomb') || mg.includes('trap')) {
-          pullVol += sets;
-        }
-      }
-    }
-
-    if (pushVol > 0 && pullVol > 0 && pushVol > pullVol * 1.5) {
-      tips.push({
-        id: 'push_pull_imbalance',
-        icon: 'scale',
-        title: 'Push/Pull Imbalance',
-        body: `Your push volume (${pushVol} sets) is ${Math.round(pushVol / pullVol * 10) / 10}x your pull volume (${pullVol} sets). Adding more rows and pull-ups can protect your shoulders.`,
-        priority: 3,
-      });
-    }
-  }
-
-  // 4. Plateau detection
-  if (recentHistory.length >= 3) {
-    const threeWeeksAgo = daysAgo(21);
-    const recentPRs = prHistory.filter(pr =>
-      pr.type === 'weight' && new Date(pr.date + 'T00:00:00') >= threeWeeksAgo
-    );
-    const recentPRExercises = new Set(recentPRs.map(pr => pr.exerciseName.toLowerCase()));
-
-    // Find exercises trained 3+ times in 3 weeks without a PR
-    const exerciseCounts = new Map<string, number>();
-    for (const log of recentHistory.filter(l => new Date(l.date + 'T00:00:00') >= threeWeeksAgo)) {
-      for (const ex of log.exercises) {
-        const name = ex.exerciseName.toLowerCase();
-        if (findStandard(ex.exerciseName)) { // only track compound lifts
-          exerciseCounts.set(name, (exerciseCounts.get(name) || 0) + 1);
-        }
-      }
-    }
-
-    for (const [name, count] of exerciseCounts) {
-      if (count >= 3 && !recentPRExercises.has(name)) {
-        const displayName = name.split(' ').map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
-        tips.push({
-          id: `plateau_${name}`,
-          icon: 'trending-flat',
-          title: 'Plateau Alert',
-          body: `Your ${displayName} hasn't improved in 3+ weeks despite regular training. Try adding a pause rep variant, drop sets, or adjusting rep ranges.`,
-          priority: 4,
-        });
-        break; // only show one plateau tip
-      }
-    }
-  }
-
-  // 5. Consistency drop
-  if (recentHistory.length >= 4) {
-    const weekAvg = recentHistory.length / 4;
-    const thisWeekCount = thisWeek.length;
-    const dayOfWeek = today.getDay(); // 0=Sun, 6=Sat
-    const weekProgress = dayOfWeek === 0 ? 1 : dayOfWeek / 7;
-
-    // Only flag if we're past mid-week and significantly behind
-    if (weekProgress >= 0.5 && thisWeekCount < weekAvg * 0.6 * weekProgress) {
-      tips.push({
-        id: 'consistency_drop',
-        icon: 'calendar-minus',
-        title: 'Stay Consistent',
-        body: `You've averaged ${Math.round(weekAvg)} sessions/week lately, but only ${thisWeekCount} this week so far. Even a quick 20-minute session keeps the momentum going.`,
-        priority: 5,
-      });
-    }
-  }
-
-  // 6. Overreaching / deload suggestion
-  if (history.length >= 8) {
-    const weeks: number[] = [];
-    for (let i = 0; i < 5; i++) {
-      const weekStart = daysAgo((i + 1) * 7);
-      const weekEnd = daysAgo(i * 7);
-      const weekLogs = history.filter(l => {
-        const d = new Date(l.date + 'T00:00:00');
-        return d >= weekStart && d < weekEnd;
-      });
-      weeks.push(weekLogs.reduce((sum, l) => sum + l.totalVolume, 0));
-    }
-
-    // Check if volume has been increasing for 4+ consecutive weeks
-    let increasing = 0;
-    for (let i = 0; i < weeks.length - 1; i++) {
-      if (weeks[i] > weeks[i + 1] * 1.05) increasing++;
-      else break;
-    }
-
-    if (increasing >= 3) {
-      tips.push({
-        id: 'deload_needed',
-        icon: 'battery-low',
-        title: 'Time for a Deload?',
-        body: `You've been progressively increasing volume for ${increasing + 1} weeks. A deload week at 50% volume helps your body recover and supercompensate.`,
-        priority: 2,
-      });
-    }
-  }
-
-  // 7. PR streak
-  const weekPRs = prHistory.filter(pr => new Date(pr.date + 'T00:00:00') >= oneWeekAgo);
-  if (weekPRs.length >= 3) {
-    tips.push({
-      id: 'pr_streak',
-      icon: 'trophy',
-      title: 'PR Machine!',
-      body: `${weekPRs.length} personal records this week! You're on fire. Keep riding this wave.`,
-      priority: 8,
-      accentColor: '#eab308',
-    });
-  }
-
-  // 8. Recovery concern
-  const recoveringCount = muscleReadiness.filter(m => m.status === 'recovering').length;
-  if (recoveringCount >= 3) {
-    tips.push({
-      id: 'recovery_concern',
-      icon: 'heart-pulse',
-      title: 'Recovery Day?',
-      body: `${recoveringCount} muscle groups are still recovering. Today might be a good day for mobility work or light cardio.`,
-      priority: 2,
-    });
-  }
-
-  // Sort by priority (lower number = higher priority)
-  tips.sort((a, b) => a.priority - b.priority);
-  return tips;
-}
-
 // ─── Training Load Trend ────────────────────────────────────
 
 export type LoadStatus = 'on_track' | 'building' | 'deload' | 'overreaching';
@@ -409,46 +208,6 @@ export function getWeekDayBars(history: WorkoutLog[]): DayBar[] {
   }
 
   return bars;
-}
-
-// ─── Consistency Heatmap ────────────────────────────────────
-
-export function getConsistencyData(history: WorkoutLog[], weekCount: number = 12): {
-  cells: ConsistencyCell[];
-  totalDays: number;
-  activeDays: number;
-} {
-  const workoutDates = new Map<string, number>();
-  for (const log of history) {
-    workoutDates.set(log.date, (workoutDates.get(log.date) || 0) + 1);
-  }
-
-  const now = new Date();
-  const startMonday = getMondayOfWeek(now);
-  startMonday.setDate(startMonday.getDate() - (weekCount - 1) * 7);
-
-  const cells: ConsistencyCell[] = [];
-  let activeDays = 0;
-  const totalDays = weekCount * 7;
-
-  for (let w = 0; w < weekCount; w++) {
-    for (let d = 0; d < 7; d++) {
-      const cellDate = new Date(startMonday);
-      cellDate.setDate(cellDate.getDate() + w * 7 + d);
-      const ds = dateStr(cellDate);
-      const count = workoutDates.get(ds) || 0;
-      if (count > 0) activeDays++;
-
-      cells.push({
-        date: ds,
-        workoutCount: count,
-        dayOfWeek: d,
-        weekIndex: w,
-      });
-    }
-  }
-
-  return { cells, totalDays, activeDays };
 }
 
 // ─── Style-Specific Insights ────────────────────────────────
@@ -797,95 +556,11 @@ function dotsCoefficient(sex: string, bodyweightKg: number): number {
   return 500 / (a * bw ** 4 + b * bw ** 3 + c * bw ** 2 + d * bw + e);
 }
 
-export function getStrengthRatios(
-  history: WorkoutLog[],
-  prHistory: PersonalRecord[],
-  sex: string,
-  bodyweightLbs: number,
-): StrengthRatios {
-  const keyLifts = ['Barbell Bench Press', 'Barbell Back Squat', 'Conventional Deadlift', 'Standing Overhead Press'];
-  const lifts: StrengthRatios['lifts'] = [];
-  let bigThreeTotal = 0;
-  let bigThreeCount = 0;
-
-  for (const liftName of keyLifts) {
-    let bestE1RM = 0;
-    // Check PRs
-    for (const pr of prHistory) {
-      if (pr.type === 'weight' && pr.exerciseName.toLowerCase() === liftName.toLowerCase()) {
-        if (pr.value > bestE1RM) bestE1RM = pr.value;
-      }
-    }
-    // Check workout logs for better sets
-    for (const log of history) {
-      for (const ex of log.exercises) {
-        if (ex.exerciseName.toLowerCase() === liftName.toLowerCase()) {
-          for (const set of ex.sets) {
-            if (set.weight > 0 && set.reps > 0) {
-              const e = est1RM(set.weight, set.reps);
-              if (e > bestE1RM) bestE1RM = e;
-            }
-          }
-        }
-      }
-    }
-
-    if (bestE1RM > 0) {
-      lifts.push({
-        name: liftName.replace('Barbell ', '').replace('Standing ', '').replace('Conventional ', ''),
-        e1rm: bestE1RM,
-        bwMultiplier: Math.round((bestE1RM / bodyweightLbs) * 100) / 100,
-      });
-      // Big 3: Bench, Squat, Deadlift
-      if (liftName !== 'Standing Overhead Press') {
-        bigThreeTotal += bestE1RM;
-        bigThreeCount++;
-      }
-    }
-  }
-
-  let dotsScore: number | null = null;
-  if (bigThreeCount === 3 && bodyweightLbs > 0) {
-    const bwKg = bodyweightLbs * 0.453592;
-    const coeff = dotsCoefficient(sex, bwKg);
-    dotsScore = Math.round(bigThreeTotal * 0.453592 * coeff);
-  }
-
-  return { lifts, dotsScore };
-}
-
 // ─── Progressive Overload Rate ──────────────────────────────
 
 export interface OverloadData {
   weeklyVolumeChange: number | null; // % change vs 4 weeks ago
   isProgressing: boolean;
-}
-
-export function getProgressiveOverload(history: WorkoutLog[]): OverloadData {
-  const now = new Date();
-  const thisWeekStart = getMondayOfWeek(now);
-  const lastMonthStart = new Date(thisWeekStart);
-  lastMonthStart.setDate(lastMonthStart.getDate() - 28);
-  // Same number of days as this week has had so far, so a Tuesday isn't compared with a whole week.
-  const lastMonthEnd = new Date(lastMonthStart);
-  lastMonthEnd.setDate(lastMonthEnd.getDate() + daysIntoWeek());
-
-  const thisWeekLogs = history.filter(l => {
-    const d = new Date(l.date + 'T00:00:00');
-    return d >= thisWeekStart;
-  });
-  const thenWeekLogs = history.filter(l => {
-    const d = new Date(l.date + 'T00:00:00');
-    return d >= lastMonthStart && d < lastMonthEnd;
-  });
-
-  const thisVol = thisWeekLogs.reduce((s, l) => s + l.totalVolume, 0);
-  const thenVol = thenWeekLogs.reduce((s, l) => s + l.totalVolume, 0);
-
-  if (thenVol === 0) return { weeklyVolumeChange: null, isProgressing: false };
-
-  const change = Math.round(((thisVol - thenVol) / thenVol) * 100);
-  return { weeklyVolumeChange: change, isProgressing: change > 0 };
 }
 
 // ─── Pattern Analysis ───────────────────────────────────────
@@ -1066,72 +741,6 @@ export function getPatternAnalysis(
 export interface Projections {
   monthPace: { current: number; projected: number; lastMonth: number } | null;
   strengthProjection: { exercise: string; target: string; weeksAway: number | null } | null;
-}
-
-export function getProjections(
-  history: WorkoutLog[],
-  prHistory: PersonalRecord[],
-  bodyweightLbs: number,
-): Projections {
-  const now = new Date();
-
-  // ─ Month pace ─
-  const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
-  const dayOfMonth = now.getDate();
-  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-
-  const thisMonthCount = history.filter(l => new Date(l.date + 'T00:00:00') >= thisMonthStart).length;
-  const lastMonthCount = history.filter(l => {
-    const d = new Date(l.date + 'T00:00:00');
-    return d >= lastMonthStart && d <= lastMonthEnd;
-  }).length;
-
-  const monthPace = dayOfMonth >= 3 ? {
-    current: thisMonthCount,
-    projected: Math.round((thisMonthCount / dayOfMonth) * daysInMonth),
-    lastMonth: lastMonthCount,
-  } : null;
-
-  // ─ Strength projection: weeks to 2x BW squat ─
-  let strengthProjection: Projections['strengthProjection'] = null;
-  const target2xBW = bodyweightLbs * 2;
-
-  // Find squat e1RM progression over last 8 weeks
-  const squatE1RMs: { date: Date; e1rm: number }[] = [];
-  for (const log of history) {
-    for (const ex of log.exercises) {
-      if (ex.exerciseName.toLowerCase().includes('squat') && ex.exerciseName.toLowerCase().includes('barbell')) {
-        for (const set of ex.sets) {
-          if (set.weight > 0 && set.reps > 0) {
-            squatE1RMs.push({ date: new Date(log.date + 'T00:00:00'), e1rm: est1RM(set.weight, set.reps) });
-          }
-        }
-      }
-    }
-  }
-
-  if (squatE1RMs.length >= 2) {
-    squatE1RMs.sort((a, b) => a.date.getTime() - b.date.getTime());
-    const latest = squatE1RMs[squatE1RMs.length - 1];
-    const earliest = squatE1RMs[0];
-    const weeksBetween = (latest.date.getTime() - earliest.date.getTime()) / (7 * 86400000);
-
-    if (weeksBetween >= 2 && latest.e1rm < target2xBW) {
-      const weeklyGain = (latest.e1rm - earliest.e1rm) / weeksBetween;
-      if (weeklyGain > 0) {
-        const weeksToTarget = Math.ceil((target2xBW - latest.e1rm) / weeklyGain);
-        strengthProjection = {
-          exercise: 'Back Squat',
-          target: `2x BW (${target2xBW} lb)`,
-          weeksAway: weeksToTarget,
-        };
-      }
-    }
-  }
-
-  return { monthPace, strengthProjection };
 }
 
 // ─── Self Comparison ────────────────────────────────────────
@@ -1671,19 +1280,6 @@ export interface MuscleReadinessSummary {
   muscles: { name: string; status: string; lastWorked: string }[];
 }
 
-export function getMuscleReadinessSummary(muscleReadiness: MuscleReadiness[]): MuscleReadinessSummary {
-  let ready = 0, building = 0, recovering = 0;
-  for (const m of muscleReadiness) {
-    if (m.status === 'ready') ready++;
-    else if (m.status === 'building') building++;
-    else if (m.status === 'recovering') recovering++;
-  }
-  return {
-    ready, building, recovering,
-    muscles: muscleReadiness.map(m => ({ name: m.name, status: m.status, lastWorked: m.lastWorked })),
-  };
-}
-
 export interface DurationTrend {
   dataPoints: number[]; // last 20 session durations
   avgRecent: number;
@@ -1691,77 +1287,10 @@ export interface DurationTrend {
   trend: 'up' | 'down' | 'flat';
 }
 
-export function getDurationTrend(history: WorkoutLog[]): DurationTrend {
-  const sorted = [...history].sort((a, b) => a.date.localeCompare(b.date));
-  const dataPoints = sorted.slice(-20).map(l => l.duration);
-
-  const half = Math.floor(dataPoints.length / 2);
-  const recent = dataPoints.slice(half);
-  const older = dataPoints.slice(0, half);
-  const avgRecent = recent.length > 0 ? Math.round(recent.reduce((s, v) => s + v, 0) / recent.length) : 0;
-  const avgOlder = older.length > 0 ? Math.round(older.reduce((s, v) => s + v, 0) / older.length) : 0;
-
-  let trend: 'up' | 'down' | 'flat' = 'flat';
-  if (avgOlder > 0 && avgRecent > avgOlder * 1.1) trend = 'up';
-  else if (avgOlder > 0 && avgRecent < avgOlder * 0.9) trend = 'down';
-
-  return { dataPoints, avgRecent, avgOlder, trend };
-}
-
 export interface PeakPerformanceWindow {
   bestWindow: string | null; // "6-8 AM"
   bestAvgScore: number;
   distribution: { window: string; avgScore: number; count: number }[];
-}
-
-export function getPeakPerformanceWindow(history: WorkoutLog[]): PeakPerformanceWindow {
-  const windows = [
-    { label: '5-7 AM', min: 5, max: 7 },
-    { label: '7-9 AM', min: 7, max: 9 },
-    { label: '9-11 AM', min: 9, max: 11 },
-    { label: '11 AM-1 PM', min: 11, max: 13 },
-    { label: '1-3 PM', min: 13, max: 15 },
-    { label: '3-5 PM', min: 15, max: 17 },
-    { label: '5-7 PM', min: 17, max: 19 },
-    { label: '7-9 PM', min: 19, max: 21 },
-    { label: '9-11 PM', min: 21, max: 23 },
-  ];
-
-  const withTime = history.filter(l => l.startTime);
-  if (withTime.length < 3) return { bestWindow: null, bestAvgScore: 0, distribution: [] };
-
-  const windowData: Record<string, { total: number; count: number }> = {};
-  for (const w of windows) windowData[w.label] = { total: 0, count: 0 };
-
-  for (const log of withTime) {
-    const hour = new Date(log.startTime!).getHours();
-    for (const w of windows) {
-      if (hour >= w.min && hour < w.max) {
-        windowData[w.label].total += log.trainingScore;
-        windowData[w.label].count++;
-        break;
-      }
-    }
-  }
-
-  const distribution = windows
-    .map(w => ({
-      window: w.label,
-      avgScore: windowData[w.label].count > 0 ? Math.round(windowData[w.label].total / windowData[w.label].count) : 0,
-      count: windowData[w.label].count,
-    }))
-    .filter(d => d.count > 0);
-
-  let bestWindow: string | null = null;
-  let bestAvgScore = 0;
-  for (const d of distribution) {
-    if (d.avgScore > bestAvgScore && d.count >= 2) {
-      bestAvgScore = d.avgScore;
-      bestWindow = d.window;
-    }
-  }
-
-  return { bestWindow, bestAvgScore, distribution };
 }
 
 export interface SplitAdherence {
@@ -1827,84 +1356,13 @@ export interface RestDayPatterns {
   longestGapDates: string | null;
 }
 
-export function getRestDayPatterns(history: WorkoutLog[]): RestDayPatterns {
-  const sorted = [...history].sort((a, b) => a.date.localeCompare(b.date));
-  if (sorted.length < 2) return { avgRestDays: 0, longestGap: 0, longestGapDates: null };
-
-  const fourWeeksAgo = daysAgo(28);
-  const recent = sorted.filter(l => new Date(l.date + 'T00:00:00') >= fourWeeksAgo);
-
-  const gaps: number[] = [];
-  let longestGap = 0;
-  let longestGapStart = '';
-
-  for (let i = 1; i < recent.length; i++) {
-    const gap = Math.round((new Date(recent[i].date + 'T00:00:00').getTime() - new Date(recent[i - 1].date + 'T00:00:00').getTime()) / 86400000) - 1;
-    if (gap > 0) gaps.push(gap);
-    if (gap > longestGap) { longestGap = gap; longestGapStart = recent[i - 1].date; }
-  }
-
-  const avgRestDays = gaps.length > 0 ? Math.round(gaps.reduce((s, g) => s + g, 0) / gaps.length * 10) / 10 : 0;
-
-  return { avgRestDays, longestGap, longestGapDates: longestGapStart || null };
-}
-
 export interface ExerciseFrequency {
   top: { name: string; count: number }[];
   bottom: { name: string; count: number }[];
 }
 
-export function getExerciseFrequency(history: WorkoutLog[]): ExerciseFrequency {
-  const counts = new Map<string, number>();
-  for (const log of history) {
-    for (const ex of log.exercises) {
-      counts.set(ex.exerciseName, (counts.get(ex.exerciseName) || 0) + 1);
-    }
-  }
-
-  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-  return {
-    top: sorted.slice(0, 10).map(([name, count]) => ({ name, count })),
-    bottom: sorted.slice(-5).reverse().map(([name, count]) => ({ name, count })),
-  };
-}
-
 export interface EquipmentUsage {
   items: { name: string; count: number }[];
-}
-
-export function getEquipmentUsage(history: WorkoutLog[]): EquipmentUsage {
-  const counts = new Map<string, number>();
-  for (const log of history) {
-    for (const ex of log.exercises) {
-      // Equipment is embedded in the exercise data — use muscleGroup as a proxy,
-      // or check if the exercise name implies equipment
-      const name = ex.exerciseName.toLowerCase();
-      if (name.includes('barbell') || name.includes('deadlift') || name.includes('squat') && !name.includes('goblet')) {
-        counts.set('Barbell', (counts.get('Barbell') || 0) + 1);
-      } else if (name.includes('dumbbell') || name.includes('goblet')) {
-        counts.set('Dumbbells', (counts.get('Dumbbells') || 0) + 1);
-      } else if (name.includes('cable') || name.includes('lat pulldown') || name.includes('seated row')) {
-        counts.set('Cable Machine', (counts.get('Cable Machine') || 0) + 1);
-      } else if (name.includes('machine') || name.includes('leg press') || name.includes('smith')) {
-        counts.set('Machine', (counts.get('Machine') || 0) + 1);
-      } else if (name.includes('kettlebell')) {
-        counts.set('Kettlebell', (counts.get('Kettlebell') || 0) + 1);
-      } else if (name.includes('band') || name.includes('resistance')) {
-        counts.set('Bands', (counts.get('Bands') || 0) + 1);
-      } else if (name.includes('pull-up') || name.includes('pullup') || name.includes('chin-up') || name.includes('dip')) {
-        counts.set('Pull-Up Bar', (counts.get('Pull-Up Bar') || 0) + 1);
-      } else {
-        counts.set('Bodyweight', (counts.get('Bodyweight') || 0) + 1);
-      }
-    }
-  }
-
-  const items = [...counts.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([name, count]) => ({ name, count }));
-
-  return { items };
 }
 
 export interface MuscleBalanceScore {
@@ -1913,63 +1371,9 @@ export interface MuscleBalanceScore {
   worstMuscle: string | null;
 }
 
-export function getMuscleBalanceScore(history: WorkoutLog[]): MuscleBalanceScore {
-  const fourWeeksAgo = daysAgo(28);
-  const recent = history.filter(l => new Date(l.date + 'T00:00:00') >= fourWeeksAgo);
-
-  const muscleSets: Record<string, number> = {};
-  for (const log of recent) {
-    for (const ex of log.exercises) {
-      const mg = normalizeMuscleGroup(ex.muscleGroup);
-      muscleSets[mg] = (muscleSets[mg] || 0) + ex.sets.filter(s => s.done).length;
-    }
-  }
-
-  // Compare to midpoint of recommended range
-  const deviations: { muscle: string; deviation: number }[] = [];
-  let totalDeviation = 0;
-  let worstMuscle: string | null = null;
-  let worstDev = 0;
-
-  for (const [muscle, [min, max]] of Object.entries(RECOMMENDED_WEEKLY_SETS)) {
-    const target = (min + max) / 2;
-    const actual = (muscleSets[muscle] || 0);
-    // Normalize per week (data is 4 weeks)
-    const weeklyActual = actual / 4;
-    const deviation = target > 0 ? ((weeklyActual - target) / target) * 100 : 0;
-    deviations.push({ muscle, deviation: Math.round(deviation) });
-    totalDeviation += Math.abs(deviation);
-
-    if (deviation < worstDev) { worstDev = deviation; worstMuscle = muscle; }
-  }
-
-  // Score: 100 = perfectly balanced, 0 = completely imbalanced
-  const avgDev = deviations.length > 0 ? totalDeviation / deviations.length : 0;
-  const score = Math.max(0, Math.min(100, Math.round(100 - avgDev)));
-
-  return { score, details: deviations, worstMuscle };
-}
-
 export interface SessionQualityTrend {
   dataPoints: { date: string; score: number }[];
   trend: 'up' | 'down' | 'flat';
-}
-
-export function getSessionQualityTrend(history: WorkoutLog[]): SessionQualityTrend {
-  const sorted = [...history].sort((a, b) => a.date.localeCompare(b.date));
-  const dataPoints = sorted.slice(-20).map(l => ({ date: l.date, score: l.trainingScore }));
-
-  const half = Math.floor(dataPoints.length / 2);
-  const recent = dataPoints.slice(half);
-  const older = dataPoints.slice(0, half);
-  const avgRecent = recent.length > 0 ? recent.reduce((s, v) => s + v.score, 0) / recent.length : 0;
-  const avgOlder = older.length > 0 ? older.reduce((s, v) => s + v.score, 0) / older.length : 0;
-
-  let trend: 'up' | 'down' | 'flat' = 'flat';
-  if (avgOlder > 0 && avgRecent > avgOlder * 1.1) trend = 'up';
-  else if (avgOlder > 0 && avgRecent < avgOlder * 0.9) trend = 'down';
-
-  return { dataPoints, trend };
 }
 
 export interface FavoriteExercises {
@@ -1979,32 +1383,8 @@ export interface FavoriteExercises {
   dislikedCount: number;
 }
 
-export function getFavoriteExercises(exercisePrefs: Record<string, string>): FavoriteExercises {
-  const liked: string[] = [];
-  const disliked: string[] = [];
-  for (const [name, pref] of Object.entries(exercisePrefs)) {
-    if (pref === 'liked') liked.push(name);
-    else if (pref === 'disliked') disliked.push(name);
-  }
-  return { liked: liked.slice(0, 10), disliked: disliked.slice(0, 10), likedCount: liked.length, dislikedCount: disliked.length };
-}
-
 export interface PRTimeline {
   entries: { exerciseName: string; value: number; type: string; date: string }[];
-}
-
-export function getPRTimeline(prHistory: PersonalRecord[]): PRTimeline {
-  const sorted = [...prHistory]
-    .filter(pr => pr.type === 'weight')
-    .sort((a, b) => b.date.localeCompare(a.date));
-  return {
-    entries: sorted.slice(0, 20).map(pr => ({
-      exerciseName: pr.exerciseName,
-      value: pr.value,
-      type: pr.type,
-      date: pr.date,
-    })),
-  };
 }
 
 export interface RecordsBoard {
@@ -2016,68 +1396,10 @@ export interface RecordsBoard {
   mostExercises: { name: string; count: number; date: string } | null;
 }
 
-export function getRecordsBoard(history: WorkoutLog[]): RecordsBoard {
-  let bestSession: RecordsBoard['bestSession'] = null;
-  let longestSession: RecordsBoard['longestSession'] = null;
-  let heaviestLift: RecordsBoard['heaviestLift'] = null;
-  let mostVolume: RecordsBoard['mostVolume'] = null;
-  let mostPRs: RecordsBoard['mostPRs'] = null;
-  let mostExercises: RecordsBoard['mostExercises'] = null;
-
-  for (const log of history) {
-    if (!bestSession || log.trainingScore > bestSession.score) {
-      bestSession = { name: log.workoutName, score: log.trainingScore, date: log.date };
-    }
-    if (!longestSession || log.duration > longestSession.duration) {
-      longestSession = { name: log.workoutName, duration: log.duration, date: log.date };
-    }
-    if (!mostVolume || log.totalVolume > mostVolume.volume) {
-      mostVolume = { name: log.workoutName, volume: log.totalVolume, date: log.date };
-    }
-    if (!mostPRs || log.prsHit > (mostPRs.count)) {
-      mostPRs = { name: log.workoutName, count: log.prsHit, date: log.date };
-    }
-    if (!mostExercises || log.exercises.length > mostExercises.count) {
-      mostExercises = { name: log.workoutName, count: log.exercises.length, date: log.date };
-    }
-    for (const ex of log.exercises) {
-      for (const set of ex.sets) {
-        if (!heaviestLift || set.weight > heaviestLift.weight) {
-          heaviestLift = { exercise: ex.exerciseName, weight: set.weight, date: log.date };
-        }
-      }
-    }
-  }
-
-  return { bestSession, longestSession, heaviestLift, mostVolume, mostPRs, mostExercises };
-}
-
 export interface WarmupCompliance {
   totalSessions: number;
   withWarmup: number;
   pct: number;
-}
-
-export function getWarmupCompliance(history: WorkoutLog[]): WarmupCompliance {
-  const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const thisMonth = history.filter(l => new Date(l.date + 'T00:00:00') >= monthStart);
-
-  // Check if any exercise in the session looks like a warm-up (low weight, high reps, or named warm-up)
-  let withWarmup = 0;
-  for (const log of thisMonth) {
-    const hasWarmup = log.exercises.some(ex => {
-      const name = ex.exerciseName.toLowerCase();
-      return name.includes('warm') || name.includes('stretch') || name.includes('mobility') || name.includes('foam') || name.includes('activation');
-    });
-    if (hasWarmup) withWarmup++;
-  }
-
-  return {
-    totalSessions: thisMonth.length,
-    withWarmup,
-    pct: thisMonth.length > 0 ? Math.round((withWarmup / thisMonth.length) * 100) : 0,
-  };
 }
 
 // ═══════════════════════════════════════════════════════════

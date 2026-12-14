@@ -7,7 +7,6 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { FONT, IOS_TEXT, TYPE_SIZE } from '@/theme/type';
 import { METERS_PER_MILE, METERS_PER_KM, type RunLog, type RunPR, type RunUnits } from '@/types/run';
-import { prTypeLabel } from '@/services/runPRService';
 import { BRAND_ORANGE, withAlpha } from '@/theme/color';
 import { radiusStep, radius } from '@/theme/shape';
 import { space } from '@/theme';

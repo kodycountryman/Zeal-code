@@ -21,7 +21,7 @@
  * flow to trigger the AchievementModal).
  */
 
-import { RunLog, Split, METERS_PER_MILE } from '@/types/run';
+import { RunLog, METERS_PER_MILE } from '@/types/run';
 
 // ─── Categories ────────────────────────────────────────────────────────
 
@@ -374,9 +374,4 @@ export function detectNewlyEarnedRunBadges(prevHistory: RunLog[], newHistory: Ru
   const next = computeAllRunBadges(newHistory);
   const prevUnlocked = new Set(prev.filter(b => b.unlocked).map(b => b.id));
   return next.filter(b => b.unlocked && !prevUnlocked.has(b.id));
-}
-
-/** Convenience: count of currently unlocked badges. */
-export function countUnlockedRunBadges(history: RunLog[]): number {
-  return computeAllRunBadges(history).filter(b => b.unlocked).length;
 }

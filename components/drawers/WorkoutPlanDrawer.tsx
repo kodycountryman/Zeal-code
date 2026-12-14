@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, TouchableOpacity, ActivityIndicator } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 
 import Drawer from '@/components/ui/Drawer';
@@ -14,10 +13,10 @@ import { useZealTheme, useAppContext, type WorkoutPlan } from '@/context/AppCont
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
-import { PRO_STYLES_SET, PRO_GOLD, showProGate } from '@/services/proGate';
+import { PRO_GOLD, showProGate } from '@/services/proGate';
 import { WORKOUT_STYLE_COLORS, SEMANTIC, withAlpha, BRAND_ORANGE } from '@/theme/color';
 import { generatePlanSchedule, generateHybridPlanSchedule, generate75HardSchedule, type PlanGenerationInput, type GenerateHybridPlanInput, type DayPrescription } from '@/services/planEngine';
-import { COMMERCIAL_EQUIPMENT_PRESET, HOME_EQUIPMENT_PRESET, ALL_EQUIPMENT_IDS } from '@/mocks/equipmentData';
+import { COMMERCIAL_EQUIPMENT_PRESET, ALL_EQUIPMENT_IDS } from '@/mocks/equipmentData';
 import type { GenerateWorkoutParams } from '@/services/workoutEngine';
 import {
   PLAN_GOALS,

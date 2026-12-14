@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
-import { useZealTheme, useAppContext, AppTheme } from '@/context/AppContext';
+import { useAppContext, AppTheme } from '@/context/AppContext';
 import { LinearGradient } from 'expo-linear-gradient';
 import Drawer from '@/components/ui/Drawer';
 import { GroupedSection, OptionRow, SwitchRow } from '@/components/drawers/GroupedList';

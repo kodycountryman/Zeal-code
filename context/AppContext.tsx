@@ -8,7 +8,7 @@ import { Colors, WORKOUT_STYLE_COLORS, ZEAL_ACCENT_COLORS } from '@/theme/color'
 import type { GeneratedPlanSchedule, DayPrescription, WeekSchedule } from '@/services/planEngine';
 import { generateWorkoutAsync } from '@/services/aiWorkoutGenerator';
 import { generateCoreFinisherFromEngine } from '@/services/workoutEngine';
-import type { PlanGoal, PlanLength, ExperienceLevel as PlanExperienceLevel } from '@/services/planConstants';
+import type { PlanGoal } from '@/services/planConstants';
 import { ALL_EQUIPMENT_IDS, CROSSFIT_EQUIPMENT_PRESET } from '@/mocks/equipmentData';
 import { upgradeEquipment } from '@/services/equipment';
 import { type FitnessLevel } from '@/constants/fitnessLevel';

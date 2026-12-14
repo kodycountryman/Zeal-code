@@ -1,4 +1,3 @@
-import { SPLIT_TO_MUSCLES } from '@/services/engineConstants';
 import { normalizeMuscleGroup } from '@/utils/muscleGroups';
 
 /**
@@ -56,11 +55,6 @@ export function recommendSplit(readiness: Record<string, number> | undefined): S
     .map((m) => ({ m, v: readiness?.[m] ?? 100 }))
     .sort((a, b) => a.v - b.v)[0].m;
   return { split: pick, reason: `${worstMuscle} needs more recovery`, scores };
-}
-
-/** Exercise-level muscles for a resolved Push/Pull/Legs split (used by callers that need them). */
-export function musclesForSplit(split: PPL): string[] {
-  return SPLIT_TO_MUSCLES[split] ?? [];
 }
 
 export { normalizeMuscleGroup };
