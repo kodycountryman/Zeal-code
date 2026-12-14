@@ -212,7 +212,7 @@ export default function OverviewTab() {
       {/* ─── Training load ─── */}
       <GroupedSection
         title="Training load"
-        footer="Weekly volume. Rising bars mean more load; a sudden spike can mean overreaching and a flat run can mean time for a lighter week."
+        hint="Total weight you lifted each week. Rising bars mean more load. A sudden spike can mean overreaching; a flat run can mean time for a lighter week."
       >
         {hasLoad ? (
           <>

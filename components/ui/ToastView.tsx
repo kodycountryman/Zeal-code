@@ -23,9 +23,11 @@ interface ToastViewProps {
   actionLabel?: string;
   onAction?: () => void;
   actionAccessibilityLabel?: string;
+  /** Lines the message may use; default 1. Tips use more. */
+  messageLines?: number;
 }
 
-export default function ToastView({ kind = 'success', title, message, actionLabel, onAction, actionAccessibilityLabel }: ToastViewProps) {
+export default function ToastView({ kind = 'success', title, message, actionLabel, onAction, actionAccessibilityLabel, messageLines = 1 }: ToastViewProps) {
   const { colors, accent, isDark } = useZealTheme();
   const k = KIND[kind];
   return (
@@ -39,7 +41,7 @@ export default function ToastView({ kind = 'success', title, message, actionLabe
       <PlatformIcon name={k.icon} size={20} color={k.color} />
       <View style={styles.body}>
         <Text style={[toastTheme.titleText, { color: colors.text }]}>{title}</Text>
-        {message ? <Text style={[toastTheme.messageText, styles.message, { color: colors.textSecondary }]} numberOfLines={1}>{message}</Text> : null}
+        {message ? <Text style={[toastTheme.messageText, styles.message, { color: colors.textSecondary }]} numberOfLines={messageLines}>{message}</Text> : null}
       </View>
       {actionLabel && onAction ? (
         <Pressable onPress={onAction} hitSlop={12} accessibilityRole="button" accessibilityLabel={actionAccessibilityLabel ?? actionLabel}>

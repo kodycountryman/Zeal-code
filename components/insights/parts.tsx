@@ -23,7 +23,7 @@ export function StatTiles({ items }: { items: { label: string; value: string; co
     <Block style={styles.tilesRow}>
       {items.map((it) => (
         <View key={it.label} style={styles.tile}>
-          <Text style={[styles.tileValue, { color: it.color ?? colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+          <Text style={[styles.tileValue, { color: it.color ?? colors.text }]} numberOfLines={1}>
             {it.value}
           </Text>
           <Text style={[styles.tileLabel, { color: colors.textSecondary }]} numberOfLines={1}>{it.label}</Text>

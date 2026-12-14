@@ -1,10 +1,11 @@
 // SHARED UI: the drawer shell (native sheet on iOS 27, bottom sheet elsewhere) with the standard header
 // and content padding. Look from theme/drawer.ts. Build new drawers with this, not BaseDrawer directly.
-import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Pressable, StyleSheet } from 'react-native';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
 import DrawerHeader from '@/components/drawers/DrawerHeader';
-import { DeepSheetContext } from '@/components/drawers/GroupedList';
+import { DeepSheetContext, HintContext } from '@/components/drawers/GroupedList';
+import ToastView from '@/components/ui/ToastView';
 import { useZealTheme } from '@/context/AppContext';
 import { drawer, drawerNative, DEFAULT_DRAWER_LOOK, type DrawerLook } from '@/theme/drawer';
 
@@ -54,6 +55,14 @@ export default function Drawer({
 }: DrawerProps) {
   const { colors, isDark } = useZealTheme();
   const deepOn = !!deep && isDark;
+  const [hint, setHint] = useState<{ title: string; message: string } | null>(null);
+  const showHint = useCallback((title: string, message: string) => setHint({ title, message }), []);
+  useEffect(() => {
+    if (!hint) return;
+    const t = setTimeout(() => setHint(null), 7000);
+    return () => clearTimeout(t);
+  }, [hint]);
+  useEffect(() => { if (!visible) setHint(null); }, [visible]);
   const header = (
     <View style={headerExtra ? styles.headerWithExtra : undefined}>
       <DrawerHeader title={title} onBack={onBack} onClose={onClose} rightContent={rightContent} onDone={onDone} doneDisabled={doneDisabled} doneTestID={doneTestID} titleColor={titleColor} />
@@ -66,7 +75,11 @@ export default function Drawer({
       onClose={onClose}
       header={header}
       footer={footer}
-      pinnedFooter={pinnedFooter}
+      pinnedFooter={hint ? (
+        <Pressable onPress={() => setHint(null)} style={styles.hint} accessibilityRole="button" accessibilityLabel="Dismiss tip">
+          <ToastView kind="info" title={hint.title} message={hint.message} messageLines={6} />
+        </Pressable>
+      ) : pinnedFooter}
       expand={expand}
       scrollResetKey={scrollResetKey}
       snapPoints={snapPoints}
@@ -78,15 +91,18 @@ export default function Drawer({
       stackBehavior={stackBehavior}
       sheetColor={sheetColor ?? (deepOn ? drawerNative.dark.deepSheet : undefined)}
     >
-      <DeepSheetContext.Provider value={deepOn}>
-        {bleed ? children : <View style={[styles.content, look === 'native' && styles.contentNative]}>{children}</View>}
-      </DeepSheetContext.Provider>
+      <HintContext.Provider value={showHint}>
+        <DeepSheetContext.Provider value={deepOn}>
+          {bleed ? children : <View style={[styles.content, look === 'native' && styles.contentNative]}>{children}</View>}
+        </DeepSheetContext.Provider>
+      </HintContext.Provider>
     </BaseDrawer>
   );
 }
 
 const styles = StyleSheet.create({
   headerWithExtra: { paddingBottom: 12 },
+  hint: { paddingHorizontal: drawer.gutter, paddingBottom: 12 },
   content: { paddingTop: drawer.contentTop, paddingBottom: drawer.contentBottom, paddingHorizontal: drawer.gutter },
   contentNative: {
     paddingTop: drawerNative.contentTop,

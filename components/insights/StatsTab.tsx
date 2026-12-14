@@ -127,7 +127,7 @@ export default function StatsTab() {
 
       {/* ─── Strength balance ─── */}
       {balanceTotal > 0 ? (
-        <GroupedSection title="Strength balance" footer="Where your sets went this month.">
+        <GroupedSection title="Strength balance" hint="Where your sets went this month, split into push, pull and legs. An even split trains the whole body.">
           <Block>
             <View style={styles.balanceBar}>
               {balance.map((b) => (

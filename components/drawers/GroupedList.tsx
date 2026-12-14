@@ -17,6 +17,7 @@ import {
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { IS_IOS_27 } from '@/constants/platform';
 import { useZealTheme } from '@/context/AppContext';
+import { toast } from '@/services/toast';
 import { FONT, IOS_TEXT } from '@/theme/type';
 import type { AppIconName } from '@/constants/iconMap';
 import { drawer as drawerTheme, drawerNative, DEFAULT_PICKER_STYLE } from '@/theme/drawer';
@@ -51,6 +52,9 @@ import Pill from '@/components/ui/Pill';
 /** True inside a drawer that draws a near-black sheet (dark theme only), so its cards use a lighter fill. */
 export const DeepSheetContext = createContext(false);
 
+/** Lets a section's (i) show its tip inside the drawer (the app toast sits behind a native sheet). Set by `Drawer`. */
+export const HintContext = createContext<((title: string, message: string) => void) | null>(null);
+
 function useListLook() {
   const native = useDrawerLook() === 'native';
   const deep = useContext(DeepSheetContext);
@@ -81,10 +85,13 @@ interface GroupedSectionProps {
   groupStyle?: StyleProp<ViewStyle>;
   /** Small control at the right end of the title line, e.g. a List / Map toggle. */
   accessory?: React.ReactNode;
+  /** Adds a small (i) after the title; tapping it shows this text in a toast. For headings that may not explain themselves. */
+  hint?: string;
 }
 
 /** A rounded group of rows with hairline dividers between them. */
-export function GroupedSection({ title, footer, children, style, groupStyle, accessory }: GroupedSectionProps) {
+export function GroupedSection({ title, footer, children, style, groupStyle, accessory, hint }: GroupedSectionProps) {
+  const showHint = useContext(HintContext);
   const { colors } = useZealTheme();
   const look = useListLook();
   const rows = Children.toArray(children);
@@ -92,18 +99,31 @@ export function GroupedSection({ title, footer, children, style, groupStyle, acc
   return (
     <View style={[styles.section, look.native && styles.sectionNative, style]}>
       {title ? (
-        <View style={accessory ? styles.titleRow : undefined}>
-          <Text
-            style={[
-              styles.sectionTitle,
-              look.native && styles.sectionTitleNative,
-              { color: look.native ? colors.textSecondary : colors.textMuted },
-              accessory ? styles.titleInRow : undefined,
-            ]}
-            accessibilityRole="header"
-          >
-            {look.native ? title : title.toUpperCase()}
-          </Text>
+        <View style={accessory || hint ? styles.titleRow : undefined}>
+          <View style={styles.titleLeft}>
+            <Text
+              style={[
+                styles.sectionTitle,
+                look.native && styles.sectionTitleNative,
+                { color: look.native ? colors.textSecondary : colors.textMuted },
+                accessory || hint ? styles.titleInRow : undefined,
+              ]}
+              accessibilityRole="header"
+            >
+              {look.native ? title : title.toUpperCase()}
+            </Text>
+            {hint ? (
+              <Pressable
+                onPress={() => (showHint ? showHint(title, hint) : toast.info(title, hint))}
+                hitSlop={12}
+                accessibilityRole="button"
+                accessibilityLabel={`About ${title}`}
+                style={styles.titleHint}
+              >
+                <PlatformIcon name="info" size={15} color={colors.textMuted} />
+              </Pressable>
+            ) : null}
+          </View>
           {accessory ? <View style={styles.titleAccessory}>{accessory}</View> : null}
         </View>
       ) : null}
@@ -619,6 +639,8 @@ const styles = StyleSheet.create({
   section: { marginBottom: 22 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   titleInRow: { marginBottom: 0 },
+  titleLeft: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+  titleHint: { marginLeft: 8 },
   titleAccessory: { marginRight: drawerNative.rowPaddingH },
   sectionTitle: {
     ...IOS_TEXT.footnote,
