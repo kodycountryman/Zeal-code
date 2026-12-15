@@ -2,7 +2,7 @@ import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import ChoicePrompt from '@/components/ui/ChoicePrompt';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming, withRepeat, withSequence, cancelAnimation, runOnJS } from 'react-native-reanimated';
 import ExpandingPanel, { ROW_GLIDE } from '@/components/ExpandingPanel';
-import DragValueChip from '@/components/DragValueChip';
+import RollingValueBox from '@/components/RollingValueBox';
 import * as Haptics from 'expo-haptics';
 
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Pressable, ActionSheetIOS, LayoutAnimation, Platform, UIManager, RefreshControl, useWindowDimensions, Animated as RNAnimated, PanResponder, TextInput, type ViewStyle } from 'react-native';
@@ -2834,125 +2834,55 @@ export default function WorkoutScreen() {
                       <Text style={[styles.trackSetNumCol, { color: colors.textMuted, fontSize: TYPE_SIZE.callout, fontWeight: '700' as const, textAlign: 'center' as const }]}>
                         {warm ? 'W' : set.setNumber}
                       </Text>
+                      {/* Each box is the wheel, as in Focus mode: flick to roll the number, tap to open three rows. */}
                       {hasWeight && (
-                        isWeightActive && chipInteractive ? (
-                          <TouchableOpacity
-                            onPress={closeChip}
-                            activeOpacity={0.85}
-                            style={{ flex: 2 }}
-                          >
-                            <Animated.View
-                              style={[
-                                {
-                                  borderRadius: radius.sub,
-                                  borderWidth: 1,
-                                  borderColor: `${currentAccent}88`,
-                                  backgroundColor: chipBg,
-                                  alignItems: 'center' as const,
-                                  justifyContent: 'center' as const,
-                                },
-                                chipExpandStyle,
-                              ]}
-                            >
-                              <WheelPicker
-                                values={isDumbbell ? DUMBBELL_WEIGHT_VALUES : WEIGHT_VALUES}
-                                selectedValue={set.weight}
-                                onValueChange={(v) => {
-                                  // The wheel reports where it starts too; only a real change counts.
-                                  if (v === set.weight) return;
-                                  tracking.updateSetLog(ex.id, setIdx, 'weight', v);
-                                  // Offer the new weight to the sets still to do, if any differ
-                                  const remaining = warm ? [] : setsData.filter((s, i) => i > setIdx && !s.done);
-                                  if (remaining.length > 0 && remaining.some(s => s.weight !== v)) {
-                                    offerWeight({ exId: ex.id, setIdx, weight: v });
-                                  } else {
-                                    offerWeight(null);
-                                  }
-                                }}
-                                textColor={valueColor}
-                                mutedColor={mutedWheelColor}
-                                accentColor={currentAccent}
-                                bgColor={themed(workoutInk.wheel, isDark)}
-                                visibleItems={3}
-                              />
-                            </Animated.View>
-                          </TouchableOpacity>
-                        ) : (
-                          // Drag the closed box up or down to change it; tap opens the full wheel.
-                          <DragValueChip
-                            value={set.weight}
-                            values={isDumbbell ? DUMBBELL_WEIGHT_VALUES : WEIGHT_VALUES}
-                            onCommit={(v) => {
-                              tracking.updateSetLog(ex.id, setIdx, 'weight', v);
-                              // Same offer as the open wheel: carry the new weight to the sets still to do
-                              const remaining = warm ? [] : setsData.filter((s, i) => i > setIdx && !s.done);
-                              if (remaining.length > 0 && remaining.some(s => s.weight !== v)) {
-                                offerWeight({ exId: ex.id, setIdx, weight: v });
-                              } else {
-                                offerWeight(null);
-                              }
-                            }}
-                            onTap={() => openChip({ exId: ex.id, setIdx, field: 'weight' })}
-                            interactive={chipInteractive}
-                            height={CHIP_H}
-                            flex={2}
-                            chipBg={chipBg}
-                            borderColor={colors.border}
-                            textColor={valueColor}
-                            chevronColor={`${colors.textMuted}50`}
-                            scrollGesture={scrollGesture}
-                          />
-                        )
-                      )}
-                      {isRepsActive && chipInteractive ? (
-                        <TouchableOpacity
-                          onPress={closeChip}
-                          activeOpacity={0.85}
-                          style={{ flex: 1 }}
-                        >
-                          <Animated.View
-                            style={[
-                              {
-                                borderRadius: radius.sub,
-                                borderWidth: 1,
-                                borderColor: `${currentAccent}88`,
-                                backgroundColor: chipBg,
-                                alignItems: 'center' as const,
-                                justifyContent: 'center' as const,
-                              },
-                              chipExpandStyle,
-                            ]}
-                          >
-                            <WheelPicker
-                              values={repsPickerValues}
-                              selectedValue={set.reps}
-                              onValueChange={(v) => { if (v !== set.reps) tracking.updateSetLog(ex.id, setIdx, 'reps', v); }}
-                              textColor={valueColor}
-                              mutedColor={mutedWheelColor}
-                              accentColor={currentAccent}
-                              bgColor={themed(workoutInk.wheel, isDark)}
-                              visibleItems={3}
-                              formatValue={isHoldForTime ? formatHoldTime : undefined}
-                            />
-                          </Animated.View>
-                        </TouchableOpacity>
-                      ) : (
-                        <DragValueChip
-                          value={set.reps}
-                          values={repsPickerValues}
-                          onCommit={(v) => tracking.updateSetLog(ex.id, setIdx, 'reps', v)}
-                          onTap={() => openChip({ exId: ex.id, setIdx, field: 'reps' })}
+                        <RollingValueBox
+                          value={set.weight}
+                          values={isDumbbell ? DUMBBELL_WEIGHT_VALUES : WEIGHT_VALUES}
+                          onCommit={(v) => {
+                            tracking.updateSetLog(ex.id, setIdx, 'weight', v);
+                            // Offer the new weight to the sets still to do, if any differ
+                            const remaining = warm ? [] : setsData.filter((s, i) => i > setIdx && !s.done);
+                            if (remaining.length > 0 && remaining.some(s => s.weight !== v)) {
+                              offerWeight({ exId: ex.id, setIdx, weight: v });
+                            } else {
+                              offerWeight(null);
+                            }
+                          }}
+                          open={isWeightActive}
+                          onToggle={isWeightActive ? closeChip : () => openChip({ exId: ex.id, setIdx, field: 'weight' })}
                           interactive={chipInteractive}
-                          formatValue={isHoldForTime ? formatHoldTime : undefined}
-                          height={CHIP_H}
-                          flex={1}
+                          rowHeight={CHIP_H}
+                          flex={2}
                           chipBg={chipBg}
                           borderColor={colors.border}
+                          openBorderColor={`${currentAccent}88`}
                           textColor={valueColor}
-                          chevronColor={`${colors.textMuted}50`}
+                          mutedColor={mutedWheelColor}
+                          wheelBg={themed(workoutInk.wheel, isDark)}
+                          expandStyle={chipExpandStyle}
                           scrollGesture={scrollGesture}
                         />
                       )}
+                      <RollingValueBox
+                        value={set.reps}
+                        values={repsPickerValues}
+                        onCommit={(v) => tracking.updateSetLog(ex.id, setIdx, 'reps', v)}
+                        open={isRepsActive}
+                        onToggle={isRepsActive ? closeChip : () => openChip({ exId: ex.id, setIdx, field: 'reps' })}
+                        interactive={chipInteractive}
+                        formatValue={isHoldForTime ? formatHoldTime : undefined}
+                        rowHeight={CHIP_H}
+                        flex={1}
+                        chipBg={chipBg}
+                        borderColor={colors.border}
+                        openBorderColor={`${currentAccent}88`}
+                        textColor={valueColor}
+                        mutedColor={mutedWheelColor}
+                        wheelBg={themed(workoutInk.wheel, isDark)}
+                        expandStyle={chipExpandStyle}
+                        scrollGesture={scrollGesture}
+                      />
                     </View>
                     {logEditMode ? (
                       warm || setsData.length > 1 ? (

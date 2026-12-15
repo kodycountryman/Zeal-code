@@ -24,7 +24,11 @@ interface WheelPickerProps<T extends WheelPickerValue = number> {
   /** Font size of the selected value (others scale with it). Default 22. */
   selectedFontSize?: number;
   scrollEnabled?: boolean;
+  /** Lets a parent drive the wheel itself (its own drag gesture): moves the list to an offset. */
+  scrollRef?: React.MutableRefObject<WheelScroller | null>;
 }
+
+export type WheelScroller = { scrollTo: (offset: number, animated: boolean) => void };
 
 const ITEM_H = 44;
 
@@ -57,9 +61,15 @@ export default function WheelPicker<T extends WheelPickerValue = number>({
   itemHeight = ITEM_H,
   selectedFontSize = 22,
   scrollEnabled = true,
+  scrollRef,
 }: WheelPickerProps<T>) {
   const itemH = itemHeight;
   const listRef = useRef<FlatList<T>>(null);
+  useEffect(() => {
+    if (!scrollRef) return;
+    scrollRef.current = { scrollTo: (offset, animated) => listRef.current?.scrollToOffset({ offset, animated }) };
+    return () => { scrollRef.current = null; };
+  }, [scrollRef]);
   const initIndex = findClosestIndex(values, selectedValue);
   const [selIdx, setSelIdx] = useState<number>(initIndex);
   const lastEmitted = useRef<number>(-1);
