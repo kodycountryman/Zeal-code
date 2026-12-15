@@ -28,7 +28,7 @@ export default function HeartRateSections({ startTime, durationMin, endTime, fal
   return (
     <>
       {traced ? (
-        <GroupedSection title="Heart rate" footer="From your Apple Health readings." style={style} groupStyle={groupStyle}>
+        <GroupedSection title="Heart rate" style={style} groupStyle={groupStyle}>
           <View style={styles.body}>
             <HeartRateTrace samples={heart.samples} start={heart.start} end={heart.end} average={heart.average!} max={heart.max!} />
           </View>
@@ -36,7 +36,7 @@ export default function HeartRateSections({ startTime, durationMin, endTime, fal
       ) : fallback}
 
       {zones.length > 0 ? (
-        <GroupedSection title="Heart rate zones" footer={`Based on a max of ${maxHR} bpm.`} style={style} groupStyle={groupStyle}>
+        <GroupedSection title="Heart rate zones" style={style} groupStyle={groupStyle}>
           <View style={styles.body}>
             <ZoneBars zones={zones} maxHR={maxHR} />
           </View>
@@ -44,7 +44,7 @@ export default function HeartRateSections({ startTime, durationMin, endTime, fal
       ) : null}
 
       {traced && heart.recovery ? (
-        <GroupedSection title="Recovery heart rate" footer="How far your heart rate fell after you finished." style={style} groupStyle={groupStyle}>
+        <GroupedSection title="Recovery heart rate" style={style} groupStyle={groupStyle}>
           <ListRow label="At the finish" value={`${heart.recovery.atFinish} bpm`} />
           {heart.recovery.afterOne !== null ? <ListRow label="After 1 minute" value={drop(heart.recovery.afterOne)} /> : null}
           {heart.recovery.afterTwo !== null ? <ListRow label="After 2 minutes" value={drop(heart.recovery.afterTwo)} /> : null}

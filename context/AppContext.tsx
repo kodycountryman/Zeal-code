@@ -1,4 +1,5 @@
 import createContextHook from '@nkzw/create-context-hook';
+import { resolveAvatarUri } from '@/services/avatarPhoto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Appearance, AppState, useColorScheme } from 'react-native';
@@ -414,7 +415,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
           try {
             const d = JSON.parse(raw);
             if (d.userName) setUserName(d.userName);
-            if (d.userPhotoUri !== undefined) setUserPhotoUri(d.userPhotoUri);
+            if (d.userPhotoUri !== undefined) setUserPhotoUri(resolveAvatarUri(d.userPhotoUri));
             if (d.dateOfBirth !== undefined) setDateOfBirth(d.dateOfBirth);
             if (d.heightFt !== undefined) setHeightFt(d.heightFt);
             if (d.heightIn !== undefined) setHeightIn(d.heightIn);

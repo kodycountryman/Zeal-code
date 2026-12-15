@@ -7,7 +7,7 @@ import {
 } from 'react-native';
 import { GroupedSection, NotesRow } from '@/components/drawers/GroupedList';
 import { drawerNative } from '@/theme/drawer';
-import { space, radiusStep, radius, circle } from '@/theme/shape';
+import { space, radiusStep, radius } from '@/theme/shape';
 import { text } from '@/theme/type';
 import { useZealTheme } from '@/context/AppContext';
 import { useRun } from '@/context/RunContext';
@@ -182,7 +182,7 @@ export default function RunSummary({
         {/* ── Records ── */}
         {recordRows.length > 0 ? (
           <>
-            <Label>RECORDS</Label>
+            <Label>Records</Label>
             <Group>
               {recordRows.map((r, i) => (
                 <View key={r.key} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: divider }]}>
@@ -200,7 +200,7 @@ export default function RunSummary({
         {/* ── Splits ── */}
         {log.splits.length > 0 ? (
           <>
-            <Label>SPLITS</Label>
+            <Label>Splits</Label>
             <Group>
               {log.splits.map((sp, i) => {
                 const share = slowest > fastest ? 0.55 + 0.45 * ((slowest - sp.paceSecondsPerMeter) / (slowest - fastest)) : 0.8;
@@ -220,7 +220,7 @@ export default function RunSummary({
 
         {/* ── Intervals ── */}
         {log.intervalSplits?.length ? (
-          <IntervalSplits splits={log.intervalSplits} units={units} style={styles.flush} groupStyle={winter ? WINTER_GROUP : undefined} />
+          <IntervalSplits splits={log.intervalSplits} units={units} style={styles.section} groupStyle={winter ? WINTER_GROUP : undefined} />
         ) : null}
 
         {/* ── Heart rate and zones ── */}
@@ -228,13 +228,13 @@ export default function RunSummary({
           startTime={log.startTime}
           durationMin={log.durationSeconds / 60}
           endTime={log.endTime}
-          style={styles.flush}
+          style={styles.section}
           groupStyle={winter ? WINTER_GROUP : undefined}
           fallback={
             <>
               {(log.averageHeartRate || log.splits.some((sp) => sp.averageHeartRate)) ? (
                 <>
-                  <Label>HEART RATE</Label>
+                  <Label>Heart rate</Label>
                   <Group>
                     <View style={styles.chartPad}>
                       <HeartRateChart splits={log.splits} averageHeartRate={log.averageHeartRate} maxHeartRate={log.maxHeartRate} />
@@ -247,7 +247,7 @@ export default function RunSummary({
                 if (zones.length === 0) return null;
                 return (
                   <>
-                    <Label>TIME IN HEART RATE ZONES</Label>
+                    <Label>Heart rate zones</Label>
                     <Group>
                       {zones.map((zone, i) => (
                         <View key={zone.label} style={[styles.zoneRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: divider }]}>
@@ -271,7 +271,7 @@ export default function RunSummary({
         {/* ── Pace ── */}
         {log.route.length >= 10 ? (
           <>
-            <Label>PACE</Label>
+            <Label>Pace</Label>
             <Group>
               <View style={styles.chartPad}>
                 <PaceChart
@@ -290,7 +290,7 @@ export default function RunSummary({
         {/* ── Elevation ── */}
         {log.source === 'gps' && log.route.filter((pt) => pt.altitude !== null).length >= 4 ? (
           <>
-            <Label>ELEVATION</Label>
+            <Label>Elevation</Label>
             <Group>
               <View style={styles.chartPad}>
                 <ElevationChart route={log.route} units={units} gain={log.elevationGainMeters} loss={log.elevationLossMeters} />
@@ -300,8 +300,8 @@ export default function RunSummary({
         ) : null}
 
         {/* ── How did it feel ── */}
-        <Label>HOW DID IT FEEL?</Label>
-        <View style={[styles.group, styles.feelRow, { backgroundColor: fill }]}>
+        <Label>How did it feel?</Label>
+        <View style={[styles.feelTrack, { backgroundColor: fill }]}>
           {[1, 2, 3, 4, 5].map((v) => {
             const selected = effectiveRating === v;
             return (
@@ -312,21 +312,16 @@ export default function RunSummary({
                 accessibilityRole="button"
                 accessibilityLabel={`Effort ${v} of 5`}
                 accessibilityState={{ selected }}
-                style={[styles.feelDot, { backgroundColor: selected ? accent : isDark ? drawerNative.dark.groupSolid : colors.cardSecondary }]}
+                style={[styles.feelSegment, selected && { backgroundColor: accent }]}
               >
                 <Text style={[styles.feelText, { color: selected ? ON_ACCENT : colors.text }]}>{v}</Text>
               </TouchableOpacity>
             );
           })}
         </View>
-        <View style={styles.feelEnds}>
-          <Text style={[text.caption, { color: colors.textMuted }]}>Easy</Text>
-          <Text style={[text.caption, { color: colors.textMuted }]}>Brutal</Text>
-        </View>
 
         {/* ── Notes ── */}
-        <Label>NOTES</Label>
-        <GroupedSection style={styles.flush} groupStyle={winter ? WINTER_GROUP : undefined}>
+        <GroupedSection title="Notes" style={styles.section} groupStyle={winter ? WINTER_GROUP : undefined}>
           <NotesRow
             value={effectiveNotes}
             onChangeText={onNotesUpdate}
@@ -352,17 +347,17 @@ const RECORD_LABEL: Record<RunPRType, string> = {
 
 const styles = StyleSheet.create({
   container: { gap: 0 },
-  flush: { marginBottom: 0 },
+  section: { marginBottom: 0, marginTop: drawerNative.sectionGap },
   headBlock: { paddingHorizontal: space[2], gap: 2 },
   eyebrow: { fontSize: TYPE_SIZE.footnote, fontWeight: '600', letterSpacing: 0.6 },
   bigRow: { flexDirection: 'row', alignItems: 'baseline', gap: space[2], marginTop: space[1] },
   bigDistance: { ...text.runHero },
   bigUnit: { fontSize: TYPE_SIZE.title, fontWeight: '600' },
   mapCard: { height: 250, borderRadius: radiusStep.r26, overflow: 'hidden', marginTop: space[4] },
-  tiles: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  tile: { flex: 1, borderRadius: radius.group, paddingVertical: 14, paddingHorizontal: space[2], alignItems: 'center', gap: 3 },
+  tiles: { flexDirection: 'row', gap: 10, marginTop: space[3] },
+  tile: { flex: 1, borderRadius: radius.group, paddingVertical: space[2], paddingHorizontal: space[2], alignItems: 'center' },
   tileValue: { ...text.statNumber },
-  sectionLabel: { fontSize: TYPE_SIZE.footnote, letterSpacing: 0.4, marginTop: drawerNative.sectionGap, marginBottom: space[2], marginLeft: space[2] },
+  sectionLabel: { ...text.headline, marginTop: drawerNative.sectionGap, marginBottom: 10, marginLeft: drawerNative.rowPaddingH },
   group: { borderRadius: radiusStep.r22, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 13, paddingHorizontal: 18, gap: space[3] },
   rowMain: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexShrink: 1 },
@@ -378,8 +373,7 @@ const styles = StyleSheet.create({
   zoneHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   zoneTrack: { height: 8, borderRadius: radiusStep.r4_5, overflow: 'hidden' },
   zoneBar: { height: 8, borderRadius: radiusStep.r4_5 },
-  feelRow: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: space[4], paddingHorizontal: 10 },
-  feelDot: { ...circle(48), alignItems: 'center', justifyContent: 'center' },
-  feelText: { fontSize: TYPE_SIZE.lead, ...FONT.bold },
-  feelEnds: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space[2], marginTop: space[2] },
+  feelTrack: { flexDirection: 'row', borderRadius: radius.group, padding: space[1], gap: space[1] },
+  feelSegment: { flex: 1, height: 36, borderRadius: radius.sub, alignItems: 'center', justifyContent: 'center' },
+  feelText: { fontSize: TYPE_SIZE.body, ...FONT.semibold },
 });

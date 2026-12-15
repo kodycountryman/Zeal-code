@@ -1,11 +1,12 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
-const AVATAR_SIZE = 240;
+// Big enough to fill the profile header edge to edge on a Pro Max (430 pt × 3).
+const AVATAR_SIZE = 1290;
 
 /**
- * Turns a picked photo into a small square JPEG saved in the app's document
+ * Turns a picked photo into a square JPEG saved in the app's document
  * folder (the picker's own copy lives in a cache the system can clear, and is
- * far too large for a navigation-bar button). Returns the new file URI, or the
+ * far larger than the profile header needs). Returns the new file URI, or the
  * original URI if anything fails.
  */
 export async function saveAvatarPhoto(pickedUri: string): Promise<string> {
@@ -33,6 +34,24 @@ export async function saveAvatarPhoto(pickedUri: string): Promise<string> {
   } catch (e) {
     __DEV__ && console.warn('[avatarPhoto] resize/save failed, using original:', e);
     return pickedUri;
+  }
+}
+
+/**
+ * The stored photo URI with today's app folder. iOS gives the app a new data
+ * folder on every update, so a saved absolute path to Documents/avatar goes
+ * stale; rebuild it from the file name. Other URIs (web, Google) pass through.
+ */
+export function resolveAvatarUri(uri: string | null): string | null {
+  if (!uri) return uri;
+  const marker = '/Documents/avatar/';
+  const at = uri.indexOf(marker);
+  if (at < 0) return uri;
+  try {
+    const file = new File(new Directory(Paths.document, 'avatar'), uri.slice(at + marker.length));
+    return file.exists ? file.uri : null;
+  } catch {
+    return uri;
   }
 }
 
