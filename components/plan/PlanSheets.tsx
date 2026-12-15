@@ -6,6 +6,7 @@ import ActivePlanDrawer from '@/components/drawers/ActivePlanDrawer';
 import PlanTypeChooserSheet from '@/components/drawers/PlanTypeChooserSheet';
 import RunPlanBuilderDrawer from '@/components/drawers/RunPlanBuilderDrawer';
 import WorkoutPlanDrawer from '@/components/drawers/WorkoutPlanDrawer';
+import MountWhenOpened from '@/components/MountWhenOpened';
 import { useAppContext, type WorkoutPlan } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 
@@ -25,37 +26,45 @@ export default function PlanSheets() {
 
   return (
     <>
-      <WorkoutPlanDrawer
-        visible={tracking.workoutPlanVisible}
-        onClose={() => { tracking.setWorkoutPlanVisible(false); setEditingPlan(undefined); }}
-        editPlan={editingPlan}
-      />
+      <MountWhenOpened open={tracking.workoutPlanVisible}>
+        <WorkoutPlanDrawer
+          visible={tracking.workoutPlanVisible}
+          onClose={() => { tracking.setWorkoutPlanVisible(false); setEditingPlan(undefined); }}
+          editPlan={editingPlan}
+        />
+      </MountWhenOpened>
 
-      <PlanTypeChooserSheet
-        visible={tracking.planChooserVisible}
-        onClose={() => tracking.setPlanChooserVisible(false)}
-        onSelectWorkout={() => {
-          tracking.setPlanChooserVisible(false);
-          setTimeout(() => tracking.setWorkoutPlanVisible(true), 250);
-        }}
-        onSelectRun={() => {
-          tracking.setPlanChooserVisible(false);
-          setTimeout(() => setRunBuilderVisible(true), 250);
-        }}
-      />
+      <MountWhenOpened open={tracking.planChooserVisible}>
+        <PlanTypeChooserSheet
+          visible={tracking.planChooserVisible}
+          onClose={() => tracking.setPlanChooserVisible(false)}
+          onSelectWorkout={() => {
+            tracking.setPlanChooserVisible(false);
+            setTimeout(() => tracking.setWorkoutPlanVisible(true), 250);
+          }}
+          onSelectRun={() => {
+            tracking.setPlanChooserVisible(false);
+            setTimeout(() => setRunBuilderVisible(true), 250);
+          }}
+        />
+      </MountWhenOpened>
 
-      <RunPlanBuilderDrawer visible={runBuilderVisible} onClose={() => setRunBuilderVisible(false)} />
+      <MountWhenOpened open={runBuilderVisible}>
+        <RunPlanBuilderDrawer visible={runBuilderVisible} onClose={() => setRunBuilderVisible(false)} />
+      </MountWhenOpened>
 
-      <ActivePlanDrawer
-        visible={tracking.activePlanVisible}
-        initialTab={tab}
-        onClose={() => { tracking.setActivePlanVisible(false); setTab(undefined); }}
-        onStartNewPlan={() => tracking.setPlanChooserVisible(true)}
-        onEditPlan={() => {
-          setEditingPlan(ctx.activePlan ?? undefined);
-          tracking.setWorkoutPlanVisible(true);
-        }}
-      />
+      <MountWhenOpened open={tracking.activePlanVisible}>
+        <ActivePlanDrawer
+          visible={tracking.activePlanVisible}
+          initialTab={tab}
+          onClose={() => { tracking.setActivePlanVisible(false); setTab(undefined); }}
+          onStartNewPlan={() => tracking.setPlanChooserVisible(true)}
+          onEditPlan={() => {
+            setEditingPlan(ctx.activePlan ?? undefined);
+            tracking.setWorkoutPlanVisible(true);
+          }}
+        />
+      </MountWhenOpened>
     </>
   );
 }

@@ -10,6 +10,7 @@ import { askChoice, notice } from '@/services/confirm';
 import { drawerNative } from '@/theme/drawer';
 import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import BadgesDrawer from '@/components/drawers/BadgesDrawer';
+import MountWhenOpened from '@/components/MountWhenOpened';
 import InsightsLinkRow from '@/components/insights/InsightsLinkRow';
 import { useAdvent } from '@/components/AdventChallengeCard';
 import AchievementModal, { type Achievement } from '@/components/drawers/AchievementModal';
@@ -331,36 +332,40 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
         </>
       </Drawer>
 
-      <BadgesDrawer
-        visible={badgesOpen && visible}
-        onClose={() => setBadgesOpen(false)}
-        onSharePlan={(medal) => setSharePick({ kind: 'plan', medal })}
-        onShareAdvent={(tier, year) => setSharePick({ kind: 'advent', tier, year })}
-        onOpenMilestones={() => (hasPro ? setAchOpen(true) : showProGate('achievements', openPaywall))}
-      />
+      <MountWhenOpened open={badgesOpen && visible}>
+        <BadgesDrawer
+          visible={badgesOpen && visible}
+          onClose={() => setBadgesOpen(false)}
+          onSharePlan={(medal) => setSharePick({ kind: 'plan', medal })}
+          onShareAdvent={(tier, year) => setSharePick({ kind: 'advent', tier, year })}
+          onOpenMilestones={() => (hasPro ? setAchOpen(true) : showProGate('achievements', openPaywall))}
+        />
+      </MountWhenOpened>
 
-      <Drawer
-        visible={achOpen && visible}
-        onClose={() => setAchOpen(false)}
-        title="Achievements"
-        headerExtra={<InsightsSegments items={ACH_FILTERS} value={achFilter} onChange={setAchFilter} testIDPrefix="ach-filter" />}
-        scrollResetKey={achFilter}
-        groupedBackground
-        resizable
-        openFraction={0.85}
-      >
-        {awards.groups.map((g) => {
-          const items = g.items.filter((a) => achFilter === 'all' || (achFilter === 'earned' ? a.earned : !a.earned));
-          if (items.length === 0) return null;
-          return (
-            <GroupedSection key={g.key} title={g.label}>
-              {items.map((a) => (
-                <AwardRow key={a.id} item={a} onPress={() => openAchievement(a)} testID={`achievement-${a.id}`} />
-              ))}
-            </GroupedSection>
-          );
-        })}
-      </Drawer>
+      <MountWhenOpened open={achOpen && visible}>
+        <Drawer
+          visible={achOpen && visible}
+          onClose={() => setAchOpen(false)}
+          title="Achievements"
+          headerExtra={<InsightsSegments items={ACH_FILTERS} value={achFilter} onChange={setAchFilter} testIDPrefix="ach-filter" />}
+          scrollResetKey={achFilter}
+          groupedBackground
+          resizable
+          openFraction={0.85}
+        >
+          {awards.groups.map((g) => {
+            const items = g.items.filter((a) => achFilter === 'all' || (achFilter === 'earned' ? a.earned : !a.earned));
+            if (items.length === 0) return null;
+            return (
+              <GroupedSection key={g.key} title={g.label}>
+                {items.map((a) => (
+                  <AwardRow key={a.id} item={a} onPress={() => openAchievement(a)} testID={`achievement-${a.id}`} />
+                ))}
+              </GroupedSection>
+            );
+          })}
+        </Drawer>
+      </MountWhenOpened>
 
       <AchievementModal visible={achievementModalVisible} achievement={selectedAchievement} onClose={() => setAchievementModalVisible(false)} />
     </>

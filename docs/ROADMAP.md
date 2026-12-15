@@ -805,6 +805,8 @@ Done when:
 - [ ] Build Workout can be started and finished from the Plus menu on the non-27 path
 - [ ] A written discrepancy list (iOS 27 vs the rest) with each item fixed or parked
 - [ ] Scroll lag checked on the heaviest screens (Home, Workout, Insights) with numbers or a clear before/after
+  - Workout (2026-12-14, `137172e`, `ffb5b78`): screen no longer redraws every second; idle render work 1,830 → 24 ms per 18 s; Log Set redraws only the changed row.
+  - Home (2026-12-14, simulator dev build, React Profiler + Hermes CPU samples, 3 cold starts each): scrolling does almost no JS work (two ~1 ms renders over four swipes, no stalls), so scroll lag on Home is not JS. Start-up was the cost: Home kept ~24 drawers mounted but hidden, and each re-rendered on every shared-state change while data loaded. Hidden drawers are now built on first open (`MountWhenOpened`; Profile stays mounted because it records award dates). First render 263 → ~132 ms, start-up re-renders 301 → ~190 ms total (worst 125 → ~65 ms). One ~500 ms start-up stall remains, spread across first-use module loading (much faster in release) and the visible cards; no single hotspot left. Insights not measured yet.
 
 ### Phase 28: Run, route planner and guided runs
 Status: **BUILT, WAITING on real-phone checks** (was ACTIVE; all 3 waves committed 2026-12-12; owner put Phase 29 first). Waves: 1 module + engine + tests; 2 planner screen, loops, saved routes, entry points (TestFlight build after this wave); 3 guided run, off-route, plan link, gating. Commit and push after each wave.

@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import MountWhenOpened from '@/components/MountWhenOpened';
 import {
   View,
   Text,
@@ -912,17 +913,21 @@ export default function HomeScreen() {
         <View style={styles.bottomSpacer} />
       </ScrollView>
 
-      <StartAnotherWorkoutSheet
-        visible={anotherWorkoutVisible}
-        onClose={() => setAnotherWorkoutVisible(false)}
-        onComplete={() => router.push('/train?mode=workout')}
-      />
+      <MountWhenOpened open={anotherWorkoutVisible}>
+        <StartAnotherWorkoutSheet
+          visible={anotherWorkoutVisible}
+          onClose={() => setAnotherWorkoutVisible(false)}
+          onComplete={() => router.push('/train?mode=workout')}
+        />
+      </MountWhenOpened>
 
-      <StreakBottomSheet
-        visible={streakSheetVisible}
-        streak={streak}
-        onClose={() => setStreakSheetVisible(false)}
-      />
+      <MountWhenOpened open={streakSheetVisible}>
+        <StreakBottomSheet
+          visible={streakSheetVisible}
+          streak={streak}
+          onClose={() => setStreakSheetVisible(false)}
+        />
+      </MountWhenOpened>
 
       <AthleteProfileDrawer
         visible={profileVisible}
@@ -932,122 +937,154 @@ export default function HomeScreen() {
         onOpenSettings={() => setSettingsVisible(true)}
       />
 
-      <AboutMeDrawer
-        visible={aboutMeVisible}
-        onClose={() => setAboutMeVisible(false)}
-      />
+      <MountWhenOpened open={aboutMeVisible}>
+        <AboutMeDrawer
+          visible={aboutMeVisible}
+          onClose={() => setAboutMeVisible(false)}
+        />
+      </MountWhenOpened>
 
-      <SettingsDrawer
-        visible={settingsVisible}
-        onClose={() => setSettingsVisible(false)}
-        onOpenColorTheme={() => setColorThemeVisible(true)}
-        onOpenEquipment={() => setEquipmentVisible(true)}
-        onOpenExerciseCatalog={() => tracking.setExerciseCatalogVisible(true)}
-        onOpenHelpFaq={() => setHelpFaqVisible(true)}
-        onReplayTour={() => {
-          // Close ALL open drawers before starting tour
-          setSettingsVisible(false);
-          setProfileVisible(false);
-          setAboutMeVisible(false);
-          setInsightsVisible(false);
-          setColorThemeVisible(false);
-          setEquipmentVisible(false);
-          setHelpFaqVisible(false);
-          // Phase 4: navigate to the new full-page walkthrough route
-          setTimeout(() => {
-            router.push('/walkthrough');
-          }, 350);
-        }}
-      />
+      <MountWhenOpened open={settingsVisible}>
+        <SettingsDrawer
+          visible={settingsVisible}
+          onClose={() => setSettingsVisible(false)}
+          onOpenColorTheme={() => setColorThemeVisible(true)}
+          onOpenEquipment={() => setEquipmentVisible(true)}
+          onOpenExerciseCatalog={() => tracking.setExerciseCatalogVisible(true)}
+          onOpenHelpFaq={() => setHelpFaqVisible(true)}
+          onReplayTour={() => {
+            // Close ALL open drawers before starting tour
+            setSettingsVisible(false);
+            setProfileVisible(false);
+            setAboutMeVisible(false);
+            setInsightsVisible(false);
+            setColorThemeVisible(false);
+            setEquipmentVisible(false);
+            setHelpFaqVisible(false);
+            // Phase 4: navigate to the new full-page walkthrough route
+            setTimeout(() => {
+              router.push('/walkthrough');
+            }, 350);
+          }}
+        />
+      </MountWhenOpened>
 
-      <ColorThemeDrawer
-        visible={colorThemeVisible}
-        onClose={() => setColorThemeVisible(false)}
-      />
+      <MountWhenOpened open={colorThemeVisible}>
+        <ColorThemeDrawer
+          visible={colorThemeVisible}
+          onClose={() => setColorThemeVisible(false)}
+        />
+      </MountWhenOpened>
 
-      <EquipmentDrawer
-        visible={equipmentVisible}
-        onClose={() => setEquipmentVisible(false)}
-      />
+      <MountWhenOpened open={equipmentVisible}>
+        <EquipmentDrawer
+          visible={equipmentVisible}
+          onClose={() => setEquipmentVisible(false)}
+        />
+      </MountWhenOpened>
 
-      <AllActivityDrawer visible={allActivityVisible} onClose={() => setAllActivityVisible(false)} initialTab="calendar" />
+      <MountWhenOpened open={allActivityVisible}>
+        <AllActivityDrawer visible={allActivityVisible} onClose={() => setAllActivityVisible(false)} initialTab="calendar" />
+      </MountWhenOpened>
       <WorkoutLogDetail />
       <PostWorkoutSheet />
-      <TrainingScoreSheet visible={scoreSheetVisible} onClose={() => setScoreSheetVisible(false)} result={scoreResult} />
+      <MountWhenOpened open={scoreSheetVisible}>
+        <TrainingScoreSheet visible={scoreSheetVisible} onClose={() => setScoreSheetVisible(false)} result={scoreResult} />
+      </MountWhenOpened>
 
-      <InsightsDrawer
-        visible={insightsVisible}
-        onClose={() => setInsightsVisible(false)}
-      />
+      <MountWhenOpened open={insightsVisible}>
+        <InsightsDrawer
+          visible={insightsVisible}
+          onClose={() => setInsightsVisible(false)}
+        />
+      </MountWhenOpened>
 
-      <BuildWorkoutDrawer
-        visible={tracking.buildWorkoutVisible}
-        onClose={() => tracking.setBuildWorkoutVisible(false)}
-        onLoadWorkout={handleLoadSavedWorkout}
-      />
+      <MountWhenOpened open={tracking.buildWorkoutVisible}>
+        <BuildWorkoutDrawer
+          visible={tracking.buildWorkoutVisible}
+          onClose={() => tracking.setBuildWorkoutVisible(false)}
+          onLoadWorkout={handleLoadSavedWorkout}
+        />
+      </MountWhenOpened>
 
-      <ExerciseCatalogDrawer
-        visible={tracking.exerciseCatalogVisible}
-        onClose={() => tracking.setExerciseCatalogVisible(false)}
-        onBack={() => tracking.setExerciseCatalogVisible(false)}
-      />
+      <MountWhenOpened open={tracking.exerciseCatalogVisible}>
+        <ExerciseCatalogDrawer
+          visible={tracking.exerciseCatalogVisible}
+          onClose={() => tracking.setExerciseCatalogVisible(false)}
+          onBack={() => tracking.setExerciseCatalogVisible(false)}
+        />
+      </MountWhenOpened>
 
-      <RunActivePlanDrawer
-        visible={runActivePlanVisible}
-        onClose={() => setRunActivePlanVisible(false)}
-        onSelectDay={handlePreviewRunPlanDay}
-      />
+      <MountWhenOpened open={runActivePlanVisible}>
+        <RunActivePlanDrawer
+          visible={runActivePlanVisible}
+          onClose={() => setRunActivePlanVisible(false)}
+          onSelectDay={handlePreviewRunPlanDay}
+        />
+      </MountWhenOpened>
 
-      <HelpFaqDrawer
-        visible={helpFaqVisible}
-        onClose={() => setHelpFaqVisible(false)}
-        onBack={() => setHelpFaqVisible(false)}
-      />
+      <MountWhenOpened open={helpFaqVisible}>
+        <HelpFaqDrawer
+          visible={helpFaqVisible}
+          onClose={() => setHelpFaqVisible(false)}
+          onBack={() => setHelpFaqVisible(false)}
+        />
+      </MountWhenOpened>
 
-      <WorkoutPreviewModal
-        visible={previewVisible}
-        onClose={() => setPreviewVisible(false)}
-        onGoToWorkout={() => router.push('/train?mode=workout')}
-      />
+      <MountWhenOpened open={previewVisible}>
+        <WorkoutPreviewModal
+          visible={previewVisible}
+          onClose={() => setPreviewVisible(false)}
+          onGoToWorkout={() => router.push('/train?mode=workout')}
+        />
+      </MountWhenOpened>
 
-      <PlanWorkoutSheet
-        visible={planSheetVisible}
-        targetDate={planSheetDate}
-        onClose={() => {
-          setPlanSheetVisible(false);
-          setPlanSheetDate(null);
-        }}
-      />
+      <MountWhenOpened open={planSheetVisible}>
+        <PlanWorkoutSheet
+          visible={planSheetVisible}
+          targetDate={planSheetDate}
+          onClose={() => {
+            setPlanSheetVisible(false);
+            setPlanSheetDate(null);
+          }}
+        />
+      </MountWhenOpened>
 
-      <PlanDayPreviewDrawer
-        visible={planDayPreviewVisible}
-        onClose={() => {
-          setPlanDayPreviewVisible(false);
-          setPlanDayPreviewDay(null);
-        }}
-        onClosePlan={() => {
-          setPlanDayPreviewVisible(false);
-          setPlanDayPreviewDay(null);
-        }}
-        day={planDayPreviewDay}
-      />
+      <MountWhenOpened open={planDayPreviewVisible}>
+        <PlanDayPreviewDrawer
+          visible={planDayPreviewVisible}
+          onClose={() => {
+            setPlanDayPreviewVisible(false);
+            setPlanDayPreviewDay(null);
+          }}
+          onClosePlan={() => {
+            setPlanDayPreviewVisible(false);
+            setPlanDayPreviewDay(null);
+          }}
+          day={planDayPreviewDay}
+        />
+      </MountWhenOpened>
 
-      <DayLogsSheet
-        visible={dayLogsVisible}
-        onClose={() => setDayLogsVisible(false)}
-        dateStr={dayLogsDate ?? ''}
-        events={dayLogsEvents}
-        onSelectEvent={handleSelectDayEvent}
-      />
+      <MountWhenOpened open={dayLogsVisible}>
+        <DayLogsSheet
+          visible={dayLogsVisible}
+          onClose={() => setDayLogsVisible(false)}
+          dateStr={dayLogsDate ?? ''}
+          events={dayLogsEvents}
+          onSelectEvent={handleSelectDayEvent}
+        />
+      </MountWhenOpened>
 
-      <RunLogDrawer
-        visible={runLogVisible}
-        onClose={() => {
-          setRunLogVisible(false);
-          setSelectedRunId(null);
-        }}
-        runId={selectedRunId}
-      />
+      <MountWhenOpened open={runLogVisible}>
+        <RunLogDrawer
+          visible={runLogVisible}
+          onClose={() => {
+            setRunLogVisible(false);
+            setSelectedRunId(null);
+          }}
+          runId={selectedRunId}
+        />
+      </MountWhenOpened>
 
       {/* Pro style intro, once, for a Pro style picked during onboarding */}
       <PopupCard
