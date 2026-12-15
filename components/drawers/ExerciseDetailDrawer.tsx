@@ -20,12 +20,17 @@ import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { showProGate } from '@/services/proGate';
 import { useWorkoutTracking, type WorkoutLog } from '@/context/WorkoutTrackingContext';
-import { WORKOUT_STYLE_COLORS, SEMANTIC, withAlpha, ON_ACCENT, MUSCLE_MAP } from '@/theme/color';
+import { WORKOUT_STYLE_COLORS, withAlpha, ON_ACCENT, MUSCLE_MAP, DISLIKE, DEMO_BG, WHITE } from '@/theme/color';
+import Blur from '@/components/ui/Blur';
 import type { WorkoutExercise } from '@/services/workoutEngine';
 import { getZealExerciseDatabase } from '@/mocks/exerciseDatabase';
 import { drawerNative } from '@/theme/drawer';
 import { radius, space } from '@/theme/shape';
 import { text } from '@/theme/type';
+
+/** The page overlaps the demo's bottom by this much; LIP_BAND of it shows as the glass band. */
+const LIP_OVERLAP = 44;
+const LIP_BAND = 7;
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -412,16 +417,25 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
   const currentOrmStr = estimate1RM(exercise.suggestedWeight, exercise.reps);
 
   const mediaUrl = exercise.mediaUrl || dbEx?.media_url || '';
-  const heroSize = Math.min(width - drawerNative.gutter * 2, 360);
+  // Full sheet width; the demos are square.
+  const heroWidth = width;
 
+  // The map sits on its own darker backdrop (same as Workout Complete) so the body reads against it.
+  const mapTone = MUSCLE_MAP[isDark ? 'dark' : 'light'];
   const mapProps = {
     primary: primaryMuscles,
     secondary: secondaryMuscles,
     accent: styleAccent,
-    base: MUSCLE_MAP[isDark ? 'dark' : 'light'].silhouette,
-    idle: MUSCLE_MAP[isDark ? 'dark' : 'light'].idle,
+    base: mapTone.silhouette,
+    idle: mapTone.idle,
     labelColor: colors.textMuted,
   };
+
+  const mapHero = (
+    <View style={[styles.heroFallback, { backgroundColor: mapTone.card }]}>
+      <MuscleMap {...mapProps} figureWidth={Math.round(heroWidth * 0.3)} />
+    </View>
+  );
 
   const subtitle = [
     primaryMuscles.slice(0, 3).map(titleCase).join(', '),
@@ -443,25 +457,27 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
         </TouchableOpacity>
       </DrawerHeaderButton>
       <DrawerHeaderButton
-        symbol={isLiked ? 'hand.thumbsup.fill' : 'hand.thumbsup'}
+        symbol={isLiked ? 'heart.fill' : 'heart'}
         kind={isLiked ? 'primary' : 'secondary'}
-        tint={isLiked ? SEMANTIC.success : undefined}
+        prominent={isLiked}
+        tint={isLiked ? accent : undefined}
         onPress={() => handlePrefToggle('liked')}
         testID="exercise-like"
       >
-        <TouchableOpacity onPress={() => handlePrefToggle('liked')} hitSlop={8} style={[styles.fallbackBtn, isLiked && { backgroundColor: withAlpha(SEMANTIC.success, 0.13) }]} accessibilityLabel="Like">
-          <PlatformIcon name="thumbs-up" size={16} color={isLiked ? SEMANTIC.success : colors.textMuted} strokeWidth={2} />
+        <TouchableOpacity onPress={() => handlePrefToggle('liked')} hitSlop={8} style={[styles.fallbackBtn, isLiked && { backgroundColor: withAlpha(accent, 0.18) }]} accessibilityLabel="Like">
+          <PlatformIcon name="heart" size={16} color={isLiked ? accent : colors.textMuted} strokeWidth={2} fill={isLiked ? accent : undefined} />
         </TouchableOpacity>
       </DrawerHeaderButton>
       <DrawerHeaderButton
-        symbol={isDisliked ? 'hand.thumbsdown.fill' : 'hand.thumbsdown'}
+        symbol={isDisliked ? 'minus.circle.fill' : 'minus.circle'}
         kind={isDisliked ? 'primary' : 'secondary'}
-        tint={isDisliked ? SEMANTIC.danger : undefined}
+        prominent={isDisliked}
+        tint={isDisliked ? DISLIKE : undefined}
         onPress={() => handlePrefToggle('disliked')}
         testID="exercise-dislike"
       >
-        <TouchableOpacity onPress={() => handlePrefToggle('disliked')} hitSlop={8} style={[styles.fallbackBtn, isDisliked && { backgroundColor: withAlpha(SEMANTIC.danger, 0.13) }]} accessibilityLabel="Dislike">
-          <PlatformIcon name="thumbs-down" size={16} color={isDisliked ? SEMANTIC.danger : colors.textMuted} strokeWidth={2} />
+        <TouchableOpacity onPress={() => handlePrefToggle('disliked')} hitSlop={8} style={[styles.fallbackBtn, isDisliked && { backgroundColor: withAlpha(DISLIKE, 0.18) }]} accessibilityLabel="Dislike">
+          <PlatformIcon name="minus-circle" size={16} color={isDisliked ? DISLIKE : colors.textMuted} strokeWidth={2} />
         </TouchableOpacity>
       </DrawerHeaderButton>
     </View>
@@ -471,27 +487,33 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
     <Drawer
       visible={visible}
       onClose={onClose}
-      title="Exercise"
+      title=""
       rightContent={headerActions}
       stackBehavior="push"
       groupedBackground
+      bleed
+      overlayHeader
+      overlayFadeAfter={heroWidth - LIP_OVERLAP}
     >
-        {/* ── Media hero: looping demo, or a muscle map when there isn't one ── */}
-        <View style={{ width: heroSize, alignSelf: 'center' }}>
-          <ExerciseAnimationView
-            mediaUrl={mediaUrl}
-            exerciseName={exercise.name}
-            cardBg={colors.card}
-            radius={drawerNative.groupRadius}
-            marginBottom={0}
-            fade={false}
-            fallback={
-              <View style={[styles.heroFallback, { backgroundColor: colors.card }]}>
-                <MuscleMap {...mapProps} figureWidth={Math.min(110, heroSize * 0.3)} />
-              </View>
-            }
-          />
+        {/* ── Media hero: the demo runs edge to edge from the sheet's top; a muscle map when there's no demo ── */}
+        <View style={{ width: heroWidth, height: heroWidth, backgroundColor: mediaUrl ? DEMO_BG : mapTone.card }}>
+          {mediaUrl ? (
+            <ExerciseAnimationView
+              mediaUrl={mediaUrl}
+              exerciseName={exercise.name}
+              cardBg={DEMO_BG}
+              radius={0}
+              marginBottom={0}
+              fade={false}
+              fallback={mapHero}
+            />
+          ) : mapHero}
         </View>
+
+        {/* ── The page slides up over the demo's bottom, its rounded top finished by a thin glass band ── */}
+        <View style={styles.lipWrap}>
+          <Blur intensity={40} tint={isDark ? 'dark' : 'light'} style={[styles.lip, { backgroundColor: withAlpha(WHITE, 0.16), borderTopColor: withAlpha(WHITE, 0.7) }]} />
+          <View style={[styles.panel, { backgroundColor: colors.background }]}>
 
         {/* ── Title ── */}
         <View style={styles.titleBlock}>
@@ -514,7 +536,7 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
         {/* ── Muscles ── */}
         <GroupedSection title="Muscles worked">
           {mediaUrl ? (
-            <View style={styles.mapWrap}>
+            <View style={[styles.mapWrap, { backgroundColor: mapTone.card }]}>
               <MuscleMap {...mapProps} figureWidth={120} />
             </View>
           ) : null}
@@ -546,6 +568,8 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
         {primaryAction ? (
           <Button label={primaryAction.label} onPress={primaryAction.onPress} size="lg" fullWidth testID="exercise-primary-action" />
         ) : null}
+          </View>
+        </View>
     </Drawer>
   );
 }
@@ -567,7 +591,19 @@ const styles = StyleSheet.create({
   fallbackBtn: { width: 34, height: 34, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
   fallbackShare: { height: 34, paddingHorizontal: space[2], alignItems: 'center', justifyContent: 'center' },
   heroFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  titleBlock: { marginTop: space[4], marginBottom: drawerNative.sectionGap, paddingHorizontal: space[1] },
+  // How far the page rises over the demo, and the glass band showing above it.
+  lipWrap: { marginTop: -LIP_OVERLAP },
+  lip: {
+    position: 'absolute', top: 0, left: 0, right: 0, height: LIP_OVERLAP,
+    borderTopLeftRadius: radius.card + LIP_BAND, borderTopRightRadius: radius.card + LIP_BAND,
+    borderTopWidth: StyleSheet.hairlineWidth, overflow: 'hidden',
+  },
+  panel: {
+    marginTop: LIP_BAND,
+    borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card,
+    paddingHorizontal: drawerNative.gutter, paddingTop: space[5], paddingBottom: drawerNative.contentBottom,
+  },
+  titleBlock: { marginBottom: drawerNative.sectionGap, paddingHorizontal: space[1] },
   exerciseName: { ...text.largeTitle },
   subtitle: { ...text.subhead, marginTop: space[1] },
   stepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space[3], paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: space[3] },

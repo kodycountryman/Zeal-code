@@ -6,7 +6,7 @@ import {
   ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsUpDown, Circle, ClipboardList,
   Clock, Compass, Copy, Crown, Download, Dumbbell, FileText, Flag, Flame, Footprints,
   GripVertical, Hammer, Heart, HeartPulse, HelpCircle, Home, Hourglass, Info, Layers,
-  Leaf, Lightbulb, Link2, ListChecks, Lock, LogIn, LogOut, Medal, MessageCircle, Minus, MoreHorizontal,
+  Leaf, Lightbulb, Link2, ListChecks, Lock, LogIn, LogOut, Medal, MessageCircle, Minus, CircleMinus, MoreHorizontal,
   Moon, Mountain, MousePointerClick, Move, Palette, Pause, Pencil, PersonStanding,
   PartyPopper, Play, PlayCircle, Plus, RefreshCw, Repeat2, RotateCcw, Save, Scale, Search,
   Settings, Settings2, Share as ShareIcon, Square, Shield, Shuffle, Skull, SlidersHorizontal, Snowflake, Sparkles,
@@ -27,7 +27,7 @@ export type AppIconName =
   | 'clock' | 'compass' | 'copy' | 'crown' | 'download' | 'dumbbell' | 'file-text' | 'flag' | 'flame'
   | 'figure-run' | 'footprints' | 'grip-vertical' | 'hammer' | 'heart' | 'heart-pulse' | 'help-circle'
   | 'home' | 'hourglass' | 'info' | 'layers' | 'leaf' | 'lightbulb' | 'link' | 'list-checks' | 'lock'
-  | 'log-in' | 'log-out' | 'medal' | 'message-circle' | 'minus' | 'more-horizontal' | 'moon' | 'mountain' | 'mouse-pointer-click'
+  | 'log-in' | 'log-out' | 'medal' | 'message-circle' | 'minus' | 'minus-circle' | 'more-horizontal' | 'moon' | 'mountain' | 'mouse-pointer-click'
   | 'move' | 'palette' | 'pause' | 'pencil' | 'person-standing' | 'play' | 'play-circle'
   | 'plus' | 'refresh' | 'repeat' | 'rotate-ccw' | 'save' | 'share' | 'stop' | 'scale' | 'search' | 'settings'
   | 'settings-2' | 'shield' | 'skull' | 'sliders-horizontal' | 'snowflake' | 'sparkles'
@@ -109,6 +109,7 @@ export const SF_SYMBOL_MAP: Record<AppIconName, string> = {
   'medal':                  'medal',
   'message-circle':         'message.circle',
   'minus':                  'minus',
+  'minus-circle':           'minus.circle',
   'more-horizontal':        'ellipsis',
   'moon':                   'moon',
   'mouse-pointer-click':    'hand.tap',
@@ -229,6 +230,7 @@ export const LUCIDE_MAP: Record<AppIconName, LucideIcon> = {
   'medal':              Medal,
   'message-circle':     MessageCircle,
   'minus':              Minus,
+  'minus-circle':       CircleMinus,
   'more-horizontal':    MoreHorizontal,
   'moon':               Moon,
   'mouse-pointer-click': MousePointerClick,

@@ -55,7 +55,7 @@ export const DeepSheetContext = createContext(false);
 /** Lets a section's (i) show its tip inside the drawer (the app toast sits behind a native sheet). Set by `Drawer`. */
 export const HintContext = createContext<((title: string, message: string) => void) | null>(null);
 
-function useListLook() {
+export function useListLook() {
   const native = useDrawerLook() === 'native';
   const deep = useContext(DeepSheetContext);
   const { colors, isDark } = useZealTheme();

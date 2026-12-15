@@ -947,6 +947,27 @@ Done when:
 - [ ] Waves 2 and 3 built and seen
 - [ ] `tsc`, `audit:theme`, `audit:drawers`, `audit:runs`, `check:release` pass
 
+### Phase 40: Exercise catalog redesign (iOS style)
+Status: **ACTIVE** (owner asked 2026-12-14, after signing off Phase 36; Phase 37 share cards waits).
+
+Owner asks: redesign the exercise catalog all the way to a native iOS look; give the muscle map in each exercise drawer real contrast.
+
+Owner decisions (2026-12-14): drill-down pages like iOS Settings (muscle groups list, tap one for its page grouped by equipment); rows show name and a gray "muscles · compound/isolation" line, with a small glyph only when liked or disliked; like and dislike by swipe (right like, left dislike, Clear on a marked one) plus a long-press menu; filters: an equipment pull-down (My equipment / All, and which kinds), Liked and Disliked lists, and a Compound / Isolation switch on each group page. The current Muscle groups / Equipment switch goes. Demo framing: owner tried a blurred-fill version and chose to keep the plain edge-to-edge demo (2026-12-14); a demo that runs out of frame gets its GIF replaced instead.
+
+Done so far:
+- Muscle map contrast (2026-12-14, not committed): the exercise drawer's "Muscles worked" map and its no-video hero now sit on the near-black `MUSCLE_MAP.card` backdrop, the same as Workout Complete. Seen on the simulator.
+- Artboard (2026-12-14): https://claude.ai/artifact/9ioBMUBA8znttAwy1DUcvF with five screens: catalog home, a muscle group page, swipe actions and long-press menu, the filter menu, and the Liked list. **Approved by the owner 2026-12-14 ("perfect").**
+- Exercise drawer redesign added to this phase (owner 2026-12-14): the demo header should run almost edge to edge with a top bleed, finished by a thin glass rim that rounds it off. Options on the same canvas; **owner picked A, the glass lip (2026-12-14)**: demo full width from the sheet's top edge, close/share/like/dislike as glass circles over it, the page sliding up over its bottom with a thin frosted band around its rounded top, large title below.
+
+Done when:
+- [x] Owner approves the artboard
+- [x] Owner picks an exercise drawer header (A, glass lip)
+- [x] Exercise drawer header built (2026-12-14, not signed off): demo full width from the sheet's top (`Drawer overlayHeader`, buttons float as glass circles), page slides up over it with a thin frosted band (`LIP_OVERLAP`/`LIP_BAND`, shared `Blur`), muscle map hero when there's no demo, liked/disliked buttons fill blue/orange (`DISLIKE` token), content fades under the buttons once the demo has scrolled away. Stretch on pull not possible: pulling down at the top drags the native sheet closed. Seen on the simulator with a photo demo, a white GIF and no demo
+- [x] Catalog rebuilt on the shared drawer pieces as drill-down pages, with swipe like/dislike, filters and Liked/Disliked lists (2026-12-14, not signed off; `ExerciseCatalogDrawer.tsx`). Home: search, Liked/Disliked counts, muscle groups. Group page: All/Compound/Isolation switch with counts, sections by equipment. Rows: name + muscles/equipment · compound/isolation, blue heart / orange minus, swipe right like, left dislike (Clear on a marked one), long press for Like / Dislike / View exercise. Equipment filter is the native pull-down from the header (All, My equipment, or one kind at a time: the native menu picks one option, so it is single-choice rather than the artboard's several ticks); the button turns blue while on. Old Muscle groups / Equipment switch removed. Seen on the simulator: every page, a swipe each way (data restored), the filter, search, long press, opening an exercise
+- [x] Search still finds exercises across every group (results grouped by muscle)
+- [ ] Muscle map contrast signed off
+- [ ] `tsc`, `audit:theme`, `audit:drawers` pass
+
 ### Phase 36: Remodel the finish screens and Insights (was 34)
 Status: **SIGNED OFF** (owner, 2026-12-14). Built and committed, not signed off: floating action bar, Workout Complete and saved workout (one drawer), Run History list, post-run and saved run (one drawer), Athlete Profile Badges card, all four Insights tabs (Overview, Strength, Running, Awards), and quick links. Quick links (2026-12-14, owner's choices: a row at the bottom, Insights stacks on top, free users see a crown that opens the upgrade prompt): Workout Complete and a saved workout open Strength; the run drawer (post-run and saved) and Run History open Running; the Athlete Profile and the Badges drawer open Awards (`InsightsLinkRow`, `InsightsDrawer initialTab`). A run opened from inside Insights has no link back. All five checked on the simulator; the free-user crown path was not (DEV_FORCE_PRO on). Not seen on a phone: post-run drawer with a live run, timer ring, light theme, Android. Done alongside, outside the phase at the owner's request (2026-12-14): workout list rows slide open and closed, closed weight and reps boxes can be dragged to change, focus-mode wheel closes on tap, faster row open (commits ad7dd89 and earlier perf commits).
 

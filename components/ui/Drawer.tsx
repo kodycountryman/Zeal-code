@@ -47,11 +47,15 @@ interface DrawerProps {
   sheetColor?: string;
   titleColor?: string;
   bleed?: boolean;
+  /** Float the header buttons over the content, which starts at the sheet's top edge (pair with bleed). */
+  overlayHeader?: boolean;
+  /** With overlayHeader: past this scroll distance, fade the content out under the floating buttons. */
+  overlayFadeAfter?: number;
 }
 
 export default function Drawer({
   visible, onClose, title, onBack, rightContent, headerExtra, children, footer, pinnedFooter,
-  expand, scrollResetKey, snapPoints, hasTextInput, groupedBackground = false, look = DEFAULT_DRAWER_LOOK, onDone, doneDisabled, doneTestID, resizable, openFraction, stackBehavior, sheetColor, titleColor, bleed, deep,
+  expand, scrollResetKey, snapPoints, hasTextInput, groupedBackground = false, look = DEFAULT_DRAWER_LOOK, onDone, doneDisabled, doneTestID, resizable, openFraction, stackBehavior, sheetColor, titleColor, bleed, deep, overlayHeader, overlayFadeAfter,
 }: DrawerProps) {
   const { colors, isDark } = useZealTheme();
   const deepOn = !!deep && isDark;
@@ -90,6 +94,8 @@ export default function Drawer({
       openFraction={openFraction}
       stackBehavior={stackBehavior}
       sheetColor={sheetColor ?? (deepOn ? drawerNative.dark.deepSheet : undefined)}
+      overlayHeader={overlayHeader}
+      overlayFadeAfter={overlayFadeAfter}
     >
       <HintContext.Provider value={showHint}>
         <DeepSheetContext.Provider value={deepOn}>

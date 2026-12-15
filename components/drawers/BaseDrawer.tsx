@@ -41,6 +41,8 @@ const UNMEASURED_FRACTION = 0.6;
 const SHEET_TOP_PADDING = 18;
 // Gap kept between the top of the screen safe area and a fully open sheet.
 const FULL_TOP_MARGIN = 10;
+// How far a floating header's fade runs below its buttons.
+const OVERLAY_FADE_TAIL = 20;
 
 interface BaseDrawerProps {
   visible: boolean;
@@ -68,6 +70,13 @@ interface BaseDrawerProps {
   resizable?: boolean;
   /** With resizable: open at this share of the screen height (0-1) instead of the medium detent. */
   openFraction?: number;
+  /**
+   * Float the header (close and action buttons) over the content, which then starts at the
+   * sheet's top edge. For drawers whose content opens with full-bleed artwork (the exercise demo).
+   */
+  overlayHeader?: boolean;
+  /** With overlayHeader: past this scroll distance (the artwork's height), content fades out under the buttons. */
+  overlayFadeAfter?: number;
 }
 
 /**
@@ -121,6 +130,8 @@ function NativeSheetDrawer({
   look = DEFAULT_DRAWER_LOOK,
   resizable = false,
   openFraction,
+  overlayHeader = false,
+  overlayFadeAfter,
 }: BaseDrawerProps) {
   const { colors } = useZealTheme();
   const surface = useNativeSurface();
@@ -153,14 +164,15 @@ function NativeSheetDrawer({
     // still sliding in), use a neutral mid height.
     if (contentHeight <= 0) return [SCREEN_HEIGHT * UNMEASURED_FRACTION];
 
-    const own = SHEET_TOP_PADDING + headerHeight + contentHeight + pinnedHeight;
+    // A floating header sits over the content, so it adds no height of its own.
+    const own = (overlayHeader ? 0 : SHEET_TOP_PADDING + headerHeight) + contentHeight + pinnedHeight;
     // A picker page with a longer list than the drawer makes the sheet taller while it's open.
     const fit = picker.isOpen
       ? Math.max(own, SHEET_TOP_PADDING + pickerHeaderHeight + pickerContentHeight + insets.bottom)
       : own;
     const fullViewport = SCREEN_HEIGHT - Math.max(insets.top, 0) - FULL_TOP_MARGIN;
     return fit < fullViewport ? [fit] : ['large'];
-  }, [resizable, openFraction, expand, headerHeight, contentHeight, pinnedHeight, insets.top, insets.bottom, picker.isOpen, pickerHeaderHeight, pickerContentHeight]);
+  }, [resizable, openFraction, expand, overlayHeader, headerHeight, contentHeight, pinnedHeight, insets.top, insets.bottom, picker.isOpen, pickerHeaderHeight, pickerContentHeight]);
 
   // Reset measurements so the drawer re-fits on the next open. This runs from the
   // Modal's onDismiss (after the close animation has finished), not when `visible`
@@ -191,7 +203,11 @@ function NativeSheetDrawer({
       keyboardShouldPersistTaps="handled"
       contentInsetAdjustmentBehavior="never"
       onContentSizeChange={(_w, h) => setContentHeight(h)}
-      onScroll={look === 'native' ? (e) => setScrolled(e.nativeEvent.contentOffset.y > 2) : undefined}
+      onScroll={look === 'native' ? (e) => {
+        const y = e.nativeEvent.contentOffset.y;
+        // A floating header only needs its fade once the artwork under it has scrolled away.
+        setScrolled(overlayHeader ? overlayFadeAfter !== undefined && y > overlayFadeAfter : y > 2);
+      } : undefined}
       scrollEventThrottle={look === 'native' ? 16 : undefined}
       style={pinnedFooter ? { flexShrink: 1 } : undefined}
       contentContainerStyle={{ paddingBottom: pinnedFooter ? 0 : insets.bottom }}
@@ -205,7 +221,7 @@ function NativeSheetDrawer({
     <View
       style={[
         styles.nativeSheet,
-        { backgroundColor: bodyColor, paddingTop: SHEET_TOP_PADDING },
+        { backgroundColor: bodyColor, paddingTop: overlayHeader ? 0 : SHEET_TOP_PADDING },
       ]}
     >
       <View style={styles.flex}>
@@ -218,18 +234,27 @@ function NativeSheetDrawer({
           pointerEvents={picker.isOpen ? 'none' : 'auto'}
           accessibilityElementsHidden={picker.isOpen}
         >
-          {header ? (
+          {header && !overlayHeader ? (
             <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>{header}</View>
           ) : null}
           {look === 'native' ? (
             <View style={styles.flex}>
               {scroller}
-              {scrolled ? (
+              {scrolled && !overlayHeader ? (
                 // Content fades out under the header instead of being cut off.
                 <LinearGradient
                   pointerEvents="none"
                   colors={[fadeColor, `${fadeColor}00`]}
                   style={styles.headerFade}
+                />
+              ) : null}
+              {scrolled && overlayHeader ? (
+                // Floating header over plain content: solid behind the buttons, fading out below them.
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={[fadeColor, fadeColor, `${fadeColor}00`]}
+                  locations={[0, 0.6, 1]}
+                  style={[styles.headerFade, { height: SHEET_TOP_PADDING + headerHeight + OVERLAY_FADE_TAIL }]}
                 />
               ) : null}
             </View>
@@ -240,6 +265,9 @@ function NativeSheetDrawer({
             <View onLayout={(e) => setPinnedHeight(e.nativeEvent.layout.height + insets.bottom)} style={{ paddingBottom: insets.bottom }}>
               {pinnedFooter}
             </View>
+          ) : null}
+          {header && overlayHeader ? (
+            <View pointerEvents="box-none" onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)} style={[styles.overlayHeader, { top: SHEET_TOP_PADDING }]}>{header}</View>
           ) : null}
         </Animated.View>
         {picker.spec ? (
@@ -317,6 +345,7 @@ function GorhomDrawer({
   sheetColor,
   scrollResetKey,
   look = DEFAULT_DRAWER_LOOK,
+  overlayHeader = false,
 }: BaseDrawerProps) {
   const { colors } = useZealTheme();
   const surface = useNativeSurface();
@@ -397,7 +426,7 @@ function GorhomDrawer({
       {...keyboardProps}
     >
       <DrawerPickerContext.Provider value={picker.host}>
-        {header ? (
+        {header && !(overlayHeader && !page) ? (
           <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
             {page ? <DrawerHeader title={page.title} onBack={picker.close} onClose={picker.close} /> : header}
           </View>
@@ -416,6 +445,9 @@ function GorhomDrawer({
           </View>
           {page ? <PickerList spec={page} onPicked={picker.close} /> : null}
         </BottomSheetScrollView>
+        {header && overlayHeader && !page ? (
+          <View pointerEvents="box-none" style={[styles.overlayHeader, { top: 0 }]}>{header}</View>
+        ) : null}
       </DrawerPickerContext.Provider>
     </BottomSheetModal>
   );
@@ -442,6 +474,12 @@ const styles = StyleSheet.create({
   },
   nativeSheet: {
     flex: 1,
+  },
+  overlayHeader: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    zIndex: 2,
   },
   headerFade: {
     position: 'absolute',

@@ -5,6 +5,30 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { workoutInk, workoutRadius } from '@/theme/workout';
 import { radius as shapeRadius } from '@/theme/shape';
 
+// Use the deployed GIF's SHA-256 prefix to refresh disk entries without changing Storage URLs.
+const gifVersions: Record<string, string> = {
+  'barbell_back_squat.gif': '44b53c0b28d5',
+  'barbell_bench_press.gif': 'df54322e86b1',
+  'dumbbell_curl.gif': 'd576fd972229',
+  'conventional_deadlift.gif': '1566e7651194',
+  'standing_overhead_press.gif': '0e012da838e0',
+  'barbell_bent_over_row.gif': 'a631e80b4875',
+  'dumbbell_lateral_raise.gif': 'baf9d2810398',
+  'lat_pulldown.gif': 'a41d929fc324',
+  'dumbbell_bench_press.gif': 'e8f9c16e9135',
+  'cable_tricep_pushdown.gif': 'c510d1980478',
+  'cable_seated_row.gif': 'dfec6dadf3d7',
+  'bulgarian_split_squat.gif': 'afedbc1d2170',
+  'hammer_curl.gif': '862d36a54b77',
+  'incline_dumbbell_bench.gif': '958c2ef814fe',
+  'cable_chest_fly.gif': '313a4619407c',
+  'leg_extension.gif': '0783b4cd9ecf',
+  'pull_up.gif': 'f48645c83ceb',
+  'walking_lunge.gif': 'b1114ed2e0aa',
+  'incline_barbell_bench.gif': '43ed1dc73da9',
+  'seated_dumbbell_shoulder_press.gif': '7d28f477861a',
+};
+
 interface Props {
   mediaUrl?: string;
   exerciseName: string;
@@ -46,11 +70,13 @@ export default function ExerciseAnimationView({ mediaUrl, exerciseName, cardBg, 
     );
   }
 
+  const filename = mediaUrl?.split('/exercise-gifs/')[1];
+  const version = filename && gifVersions[filename];
   return (
     <View style={[styles.container, { borderRadius: radius, marginBottom }]}>
       {!loaded && <SkeletonPulse />}
       <Image
-        source={{ uri: mediaUrl }}
+        source={{ uri: mediaUrl, cacheKey: version ? `${mediaUrl}#${version}` : undefined }}
         style={styles.image}
         contentFit="cover"
         transition={300}

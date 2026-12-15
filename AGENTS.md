@@ -76,3 +76,9 @@ Scan QR code with Expo Go app on iPhone.
 - `workout.tsx` is intentionally massive — avoid splitting unless necessary
 - `DEV_FORCE_PRO = true` is currently set in `context/SubscriptionContext.tsx` — toggle to `false` before App Store submission
 - 1 moderate npm vulnerability present (non-blocking, from `npm audit`)
+
+## Exercise animation production
+
+When the owner sends exercise GIF links for Zeal+, treat each linked animation as approved for its exact matching Storage replacement. Process each link in order without another approval request. Inspect the motion and match the exercise ID, filename and URL before writing. If a match is ambiguous, leave that object unchanged and clarify. Newly generated artwork still requires review.
+
+Before creating or revising any exercise animation, read [animation-production/STYLE_GUIDE.md](animation-production/STYLE_GUIDE.md) and inspect all three owner-supplied master GIFs in `animation-production/references/`. Pause generation if either is missing. Follow [the production workflow](animation-production/README.md) one exercise at a time. Only the owner may authorize a creative direction change or approve a specific production replacement.

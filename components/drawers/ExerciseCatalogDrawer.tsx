@@ -1,17 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Pressable,
-  TouchableOpacity,
-  LayoutAnimation,
-  Platform,
-  UIManager,
-} from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, StyleSheet, Pressable, TouchableOpacity, Platform } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Drawer from '@/components/ui/Drawer';
 import EmptyState from '@/components/ui/EmptyState';
-import { GroupedSection, ListRow, SearchRow } from '@/components/drawers/GroupedList';
+import { GroupedSection, ListRow, SearchRow, useListLook } from '@/components/drawers/GroupedList';
+import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
 import InsightsSegments from '@/components/insights/InsightsSegments';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
@@ -21,20 +15,15 @@ import { useSubscription } from '@/context/SubscriptionContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { zealExToWorkoutExercise } from '@/components/AddToWorkoutSheet';
 import { showProGate } from '@/services/proGate';
+import { askChoice } from '@/services/confirm';
+import { MenuButton, isMenuButtonAvailable } from '@/modules/zeal-native-sheet/src';
 import { getZealExerciseDatabase, type ZealExercise, type MuscleGroup, type EquipmentId } from '@/mocks/exerciseDatabase';
 import ExerciseDetailDrawer from '@/components/drawers/ExerciseDetailDrawer';
 import type { WorkoutExercise } from '@/services/workoutEngine';
-import type { AppIconName } from '@/constants/iconMap';
-import { SEMANTIC, ON_ACCENT } from '@/theme/color';
+import { DISLIKE, ON_ACCENT, SEMANTIC, withAlpha } from '@/theme/color';
 import { drawerNative } from '@/theme/drawer';
-import { radius, space } from '@/theme/shape';
-import { text } from '@/theme/type';
-
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
-
-type TabId = 'muscle' | 'equipment';
+import { space } from '@/theme/shape';
+import { FONT, text } from '@/theme/type';
 
 interface Props {
   visible: boolean;
@@ -42,22 +31,12 @@ interface Props {
   onBack?: () => void;
 }
 
+// ─── Data: muscle groups, equipment kinds, movement type ───────────────────
+
 interface MuscleGroupCategory {
   id: string;
   label: string;
   muscleGroups?: MuscleGroup[];
-  isCardio?: boolean;
-  isMobility?: boolean;
-}
-
-interface EquipmentBucket {
-  id: string;
-  label: string;
-}
-
-interface EquipCategory {
-  id: string;
-  label: string;
 }
 
 const MUSCLE_CATEGORIES: MuscleGroupCategory[] = [
@@ -67,48 +46,29 @@ const MUSCLE_CATEGORIES: MuscleGroupCategory[] = [
   { id: 'arms', label: 'Arms', muscleGroups: ['biceps', 'triceps', 'forearms'] },
   { id: 'legs', label: 'Legs & Glutes', muscleGroups: ['quads', 'hamstrings', 'glutes', 'hip_flexors', 'adductors', 'abductors', 'calves'] },
   { id: 'core', label: 'Core', muscleGroups: ['core', 'obliques', 'transverse_abdominis', 'pelvic_floor'] },
-  { id: 'cardio', label: 'Cardio & Conditioning', isCardio: true },
-  { id: 'mobility', label: 'Mobility & Stretch', isMobility: true },
+  { id: 'cardio', label: 'Cardio & Conditioning' },
+  { id: 'mobility', label: 'Mobility & Stretch' },
 ];
 
-const EQUIP_BUCKETS: EquipmentBucket[] = [
+const EQUIP_BUCKETS = [
   { id: 'barbell', label: 'Barbell' },
+  { id: 'dumbbell_kb', label: 'Dumbbell & Kettlebell' },
   { id: 'machine_cable', label: 'Machine & Cable' },
-  { id: 'dumbbell_kb', label: 'Dumbbell & KB' },
   { id: 'bodyweight', label: 'Bodyweight' },
-];
-
-const EQUIP_CATEGORIES: EquipCategory[] = [
-  { id: 'barbell',      label: 'Barbells' },
-  { id: 'dumbbell_kb',  label: 'Dumbbells & KB' },
-  { id: 'bodyweight',   label: 'Body Weight' },
-  { id: 'cardio_equip', label: 'Cardio' },
-  { id: 'machine_cable', label: 'Machines & Cable' },
-  { id: 'other',        label: 'Other' },
-];
+] as const;
+type BucketId = typeof EQUIP_BUCKETS[number]['id'];
 
 const BARBELL_EQUIP = new Set<EquipmentId>(['barbell', 'squat_rack', 'power_rack', 'ez_curl_bar', 'trap_bar', 'smith_machine']);
 const MACHINE_CABLE_EQUIP = new Set<EquipmentId>(['cable_machine', 'lat_pulldown_machine', 'leg_press_machine', 'leg_curl_machine', 'leg_extension_machine', 'pec_deck_machine', 'chest_press_machine', 'shoulder_press_machine', 'seated_row_machine', 'hack_squat_machine', 'lateral_raise_machine', 'roman_chair']);
 const DUMBBELL_KB_EQUIP = new Set<EquipmentId>(['dumbbell', 'kettlebell']);
 
-function getEquipmentBucket(ex: ZealExercise): string {
+function getEquipmentBucket(ex: ZealExercise): BucketId {
   const equip = ex.equipment_required.filter(e => e !== 'bodyweight');
   if (equip.length === 0) return 'bodyweight';
   if (equip.some(e => BARBELL_EQUIP.has(e))) return 'barbell';
   if (equip.some(e => MACHINE_CABLE_EQUIP.has(e))) return 'machine_cable';
   if (equip.some(e => DUMBBELL_KB_EQUIP.has(e))) return 'dumbbell_kb';
   return 'bodyweight';
-}
-
-function getEquipTabBucket(ex: ZealExercise): string {
-  // Cardio/plyometric movement → Cardio bucket
-  if (ex.movement_pattern === 'cardio' || ex.movement_pattern === 'plyometric') return 'cardio_equip';
-  const equip = ex.equipment_required.filter(e => e !== 'bodyweight');
-  if (equip.length === 0) return 'bodyweight';
-  if (equip.some(e => BARBELL_EQUIP.has(e))) return 'barbell';
-  if (equip.some(e => MACHINE_CABLE_EQUIP.has(e))) return 'machine_cable';
-  if (equip.some(e => DUMBBELL_KB_EQUIP.has(e))) return 'dumbbell_kb';
-  return 'other';
 }
 
 function getMuscleCategory(ex: ZealExercise): string {
@@ -124,11 +84,6 @@ function getMuscleCategory(ex: ZealExercise): string {
   return 'core';
 }
 
-function getMovementLabel(ex: ZealExercise): string {
-  if (ex.is_compound) return ex.spinal_load === 'heavy' ? 'Heavy Compound' : 'Compound';
-  return 'Isolation';
-}
-
 const MUSCLE_DISPLAY_MAP: Partial<Record<MuscleGroup, string>> = {
   chest: 'Chest', upper_chest: 'Chest', lower_chest: 'Chest',
   front_delt: 'Shoulders', side_delt: 'Shoulders', rear_delt: 'Rear Delts',
@@ -140,21 +95,19 @@ const MUSCLE_DISPLAY_MAP: Partial<Record<MuscleGroup, string>> = {
   core: 'Core', obliques: 'Obliques', transverse_abdominis: 'Core', pelvic_floor: 'Core', neck: 'Neck',
 };
 
-function getPrimaryMuscleDisplay(ex: ZealExercise): string {
-  return [...new Set(ex.primary_muscles.map(m => MUSCLE_DISPLAY_MAP[m] ?? m))].join(', ');
+function exerciseSubtitle(ex: ZealExercise, showEquipment = false): string {
+  const muscles = [...new Set(ex.primary_muscles.map(m => MUSCLE_DISPLAY_MAP[m] ?? m))].join(', ');
+  const kind = ex.is_compound ? 'Compound' : 'Isolation';
+  const equip = showEquipment ? EQUIP_BUCKETS.find(b => b.id === getEquipmentBucket(ex))?.label : null;
+  return [equip ?? muscles, kind].join(' · ');
 }
 
-const MUSCLE_ICONS: Record<string, AppIconName> = {
-  chest: 'target', back: 'layers', shoulders: 'zap', arms: 'dumbbell',
-  legs: 'trending-up', core: 'move', cardio: 'flame', mobility: 'wind',
-};
-const EQUIP_CATEGORY_ICONS: Record<string, AppIconName> = {
-  barbell: 'target', dumbbell_kb: 'dumbbell', bodyweight: 'user',
-  cardio_equip: 'flame', machine_cable: 'layers', other: 'zap',
-};
-const BUCKET_ICONS: Record<string, AppIconName> = {
-  barbell: 'target', machine_cable: 'layers', dumbbell_kb: 'dumbbell', bodyweight: 'user',
-};
+function matchesSearch(ex: ZealExercise, q: string): boolean {
+  return ex.name.toLowerCase().includes(q)
+    || (ex.aliases ?? []).some(a => a.toLowerCase().includes(q))
+    || (ex.primary_muscles ?? []).some(m => m.toLowerCase().includes(q))
+    || (ex.secondary_muscles ?? []).some(m => m.toLowerCase().includes(q));
+}
 
 function zealExToWorkoutEx(ex: ZealExercise): WorkoutExercise {
   const primaryMuscle = (ex.primary_muscles ?? [])[0] ?? 'Full Body';
@@ -184,6 +137,108 @@ function zealExToWorkoutEx(ex: ZealExercise): WorkoutExercise {
   };
 }
 
+// ─── Navigation and filters ─────────────────────────────────────────────────
+
+type Route = { kind: 'home' } | { kind: 'group'; id: string } | { kind: 'liked' } | { kind: 'disliked' };
+type Pref = 'liked' | 'disliked' | 'neutral';
+type MoveFilter = 'all' | 'compound' | 'isolation';
+type EquipFilter = 'all' | 'mine' | BucketId;
+
+const EQUIP_FILTERS: { key: EquipFilter; title: string }[] = [
+  { key: 'all', title: 'All equipment' },
+  { key: 'mine', title: 'My equipment' },
+  ...EQUIP_BUCKETS.map(b => ({ key: b.id as EquipFilter, title: `Only ${b.label.toLowerCase()}` })),
+];
+
+// ─── One exercise row: tap to open, swipe right to like, left to dislike ───
+
+const ACTION_W = 88;
+
+interface CatalogRowProps {
+  ex: ZealExercise;
+  pref: Pref;
+  subtitle: string;
+  caution: string;
+  onOpen: (ex: ZealExercise) => void;
+  onSetPref: (ex: ZealExercise, pref: Pref) => void;
+}
+
+const CatalogRow = React.memo(function CatalogRow({ ex, pref, subtitle, caution, onOpen, onSetPref }: CatalogRowProps) {
+  const { colors, accent } = useZealTheme();
+  const look = useListLook();
+  const ref = useRef<SwipeableMethods>(null);
+  const liked = pref === 'liked';
+  const disliked = pref === 'disliked';
+
+  const action = (kind: 'like' | 'dislike' | 'clear') => {
+    const bg = kind === 'like' ? accent : kind === 'dislike' ? DISLIKE : colors.textMuted;
+    const label = kind === 'like' ? 'Like' : kind === 'dislike' ? 'Dislike' : 'Clear';
+    const icon = kind === 'like' ? 'heart' : kind === 'dislike' ? 'minus-circle' : 'x';
+    return (
+      <View style={[styles.action, { backgroundColor: bg }]}>
+        <PlatformIcon name={icon} size={20} color={ON_ACCENT} strokeWidth={2.2} fill={kind === 'like' ? ON_ACCENT : undefined} />
+        <Text style={[styles.actionText, { color: ON_ACCENT }]}>{label}</Text>
+      </View>
+    );
+  };
+
+  // Swiping right shows the left action (Like, or Clear on a liked one); left shows Dislike or Clear.
+  const onOpenSide = (direction: 'left' | 'right') => {
+    ref.current?.close();
+    if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (direction === 'right') onSetPref(ex, liked ? 'neutral' : 'liked');
+    else onSetPref(ex, disliked ? 'neutral' : 'disliked');
+  };
+
+  const onLongPress = () => {
+    if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    askChoice(ex.name, undefined, [
+      { label: liked ? 'Remove like' : 'Like', onPress: () => onSetPref(ex, liked ? 'neutral' : 'liked') },
+      { label: disliked ? 'Remove dislike' : 'Dislike', onPress: () => onSetPref(ex, disliked ? 'neutral' : 'disliked') },
+      { label: 'View exercise', onPress: () => onOpen(ex) },
+    ]);
+  };
+
+  return (
+    <ReanimatedSwipeable
+      ref={ref}
+      friction={1}
+      overshootLeft={false}
+      overshootRight={false}
+      leftThreshold={ACTION_W * 0.6}
+      rightThreshold={ACTION_W * 0.6}
+      renderLeftActions={() => action(liked ? 'clear' : 'like')}
+      renderRightActions={() => action(disliked ? 'clear' : 'dislike')}
+      onSwipeableOpen={(direction) => onOpenSide(direction as 'left' | 'right')}
+      dragOffsetFromLeftEdge={12}
+      dragOffsetFromRightEdge={12}
+    >
+      <Pressable
+        onPress={() => onOpen(ex)}
+        onLongPress={onLongPress}
+        style={({ pressed }) => [styles.row, look.rowStyle, { backgroundColor: pressed ? look.pressed : look.group }]}
+        accessibilityRole="button"
+        accessibilityLabel={`${ex.name}${liked ? ', liked' : disliked ? ', disliked' : ''}`}
+        accessibilityHint="Opens the exercise. Swipe right to like, left to dislike."
+        testID={`catalog-ex-${ex.id}`}
+      >
+        <View style={styles.rowText}>
+          <Text style={[styles.rowName, { color: disliked ? colors.textMuted : colors.text }]} numberOfLines={1}>{ex.name}</Text>
+          <Text style={[styles.rowSub, { color: colors.textSecondary }]} numberOfLines={1}>
+            {subtitle}
+            {caution ? <Text style={{ color: SEMANTIC.warning }}> · {caution}</Text> : null}
+          </Text>
+        </View>
+        {liked ? <PlatformIcon name="heart" size={17} color={accent} fill={accent} /> : null}
+        {disliked ? <PlatformIcon name="minus-circle" size={17} color={DISLIKE} strokeWidth={2.2} /> : null}
+        <PlatformIcon name="chevron-right" size={13} color={colors.textMuted} strokeWidth={2.6} />
+      </Pressable>
+    </ReanimatedSwipeable>
+  );
+});
+
+// ─── The catalog ────────────────────────────────────────────────────────────
+
 export default function ExerciseCatalogDrawer({ visible, onClose }: Props) {
   const { colors, accent } = useZealTheme();
   const ctx = useAppContext();
@@ -192,15 +247,10 @@ export default function ExerciseCatalogDrawer({ visible, onClose }: Props) {
   const gear = useGearFilter();
   const tracking = useWorkoutTracking();
 
-  const [activeTab, setActiveTab] = useState<TabId>('muscle');
+  const [route, setRoute] = useState<Route>({ kind: 'home' });
   const [search, setSearch] = useState('');
-
-  // Muscle tab state
-  const [expandedMuscle, setExpandedMuscle] = useState<string | null>(null);
-  const [expandedEquip, setExpandedEquip] = useState<string | null>(null);
-
-  // Equipment tab state
-  const [expandedEquipCat, setExpandedEquipCat] = useState<string | null>(null);
+  const [equipFilter, setEquipFilter] = useState<EquipFilter>('all');
+  const [moveFilter, setMoveFilter] = useState<MoveFilter>('all');
 
   const [detailExercise, setDetailExercise] = useState<WorkoutExercise | null>(null);
   const [detailVisible, setDetailVisible] = useState(false);
@@ -208,87 +258,40 @@ export default function ExerciseCatalogDrawer({ visible, onClose }: Props) {
 
   useEffect(() => {
     if (visible) {
+      setRoute({ kind: 'home' });
       setSearch('');
-      setExpandedMuscle(null);
-      setExpandedEquip(null);
-      setExpandedEquipCat(null);
-      setActiveTab('muscle');
+      setMoveFilter('all');
     }
   }, [visible]);
 
-  const handleTabSwitch = useCallback((tab: TabId) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setActiveTab(tab);
+  const go = useCallback((next: Route) => {
+    setRoute(next);
     setSearch('');
-    setExpandedMuscle(null);
-    setExpandedEquip(null);
-    setExpandedEquipCat(null);
+    setMoveFilter('all');
   }, []);
 
   const allExercises = useMemo(() => getZealExerciseDatabase(), []);
+  const prefs = ctx.exercisePreferences;
+  const prefOf = useCallback((ex: ZealExercise): Pref => (prefs[ex.id] as Pref | undefined) ?? 'neutral', [prefs]);
 
-  // ── Muscle tab catalog ─────────────────────────────────────────────────────
-  const catalogMap = useMemo(() => {
-    const map: Record<string, Record<string, ZealExercise[]>> = {};
-    for (const cat of MUSCLE_CATEGORIES) {
-      map[cat.id] = {};
-      for (const bucket of EQUIP_BUCKETS) map[cat.id][bucket.id] = [];
-    }
-    for (const ex of allExercises) {
-      const muscleId = getMuscleCategory(ex);
-      const equipId = getEquipmentBucket(ex);
-      if (map[muscleId]) map[muscleId][equipId].push(ex);
-    }
+  // The equipment filter applies everywhere.
+  const visibleExercises = useMemo(() => allExercises.filter(ex => {
+    if (equipFilter === 'all') return true;
+    if (equipFilter === 'mine') return gear.canDo(ex);
+    return getEquipmentBucket(ex) === equipFilter;
+  }), [allExercises, equipFilter, gear]);
+
+  const byCategory = useMemo(() => {
+    const map: Record<string, ZealExercise[]> = {};
+    for (const cat of MUSCLE_CATEGORIES) map[cat.id] = [];
+    for (const ex of visibleExercises) map[getMuscleCategory(ex)]?.push(ex);
     return map;
-  }, [allExercises]);
+  }, [visibleExercises]);
 
-  const filteredCatalog = useMemo(() => {
-    if (!search.trim()) return catalogMap;
-    const q = search.toLowerCase();
-    const result: Record<string, Record<string, ZealExercise[]>> = {};
-    for (const cat of MUSCLE_CATEGORIES) {
-      result[cat.id] = {};
-      for (const bucket of EQUIP_BUCKETS) {
-        result[cat.id][bucket.id] = (catalogMap[cat.id]?.[bucket.id] ?? []).filter(ex =>
-          ex.name.toLowerCase().includes(q) ||
-          (ex.aliases ?? []).some(a => a.toLowerCase().includes(q)) ||
-          (ex.primary_muscles ?? []).some(m => m.toLowerCase().includes(q)) ||
-          (ex.secondary_muscles ?? []).some(m => m.toLowerCase().includes(q))
-        );
-      }
-    }
-    return result;
-  }, [catalogMap, search]);
+  const likedCount = useMemo(() => allExercises.filter(ex => prefOf(ex) === 'liked').length, [allExercises, prefOf]);
+  const dislikedCount = useMemo(() => allExercises.filter(ex => prefOf(ex) === 'disliked').length, [allExercises, prefOf]);
 
-  // ── Equipment tab catalog ──────────────────────────────────────────────────
-  const equipCatalogMap = useMemo(() => {
-    const map: Record<string, ZealExercise[]> = {
-      barbell: [], dumbbell_kb: [], bodyweight: [],
-      cardio_equip: [], machine_cable: [], other: [],
-    };
-    for (const ex of allExercises) {
-      const bucket = getEquipTabBucket(ex);
-      map[bucket]?.push(ex);
-    }
-    return map;
-  }, [allExercises]);
-
-  const filteredEquipCatalog = useMemo(() => {
-    if (!search.trim()) return equipCatalogMap;
-    const q = search.toLowerCase();
-    const result: Record<string, ZealExercise[]> = {};
-    for (const cat of EQUIP_CATEGORIES) {
-      result[cat.id] = (equipCatalogMap[cat.id] ?? []).filter(ex =>
-        ex.name.toLowerCase().includes(q) ||
-        (ex.aliases ?? []).some(a => a.toLowerCase().includes(q)) ||
-        (ex.primary_muscles ?? []).some(m => m.toLowerCase().includes(q)) ||
-        (ex.secondary_muscles ?? []).some(m => m.toLowerCase().includes(q))
-      );
-    }
-    return result;
-  }, [equipCatalogMap, search]);
-
-  // ── Handlers ───────────────────────────────────────────────────────────────
+  // ── Handlers ─────────────────────────────────────────────────────────────
   const handleOpenDetail = useCallback((ex: ZealExercise) => {
     setDetailExercise(zealExToWorkoutEx(ex));
     setDetailVisible(true);
@@ -300,8 +303,7 @@ export default function ExerciseCatalogDrawer({ visible, onClose }: Props) {
     setJustAdded(false);
   }, []);
 
-  // Add the open exercise to today's generated workout. The Workout tab picks
-  // the change up from the tracking context. Not offered during a live session.
+  // Add the open exercise to today's generated workout. Not offered during a live session.
   const canAddToWorkout = !!tracking.currentGeneratedWorkout && !tracking.isWorkoutActive;
   const handleAddToWorkout = useCallback(() => {
     const current = tracking.currentGeneratedWorkout;
@@ -317,178 +319,176 @@ export default function ExerciseCatalogDrawer({ visible, onClose }: Props) {
     }, 900);
   }, [tracking, detailExercise, justAdded]);
 
-  const handleTogglePref = useCallback((exerciseId: string, pref: 'liked' | 'disliked') => {
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
+  const handleSetPref = useCallback((ex: ZealExercise, next: Pref) => {
     if (!hasPro) { showProGate('exercisePrefs', openPaywall); return; }
-    const current = ctx.exercisePreferences[exerciseId] ?? 'neutral';
-    const next: 'liked' | 'disliked' | 'neutral' = current === pref ? 'neutral' : pref;
-    ctx.saveExercisePreferences({ ...ctx.exercisePreferences, [exerciseId]: next });
+    ctx.saveExercisePreferences({ ...prefsRef.current, [ex.id]: next });
   }, [ctx, hasPro, openPaywall]);
 
-  const toggleMuscleGroup = useCallback((muscleId: string) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setExpandedMuscle(prev => { if (prev === muscleId) { setExpandedEquip(null); return null; } setExpandedEquip(null); return muscleId; });
-  }, []);
+  // ── Rows and sections ────────────────────────────────────────────────────
+  const row = (ex: ZealExercise, showEquipment = false) => (
+    <CatalogRow
+      key={ex.id}
+      ex={ex}
+      pref={prefOf(ex)}
+      subtitle={exerciseSubtitle(ex, showEquipment)}
+      caution={[safety.caution(ex), gear.caution(ex)].filter(Boolean).join(' · ')}
+      onOpen={handleOpenDetail}
+      onSetPref={handleSetPref}
+    />
+  );
 
-  const toggleEquipBucket = useCallback((muscleId: string, equipId: string) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    const key = `${muscleId}_${equipId}`;
-    setExpandedEquip(prev => prev === key ? null : key);
-  }, []);
+  const q = search.trim().toLowerCase();
+  const noResults = <EmptyState icon="search" title="No exercises found" message="Try another name or muscle." />;
 
-  const toggleEquipCat = useCallback((catId: string) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setExpandedEquipCat(prev => prev === catId ? null : catId);
-  }, []);
-
-  // ── Derived ────────────────────────────────────────────────────────────────
-  const totalCount = allExercises.length;
-  const hasAnyMuscleResults = useMemo(() => {
-    if (!search.trim()) return true;
-    return MUSCLE_CATEGORIES.some(cat => Object.values(filteredCatalog[cat.id] ?? {}).some(a => a.length > 0));
-  }, [filteredCatalog, search]);
-
-  const hasAnyEquipResults = useMemo(() => {
-    if (!search.trim()) return true;
-    return EQUIP_CATEGORIES.some(cat => (filteredEquipCatalog[cat.id] ?? []).length > 0);
-  }, [filteredEquipCatalog, search]);
-
-  // ── Shared row renderers ───────────────────────────────────────────────────
-  const prefButton = (ex: ZealExercise, pref: 'liked' | 'disliked', on: boolean) => {
-    const fill = pref === 'liked' ? SEMANTIC.success : SEMANTIC.danger;
+  /** Sections by muscle group, for search results and the Liked / Disliked lists. */
+  const byMuscleSections = (list: ZealExercise[]) => MUSCLE_CATEGORIES.map(cat => {
+    const items = list.filter(ex => getMuscleCategory(ex) === cat.id);
+    if (items.length === 0) return null;
     return (
-      <TouchableOpacity
-        style={[styles.prefBtn, { backgroundColor: on ? fill : colors.cardSecondary }]}
-        onPress={(e) => { e.stopPropagation?.(); handleTogglePref(ex.id, pref); }}
-        activeOpacity={0.7}
-        hitSlop={4}
-        accessibilityRole="button"
-        accessibilityLabel={`${pref === 'liked' ? 'Like' : 'Dislike'} ${ex.name}`}
-        accessibilityState={{ selected: on }}
+      <GroupedSection key={cat.id} title={`${cat.label} · ${items.length}`}>
+        {items.map(ex => row(ex, true))}
+      </GroupedSection>
+    );
+  });
+
+  // ── Header: back on inner pages, the equipment filter as a native pull-down ──
+  const filterOn = equipFilter !== 'all';
+  const filterIndex = EQUIP_FILTERS.findIndex(f => f.key === equipFilter);
+  const pickFilter = (i: number) => { const f = EQUIP_FILTERS[i]; if (f) setEquipFilter(f.key); };
+  const filterButton = route.kind === 'liked' || route.kind === 'disliked' ? undefined : (
+    <View>
+      <DrawerHeaderButton
+        symbol={filterOn ? 'line.3.horizontal.decrease.circle.fill' : 'line.3.horizontal.decrease.circle'}
+        kind={filterOn ? 'primary' : 'secondary'}
+        prominent={filterOn}
+        tint={filterOn ? accent : undefined}
+        diameter={drawerNative.headerButton}
+        onPress={() => {
+          if (isMenuButtonAvailable) return;
+          askChoice('Equipment', undefined, EQUIP_FILTERS.map((f, i) => ({ label: i === filterIndex ? `✓ ${f.title}` : f.title, onPress: () => pickFilter(i) })));
+        }}
+        testID="catalog-filter"
       >
-        <PlatformIcon name={pref === 'liked' ? 'thumbs-up' : 'thumbs-down'} size={16} color={on ? ON_ACCENT : colors.textMuted} strokeWidth={2} />
-      </TouchableOpacity>
-    );
-  };
+        <TouchableOpacity
+          onPress={() => askChoice('Equipment', undefined, EQUIP_FILTERS.map((f, i) => ({ label: i === filterIndex ? `✓ ${f.title}` : f.title, onPress: () => pickFilter(i) })))}
+          hitSlop={8}
+          style={[styles.fallbackBtn, filterOn && { backgroundColor: withAlpha(accent, 0.18) }]}
+          accessibilityLabel="Filter by equipment"
+        >
+          <PlatformIcon name="sliders-horizontal" size={18} color={filterOn ? accent : colors.textMuted} strokeWidth={2} />
+        </TouchableOpacity>
+      </DrawerHeaderButton>
+      {isMenuButtonAvailable ? (
+        <MenuButton
+          options={EQUIP_FILTERS.map(f => ({ title: f.title }))}
+          selectedIndex={filterIndex}
+          onSelect={pickFilter}
+          accessibilityLabel={`Filter by equipment, ${EQUIP_FILTERS[filterIndex]?.title ?? ''}`}
+          style={StyleSheet.absoluteFill}
+        />
+      ) : null}
+    </View>
+  );
 
-  const exerciseRow = (ex: ZealExercise) => {
-    const pref = ctx.exercisePreferences[ex.id] ?? 'neutral';
-    const isDisliked = pref === 'disliked';
-    const caution = [safety.caution(ex), gear.caution(ex)].filter(Boolean).join(' · ');
-    return (
-      <Pressable key={ex.id} style={[styles.exRow, isDisliked && styles.exRowDisliked]} onPress={() => handleOpenDetail(ex)}>
-        <View style={styles.exInfo}>
-          <View style={styles.exNameRow}>
-            <Text style={[styles.exName, { color: isDisliked ? colors.textMuted : colors.text }]} numberOfLines={1}>{ex.name}</Text>
-            <PlatformIcon name="info" size={13} color={colors.textMuted} strokeWidth={2} />
-          </View>
-          <Text style={[text.footnote, { color: colors.textSecondary }]}>
-            {getPrimaryMuscleDisplay(ex)} · {getMovementLabel(ex)}
-            {caution ? <Text style={{ color: SEMANTIC.warning }}> · {caution}</Text> : null}
-          </Text>
-        </View>
-        {prefButton(ex, 'liked', pref === 'liked')}
-        {prefButton(ex, 'disliked', isDisliked)}
-      </Pressable>
-    );
-  };
+  const group = route.kind === 'group' ? MUSCLE_CATEGORIES.find(c => c.id === route.id) : undefined;
+  const groupAll = group ? byCategory[group.id] ?? [] : [];
+  const groupCompound = groupAll.filter(ex => ex.is_compound).length;
+  const title = route.kind === 'home' ? 'Exercise Catalog'
+    : route.kind === 'liked' ? 'Liked'
+    : route.kind === 'disliked' ? 'Disliked'
+    : group?.label ?? 'Exercises';
 
-  const categoryRow = (label: string, icon: AppIconName, exercises: ZealExercise[], expanded: boolean, onPress: () => void) => {
-    const liked = exercises.filter((ex) => ctx.exercisePreferences[ex.id] === 'liked').length;
-    const disliked = exercises.filter((ex) => ctx.exercisePreferences[ex.id] === 'disliked').length;
-    return (
-      <ListRow
-        key="category"
-        label={label}
-        subtitle={`${exercises.length} exercises`}
-        icon={icon}
-        iconColor={expanded ? accent : colors.textSecondary}
-        onPress={onPress}
-        trailing={
-          <View style={styles.trailing}>
-            {liked > 0 ? <Text style={[styles.count, { color: SEMANTIC.success }]}>{liked} liked</Text> : null}
-            {disliked > 0 ? <Text style={[styles.count, { color: SEMANTIC.danger }]}>{disliked} disliked</Text> : null}
-            <PlatformIcon name={expanded ? 'chevron-up' : 'chevron-down'} size={13} color={colors.textMuted} strokeWidth={2.6} />
-          </View>
-        }
-      />
+  // ── Pages ────────────────────────────────────────────────────────────────
+  let body: React.ReactNode;
+  if (route.kind === 'home') {
+    const results = q ? visibleExercises.filter(ex => matchesSearch(ex, q)) : [];
+    body = (
+      <>
+        <GroupedSection>
+          <SearchRow value={search} onChangeText={setSearch} placeholder={`Search ${visibleExercises.length} exercises`} />
+        </GroupedSection>
+        {q ? (results.length === 0 ? noResults : byMuscleSections(results)) : (
+          <>
+            <GroupedSection footer="Liked exercises are always included in your workouts. Disliked ones never are.">
+              <ListRow label="Liked" icon="heart" iconColor={accent} value={String(likedCount)} chevron onPress={() => go({ kind: 'liked' })} testID="catalog-liked" />
+              <ListRow label="Disliked" icon="minus-circle" iconColor={DISLIKE} value={String(dislikedCount)} chevron onPress={() => go({ kind: 'disliked' })} testID="catalog-disliked" />
+            </GroupedSection>
+            <GroupedSection title="Muscle groups" footer={filterOn ? `Showing ${EQUIP_FILTERS[filterIndex]?.title.toLowerCase()}.` : undefined}>
+              {MUSCLE_CATEGORIES.map(cat => (
+                <ListRow
+                  key={cat.id}
+                  label={cat.label}
+                  value={String(byCategory[cat.id]?.length ?? 0)}
+                  chevron
+                  onPress={() => go({ kind: 'group', id: cat.id })}
+                  testID={`catalog-group-${cat.id}`}
+                />
+              ))}
+            </GroupedSection>
+          </>
+        )}
+      </>
     );
-  };
-
-  const noResults = (message: string) => <EmptyState icon="search" title="No exercises found" message={message} />;
+  } else if (route.kind === 'group') {
+    const shown = groupAll.filter(ex => moveFilter === 'all' || (moveFilter === 'compound') === ex.is_compound);
+    body = shown.length === 0 ? noResults : (
+      <>
+        {EQUIP_BUCKETS.map(bucket => {
+          const items = shown.filter(ex => getEquipmentBucket(ex) === bucket.id);
+          if (items.length === 0) return null;
+          return (
+            <GroupedSection key={bucket.id} title={bucket.label}>
+              {items.map(ex => row(ex))}
+            </GroupedSection>
+          );
+        })}
+      </>
+    );
+  } else {
+    const want: Pref = route.kind;
+    const list = allExercises.filter(ex => prefOf(ex) === want && (!q || matchesSearch(ex, q)));
+    const total = route.kind === 'liked' ? likedCount : dislikedCount;
+    body = (
+      <>
+        <GroupedSection>
+          <SearchRow value={search} onChangeText={setSearch} placeholder={`Search ${total} ${route.kind}`} />
+        </GroupedSection>
+        {list.length === 0
+          ? (q ? noResults : <EmptyState icon={route.kind === 'liked' ? 'heart' : 'minus-circle'} title={route.kind === 'liked' ? 'No liked exercises yet' : 'No disliked exercises'} message="Swipe right on an exercise to like it, left to dislike it." />)
+          : byMuscleSections(list)}
+        {list.length > 0 ? <Text style={[styles.note, { color: colors.textSecondary }]}>Swipe left to clear.</Text> : null}
+      </>
+    );
+  }
 
   return (
     <>
       <Drawer
         visible={visible}
         onClose={onClose}
-        title="Exercise Catalog"
-        headerExtra={
+        onBack={route.kind === 'home' ? undefined : () => go({ kind: 'home' })}
+        title={title}
+        rightContent={filterButton}
+        headerExtra={group ? (
           <InsightsSegments
-            items={[{ key: 'muscle', label: 'Muscle groups' }, { key: 'equipment', label: 'Equipment' }]}
-            value={activeTab}
-            onChange={handleTabSwitch}
-            testIDPrefix="catalog-tab"
+            items={[
+              { key: 'all', label: `All ${groupAll.length}` },
+              { key: 'compound', label: `Compound ${groupCompound}` },
+              { key: 'isolation', label: `Isolation ${groupAll.length - groupCompound}` },
+            ]}
+            value={moveFilter}
+            onChange={setMoveFilter}
+            testIDPrefix="catalog-move"
           />
-        }
+        ) : undefined}
+        scrollResetKey={`${route.kind}-${route.kind === 'group' ? route.id : ''}`}
         hasTextInput
         groupedBackground
+        expand
       >
-        <GroupedSection footer={`${totalCount} exercises. Liked ones are always included, disliked ones never.`}>
-          <SearchRow
-            value={search}
-            onChangeText={setSearch}
-            placeholder={activeTab === 'muscle' ? 'Search exercises, muscles...' : 'Search exercises, equipment...'}
-          />
-        </GroupedSection>
-
-        {activeTab === 'muscle' ? (
-          <>
-            {!hasAnyMuscleResults ? noResults('Try a different muscle, name, or equipment type') : null}
-            {MUSCLE_CATEGORIES.map(cat => {
-              const catData = filteredCatalog[cat.id] ?? {};
-              const inCat = Object.values(catData).flat();
-              if (inCat.length === 0) return null;
-              const isExpanded = expandedMuscle === cat.id;
-              return (
-                <GroupedSection key={cat.id} style={styles.card}>
-                  {categoryRow(cat.label, MUSCLE_ICONS[cat.id] ?? 'target', inCat, isExpanded, () => toggleMuscleGroup(cat.id))}
-                  {isExpanded ? EQUIP_BUCKETS.flatMap((bucket) => {
-                    const exercises = catData[bucket.id] ?? [];
-                    if (exercises.length === 0) return [];
-                    const open = expandedEquip === `${cat.id}_${bucket.id}`;
-                    return [
-                      <ListRow
-                        key={bucket.id}
-                        label={bucket.label}
-                        icon={BUCKET_ICONS[bucket.id]}
-                        iconColor={open ? accent : colors.textMuted}
-                        value={String(exercises.length)}
-                        chevron={open ? 'up' : 'down'}
-                        onPress={() => toggleEquipBucket(cat.id, bucket.id)}
-                      />,
-                      ...(open ? exercises.map(exerciseRow) : []),
-                    ];
-                  }) : null}
-                </GroupedSection>
-              );
-            })}
-          </>
-        ) : (
-          <>
-            {!hasAnyEquipResults ? noResults('Try a different exercise name or muscle') : null}
-            {EQUIP_CATEGORIES.map(cat => {
-              const exercises = filteredEquipCatalog[cat.id] ?? [];
-              if (exercises.length === 0) return null;
-              const isExpanded = expandedEquipCat === cat.id;
-              return (
-                <GroupedSection key={cat.id} style={styles.card}>
-                  {categoryRow(cat.label, EQUIP_CATEGORY_ICONS[cat.id] ?? 'target', exercises, isExpanded, () => toggleEquipCat(cat.id))}
-                  {isExpanded ? exercises.map(exerciseRow) : null}
-                </GroupedSection>
-              );
-            })}
-          </>
-        )}
+        {body}
       </Drawer>
 
       <ExerciseDetailDrawer
@@ -506,20 +506,19 @@ export default function ExerciseCatalogDrawer({ visible, onClose }: Props) {
 }
 
 const styles = StyleSheet.create({
-  card: { marginBottom: space[3] },
-  trailing: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
-  count: { ...text.caption, fontWeight: '600' },
-  exRow: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[2],
     minHeight: drawerNative.rowMinHeight,
     paddingHorizontal: drawerNative.rowPaddingH,
-    paddingVertical: space[3],
+    paddingVertical: space[2],
   },
-  exRowDisliked: { opacity: 0.6 },
-  exInfo: { flex: 1, gap: space[1] },
-  exNameRow: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
-  exName: { ...text.body, flexShrink: 1 },
-  prefBtn: { width: 38, height: 38, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
+  rowText: { flex: 1, gap: 2 },
+  rowName: { ...text.body },
+  rowSub: { ...text.footnote },
+  action: { width: ACTION_W, alignItems: 'center', justifyContent: 'center', gap: space[1] },
+  actionText: { ...text.footnote, ...FONT.semibold },
+  fallbackBtn: { width: 34, height: 34, borderRadius: drawerNative.headerButton / 2, alignItems: 'center', justifyContent: 'center' },
+  note: { ...text.footnote, textAlign: 'center', marginTop: space[2] },
 });

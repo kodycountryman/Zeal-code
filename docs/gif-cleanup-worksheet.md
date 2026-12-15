@@ -1,5 +1,7 @@
 # Exercise GIF cleanup worksheet
 
+> Historical worksheet. For every new exercise, follow the [permanent style guide](../animation-production/STYLE_GUIDE.md) and [production workflow](../animation-production/README.md). Earlier creative directions below are retired.
+
 Goal: replace the current exercise animations with cleaner, higher-resolution ones that match the Zeal+ look.
 
 ## STOP: rights check result (2026-12-01)

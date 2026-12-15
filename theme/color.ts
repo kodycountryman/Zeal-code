@@ -355,6 +355,10 @@ export function withAlpha(hex: string, alpha: number): string {
 }
 
 export const WHITE = '#ffffff';
+/** Marks a disliked exercise (iOS system orange): told apart from the blue like by lightness as well as hue. */
+export const DISLIKE = '#FF9F0A';
+/** White behind exercise demos: the demo GIFs are drawn on white, so their frame matches. */
+export const DEMO_BG = '#ffffff';
 export const BLACK = '#000000';
 /** Near-black text on light surfaces. */
 export const INK_DARK = '#111111';
