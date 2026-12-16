@@ -6,6 +6,8 @@ import InsightsSegments from '@/components/insights/InsightsSegments';
 import OverviewTab from '@/components/insights/OverviewTab';
 import AwardsTab from '@/components/insights/AwardsTab';
 import StatsTab from '@/components/insights/StatsTab';
+import { TourTarget, useFirstTimeTour } from '@/context/AppTourContext';
+import { useOpenSheets } from '@/services/openSheets';
 
 interface Props {
   visible: boolean;
@@ -37,6 +39,15 @@ export default function InsightsDrawer({ visible, onClose, initialTab = 'overvie
   }, [visible, initialTab]);
 
   const openRun = useCallback((id: string) => setRunLogId(id), []);
+  // Phase 42: the Insights tour the first time it opens (after the sheet has slid up).
+  // Insights may open over another sheet (Profile): the tour waits only for sheets opened above it.
+  const [sheetsBelow, setSheetsBelow] = useState(1);
+  useEffect(() => {
+    if (!visible) return;
+    const t = setTimeout(() => setSheetsBelow(Math.max(1, useOpenSheets.getState().count)), 50);
+    return () => clearTimeout(t);
+  }, [visible]);
+  useFirstTimeTour('insights', visible && tab === 'overview', 900, sheetsBelow);
 
   return (
     <>
@@ -44,7 +55,7 @@ export default function InsightsDrawer({ visible, onClose, initialTab = 'overvie
         visible={visible}
         onClose={onClose}
         title="Insights"
-        headerExtra={<InsightsSegments items={TABS} value={tab} onChange={setTab} />}
+        headerExtra={<TourTarget id="insights-segments"><InsightsSegments items={TABS} value={tab} onChange={setTab} /></TourTarget>}
         expand
         scrollResetKey={tab}
         groupedBackground

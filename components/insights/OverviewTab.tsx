@@ -6,6 +6,7 @@ import StyleTrackerDrawer from '@/components/drawers/StyleTrackerDrawer';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { Block, Bars, EmptyRow, MeterRow, ProRow, Spark, StatTiles, fmtDuration, fmtNum } from '@/components/insights/parts';
 import MuscleMap from '@/components/exercise/MuscleMap';
+import { useTourTarget } from '@/context/AppTourContext';
 import { RadarChart } from '@/components/insights/RadarChart';
 import AxisDrawer from '@/components/insights/AxisDrawer';
 import { useInsightsSource } from '@/components/insights/useInsightsSource';
@@ -65,6 +66,7 @@ export default function OverviewTab() {
   const [readinessOpen, setReadinessOpen] = useState(false);
   const [readinessView, setReadinessView] = useState<'list' | 'map'>('list');
   const [trackerOpen, setTrackerOpen] = useState(false);
+  const profileRef = useTourTarget('insights-profile');
 
   // ─── Health (today) ───────────────────────────────────────
   const healthOn = ctx.healthConnected && ctx.healthSyncEnabled && Platform.OS !== 'web';
@@ -158,6 +160,7 @@ export default function OverviewTab() {
       ) : null}
 
       {/* ─── Fitness profile ─── */}
+      <View ref={profileRef} collapsable={false}>
       <GroupedSection
         title="Fitness profile"
         footer={`Your strength and cardio across six areas, scored against standards for your bodyweight.${hasPro ? " Tap a name for how it's calculated." : ''}`}
@@ -170,6 +173,7 @@ export default function OverviewTab() {
         {!hasPro ? <ProRow text="See your fitness profile with Pro" onPress={() => showProGate('insights', openPaywall)} /> : null}
         {hasPro && scored < 3 ? <EmptyRow text="Log a few lifts and runs to see your profile take shape." /> : null}
       </GroupedSection>
+      </View>
 
       {/* ─── This week ─── */}
       <GroupedSection title="This week" footer="Workouts, time, streak and new PRs since Monday.">

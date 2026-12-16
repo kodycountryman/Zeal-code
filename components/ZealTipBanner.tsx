@@ -26,7 +26,9 @@ export default function ZealTipBanner() {
   const insets = useSafeAreaInsets();
   const { notifPrefs, saveNotifPrefs } = useAppContext();
   const { colors, isDark } = useZealTheme();
-  const { tourActive } = useAppTour();
+  // First-time tours come first: no tip until the welcome sheet is answered, none during a tour,
+  // and a tip already showing gets out of the way when a tour starts.
+  const { tourActive, loaded: toursLoaded, choice: tourChoice } = useAppTour();
   // Defer tips until the user's 2nd app open — first-time users are already
   // absorbing the tour + onboarding flow, so an unprompted tip on top of that
   // feels noisy. appOpenCount is bumped inside triggerAppOpen before the
@@ -58,7 +60,7 @@ export default function ZealTipBanner() {
   useEffect(() => {
     if (!notifPrefs.zealTipsEnabled) return;
     if (hasShownThisSession.current) return;
-    if (tourActive) return;
+    if (tourActive || !toursLoaded || !tourChoice) return;
     // Wait for persisted open-count to hydrate before deciding — otherwise on
     // cold launch we'd briefly see appOpenCount=0 and skip forever.
     if (!subLoaded) return;
@@ -110,7 +112,11 @@ export default function ZealTipBanner() {
       if (autoTimerRef.current) clearTimeout(autoTimerRef.current);
       if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
     };
-  }, [tourActive, subLoaded, appOpenCount]); // eslint-disable-line react-hooks/exhaustive-deps -- re-check when tour ends / subscription hydrates
+  }, [tourActive, toursLoaded, tourChoice, subLoaded, appOpenCount]); // eslint-disable-line react-hooks/exhaustive-deps -- re-check when tour ends / subscription hydrates
+
+  useEffect(() => {
+    if (tourActive && visible) dismiss();
+  }, [tourActive, visible, dismiss]);
 
   const handleTap = () => {
     if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);

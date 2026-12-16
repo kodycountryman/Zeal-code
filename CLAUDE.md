@@ -45,7 +45,7 @@ Full read/write access to all files in this project is authorized. Make edits di
 ## Design System
 - **Primary reference**: Apple Human Interface Guidelines (Lists & Tables)
 - **Pattern**: Glass-morphism — semi-transparent cards with subtle borders
-- **Theme system**: system / dark / light / zeal / neon (set in AppContext)
+- **Theme system**: system / dark / light, default dark (set in AppContext)
 - **Accent colors**: mapped per training style
 - App should feel native, clean, and intentional — consistent with iOS design language
 - **→ UI work: read `theme/README.md` first. Never hardcode colors, radii, font sizes, spacing or durations; import from `@/theme`. Run `npm run audit:theme` before committing UI changes (it fails on any hardcoded value).**

@@ -1,72 +1,50 @@
 /**
- * Live Track — freestyle workout logging screen.
+ * Live Track: a freestyle logbook.
  *
- * The user builds their workout as they go at the gym: add exercises,
- * log sets with weight/reps, use the rest timer, then finish. Saving
- * goes through the standard WorkoutTrackingContext pipeline so PRs,
- * muscle readiness, training score and health sync all work identically
- * to planned workouts.
- *
- * Architecture:
- *   - startWorkout(emptyShell) on mount initialises the tracking context.
- *   - addExerciseToActiveWorkout + initExerciseLog wires each new exercise in.
- *   - updateSetLog / markSetDone / addSet / removeSet drive per-set state.
- *   - beginPostWorkout() on Finish → saves log → Workout tab's finished screen
- *     shows on the Workout tab (exactly the same as a planned session).
- *   - resetWorkout() on Discard cleans the context cleanly.
+ * Two states. Set up: no clock running, add exercises and their sets × reps ahead of time, then
+ * tap Start (or tap Start straight away and add as you go). Live: the clock runs, each set is a
+ * row with rolling weight and reps boxes (the same boxes Focus mode and the workout list use),
+ * a rest bar sits at the bottom, exercises can be linked as a superset or given a note, and you
+ * can minimise to a floating pill. Finish opens a summary (time, volume, sets, PRs, muscles) with
+ * a Save to Favorites switch, then goes through the normal save pipeline so PRs, muscle readiness,
+ * training score and Health sync behave exactly like a planned session.
  */
-import React, {
-  useState,
-  useEffect,
-  useRef,
-  useCallback,
-  useMemo,
-} from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-} from 'react-native';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { View, Text, TextInput, StyleSheet, ScrollView, Pressable, KeyboardAvoidingView, Platform } from 'react-native';
 import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  withTiming,
-  cancelAnimation,
-  runOnJS,
+  useSharedValue, useAnimatedStyle, withSpring, withTiming, cancelAnimation, runOnJS,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import * as Haptics from 'expo-haptics';
-import { useZealTheme } from '@/context/AppContext';
-import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
+import { useZealTheme, useAppContext } from '@/context/AppContext';
+import { useWorkoutTracking, useRestTimeRemaining } from '@/context/WorkoutTrackingContext';
+import { useSubscription } from '@/context/SubscriptionContext';
 import { PlatformIcon } from '@/components/PlatformIcon';
-import WheelPicker from '@/components/WheelPicker';
-import RestTimerBar from '@/components/RestTimerBar';
-import ExercisePicker from '@/components/live-track/ExercisePicker';
+import { Button } from '@/components/ui';
+import Blur from '@/components/ui/Blur';
+import RollingValueBox from '@/components/RollingValueBox';
+import ExerciseCatalogDrawer from '@/components/drawers/ExerciseCatalogDrawer';
+import { zealToWorkoutExercise } from '@/components/live-track/ExercisePicker';
+import type { ZealExercise } from '@/mocks/exerciseDatabase';
+import FinishSheet from '@/components/live-track/FinishSheet';
 import type { WorkoutExercise, GeneratedWorkout } from '@/services/workoutEngine';
-import { saveTemplate } from '@/services/workoutTemplateService';
-import { SWIFT_REANIMATED_SPRING } from '@/theme/motion';
-import { FONT, TYPE_SIZE } from '@/theme/type';
+import { showProGate } from '@/services/proGate';
 import { askChoice, askText, confirm, notice } from '@/services/confirm';
-import { WHITE, BLACK, black, withAlpha } from '@/theme/color';
-import { swatch } from '@/theme/palette';
-import { radiusStep, radius } from '@/theme/shape';
+import { SWIFT_REANIMATED_SPRING, haptic } from '@/theme/motion';
+import { text } from '@/theme/type';
+import { WHITE, withAlpha } from '@/theme/color';
+import { circle, radius, radiusStep, space, TOUCH_MIN } from '@/theme/shape';
+import { themed, workoutInk } from '@/theme/workout';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function formatElapsed(seconds: number): string {
+function clock(seconds: number): string {
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
   const s = Math.floor(seconds % 60);
-  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  const mm = String(m).padStart(2, '0');
+  const ss = String(s).padStart(2, '0');
+  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
 function defaultTitle(): string {
@@ -77,265 +55,186 @@ function defaultTitle(): string {
   return `${days[now.getDay()]} ${period} Workout`;
 }
 
-// Empty GeneratedWorkout shell — the workout engine shape is reused as-is
-// so all downstream context code (PR tracking, muscle readiness, etc.) works.
+// An empty workout shell: the engine's shape is reused so PRs, readiness and score all work.
 function makeShell(title: string): GeneratedWorkout {
   return {
-    warmup: [],
-    workout: [],
-    cardio: [],
-    cooldown: [],
-    recovery: [],
-    estimatedDuration: 60,
-    style: 'Freestyle',
-    split: title,
-    metconFormat: null,
-    metconTimeCap: null,
-    metconRounds: null,
+    warmup: [], workout: [], cardio: [], cooldown: [], recovery: [],
+    estimatedDuration: 60, style: 'Freestyle', split: title,
+    metconFormat: null, metconTimeCap: null, metconRounds: null,
   };
 }
 
-// ─── Set-logging constants ────────────────────────────────────────────────────
+const firstInt = (s: string, fallback: number) => {
+  const n = parseInt(s, 10);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+};
 
-const CHIP_H = 44;
-const PICKER_H = 132; // CHIP_H * 3 — expanded wheel height
+const CHIP_H = TOUCH_MIN;
+const PICKER_H = CHIP_H * 3;
 const CHIP_SPRING = { damping: 22, stiffness: 280, mass: 0.8 } as const;
 /** 0, 5, 10, … 1000 lb */
 const WEIGHT_VALUES = Array.from({ length: 201 }, (_, i) => i * 5);
 /** 1 – 50 reps */
 const REPS_VALUES = Array.from({ length: 50 }, (_, i) => i + 1);
 
-// ─── CollapsedChip ────────────────────────────────────────────────────────────
-// Tap to open the wheel. A swipe over it scrolls the page and leaves the value
-// alone. (No FlatList here: using one per chip froze the app on modal dismiss.)
+// ─── Pieces ──────────────────────────────────────────────────────────────────
 
-type CollapsedChipProps = {
-  value: number;
-  onTap: () => void;
-  interactive: boolean;
-  flex: number;
-  chipBg: string;
-  borderColor: string;
-  textColor: string;
-  mutedColor: string;
-};
-
-function CollapsedChip({
-  value, onTap, interactive,
-  flex, chipBg, borderColor, textColor, mutedColor,
-}: CollapsedChipProps) {
-  return (
-    <TouchableOpacity style={{ flex }} onPress={onTap} disabled={!interactive} activeOpacity={0.85}>
-      <View style={{
-        borderRadius: radius.sub, borderWidth: 1,
-        borderColor,
-        backgroundColor: chipBg,
-        alignItems: 'center' as const,
-        justifyContent: 'center' as const,
-        height: CHIP_H,
-      }}>
-        <Text style={{
-          fontSize: TYPE_SIZE.title3, fontFamily: 'Outfit_800ExtraBold',
-          color: interactive ? textColor : `${textColor}50`,
-        }}>
-          {value}
-        </Text>
-        {interactive && (
-          <PlatformIcon name="chevron-down" size={12} color={`${mutedColor}50`}
-            style={{ position: 'absolute', right: 5, bottom: 3 }} />
-        )}
-      </View>
-    </TouchableOpacity>
-  );
-}
-
-// ─── SetCheckmarkCircle ───────────────────────────────────────────────────────
-
-type SetCheckmarkCircleProps = {
-  done: boolean;
-  accent: string;
-  borderColor: string;
-  onPress: () => void;
-  isNextUp?: boolean;
-};
-function SetCheckmarkCircle({ done, accent, borderColor, onPress, isNextUp }: SetCheckmarkCircleProps) {
+function CheckCircle({ done, accent, borderColor, onPress, next }: {
+  done: boolean; accent: string; borderColor: string; onPress: () => void; next: boolean;
+}) {
   const scale = useSharedValue(done ? 1 : 0);
   useEffect(() => {
-    if (done) {
-      cancelAnimation(scale);
-      scale.value = 0.5;
-      scale.value = withSpring(1, SWIFT_REANIMATED_SPRING);
-    } else {
-      cancelAnimation(scale);
-      scale.value = 0;
-    }
-  }, [done]);
+    cancelAnimation(scale);
+    if (done) { scale.value = 0.5; scale.value = withSpring(1, SWIFT_REANIMATED_SPRING); } else { scale.value = 0; }
+  }, [done, scale]);
   const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
-    <TouchableOpacity
-      onPress={onPress}
-      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      activeOpacity={0.8}
-      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', width: 76, height: 48, gap: 2 }}
-    >
-      {isNextUp && !done ? (
-        <Text style={{ fontSize: TYPE_SIZE.caption, ...FONT.semibold, color: accent, letterSpacing: 0.2, marginRight: 2 }}>Log</Text>
-      ) : (
-        <View style={{ width: 1 }} />
-      )}
-      <View style={{
-        width: 32, height: 32, borderRadius: radiusStep.r16,
+    <Pressable onPress={onPress} hitSlop={space[2]} style={styles.checkHit} accessibilityRole="button" accessibilityLabel={done ? 'Set done' : 'Log set'}>
+      <View style={[styles.check, {
         borderWidth: done ? 0 : 2,
-        borderColor: isNextUp && !done ? accent : borderColor,
+        borderColor: next && !done ? accent : borderColor,
         backgroundColor: done ? accent : 'transparent',
-        alignItems: 'center', justifyContent: 'center',
-      }}>
+      }]}>
         <Animated.View style={iconStyle}>
-          <PlatformIcon name="check" size={18} color={WHITE} strokeWidth={3} />
+          <PlatformIcon name="check" size={space[4]} color={WHITE} strokeWidth={3} />
         </Animated.View>
       </View>
-    </TouchableOpacity>
-  );
-}
-
-// ─── SetRowPressable ──────────────────────────────────────────────────────────
-
-type SetRowPressableProps = {
-  done: boolean;
-  flashColor: string;
-  onPress: () => void;
-  disabled?: boolean;
-  style?: any;
-  children: React.ReactNode;
-};
-function SetRowPressable({ done, flashColor, onPress, disabled, style, children }: SetRowPressableProps) {
-  const flashOpacity = useSharedValue(0);
-  const prevDoneRef = useRef(done);
-  useEffect(() => {
-    if (done && !prevDoneRef.current) {
-      cancelAnimation(flashOpacity);
-      flashOpacity.value = 0.12;
-      flashOpacity.value = withTiming(0, { duration: 300 });
-    }
-    prevDoneRef.current = done;
-  }, [done]);
-  const flashStyle = useAnimatedStyle(() => ({ opacity: flashOpacity.value }));
-  return (
-    <Pressable onPress={onPress} disabled={disabled} style={style}>
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: flashColor }, flashStyle]} pointerEvents="none" />
-      {children}
     </Pressable>
   );
 }
 
-// ─── Main component ───────────────────────────────────────────────────────────
+function Stepper({ label, value, onChange, min = 1, max = 30, color, muted, chipBg }: {
+  label: string; value: number; onChange: (v: number) => void; min?: number; max?: number;
+  color: string; muted: string; chipBg: string;
+}) {
+  return (
+    <View style={styles.stepper}>
+      <Text style={[text.caption, { color: muted }]}>{label}</Text>
+      <View style={[styles.stepperRow, { backgroundColor: chipBg }]}>
+        <Pressable hitSlop={space[2]} onPress={() => { haptic.select(); onChange(Math.max(min, value - 1)); }} style={styles.stepBtn} accessibilityLabel={`Fewer ${label}`}>
+          <PlatformIcon name="minus" size={space[4]} color={muted} />
+        </Pressable>
+        <Text style={[text.headline, styles.stepValue, { color }]}>{value}</Text>
+        <Pressable hitSlop={space[2]} onPress={() => { haptic.select(); onChange(Math.min(max, value + 1)); }} style={styles.stepBtn} accessibilityLabel={`More ${label}`}>
+          <PlatformIcon name="plus" size={space[4]} color={muted} />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+/** The rest countdown as a slim glass bar at the bottom: time, -15s, +15s, Skip. */
+function RestBar({ bottom }: { bottom: number }) {
+  const { colors, accent } = useZealTheme();
+  const tracking = useWorkoutTracking();
+  const remaining = useRestTimeRemaining();
+  const active = tracking.isRestActive && remaining > 0;
+  const progress = useSharedValue(0);
+  useEffect(() => {
+    const ratio = active && tracking.restTimeTotal > 0 ? remaining / tracking.restTimeTotal : 0;
+    progress.value = withTiming(ratio, { duration: 900 });
+  }, [remaining, active, tracking.restTimeTotal, progress]);
+  const fill = useAnimatedStyle(() => ({ width: `${progress.value * 100}%` as `${number}%` }));
+  if (!active) return null;
+  return (
+    <View style={[styles.restBar, { bottom, borderColor: withAlpha(accent, 0.35) }]} testID="live-rest-bar">
+      <Blur style={StyleSheet.absoluteFill} />
+      <Animated.View style={[styles.restFill, { backgroundColor: withAlpha(accent, 0.18) }, fill]} />
+      <Text style={[text.title, styles.restTime, { color: colors.text }]}>{clock(remaining)}</Text>
+      <Text style={[text.footnote, { color: colors.textSecondary }]}>Rest</Text>
+      <View style={styles.restSpacer} />
+      <Pressable onPress={() => { haptic.light(); tracking.adjustRestTimer(-15); }} hitSlop={space[2]} style={styles.restBtn} accessibilityLabel="15 seconds less">
+        <Text style={[text.headline, { color: colors.text }]}>−15</Text>
+      </Pressable>
+      <Pressable onPress={() => { haptic.light(); tracking.adjustRestTimer(15); }} hitSlop={space[2]} style={styles.restBtn} accessibilityLabel="15 seconds more">
+        <Text style={[text.headline, { color: colors.text }]}>+15</Text>
+      </Pressable>
+      <Pressable onPress={() => { haptic.light(); tracking.cancelRestTimer(); }} hitSlop={space[2]} style={styles.restBtn} accessibilityLabel="Skip rest">
+        <Text style={[text.headline, { color: accent }]}>Skip</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+// ─── Screen ──────────────────────────────────────────────────────────────────
 
 export default function LiveTrackScreen() {
   const { colors, accent, isDark } = useZealTheme();
   const router = useRouter();
   const tracking = useWorkoutTracking();
+  const ctx = useAppContext();
+  const { hasPro, openPaywall } = useSubscription();
 
-  const [title, setTitle] = useState(defaultTitle);
+  const resuming = tracking.isWorkoutActive && tracking.activeWorkout?.style === 'Freestyle';
+  const [live, setLive] = useState(resuming);
+  const [title, setTitle] = useState(() => (resuming ? tracking.activeWorkout?.split ?? defaultTitle() : defaultTitle()));
   const [editingTitle, setEditingTitle] = useState(false);
-  const [exercises, setExercises] = useState<WorkoutExercise[]>([]);
+  const [exercises, setExercises] = useState<WorkoutExercise[]>(() => (resuming ? tracking.activeWorkout?.workout ?? [] : []));
   const [pickerVisible, setPickerVisible] = useState(false);
+  const [finishVisible, setFinishVisible] = useState(false);
   const [elapsed, setElapsed] = useState(0);
-  const [activeEditCell, setActiveEditCell] = useState<{
-    exId: string; setIdx: number; field: 'weight' | 'reps';
-  } | null>(null);
+  const [activeEditCell, setActiveEditCell] = useState<{ exId: string; setIdx: number; field: 'weight' | 'reps' } | null>(null);
 
-  // Chip expand animation — shared across all set rows (only one open at a time)
+  // One open wheel at a time, animated by one shared spring (as in the workout list).
   const chipExpandHeight = useSharedValue(CHIP_H);
-  const chipExpandStyle = useAnimatedStyle(() => ({
-    height: chipExpandHeight.value,
-    overflow: 'hidden' as const,
-  }));
-
+  const chipExpandStyle = useAnimatedStyle(() => ({ height: chipExpandHeight.value, overflow: 'hidden' as const }));
   const openChip = useCallback((cell: { exId: string; setIdx: number; field: 'weight' | 'reps' }) => {
-    chipExpandHeight.value = CHIP_H; // instant reset before React commits new chip
+    chipExpandHeight.value = CHIP_H;
     setActiveEditCell(cell);
-    // spring fires from useEffect after React commits — prevents old chip expanding
   }, [chipExpandHeight]);
-
-  // Deferred expand: fires after React has swapped which chip renders as expanded
   useEffect(() => {
-    if (activeEditCell) {
-      chipExpandHeight.value = withSpring(PICKER_H, CHIP_SPRING);
-    }
-  }, [activeEditCell]); // eslint-disable-line react-hooks/exhaustive-deps
-
+    if (activeEditCell) chipExpandHeight.value = withSpring(PICKER_H, CHIP_SPRING);
+  }, [activeEditCell, chipExpandHeight]);
   const closeChip = useCallback(() => {
     chipExpandHeight.value = withSpring(CHIP_H, CHIP_SPRING, (finished) => {
       if (finished) runOnJS(setActiveEditCell)(null);
     });
   }, [chipExpandHeight]);
 
-  const titleInputRef = useRef<TextInput>(null);
-  const hasStartedRef = useRef(false);
   const lastActivityRef = useRef(Date.now());
   const inactivityAlertShownRef = useRef(false);
 
-  // Total completed sets across all exercises — shown in header subtitle
-  const completedSetsCount = useMemo(() =>
-    Object.values(tracking.exerciseLogs).reduce(
-      (sum, log) => sum + log.sets.filter(s => s.done).length,
-      0,
-    ),
+  const completedSets = useMemo(() =>
+    Object.values(tracking.exerciseLogs).reduce((n, l) => n + l.sets.filter((s) => s.done).length, 0),
   [tracking.exerciseLogs]);
 
-  // ── Boot: start OR resume the workout context ─────────────────────────────
+  // Clock for the header.
   useEffect(() => {
-    if (hasStartedRef.current) return;
-    hasStartedRef.current = true;
-
-    // If a Freestyle session is already active (user minimized and returned),
-    // re-hydrate local state from context rather than starting a new session.
-    if (tracking.isWorkoutActive && tracking.activeWorkout?.style === 'Freestyle') {
-      setTitle(tracking.activeWorkout.split ?? defaultTitle());
-      setExercises(tracking.activeWorkout.workout);
-      return;
-    }
-
-    tracking.startWorkout(makeShell(title));
-  // run once on mount only
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ── Elapsed timer (reads workoutElapsedRef every second) ──────────────────
-  useEffect(() => {
-    const id = setInterval(() => {
-      setElapsed(Math.floor(tracking.workoutElapsedRef.current));
-    }, 1000);
+    if (!live) return;
+    const id = setInterval(() => setElapsed(Math.floor(tracking.workoutElapsedRef.current)), 1000);
+    setElapsed(Math.floor(tracking.workoutElapsedRef.current));
     return () => clearInterval(id);
-  }, [tracking.workoutElapsedRef]);
+  }, [live, tracking.workoutElapsedRef]);
 
-  // ── Inactivity warning — fires once if no set is logged for 45 min ────────
+  // ── Start: begin the clock, then hand every planned exercise to the tracker ──
+  const handleStart = useCallback(() => {
+    if (live) return;
+    haptic.medium();
+    tracking.startWorkout(makeShell(title));
+    for (const ex of exercises) {
+      tracking.addExerciseToActiveWorkout(ex);
+      tracking.initExerciseLog(ex);
+    }
+    lastActivityRef.current = Date.now();
+    setLive(true);
+  }, [live, title, exercises, tracking]);
+
+  // ── Inactivity prompt after 45 quiet minutes ──
+  const finishNow = useCallback(() => {
+    tracking.beginPostWorkout();
+    router.back();
+    router.navigate('/(tabs)/workout' as any);
+  }, [tracking, router]);
+
   useEffect(() => {
-    if (exercises.length === 0) return;
+    if (!live || exercises.length === 0) return;
     const INACTIVITY_MS = 45 * 60 * 1000;
     const id = setInterval(() => {
-      if (
-        !inactivityAlertShownRef.current &&
-        Date.now() - lastActivityRef.current > INACTIVITY_MS
-      ) {
+      if (!inactivityAlertShownRef.current && Date.now() - lastActivityRef.current > INACTIVITY_MS) {
         inactivityAlertShownRef.current = true;
         askChoice('Still working out?', 'Your Live Track session has been inactive for 45 minutes.', [
-          {
-            label: 'Finish & Save',
-            onPress: () => {
-              tracking.beginPostWorkout();
-              router.back();
-              router.navigate('/(tabs)/workout' as any);
-            },
-          },
-          {
-            label: 'Discard',
-            destructive: true,
-            onPress: () => {
-              tracking.resetWorkout();
-              router.back();
-            },
-          },
+          { label: 'Finish & Save', onPress: finishNow },
+          { label: 'Discard', destructive: true, onPress: () => { tracking.resetWorkout(); router.back(); } },
         ], () => {
           lastActivityRef.current = Date.now();
           inactivityAlertShownRef.current = false;
@@ -343,126 +242,164 @@ export default function LiveTrackScreen() {
       }
     }, 60_000);
     return () => clearInterval(id);
-  }, [exercises.length, tracking, router]);
+  }, [live, exercises.length, tracking, router, finishNow]);
 
-  // ── Sync title to context so the saved log uses the right name ────────────
-  const commitTitle = useCallback((text: string) => {
-    const trimmed = text.trim() || defaultTitle();
+  const commitTitle = useCallback((value: string) => {
+    const trimmed = value.trim() || defaultTitle();
     setTitle(trimmed);
-    tracking.setActiveWorkoutName(trimmed);
+    if (live) tracking.setActiveWorkoutName(trimmed);
     setEditingTitle(false);
-  }, [tracking]);
+  }, [tracking, live]);
 
-  // ── Add exercise ──────────────────────────────────────────────────────────
-  const handleAddExercise = useCallback((exercise: WorkoutExercise) => {
-    setExercises(prev => [...prev, exercise]);
-    tracking.addExerciseToActiveWorkout(exercise);
-    tracking.initExerciseLog(exercise);
-  }, [tracking]);
-
-  // ── Load all exercises from a template at once ────────────────────────────
-  const handleLoadTemplate = useCallback((templateExercises: WorkoutExercise[]) => {
-    for (const exercise of templateExercises) {
+  // ── Exercises ──
+  // The catalog is a tick-to-pick list: the same tap adds or takes away. pickedRef maps a catalog id to the id of the exercise it added.
+  const pickedRef = useRef<Record<string, string>>({});
+  const exercisesRef = useRef(exercises);
+  exercisesRef.current = exercises;
+  const handleToggleCatalog = useCallback((ze: ZealExercise) => {
+    const existing = pickedRef.current[ze.id];
+    if (existing && exercisesRef.current.some((e) => e.id === existing)) {
+      delete pickedRef.current[ze.id];
+      setExercises((prev) => prev.filter((e) => e.id !== existing));
+      tracking.clearExerciseLog(existing);
+      return;
+    }
+    const exercise = zealToWorkoutExercise(ze);
+    pickedRef.current[ze.id] = exercise.id;
+    setExercises((prev) => [...prev, exercise]);
+    if (live) {
       tracking.addExerciseToActiveWorkout(exercise);
       tracking.initExerciseLog(exercise);
     }
-    setExercises(prev => [...prev, ...templateExercises]);
+  }, [tracking, live]);
+
+  const patchExercise = useCallback((id: string, patch: Partial<WorkoutExercise>) => {
+    setExercises((prev) => prev.map((e) => (e.id === id ? { ...e, ...patch } : e)));
+  }, []);
+
+  const removeExercise = useCallback((ex: WorkoutExercise) => {
+    void confirm({ title: 'Remove exercise', message: `Remove "${ex.name}" from this workout?`, confirmLabel: 'Remove', destructive: true }).then((yes) => {
+      if (!yes) return;
+      setExercises((prev) => prev.filter((e) => e.id !== ex.id));
+      tracking.clearExerciseLog(ex.id);
+    });
   }, [tracking]);
 
-  // ── Finish ────────────────────────────────────────────────────────────────
-  const handleFinish = useCallback(() => {
-    if (exercises.length === 0) {
-      void notice('Nothing logged', 'Add at least one exercise before finishing.');
+  const toggleSuperset = useCallback((idx: number) => {
+    const ex = exercises[idx];
+    const prev = exercises[idx - 1];
+    if (!prev) return;
+    if (ex.groupType === 'superset') {
+      patchExercise(ex.id, { groupType: null, groupId: null });
       return;
     }
+    const gid = prev.groupId ?? `ss_${prev.id}`;
+    setExercises((list) => list.map((e) => (e.id === prev.id || e.id === ex.id ? { ...e, groupType: 'superset', groupId: gid } : e)));
+  }, [exercises, patchExercise]);
 
-    const doFinish = () => {
-      tracking.beginPostWorkout();
-      router.back();
-      router.navigate('/(tabs)/workout' as any);
-    };
-
-    const doDiscard = () => {
-      tracking.resetWorkout();
-      router.back();
-    };
-
-    askChoice('Finish Workout?', 'Your session will be saved and you can rate it.', [
-      {
-        label: 'Save as Template',
-        onPress: () => {
-          askText({
-            title: 'Save Template',
-            message: 'Name this template so you can reload it next time.',
-            confirmLabel: 'Save',
-            defaultValue: title,
-            onCancel: doFinish,
-            onSubmit: (name) => {
-              void saveTemplate(name.trim() || title, exercises);
-              doFinish();
-            },
-          });
-        },
+  const editNote = useCallback((ex: WorkoutExercise) => {
+    askText({
+      title: 'Note',
+      message: `A note for ${ex.name}.`,
+      confirmLabel: 'Save',
+      defaultValue: ex.notes ?? '',
+      onSubmit: (value) => {
+        patchExercise(ex.id, { notes: value.trim() });
+        if (live) tracking.updateExerciseResult(ex.id, 'notes', value.trim());
       },
-      { label: 'Finish', onPress: doFinish },
-      { label: 'Discard Workout', destructive: true, onPress: doDiscard },
-    ], undefined, 'Keep Going');
-  }, [exercises, title, tracking, router]);
+    });
+  }, [patchExercise, tracking, live]);
 
-  // ── Cancel: nothing logged yet, so just drop the session ──────────────────
-  const handleCancel = useCallback(() => {
-    const doCancel = () => {
-      tracking.resetWorkout();
-      router.back();
-    };
-    if (exercises.length === 0) {
-      doCancel();
-      return;
-    }
-    askChoice('Cancel Workout?', 'Nothing has been logged yet, so this workout will be discarded.', [
-      { label: 'Discard Workout', destructive: true, onPress: doCancel },
-    ], undefined, 'Keep Going');
-  }, [exercises, tracking, router]);
+  const openExerciseMenu = useCallback((idx: number) => {
+    const ex = exercises[idx];
+    const options = [
+      { label: ex.notes ? 'Edit note' : 'Add note', onPress: () => editNote(ex) },
+      ...(idx > 0 ? [{
+        label: ex.groupType === 'superset' ? 'Remove from superset' : 'Superset with previous',
+        onPress: () => toggleSuperset(idx),
+      }] : []),
+      { label: 'Remove exercise', destructive: true, onPress: () => removeExercise(ex) },
+    ];
+    askChoice(ex.name, '', options, undefined, 'Cancel');
+  }, [exercises, editNote, toggleSuperset, removeExercise]);
 
-  // ── Minimize (dismiss modal, session stays alive) ─────────────────────────
-  const handleMinimize = useCallback(() => {
-    router.back();
-  }, [router]);
-
-  // ── Per-exercise helpers ──────────────────────────────────────────────────
+  // ── Sets ──
   const handleMarkSet = useCallback((exerciseId: string, setIndex: number) => {
     closeChip();
-    const log = tracking.exerciseLogs[exerciseId];
-    if (!log) return;
-    const set = log.sets[setIndex];
+    const set = tracking.exerciseLogs[exerciseId]?.sets[setIndex];
     if (!set) return;
-    tracking.markSetDone(exerciseId, setIndex, Number(tracking.autoRestTimer) || 90);
-    // Reset inactivity clock and give tactile confirmation
+    // Rest: the exercise's own, else what you last set on the rest bar, else 90 s.
+    const ex = exercisesRef.current.find((e) => e.id === exerciseId);
+    const rest = ex?.restSec ?? (ex ? firstInt(ex.rest, 0) : 0) ?? 0;
+    tracking.markSetDone(exerciseId, setIndex, rest > 0 ? rest : tracking.restTimeTotal > 0 ? tracking.restTimeTotal : 90);
     lastActivityRef.current = Date.now();
     inactivityAlertShownRef.current = false;
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    haptic.medium();
   }, [tracking, closeChip]);
 
+  // ── Finish ──
+  const handleFinishPress = useCallback(() => {
+    if (completedSets === 0) {
+      void notice('Nothing logged', 'Log at least one set before finishing.');
+      return;
+    }
+    closeChip();
+    setFinishVisible(true);
+  }, [completedSets, closeChip]);
+
+  const handleFinishConfirm = useCallback((saveToFavorites: boolean) => {
+    if (saveToFavorites) {
+      if (!hasPro && ctx.savedWorkouts.length >= 1) {
+        showProGate('savedWorkouts', openPaywall);
+      } else {
+        const now = new Date().toISOString();
+        ctx.saveSavedWorkouts([
+          {
+            id: `saved_${Date.now()}`,
+            name: title,
+            exercises: exercises.map((e) => ({ exerciseId: e.id, name: e.name, sets: e.sets, reps: String(firstInt(e.reps, 10)) })),
+            defaultFocus: 'Custom',
+            createdAt: now,
+            lastUsed: now,
+          },
+          ...ctx.savedWorkouts,
+        ]);
+      }
+    }
+    setFinishVisible(false);
+    // Let the sheet leave first, then end the session.
+    setTimeout(finishNow, 250);
+  }, [hasPro, ctx, openPaywall, title, exercises, finishNow]);
+
+  const handleClose = useCallback(() => {
+    if (live) {
+      router.back(); // minimise: the session stays alive behind the floating pill
+      return;
+    }
+    tracking.resetWorkout();
+    router.back();
+  }, [live, router, tracking]);
 
   // ─── Render ───────────────────────────────────────────────────────────────
 
-  const logCardBg = isDark ? withAlpha(swatch.gray900, 0.98) : black(0.04);
-  const logCardBorder = isDark ? `${colors.border}55` : `${colors.border}40`;
+  const logCardBg = themed(workoutInk.logCard, isDark);
+  const logCardBorder = withAlpha(colors.border, isDark ? 0.33 : 0.25);
+  const chipBg = colors.cardSecondary;
+  const wheelBg = themed(workoutInk.wheel, isDark);
+  const hasRestBar = tracking.isRestActive;
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
-
-      {/* ── Header ── */}
-      <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={handleMinimize} activeOpacity={0.7} style={styles.headerSide}>
-          <PlatformIcon name="chevron-down" size={22} color={colors.textSecondary} />
-        </TouchableOpacity>
+      {/* Header */}
+      <View style={styles.header}>
+        <Pressable onPress={handleClose} hitSlop={space[3]} style={styles.headerSide} accessibilityRole="button" accessibilityLabel={live ? 'Minimise' : 'Close'} testID="live-track-close">
+          <PlatformIcon name={live ? 'chevron-down' : 'x'} size={space[5]} color={colors.textSecondary} />
+        </Pressable>
 
         <View style={styles.headerCenter}>
           {editingTitle ? (
             <TextInput
-              ref={titleInputRef}
-              style={[styles.titleInput, { color: colors.text, borderBottomColor: accent }]}
+              style={[text.headline, styles.titleInput, { color: colors.text, borderBottomColor: accent }]}
               value={title}
               onChangeText={setTitle}
               onBlur={() => commitTitle(title)}
@@ -472,442 +409,221 @@ export default function LiveTrackScreen() {
               selectTextOnFocus
             />
           ) : (
-            <TouchableOpacity onPress={() => setEditingTitle(true)} activeOpacity={0.7}>
-              <Text style={[styles.headerTitle, { color: colors.text }]} numberOfLines={1}>
-                {title}
-              </Text>
-              <Text style={[styles.headerElapsed, { color: colors.textMuted }]}>
-                {formatElapsed(elapsed)}
-                {completedSetsCount > 0
-                  ? ` · ${completedSetsCount} set${completedSetsCount !== 1 ? 's' : ''}`
-                  : ''}
-              </Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {completedSetsCount === 0 ? (
-          <TouchableOpacity
-            onPress={handleCancel}
-            activeOpacity={0.8}
-            style={[styles.finishBtn, { backgroundColor: colors.card }]}
-            testID="live-track-cancel"
-          >
-            <Text style={[styles.finishBtnText, { color: colors.text }]}>Cancel</Text>
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity
-            onPress={handleFinish}
-            activeOpacity={0.8}
-            style={[styles.finishBtn, { backgroundColor: accent }]}
-          >
-            <Text style={styles.finishBtnText}>Finish</Text>
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {/* ── Rest timer (same component as workout tab) ── */}
-      <RestTimerBar />
-
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={0}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          {/* ── Empty state ── */}
-          {exercises.length === 0 && (
-            <Pressable
-              style={[styles.emptyCard, { borderColor: colors.border, borderStyle: 'dashed' }]}
-              onPress={() => setPickerVisible(true)}
-            >
-              <View style={[styles.emptyIconWrap, { backgroundColor: `${accent}18` }]}>
-                <PlatformIcon name="plus" size={28} color={accent} />
-              </View>
-              <Text style={[styles.emptyTitle, { color: colors.text }]}>Add your first exercise</Text>
-              <Text style={[styles.emptySubtitle, { color: colors.textMuted }]}>
-                Tap here or the button below to add exercises as you go
+            <Pressable onPress={() => setEditingTitle(true)} accessibilityRole="button" accessibilityLabel="Rename workout">
+              <Text style={[text.headline, styles.center, { color: colors.text }]} numberOfLines={1}>{title}</Text>
+              <Text style={[text.caption, styles.center, { color: colors.textMuted }]}>
+                {live ? `${clock(elapsed)}${completedSets > 0 ? ` · ${completedSets} ${completedSets === 1 ? 'set' : 'sets'}` : ''}` : 'Set up'}
               </Text>
             </Pressable>
           )}
+        </View>
 
-          {/* ── Exercise cards ── */}
-          {exercises.map((exercise, exIdx) => {
-            const log = tracking.exerciseLogs[exercise.id];
-            const sets = log?.sets ?? [];
-            const firstUndoneIdx = sets.findIndex(s => !s.done);
-            const chipBg = colors.cardSecondary;
+        <View style={styles.headerSide}>
+          {live && completedSets > 0 ? (
+            <Pressable onPress={handleFinishPress} style={[styles.finishBtn, { backgroundColor: accent }]} accessibilityRole="button" testID="live-track-finish">
+              <Text style={[text.footnote, styles.finishText]}>Finish</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
 
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          {exercises.length === 0 ? (
+            <Pressable style={styles.empty} onPress={() => setPickerVisible(true)} accessibilityRole="button" testID="live-track-empty">
+              <View style={[styles.emptyIcon, { backgroundColor: withAlpha(accent, 0.14) }]}>
+                <PlatformIcon name="dumbbell" size={space[6]} color={accent} />
+              </View>
+              <Text style={[text.title, styles.center, { color: colors.text }]}>
+                {live ? 'Add your first exercise' : 'Build as you go'}
+              </Text>
+              <Text style={[text.subhead, styles.center, { color: colors.textSecondary }]}>
+                {live
+                  ? 'Pick a lift and log your sets.'
+                  : 'Add exercises now to plan the session, or tap Start and add them as you train.'}
+              </Text>
+            </Pressable>
+          ) : null}
+
+          {exercises.map((ex, idx) => {
+            const sets = tracking.exerciseLogs[ex.id]?.sets ?? [];
+            const nextIdx = sets.findIndex((s) => !s.done);
+            const linked = ex.groupType === 'superset';
+            const linkedNext = exercises[idx + 1]?.groupType === 'superset' && exercises[idx + 1]?.groupId === ex.groupId;
             return (
-              <View key={exercise.id} style={styles.exerciseCard}>
-                {/* Exercise header */}
-                <View style={[styles.exerciseHeader, { paddingHorizontal: 4, paddingBottom: 6 }]}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.exerciseName, { color: colors.text }]}>{exercise.name}</Text>
-                    <Text style={[styles.exerciseMuscle, { color: colors.textMuted }]}>
-                      {exercise.muscleGroup}
+              <View key={ex.id} style={styles.exerciseCard}>
+                <View style={styles.exerciseHeader}>
+                  <View style={styles.flex}>
+                    <Text style={[text.headline, { color: colors.text }]} numberOfLines={1}>{ex.name}</Text>
+                    <Text style={[text.caption, { color: colors.textMuted }]}>
+                      {linked ? 'Superset · ' : ''}{ex.muscleGroup}
                     </Text>
                   </View>
-                  <TouchableOpacity
-                    onPress={() => {
-                      void confirm({ title: 'Remove Exercise', message: `Remove "${exercise.name}" from this workout?`, confirmLabel: 'Remove', destructive: true }).then((yes) => {
-                        if (yes) setExercises(prev => prev.filter((_, i) => i !== exIdx));
-                      });
-                    }}
-                    activeOpacity={0.7}
-                    hitSlop={10}
-                  >
-                    <PlatformIcon name="trash" size={15} color={colors.textMuted} />
-                  </TouchableOpacity>
+                  <Pressable onPress={() => openExerciseMenu(idx)} hitSlop={space[3]} accessibilityRole="button" accessibilityLabel={`Options for ${ex.name}`} testID={`live-exercise-menu-${idx}`}>
+                    <PlatformIcon name="more-horizontal" size={space[5]} color={colors.textSecondary} />
+                  </Pressable>
                 </View>
+                {ex.notes ? (
+                  <Pressable onPress={() => editNote(ex)}>
+                    <Text style={[text.footnote, { color: colors.textSecondary }]} numberOfLines={2}>{ex.notes}</Text>
+                  </Pressable>
+                ) : null}
 
-                {/* Log card — matches workout tab logSetsCard */}
-                <View style={[styles.logCard, { backgroundColor: logCardBg, borderColor: logCardBorder }]}>
-                  {/* Column headers */}
-                  <View style={styles.setHeaderRow}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                      <Text style={[styles.setColLabel, { color: colors.textSecondary, width: 32 }]}>Set</Text>
-                      <Text style={[styles.setColLabel, { color: colors.textSecondary, flex: 2, textAlign: 'center' }]}>Weight</Text>
-                      <Text style={[styles.setColLabel, { color: colors.textSecondary, flex: 1, textAlign: 'center' }]}>Reps</Text>
+                <View style={[styles.logCard, { backgroundColor: logCardBg, borderColor: logCardBorder }, linked && { borderLeftColor: accent, borderLeftWidth: 3 }, linkedNext && styles.linkedNext]}>
+                  {!live ? (
+                    <View style={styles.setupRow}>
+                      <Stepper label="Sets" value={ex.sets} onChange={(v) => patchExercise(ex.id, { sets: v })} max={10} color={colors.text} muted={colors.textSecondary} chipBg={chipBg} />
+                      <Stepper label="Reps" value={firstInt(ex.reps, 10)} onChange={(v) => patchExercise(ex.id, { reps: String(v) })} max={50} color={colors.text} muted={colors.textSecondary} chipBg={chipBg} />
+                      <Pressable onPress={() => setExercises((p) => p.filter((e) => e.id !== ex.id))} hitSlop={space[3]} accessibilityLabel={`Remove ${ex.name}`}>
+                        <PlatformIcon name="trash" size={space[5]} color={colors.textMuted} />
+                      </Pressable>
                     </View>
-                    <View style={{ width: 76 }} />
-                  </View>
-
-                  {/* Set rows */}
-                  {sets.map((set, setIdx) => {
-                    const isNextUp = setIdx === firstUndoneIdx;
-                    const isWeightActive = activeEditCell?.exId === exercise.id && activeEditCell?.setIdx === setIdx && activeEditCell?.field === 'weight';
-                    const isRepsActive = activeEditCell?.exId === exercise.id && activeEditCell?.setIdx === setIdx && activeEditCell?.field === 'reps';
-                    const chipInteractive = !set.done;
-
-                    return (
-                      <SetRowPressable
-                        key={setIdx}
-                        done={set.done}
-                        flashColor={accent}
-                        onPress={() => handleMarkSet(exercise.id, setIdx)}
-                        disabled={isWeightActive || isRepsActive}
-                        style={[
-                          styles.setRow,
-                          isNextUp && !set.done && {
-                            borderLeftWidth: 3,
-                            borderLeftColor: accent,
-                            backgroundColor: `${accent}08`,
-                          },
-                        ]}
-                      >
-                        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 8, opacity: set.done ? 0.5 : 1 }}>
-                          <Text style={[styles.setNumber, { color: colors.textMuted, width: 32, textAlign: 'center', fontSize: TYPE_SIZE.callout, ...FONT.bold }]}>
-                            {set.setNumber}
-                          </Text>
-
-                          {/* Weight chip */}
-                          {isWeightActive && chipInteractive ? (
-                            <View style={{ flex: 2 }}>
-                              <Animated.View style={[{
-                                borderRadius: radius.sub, borderWidth: 1,
-                                borderColor: `${accent}88`,
-                                backgroundColor: chipBg,
-                                alignItems: 'center' as const,
-                                justifyContent: 'center' as const,
-                              }, chipExpandStyle]}>
-                                <WheelPicker
-                                  values={WEIGHT_VALUES}
-                                  selectedValue={set.weight}
-                                  onValueChange={v => tracking.updateSetLog(exercise.id, setIdx, 'weight', v)}
-                                  textColor={colors.text}
-                                  bgColor={isDark ? swatch.gray850 : swatch.gray50}
-                                  visibleItems={3}
-                                />
-                              </Animated.View>
-                            </View>
-                          ) : (
-                            <CollapsedChip
+                  ) : (
+                    <>
+                      <View style={styles.setHeaderRow}>
+                        <Text style={[text.caption, styles.colSet, { color: colors.textSecondary }]}>Set</Text>
+                        <Text style={[text.caption, styles.colWeight, { color: colors.textSecondary }]}>Weight</Text>
+                        <Text style={[text.caption, styles.colReps, { color: colors.textSecondary }]}>Reps</Text>
+                        <View style={styles.checkHit} />
+                      </View>
+                      {sets.map((set, setIdx) => {
+                        const isNext = setIdx === nextIdx;
+                        const weightOpen = activeEditCell?.exId === ex.id && activeEditCell.setIdx === setIdx && activeEditCell.field === 'weight';
+                        const repsOpen = activeEditCell?.exId === ex.id && activeEditCell.setIdx === setIdx && activeEditCell.field === 'reps';
+                        const interactive = !set.done;
+                        const valueColor = set.done ? colors.textMuted : colors.text;
+                        return (
+                          <View key={setIdx} style={[styles.setRow, isNext && { backgroundColor: withAlpha(accent, 0.06), borderRadius: radius.sub }]}>
+                            <Text style={[text.headline, styles.colSet, { color: colors.textMuted }]}>{set.setNumber}</Text>
+                            <RollingValueBox
                               value={set.weight}
-                              onTap={() => openChip({ exId: exercise.id, setIdx, field: 'weight' })}
-                              interactive={chipInteractive}
+                              values={WEIGHT_VALUES}
+                              onCommit={(v) => tracking.updateSetLog(ex.id, setIdx, 'weight', v)}
+                              open={weightOpen}
+                              onToggle={weightOpen ? closeChip : () => openChip({ exId: ex.id, setIdx, field: 'weight' })}
+                              interactive={interactive}
+                              rowHeight={CHIP_H}
                               flex={2}
                               chipBg={chipBg}
                               borderColor={colors.border}
-                              textColor={colors.text}
+                              openBorderColor={withAlpha(accent, 0.53)}
+                              textColor={valueColor}
                               mutedColor={colors.textMuted}
+                              wheelBg={wheelBg}
+                              expandStyle={chipExpandStyle}
                             />
-                          )}
-
-                          {/* Reps chip */}
-                          {isRepsActive && chipInteractive ? (
-                            <View style={{ flex: 1 }}>
-                              <Animated.View style={[{
-                                borderRadius: radius.sub, borderWidth: 1,
-                                borderColor: `${accent}88`,
-                                backgroundColor: chipBg,
-                                alignItems: 'center' as const,
-                                justifyContent: 'center' as const,
-                              }, chipExpandStyle]}>
-                                <WheelPicker
-                                  values={REPS_VALUES}
-                                  selectedValue={set.reps}
-                                  onValueChange={v => tracking.updateSetLog(exercise.id, setIdx, 'reps', v)}
-                                  textColor={colors.text}
-                                  bgColor={isDark ? swatch.gray850 : swatch.gray50}
-                                  visibleItems={3}
-                                />
-                              </Animated.View>
-                            </View>
-                          ) : (
-                            <CollapsedChip
+                            <RollingValueBox
                               value={set.reps}
-                              onTap={() => openChip({ exId: exercise.id, setIdx, field: 'reps' })}
-                              interactive={chipInteractive}
+                              values={REPS_VALUES}
+                              onCommit={(v) => tracking.updateSetLog(ex.id, setIdx, 'reps', v)}
+                              open={repsOpen}
+                              onToggle={repsOpen ? closeChip : () => openChip({ exId: ex.id, setIdx, field: 'reps' })}
+                              interactive={interactive}
+                              rowHeight={CHIP_H}
                               flex={1}
                               chipBg={chipBg}
                               borderColor={colors.border}
-                              textColor={colors.text}
+                              openBorderColor={withAlpha(accent, 0.53)}
+                              textColor={valueColor}
                               mutedColor={colors.textMuted}
+                              wheelBg={wheelBg}
+                              expandStyle={chipExpandStyle}
                             />
-                          )}
-                        </View>
-
-                        <SetCheckmarkCircle
-                          done={set.done}
-                          accent={accent}
-                          borderColor={colors.border}
-                          onPress={() => handleMarkSet(exercise.id, setIdx)}
-                          isNextUp={isNextUp}
-                        />
-                      </SetRowPressable>
-                    );
-                  })}
-
-                  {/* Add Set */}
-                  <View style={[styles.setActions, { justifyContent: 'center', marginTop: 8 }]}>
-                    <TouchableOpacity
-                      style={[styles.addSetBtn, { borderColor: colors.border }]}
-                      onPress={() => { closeChip(); tracking.addSet(exercise.id); }}
-                      activeOpacity={0.7}
-                    >
-                      <PlatformIcon name="plus" size={13} color={colors.textSecondary} />
-                      <Text style={[styles.addSetText, { color: colors.textSecondary }]}>+ Add Set</Text>
-                    </TouchableOpacity>
-                  </View>
+                            <CheckCircle done={set.done} accent={accent} borderColor={colors.border} next={isNext} onPress={() => handleMarkSet(ex.id, setIdx)} />
+                          </View>
+                        );
+                      })}
+                      <Pressable
+                        style={[styles.addSet, { borderColor: colors.border }]}
+                        onPress={() => { closeChip(); tracking.addSet(ex.id); }}
+                        accessibilityRole="button"
+                      >
+                        <PlatformIcon name="plus" size={space[4]} color={colors.textSecondary} />
+                        <Text style={[text.footnote, { color: colors.textSecondary }]}>Add set</Text>
+                      </Pressable>
+                    </>
+                  )}
                 </View>
               </View>
             );
           })}
 
-          <View style={{ height: 100 }} />
+          <View style={styles.bottomSpace} />
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {/* ── Floating Add Exercise button ── */}
-      <View style={[styles.fabContainer, { paddingBottom: 16 }]} pointerEvents="box-none">
-        <TouchableOpacity
-          style={[styles.fab, { backgroundColor: accent }]}
-          onPress={() => setPickerVisible(true)}
-          activeOpacity={0.85}
-        >
-          <PlatformIcon name="plus" size={18} color={WHITE} />
-          <Text style={styles.fabText}>Add Exercise</Text>
-        </TouchableOpacity>
+      {/* Bottom: rest bar while resting, otherwise the main action */}
+      <RestBar bottom={space[4] + TOUCH_MIN + space[4]} />
+      <View style={styles.actions} pointerEvents="box-none">
+        {live ? (
+          <Pressable style={[styles.fab, { backgroundColor: accent }]} onPress={() => setPickerVisible(true)} accessibilityRole="button" testID="live-track-add">
+            <PlatformIcon name="plus" size={space[5]} color={WHITE} />
+            <Text style={[text.headline, styles.fabText]}>Add exercise</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.setupActions}>
+            <Pressable style={[styles.addGhost, { borderColor: colors.border, backgroundColor: colors.card }]} onPress={() => setPickerVisible(true)} accessibilityRole="button" testID="live-track-add">
+              <PlatformIcon name="plus" size={space[5]} color={colors.text} />
+              <Text style={[text.headline, { color: colors.text }]}>Add exercises</Text>
+            </Pressable>
+            <Button label="Start" onPress={handleStart} variant="primary" size="lg" icon="play" testID="live-track-start" />
+          </View>
+        )}
       </View>
 
-      {/* ── Exercise picker ── */}
-      <ExercisePicker
-        visible={pickerVisible}
-        onClose={() => setPickerVisible(false)}
-        onSelect={handleAddExercise}
-        onLoadTemplate={handleLoadTemplate}
-      />
-
+      {pickerVisible ? (
+        <ExerciseCatalogDrawer
+          visible
+          onClose={() => setPickerVisible(false)}
+          pick={{ selectedIds: Object.entries(pickedRef.current).filter(([, id]) => exercises.some((e) => e.id === id)).map(([k]) => k), onToggle: handleToggleCatalog }}
+        />
+      ) : null}
+      <FinishSheet visible={finishVisible} onClose={() => setFinishVisible(false)} onFinish={handleFinishConfirm} elapsedSeconds={elapsed} />
     </SafeAreaView>
   );
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
+// ─── Styles ──────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
-  // Header
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 12,
-  },
-  headerSide: {
-    width: 36,
-    alignItems: 'center',
-  },
-  headerCenter: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: TYPE_SIZE.callout,
-    ...FONT.bold,
-    letterSpacing: -0.2,
-    textAlign: 'center',
-  },
-  headerElapsed: {
-    fontSize: TYPE_SIZE.caption,
-    ...FONT.medium,
-    textAlign: 'center',
-    marginTop: 1,
-    letterSpacing: 0.5,
-  },
-  titleInput: {
-    fontSize: TYPE_SIZE.callout,
-    ...FONT.bold,
-    letterSpacing: -0.2,
-    textAlign: 'center',
-    borderBottomWidth: 1.5,
-    paddingBottom: 2,
-    minWidth: 160,
-  },
-  finishBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: radius.group,
-  },
-  finishBtnText: {
-    fontSize: TYPE_SIZE.small,
-    ...FONT.bold,
-    color: WHITE,
-    letterSpacing: 0.2,
-  },
-  // Scroll
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    gap: 12,
-  },
-  // Empty state
-  emptyCard: {
-    borderWidth: 1.5,
-    borderRadius: radius.group,
-    padding: 32,
-    alignItems: 'center',
-    gap: 12,
-    marginTop: 24,
-  },
-  emptyIconWrap: {
-    width: 60,
-    height: 60,
-    borderRadius: radiusStep.r30,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyTitle: {
-    fontSize: TYPE_SIZE.body,
-    ...FONT.bold,
-    letterSpacing: -0.2,
-  },
-  emptySubtitle: {
-    fontSize: TYPE_SIZE.footnote,
-    ...FONT.regular,
-    textAlign: 'center',
-    lineHeight: 18,
-  },
-  // Exercise card
-  exerciseCard: {
-    gap: 8,
-  },
-  exerciseHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  exerciseName: {
-    fontSize: TYPE_SIZE.callout,
-    ...FONT.bold,
-    letterSpacing: -0.2,
-  },
-  exerciseMuscle: {
-    fontSize: TYPE_SIZE.caption,
-    ...FONT.medium,
-    marginTop: 1,
-  },
-  // Log card (matches workout tab logSetsCard)
-  logCard: {
-    borderRadius: radiusStep.r26,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  // Set table
-  setHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingBottom: 4,
-    marginBottom: 2,
-  },
-  setColLabel: {
-    fontSize: TYPE_SIZE.footnote,
-    ...FONT.bold,
-    letterSpacing: 0.4,
-    textAlign: 'center' as const,
-  },
-  setRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 3,
-  },
-  setNumber: {
-    width: 32,
-    textAlign: 'center' as const,
-  },
-  setActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 0,
-  },
-  addSetBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    borderRadius: radius.pill,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-  },
-  addSetText: {
-    fontSize: TYPE_SIZE.footnote,
-    ...FONT.semibold,
-  },
-  // FAB
-  fabContainer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-  },
-  fab: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 24,
-    paddingVertical: 14,
-    borderRadius: radius.pill,
-    shadowColor: BLACK,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-    elevation: 8,
-  },
-  fabText: {
-    fontSize: TYPE_SIZE.subhead,
-    ...FONT.bold,
-    color: WHITE,
-  },
+  root: { flex: 1 },
+  flex: { flex: 1 },
+  center: { textAlign: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[4], paddingVertical: space[3], gap: space[3] },
+  headerSide: { width: 72, alignItems: 'flex-start', justifyContent: 'center' },
+  headerCenter: { flex: 1, alignItems: 'center' },
+  titleInput: { textAlign: 'center', borderBottomWidth: 1.5, paddingBottom: space[1], minWidth: 160 },
+  finishBtn: { alignSelf: 'flex-end', paddingHorizontal: space[4], paddingVertical: space[2], borderRadius: radius.pill },
+  finishText: { color: WHITE, fontWeight: '700' },
+  scrollContent: { paddingHorizontal: space[4], paddingTop: space[2], gap: space[4] },
+  empty: { alignItems: 'center', gap: space[3], paddingVertical: space[6] * 2, paddingHorizontal: space[5] },
+  emptyIcon: { ...circle(72), alignItems: 'center', justifyContent: 'center' },
+  exerciseCard: { gap: space[2] },
+  exerciseHeader: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[1] },
+  logCard: { borderRadius: radiusStep.r26, borderWidth: 1, padding: space[3] },
+  linkedNext: { borderBottomLeftRadius: radius.sub, borderBottomRightRadius: radius.sub },
+  setupRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space[4] },
+  stepper: { flex: 1, gap: space[1] },
+  stepperRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: radius.sub, height: CHIP_H },
+  stepBtn: { width: CHIP_H, height: CHIP_H, alignItems: 'center', justifyContent: 'center' },
+  stepValue: { minWidth: space[6] },
+  setHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingBottom: space[1] },
+  colSet: { width: space[6] + space[2], textAlign: 'center' },
+  colWeight: { flex: 2, textAlign: 'center' },
+  colReps: { flex: 1, textAlign: 'center' },
+  setRow: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingVertical: space[1] },
+  checkHit: { width: TOUCH_MIN, height: TOUCH_MIN, alignItems: 'center', justifyContent: 'center' },
+  check: { width: space[6] + space[2], height: space[6] + space[2], borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  addSet: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: space[1], borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: space[3], paddingVertical: space[2], marginTop: space[2] },
+  bottomSpace: { height: 160 },
+  actions: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', paddingBottom: space[4] },
+  fab: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[6], height: TOUCH_MIN + space[2], borderRadius: radius.pill },
+  fabText: { color: WHITE },
+  setupActions: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[4] },
+  addGhost: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[2], borderWidth: 1, borderRadius: radius.pill, height: TOUCH_MIN + space[2] },
+  restBar: { position: 'absolute', left: space[4], right: space[4], height: TOUCH_MIN + space[4], flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[4], borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  restFill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
+  restTime: { fontVariant: ['tabular-nums'] },
+  restSpacer: { flex: 1 },
+  restBtn: { paddingHorizontal: space[2], paddingVertical: space[2] },
 });

@@ -1,9 +1,9 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import ThemeBackground from '@/components/ThemeBackground';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform, Animated, ActionSheetIOS, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { PlatformIcon } from '@/components/PlatformIcon';
-import ZealBackground from '@/components/ZealBackground';
 import AmbientGlow from '@/components/AmbientGlow';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useRun } from '@/context/RunContext';
@@ -26,7 +26,7 @@ import LiveRunControls from '@/components/run/LiveRunControls';
 import TreadmillPanel from '@/components/run/TreadmillPanel';
 import RunPlanBuilderDrawer from '@/components/drawers/RunPlanBuilderDrawer';
 import WorkoutPlanDrawer from '@/components/drawers/WorkoutPlanDrawer';
-import PlanTypeChooserSheet from '@/components/drawers/PlanTypeChooserSheet';
+import PlanLibraryDrawer from '@/components/plan/PlanLibraryDrawer';
 import RunActivePlanDrawer from '@/components/drawers/RunActivePlanDrawer';
 import PlanDayPreviewDrawer from '@/components/drawers/PlanDayPreviewDrawer';
 import RunHistoryDrawer from '@/components/drawers/RunHistoryDrawer';
@@ -60,6 +60,9 @@ import { DEFAULT_RUN_WALK, clock, distanceLabel, runWalkSummary } from '@/servic
 import Snowy from '@/components/run/SnowCap';
 import LiveSplits from '@/components/run/LiveSplits';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
+import { useIsFocused } from '@react-navigation/native';
+import { useTrain } from '@/context/TrainContext';
+import { useFirstTimeTour, useTourTarget } from '@/context/AppTourContext';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import { healthService } from '@/services/healthService';
 import type { AppIconName } from '@/constants/iconMap';
@@ -172,9 +175,17 @@ export function openRunSettingsDrawer() {
 }
 
 export default function RunScreen() {
-  const { colors, accent, isDark, isZeal } = useZealTheme();
+  const { colors, accent, isDark } = useZealTheme();
   const ctx = useAppContext();
   const run = useRun();
+  // Phase 42: the Run tab tour the first time it shows (idle, not mid-run).
+  const runScrollRef = useRef<ScrollView>(null);
+  const tourMapRef = useTourTarget('run-map', { scroll: runScrollRef });
+  const tourSetupRef = useTourTarget('run-setup', { scroll: runScrollRef });
+  const tourWeekRef = useTourTarget('run-week', { scroll: runScrollRef });
+  const runPaneFocused = useIsFocused();
+  const { mode: tourTrainMode } = useTrain();
+  useFirstTimeTour('run', runPaneFocused && tourTrainMode === 'run' && run.status === 'idle', 900);
   const { hasPro, openPaywall } = useSubscription();
   const seventyFiveHard = useSeventyFiveHard();
   const advent = useAdvent();
@@ -911,7 +922,7 @@ export default function RunScreen() {
       <View style={[styles.root, { backgroundColor: colors.background }]}>
         <AmbientGlow color={accent} />
         {adventLook ? <AdventRunWrap /> : null}
-        {isZeal && <ZealBackground />}
+        <ThemeBackground />
         <SafeAreaView edges={['top']} style={{ flex: 1 }}>
           {/* Same header row as the idle screen: it holds the space under the Train overlay header (older phones), so the map's top and its Expand button are not covered. Draws nothing on iOS 27 (native bar). */}
           <TabHeader title="Run" onAvatarPress={() => openWorkoutProfileDrawer()} avatarTestID="run-live-profile-avatar" />
@@ -1054,7 +1065,7 @@ export default function RunScreen() {
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <AmbientGlow color={RUN_BLUE} opacity={0.008} />
-      {isZeal && <ZealBackground />}
+      <ThemeBackground />
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
         <TabHeader
           title="Run"
@@ -1083,7 +1094,7 @@ export default function RunScreen() {
           }
         />
 
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <ScrollView ref={runScrollRef} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           {/* Recovery hint if there's an orphaned run */}
           {run.status === 'paused' && !run.snapshot && run.activeRunId && (
             <TouchableOpacity onPress={handleResumePending} activeOpacity={0.7}>
@@ -1095,6 +1106,7 @@ export default function RunScreen() {
           )}
 
           {/* Map-first hero: your location + GPS status chip */}
+          <View ref={tourMapRef} collapsable={false}>
           <RunIdleHero
             gpsIcon={gpsStatus.icon}
             gpsLabel={gpsStatus.label}
@@ -1103,10 +1115,11 @@ export default function RunScreen() {
             onGpsPress={() => setRunSettingsVisible(true)}
             onExpandMap={() => setMapExpanded(true)}
           />
+          </View>
 
           {/* Top: run type + Start Run right under the map, inside the plan card when a plan is started.
               On a plan rest day it sits behind the frost. */}
-          <View style={[styles.setup, runFrosted && styles.frostedSetup]}>
+          <View ref={tourSetupRef} collapsable={false} style={[styles.setup, runFrosted && styles.frostedSetup]}>
           {Platform.OS !== 'ios' && (
           <Card style={styles.runTypeCard}>
             <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Run Type</Text>
@@ -1186,7 +1199,7 @@ export default function RunScreen() {
           </View>
 
           {/* One card for the week: mileage, the trend and the last run. */}
-          <View style={styles.section}>
+          <View ref={tourWeekRef} collapsable={false} style={styles.section}>
             <CardTitle title="This Week" />
             <RunGroupedList
               rows={weekRows}
@@ -1218,7 +1231,7 @@ export default function RunScreen() {
       {/* Plan type chooser — tap "Start a Plan" opens this; selection routes
           to Strength / Run / Hybrid builder after a brief delay to avoid
           stacked-sheet animation jank. */}
-      <PlanTypeChooserSheet
+      <PlanLibraryDrawer
         visible={planChooserVisible}
         onClose={() => setPlanChooserVisible(false)}
         onSelectWorkout={() => {

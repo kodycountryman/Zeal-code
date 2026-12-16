@@ -1,3 +1,4 @@
+import { useTourTarget } from '@/context/AppTourContext';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
@@ -30,7 +31,7 @@ export default function ZealTabBar() {
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
-  const { accent, isDark } = useZealTheme();
+  const { accent, isDark, look } = useZealTheme();
   const isLiveSession = useIsLiveSession();
   // The native menu dismisses itself before running an action, so there's no
   // close animation to wait for.
@@ -42,6 +43,7 @@ export default function ZealTabBar() {
   const { mode } = useTrain();
   const runLive = useRunDock((s) => s.live);
   const runMode = activeKey === 'train' && mode === 'run' && runLive;
+  const tourPlusRef = useTourTarget('dock-plus');
 
   return (
     <View
@@ -58,7 +60,7 @@ export default function ZealTabBar() {
         tabs={TABS}
         selectedKey={activeKey}
         tint={accent}
-        plusTint={BRAND_ORANGE}
+        plusTint={look.plusTint ?? BRAND_ORANGE}
         plusHidden={runMode}
         plusIcon="menu"
         actions={actions.map((a) => ({ key: a.key, title: a.label, symbol: a.sfSymbol }))}
@@ -68,6 +70,8 @@ export default function ZealTabBar() {
         }}
         onSelectAction={(key) => actions.find((a) => a.key === key)?.onPress()}
       />
+      {/* Where the native "+" sits, so the first-time tour can point at it (Phase 42). */}
+      <View ref={tourPlusRef} collapsable={false} pointerEvents="none" style={styles.plusMarker} />
       {runMode && (
         <View style={styles.runDock} pointerEvents="box-none">
           <RunDockControls size={BAR_HEIGHT} />
@@ -84,6 +88,13 @@ const styles = StyleSheet.create({
     right: 0,
   },
   // Sits exactly where the native "+" is (trailing, bar-height tall).
+  plusMarker: {
+    position: 'absolute',
+    right: 20,
+    bottom: 0,
+    width: BAR_HEIGHT,
+    height: BAR_HEIGHT,
+  },
   runDock: {
     position: 'absolute',
     right: 20,

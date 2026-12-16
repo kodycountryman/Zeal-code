@@ -631,7 +631,7 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
         ) : (
           <>
             <GroupedSection>
-              {!isPlanComplete ? <ListRow label="Edit Plan" icon="pencil" onPress={enterEditMode} /> : null}
+              {!isPlanComplete && !plan?.curatedPlanId ? <ListRow label="Edit Plan" icon="pencil" onPress={enterEditMode} /> : null}
               <ListRow label="Start New Plan" icon="refresh" onPress={handleStartNew} />
               {!isPlanComplete ? (
                 plan.pausedAt

@@ -9,7 +9,7 @@ Why: one edit here restyles the whole app. Spec and roadmap: `docs/design-system
 
 | Want to change... | Edit this file | Used by |
 | --- | --- | --- |
-| Brand orange, accent, semantic colors, theme surfaces (dark, light, zeal, neon, earth, mythril) | `theme/color.ts` | everything via `useZealTheme()` and direct imports |
+| Brand orange, accent, semantic colors, theme surfaces (dark, light) | `theme/color.ts` | everything via `useZealTheme()` and direct imports |
 | Text styles, fonts (`FONT`, `IOS_TEXT`, named `text.*`) | `theme/type.ts` | everything |
 | Radius, spacing, icon sizes, touch target | `theme/shape.ts` | everything |
 | Named color swatches (art, medals, share cards, map, theme previews) | `theme/palette.ts` | components with their own look |

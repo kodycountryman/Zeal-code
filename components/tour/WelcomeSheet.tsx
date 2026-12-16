@@ -1,0 +1,56 @@
+// Phase 42: the one-time welcome sheet. Shows once on Home, then asks whether to show the tours.
+import React, { useEffect, useState } from 'react';
+import { View, StyleSheet } from 'react-native';
+import Drawer from '@/components/ui/Drawer';
+import Button from '@/components/Button';
+import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
+import { useAppTour } from '@/context/AppTourContext';
+import { useSubscription } from '@/context/SubscriptionContext';
+import { haptic } from '@/theme/motion';
+import { drawerNative } from '@/theme/drawer';
+import { space } from '@/theme/shape';
+
+/** Mounted on Home. `ready`: Home is focused and nothing else is covering it. */
+export default function WelcomeSheet({ ready }: { ready: boolean }) {
+  const { loaded, choice, choose } = useAppTour();
+  const { paywallOpen } = useSubscription();
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (!loaded || choice || !ready || paywallOpen) return;
+    const t = setTimeout(() => setVisible(true), 1200);
+    return () => clearTimeout(t);
+  }, [loaded, choice, ready, paywallOpen]);
+
+  const pick = (c: 'tour' | 'explore') => {
+    haptic.select();
+    choose(c);
+    setVisible(false);
+  };
+
+  return (
+    <Drawer
+      visible={visible}
+      onClose={() => pick('explore')}
+      title="Welcome to Zeal+"
+      groupedBackground
+      pinnedFooter={(
+        <View style={styles.footer}>
+          <Button label="Show me around" size="lg" fullWidth onPress={() => pick('tour')} testID="welcome-tour" />
+          <Button label="I'll explore" variant="tertiary" size="md" fullWidth onPress={() => pick('explore')} testID="welcome-explore" />
+        </View>
+      )}
+    >
+      <GroupedSection footer="A short tour shows up the first time you open each tab. You can replay it from Settings > Help.">
+        <ListRow icon="calendar" label="Today's workout" subtitle="A session built for you every day, or from your plan" />
+        <ListRow icon="dumbbell" label="Train your way" subtitle="List mode for the whole workout, Focus mode for one set at a time" />
+        <ListRow icon="figure-run" label="Runs" subtitle="GPS runs, plans and races, with live pace and voice" />
+        <ListRow icon="bar-chart-3" label="Insights" subtitle="Training Score, muscle readiness and records" />
+      </GroupedSection>
+    </Drawer>
+  );
+}
+
+const styles = StyleSheet.create({
+  footer: { paddingHorizontal: drawerNative.gutter, paddingVertical: space[2], gap: space[1] },
+});

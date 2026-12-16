@@ -19,7 +19,7 @@ import { TEST_ACCOUNT_STORAGE_PREFIX as PREFIX, TEST_ACCOUNT_SWITCH } from '@/co
 
 const MARKER_KEY = `${PREFIX}__seed__`;
 const SEED_VERSION = 4;
-/** Un-prefixed key the Breaker Panel writes: which data state to seed ('full' | 'light' | 'empty'). */
+/** Un-prefixed key the Breaker Panel writes: which data state to seed ('full' | 'light' | 'empty' | 'new'). */
 export const DATA_VARIANT_KEY = '@zeal_dev_data_variant';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -66,7 +66,7 @@ if (__DEV__ && TEST_ACCOUNT_SWITCH) {
 
   (async () => {
     const [[, markerRaw], [, variantRaw]] = await raw.multiGet([MARKER_KEY, DATA_VARIANT_KEY]);
-    const variant = variantRaw === 'empty' || variantRaw === 'light' ? variantRaw : 'full';
+    const variant = variantRaw === 'empty' || variantRaw === 'light' || variantRaw === 'new' ? variantRaw : 'full';
     const marker = markerRaw ? (JSON.parse(markerRaw) as { version: number; date: string; summary: string; variant?: string }) : null;
     if (marker && marker.version === SEED_VERSION && marker.date === todayKey() && (marker.variant ?? 'full') === variant) {
       testAccountSummary = marker.summary;

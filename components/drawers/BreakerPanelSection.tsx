@@ -14,11 +14,14 @@ import {
   GLASS_BREAKERS,
   NATIVE_BREAKERS,
   type BreakerKey,
-  type DataVariant,
+  type DataVariant as FlagDataVariant,
   type ProOverride,
 } from '@/constants/devFlags';
 import { FONT, IOS_TEXT } from '@/theme/type';
 import DesignGalleryDrawer from '@/components/drawers/DesignGalleryDrawer';
+
+/** 'new' (a first-time user after the short onboarding) is only seeded by the test account. */
+type DataVariant = FlagDataVariant | 'new';
 
 /** Dev-only panel: live glass + native-UI breakers, Pro/paywall states, test-data state. */
 export default function BreakerPanelSection({ onCloseSettings }: { onCloseSettings?: () => void }) {
@@ -35,7 +38,7 @@ export default function BreakerPanelSection({ onCloseSettings }: { onCloseSettin
   const [savedVariant, setSavedVariant] = useState<DataVariant>(DATA_VARIANT_DEFAULT);
   useEffect(() => {
     devStorage.get(DATA_VARIANT_KEY).then((v) => {
-      const next = v === 'empty' || v === 'light' ? v : 'full';
+      const next: DataVariant = v === 'empty' || v === 'light' || v === 'new' ? v : 'full';
       setVariant(next);
       setSavedVariant(next);
     }).catch(() => {});
@@ -63,7 +66,8 @@ export default function BreakerPanelSection({ onCloseSettings }: { onCloseSettin
   const VARIANTS: { key: DataVariant; label: string; detail: string }[] = [
     { key: 'full', label: 'Full', detail: '12 weeks of workouts, PRs, runs and plans' },
     { key: 'light', label: 'Light', detail: 'About one week of history, no plans' },
-    { key: 'empty', label: 'Empty', detail: 'Brand-new account with no data' },
+    { key: 'empty', label: 'Empty', detail: 'Full profile, no workouts, runs or plans' },
+    { key: 'new', label: 'Brand new', detail: 'First open after the short onboarding: no data, profile card waiting, welcome and tours fresh' },
   ];
 
   return (

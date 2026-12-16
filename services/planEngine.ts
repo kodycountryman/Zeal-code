@@ -31,6 +31,15 @@ export interface DayPrescription {
   target_pace_max_sec_per_mile?: number;
   /** Short human-readable description: "4 miles easy + 6x strides" */
   run_description?: string;
+  // ── Curated plans (services/planLibrary) ──────────────────────────────
+  /** Lifting days: the exact exercises to do, in order. Built as-is, not picked by the engine. */
+  curated_exercises?: { exerciseId: string; name: string; sets: number; reps: string; rest_seconds: number; note?: string }[];
+  /** The session's sport: lift, run, swim, bike, walk, brick or mobility. */
+  curated_kind?: 'lift' | 'run' | 'swim' | 'bike' | 'walk' | 'brick' | 'mobility';
+  /** Effort label: "Easy", "Zone 2", "Tempo". */
+  curated_effort?: string;
+  /** "4 mi", "1200 yd". */
+  curated_distance_label?: string;
   /** Structured interval spec for interval/fartlek/hill workouts */
   intervals?: {
     warmup_minutes?: number;

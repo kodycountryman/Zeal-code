@@ -29,6 +29,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SheetConfigurator, type SheetDetent } from '@/modules/zeal-native-sheet/src';
 import { radiusStep } from '@/theme/shape';
 import SurfaceLayers from '@/components/ui/SurfaceLayers';
+import { TourFrameContext } from '@/context/AppTourContext';
+import { useOpenSheets } from '@/services/openSheets';
 
 /** Emit (DeviceEventEmitter) to close drawers that stay open under a navigation (e.g. sign in/out). */
 export const CLOSE_DRAWERS_EVENT = 'zeal:closeDrawers';
@@ -85,12 +87,12 @@ interface BaseDrawerProps {
  * phone's light/dark setting agree.
  */
 function useNativeSurface() {
-  const { colors, isDark } = useZealTheme();
-  const { appTheme } = useAppContext();
+  const { isDark, look } = useZealTheme();
   const scheme = useColorScheme();
-  const plain = appTheme === 'system' || appTheme === 'dark' || appTheme === 'light';
+  // A theme pack paints its own sheet; System, Dark and Light keep the system glass when it matches.
+  const plain = !look.drawer.custom;
   const glass = plain && (scheme === 'dark') === isDark;
-  const solid = plain ? drawerNative[isDark ? 'dark' : 'light'].sheet : colors.background;
+  const solid = look.drawer.sheet;
   return { glass, solid };
 }
 
@@ -104,6 +106,12 @@ function useNativeSurface() {
  */
 export default function BaseDrawer(props: BaseDrawerProps) {
   const native27 = useNativeUI('sheets');
+  // Counted so first-time tours wait until no sheet covers the screen.
+  useEffect(() => {
+    if (!props.visible) return;
+    useOpenSheets.getState().opened();
+    return () => useOpenSheets.getState().closed();
+  }, [props.visible]);
   return (
     <DrawerLookContext.Provider value={props.look ?? DEFAULT_DRAWER_LOOK}>
       {native27 ? <NativeSheetDrawer {...props} /> : <GorhomDrawer {...props} />}
@@ -146,6 +154,8 @@ function NativeSheetDrawer({
   const [contentHeight, setContentHeight] = useState(0);
   const [pinnedHeight, setPinnedHeight] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
+  // First-time tours measure parts of this sheet from its top; this gives them the sheet's place on screen.
+  const sheetFrameRef = useRef<View>(null);
   useEffect(() => { scrollRef.current?.scrollTo({ y: 0, animated: false }); setScrolled(false); }, [scrollResetKey]);
   const picker = useDrawerPickerState();
   const { reset: resetPicker } = picker;
@@ -218,7 +228,10 @@ function NativeSheetDrawer({
   );
 
   const body = (
+    <TourFrameContext.Provider value={sheetFrameRef}>
     <View
+      ref={sheetFrameRef}
+      collapsable={false}
       style={[
         styles.nativeSheet,
         { backgroundColor: bodyColor, paddingTop: overlayHeader ? 0 : SHEET_TOP_PADDING },
@@ -293,6 +306,7 @@ function NativeSheetDrawer({
         ) : null}
       </View>
     </View>
+    </TourFrameContext.Provider>
   );
 
   return (

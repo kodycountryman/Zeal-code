@@ -5,7 +5,8 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Appearance, AppState, useColorScheme } from 'react-native';
 import { healthService } from '@/services/healthService';
 import type { WorkoutExercise, GenerateWorkoutParams } from '@/services/workoutEngine';
-import { Colors, WORKOUT_STYLE_COLORS, ZEAL_ACCENT_COLORS } from '@/theme/color';
+import { Colors, WORKOUT_STYLE_COLORS } from '@/theme/color';
+import { findPack, resolveColors, resolveLook } from '@/theme/packs';
 import type { GeneratedPlanSchedule, DayPrescription, WeekSchedule } from '@/services/planEngine';
 import { generateWorkoutAsync } from '@/services/aiWorkoutGenerator';
 import { generateCoreFinisherFromEngine } from '@/services/workoutEngine';
@@ -17,7 +18,11 @@ import { supabase, updateProfile } from '@/services/supabase';
 import * as CloudSync from '@/services/cloudSync';
 import { hydrateFromCloud, clearFirstSyncFlag } from '@/services/cloudSyncOrchestrator';
 
-export type AppTheme = 'system' | 'dark' | 'light' | 'zeal' | 'neon' | 'earth' | 'mythril';
+/** System, Dark, Light, or the id of a theme pack (theme/packs.ts). */
+export type BaseTheme = 'system' | 'dark' | 'light';
+export type AppTheme = BaseTheme | (string & {});
+const BASE_THEMES: readonly string[] = ['system', 'dark', 'light'];
+const isKnownTheme = (t: string) => BASE_THEMES.includes(t) || !!findPack(t);
 export type Sex = 'male' | 'female' | 'prefer_not';
 export type { FitnessLevel };
 export type SpecialLifeCase =
@@ -110,6 +115,8 @@ export interface WorkoutPlan {
   strengthDays?: number;
   /** For hybrid plans: how many run days per week. */
   runDays?: number;
+  /** Set when the plan came from the curated library (services/planLibrary): its days are fixed, so it is never regenerated. */
+  curatedPlanId?: string;
 }
 
 export interface PlanGenerationProgress {
@@ -276,11 +283,6 @@ const DEFAULT_SAVED_GYMS: SavedGym[] = [
   { id: 'default_crossfit', name: 'CrossFit Gym', equipment: CROSSFIT_EQUIPMENT_PRESET },
 ];
 
-function getTodayZealAccent(): string {
-  const day = new Date().getDate();
-  return ZEAL_ACCENT_COLORS[day % ZEAL_ACCENT_COLORS.length];
-}
-
 export const [AppProvider, useAppContext] = createContextHook(() => {
   const systemScheme = useColorScheme();
 
@@ -444,7 +446,8 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
             if (d.recovery !== undefined) setRecovery(d.recovery);
             if (d.addCardio !== undefined) setAddCardio(d.addCardio);
             if (d.coreFinisher !== undefined) setCoreFinisher(d.coreFinisher);
-            if (d.appTheme) setAppTheme((d.appTheme as string) === 'paper' ? 'light' : d.appTheme);
+            // Older builds had more themes (paper, zeal, neon, earth, mythril): anything retired falls back to Dark.
+            if (d.appTheme) setAppTheme((d.appTheme as string) === 'paper' ? 'light' : isKnownTheme(d.appTheme as string) ? d.appTheme as AppTheme : 'dark');
             if (d.reflectWorkoutColor !== undefined)
               setReflectWorkoutColor(d.reflectWorkoutColor);
             if (d.selectedEquipment) {
@@ -1271,7 +1274,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     setRecovery(false);
     setAddCardio(false);
     setCoreFinisher(false);
-    setAppTheme('system');
+    setAppTheme('dark');
     setReflectWorkoutColor(false);
     setSelectedEquipment({});
     setSavedGyms(DEFAULT_SAVED_GYMS);
@@ -1612,48 +1615,24 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
 
   // Native controls (switches, sheet buttons, pickers) follow the system
   // appearance, so point it at the chosen theme. "System" hands it back.
+  const activePack = useMemo(() => findPack(appTheme), [appTheme]);
+
   useEffect(() => {
     const scheme = appTheme === 'system' ? 'unspecified'
-      : appTheme === 'light' || appTheme === 'earth' ? 'light'
+      : activePack ? activePack.mode
+      : appTheme === 'light' ? 'light'
       : 'dark';
     Appearance.setColorScheme?.(scheme);
-  }, [appTheme]);
+  }, [appTheme, activePack]);
 
   const effectiveTheme = useMemo(() => {
-    let isDark: boolean;
-    if (appTheme === 'system') isDark = systemScheme === 'dark';
-    else if (appTheme === 'dark' || appTheme === 'zeal') isDark = true;
-    else if (appTheme === 'light' || appTheme === 'earth') isDark = false;
-    else if (appTheme === 'neon' || appTheme === 'mythril') isDark = true;
-    else isDark = systemScheme === 'dark';
-
-    const baseColors =
-      appTheme === 'neon' ? Colors.neon
-      : appTheme === 'earth' ? Colors.earth
-      : appTheme === 'mythril' ? Colors.mythril
-      : isDark ? Colors.dark : Colors.light;
-
-    let accent = Colors.accent;
-    if (
-      reflectWorkoutColor &&
-      (appTheme === 'system' || appTheme === 'dark' || appTheme === 'light')
-    ) {
-      accent = WORKOUT_STYLE_COLORS[workoutStyle] ?? Colors.accent;
-
-    } else if (appTheme === 'zeal') {
-      accent = getTodayZealAccent();
-    } else if (appTheme === 'neon' || appTheme === 'earth' || appTheme === 'mythril') {
-      accent = baseColors.brand.primary;
-    }
-
-    return {
-      colors: baseColors,
-      accent,
-      isDark,
-      isZeal: appTheme === 'zeal',
-      isNeon: appTheme === 'neon',
-    };
-  }, [appTheme, systemScheme, workoutStyle, reflectWorkoutColor]);
+    const isDark = activePack ? activePack.mode === 'dark'
+      : appTheme === 'system' ? systemScheme === 'dark'
+      : appTheme !== 'light'; // Dark, or a theme that no longer exists
+    const styleAccent = reflectWorkoutColor && !activePack?.signature ? WORKOUT_STYLE_COLORS[workoutStyle] : undefined;
+    const accent = styleAccent ?? activePack?.accent ?? Colors.accent;
+    return { colors: resolveColors(isDark, activePack), accent, isDark, look: resolveLook(isDark, activePack) };
+  }, [appTheme, activePack, systemScheme, workoutStyle, reflectWorkoutColor]);
 
   // The saved Change Workout choices apply every day when there is no plan. With a plan,
   // they only win on the day they were set (a later day follows the plan's prescription).

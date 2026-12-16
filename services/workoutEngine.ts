@@ -84,6 +84,8 @@ export interface GeneratedWorkout {
   sessions75Hard?: SeventyFiveHardSession[];
   /** Plan days only: the plan rules and add-ons it was built with. */
   planStamp?: string;
+  /** Curated plan days: the session's own name ("Upper A"), used as the workout title. */
+  fixedTitle?: string;
 }
 
 export interface GenerateWorkoutParams {
@@ -2996,7 +2998,47 @@ export function generateWorkoutFromSavedExercises(
   };
 }
 
+/** "2m 30s" style rest label from seconds. */
+function restLabel(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  if (m === 0) return `${s} sec`;
+  return s === 0 ? `${m}m` : `${m}m ${s}s`;
+}
+
+/**
+ * A curated plan's lifting day (services/planLibrary): build exactly the listed
+ * exercises with their sets, reps and rest. No engine picks, no randomness in
+ * the main work; warm-up and cool-down still come from the usual builder.
+ */
+function buildCuratedWorkout(params: GenerateWorkoutParams, prescription: DayPrescription): GeneratedWorkout {
+  const refs = prescription.curated_exercises ?? [];
+  const mapped = workoutExercisesFromSavedRefs(
+    refs.map((r) => ({ exerciseId: r.exerciseId, name: r.name, sets: r.sets, reps: r.reps })),
+    prescription.style || params.style,
+  ).map((ex, i) => ({ ...ex, rest: restLabel(refs[i].rest_seconds), notes: refs[i].note ?? ex.notes }));
+  const w = generateWorkoutFromSavedExercises(
+    mapped,
+    params.restSlider,
+    params.sex,
+    params.fitnessLevel,
+    params.warmUp,
+    params.coolDown,
+    params.recovery,
+    { specialLifeCase: params.specialLifeCase, specialLifeCaseDetail: params.specialLifeCaseDetail, fitnessLevel: params.fitnessLevel },
+    params.availableEquipment,
+  );
+  return {
+    ...w,
+    style: prescription.style || params.style,
+    split: prescription.session_type,
+    estimatedDuration: prescription.target_duration || w.estimatedDuration,
+    fixedTitle: prescription.session_type,
+  };
+}
+
 export function generateWorkout(params: GenerateWorkoutParams, prescription?: DayPrescription | null): GeneratedWorkout {
+  if (prescription?.curated_exercises?.length) return buildCuratedWorkout(params, prescription);
   // Easy weeks are built as a normal session, then sets are taken out, so the session ends early.
   const easyWeek = !!prescription && isEasyWeek(prescription);
   const loadFactor = prescription ? planLoadFactor(prescription) : 1;

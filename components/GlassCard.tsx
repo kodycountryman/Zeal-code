@@ -34,9 +34,10 @@ export default function GlassCard({
   testID,
   onLayout,
   shell = false,
-  radius = cardTheme.radius,
+  radius: radiusProp,
 }: Props) {
-  const { colors, isDark } = useZealTheme();
+  const { colors, isDark, look } = useZealTheme();
+  const radius = radiusProp ?? look.card.radius;
   const pressScale = usePressScale();
 
   const borderColor = colors.glass.cardBorder;
@@ -53,7 +54,7 @@ export default function GlassCard({
   const faux = LIGHT_LOOK && ((variant === 'glass' && cardGlassOn) || shell);
   const showGlass = !LIGHT_LOOK && ((variant === 'glass' && cardGlassOn) || shell);
 
-  const shellFill = isDark ? cardTheme.shellFill.dark : cardTheme.shellFill.light;
+  const shellFill = look.card.fill;
   const cardStyle: StyleProp<ViewStyle> = [
     styles.base,
     shell
@@ -71,7 +72,7 @@ export default function GlassCard({
       <GlassView
         intensity={blurIntensity}
         tint={isDark ? 'dark' : 'light'}
-        tintColor={shell ? (isDark ? cardTheme.glassTint.dark : cardTheme.glassTint.light) : undefined}
+        tintColor={shell ? look.signature ? tint : (isDark ? cardTheme.glassTint.dark : cardTheme.glassTint.light) : undefined}
         style={StyleSheet.absoluteFill}
       />
       {/* Dark glass alone renders darker than the theme card color; this layer pins the

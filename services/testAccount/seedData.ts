@@ -22,6 +22,8 @@ import { ALL_EQUIPMENT_IDS } from '@/mocks/equipmentData';
 // ── Storage keys (mirrors the contexts' private constants) ───────────────────
 const KEYS = {
   appState: '@zeal_app_state_v4',
+  /** Home "Finish your profile" card (components/home/FinishProfileCard.tsx). */
+  profileSetup: '@zeal_profile_setup_v1',
   loggedIn: '@zeal_is_logged_in_v1',
   onboarding: '@zeal_onboarding_v1',
   walkthroughPrompt: '@zeal_walkthrough_prompt_v1',
@@ -492,14 +494,15 @@ function buildRunPlan(now: Date): WorkoutPlan | null {
 
 export function buildSeedEntries(
   now: Date = new Date(),
-  variant: 'full' | 'light' | 'empty' = 'full',
+  variant: 'full' | 'light' | 'empty' | 'new' = 'full',
 ): Record<string, string> {
   const rng = makeRng(Number(ymd(now).replace(/-/g, '')));
   const today = ymd(now);
 
   const full = buildStrengthHistory(now, rng);
   const fullRuns = buildRuns(now, rng);
-  // Data-state variants: 'light' keeps about a week of history, 'empty' is a brand-new account.
+  // Data-state variants: 'light' keeps about a week of history, 'empty' has a full profile and no
+  // data, 'new' is a first-time user right after the short onboarding (see below).
   const cutoff = ymd(addDays(now, -7));
   const keepRecent = <T extends { date: string }>(items: T[]) => items.filter((i) => i.date >= cutoff);
   const logs = variant === 'full' ? full.logs : variant === 'light' ? keepRecent(full.logs) : [];
@@ -577,6 +580,26 @@ export function buildSeedEntries(
     [KEYS.runHistory]: runs,
     [KEYS.runPRHistory]: runPRs,
   };
+  // A first-time user straight out of the short onboarding (name, goal, experience, equipment):
+  // no birthday, body numbers left at the app's defaults, and the Home "Finish your profile" card
+  // waiting (onboarding writes an empty done-list). No tours seen, so the welcome sheet shows.
+  if (variant === 'new') {
+    entries[KEYS.appState] = {
+      ...(entries[KEYS.appState] as Record<string, unknown>),
+      userName: 'Riley',
+      dateOfBirth: '',
+      heightFt: 5,
+      heightIn: 9,
+      weight: 160,
+      bodyFat: undefined,
+      fitnessLevel: 'beginner',
+      trainingGoals: ['Build Muscle'],
+      activityLevel: undefined,
+      streak: 0,
+    };
+    entries[KEYS.profileSetup] = { done: [] };
+    entries[KEYS.subscription] = { hasEverStarted: false, appOpenCount: 1, lastPaywallShownAtOpenCount: -1 };
+  }
   if (strengthPlan?.schedule) {
     entries[KEYS.workoutPlan] = strengthPlan;
     entries[KEYS.planSchedule] = strengthPlan.schedule;

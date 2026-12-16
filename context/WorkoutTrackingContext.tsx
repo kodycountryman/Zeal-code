@@ -654,7 +654,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
         generatedForDateRef.current = todayStr;
         setCurrentGeneratedWorkout(w);
         ctx.setCurrentWorkoutTitle(
-          buildCreativeWorkoutTitle({
+          w.fixedTitle ?? buildCreativeWorkoutTitle({
             style: w.style,
             split: w.split,
             metconFormat: w.metconFormat,
@@ -777,7 +777,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
               ctx.setCurrentWorkoutTitle(data.title);
             } else {
               ctx.setCurrentWorkoutTitle(
-                buildCreativeWorkoutTitle({
+                data.workout.fixedTitle ?? buildCreativeWorkoutTitle({
                   style: data.workout.style,
                   split: data.workout.split,
                   metconFormat: data.workout.metconFormat,
@@ -882,6 +882,29 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     };
     void AsyncStorage.setItem(DAILY_GENERATED_SNAPSHOT_KEY, JSON.stringify(payload));
   }, [dailySnapshotReady, currentGeneratedWorkout, ctx.currentWorkoutTitle]);
+
+  // A new workout plan (or none) replaces today's built workout, so Home and the
+  // Workout tab show the new plan's day right away instead of tomorrow.
+  const planIdForToday = ctx.activePlan?.id ?? null;
+  const prevPlanIdForTodayRef = useRef(planIdForToday);
+  useEffect(() => {
+    if (prevPlanIdForTodayRef.current === planIdForToday) return;
+    prevPlanIdForTodayRef.current = planIdForToday;
+    if (isWorkoutActive) return;
+    setCurrentGeneratedWorkout(null);
+    generatedForDateRef.current = null;
+    rebuildAfterPlanChangeRef.current = true;
+    void AsyncStorage.removeItem(DAILY_GENERATED_SNAPSHOT_KEY).catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planIdForToday]);
+  // Build the new day once the old workout is gone (this runs after the render
+  // that cleared it, so the generator sees the cleared state).
+  const rebuildAfterPlanChangeRef = useRef(false);
+  useEffect(() => {
+    if (!rebuildAfterPlanChangeRef.current || currentGeneratedWorkout) return;
+    rebuildAfterPlanChangeRef.current = false;
+    ensureTodayWorkoutGeneratedRef.current();
+  }, [currentGeneratedWorkout]);
 
   const resetTrackingData = useCallback(async () => {
     __DEV__ && console.log('[Tracking] Resetting all tracking data for new user');

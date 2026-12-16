@@ -1,4 +1,6 @@
 import React, { memo } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
+import { withAlpha, WHITE } from '@/theme/color';
 import {
   Text,
   StyleSheet,
@@ -105,7 +107,8 @@ function Button({
   style,
 }: Props) {
   const native27 = useNativeUI('controls');
-  const { colors, accent, isDark } = useZealTheme();
+  const { colors, accent, isDark, look } = useZealTheme();
+  const finish = variant === 'primary' && !destructive ? look.signature : undefined;
   const sizeSpec = SIZE_SPECS[size];
   const radius = RADIUS_BY_VARIANT[variant];
   const destructiveColor = colors.status.danger;
@@ -114,14 +117,15 @@ function Button({
   // effect, so onPressIn/onPressOut (parent-driven spring animations) don't fire.
   // The system draws the whole surface, so callers' visual style overrides
   // (background, border, radius, shadow) are dropped and only layout is kept.
-  if (native27 && isGlassButtonAvailable) {
+  // The native control forces white type, which disappears on lime.
+  if (native27 && isGlassButtonAvailable && (!finish || finish.onAction === WHITE)) {
     const layoutStyle = style ? StyleSheet.flatten(stripVisualStyle(style)) : undefined;
     return (
       <GlassButton
         title={label}
         symbol={icon ? SF_SYMBOL_MAP[icon] : undefined}
         kind={variant}
-        tint={accent}
+        tint={finish?.action ?? accent}
         destructive={destructive}
         size={NATIVE_SIZE[size]}
         loading={loading}
@@ -143,8 +147,8 @@ function Button({
   let shadow: ViewStyle = {};
 
   if (variant === 'primary') {
-    backgroundColor = destructive ? destructiveColor : accent;
-    textColor = colors.textInverse;
+    backgroundColor = destructive ? destructiveColor : finish?.action ?? accent;
+    textColor = finish?.onAction ?? colors.textInverse;
     shadow = {
       shadowColor: destructive ? destructiveColor : accent,
       shadowOffset: { width: 0, height: 3 },
@@ -203,6 +207,14 @@ function Button({
       accessibilityState={{ disabled: disabled || loading }}
       style={[containerStyle, style]}
     >
+      {finish && (
+        <LinearGradient
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
+          colors={[withAlpha(finish.edge, 0.55), withAlpha(finish.edge, 0), withAlpha(colors.shadow, 0.12)]}
+          locations={[0, 0.32, 1]}
+        />
+      )}
       {loading ? (
         <ActivityIndicator size="small" color={textColor} />
       ) : icon ? (

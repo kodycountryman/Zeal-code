@@ -55,7 +55,7 @@ const TABS: { key: Tab; label: string }[] = [
 
 // ─── Converters ──────────────────────────────────────────────────────────────
 
-function zealToWorkoutExercise(ze: ZealExercise): WorkoutExercise {
+export function zealToWorkoutExercise(ze: ZealExercise): WorkoutExercise {
   return {
     id: `lt_${ze.id}_${Date.now()}`,
     name: ze.name,

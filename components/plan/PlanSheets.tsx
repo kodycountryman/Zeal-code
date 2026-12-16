@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { create } from 'zustand';
 import ActivePlanDrawer from '@/components/drawers/ActivePlanDrawer';
-import PlanTypeChooserSheet from '@/components/drawers/PlanTypeChooserSheet';
+import PlanLibraryDrawer from '@/components/plan/PlanLibraryDrawer';
 import RunPlanBuilderDrawer from '@/components/drawers/RunPlanBuilderDrawer';
 import WorkoutPlanDrawer from '@/components/drawers/WorkoutPlanDrawer';
 import MountWhenOpened from '@/components/MountWhenOpened';
@@ -35,7 +35,7 @@ export default function PlanSheets() {
       </MountWhenOpened>
 
       <MountWhenOpened open={tracking.planChooserVisible}>
-        <PlanTypeChooserSheet
+        <PlanLibraryDrawer
           visible={tracking.planChooserVisible}
           onClose={() => tracking.setPlanChooserVisible(false)}
           onSelectWorkout={() => {

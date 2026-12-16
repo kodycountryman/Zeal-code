@@ -1,6 +1,7 @@
 // DEV ONLY (Breaker Panel). The design gallery: every token and shared component in one place,
 // with a theme switcher, so a change to theme/ can be checked on one screen.
 // When you add a token or shared component, add it here.
+import { availablePacks } from '@/theme/packs';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
@@ -32,10 +33,7 @@ const THEMES: { id: AppTheme; label: string }[] = [
   { id: 'system', label: 'System' },
   { id: 'dark', label: 'Dark' },
   { id: 'light', label: 'Light' },
-  { id: 'zeal', label: 'Zeal' },
-  { id: 'neon', label: 'Neon' },
-  { id: 'earth', label: 'Earth' },
-  { id: 'mythril', label: 'Mythril' },
+  ...availablePacks().map((p) => ({ id: p.id, label: p.label })),
 ];
 
 function Swatch({ label, color }: { label: string; color: string }) {

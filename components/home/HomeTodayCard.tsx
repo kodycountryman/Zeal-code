@@ -1,4 +1,5 @@
 import React, { memo } from 'react';
+import { styleTint } from '@/theme/packs';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import Svg, { Defs, RadialGradient, Stop, Rect } from 'react-native-svg';
@@ -50,9 +51,9 @@ const fmtNum = (n: number) => Math.round(n).toLocaleString();
  * style colour; only the content changes, so Home never jumps around. A run plan due today adds a second row.
  */
 function HomeTodayCard({ mode, styleName, title, duration, exerciseCount, formatLabel, done, next, readinessPct, restNote, run, onPressCard, onStart }: Props) {
-  const { colors, accent, isDark } = useZealTheme();
+  const { colors, accent, isDark, look } = useZealTheme();
   const elapsed = useWorkoutElapsed();
-  const tintBase = mode === 'rest' ? REST_GREEN : (WORKOUT_STYLE_COLORS[styleName] ?? accent);
+  const tintBase = mode === 'rest' ? REST_GREEN : styleTint(look, accent, WORKOUT_STYLE_COLORS[styleName]);
   const chipBg = isDark ? white(0.12) : black(0.06);
 
   const label =

@@ -24,8 +24,10 @@ interface CardProps {
   testID?: string;
 }
 
-export default function Card({ children, variant = card.defaultVariant, padded = true, onPress, chevron = false, radius, style, testID }: CardProps) {
-  const { colors } = useZealTheme();
+export default function Card({ children, variant: variantProp, padded = true, onPress, chevron = false, radius, style, testID }: CardProps) {
+  const { colors, look } = useZealTheme();
+  // The active theme decides the default card look (theme/packs.ts); a caller can still pick one.
+  const variant = variantProp ?? look.card.variant;
   return (
     <GlassCard
       shell={variant === 'shell'}

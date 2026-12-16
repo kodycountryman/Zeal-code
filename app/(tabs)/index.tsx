@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import ThemeBackground from '@/components/ThemeBackground';
 import MountWhenOpened from '@/components/MountWhenOpened';
 import {
   View,
@@ -27,9 +28,9 @@ import TrainingScoreCard, { type TrendOption } from '@/components/TrainingScoreC
 import { computeTrainingScore } from '@/services/trainingScore';
 import TrainingScoreSheet from '@/components/drawers/TrainingScoreSheet';
 import StreakBottomSheet from '@/components/StreakBottomSheet';
-import ZealBackground from '@/components/ZealBackground';
 import HomeSnow from '@/components/advent/HomeSnow';
-import Animated, { FadeInUp } from 'react-native-reanimated';
+import Animated, { FadeInUp, runOnJS } from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Card, EmptyState } from '@/components/ui';
 import LoggedTodayRows from '@/components/LoggedTodayRows';
 import AthleteProfileDrawer from '@/components/drawers/AthleteProfileDrawer';
@@ -72,7 +73,9 @@ import RunOverviewCard from '@/components/run/RunOverviewCard';
 import TabHeader from '@/components/TabHeader';
 import NativeHeaderScreen from '@/components/NativeHeaderScreen';
 import SeventyFiveHardChecklist from '@/components/SeventyFiveHardChecklist';
-import { useTourTarget, useAppTour } from '@/context/AppTourContext';
+import { useTourTarget, useAppTour, useFirstTimeTour } from '@/context/AppTourContext';
+import { useIsFocused } from '@react-navigation/native';
+import WelcomeSheet from '@/components/tour/WelcomeSheet';
 import { FONT, TYPE_SIZE } from '@/theme/type';
 import { minutesLabel } from '@/utils/duration';
 import { radiusStep, radius } from '@/theme/shape';
@@ -103,7 +106,7 @@ function getMuscleGroupsFromSplit(split: string, style: string): string {
 
 
 export default function HomeScreen() {
-  const { colors, accent, isZeal, isDark } = useZealTheme();
+  const { colors, accent, isDark } = useZealTheme();
   const adventVisible = useAdventBannerVisible();
   const ctx = useAppContext();
   const tracking = useWorkoutTracking();
@@ -116,8 +119,13 @@ export default function HomeScreen() {
     return set;
   }, [run.runHistory]);
   const router = useRouter();
+  const goToTrain = useCallback(() => router.navigate('/(tabs)/train' as any), [router]);
   const tourProfileRef = useTourTarget('profile-avatar');
-  const tourScoreRef = useTourTarget('training-score-card');
+  const homeScrollRef = useRef<ScrollView>(null);
+  const tourScoreRef = useTourTarget('training-score-card', { scroll: homeScrollRef });
+  const tourCalendarRef = useTourTarget('home-calendar', { scroll: homeScrollRef });
+  const tourTodayRef = useTourTarget('home-today', { scroll: homeScrollRef });
+  const homeFocused = useIsFocused();
   const { resetTour, startTour, tourActive } = useAppTour();
   const setActivePlanInitialTab = usePlanViewTab((st) => st.setTab);
   const glowColor: string = WORKOUT_STYLE_COLORS[ctx.workoutStyle] ?? accent;
@@ -642,15 +650,19 @@ export default function HomeScreen() {
       const miles = (m: number) => (run.preferences.units === 'metric' ? `${(m / 1000).toFixed(1)} km` : `${(m / 1609.344).toFixed(1)} mi`);
       if (todayRunLog) {
         runRow = { title: 'Run done', sub: miles(todayRunLog.distanceMeters), done: true, onPress: handleRunPlanCardPress };
-      } else if (todayRunPrescription && !todayRunPrescription.is_rest && todayRunPrescription.activity_type === 'run') {
+      } else if (todayRunPrescription && !todayRunPrescription.is_rest && (todayRunPrescription.activity_type === 'run' || todayRunPrescription.activity_type === 'cross_train')) {
+        // Curated plans name their own sessions ("Tempo run", "Swim", "Long ride").
+        const curated = !!todayRunPrescription.curated_kind;
         runRow = {
-          title: toTitle(todayRunPrescription.run_type ?? 'run'),
-          sub: todayRunPrescription.target_distance_miles ? `${todayRunPrescription.target_distance_miles.toFixed(1)} mi` : undefined,
+          title: curated ? todayRunPrescription.session_type : toTitle(todayRunPrescription.run_type ?? 'run'),
+          sub: curated
+            ? [todayRunPrescription.curated_distance_label, `${todayRunPrescription.target_duration} min`].filter(Boolean).join(' · ')
+            : todayRunPrescription.target_distance_miles ? `${todayRunPrescription.target_distance_miles.toFixed(1)} mi` : undefined,
           done: false,
           onPress: handleRunPlanCardPress,
         };
       } else {
-        runRow = { title: 'Run plan: rest day', done: false, onPress: () => setRunActivePlanVisible(true) };
+        runRow = { title: ctx.activeRunPlan.curatedPlanId ? `${ctx.activeRunPlan.name}: rest day` : 'Run plan: rest day', done: false, onPress: () => setRunActivePlanVisible(true) };
       }
     }
 
@@ -677,6 +689,14 @@ export default function HomeScreen() {
   ]);
 
 
+  // Phase 42: the welcome sheet once, then the Home tour the first time Home shows.
+  useFirstTimeTour('home', homeFocused && !insightsVisible, 1000);
+
+  const edgeToTrain = Gesture.Pan()
+    .activeOffsetX([-12, 12])
+    .failOffsetY([-24, 24])
+    .onEnd((e) => { if (e.translationX < -40) runOnJS(goToTrain)(); });
+
   return (
     <NativeHeaderScreen
       title={firstName || 'Home'}
@@ -684,7 +704,7 @@ export default function HomeScreen() {
       onAvatarPress={() => setProfileVisible(true)}
     >
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      {isZeal && <ZealBackground />}
+      <ThemeBackground />
       <HomeSnow />
 
       <SafeAreaView edges={['top']} style={{ backgroundColor: 'transparent' }}>
@@ -719,6 +739,7 @@ export default function HomeScreen() {
       )}
 
       <ScrollView
+        ref={homeScrollRef}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         testID="home-scroll"
@@ -823,6 +844,7 @@ export default function HomeScreen() {
         </>) : (<>
           {/* ─── Normal card stack ──────────────────────────────────────── */}
           <Animated.View entering={cardAnims.d90}>
+            <View ref={tourCalendarRef} collapsable={false}>
             <CalendarCard
               streak={streak}
               onStreakPress={() => setStreakSheetVisible(true)}
@@ -834,11 +856,13 @@ export default function HomeScreen() {
               plannedRunDates={plannedRunDates}
               variant={isDark ? 'glass' : 'solid'}
             />
+            </View>
           </Animated.View>
 
           <FinishProfileCard variant={isDark ? 'glass' : 'solid'} />
 
           <Animated.View entering={cardAnims.d210}>
+            <View ref={tourTodayRef} collapsable={false}>
             <HomeTodayCard
               mode={homeToday.mode}
               styleName={homeToday.styleName}
@@ -858,12 +882,14 @@ export default function HomeScreen() {
               }
               onStart={() => router.push('/train?mode=workout')}
             />
+            </View>
           </Animated.View>
           <LoggedTodayRows />
 
 
           <Animated.View entering={cardAnims.d270}>
-            <View ref={tourScoreRef} collapsable={false}>
+            {/* The tour only points here once the card shows (it's empty until the first workout). */}
+            <View ref={tracking.workoutHistory.length > 0 ? tourScoreRef : undefined} collapsable={false}>
             {tracking.workoutHistory.length > 0 ? (
               <TrainingScoreCard
                 score={liveScore}
@@ -983,6 +1009,7 @@ export default function HomeScreen() {
         <TrainingScoreSheet visible={scoreSheetVisible} onClose={() => setScoreSheetVisible(false)} result={scoreResult} />
       </MountWhenOpened>
 
+      <WelcomeSheet ready={homeFocused && !insightsVisible} />
       <MountWhenOpened open={insightsVisible}>
         <InsightsDrawer
           visible={insightsVisible}
@@ -1086,6 +1113,11 @@ export default function HomeScreen() {
         actions={[{ label: 'Start Free Trial', onPress: () => { setProStyleModalVisible(false); openPaywall(); } }]}
         link={{ label: 'Switch me to Strength', onPress: handleProStyleDismiss }}
       />
+
+      {/* Edge swipe: drag in from the right edge to jump to the Workout tab (like Run and Workout). */}
+      <GestureDetector gesture={edgeToTrain}>
+        <View style={styles.edgeRight} />
+      </GestureDetector>
     </View>
     </NativeHeaderScreen>
   );
@@ -1095,6 +1127,7 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
+  edgeRight: { position: 'absolute', top: 120, bottom: 0, right: 0, width: 22, zIndex: 5 },
   challenges: {
     gap: card.titleGap,
   },

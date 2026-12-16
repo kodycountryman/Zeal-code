@@ -76,7 +76,7 @@ export default function RunActivePlanDrawer({ visible, onClose, onSelectDay }: P
   }
 
   return (
-    <Drawer visible={visible} onClose={onClose} title="Run Plan" stackBehavior="push" groupedBackground>
+    <Drawer visible={visible} onClose={onClose} title={plan.curatedPlanId && plan.style !== 'Running' ? 'Plan' : 'Run Plan'} stackBehavior="push" groupedBackground>
       <GroupedSection title={plan.name ?? 'Active running schedule'}>
         <ListRow label="Runs done" value={`${completedPlanRunCount} of ${runDays.length}`} />
         <ListRow
@@ -101,17 +101,20 @@ export default function RunActivePlanDrawer({ visible, onClose, onSelectDay }: P
           <GroupedSection key={week.week_number} title={`Week ${week.week_number} · ${phaseLabel}`}>
             {week.days.map((day) => {
               const isRun = day.activity_type === 'run' && !day.is_rest;
+              // Curated endurance plans also have swim, bike and walk days.
+              const isOther = !day.is_rest && day.activity_type === 'cross_train';
               // A run logged on a rest day doesn't turn the rest day into a finished session.
               const isComplete = isRun && completedRunDates.has(day.date);
-              const distance = formatDistance(day.target_distance_miles, run.preferences.units);
+              const distance = isOther ? day.curated_distance_label : formatDistance(day.target_distance_miles, run.preferences.units);
               const pace = formatPaceRange(day, run.preferences.units);
               return (
                 <ListRow
                   key={day.date}
-                  icon={isComplete ? 'check' : isRun ? 'person-standing' : 'moon'}
-                  iconColor={isComplete ? SEMANTIC.success : isRun ? SEMANTIC.info : colors.textMuted}
+                  icon={isComplete ? 'check' : isRun ? 'person-standing' : isOther ? 'activity' : 'moon'}
+                  iconColor={isComplete ? SEMANTIC.success : isRun || isOther ? SEMANTIC.info : colors.textMuted}
                   label={isRun
                     ? day.run_description || `${toTitle(day.run_type ?? 'easy')} Run`
+                    : isOther ? `${day.session_type}: ${day.run_description ?? ''}`
                     : day.rest_suggestion || 'Rest Day'}
                   subtitle={[formatDateLabel(day.date), distance, pace].filter(Boolean).join(' • ')}
                   value={day.date === today ? 'Today' : undefined}

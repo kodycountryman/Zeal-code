@@ -1,4 +1,7 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { styleTint } from '@/theme/packs';
+import WorkoutCardArt from '@/components/WorkoutCardArt';
+import ThemeBackground from '@/components/ThemeBackground';
 import ChoicePrompt from '@/components/ui/ChoicePrompt';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming, withRepeat, withSequence, cancelAnimation, runOnJS } from 'react-native-reanimated';
 import ExpandingPanel, { ROW_GLIDE } from '@/components/ExpandingPanel';
@@ -40,7 +43,6 @@ import SettingsDrawer from '@/components/drawers/SettingsDrawer';
 import ColorThemeDrawer from '@/components/drawers/ColorThemeDrawer';
 import EquipmentDrawer from '@/components/drawers/EquipmentDrawer';
 import AmbientGlow from '@/components/AmbientGlow';
-import ZealBackground from '@/components/ZealBackground';
 import WorkoutTimerCard from '@/components/WorkoutTimerCard';
 import PartnerRestPill from '@/components/PartnerRestPill';
 import { usePartnerStore, usePartnerSession, startPartnerRest } from '@/services/partners';
@@ -70,7 +72,10 @@ import ModeToggleIcons from '@/components/train/ModeToggleIcons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Card } from '@/components/ui';
 import { SWIFT_REANIMATED_SPRING } from '@/theme/motion';
-import { useTourTarget, useAppTour } from '@/context/AppTourContext';
+import { useTourTarget, useAppTour, useFirstTimeTour } from '@/context/AppTourContext';
+import { useIsFocused } from '@react-navigation/native';
+import { useTrain } from '@/context/TrainContext';
+import TrainModesSheet from '@/components/tour/TrainModesSheet';
 import { FONT, TYPE_SIZE } from '@/theme/type';
 
 const WEIGHT_TIP_KEY = '@zeal_weight_chip_tip_seen_v1';
@@ -756,7 +761,10 @@ const MemoRow = React.memo(
 );
 
 export default function WorkoutScreen() {
-  const { colors, accent, isZeal, isDark } = useZealTheme();
+  const { colors, accent, isDark, look: themeLook } = useZealTheme();
+  // Section switch labels: the screen's fixed white, or the theme's text colors under a theme pack.
+  const tabOn = themeLook.packId ? colors.text : white(0.95);
+  const tabOff = themeLook.packId ? colors.textMuted : white(0.3);
   const ctx = useAppContext();
   const currentWorkoutTitleRef = useRef(ctx.currentWorkoutTitle);
   currentWorkoutTitleRef.current = ctx.currentWorkoutTitle;
@@ -801,11 +809,18 @@ export default function WorkoutScreen() {
   const [insightsVisible, setInsightsVisible] = useState(false);
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [helpFaqVisible, setHelpFaqVisible] = useState(false);
-  const tourInfoRef = useTourTarget('workout-info-card');
-  const tourModifyRef = useTourTarget('modify-workout-card');
-  const tourStartRef = useTourTarget('start-workout-card');
-  const tourShuffleRef = useTourTarget('shuffle-workout');
+  const scrollViewRef = useRef<ScrollView | null>(null);
+  const tourInfoRef = useTourTarget('workout-info-card', { scroll: scrollViewRef });
+  const tourModifyRef = useTourTarget('modify-workout-card', { scroll: scrollViewRef });
+  const tourStartRef = useTourTarget('start-workout-card', { scroll: scrollViewRef });
+  const tourShuffleRef = useTourTarget('shuffle-workout', { scroll: scrollViewRef });
   const { resetTour, startTour } = useAppTour();
+  const tourSectionsRef = useTourTarget('workout-sections', { scroll: scrollViewRef });
+  const tourPanelRef = useTourTarget('workout-panel', { scroll: scrollViewRef });
+  const tourFirstRowRef = useTourTarget('workout-first-row', { scroll: scrollViewRef });
+  const tourApi = useAppTour();
+  const paneFocused = useIsFocused();
+  const { mode: trainMode } = useTrain();
   const [colorThemeVisible, setColorThemeVisible] = useState(false);
   const [equipmentVisible, setEquipmentVisible] = useState(false);
   const [infoLabel, setInfoLabel] = useState<string | null>(null);
@@ -823,6 +838,20 @@ export default function WorkoutScreen() {
       if (_openWorkoutFocus === handler) _openWorkoutFocus = null;
     };
   }, []);
+
+  // Phase 42 tours: the Workout tab before a workout; the List vs Focus sheet the first time one
+  // starts (its pick opens Focus or runs the List tour); List again on replay.
+  const workoutPaneShown = paneFocused && trainMode === 'workout';
+  // A finished day shows the summary, not the start card, so wait for the next fresh workout.
+  const hasCompletedTodayForTour = !tracking.isWorkoutActive && tracking.todayLogs.length > 0;
+  useFirstTimeTour('workout', workoutPaneShown && !tracking.isWorkoutActive && !!workout && !hasCompletedTodayForTour, 900);
+  useFirstTimeTour('list', workoutPaneShown && tracking.isWorkoutActive && tourApi.seen.includes('modes') && !walkthroughVisible, 900);
+  const { wantsTours, seen: tourSeen, setModesVisible } = tourApi;
+  // Opens Focus mode, except the first time with tours on: then the List vs Focus sheet asks first.
+  const openFocusOrAsk = useCallback(() => {
+    if (wantsTours && !tourSeen.includes('modes')) setTimeout(() => setModesVisible(true), 400);
+    else setWalkthroughVisible(true);
+  }, [wantsTours, tourSeen, setModesVisible]);
   // Superset membership question, shown by ChoicePrompt.
   const [supersetPrompt, setSupersetPrompt] = useState<
     | { kind: 'replace'; moving: WorkoutExercise; members: WorkoutExercise[]; allowPlaceAbove: boolean }
@@ -991,7 +1020,6 @@ export default function WorkoutScreen() {
   const modifyBtnRef = useRef<View | null>(null);
   const addBtnRef = useRef<View | null>(null);
   const finishBtnRef = useRef<View | null>(null);
-  const scrollViewRef = useRef<ScrollView | null>(null);
   // Superset auto-advance refs
   const pendingGroupRestRef = useRef<{ groupId: string } | null>(null);
   const autoAdvanceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1321,7 +1349,7 @@ export default function WorkoutScreen() {
     setWorkout(finalWorkout);
     tracking.setCurrentGeneratedWorkout(finalWorkout);
     ctx.setCurrentWorkoutTitle(
-      buildCreativeWorkoutTitle({
+      finalWorkout.fixedTitle ?? buildCreativeWorkoutTitle({
         style: finalWorkout.style,
         split: finalWorkout.split,
         metconFormat: finalWorkout.metconFormat,
@@ -1377,7 +1405,7 @@ export default function WorkoutScreen() {
           setGeneratingElapsed(0);
           setWorkout(tracking.currentGeneratedWorkout);
           ctx.setCurrentWorkoutTitle(
-            buildCreativeWorkoutTitle({
+            tracking.currentGeneratedWorkout.fixedTitle ?? buildCreativeWorkoutTitle({
               style: tracking.currentGeneratedWorkout.style,
               split: tracking.currentGeneratedWorkout.split,
               metconFormat: tracking.currentGeneratedWorkout.metconFormat,
@@ -1428,7 +1456,7 @@ export default function WorkoutScreen() {
       setGeneratingIsAI(false);
       setGeneratingElapsed(0);
       ctx.setCurrentWorkoutTitle(
-        buildCreativeWorkoutTitle({
+        tracking.currentGeneratedWorkout.fixedTitle ?? buildCreativeWorkoutTitle({
           style: tracking.currentGeneratedWorkout.style,
           split: tracking.currentGeneratedWorkout.split,
           metconFormat: tracking.currentGeneratedWorkout.metconFormat,
@@ -2271,8 +2299,8 @@ export default function WorkoutScreen() {
     tracking.startWorkout(workout);
     // Starting goes straight into the guided walk-through; the list is one tap away.
     // The Live Activity follows the session automatically (LiveActivitySync).
-    setWalkthroughVisible(true);
-  }, [workout, tracking]);
+    openFocusOrAsk();
+  }, [workout, tracking, openFocusOrAsk]);
 
   const handleStartWorkout = useCallback(() => {
     if (!workout) return;
@@ -2291,13 +2319,13 @@ export default function WorkoutScreen() {
   const finishWarmup = useCallback(() => {
     if (workout) setWarmupChecked(new Set(workout.warmup.map((_, i) => i)));
     setPrepFocus(null);
-    setWalkthroughVisible(true);
-  }, [workout]);
+    openFocusOrAsk();
+  }, [workout, openFocusOrAsk]);
 
   const skipWarmup = useCallback(() => {
     setPrepFocus(null);
-    setWalkthroughVisible(true);
-  }, []);
+    openFocusOrAsk();
+  }, [openFocusOrAsk]);
 
   const handleCompleteWorkout = useCallback(() => {
     askChoice('Finish Workout?', 'Save this session, or discard it without logging anything.', [
@@ -2309,7 +2337,7 @@ export default function WorkoutScreen() {
   const trackedCount = trackedExercises.size;
   const totalExercises = workout?.workout.length ?? 0;
   const currentStyle = workout?.style ?? ctx.workoutStyle;
-  const currentAccent = WORKOUT_STYLE_COLORS[currentStyle] ?? accent;
+  const currentAccent = styleTint(themeLook, accent, WORKOUT_STYLE_COLORS[currentStyle]);
 
   const hasCardio = ctx.addCardio && (workout?.cardio.length ?? 0) > 0;
   if (workout) {
@@ -3385,6 +3413,7 @@ export default function WorkoutScreen() {
     return (
       <Animated.View
         key={ex.id}
+        ref={isFirstExercise ? tourFirstRowRef : undefined}
         layout={glide}
         // Clip to the row's moving frame so an opening panel is revealed as the row grows.
         style={glide ? styles.rowClip : undefined}
@@ -4115,7 +4144,7 @@ export default function WorkoutScreen() {
   return (
     <View ref={dragRootRef} collapsable={false} style={[styles.root, { backgroundColor: colors.background }]}>
       <AmbientGlow color={currentAccent} opacity={0.06} />
-      {isZeal && <ZealBackground />}
+      <ThemeBackground />
 
       <SafeAreaView edges={['top']}>
         <TabHeader
@@ -4356,6 +4385,7 @@ export default function WorkoutScreen() {
                 style={styles.workoutInfoCard}
                 testID="workout-info-card"
               >
+                <WorkoutCardArt />
                 <View style={styles.workoutInfoTop}>
                   <View style={styles.workoutInfoLabelRow}>
                     <View style={styles.workoutInfoLabelLeft}>
@@ -4368,7 +4398,7 @@ export default function WorkoutScreen() {
                         <GlassButton
                           title="Shuffle"
                           symbol="arrow.triangle.2.circlepath"
-                          iconTint={ZEAL_ORANGE}
+                          iconTint={themeLook.packId ? accent : ZEAL_ORANGE}
                           kind="secondary"
                           size="small"
                           onPress={handleRegenerate}
@@ -4390,7 +4420,7 @@ export default function WorkoutScreen() {
                         accessibilityRole="button"
                         accessibilityLabel="Shuffle workout"
                       >
-                        <PlatformIcon name="refresh" size={12} color={ZEAL_ORANGE} strokeWidth={2.4} />
+                        <PlatformIcon name="refresh" size={12} color={themeLook.packId ? accent : ZEAL_ORANGE} strokeWidth={2.4} />
                         <Text style={[styles.shufflePillText, { color: colors.textSecondary }]}>Shuffle</Text>
                       </TouchableOpacity>
                       )}
@@ -4398,7 +4428,7 @@ export default function WorkoutScreen() {
                   </View>
 
                   <View style={styles.workoutInfoTitleRow}>
-                    <Text style={styles.workoutInfoTitle} numberOfLines={1}>
+                    <Text style={[styles.workoutInfoTitle, { color: colors.text }]} numberOfLines={1}>
                       {displaySplit || 'Auto'}
                     </Text>
                   </View>
@@ -4486,7 +4516,7 @@ export default function WorkoutScreen() {
             On rest days the panel is hidden until the user generates an
             override workout (Quick Workout / Custom). Once `workout` is set,
             show the panel so the exercises actually render. */}
-        {(!hasCompletedToday || postWorkoutDismissed) && (!isPlanRestDay || !!workout) && <Card padded={false} style={[styles.tabPanel, {
+        {(!hasCompletedToday || postWorkoutDismissed) && (!isPlanRestDay || !!workout) && <View ref={tourPanelRef} collapsable={false}><Card padded={false} style={[styles.tabPanel, {
           marginHorizontal: 16,
           marginTop: 14,
           alignSelf: 'flex-start' as const,
@@ -4496,7 +4526,7 @@ export default function WorkoutScreen() {
             <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(activePanel === 0 ? workoutAccent.iosRed : workoutAccent.iosBlue, 0.03) }]} />
           )}
           {/* Tab Bar — three equal segments, glass active pill */}
-          {visibleTabs.length > 1 && <View style={styles.tabBarOuter}>
+          {visibleTabs.length > 1 && <View ref={tourSectionsRef} collapsable={false} style={[styles.tabBarOuter, themeLook.packId ? { backgroundColor: withAlpha(colors.background, 0.55) } : null]}>
             {/* Glass pill — position measured directly from each tab's onLayout */}
             {tabItemWidth > 0 && (() => {
               const pillLeft = pillAnim.interpolate({
@@ -4506,7 +4536,7 @@ export default function WorkoutScreen() {
               return (
                 <RNAnimated.View
                   pointerEvents="none"
-                  style={[styles.tabIndicator, {
+                  style={[styles.tabIndicator, themeLook.packId ? { backgroundColor: colors.glass.controlStrong, borderColor: colors.glass.cardBorder } : null, {
                     width: tabItemWidth,
                     transform: [{ translateX: pillLeft }],
                   }, activePanel === 0
@@ -4526,9 +4556,9 @@ export default function WorkoutScreen() {
                 activeOpacity={0.7}
                 testID="tab-pre-workout"
               >
-                <PlatformIcon name="flame" size={15} color={activePanel === 0 ? white(0.95) : white(0.3)} />
+                <PlatformIcon name="flame" size={15} color={activePanel === 0 ? tabOn : tabOff} />
                 <Text style={[styles.tabLabel, {
-                  color: activePanel === 0 ? white(0.95) : white(0.3),
+                  color: activePanel === 0 ? tabOn : tabOff,
                   ...(activePanel === 0 ? FONT.semibold : FONT.medium),
                 }]}>
                   Warm-Up
@@ -4544,9 +4574,9 @@ export default function WorkoutScreen() {
                 activeOpacity={0.7}
                 testID="tab-workout"
               >
-                <PlatformIcon name="dumbbell" size={15} color={activePanel === 1 ? white(0.95) : white(0.3)} />
+                <PlatformIcon name="dumbbell" size={15} color={activePanel === 1 ? tabOn : tabOff} />
                 <Text style={[styles.tabLabel, {
-                  color: activePanel === 1 ? white(0.95) : white(0.3),
+                  color: activePanel === 1 ? tabOn : tabOff,
                   ...(activePanel === 1 ? FONT.semibold : FONT.medium),
                 }]}>
                   Workout
@@ -4562,9 +4592,9 @@ export default function WorkoutScreen() {
                 activeOpacity={0.7}
                 testID="tab-post-workout"
               >
-                <PlatformIcon name="heart" size={15} color={activePanel === 2 ? white(0.95) : white(0.3)} />
+                <PlatformIcon name="heart" size={15} color={activePanel === 2 ? tabOn : tabOff} />
                 <Text style={[styles.tabLabel, {
-                  color: activePanel === 2 ? white(0.95) : white(0.3),
+                  color: activePanel === 2 ? tabOn : tabOff,
                   ...(activePanel === 2 ? FONT.semibold : FONT.medium),
                 }]}>
                   Cool-Down
@@ -4806,7 +4836,7 @@ export default function WorkoutScreen() {
 
 
           </View>
-        </Card>}
+        </Card></View>}
 
         {/* ── Core Finisher — standalone card below unified tab card ── */}
         {activePanel === 1 && (!hasCompletedToday || postWorkoutDismissed) && (!isPlanRestDay || !!workout) && ctx.coreFinisher && workout?.coreFinisher && workout.coreFinisher.length > 0 && (
@@ -5296,6 +5326,8 @@ export default function WorkoutScreen() {
           onSwap={(ex) => { setSwapFromFocus(true); handleSwapExercise(ex); }}
         />
       )}
+
+      <TrainModesSheet onPickFocus={() => setWalkthroughVisible(true)} />
 
       <SettingsDrawer
         visible={settingsVisible}

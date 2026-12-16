@@ -1,4 +1,7 @@
+import { useAppTour, TOUR_LABEL, type TipId, type TourId } from '@/context/AppTourContext';
+import { toast } from '@/services/toast';
 import React, { useRef, useCallback, useEffect, useMemo, useState } from 'react';
+import { findPack } from '@/theme/packs';
 import {
   View,
   ActionSheetIOS,
@@ -109,8 +112,17 @@ interface Props {
   onReplayTour?: () => void;
 }
 
+type SettingsPage = 'main' | 'training' | 'health' | 'notifications' | 'account' | 'help' | 'dev';
+
 export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onOpenEquipment, onOpenExerciseCatalog, onOpenHelpFaq, onReplayTour }: Props) {
   const { colors, accent, isDark } = useZealTheme();
+  const tours = useAppTour();
+  const replayTours = (ids?: TipId[]) => {
+    onClose();
+    // Wait for the sheet to close so the tour doesn't start underneath it.
+    setTimeout(() => tours.replay(ids), 450);
+    toast.show({ kind: 'success', title: ids ? 'Tour reset' : 'Tours reset', message: 'It shows the next time you open that screen.' });
+  };
   const ctx = useAppContext();
   const router = useRouter();
   const { hasPro, openPaywall } = useSubscription();
@@ -130,6 +142,8 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
   const [voiceVisible, setVoiceVisible] = useState(false);
   const workoutVoiceOn = useWorkoutVoice((v) => v.enabled);
 
+  const [page, setPage] = useState<SettingsPage>('main');
+  useEffect(() => { if (!visible) setPage('main'); }, [visible]);
   const [notifPermStatus, setNotifPermStatus] = useState<NotifPermissionStatus>('undetermined');
   const [localNotif, setLocalNotif] = useState<NotifPrefs>(ctx.notifPrefs);
 
@@ -484,7 +498,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
   const styleDesc = WORKOUT_STYLE_DESCRIPTIONS[localStyle] ?? '';
 
   const selectedEquipCount = Object.values(ctx.selectedEquipment).filter((v) => v > 0).length;
-  const appThemeLabel = ctx.appTheme.charAt(0).toUpperCase() + ctx.appTheme.slice(1);
+  const appThemeLabel = findPack(ctx.appTheme)?.label ?? ctx.appTheme.charAt(0).toUpperCase() + ctx.appTheme.slice(1);
 
   const healthName = Platform.OS === 'ios' ? 'Apple Health' : 'Health Connect';
   const healthStatus = !hasPro
@@ -509,273 +523,351 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
     ...(Platform.OS === 'ios' ? [{ id: 'apple' as const, name: 'Apple' }] : []),
   ];
 
+  const PAGE_TITLES: Record<SettingsPage, string> = {
+    main: 'Settings', training: 'Workouts', health: healthName, notifications: 'Notifications', account: 'Account', help: 'Help', dev: 'Developer',
+  };
+  const trainingSummary = [localStyle, `${localDuration} min`].join(' · ');
+
   return (
     <>
     <Drawer
       visible={visible}
       onClose={onClose}
-      title="Settings"
+      title={PAGE_TITLES[page]}
+      onBack={page === 'main' ? undefined : () => setPage('main')}
       onDone={handleSave}
       doneTestID="settings-save"
       stackBehavior="push"
+      scrollResetKey={page}
       groupedBackground
       expand
     >
-      <GroupedSection title="Training" footer={styleDesc || undefined}>
-        <MenuRow
-          label="Style"
-          options={WORKOUT_STYLES.map(st => ({ title: st, subtitle: !hasPro && PRO_STYLES_SET.has(st) ? 'Pro' : undefined }))}
-          selectedIndex={WORKOUT_STYLES.indexOf(localStyle)}
-          onSelect={(i) => handleStyleSelect(WORKOUT_STYLES[i])}
-          testID="settings-style"
-        />
-        {displaySplitOptions.length > 0 ? (
-          <MenuRow
-            label={slotTitle(config.slot_label)}
-            options={displaySplitOptions.map(title => ({ title }))}
-            selectedIndex={displaySplitOptions.indexOf(localSplit)}
-            onSelect={(i) => setLocalSplit(displaySplitOptions[i])}
-            testID="settings-split"
-          />
-        ) : null}
-        <SliderRow
-          label="Duration"
-          valueText={`${localDuration} min`}
-          value={localDuration}
-          minimumValue={config.duration_min}
-          maximumValue={config.duration_max}
-          step={1}
-          onValueChange={(v) => {
-            const closest = durationSteps.reduce((prev, curr) =>
-              Math.abs(curr - v) < Math.abs(prev - v) ? curr : prev
-            );
-            setLocalDuration(closest);
-          }}
-          tint={styleAccent}
-        />
-      </GroupedSection>
-
-      <GroupedSection title="Add-ons">
-        {addOns.map(item => (
-          <SwitchRow key={item.label} label={item.label} subtitle={item.detail} value={item.val} onValueChange={item.set} />
-        ))}
-      </GroupedSection>
-
-      <GroupedSection title="General">
-        <ListRow
-          label="Subscription"
-          icon={hasPro ? 'sparkles' : 'crown'}
-          iconColor={PRO_GOLD}
-          value={hasPro ? 'Zeal Pro' : 'Upgrade'}
-          chevron
-          onPress={() => showProGate('subscription', openPaywall)}
-          testID="settings-subscription"
-        />
-        <ListRow
-          label="Color theme"
-          icon="palette"
-          iconColor={colors.textSecondary}
-          value={appThemeLabel}
-          chevron
-          onPress={onOpenColorTheme}
-          testID="settings-color-theme"
-        />
-        <ListRow
-          label="Equipment"
-          icon="dumbbell"
-          iconColor={colors.textSecondary}
-          value={hasPro ? `${selectedEquipCount} items` : undefined}
-          chevron={hasPro}
-          trailing={hasPro ? undefined : proCrown}
-          onPress={hasPro ? onOpenEquipment : () => showProGate('equipment', openPaywall)}
-          testID="settings-equipment"
-        />
-        <ListRow
-          label="Run settings"
-          icon="figure-run"
-          iconColor={colors.textSecondary}
-          chevron
-          onPress={() => setRunSettingsVisible(true)}
-          testID="settings-run"
-        />
-        <ListRow
-          label="Workout voice"
-          icon="volume-2"
-          iconColor={colors.textSecondary}
-          value={workoutVoiceOn ? 'On' : 'Off'}
-          chevron
-          onPress={() => setVoiceVisible(true)}
-          testID="settings-workout-voice"
-        />
-        <ListRow
-          label="Exercise catalog"
-          icon="book-open"
-          iconColor={colors.textSecondary}
-          chevron
-          onPress={() => onOpenExerciseCatalog?.()}
-          testID="settings-catalog"
-        />
-        <ListRow
-          label="Help and FAQ"
-          icon="help-circle"
-          iconColor={colors.textSecondary}
-          chevron
-          onPress={() => onOpenHelpFaq?.()}
-          testID="settings-faq"
-        />
-        <ListRow
-          label="Walkthrough"
-          icon="compass"
-          iconColor={colors.textSecondary}
-          chevron
-          onPress={() => onReplayTour?.()}
-          testID="settings-walkthrough"
-        />
-        {Platform.OS !== 'web' ? (
-          <ListRow
-            label={healthName}
-            subtitle={healthStatus}
-            icon="heart-pulse"
-            iconColor={ctx.healthConnected ? SEMANTIC.danger : colors.textSecondary}
-            chevron
-            trailing={
-              healthConnecting || healthSyncing
-                ? <ActivityIndicator size="small" color={colors.textSecondary} />
-                : !hasPro ? proCrown : undefined
-            }
-            onPress={handleHealthToggle}
-            testID="settings-health-sync"
-          />
-        ) : null}
-        {Platform.OS !== 'web' && ctx.healthConnected ? (
-          <>
-            <SwitchRow
-              label="Ask before importing"
-              subtitle={`Review new ${healthName} workouts before they are added`}
-              value={askFirst}
-              onValueChange={(v) => useHealthReview.getState().setAskFirst(v)}
-              testID="settings-health-ask-first"
-            />
+      {page === 'main' ? (
+        <>
+          <GroupedSection>
             <ListRow
-              label="Review workouts to import"
-              icon="clock"
-              iconColor={colors.textSecondary}
-              chevron
-              onPress={() => void loadHealthReview(
-                { workouts: trackingForReview.workoutHistory, runs: runForReview.runHistory, mapStyle: mapHealthActivityToZealStyle },
-                30,
-              )}
-              testID="settings-health-review"
-            />
-          </>
-        ) : null}
-      </GroupedSection>
+            label="Subscription"
+            icon={hasPro ? 'sparkles' : 'crown'}
+            iconColor={PRO_GOLD}
+            value={hasPro ? 'Zeal Pro' : 'Upgrade'}
+            chevron
+            onPress={() => showProGate('subscription', openPaywall)}
+            testID="settings-subscription"
+          />
+          </GroupedSection>
 
-      {Platform.OS !== 'web' ? (
-        <GroupedSection
-          title="Notifications"
-          footer={notifPermStatus === 'denied' ? 'Notifications are turned off for Zeal+ on this phone.' : undefined}
-        >
-          <SwitchRow
-            label="Daily workout reminder"
-            value={localNotif.dailyEnabled}
-            onValueChange={(v) => void handleNotifToggle('dailyEnabled', v)}
-            testID="settings-notif-daily"
+          <GroupedSection title="Training">
+            <ListRow label="Workouts" subtitle={trainingSummary} icon="dumbbell" iconColor={colors.textSecondary} chevron onPress={() => setPage('training')} testID="settings-page-training" />
+            <ListRow
+            label="Run settings"
+            icon="figure-run"
+            iconColor={colors.textSecondary}
+            chevron
+            onPress={() => setRunSettingsVisible(true)}
+            testID="settings-run"
           />
-          {localNotif.dailyEnabled ? (
-            <DateRow
-              label="Remind me at"
-              mode="time"
-              value={timeOfDay(localNotif.dailyHour, localNotif.dailyMinute)}
-              onChange={(d) => handleTimeChange('daily', d)}
-              testID="settings-notif-daily-time"
+          </GroupedSection>
+
+          <GroupedSection title="App">
+            {Platform.OS !== 'web' ? (
+              <ListRow label={healthName} subtitle={healthStatus} icon="heart-pulse" iconColor={ctx.healthConnected ? SEMANTIC.danger : colors.textSecondary} chevron onPress={() => setPage('health')} testID="settings-page-health" />
+            ) : null}
+            {Platform.OS !== 'web' ? (
+              <ListRow label="Notifications" icon="bell" iconColor={colors.textSecondary} chevron onPress={() => setPage('notifications')} testID="settings-page-notifications" />
+            ) : null}
+            <ListRow
+            label="Color theme"
+            icon="palette"
+            iconColor={colors.textSecondary}
+            value={appThemeLabel}
+            chevron
+            onPress={onOpenColorTheme}
+            testID="settings-color-theme"
+          />
+          </GroupedSection>
+
+          <GroupedSection>
+            <ListRow label="Account" icon="user" iconColor={colors.textSecondary} value={ctx.isGuest ? 'Guest' : undefined} chevron onPress={() => setPage('account')} testID="settings-page-account" />
+            <ListRow label="Help" icon="help-circle" iconColor={colors.textSecondary} chevron onPress={() => setPage('help')} testID="settings-page-help" />
+          </GroupedSection>
+
+          {BreakerPanelSection || TestPanelSection ? (
+            <GroupedSection footer="Only in development builds.">
+              <ListRow label="Developer" icon="sliders-horizontal" iconColor={colors.textSecondary} chevron onPress={() => setPage('dev')} testID="settings-page-dev" />
+            </GroupedSection>
+          ) : null}
+        </>
+      ) : null}
+
+      {page === 'training' ? (
+        <>
+          <GroupedSection title="Your workouts" footer={styleDesc || undefined}>
+          <MenuRow
+            label="Style"
+            options={WORKOUT_STYLES.map(st => ({ title: st, subtitle: !hasPro && PRO_STYLES_SET.has(st) ? 'Pro' : undefined }))}
+            selectedIndex={WORKOUT_STYLES.indexOf(localStyle)}
+            onSelect={(i) => handleStyleSelect(WORKOUT_STYLES[i])}
+            testID="settings-style"
+          />
+          {displaySplitOptions.length > 0 ? (
+            <MenuRow
+              label={slotTitle(config.slot_label)}
+              options={displaySplitOptions.map(title => ({ title }))}
+              selectedIndex={displaySplitOptions.indexOf(localSplit)}
+              onSelect={(i) => setLocalSplit(displaySplitOptions[i])}
+              testID="settings-split"
             />
           ) : null}
-          <SwitchRow
-            label="Streak reminder"
-            value={localNotif.streakEnabled}
-            onValueChange={(v) => void handleNotifToggle('streakEnabled', v)}
-            testID="settings-notif-streak"
+          <SliderRow
+            label="Duration"
+            valueText={`${localDuration} min`}
+            value={localDuration}
+            minimumValue={config.duration_min}
+            maximumValue={config.duration_max}
+            step={1}
+            onValueChange={(v) => {
+              const closest = durationSteps.reduce((prev, curr) =>
+                Math.abs(curr - v) < Math.abs(prev - v) ? curr : prev
+              );
+              setLocalDuration(closest);
+            }}
+            tint={styleAccent}
           />
-          {localNotif.streakEnabled ? (
-            <DateRow
-              label="Remind me at"
-              mode="time"
-              value={timeOfDay(localNotif.streakHour, localNotif.streakMinute)}
-              onChange={(d) => handleTimeChange('streak', d)}
-              testID="settings-notif-streak-time"
+        </GroupedSection>
+
+        <GroupedSection title="Add-ons">
+          {addOns.map(item => (
+            <SwitchRow key={item.label} label={item.label} subtitle={item.detail} value={item.val} onValueChange={item.set} />
+          ))}
+        </GroupedSection>
+
+          <GroupedSection title="Your setup">
+            <ListRow
+            label="Equipment"
+            icon="dumbbell"
+            iconColor={colors.textSecondary}
+            value={hasPro ? `${selectedEquipCount} items` : undefined}
+            chevron={hasPro}
+            trailing={hasPro ? undefined : proCrown}
+            onPress={hasPro ? onOpenEquipment : () => showProGate('equipment', openPaywall)}
+            testID="settings-equipment"
+          />
+          <ListRow
+            label="Workout voice"
+            icon="volume-2"
+            iconColor={colors.textSecondary}
+            value={workoutVoiceOn ? 'On' : 'Off'}
+            chevron
+            onPress={() => setVoiceVisible(true)}
+            testID="settings-workout-voice"
+          />
+          <ListRow
+            label="Exercise catalog"
+            icon="book-open"
+            iconColor={colors.textSecondary}
+            chevron
+            onPress={() => onOpenExerciseCatalog?.()}
+            testID="settings-catalog"
+          />
+          </GroupedSection>
+        </>
+      ) : null}
+
+      {page === 'health' ? (
+        <GroupedSection footer="Workouts and runs sync both ways. Anything Zeal already logged is skipped.">
+            {Platform.OS !== 'web' ? (
+            <ListRow
+              label={healthName}
+              subtitle={healthStatus}
+              icon="heart-pulse"
+              iconColor={ctx.healthConnected ? SEMANTIC.danger : colors.textSecondary}
+              chevron
+              trailing={
+                healthConnecting || healthSyncing
+                  ? <ActivityIndicator size="small" color={colors.textSecondary} />
+                  : !hasPro ? proCrown : undefined
+              }
+              onPress={handleHealthToggle}
+              testID="settings-health-sync"
             />
           ) : null}
-          <SwitchRow
-            label="Weekly summary"
-            subtitle="Every Sunday evening"
-            value={localNotif.weeklySummaryEnabled}
-            onValueChange={(v) => void handleNotifToggle('weeklySummaryEnabled', v)}
-            testID="settings-notif-weekly"
-          />
-          <SwitchRow
-            label="Zeal Tips"
-            subtitle="Coaching hints when you open the app"
-            value={localNotif.zealTipsEnabled}
-            onValueChange={handleZealTips}
-            testID="settings-notif-tips"
-          />
-          {notifPermStatus === 'denied' ? (
-            <ListRow label="Turn on in Settings" chevron onPress={openDeviceSettings} />
+          {Platform.OS !== 'web' && ctx.healthConnected ? (
+            <>
+              <SwitchRow
+                label="Ask before importing"
+                subtitle={`Review new ${healthName} workouts before they are added`}
+                value={askFirst}
+                onValueChange={(v) => useHealthReview.getState().setAskFirst(v)}
+                testID="settings-health-ask-first"
+              />
+              <ListRow
+                label="Review workouts to import"
+                icon="clock"
+                iconColor={colors.textSecondary}
+                chevron
+                onPress={() => void loadHealthReview(
+                  { workouts: trackingForReview.workoutHistory, runs: runForReview.runHistory, mapStyle: mapHealthActivityToZealStyle },
+                  30,
+                )}
+                testID="settings-health-review"
+              />
+            </>
           ) : null}
         </GroupedSection>
       ) : null}
 
-      <GroupedSection title="Account">
-        {ctx.isGuest ? (
-          <ListRow label="Log in" onPress={handleGuestLogIn} testID="log-in-btn" />
-        ) : (
-          <ListRow label="Sign out" destructive onPress={handleSignOut} testID="sign-out-btn" />
-        )}
-        <ListRow
-          label="Danger zone"
-          destructive
-          chevron={dangerOpen ? 'up' : 'down'}
-          onPress={() => setDangerOpen(o => !o)}
-          testID="danger-zone-toggle"
-        />
-        {dangerOpen ? (
-          <ListRow label="Delete account and all data" destructive onPress={() => void handleDeleteAccount()} testID="delete-account-btn" />
-        ) : null}
-      </GroupedSection>
-
-      {/* Guests have no account to attach a provider to: they get "Log in" above instead. */}
-      {ctx.isGuest ? null : (
-        <GroupedSection title="Connected accounts">
-          {providers.map(({ id, name }) => {
-            const isLinked = linkedProviders.has(id);
-            const busy = linkingProvider === id;
-            return (
-              <ListRow
-                key={id}
-                label={name}
-                value={isLinked ? 'Connected' : 'Connect'}
-                chevron
-                trailing={busy ? <ActivityIndicator size="small" color={colors.textSecondary} /> : undefined}
-                onPress={busy ? undefined : () => (isLinked ? void handleUnlinkProvider(id) : void handleLinkProvider(id))}
-                testID={`link-${id}-btn`}
+      {page === 'notifications' ? (
+            <GroupedSection
+            title="Notifications"
+            footer={notifPermStatus === 'denied' ? 'Notifications are turned off for Zeal+ on this phone.' : undefined}
+          >
+            <SwitchRow
+              label="Daily workout reminder"
+              value={localNotif.dailyEnabled}
+              onValueChange={(v) => void handleNotifToggle('dailyEnabled', v)}
+              testID="settings-notif-daily"
+            />
+            {localNotif.dailyEnabled ? (
+              <DateRow
+                label="Remind me at"
+                mode="time"
+                value={timeOfDay(localNotif.dailyHour, localNotif.dailyMinute)}
+                onChange={(d) => handleTimeChange('daily', d)}
+                testID="settings-notif-daily-time"
               />
-            );
-          })}
+            ) : null}
+            <SwitchRow
+              label="Streak reminder"
+              value={localNotif.streakEnabled}
+              onValueChange={(v) => void handleNotifToggle('streakEnabled', v)}
+              testID="settings-notif-streak"
+            />
+            {localNotif.streakEnabled ? (
+              <DateRow
+                label="Remind me at"
+                mode="time"
+                value={timeOfDay(localNotif.streakHour, localNotif.streakMinute)}
+                onChange={(d) => handleTimeChange('streak', d)}
+                testID="settings-notif-streak-time"
+              />
+            ) : null}
+            <SwitchRow
+              label="Weekly summary"
+              subtitle="Every Sunday evening"
+              value={localNotif.weeklySummaryEnabled}
+              onValueChange={(v) => void handleNotifToggle('weeklySummaryEnabled', v)}
+              testID="settings-notif-weekly"
+            />
+            <SwitchRow
+              label="Zeal Tips"
+              subtitle="Coaching hints when you open the app"
+              value={localNotif.zealTipsEnabled}
+              onValueChange={handleZealTips}
+              testID="settings-notif-tips"
+            />
+            {notifPermStatus === 'denied' ? (
+              <ListRow label="Turn on in Settings" chevron onPress={openDeviceSettings} />
+            ) : null}
+          </GroupedSection>
+      ) : null}
+
+      {page === 'account' ? (
+        <>
+          <GroupedSection>
+          {ctx.isGuest ? (
+            <ListRow label="Log in" onPress={handleGuestLogIn} testID="log-in-btn" />
+          ) : (
+            <ListRow label="Sign out" destructive onPress={handleSignOut} testID="sign-out-btn" />
+          )}
+          <ListRow
+            label="Danger zone"
+            destructive
+            chevron={dangerOpen ? 'up' : 'down'}
+            onPress={() => setDangerOpen(o => !o)}
+            testID="danger-zone-toggle"
+          />
+          {dangerOpen ? (
+            <ListRow label="Delete account and all data" destructive onPress={() => void handleDeleteAccount()} testID="delete-account-btn" />
+          ) : null}
         </GroupedSection>
-      )}
 
-      <GroupedSection title="Legal">
-        <ListRow label="Privacy Policy" chevron onPress={() => void Linking.openURL('https://zealplus.app/privacy-policy.html')} testID="legal-privacy-policy" />
-        <ListRow label="Terms of Service" chevron onPress={() => void Linking.openURL('https://zealplus.app/terms-of-service.html')} testID="legal-terms-of-service" />
-      </GroupedSection>
+        {/* Guests have no account to attach a provider to: they get "Log in" above instead. */}
+        {ctx.isGuest ? null : (
+          <GroupedSection title="Connected accounts">
+            {providers.map(({ id, name }) => {
+              const isLinked = linkedProviders.has(id);
+              const busy = linkingProvider === id;
+              return (
+                <ListRow
+                  key={id}
+                  label={name}
+                  value={isLinked ? 'Connected' : 'Connect'}
+                  chevron
+                  trailing={busy ? <ActivityIndicator size="small" color={colors.textSecondary} /> : undefined}
+                  onPress={busy ? undefined : () => (isLinked ? void handleUnlinkProvider(id) : void handleLinkProvider(id))}
+                  testID={`link-${id}-btn`}
+                />
+              );
+            })}
+          </GroupedSection>
+        )}
 
+        </>
+      ) : null}
+
+      {page === 'dev' ? (
+        <>
       {/* Dev only: the Breaker Panel, and the test account's feature list. */}
-      {BreakerPanelSection || TestPanelSection ? (
-        <View>
-          {BreakerPanelSection ? <BreakerPanelSection onCloseSettings={onClose} /> : null}
-          {TestPanelSection ? <TestPanelSection onCloseSettings={onClose} /> : null}
-        </View>
+        {BreakerPanelSection || TestPanelSection ? (
+          <View>
+            {BreakerPanelSection ? <BreakerPanelSection onCloseSettings={onClose} /> : null}
+            {TestPanelSection ? <TestPanelSection onCloseSettings={onClose} /> : null}
+          </View>
+        ) : null}
+        <GroupedSection title="Tours" footer="Back to a fresh install: the welcome sheet and every tour show again.">
+          <ListRow label="Reset welcome and tours" icon="rotate-ccw" iconColor={colors.textSecondary}
+            onPress={() => { tours.resetAll(); onClose(); toast.show({ kind: 'success', title: 'Tours reset', message: 'Go to Home to see the welcome sheet.' }); }}
+            testID="settings-tour-reset" />
+        </GroupedSection>
+        </>
+      ) : null}
+
+      {page === 'help' ? (
+        <>
+          <GroupedSection>
+            <ListRow
+            label="Help and FAQ"
+            icon="help-circle"
+            iconColor={colors.textSecondary}
+            chevron
+            onPress={() => onOpenHelpFaq?.()}
+            testID="settings-faq"
+          />
+          <ListRow
+            label="Walkthrough"
+            icon="compass"
+            iconColor={colors.textSecondary}
+            chevron
+            onPress={() => onReplayTour?.()}
+            testID="settings-walkthrough"
+          />
+          </GroupedSection>
+          <GroupedSection title="Tours" footer="A tour shows the next time you open that screen.">
+            {(['home', 'workout', 'run', 'insights'] as TourId[]).map((id) => (
+              <ListRow key={id} label={TOUR_LABEL[id]} icon="rotate-ccw" iconColor={colors.textSecondary}
+                onPress={() => replayTours([id])} testID={`settings-tour-${id}`} />
+            ))}
+            <ListRow label="List and Focus mode" icon="rotate-ccw" iconColor={colors.textSecondary}
+              onPress={() => replayTours(['modes', 'list', 'focus'])} testID="settings-tour-modes" />
+            <ListRow label="Show all tours again" icon="sparkles" iconColor={colors.textSecondary}
+              onPress={() => replayTours()} testID="settings-tour-all" />
+          </GroupedSection>
+          <GroupedSection title="Legal">
+          <ListRow label="Privacy Policy" chevron onPress={() => void Linking.openURL('https://zealplus.app/privacy-policy.html')} testID="legal-privacy-policy" />
+          <ListRow label="Terms of Service" chevron onPress={() => void Linking.openURL('https://zealplus.app/terms-of-service.html')} testID="legal-terms-of-service" />
+        </GroupedSection>
+
+        </>
       ) : null}
     </Drawer>
 

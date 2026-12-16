@@ -25,6 +25,7 @@ The app is feature-rich; the goal now is that it looks and works the same for ev
 | --- | --- | --- | --- |
 | 1 | **29. Look-alike glass for every phone below iOS 27 and Android** (new) | **SIGNED OFF** | Owner: super important. Those phones see a different, flatter app |
 | 2 | **30. Cross-platform bug and lag sweep** (new) | **ACTIVE** next | A tester on Android hit real bugs (see phase) |
+| 2b | **42. First-time walkthrough (spotlight tours)** (owner-promoted 2026-12-16) | **SIGNED OFF** | New users need to be taught each tab; owner asked for it as the next phase |
 | 3 | Sign-off pass (no new work): Phase 28 guided runs, Phase 33 Health import, Phase 20B, Phase 23R voice, Phase 35 (tentative) | WAITING | Needs a real phone, outdoors for 28 |
 | 4 | 36. Remodel the finish screens and Insights (was 34) | PLANNED | Restyle once, after glass is settled |
 | 5 | 37. Share cards redesign (was 30) | LATER | |
@@ -1137,4 +1138,49 @@ Rule: nothing leaves this list unless it was built (move it to a phase) or the o
 - **+ menu redesign:** two-line menu glyph on the floating button (right-aligned short line); items Track Live, Start a Plan, Log Activity, Favorites.
 - **Favorites:** saved-workout list with search and Recent / All / A-Z, a workout page (Do this today, Edit, Delete), and a builder that picks exercises from the catalog, each with sets × reps.
 - **Log Activity:** one drawer with a Type menu (Workout, Run, Walk / Hike, Cycling, Swimming, Rowing, Elliptical, HIIT, Other cardio). Cardio counts toward history, calendar, score, streak and Apple Health. Advent still counts run, walk and hike only.
-- **Next, its own phase:** Start a Plan types (Strength, Run, Hybrid, Triathlon / Ironman, Swim, Cycling, Walking / Hiking). Also a per-sport weekly totals card.
+- **Next, its own phase:** Start a Plan types (Strength, Run, Hybrid, Triathlon / Ironman, Swim, Cycling, Walking / Hiking). Now Phase 41 below. The per-sport weekly totals card is still unscheduled.
+
+### Phase 41: Curated plan library (owner-approved 2026-12-15, runs beside Phase 30)
+Status: **IN PROGRESS** (wave 1)
+
+Start a Plan stops generating random plans. It offers hand-built plans with a set workout on each day, set rest days, deloads and tapers.
+
+Owner answers (2026-12-15): ship Strength, Bodybuilding, Running, Hybrid, Triathlon / Ironman, Swim, Cycling and Walking / Hiking in wave 1, 4 to 6 plans per type. Keep the old generators as "Build a custom plan". Free users get 2 Strength plans and 1 Run plan (Couch to 5K); the rest is Pro. CrossFit, HIIT, Pilates, Mobility, Low-Impact and Hyrox plans come in a later wave.
+
+- [ ] Plan data as a typed module (`services/planLibrary/`): level, weeks, days per week, goal and who it's for. Lifting days list exercises from `mocks/exerciseSchema.json` with sets × reps and rest; run, bike, swim and walk days give distance or time, effort or zone, and intervals
+- [ ] A short question flow (goal, experience, days per week, equipment, event date) that ranks the plans
+- [ ] A browse list grouped by type and a plan page (who it's for, a typical week, week by week) with a Start button
+- [ ] Start makes the plan active: lifting and hybrid plans in the workout slot, endurance plans in the run slot. A curated lifting day builds exactly its listed exercises, not an engine pick
+- [ ] Home, the Workout tab and the Run tab show that day's set session
+- [x] Browse redo (2026-12-16, owner-approved): search, a multi-pick Types picker, "For you" picks from Settings, rows reading "Beginner · 4 days · 8 wks", a phase strip on the plan page, race date that works out the start day, and Compare (two plans side by side). Checked on the simulator
+
+Done when: a user can answer the questions, see recommended plans, open one, start it and see day 1's session on Home (simulator screenshots), and `npm run audit:theme`, `npm run audit:drawers` and `tsc --noEmit` are clean.
+
+### Phase 42: First-time walkthrough (spotlight tours)
+Status: **SIGNED OFF** (owner, 2026-12-16). Checked on the simulator on Dark and Solaris, and on a brand-new test user (Developer > Test profile data > Brand new).
+
+Owner asks: when people open the app for the first time, teach them everything the way iOS would. Each tab teaches itself the first time it opens: Home, the Workout tab (including the difference between Focus mode and List mode), the Run tab and Insights.
+
+Owner decisions (2026-12-16):
+- Style: spotlight tours. The screen dims except one control, a short callout explains it, with Next and Skip. 3 to 5 steps per tab, shown the first time that tab opens.
+- Focus vs List: a sheet shows both modes side by side with what each is for, then the user picks the one to start in. A short spotlight tour of the chosen mode follows.
+- Coverage: Home, Workout tab, Run tab, Insights. Plans, Track Live and Favorites are not part of this phase.
+
+Plan:
+- [x] `services/tips.ts`: remembers which tours and steps each person has seen (AsyncStorage now, synced later so a new phone does not repeat them); a dev switch in the Breaker Panel resets them
+- [x] One shared `SpotlightTour` component: dimmed overlay with a rounded cut-out around a measured target, a callout card (title, one sentence, step dots, Next / Skip), haptics, Reduce Motion respected, VoiceOver reads each step. All tokens from `@/theme`, so every theme pack looks right
+- [x] A short welcome sheet after onboarding: four rows (Today's workout, Plans, Runs, Insights), "Show me around" or "I'll explore" (explore skips the tours)
+- [x] Home tour: today's card, the week strip, Training Score, the + button, swipe right to the Workout tab
+- [x] Workout tab: the List vs Focus side-by-side sheet, then the tour of the chosen mode (List: rows, rolling weight and reps, swap, shuffle, reorder; Focus: back / swap / next, tap the name for the exercise drawer, rest timer); the other mode gets its own short tour the first time it is opened
+- [x] Run tab tour: run types, start a run, the live screen, splits and history
+- [x] Insights tour: readiness, the muscle map colours, Training Score, trends
+- [x] Settings > Help: "Replay the tour" per tab and "Show tips again"
+
+Notes (2026-12-16): starting a workout used to open Focus at once; the first time with tours on, the List vs Focus sheet asks first. Focus mode is its own native screen, so it hosts its own overlay. iOS 27 drawers are native page sheets that measure from the sheet's top; `TourFrameContext` in BaseDrawer adds the sheet's place on screen. The Focus pill in the native header can't be measured, so its step shows the card centred. Not shown on screen: the Run tour mid-run (it only runs while idle) and an Android device.
+
+Done when: a fresh install shows the welcome sheet and each tab's tour once, Skip and finishing both stop it for good, Replay brings it back, and it looks right on Dark, Light and a theme pack (simulator screenshots of every step); `npm run audit:theme`, `npm run audit:drawers` and `tsc --noEmit` are clean.
+
+## Theme packs + Atmosphere (2026-12-16, built outside the active phase)
+- Theme packs (`theme/packs.ts`): colors, accent, card look, drawer look (solid or system glass), background (glow, gradient, or `atmosphere`: radial lights, film grain, slow drift that stops under Reduce Motion), style-color switch, tab bar button tint. Applied live through `useZealTheme().look`.
+- Color theme is now System / Dark / Light plus Themes. Atmosphere Dark and Atmosphere Light ship as the first two.
+- Not themeable yet (parking lot): fonts and the general corner scale (fixed at startup, ~120 files); the top header strip on Home / Workout / Run stays the plain background color; switches keep their own blue; some Workout-tab parts (set table, rest bar, add menu) still use the fixed `workoutInk` tones; about 24 places still take a training style's color directly instead of `styleTint`.

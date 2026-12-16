@@ -52,7 +52,7 @@ function Chip({
   accessibilityLabel,
 }: Props) {
   const native27 = useNativeUI('controls');
-  const { colors, accent } = useZealTheme();
+  const { colors, accent, look } = useZealTheme();
 
   // ── Neutral (display-only) ────────────────────────────────────────────
   if (variant === 'neutral') {
@@ -84,10 +84,10 @@ function Chip({
   // when selected, a plain tinted fill (no border) when not.
   const native = native27;
   const bg = native
-    ? (selected ? accent : colors.cardSecondary)
+    ? (selected ? look.signature?.action ?? accent : colors.cardSecondary)
     : (selected ? `${accent}20` : 'transparent');
   const border = native ? 'transparent' : (selected ? accent : colors.border);
-  const textColor = native ? (selected ? WHITE : colors.text) : (selected ? accent : colors.text);
+  const textColor = native ? (selected ? look.signature?.onAction ?? WHITE : colors.text) : (selected ? accent : colors.text);
 
   return (
     <TouchableOpacity

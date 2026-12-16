@@ -58,11 +58,13 @@ export const HintContext = createContext<((title: string, message: string) => vo
 export function useListLook() {
   const native = useDrawerLook() === 'native';
   const deep = useContext(DeepSheetContext);
-  const { colors, isDark } = useZealTheme();
-  const surface = drawerNative[isDark ? 'dark' : 'light'];
+  const { colors, isDark, look: themeLook } = useZealTheme();
+  // The active theme's drawer tones (a theme pack can repaint them; otherwise the iOS 27 values).
+  const surface = themeLook.drawer;
   return {
     native,
-    group: native ? (deep && isDark ? drawerNative.dark.deepGroup : surface.group) : colors.card,
+    groupRadius: surface.groupRadius,
+    group: native ? (deep && isDark && !surface.custom ? drawerNative.dark.deepGroup : surface.group) : colors.card,
     divider: native ? surface.divider : colors.border,
     pressed: native ? surface.pressed : `${colors.border}55`,
     // Footers and row details: the muted grey is too faint on the glass sheet.
@@ -127,7 +129,7 @@ export function GroupedSection({ title, footer, children, style, groupStyle, acc
           {accessory ? <View style={styles.titleAccessory}>{accessory}</View> : null}
         </View>
       ) : null}
-      <View style={[styles.group, look.native && styles.groupNative, { backgroundColor: look.group }, groupStyle]}>
+      <View style={[styles.group, look.native && { borderRadius: look.groupRadius }, { backgroundColor: look.group }, groupStyle]}>
         {rows.map((row, i) => (
           <Fragment key={isValidElement(row) && row.key != null ? String(row.key) : i}>
             {i > 0 ? (
@@ -262,6 +264,7 @@ export function ExpandRow({ label, value, expanded, onToggle, children, testID }
 }
 
 interface OptionRowProps {
+  leading?: React.ReactNode;
   label: string;
   selected: boolean;
   onPress: () => void;
@@ -271,7 +274,7 @@ interface OptionRowProps {
 }
 
 /** A choice row: checkmark on the right when selected. */
-export function OptionRow({ label, selected, onPress, detail, testID }: OptionRowProps) {
+export function OptionRow({ leading, label, selected, onPress, detail, testID }: OptionRowProps) {
   const { colors, accent } = useZealTheme();
   const look = useListLook();
   return (
@@ -282,6 +285,7 @@ export function OptionRow({ label, selected, onPress, detail, testID }: OptionRo
       testID={testID}
       style={({ pressed }) => [styles.optionRow, look.rowStyle, pressed && { backgroundColor: look.pressed }]}
     >
+      {leading}
       <View style={{ flex: 1 }}>
         <Text style={[styles.rowLabel, { color: colors.text }]}>{label}</Text>
         {detail ? <Text style={[styles.optionDetail, { color: look.note }]}>{detail}</Text> : null}
@@ -729,7 +733,6 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   sectionFooterNative: { marginHorizontal: drawerNative.rowPaddingH, marginTop: 8 },
-  groupNative: { borderRadius: drawerNative.groupRadius },
   dividerNative: { marginLeft: drawerNative.rowPaddingH, marginRight: drawerNative.rowPaddingH },
   rowNative: {
     minHeight: drawerNative.rowMinHeight,

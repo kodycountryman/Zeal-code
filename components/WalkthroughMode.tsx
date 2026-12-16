@@ -1,5 +1,7 @@
 import { PartnerRestTime } from '@/components/PartnerRestPill';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useFirstTimeTour, useTourTarget } from '@/context/AppTourContext';
+import SpotlightTour from '@/components/tour/SpotlightTour';
 import {
   View,
   Text,
@@ -155,6 +157,12 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
 
   const [groupIndex, setGroupIndex] = useState(0);
   const [howToVisible, setHowToVisible] = useState(false);
+  // Phase 42: the Focus mode tour the first time it opens.
+  const howtoRef = useTourTarget('focus-howto');
+  const logRef = useTourTarget('focus-log');
+  const swapRef = useTourTarget('focus-swap');
+  const closeRef = useTourTarget('focus-close');
+  useFirstTimeTour('focus', visible && !suspended && !howToVisible, 1000);
   const nativeSheets = useNativeUI('sheets');
 
   // On open: jump to the first movement that still has work left.
@@ -358,6 +366,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
         <View style={styles.header}>
           {/* Elapsed sits just left of the mode switch, no pill around it. */}
           <ElapsedClock color={colors.textSecondary} />
+          <View ref={closeRef} collapsable={false}>
           {isGlassButtonAvailable ? (
             <GlassButton
               title="List"
@@ -380,6 +389,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
               <Text style={[styles.listBtnText, { color: colors.textSecondary }]}>List</Text>
             </TouchableOpacity>
           )}
+          </View>
         </View>
 
         {/* ── Main: [stage] + the title/dots/tiles block ──
@@ -434,6 +444,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
               ) : (
                 // Tap the name for the exercise drawer: demo, how-to steps, muscles.
                 <TouchableOpacity
+                  ref={howtoRef}
                   style={styles.titleRow}
                   onPress={() => { tap(); setHowToVisible(true); }}
                   activeOpacity={0.6}
@@ -569,6 +580,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
             )}
 
             <TouchableOpacity
+              ref={logRef}
               onPress={handleLog}
               style={[styles.logBtn, { backgroundColor: accent }]}
               activeOpacity={0.85}
@@ -600,7 +612,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
           />
           <View style={[styles.navDivider, { backgroundColor: colors.border }]} />
           {canSwap ? (
-            <TouchableOpacity onPress={swap} style={styles.navSlot} activeOpacity={0.5} testID="walkthrough-swap" accessibilityRole="button" accessibilityLabel={`Swap ${title}`}>
+            <TouchableOpacity ref={swapRef} onPress={swap} style={styles.navSlot} activeOpacity={0.5} testID="walkthrough-swap" accessibilityRole="button" accessibilityLabel={`Swap ${title}`}>
               <PlatformIcon name="swap" size={20} color={colors.text} />
             </TouchableOpacity>
           ) : <View style={styles.navSlot} />}
@@ -623,6 +635,8 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
           accent={accent}
         />
       )}
+      {/* Focus mode is its own native screen, so its first-time tour draws in here. */}
+      <SpotlightTour host="focus" />
       </GestureHandlerRootView>
     </Modal>
   );

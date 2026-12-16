@@ -38,7 +38,7 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTrain } from '@/context/TrainContext';
 import { useAppContext, useZealTheme } from '@/context/AppContext';
@@ -51,6 +51,7 @@ import { GlassButton } from '@/modules/zeal-native-sheet/src';
 import { IS_IOS_27 } from '@/constants/platform';
 import MiniSessionBar from '@/components/train/MiniSessionBar';
 import WorkoutScreen, { openWorkoutProfileDrawer, openWorkoutFocus } from './workout';
+import { useTourTarget } from '@/context/AppTourContext';
 import RunScreen, { openRunSettingsDrawer } from './run';
 import { FONT, TYPE_SIZE } from '@/theme/type';
 import { radiusStep, radius } from '@/theme/shape';
@@ -101,9 +102,11 @@ function HeaderRunClock() {
 function FocusPill() {
   const { colors, accent } = useZealTheme();
   const onPress = useCallback(() => openWorkoutFocus(), []);
+  const tourRef = useTourTarget('train-focus-pill');
   if (IS_IOS_27) {
     // A native glass button: React touch handling is unreliable inside a bar item.
     return (
+      <View ref={tourRef} collapsable={false}>
       <GlassButton
         title="Focus"
         symbol="scope"
@@ -113,10 +116,12 @@ function FocusPill() {
         testID="train-focus-pill"
         accessibilityLabel="Open Focus mode"
       />
+      </View>
     );
   }
   return (
     <TouchableOpacity
+      ref={tourRef as never}
       onPress={onPress}
       activeOpacity={0.7}
       style={[styles.focusPill, { backgroundColor: colors.card }]}
@@ -134,6 +139,7 @@ function FocusPill() {
 const GEAR_SIZE = 38;
 
 export default function TrainScreen() {
+  const router = useRouter();
   const { mode, setMode, loaded, syncFromQueryParam } = useTrain();
   const { colors, isDark } = useZealTheme();
   const { userPhotoUri, activePlan, activeRunPlan } = useAppContext();
@@ -183,6 +189,10 @@ export default function TrainScreen() {
 
   // ── Content slide ───────────────────────────────────────────────────────
   // translateX: 0 when workout visible, -screenWidth when run visible.
+  const backFromEdge = useCallback(() => {
+    if (mode === 'run') setMode('workout');
+    else router.navigate('/(tabs)' as any);
+  }, [mode, setMode, router]);
   const edgeToRun = Gesture.Pan()
     .activeOffsetX([-12, 12])
     .failOffsetY([-24, 24])
@@ -190,7 +200,8 @@ export default function TrainScreen() {
   const edgeToWorkout = Gesture.Pan()
     .activeOffsetX([-12, 12])
     .failOffsetY([-24, 24])
-    .onEnd((e) => { if (e.translationX > 40) runOnJS(setMode)('workout'); });
+    // From Run: back to Workout. Already on Workout: back to Home.
+    .onEnd((e) => { if (e.translationX > 40) runOnJS(backFromEdge)(); });
   const translateX = useSharedValue(mode === 'workout' ? 0 : -screenWidth);
   useEffect(() => {
     translateX.value = withTiming(
