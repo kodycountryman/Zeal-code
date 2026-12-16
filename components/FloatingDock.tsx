@@ -49,6 +49,7 @@ import { useZealTheme } from '@/context/AppContext';
 import { useTourTarget } from '@/context/AppTourContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useDockQuickActions } from '@/components/dock/useDockQuickActions';
+import MenuGlyph from '@/components/dock/MenuGlyph';
 import { SWIFT_SPRING, SWIFT_REANIMATED_SPRING } from '@/theme/motion';
 import { white, black, rgbaOf } from '@/theme/color';
 import { radiusStep, radius } from '@/theme/shape';
@@ -424,7 +425,7 @@ export default function FloatingDock() {
               {menuOpen ? (
                 <PlatformIcon name="x" size={22} color={accent} strokeWidth={2.8} />
               ) : (
-                <PlatformIcon name="plus" size={26} color={accent} strokeWidth={2.8} />
+                <MenuGlyph color={accent} size={26} />
               )}
             </BreakerGlass>
           </TouchableOpacity>

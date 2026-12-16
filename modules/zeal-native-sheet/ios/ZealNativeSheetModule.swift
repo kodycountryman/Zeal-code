@@ -49,6 +49,9 @@ public class ZealNativeSheetModule: Module {
             Prop("plusHidden") { (view: ZealTabBarView, hidden: Bool) in
                 view.plusHidden = hidden
             }
+            Prop("plusIcon") { (view: ZealTabBarView, icon: String) in
+                view.plusIcon = icon
+            }
         }
 
         View(ZealGlassButtonView.self) {

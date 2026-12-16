@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { LogBox } from 'react-native';
-import { Tabs } from 'expo-router';
+import { Tabs, useRouter } from 'expo-router';
 import FloatingDock from '@/components/FloatingDock';
 import ZealTabBar from '@/components/dock/ZealTabBar';
 import { useSubscription } from '@/context/SubscriptionContext';
@@ -9,9 +9,11 @@ import PlanMedalHost from '@/components/medals/PlanMedalHost';
 import PlanSheets from '@/components/plan/PlanSheets';
 import ZealTipBanner from '@/components/ZealTipBanner';
 import { ToastHost } from '@/components/ui';
-import LogRunDrawer from '@/components/drawers/LogRunDrawer';
 import HealthImportReviewDrawer from '@/components/drawers/HealthImportReviewDrawer';
 import LogWorkoutDrawer from '@/components/drawers/LogWorkoutDrawer';
+import BuildWorkoutDrawer from '@/components/drawers/BuildWorkoutDrawer';
+import MountWhenOpened from '@/components/MountWhenOpened';
+import { useAppContext, type SavedWorkout } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useLogRun } from '@/services/logRun';
 import { AppTourProvider } from '@/context/AppTourContext';
@@ -58,25 +60,49 @@ function TabsWithPaywall() {
       <PlanMedalHost />
       <ZealTipBanner />
       <ToastHost />
-      <LogRunSheet />
       <HealthImportReviewDrawer />
       <LogWorkoutSheet />
+      <FavoritesSheet />
       <PlanSheets />
       <UnsavedRunGate />
     </>
   );
 }
 
-function LogRunSheet() {
-  const visible = useLogRun((s) => s.visible);
-  const close = useLogRun((s) => s.close);
-  return <LogRunDrawer visible={visible} onClose={close} />;
-}
-
-/** Mounted here so "Log a Workout" opens from whichever tab asked for it. */
+/** Mounted here so "Log Activity" opens from whichever tab asked for it ("Log a run" opens it on Run). */
 function LogWorkoutSheet() {
   const tracking = useWorkoutTracking();
-  return <LogWorkoutDrawer visible={tracking.logPreviousVisible} onClose={() => tracking.setLogPreviousVisible(false)} />;
+  const runOpen = useLogRun((s) => s.visible);
+  const closeRun = useLogRun((s) => s.close);
+  return (
+    <LogWorkoutDrawer
+      visible={tracking.logPreviousVisible || runOpen}
+      initialKind={runOpen ? 'run' : 'workout'}
+      onClose={() => { tracking.setLogPreviousVisible(false); closeRun(); }}
+    />
+  );
+}
+
+/** Favorites (saved workouts + the builder), mounted here so it opens from whichever tab asked. */
+function FavoritesSheet() {
+  const tracking = useWorkoutTracking();
+  const ctx = useAppContext();
+  const router = useRouter();
+  const load = (workout: SavedWorkout) => {
+    ctx.setLoadedWorkout(workout);
+    ctx.setCurrentWorkoutTitle(workout.name);
+    ctx.saveState();
+    router.push('/train?mode=workout');
+  };
+  return (
+    <MountWhenOpened open={tracking.buildWorkoutVisible} warmAfterMs={4000}>
+      <BuildWorkoutDrawer
+        visible={tracking.buildWorkoutVisible}
+        onClose={() => tracking.setBuildWorkoutVisible(false)}
+        onLoadWorkout={load}
+      />
+    </MountWhenOpened>
+  );
 }
 
 export default function TabLayout() {

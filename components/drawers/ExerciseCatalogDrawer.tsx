@@ -25,10 +25,17 @@ import { drawerNative } from '@/theme/drawer';
 import { space } from '@/theme/shape';
 import { FONT, text } from '@/theme/type';
 
+/** Pick mode: tapping a row ticks it instead of opening it (used by the workout builder). */
+export interface CatalogPick {
+  selectedIds: string[];
+  onToggle: (ex: ZealExercise) => void;
+}
+
 interface Props {
   visible: boolean;
   onClose: () => void;
   onBack?: () => void;
+  pick?: CatalogPick;
 }
 
 // ─── Data: muscle groups, equipment kinds, movement type ───────────────────
@@ -161,9 +168,12 @@ interface CatalogRowProps {
   caution: string;
   onOpen: (ex: ZealExercise) => void;
   onSetPref: (ex: ZealExercise, pref: Pref) => void;
+  /** Pick mode: no swipe actions, a tick or plus on the right. */
+  pickMode?: boolean;
+  picked?: boolean;
 }
 
-const CatalogRow = React.memo(function CatalogRow({ ex, pref, subtitle, caution, onOpen, onSetPref }: CatalogRowProps) {
+const CatalogRow = React.memo(function CatalogRow({ ex, pref, subtitle, caution, onOpen, onSetPref, pickMode, picked }: CatalogRowProps) {
   const { colors, accent } = useZealTheme();
   const look = useListLook();
   const ref = useRef<SwipeableMethods>(null);
@@ -199,6 +209,33 @@ const CatalogRow = React.memo(function CatalogRow({ ex, pref, subtitle, caution,
     ]);
   };
 
+  const rowView = (
+      <Pressable
+        onPress={() => onOpen(ex)}
+        onLongPress={pickMode ? undefined : onLongPress}
+        style={({ pressed }) => [styles.row, look.rowStyle, { backgroundColor: pressed ? look.pressed : look.group }]}
+        accessibilityRole="button"
+        accessibilityLabel={`${ex.name}${picked ? ', added' : ''}${liked ? ', liked' : disliked ? ', disliked' : ''}`}
+        accessibilityHint={pickMode ? 'Adds or removes this exercise.' : 'Opens the exercise. Swipe right to like, left to dislike.'}
+        testID={`catalog-ex-${ex.id}`}
+      >
+        <View style={styles.rowText}>
+          <Text style={[styles.rowName, { color: disliked ? colors.textMuted : colors.text }]} numberOfLines={1}>{ex.name}</Text>
+          <Text style={[styles.rowSub, { color: colors.textSecondary }]} numberOfLines={1}>
+            {subtitle}
+            {caution ? <Text style={{ color: SEMANTIC.warning }}> · {caution}</Text> : null}
+          </Text>
+        </View>
+        {liked ? <PlatformIcon name="heart" size={17} color={accent} fill={accent} /> : null}
+        {disliked ? <PlatformIcon name="minus-circle" size={17} color={DISLIKE} strokeWidth={2.2} /> : null}
+        {pickMode
+          ? <PlatformIcon name={picked ? 'check-circle' : 'plus'} size={picked ? 22 : 18} color={picked ? accent : colors.textMuted} strokeWidth={picked ? 2.4 : 2.6} />
+          : <PlatformIcon name="chevron-right" size={13} color={colors.textMuted} strokeWidth={2.6} />}
+      </Pressable>
+  );
+
+  if (pickMode) return rowView;
+
   return (
     <ReanimatedSwipeable
       ref={ref}
@@ -213,33 +250,14 @@ const CatalogRow = React.memo(function CatalogRow({ ex, pref, subtitle, caution,
       dragOffsetFromLeftEdge={12}
       dragOffsetFromRightEdge={12}
     >
-      <Pressable
-        onPress={() => onOpen(ex)}
-        onLongPress={onLongPress}
-        style={({ pressed }) => [styles.row, look.rowStyle, { backgroundColor: pressed ? look.pressed : look.group }]}
-        accessibilityRole="button"
-        accessibilityLabel={`${ex.name}${liked ? ', liked' : disliked ? ', disliked' : ''}`}
-        accessibilityHint="Opens the exercise. Swipe right to like, left to dislike."
-        testID={`catalog-ex-${ex.id}`}
-      >
-        <View style={styles.rowText}>
-          <Text style={[styles.rowName, { color: disliked ? colors.textMuted : colors.text }]} numberOfLines={1}>{ex.name}</Text>
-          <Text style={[styles.rowSub, { color: colors.textSecondary }]} numberOfLines={1}>
-            {subtitle}
-            {caution ? <Text style={{ color: SEMANTIC.warning }}> · {caution}</Text> : null}
-          </Text>
-        </View>
-        {liked ? <PlatformIcon name="heart" size={17} color={accent} fill={accent} /> : null}
-        {disliked ? <PlatformIcon name="minus-circle" size={17} color={DISLIKE} strokeWidth={2.2} /> : null}
-        <PlatformIcon name="chevron-right" size={13} color={colors.textMuted} strokeWidth={2.6} />
-      </Pressable>
+      {rowView}
     </ReanimatedSwipeable>
   );
 });
 
 // ─── The catalog ────────────────────────────────────────────────────────────
 
-export default function ExerciseCatalogDrawer({ visible, onClose }: Props) {
+export default function ExerciseCatalogDrawer({ visible, onClose, pick }: Props) {
   const { colors, accent } = useZealTheme();
   const ctx = useAppContext();
   const { hasPro, openPaywall } = useSubscription();
@@ -293,9 +311,10 @@ export default function ExerciseCatalogDrawer({ visible, onClose }: Props) {
 
   // ── Handlers ─────────────────────────────────────────────────────────────
   const handleOpenDetail = useCallback((ex: ZealExercise) => {
+    if (pick) { pick.onToggle(ex); return; }
     setDetailExercise(zealExToWorkoutEx(ex));
     setDetailVisible(true);
-  }, []);
+  }, [pick]);
 
   const handleCloseDetail = useCallback(() => {
     setDetailVisible(false);
@@ -336,6 +355,8 @@ export default function ExerciseCatalogDrawer({ visible, onClose }: Props) {
       caution={[safety.caution(ex), gear.caution(ex)].filter(Boolean).join(' · ')}
       onOpen={handleOpenDetail}
       onSetPref={handleSetPref}
+      pickMode={!!pick}
+      picked={pick ? pick.selectedIds.includes(ex.id) : false}
     />
   );
 
@@ -395,7 +416,7 @@ export default function ExerciseCatalogDrawer({ visible, onClose }: Props) {
   const group = route.kind === 'group' ? MUSCLE_CATEGORIES.find(c => c.id === route.id) : undefined;
   const groupAll = group ? byCategory[group.id] ?? [] : [];
   const groupCompound = groupAll.filter(ex => ex.is_compound).length;
-  const title = route.kind === 'home' ? 'Exercise Catalog'
+  const title = route.kind === 'home' ? (pick ? 'Add exercises' : 'Exercise Catalog')
     : route.kind === 'liked' ? 'Liked'
     : route.kind === 'disliked' ? 'Disliked'
     : group?.label ?? 'Exercises';
@@ -470,6 +491,8 @@ export default function ExerciseCatalogDrawer({ visible, onClose }: Props) {
         onClose={onClose}
         onBack={route.kind === 'home' ? undefined : () => go({ kind: 'home' })}
         title={title}
+        onDone={pick ? onClose : undefined}
+        doneTestID="catalog-pick-done"
         rightContent={filterButton}
         headerExtra={group ? (
           <InsightsSegments

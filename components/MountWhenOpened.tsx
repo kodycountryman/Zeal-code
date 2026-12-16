@@ -9,10 +9,30 @@
  *
  * Don't wrap a drawer whose hidden effects matter (e.g. one that records something while closed).
  */
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { InteractionManager } from 'react-native';
 
-export default function MountWhenOpened({ open, children }: { open: boolean; children: React.ReactNode }) {
+/**
+ * `warmAfterMs`: for a drawer people open often, also mount it that long after the screen has
+ * settled (once animations and touches are idle), so the first tap does not pay for building it.
+ */
+export default function MountWhenOpened({ open, warmAfterMs, children }: { open: boolean; warmAfterMs?: number; children: React.ReactNode }) {
   const opened = useRef(false);
+  const [, setWarm] = useState(false);
   if (open) opened.current = true;
+
+  useEffect(() => {
+    if (warmAfterMs == null || opened.current) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      InteractionManager.runAfterInteractions(() => {
+        if (cancelled) return;
+        opened.current = true;
+        setWarm(true);
+      });
+    }, warmAfterMs);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [warmAfterMs]);
+
   return opened.current ? <>{children}</> : null;
 }

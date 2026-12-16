@@ -30,6 +30,8 @@ final class ZealTabBarView: ExpoView {
     var plusTintHex: String = "#f87116" { didSet { applyColors() } }
     /// Hides the "+" so JS can draw a different round action in its place (the Run tab).
     var plusHidden: Bool = false { didSet { plusButton.isHidden = plusHidden } }
+    /// "plus" or "menu" (two lines: a long one over a shorter one).
+    var plusIcon: String = "plus" { didSet { if oldValue != plusIcon { applyColors() } } }
 
     private let horizontalInset: CGFloat = 20
     private let itemWidth: CGFloat = 82
@@ -147,14 +149,28 @@ final class ZealTabBarView: ExpoView {
             plus = .filled()
         }
         plus.cornerStyle = .capsule
-        plus.image = UIImage(
-            systemName: "plus",
-            withConfiguration: UIImage.SymbolConfiguration(pointSize: 24, weight: .bold)
-        )
+        plus.image = plusIcon == "menu"
+            ? ZealTabBarView.menuGlyph()
+            : UIImage(
+                systemName: "plus",
+                withConfiguration: UIImage.SymbolConfiguration(pointSize: 24, weight: .bold)
+            )
         plus.baseBackgroundColor = UIColor(zealHex: plusTintHex)
         plus.baseForegroundColor = .white
         plus.contentInsets = .zero
         plusButton.configuration = plus
+    }
+
+    /// Two rounded lines, long over short, right aligned. Template image so the button tints it.
+    private static func menuGlyph() -> UIImage {
+        let size = CGSize(width: 26, height: 26)
+        let image = UIGraphicsImageRenderer(size: size).image { _ in
+            UIColor.black.setFill()
+            let thick: CGFloat = 3.4
+            UIBezierPath(roundedRect: CGRect(x: 1, y: 7.5, width: 24, height: thick), cornerRadius: thick / 2).fill()
+            UIBezierPath(roundedRect: CGRect(x: 10, y: 15, width: 15, height: thick), cornerRadius: thick / 2).fill()
+        }
+        return image.withRenderingMode(.alwaysTemplate)
     }
 
     // MARK: Menu

@@ -991,7 +991,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
           distanceMeters: run.distanceMeters,
           duration: durationMin,
           calories: run.calories ?? undefined,
-          runType: 'running',
+          runType: run.runType === 'walk' ? 'walking' : 'running',
         },
       });
     }

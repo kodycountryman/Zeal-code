@@ -29,7 +29,7 @@ export type AppIconName =
   | 'home' | 'hourglass' | 'info' | 'layers' | 'leaf' | 'lightbulb' | 'link' | 'list-checks' | 'lock'
   | 'log-in' | 'log-out' | 'medal' | 'message-circle' | 'minus' | 'minus-circle' | 'more-horizontal' | 'moon' | 'mountain' | 'mouse-pointer-click'
   | 'move' | 'palette' | 'pause' | 'pencil' | 'person-standing' | 'play' | 'play-circle'
-  | 'plus' | 'refresh' | 'repeat' | 'rotate-ccw' | 'save' | 'share' | 'stop' | 'scale' | 'search' | 'settings'
+  | 'plus' | 'refresh' | 'repeat' | 'swap' | 'rotate-ccw' | 'save' | 'share' | 'stop' | 'scale' | 'search' | 'settings'
   | 'settings-2' | 'shield' | 'skull' | 'sliders-horizontal' | 'snowflake' | 'sparkles'
   | 'star' | 'stethoscope' | 'target' | 'thumbs-down' | 'thumbs-up' | 'timer' | 'trash'
   | 'droplets' | 'image' | 'sun' | 'tree-pine' | 'trending-down' | 'trending-up' | 'trophy'
@@ -124,6 +124,7 @@ export const SF_SYMBOL_MAP: Record<AppIconName, string> = {
   'plus':                   'plus',
   'refresh':                'arrow.clockwise',
   'repeat':                 'repeat',
+  'swap':                   'arrow.triangle.2.circlepath',
   'rotate-ccw':             'arrow.counterclockwise',
   'save':                   'square.and.arrow.down',
   'share':                  'square.and.arrow.up',
@@ -245,6 +246,7 @@ export const LUCIDE_MAP: Record<AppIconName, LucideIcon> = {
   'plus':               Plus,
   'refresh':            RefreshCw,
   'repeat':             Repeat2,
+  'swap':               RefreshCw,
   'rotate-ccw':         RotateCcw,
   'save':               Save,
   'share':              ShareIcon,

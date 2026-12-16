@@ -20,12 +20,15 @@ import { useRun } from '@/context/RunContext';
 import { WORKOUT_STYLE_KEYS, MUSCLE_GROUPS } from '@/constants/workoutStyles';
 import { getZealExerciseDatabase } from '@/mocks/exerciseDatabase';
 import { METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
+import { useCardioForm } from '@/components/drawers/useCardioForm';
+import { ACTIVITIES, type ActivityKind } from '@/services/activityKinds';
 import { FONT, IOS_TEXT } from '@/theme/type';
 import { WHITE } from '@/theme/color';
 import { radiusStep } from '@/theme/shape';
 
 // ─────────────────────────────────────────────────────────────────
-// "Log a Workout" — add a workout you did outside Zeal.
+// "Log Activity" — add a workout or cardio session you did outside Zeal.
+// A Type menu on top picks Workout (this form) or a cardio kind (useCardioForm).
 //
 // Required: activity + duration. Everything else is optional: how it felt,
 // exercises (counts toward volume/PRs), and a "More details" group (muscles,
@@ -36,6 +39,8 @@ import { radiusStep } from '@/theme/shape';
 interface Props {
   visible: boolean;
   onClose: () => void;
+  /** Which type to open on. Default: Workout. */
+  initialKind?: ActivityKind;
 }
 
 type View_ = 'main' | 'exercises' | 'pick' | 'muscles';
@@ -100,11 +105,12 @@ function broadMuscle(id: string | undefined): string {
   }
 }
 
-export default function LogWorkoutDrawer({ visible, onClose }: Props) {
+export default function LogWorkoutDrawer({ visible, onClose, initialKind = 'workout' }: Props) {
   const { colors, accent, isDark } = useZealTheme();
   const tracking = useWorkoutTracking();
   const run = useRun();
 
+  const [kind, setKind] = useState<ActivityKind>(initialKind);
   const [view, setView] = useState<View_>('main');
   const [durationOpen, setDurationOpen] = useState(false);
   const [showMore, setShowMore] = useState(false);
@@ -125,7 +131,10 @@ export default function LogWorkoutDrawer({ visible, onClose }: Props) {
   const [maxHrStr, setMaxHrStr] = useState('');
   const [notes, setNotes] = useState('');
 
-  // Fresh form each time the sheet opens.
+  const cardio = useCardioForm(kind === 'workout' ? 'run' : kind, visible);
+
+  // Open on the requested type; a fresh form each time the sheet closes.
+  useEffect(() => { if (visible) setKind(initialKind); }, [visible, initialKind]);
   useEffect(() => {
     if (!visible) {
       setView('main');
@@ -222,13 +231,18 @@ export default function LogWorkoutDrawer({ visible, onClose }: Props) {
     ? 'Optional'
     : `${exercises.length} ${exercises.length === 1 ? 'exercise' : 'exercises'}`;
 
+  const handleDone = useCallback(async () => {
+    if (kind === 'workout') { handleSave(); return; }
+    if (await cardio.save()) onClose();
+  }, [kind, handleSave, cardio, onClose]);
+
   // ── Header ── (X / back on the left, checkmark on the right)
-  const title = view === 'main' ? 'Log a Workout' : view === 'exercises' ? 'Exercises' : view === 'pick' ? 'Add Exercise' : 'Muscles';
+  const title = view === 'main' ? 'Log Activity' : view === 'exercises' ? 'Exercises' : view === 'pick' ? 'Add Exercise' : 'Muscles';
   const onBack =
     view === 'main' ? undefined
       : view === 'pick' ? () => { setSearch(''); setView('exercises'); }
         : () => setView('main');
-  const onDone = view === 'main' ? handleSave : view === 'pick' ? undefined : () => setView('main');
+  const onDone = view === 'main' ? handleDone : view === 'pick' ? undefined : () => setView('main');
 
   const pickerTheme = isDark ? 'dark' : 'light';
 
@@ -239,7 +253,7 @@ export default function LogWorkoutDrawer({ visible, onClose }: Props) {
       title={title}
       onBack={onBack}
       onDone={onDone}
-      doneDisabled={view === 'main' && !canSave}
+      doneDisabled={view === 'main' && !(kind === 'workout' ? canSave : cardio.canSave)}
       doneTestID={view === 'main' ? 'log-workout-save' : 'log-workout-done'}
       scrollResetKey={view}
       hasTextInput
@@ -247,12 +261,25 @@ export default function LogWorkoutDrawer({ visible, onClose }: Props) {
     >
         {view === 'main' && (
           <>
+            <GroupedSection>
+              <MenuRow
+                label="Type"
+                options={ACTIVITIES.map((a) => ({ title: a.label }))}
+                selectedIndex={ACTIVITIES.findIndex((a) => a.kind === kind)}
+                onSelect={(i) => setKind(ACTIVITIES[i].kind)}
+                popup
+                testID="log-activity-type"
+              />
+            </GroupedSection>
+
+            {kind !== 'workout' ? cardio.content : (
+            <>
             <GroupedSection
               title="Workout"
-              footer={!style ? 'Choose an activity to log this workout.' : undefined}
+              footer={!style ? 'Choose a style to log this workout.' : undefined}
             >
               <MenuRow
-                label="Activity"
+                label="Style"
                 placeholder="Choose"
                 options={WORKOUT_STYLE_KEYS.map((k) => ({ title: k }))}
                 selectedIndex={style ? WORKOUT_STYLE_KEYS.indexOf(style) : -1}
@@ -387,6 +414,8 @@ export default function LogWorkoutDrawer({ visible, onClose }: Props) {
                   <NotesRow value={notes} onChangeText={setNotes} placeholder="How did it go?" />
                 </GroupedSection>
               </>
+            )}
+            </>
             )}
           </>
         )}

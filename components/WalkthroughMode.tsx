@@ -36,12 +36,13 @@ import { useNativeUI } from '@/services/breakers';
 import Drawer from '@/components/ui/Drawer';
 import { GroupedSection } from '@/components/drawers/GroupedList';
 import { drawerNative } from '@/theme/drawer';
-import { space, radiusStep, radius, circle } from '@/theme/shape';
+import { space, radiusStep, radius } from '@/theme/shape';
 import { WHITE, white, black } from '@/theme/color';
 import { askChoice, confirm } from '@/services/confirm';
-import { SEMANTIC, withAlpha } from '@/theme/color';
+import { withAlpha } from '@/theme/color';
 import { sayWorkout } from '@/services/workoutVoice';
 import ExerciseDetailDrawer from '@/components/drawers/ExerciseDetailDrawer';
+import MovementScrubber from '@/components/MovementScrubber';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -51,11 +52,11 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 // ─────────────────────────────────────────────────────────────────
 // Walk-through mode — a guided, one-set-at-a-time view of a live workout.
 //
-//   top      List · movement progress · elapsed (left) / this exercise (right)
+//   top      Stop · elapsed · List
 //   middle   exercise title, set dots, and either the rest ring (while resting)
 //            or the movement's context (superset pair, circuit rail, last time)
 //   bottom   weight/reps tiles (tap to open the wheel) · Up Next · Log Set ·
-//            small back / next-movement controls
+//            a bar with back, swap and a dot per movement you can drag along
 //
 // What's next always comes from the session engine (services/workoutSession),
 // the same source the list and the Live Activity use. Supersets alternate A→B
@@ -74,7 +75,8 @@ const TIME_VALUES_SECONDS = Array.from({ length: 121 }, (_, i) => i * 5);
 const RAIL_VISIBLE = 4;
 
 /** Back, swap and next: one size of glass circle along the bottom. */
-const NAV_D = 44;
+const NAV_H = 54;
+const NAV_SLOT = 52;
 
 interface Props {
   visible: boolean;
@@ -180,11 +182,14 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
 
   // Auto-advance once a movement's last set is logged. The rest keeps running,
   // so the next movement's weight is on screen while setting up equipment.
-  const advancedForRef = useRef<string | null>(null);
+  // Only when the last set is logged here: scrubbing onto an already finished
+  // movement must not push you on to the next one.
+  const doneSeenRef = useRef<{ key: string; done: boolean } | null>(null);
   useEffect(() => {
-    if (!visible || !group || !allDone || isLast || emom) return;
-    if (advancedForRef.current === group.key) return;
-    advancedForRef.current = group.key;
+    if (!visible || !group) return;
+    const prev = doneSeenRef.current;
+    doneSeenRef.current = { key: group.key, done: allDone };
+    if (!prev || prev.key !== group.key || prev.done || !allDone || isLast || emom) return;
     const t = setTimeout(() => {
       setGroupIndex(i => Math.min(i + 1, groups.length - 1));
       tap();
@@ -208,15 +213,16 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
     setActiveField(prev => (prev === field ? null : field));
   }, []);
 
-  const editValue = useCallback((field: 'weight' | 'reps', value: number) => {
-    if (!target) return;
+  // Each wheel reports for the set it was drawn for, never for whatever is on screen
+  // when it settles: scrubbing quickly past a movement must not copy its numbers on.
+  const editValue = useCallback((step: SessionStep, field: 'weight' | 'reps', value: number) => {
     // The wheel reports its value when it settles, including on mount: only real changes count.
-    if ((field === 'weight' ? target.weight : target.reps) === value) return;
-    tracking.updateSetLog(target.exercise.id, target.setIndex, field, value);
+    if ((field === 'weight' ? step.weight : step.reps) === value) return;
+    tracking.updateSetLog(step.exercise.id, step.setIndex, field, value);
     // A lighter set's number is its own: nothing to copy to the working sets.
-    if (!target.warmup) setPendingApply({ exId: target.exercise.id, setIdx: target.setIndex, field, value });
+    if (!step.warmup) setPendingApply({ exId: step.exercise.id, setIdx: step.setIndex, field, value });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target, tracking.updateSetLog]);
+  }, [tracking.updateSetLog]);
 
   const applyToRemaining = useCallback(() => {
     if (!pendingApply) return;
@@ -239,6 +245,12 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
     setGroupIndex(i => Math.min(i + 1, groups.length - 1));
     tap();
   }, [isLast, onClose, groups.length]);
+  // Dragging along the dots: a crisp tick per movement, a firmer bump at either end.
+  const scrubTo = useCallback((i: number) => {
+    setGroupIndex(i);
+    if (i === 0 || i === groups.length - 1) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    else Haptics.selectionAsync();
+  }, [groups.length]);
   // A swipe never closes focus mode: past either end it does nothing.
   const swipeNext = useCallback(() => { if (!isLast) goNext(); }, [isLast, goNext]);
   const swipePrev = useCallback(() => { if (index > 0) goPrev(); }, [index, goPrev]);
@@ -313,55 +325,37 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
 
   const muted = isDark ? white(0.14) : black(0.1);
 
+  const canEnd = !!(onCancelWorkout || onFinishWorkout);
+  const endWorkout = () => {
+    tap();
+    askChoice('End workout?', 'Save this session, or discard it without logging anything.', [
+      ...(onFinishWorkout ? [{
+        label: 'Finish & Save',
+        onPress: async () => {
+          if (await confirm({ title: 'Finish workout?', message: 'Your session will be saved.', confirmLabel: 'Finish' })) onFinishWorkout();
+        },
+      }] : []),
+      ...(onCancelWorkout ? [{
+        label: 'Discard Workout',
+        destructive: true,
+        onPress: async () => {
+          if (await confirm({ title: 'Discard workout?', message: 'Nothing will be logged. This can\'t be undone.', confirmLabel: 'Discard', destructive: true })) onCancelWorkout();
+        },
+      }] : []),
+    ], undefined, 'Keep Going');
+  };
+
   return (
     <Modal visible={visible && !suspended} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <GestureHandlerRootView style={styles.root}>
       <View style={[styles.root, {
         backgroundColor: colors.background,
         paddingTop: Math.max(insets.top, 16) + 2,
-        paddingBottom: Math.max(insets.bottom, 12),
+        // A touch above the home-swipe edge so Log Set and the dots aren't hit by accident.
+        paddingBottom: Math.max(insets.bottom, 12) + space[3],
       }]}>
-        {/* Movement progress: a thin segmented line across the top. */}
-        <View style={styles.progressLine} accessibilityLabel={`Movement ${index + 1} of ${groups.length}`}>
-          {groups.map((g, i) => (
-            <View
-              key={g.key}
-              style={[styles.movementSeg, {
-                backgroundColor: i === index ? accent : isGroupDone(g) ? `${accent}70` : muted,
-              }]}
-            />
-          ))}
-        </View>
-
-        {/* ── Header: clock centered, mode switch right (mirrors the list header) ── */}
+        {/* ── Header: elapsed time and the List button, top right ── */}
         <View style={styles.header}>
-          {onCancelWorkout || onFinishWorkout ? (
-            <TouchableOpacity
-              onPress={() => {
-                askChoice('End workout?', 'Save this session, or discard it without logging anything.', [
-                  ...(onFinishWorkout ? [{
-                    label: 'Finish & Save',
-                    onPress: async () => {
-                      if (await confirm({ title: 'Finish workout?', message: 'Your session will be saved.', confirmLabel: 'Finish' })) onFinishWorkout();
-                    },
-                  }] : []),
-                  ...(onCancelWorkout ? [{
-                    label: 'Discard Workout',
-                    destructive: true,
-                    onPress: async () => {
-                      if (await confirm({ title: 'Discard workout?', message: 'Nothing will be logged. This can\'t be undone.', confirmLabel: 'Discard', destructive: true })) onCancelWorkout();
-                    },
-                  }] : []),
-                ], undefined, 'Keep Going');
-              }}
-              style={[styles.cancelBtn, { backgroundColor: withAlpha(SEMANTIC.danger, 0.14) }]}
-              activeOpacity={0.7}
-              testID="walkthrough-stop"
-              accessibilityLabel="End workout"
-            >
-              <PlatformIcon name="stop" size={13} color={withAlpha(SEMANTIC.danger, 0.9)} fill={withAlpha(SEMANTIC.danger, 0.9)} strokeWidth={2.4} />
-            </TouchableOpacity>
-          ) : null}
           {/* Elapsed sits just left of the mode switch, no pill around it. */}
           <ElapsedClock color={colors.textSecondary} />
           {isGlassButtonAvailable ? (
@@ -494,11 +488,12 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
                 <View style={styles.tiles}>
                   {target.showWeight && (
                     <ValueTile
+                      key={`w-${target.key}`}
                       label={target.warmup ? 'WARM-UP' : 'WEIGHT'}
                       unit="lb"
                       values={(target.exercise.equipment ?? '').toLowerCase().includes('dumbbell') ? DUMBBELL_WEIGHT_VALUES : WEIGHT_VALUES}
                       value={target.weight}
-                      onChange={(v) => editValue('weight', v)}
+                      onChange={(v) => editValue(target, 'weight', v)}
                       open={activeField === 'weight'}
                       onToggle={() => toggleField('weight')}
                       accent={accent}
@@ -506,10 +501,11 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
                     />
                   )}
                   <ValueTile
+                    key={`r-${target.key}`}
                     label={target.metric === 'hold' ? 'HOLD' : target.metric === 'cals' ? 'CALS' : target.metric === 'dist' ? 'DIST' : 'REPS'}
                     values={target.metric === 'hold' ? TIME_VALUES_SECONDS : REPS_VALUES}
                     value={target.reps}
-                    onChange={(v) => editValue('reps', v)}
+                    onChange={(v) => editValue(target, 'reps', v)}
                     open={activeField === 'reps'}
                     onToggle={() => toggleField('reps')}
                     accent={accent}
@@ -585,71 +581,29 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
           </View>
         )}
 
-        {/* ── Bottom: back · swap · next, three glass circles ── */}
-        <View style={styles.nav}>
-          {isGlassButtonAvailable ? (
-            <>
-              <GlassButton
-                symbol="chevron.left"
-                kind="secondary"
-                size="small"
-                diameter={NAV_D}
-                disabled={index === 0}
-                onPress={goPrev}
-                accessibilityLabel="Previous movement"
-              />
-              {canSwap ? (
-                <GlassButton
-                  symbol="arrow.triangle.2.circlepath"
-                  kind="secondary"
-                  size="small"
-                  diameter={NAV_D}
-                  onPress={swap}
-                  testID="walkthrough-swap"
-                  accessibilityLabel={`Swap ${title}`}
-                />
-              ) : <View style={styles.navSpacer} />}
-              {isLast ? (
-                <GlassButton title="Done" kind="secondary" size="small" onPress={goNext} testID="walkthrough-next" />
-              ) : (
-                <GlassButton
-                  symbol="chevron.right"
-                  kind="secondary"
-                  size="small"
-                  diameter={NAV_D}
-                  onPress={goNext}
-                  testID="walkthrough-next"
-                  accessibilityLabel="Next movement"
-                />
-              )}
-            </>
-          ) : (
-            <>
-              <TouchableOpacity
-                onPress={goPrev}
-                disabled={index === 0}
-                style={[styles.navCircle, { backgroundColor: colors.card, opacity: index === 0 ? 0.35 : 1 }]}
-                activeOpacity={0.7}
-                accessibilityLabel="Previous movement"
-              >
-                <PlatformIcon name="chevron-left" size={18} color={colors.textSecondary} />
-              </TouchableOpacity>
-              {canSwap ? (
-                <TouchableOpacity onPress={swap} style={[styles.navCircle, { backgroundColor: colors.card }]} activeOpacity={0.7} testID="walkthrough-swap" accessibilityLabel={`Swap ${title}`}>
-                  <PlatformIcon name="repeat" size={17} color={colors.textSecondary} />
-                </TouchableOpacity>
-              ) : <View style={styles.navSpacer} />}
-              {isLast ? (
-                <TouchableOpacity onPress={goNext} style={[styles.navNext, { backgroundColor: colors.card }]} activeOpacity={0.7} testID="walkthrough-next">
-                  <Text style={[styles.navNextText, { color: colors.textSecondary }]}>Done</Text>
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity onPress={goNext} style={[styles.navCircle, { backgroundColor: colors.card }]} activeOpacity={0.7} testID="walkthrough-next" accessibilityLabel="Next movement">
-                  <PlatformIcon name="chevron-right" size={18} color={colors.textSecondary} />
-                </TouchableOpacity>
-              )}
-            </>
-          )}
+        {/* ── Bottom: stop · a dot per movement you can drag along · swap ── */}
+        <View style={[styles.navBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          {canEnd ? (
+            <TouchableOpacity onPress={endWorkout} style={styles.navSlot} activeOpacity={0.5} testID="walkthrough-stop" accessibilityRole="button" accessibilityLabel="End workout">
+              <PlatformIcon name="stop" size={17} color={colors.text} fill={colors.text} strokeWidth={2.4} />
+            </TouchableOpacity>
+          ) : <View style={styles.navSlot} />}
+          <View style={[styles.navDivider, { backgroundColor: colors.border }]} />
+          <MovementScrubber
+            count={groups.length}
+            index={index}
+            done={groups.map(isGroupDone)}
+            accent={accent}
+            doneColor={colors.textSecondary}
+            idleColor={muted}
+            onChange={scrubTo}
+          />
+          <View style={[styles.navDivider, { backgroundColor: colors.border }]} />
+          {canSwap ? (
+            <TouchableOpacity onPress={swap} style={styles.navSlot} activeOpacity={0.5} testID="walkthrough-swap" accessibilityRole="button" accessibilityLabel={`Swap ${title}`}>
+              <PlatformIcon name="swap" size={20} color={colors.text} />
+            </TouchableOpacity>
+          ) : <View style={styles.navSlot} />}
         </View>
       </View>
       {nativeSheets ? (
@@ -1087,12 +1041,9 @@ function EmomPanel({
 const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
-  progressLine: { flexDirection: 'row', gap: 4, paddingHorizontal: 16, marginTop: 2 },
-  cancelBtn: { ...circle(32), alignItems: 'center', justifyContent: 'center', marginRight: 'auto' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 14, paddingHorizontal: 16, paddingTop: 10 },
   listBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 34, borderRadius: radius.pill },
   listBtnText: { fontSize: TYPE_SIZE.footnote, ...FONT.semibold },
-  movementSeg: { flex: 1, height: 3, borderRadius: radiusStep.r2 },
   clockValue: { fontSize: TYPE_SIZE.body, ...FONT.semibold, fontVariant: ['tabular-nums'], letterSpacing: 0.2 },
   main: { flex: 1 },
   mainCentered: { justifyContent: 'center' },
@@ -1146,15 +1097,13 @@ const styles = StyleSheet.create({
   upNextLabel: { fontSize: TYPE_SIZE.micro, ...FONT.semibold, letterSpacing: 1.2 },
   logBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 62, borderRadius: radius.pill },
   logBtnText: { color: WHITE, fontSize: TYPE_SIZE.heading, ...FONT.bold, letterSpacing: -0.3 },
-  nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, marginTop: 22 },
-  navCircle: { ...circle(NAV_D), alignItems: 'center', justifyContent: 'center' },
-  navSpacer: { width: NAV_D, height: NAV_D },
+  navBar: { flexDirection: 'row', alignItems: 'center', height: NAV_H, paddingHorizontal: space[1], marginHorizontal: 16, marginTop: 14, borderRadius: radius.pill, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth },
+  navSlot: { width: NAV_SLOT, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+  navDivider: { width: StyleSheet.hairlineWidth, height: NAV_H / 2, marginHorizontal: space[1] },
   titleChevron: { fontSize: TYPE_SIZE.title, ...FONT.semibold },
   restNext: { flexDirection: 'row', alignItems: 'baseline', marginTop: 18, paddingVertical: 8, paddingHorizontal: 14 },
   restNextLabel: { fontSize: TYPE_SIZE.micro, ...FONT.semibold, letterSpacing: 1.2 },
   restNextValue: { fontSize: TYPE_SIZE.callout, ...FONT.semibold },
-  navNext: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, height: 34, borderRadius: radius.pill },
-  navNextText: { fontSize: TYPE_SIZE.footnote, ...FONT.semibold },
   howToRoot: { flex: 1 },
   howToHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 20, paddingTop: 22, paddingBottom: 12 },
   howToTitle: { flex: 1, fontSize: TYPE_SIZE.title1, ...FONT.bold, letterSpacing: -0.4 },

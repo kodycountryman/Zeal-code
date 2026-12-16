@@ -2,7 +2,6 @@ import { useRouter } from 'expo-router';
 import type { SFSymbol } from 'sf-symbols-typescript';
 import type { AppIconName } from '@/constants/iconMap';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
-import { useLogRun } from '@/services/logRun';
 import { notice } from '@/services/confirm';
 
 export interface DockQuickAction {
@@ -33,8 +32,8 @@ export function useDockQuickActions(closeMenu: () => void, openDelayMs: number):
     {
       key: 'track-live',
       label: isLiveSession ? 'Resume Workout' : 'Track Live',
-      iconName: 'dumbbell',
-      sfSymbol: 'dumbbell',
+      iconName: 'sparkles',
+      sfSymbol: 'sparkles',
       onPress: () => {
         closeMenu();
         // Guard: a planned (non-Freestyle) workout is already active —
@@ -48,26 +47,10 @@ export function useDockQuickActions(closeMenu: () => void, openDelayMs: number):
       locked: false,
     },
     {
-      key: 'build-workout',
-      label: 'Build Workout',
-      iconName: 'hammer',
-      sfSymbol: 'hammer',
-      onPress: () => { closeMenu(); setTimeout(() => tracking.setBuildWorkoutVisible(true), openDelayMs); },
-      locked: false,
-    },
-    {
-      key: 'start-run',
-      label: 'Start a Run',
-      iconName: 'figure-run',
-      sfSymbol: 'figure.run',
-      onPress: () => { closeMenu(); setTimeout(() => router.push('/train?mode=run' as any), openDelayMs); },
-      locked: false,
-    },
-    {
       key: 'start-plan',
       label: 'Start a Plan',
-      iconName: 'sparkles',
-      sfSymbol: 'sparkles',
+      iconName: 'calendar-range',
+      sfSymbol: 'calendar.badge.clock',
       onPress: () => {
         closeMenu();
         // Opens the unified PlanTypeChooserSheet (mounted in the tab layout).
@@ -79,24 +62,20 @@ export function useDockQuickActions(closeMenu: () => void, openDelayMs: number):
     },
     {
       key: 'log-previous',
-      label: 'Log a Workout',
+      label: 'Log Activity',
       iconName: 'clipboard-list',
       sfSymbol: 'list.clipboard',
-      onPress: () => {
-        closeMenu();
-        setTimeout(() => tracking.setLogPreviousVisible(true), openDelayMs);
-      },
+      // One drawer for everything you did elsewhere: a Type menu picks workout, run, bike, swim...
+      onPress: () => { closeMenu(); setTimeout(() => tracking.setLogPreviousVisible(true), openDelayMs); },
       locked: false,
     },
     {
-      key: 'log-run',
-      label: 'Log a Run',
-      iconName: 'figure-run',
-      sfSymbol: 'figure.run',
-      onPress: () => {
-        closeMenu();
-        setTimeout(() => useLogRun.getState().open(), openDelayMs);
-      },
+      key: 'favorites',
+      label: 'Favorites',
+      iconName: 'heart',
+      sfSymbol: 'heart',
+      // Saved workouts, with "New custom workout" on top (the old Build Workout drawer).
+      onPress: () => { closeMenu(); setTimeout(() => tracking.setBuildWorkoutVisible(true), openDelayMs); },
       locked: false,
     },
   ];

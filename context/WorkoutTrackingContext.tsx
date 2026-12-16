@@ -1849,6 +1849,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     maxHeartRate?: number;
     distanceMeters?: number;
     notes?: string;
+    /** Cardio sport to write to Health with (bike, swim, row...). Skipped when Health sync is off. */
+    healthSport?: import('@/services/healthService').RunWriteData['runType'];
   }): string => {
     const effort = input.effort ?? 'good';
     const rpe = input.rpe ?? (effort === 'easy' ? 3 : effort === 'hard' ? 8 : 6);
@@ -1949,6 +1951,21 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       ctx.setHoursTrainedToday(hoursVal >= 1 ? `${hoursVal}h` : `${newMinutes}m`);
     }
     ctx.saveState();
+
+    // Cardio logged by hand goes to Health too (Zeal's own writes are skipped when importing back).
+    if (input.healthSport && input.startTime && input.endTime && ctx.healthSyncEnabled && ctx.healthConnected && Platform.OS !== 'web') {
+      void saveSessionToHealth({
+        kind: 'run',
+        data: {
+          startDate: new Date(input.startTime),
+          endDate: new Date(input.endTime),
+          distanceMeters: input.distanceMeters ?? 0,
+          duration: input.duration,
+          calories: input.calories,
+          runType: input.healthSport,
+        },
+      });
+    }
 
     showLoggedToast(id, `${input.style} · ${input.duration} min`);
     return id;

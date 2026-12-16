@@ -28,8 +28,8 @@ export interface RunWriteData {
   /** Total active duration in minutes. */
   duration: number;
   calories?: number;
-  /** Run subtype: 'running' (default), 'walking', or 'hiking'. */
-  runType?: 'running' | 'walking' | 'hiking';
+  /** Sport: 'running' (default), 'walking', 'hiking', or another cardio sport. */
+  runType?: 'running' | 'walking' | 'hiking' | 'cycling' | 'swimming' | 'rowing' | 'elliptical' | 'hiit' | 'other';
   /** Optional GPS route samples for HKWorkoutRoute (iOS). */
   route?: { latitude: number; longitude: number; altitude: number | null; timestamp: number }[];
 }
@@ -740,23 +740,41 @@ class HealthService {
     return all.filter(s => isRunLike(s.activityType));
   }
 
-  private _runTypeTitle(runType: 'running' | 'walking' | 'hiking'): string {
-    if (runType === 'walking') return 'Walk';
-    if (runType === 'hiking') return 'Hike';
-    return 'Run';
+  private _runTypeTitle(runType: NonNullable<RunWriteData['runType']>): string {
+    const map: Record<string, string> = {
+      walking: 'Walk', hiking: 'Hike', cycling: 'Ride', swimming: 'Swim', rowing: 'Row',
+      elliptical: 'Elliptical', hiit: 'HIIT', other: 'Workout',
+    };
+    return map[runType] ?? 'Run';
   }
 
-  private _mapRunTypeIOS(runType: 'running' | 'walking' | 'hiking'): string {
-    if (runType === 'walking') return 'Walking';
-    if (runType === 'hiking') return 'Hiking';
-    return 'Running';
+  private _mapRunTypeIOS(runType: NonNullable<RunWriteData['runType']>): string {
+    const map: Record<string, string> = {
+      walking: 'Walking',
+      hiking: 'Hiking',
+      cycling: 'Cycling',
+      swimming: 'Swimming',
+      rowing: 'Rowing',
+      elliptical: 'Elliptical',
+      hiit: 'HighIntensityIntervalTraining',
+      other: 'Other',
+    };
+    return map[runType] ?? 'Running';
   }
 
-  private _mapRunTypeAndroid(runType: 'running' | 'walking' | 'hiking'): number {
+  private _mapRunTypeAndroid(runType: NonNullable<RunWriteData['runType']>): number {
     // Health Connect ExerciseType numeric codes
-    if (runType === 'walking') return 79;
-    if (runType === 'hiking') return 36;
-    return 56; // running
+    const map: Record<string, number> = {
+      walking: 79,
+      hiking: 37,
+      cycling: 8,
+      swimming: 74,
+      rowing: 53,
+      elliptical: 25,
+      hiit: 36,
+      other: 0,
+    };
+    return map[runType] ?? 56; // running
   }
 
   private _mapActivityTypeIOS(style: string): string {

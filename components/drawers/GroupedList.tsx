@@ -404,6 +404,8 @@ interface MenuRowProps {
   onSelect: (index: number) => void;
   /** Shown when nothing is selected (selectedIndex -1). */
   placeholder?: string;
+  /** Always pop the menu out of the row, even where drawers slide options in as a page. */
+  popup?: boolean;
   testID?: string;
 }
 
@@ -415,7 +417,7 @@ interface MenuRowProps {
  */
 export function MenuRow(props: MenuRowProps) {
   const host = useDrawerPickerHost();
-  return DEFAULT_PICKER_STYLE === 'page' && host ? <PageMenuRow {...props} /> : <PopupMenuRow {...props} />;
+  return DEFAULT_PICKER_STYLE === 'page' && host && !props.popup ? <PageMenuRow {...props} /> : <PopupMenuRow {...props} />;
 }
 
 /** Chevron row; the drawer around it shows the options. */

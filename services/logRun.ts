@@ -1,4 +1,4 @@
-// Opens the "Log a Run" drawer from anywhere (Run tab list, the "+" menu). The drawer itself is mounted once
+// Opens Log Activity on the Run type from anywhere (Run tab list, the "+" menu). The drawer itself is mounted once
 // in app/(tabs)/_layout.tsx and reads this store.
 import { create } from 'zustand';
 

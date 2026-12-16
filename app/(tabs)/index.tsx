@@ -40,7 +40,6 @@ import EquipmentDrawer from '@/components/drawers/EquipmentDrawer';
 import PostWorkoutSheet from '@/components/drawers/PostWorkoutSheet';
 import WorkoutLogDetail from '@/components/WorkoutLogDetail';
 import InsightsDrawer from '@/components/drawers/InsightsDrawer';
-import BuildWorkoutDrawer from '@/components/drawers/BuildWorkoutDrawer';
 import ExerciseCatalogDrawer from '@/components/drawers/ExerciseCatalogDrawer';
 import RunActivePlanDrawer from '@/components/drawers/RunActivePlanDrawer';
 import HelpFaqDrawer from '@/components/drawers/HelpFaqDrawer';
@@ -677,14 +676,6 @@ export default function HomeScreen() {
     todayRunPrescription, run.preferences.units, handleRunPlanCardPress,
   ]);
 
-  const handleLoadSavedWorkout = useCallback((workout: { id: string; name: string; exercises: { exerciseId: string; name: string }[]; defaultFocus: string; createdAt: string; lastUsed: string }) => {
-    __DEV__ && console.log('[Home] Loading saved workout:', workout.name, 'with', workout.exercises.length, 'exercises');
-    ctx.setLoadedWorkout(workout);
-    ctx.setCurrentWorkoutTitle(workout.name);
-    ctx.saveState();
-    router.push('/train?mode=workout');
-  }, [ctx, router]);
-
 
   return (
     <NativeHeaderScreen
@@ -996,14 +987,6 @@ export default function HomeScreen() {
         <InsightsDrawer
           visible={insightsVisible}
           onClose={() => setInsightsVisible(false)}
-        />
-      </MountWhenOpened>
-
-      <MountWhenOpened open={tracking.buildWorkoutVisible}>
-        <BuildWorkoutDrawer
-          visible={tracking.buildWorkoutVisible}
-          onClose={() => tracking.setBuildWorkoutVisible(false)}
-          onLoadWorkout={handleLoadSavedWorkout}
         />
       </MountWhenOpened>
 

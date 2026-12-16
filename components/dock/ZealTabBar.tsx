@@ -60,6 +60,7 @@ export default function ZealTabBar() {
         tint={accent}
         plusTint={BRAND_ORANGE}
         plusHidden={runMode}
+        plusIcon="menu"
         actions={actions.map((a) => ({ key: a.key, title: a.label, symbol: a.sfSymbol }))}
         onSelectTab={(key) => {
           const tab = TABS.find((t) => t.key === key);

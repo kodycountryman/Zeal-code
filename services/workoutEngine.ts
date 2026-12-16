@@ -2892,7 +2892,7 @@ export function calculateRest(movementType: MovementType, sliderValue: number): 
 
 /** Build full workout rows from saved-workout refs (id + display name only). */
 export function workoutExercisesFromSavedRefs(
-  refs: { exerciseId: string; name: string }[],
+  refs: { exerciseId: string; name: string; sets?: number; reps?: string }[],
   workoutStyle: string,
 ): WorkoutExercise[] {
   const db = getZealExerciseDatabase();
@@ -2914,12 +2914,12 @@ export function workoutExercisesFromSavedRefs(
         ? ze.equipment_required[0].split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
         : 'Bodyweight';
       const movementType: MovementType = ze.is_compound ? 'moderateCompound' : 'isolation';
-      const sets = styleKey.toLowerCase().includes('strength') ? 4 : 3;
+      const sets = ref.sets ?? (styleKey.toLowerCase().includes('strength') ? 4 : 3);
       return {
         id,
         name: ze.name,
         sets,
-        reps: '10',
+        reps: ref.reps ?? '10',
         rest: '90 sec',
         muscleGroup: muscleLabel,
         equipment: equipLabel,
@@ -2938,8 +2938,8 @@ export function workoutExercisesFromSavedRefs(
     return {
       id,
       name: ref.name,
-      sets: 3,
-      reps: '10',
+      sets: ref.sets ?? 3,
+      reps: ref.reps ?? '10',
       rest: '90 sec',
       muscleGroup: 'Full Body',
       equipment: 'Bodyweight',

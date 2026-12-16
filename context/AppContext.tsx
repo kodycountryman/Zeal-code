@@ -66,7 +66,7 @@ export interface WorkoutOverride {
 export interface SavedWorkout {
   id: string;
   name: string;
-  exercises: { exerciseId: string; name: string; }[];
+  exercises: { exerciseId: string; name: string; sets?: number; reps?: string }[];
   defaultFocus: string;
   createdAt: string;
   lastUsed: string;

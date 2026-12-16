@@ -1132,3 +1132,9 @@ Rule: nothing leaves this list unless it was built (move it to a phase) or the o
 - (fixed in Phase 19) **Pull-to-refresh spinner stays stuck** (seen 2026-12-02): pull on the Workout tab, tap Cancel on "Generate New Workout?", and the spinner stays. `handlePullRefresh` never sets refreshing to true before asking.
 - (fixed 2026-12-02, not committed; owner to confirm on a phone with music) **Run voice cues left music ducked**: the audio session was activated by the first cue and never released. `runAudioService` now releases it as soon as nothing is left to say.
 - Fixed 2026-12-02 (owner request, not committed): live run screen shows the elapsed time in the top bar, no elevation, one full-width Splits card, a Mute voice button; the live map sits at the top as its own rounded card, zooms in much closer, keeps your pinch zoom and has a center-on-me button; the map before a run opens tight on your location (simulator only; treadmill and Android not checked).
+
+## Built outside the active phase (2026-12-15, owner-approved)
+- **+ menu redesign:** two-line menu glyph on the floating button (right-aligned short line); items Track Live, Start a Plan, Log Activity, Favorites.
+- **Favorites:** saved-workout list with search and Recent / All / A-Z, a workout page (Do this today, Edit, Delete), and a builder that picks exercises from the catalog, each with sets × reps.
+- **Log Activity:** one drawer with a Type menu (Workout, Run, Walk / Hike, Cycling, Swimming, Rowing, Elliptical, HIIT, Other cardio). Cardio counts toward history, calendar, score, streak and Apple Health. Advent still counts run, walk and hike only.
+- **Next, its own phase:** Start a Plan types (Strength, Run, Hybrid, Triathlon / Ironman, Swim, Cycling, Walking / Hiking). Also a per-sport weekly totals card.
