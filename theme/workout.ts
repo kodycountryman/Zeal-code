@@ -71,3 +71,31 @@ export const workoutRadius = {
   card: 26,
   art: 50,
 } as const;
+
+/**
+ * The List mode rest timer (Phase 38 canvas, 2026-12-16): a glass pill floating
+ * above the dock, and the full timer sheet it opens. Used by components/RestTimerPill.tsx.
+ */
+export const restTimer = {
+  /** The pill sits this far above the dock's bottom edge (dock bar 62 + a 10 pt gap). */
+  dockClearance: 72,
+  pillHeight: 64,
+  pillInset: 14,
+  pillRing: 40,
+  pillRingStroke: 4,
+  /** Round −15 / +15 buttons in the pill. */
+  nudge: 42,
+  sheetRing: 210,
+  sheetRingStroke: 10,
+  /** Round −15 / +15 buttons beside the sheet's ring. */
+  side: 68,
+  /** Skip rest and rest-length buttons in the sheet. */
+  action: 52,
+  /** How long the "Go" pill stays after a rest runs out. */
+  goMs: 2500,
+} as const;
+
+export const restTimerText = {
+  /** The big countdown in the sheet's ring (light, like the Clock app). */
+  sheetDigits: { fontSize: 58, lineHeight: 64, fontWeight: '300' },
+} as const;

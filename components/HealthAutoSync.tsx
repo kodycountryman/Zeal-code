@@ -1,12 +1,17 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { useAppContext } from '@/context/AppContext';
 import { mapHealthActivityToZealStyle, useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useRun } from '@/context/RunContext';
+import { healthService } from '@/services/healthService';
 import { checkHealthForReview, fillRoutesFromHealth, flushPendingHealthWrites, mergeFromHealth, syncFromHealth, useHealthReview, useHealthSyncStatus } from '@/services/healthSync';
 
 // Pulls new workouts from Apple Health / Health Connect when the app opens or returns to the
-// foreground (at most every few hours; see healthSync). Renders nothing.
+// foreground (at most every 15 minutes; see healthSync). Renders nothing.
+//
+// On a cold launch AppContext re-initialises HealthKit in the background. Every read here waits
+// for that (healthService.ready) rather than finding Health "not connected" and quitting, which
+// is what used to stop the launch sync.
 
 export default function HealthAutoSync() {
   const ctx = useAppContext();
@@ -50,21 +55,40 @@ export default function HealthAutoSync() {
     );
   }, []);
 
-  useEffect(() => { void useHealthSyncStatus.getState().hydrate(); void useHealthReview.getState().hydrate(); }, []);
+  // The saved last-sync time and "Ask before importing" choice must be read before the first
+  // pull, or it would run the wrong path (review vs silent import) on the defaults.
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => {
+    void Promise.all([useHealthSyncStatus.getState().hydrate(), useHealthReview.getState().hydrate()])
+      .finally(() => setHydrated(true));
+  }, []);
 
   useEffect(() => {
-    if (!enabled || !ready) return;
-    const refresh = () => {
-      void flushPendingHealthWrites();
-      void (askFirst ? review() : sync(false));
-      void merge(false);
+    if (!enabled || !ready || !hydrated) return;
+    let running = false;
+    const refresh = async () => {
+      if (running) return;
+      running = true;
+      try {
+        if (!(await healthService.ensureConnected())) {
+          __DEV__ && console.log('[HealthAutoSync] Health not connected; skipping');
+          return;
+        }
+        const askFirstNow = useHealthReview.getState().askFirst;
+        __DEV__ && console.log('[HealthAutoSync] refresh', askFirstNow ? '(review)' : '(silent import)');
+        await flushPendingHealthWrites();
+        await (askFirstNow ? review() : sync(false));
+        await merge(false);
+      } finally {
+        running = false;
+      }
     };
-    refresh();
+    void refresh();
     const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'active') refresh();
+      if (next === 'active') void refresh();
     });
     return () => sub.remove();
-  }, [enabled, ready, sync, merge, review, askFirst]);
+  }, [enabled, ready, hydrated, sync, merge, review, askFirst]);
 
   // A session just saved or imported: look for its Health data straight away.
   const count = tracking.workoutHistory.length + run.runHistory.length;

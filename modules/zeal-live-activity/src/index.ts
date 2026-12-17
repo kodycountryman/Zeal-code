@@ -12,23 +12,49 @@ import { requireOptionalNativeModule, type EventSubscription } from 'expo-module
 
 export type ActivityType = 'workout' | 'run';
 
-export interface ActivityParams {
-  type: ActivityType;
-  title: string;
-  subtitle: string;
-  detail: string;
+/** One figure on the Done card. */
+export interface ActivityStat { label: string; value: string }
+
+/**
+ * Run fields of the activity (see ZealActivityState in ios/ZealActivityAttributes.swift).
+ * Dates are seconds since 1970; null clears a field.
+ */
+export interface RunFields {
   /** Run clock: seconds since 1970 the (pause-adjusted) run started; the widget ticks on its own. */
   runStart?: number | null;
   /** Run clock frozen at this many elapsed seconds (paused). Null/omitted = running. */
   runFrozen?: number | null;
+  runMode?: 'run' | 'walk' | null;
+  runStatus?: 'running' | 'paused' | 'autoPaused' | null;
+  /** Intervals: null = none running. */
+  phase?: 'work' | 'recover' | null;
+  rep?: number | null;
+  reps?: number | null;
+  phaseStart?: number | null;
+  phaseEnd?: number | null;
+  phaseNote?: string | null;
+  accentHex?: string | null;
 }
 
-export interface UpdateParams {
+export interface ActivityParams extends RunFields {
+  type: ActivityType;
+  title: string;
+  /** Run: distance ("3.21 mi"). */
+  subtitle: string;
+  /** Run: pace ("8′42″"). */
+  detail: string;
+}
+
+export interface UpdateParams extends RunFields {
   title?: string;
   subtitle?: string;
   detail?: string;
-  runStart?: number | null;
-  runFrozen?: number | null;
+}
+
+/** The Done card an ended activity shows until iOS clears it (a few minutes). */
+export interface FinalCard {
+  title: string;
+  stats: ActivityStat[];
 }
 
 /** One set still to do, in order. The shape is shared with the native session store. */
@@ -42,15 +68,42 @@ export interface SessionQueueStep {
   restAfterSec: number;
   weight: number | null;
   reps: number | null;
+  /** Sets in this exercise, for the set dots. */
+  setCount: number;
+  warmup: boolean;
+}
+
+export interface SessionMeta {
+  workoutName: string;
+  accentHex: string;
+  setsTotal: number;
+  setsDone: number;
+  /** Seconds since 1970 the workout started (pause-adjusted): elapsed time in the island. */
+  workoutStart: number | null;
+  /** The exercise of the last logged set, shown during rest after its final set. */
+  prevTitle: string | null;
+  prevSetCount: number | null;
+}
+
+/** What the activity shows now. Mirrors ZealSessionStore.currentState (Swift): keep in step. */
+export interface SessionState {
+  title: string;
+  subtitle: string;
+  detail: string;
+  canLog: boolean;
+  setIndex?: number | null;
+  setCount?: number | null;
+  isLastSet?: boolean;
+  upNext?: string | null;
 }
 
 export interface SessionPayload {
-  meta: { workoutName: string; accentHex: string; setsTotal: number; setsDone: number };
+  meta: SessionMeta;
   queue: SessionQueueStep[];
   /** Seconds since 1970. */
   rest: { start: number; end: number } | null;
   /** What the activity shows now (the queue head, or a finished state). */
-  state: { title: string; subtitle: string; detail: string; canLog: boolean };
+  state: SessionState;
 }
 
 export interface PendingLog {
@@ -65,13 +118,14 @@ export interface PendingLog {
 interface NativeModule {
   isAvailable(): boolean;
   syncWorkoutSession(payload: SessionPayload): Promise<'ok' | 'pending' | 'unavailable'>;
-  consumePendingLogs(): { logs: PendingLog[]; rest: { start: number; end: number } | null };
-  endWorkoutSession(): Promise<void>;
+  consumePendingLogs(): { logs: PendingLog[]; rest: { start: number; end: number } | null; restSkipped?: boolean };
+  endWorkoutSession(final: FinalCard | null): Promise<void>;
   startActivity(params: ActivityParams): Promise<string | null>;
   updateActivity(type: string, params: UpdateParams): Promise<void>;
   startRestTimer(type: string, durationSeconds: number): Promise<void>;
-  endActivity(type: string): Promise<void>;
+  endActivity(type: string, final: FinalCard | null): Promise<void>;
   addListener(event: 'onExternalLog', listener: () => void): EventSubscription;
+  addListener(event: 'onRunControl', listener: (e: { action: string }) => void): EventSubscription;
 }
 
 const native: NativeModule | null = Platform.OS === 'ios'
@@ -98,7 +152,8 @@ export async function syncWorkoutSession(payload: SessionPayload): Promise<'ok' 
   }
 }
 
-export function consumePendingLogs(): { logs: PendingLog[]; rest: { start: number; end: number } | null } {
+/** `restSkipped`: the rest ring was tapped on the Lock Screen / Dynamic Island since the last call. */
+export function consumePendingLogs(): { logs: PendingLog[]; rest: { start: number; end: number } | null; restSkipped?: boolean } {
   if (!native) return { logs: [], rest: null };
   try {
     return native.consumePendingLogs();
@@ -107,9 +162,10 @@ export function consumePendingLogs(): { logs: PendingLog[]; rest: { start: numbe
   }
 }
 
-export async function endWorkoutSession(): Promise<void> {
+/** With `final`, the activity shows a Done card for a few minutes; without, it goes at once. */
+export async function endWorkoutSession(final: FinalCard | null = null): Promise<void> {
   try {
-    await native?.endWorkoutSession();
+    await native?.endWorkoutSession(final);
   } catch {
     // ignore
   }
@@ -148,10 +204,19 @@ export async function startRestTimer(activityId: string, durationSeconds: number
   }
 }
 
-export async function endActivity(activityId: string): Promise<void> {
+/** With `final`, the activity shows a Done card for a few minutes; without, it goes at once. */
+export async function endActivity(activityId: string, final: FinalCard | null = null): Promise<void> {
   try {
-    await native?.endActivity(activityId);
+    await native?.endActivity(activityId, final);
   } catch {
     // ignore
   }
+}
+
+/** Pause / Resume tapped on the run Live Activity (needs the app's JS running, as on any tracked run). */
+export function addRunControlListener(listener: (action: 'pause' | 'resume') => void): { remove: () => void } {
+  if (!native) return { remove: () => {} };
+  return native.addListener('onRunControl', e => {
+    if (e.action === 'pause' || e.action === 'resume') listener(e.action);
+  });
 }

@@ -26,11 +26,40 @@ private let queueKey = "zeal.session.queue"
 private let metaKey = "zeal.session.meta"
 private let pendingKey = "zeal.session.pending"
 private let restKey = "zeal.session.rest"
+private let restSkippedKey = "zeal.session.restSkipped"
 private let didLogNotification = Notification.Name("ZealSessionDidLogExternally")
+/// Posted by PauseRunIntent / ResumeRunIntent (targets/widget/_shared/RunControlIntent.swift).
+private let runControlNotification = Notification.Name("ZealRunControlRequested")
+/// How long a finished activity's Done card stays before iOS clears it.
+private let doneCardSeconds: TimeInterval = 4 * 60
+
+/// Overlay `params` (JSON from JS; dates as seconds since 1970, NSNull clears a
+/// field) on `state`. Unknown keys are ignored by the decoder.
+private func merged(_ state: ZealActivityState, _ params: [String: Any]) -> ZealActivityState {
+    let encoder = JSONEncoder()
+    encoder.dateEncodingStrategy = .secondsSince1970
+    guard let data = try? encoder.encode(state),
+          var dict = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return state }
+    for (key, value) in params {
+        if value is NSNull { dict.removeValue(forKey: key) } else { dict[key] = value }
+    }
+    return decodeState(dict) ?? state
+}
+
+private func decodeState(_ dict: [String: Any]) -> ZealActivityState? {
+    var dict = dict
+    for key in ["title", "subtitle", "detail"] where dict[key] == nil { dict[key] = "" }
+    guard JSONSerialization.isValidJSONObject(dict),
+          let data = try? JSONSerialization.data(withJSONObject: dict) else { return nil }
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .secondsSince1970
+    return try? decoder.decode(ZealActivityState.self, from: data)
+}
 
 public class ZealLiveActivityModule: Module {
 
     private var logObserver: NSObjectProtocol?
+    private var runObserver: NSObjectProtocol?
 
     private var defaults: UserDefaults? { UserDefaults(suiteName: appGroup) }
 
@@ -51,21 +80,32 @@ public class ZealLiveActivityModule: Module {
     public func definition() -> ModuleDefinition {
         Name("ZealLiveActivity")
 
-        Events("onExternalLog")
+        Events("onExternalLog", "onRunControl")
 
         OnStartObserving {
-            self.logObserver = NotificationCenter.default.addObserver(
-                forName: didLogNotification, object: nil, queue: .main
-            ) { [weak self] _ in
-                self?.sendEvent("onExternalLog", [:])
+            if self.logObserver == nil {
+                self.logObserver = NotificationCenter.default.addObserver(
+                    forName: didLogNotification, object: nil, queue: .main
+                ) { [weak self] _ in
+                    self?.sendEvent("onExternalLog", [:])
+                }
+            }
+            if self.runObserver == nil {
+                self.runObserver = NotificationCenter.default.addObserver(
+                    forName: runControlNotification, object: nil, queue: .main
+                ) { [weak self] note in
+                    let action = note.userInfo?["action"] as? String ?? ""
+                    self?.sendEvent("onRunControl", ["action": action])
+                }
             }
         }
 
         OnStopObserving {
-            if let observer = self.logObserver {
+            for observer in [self.logObserver, self.runObserver].compactMap({ $0 }) {
                 NotificationCenter.default.removeObserver(observer)
-                self.logObserver = nil
             }
+            self.logObserver = nil
+            self.runObserver = nil
         }
 
         // ── Availability ──────────────────────────────────────────
@@ -92,21 +132,18 @@ public class ZealLiveActivityModule: Module {
             let rest = payload["rest"] as? [String: Any]
             self.writeJSON(rest, restKey)
 
-            let s = payload["state"] as? [String: Any] ?? [:]
-            let restStart = (rest?["start"] as? Double).map { Date(timeIntervalSince1970: $0) }
-            let restEnd = (rest?["end"] as? Double).map { Date(timeIntervalSince1970: $0) }
-            let state = ZealActivityState(
-                title: s["title"] as? String ?? "",
-                subtitle: s["subtitle"] as? String ?? "",
-                detail: s["detail"] as? String ?? "",
-                restTimerEnd: restEnd,
-                restTimerStart: restStart,
-                workoutName: meta["workoutName"] as? String,
-                setsDone: meta["setsDone"] as? Int,
-                setsTotal: meta["setsTotal"] as? Int,
-                canLog: s["canLog"] as? Bool ?? true,
-                accentHex: meta["accentHex"] as? String
-            )
+            // The state as JS computed it (title, set dots, Finish, up next…), plus
+            // the shared meta and rest window.
+            var dict = payload["state"] as? [String: Any] ?? [:]
+            dict["workoutName"] = meta["workoutName"]
+            dict["setsDone"] = meta["setsDone"]
+            dict["setsTotal"] = meta["setsTotal"]
+            dict["accentHex"] = meta["accentHex"]
+            dict["workoutStart"] = meta["workoutStart"]
+            dict["restTimerStart"] = rest?["start"]
+            dict["restTimerEnd"] = rest?["end"]
+            if dict["canLog"] == nil { dict["canLog"] = true }
+            guard let state = decodeState(dict.compactMapValues { $0 is NSNull ? nil : $0 }) else { return "unavailable" }
             let content = ActivityContent(state: state, staleDate: nil)
 
             let existing = Activity<ZealActivityAttributes>.activities.filter { $0.attributes.activityType == "workout" }
@@ -133,16 +170,19 @@ public class ZealLiveActivityModule: Module {
         Function("consumePendingLogs") { () -> [String: Any] in
             let logs = self.readJSON(pendingKey) as? [Any] ?? []
             let rest = self.readJSON(restKey)
+            let skipped = self.defaults?.object(forKey: restSkippedKey) != nil
             self.defaults?.removeObject(forKey: pendingKey)
-            return ["logs": logs, "rest": rest ?? NSNull()]
+            self.defaults?.removeObject(forKey: restSkippedKey)
+            return ["logs": logs, "rest": rest ?? NSNull(), "restSkipped": skipped]
         }
 
-        AsyncFunction("endWorkoutSession") { () async in
-            for key in [queueKey, metaKey, pendingKey, restKey] { self.defaults?.removeObject(forKey: key) }
+        /// `final` (optional): the Done card's fields ({ title, stats: [{label, value}] }).
+        /// With it the activity shows the card and iOS clears it after a few minutes;
+        /// without it (discarded, left over) the activity goes at once.
+        AsyncFunction("endWorkoutSession") { (final: [String: Any]?) async in
+            for key in [queueKey, metaKey, pendingKey, restKey, restSkippedKey] { self.defaults?.removeObject(forKey: key) }
             guard #available(iOS 16.2, *) else { return }
-            for activity in Activity<ZealActivityAttributes>.activities where activity.attributes.activityType == "workout" {
-                await activity.end(nil, dismissalPolicy: .immediate)
-            }
+            await Self.end(type: "workout", final: final)
         }
 
         // ── Legacy (runs) ─────────────────────────────────────────
@@ -153,13 +193,9 @@ public class ZealLiveActivityModule: Module {
             for activity in Activity<ZealActivityAttributes>.activities where activity.attributes.activityType == type {
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
-            let state = ZealActivityState(
-                title: params["title"] as? String ?? "",
-                subtitle: params["subtitle"] as? String ?? "",
-                detail: params["detail"] as? String ?? "",
-                runStart: (params["runStart"] as? Double).map { Date(timeIntervalSince1970: $0) },
-                runFrozen: params["runFrozen"] as? Double
-            )
+            var dict = params
+            dict.removeValue(forKey: "type")
+            guard let state = decodeState(dict.compactMapValues { $0 is NSNull ? nil : $0 }) else { return nil }
             return try? Activity.request(
                 attributes: ZealActivityAttributes(activityType: type),
                 content: .init(state: state, staleDate: nil),
@@ -170,14 +206,7 @@ public class ZealLiveActivityModule: Module {
         AsyncFunction("updateActivity") { (type: String, params: [String: Any]) async in
             guard #available(iOS 16.2, *) else { return }
             for activity in Activity<ZealActivityAttributes>.activities where activity.attributes.activityType == type {
-                var state = activity.content.state
-                if let title = params["title"] as? String { state.title = title }
-                if let subtitle = params["subtitle"] as? String { state.subtitle = subtitle }
-                if let detail = params["detail"] as? String { state.detail = detail }
-                if params.keys.contains("runStart") {
-                    state.runStart = (params["runStart"] as? Double).map { Date(timeIntervalSince1970: $0) }
-                }
-                if params.keys.contains("runFrozen") { state.runFrozen = params["runFrozen"] as? Double }
+                let state = merged(activity.content.state, params)
                 await activity.update(.init(state: state, staleDate: nil))
             }
         }
@@ -192,9 +221,24 @@ public class ZealLiveActivityModule: Module {
             }
         }
 
-        AsyncFunction("endActivity") { (type: String) async in
+        /// `final` (optional): Done card fields, as for endWorkoutSession.
+        AsyncFunction("endActivity") { (type: String, final: [String: Any]?) async in
             guard #available(iOS 16.2, *) else { return }
-            for activity in Activity<ZealActivityAttributes>.activities where activity.attributes.activityType == type {
+            await Self.end(type: type, final: final)
+        }
+    }
+
+    @available(iOS 16.2, *)
+    private static func end(type: String, final: [String: Any]?) async {
+        for activity in Activity<ZealActivityAttributes>.activities where activity.attributes.activityType == type {
+            if let final, final["stats"] != nil {
+                var params = final
+                // A Done card has nothing running: no rest, no clock, no button.
+                for key in ["restTimerStart", "restTimerEnd", "phase", "phaseStart", "phaseEnd", "runStatus"] { params[key] = NSNull() }
+                params["canLog"] = false
+                let state = merged(activity.content.state, params)
+                await activity.end(.init(state: state, staleDate: nil), dismissalPolicy: .after(Date().addingTimeInterval(doneCardSeconds)))
+            } else {
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
         }

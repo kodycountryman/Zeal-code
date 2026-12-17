@@ -28,12 +28,14 @@ import {
 //
 // Reads recent workouts, drops anything Zeal wrote or already has (same time window as one of
 // its own workouts or runs), and adds the rest, silently. Runs with a distance go to Run
-// history; everything else to workout history. Meant to be called when the app opens, at most
-// every few hours, plus a manual "Sync now".
+// history; everything else to workout history. Called when the app opens and when it returns to
+// the foreground (at most every 15 minutes), plus a manual "Sync now".
 
 const LAST_SYNC_KEY = '@zeal_health_last_sync_v1';
 const IMPORTED_IDS_KEY = '@zeal_health_imported_ids_v2';
-const MIN_INTERVAL_MS = 3 * 60 * 60 * 1000;
+// Each pull only reads the days since the last one, so a short gap keeps returns from the
+// background fresh without hammering Health.
+const MIN_INTERVAL_MS = 15 * 60 * 1000;
 const FIRST_SYNC_DAYS = 7;
 const MAX_IMPORTED_IDS = 400;
 
@@ -88,10 +90,18 @@ function localDate(d: Date) {
 let inFlight = false;
 
 export async function syncFromHealth(deps: SyncDeps, opts: { force?: boolean } = {}): Promise<number> {
+  if (inFlight) return 0;
+  // On launch HealthKit is still re-initialising; wait for it instead of giving up.
+  if (!(await healthService.ready())) {
+    __DEV__ && console.log('[HealthSync] skipped: Health not connected');
+    return 0;
+  }
   const status = useHealthSyncStatus.getState();
   if (inFlight) return 0;
-  if (!healthService.isConnected()) return 0;
-  if (!opts.force && !shouldAutoSync(status.lastSyncAt)) return 0;
+  if (!opts.force && !shouldAutoSync(status.lastSyncAt)) {
+    __DEV__ && console.log('[HealthSync] skipped: synced', Math.round((Date.now() - (status.lastSyncAt ?? 0)) / 60000), 'min ago');
+    return 0;
+  }
 
   inFlight = true;
   useHealthSyncStatus.setState({ syncing: true });
@@ -261,7 +271,7 @@ export async function dismissHealthCandidates(ids: string[]): Promise<void> {
 
 /** What Health has that Zeal does not, newest first, same de-duplication as the silent sync. */
 export async function scanHealth(deps: Pick<SyncDeps, 'workouts' | 'runs' | 'mapStyle'>, days: number): Promise<HealthCandidate[]> {
-  if (!healthService.isConnected()) return [];
+  if (!(await healthService.ready())) return [];
   const [sessions, seenRaw, dismissed] = await Promise.all([
     healthService.getRecentWorkouts(days, days > 365 ? 3000 : 1000),
     AsyncStorage.getItem(IMPORTED_IDS_KEY),
@@ -304,14 +314,22 @@ export async function scanHealth(deps: Pick<SyncDeps, 'workouts' | 'runs' | 'map
     .sort((a, b) => (a.startDate < b.startDate ? 1 : -1));
 }
 
-/** Looks at the last 30 days (at most every few hours) and opens the sheet when something new turned up. */
+/** Looks at the last 30 days (at most every 15 minutes) and opens the sheet when something new turned up. */
 export async function checkHealthForReview(deps: Pick<SyncDeps, 'workouts' | 'runs' | 'mapStyle'>, opts: { force?: boolean } = {}): Promise<void> {
   const review = useHealthReview.getState();
-  if (!review.askFirst || review.open || review.progress || inFlight || !healthService.isConnected()) return;
+  if (!review.askFirst || review.open || review.progress || inFlight) return;
+  if (!(await healthService.ready())) {
+    __DEV__ && console.log('[HealthReview] skipped: Health not connected');
+    return;
+  }
   if (!opts.force) {
     const last = Number(await AsyncStorage.getItem(REVIEW_CHECK_KEY)) || null;
-    if (!shouldAutoSync(last)) return;
+    if (!shouldAutoSync(last)) {
+      __DEV__ && console.log('[HealthReview] skipped: checked', Math.round((Date.now() - (last ?? 0)) / 60000), 'min ago');
+      return;
+    }
   }
+  if (inFlight || useHealthReview.getState().open) return;
   inFlight = true;
   try {
     const candidates = await scanHealth(deps, REVIEW_DAYS);
@@ -419,7 +437,7 @@ export async function fillRoutesFromHealth(deps: {
   runs: { id: string; route: RoutePoint[] }[];
   applyRuns: (patches: Record<string, { route: RoutePoint[] }>) => void;
 }): Promise<number> {
-  if (!healthService.isConnected()) return 0;
+  if (!(await healthService.ready())) return 0;
   const triedRaw = await AsyncStorage.getItem(ROUTE_TRIED_KEY);
   const tried = new Set<string>(triedRaw ? (JSON.parse(triedRaw) as string[]) : []);
   const todo = deps.runs
@@ -473,8 +491,8 @@ let lastMergeAt = 0;
 
 /** Adds heart rate, calories and source to Zeal's own sessions. Resolves to how many changed. */
 export async function mergeFromHealth(deps: MergeDeps, opts: { force?: boolean } = {}): Promise<number> {
+  if (merging || !(await healthService.ready()) || merging) return 0;
   const now = Date.now();
-  if (merging || !healthService.isConnected()) return 0;
   if (!opts.force && now - lastMergeAt < MERGE_INTERVAL_MS) return 0;
   merging = true;
   try {
@@ -617,7 +635,7 @@ let flushing = false;
 
 /** Saves the waiting sessions that no watch turned out to have recorded. */
 export async function flushPendingHealthWrites(): Promise<void> {
-  if (flushing || !healthService.isConnected()) return;
+  if (flushing || !(await healthService.ready()) || flushing) return;
   flushing = true;
   try {
     const pending = await readPending();

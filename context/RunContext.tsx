@@ -2,7 +2,7 @@ import createContextHook from '@nkzw/create-context-hook';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
-import { startActivity, updateActivity, endActivity } from '@/modules/zeal-live-activity/src';
+import { startActivity, updateActivity, endActivity, addRunControlListener, type UpdateParams } from '@/modules/zeal-live-activity/src';
 import {
   RunLog,
   RunPR,
@@ -16,7 +16,7 @@ import {
   ACTIVE_RUN_KEY,
   DEFAULT_RUN_PREFERENCES,
 } from '@/types/run';
-import { runTrackingService, TrackingSnapshot, downsampleRoute } from '@/services/runTrackingService';
+import { runTrackingService, TrackingSnapshot, downsampleRoute, formatPace } from '@/services/runTrackingService';
 import { dropPendingHealthRun, saveSessionToHealth } from '@/services/healthSync';
 import type { HealthPatch } from '@/services/healthMerge';
 import { healthService } from '@/services/healthService';
@@ -51,6 +51,58 @@ function fmtDistance(meters: number, units: string): string {
     return `${(meters / 1000).toFixed(2)} km`;
   }
   return `${(meters / 1609.344).toFixed(2)} mi`;
+}
+
+/** Live Activity pace per mile / km, written 8′42″ ("–" with no pace yet). */
+function fmtPaceLabel(secondsPerMeter: number | null | undefined, units: string): string {
+  if (!secondsPerMeter || !isFinite(secondsPerMeter) || secondsPerMeter <= 0) return '–';
+  const text = formatPace(secondsPerMeter * (units === 'metric' ? 1000 : 1609.344));
+  return text.includes('—') ? '–' : `${text.replace(':', '′')}″`;
+}
+
+/**
+ * The Live Activity's live run fields: distance, pace, run or walk, paused or
+ * not, and the current interval rep if intervals are running.
+ */
+function runActivityFields(runType: RunType, runStatus: 'running' | 'paused' | 'autoPaused', units: string): UpdateParams {
+  const snap = runTrackingService.getSnapshot();
+  const elapsed = runTrackingService.getElapsedSeconds();
+  const avg = snap.totalDistanceMeters > 0 ? elapsed / snap.totalDistanceMeters : null;
+  const pace = snap.currentPaceSecondsPerMeter ?? avg;
+  const iv = intervalEngine.getSnapshot();
+  const seg = iv.hasIntervals && !iv.isComplete ? iv.currentSegment : null;
+  const phase = seg?.type === 'work' ? 'work' : seg?.type === 'recovery' ? 'recover' : null;
+  const now = Date.now() / 1000;
+  let phaseNote: string | null = null;
+  if (seg && phase === 'work') {
+    const target = seg.targetPaceSecPerMile ? fmtPaceLabel(seg.targetPaceSecPerMile / 1609.344, units) : null;
+    const left = seg.mode === 'distance' ? `${Math.round(iv.remainingInCurrentMeters)} m to go` : null;
+    phaseNote = [target && `Target ${target}`, `Now ${fmtPaceLabel(pace, units)}`, left].filter(Boolean).join(' · ');
+  } else if (seg && phase === 'recover') {
+    const next = iv.nextSegment;
+    const then = next ? ` · then ${next.name ?? (next.type === 'work' ? 'Work' : 'Cooldown')}${next.repNumber ? `, rep ${next.repNumber}` : ''}` : '';
+    phaseNote = `${seg.name ?? 'Easy'}${then}`;
+  }
+  const timed = seg?.mode === 'time';
+  return {
+    subtitle: fmtDistance(snap.totalDistanceMeters, units),
+    detail: fmtPaceLabel(pace, units),
+    runMode: runType === 'walk' ? 'walk' : 'run',
+    runStatus,
+    phase,
+    rep: phase ? seg?.repNumber ?? null : null,
+    reps: phase && !iv.openEnded ? seg?.totalReps ?? null : null,
+    phaseStart: phase && timed ? now - iv.elapsedInCurrentSec : null,
+    phaseEnd: phase && timed && runStatus === 'running' ? now + iv.remainingInCurrentSec : null,
+    phaseNote,
+  };
+}
+
+/** 43:37 or 1:05:12. */
+function fmtClock(seconds: number): string {
+  const t = Math.max(0, Math.round(seconds));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
 }
 
 /** Live Activity run clock: ticks natively from this start date. */
@@ -258,6 +310,8 @@ export const [RunProvider, useRun] = createContextHook(() => {
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [activeRunStartTime, setActiveRunStartTime] = useState<string | null>(null);
   const [activeRunType, setActiveRunType] = useState<RunType>('free');
+  const activeRunTypeRef = useRef(activeRunType);
+  activeRunTypeRef.current = activeRunType;
   const [activePlanDayId, setActivePlanDayId] = useState<string | undefined>(undefined);
   const [activePlanId, setActivePlanId] = useState<string | undefined>(undefined);
 
@@ -512,7 +566,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
           autoPauseTriggeredRef.current = true;
           runTrackingService.pauseTracking();
           setStatus('paused');
-          void updateActivity('run', { runFrozen: runTrackingService.getElapsedSeconds() });
+          void updateActivity('run', { ...runActivityFields(activeRunTypeRef.current, 'autoPaused', runPrefsRef.current.units), runFrozen: runTrackingService.getElapsedSeconds() });
           __DEV__ && console.log('[RunContext] Auto-paused');
         }
       }
@@ -592,13 +646,13 @@ export const [RunProvider, useRun] = createContextHook(() => {
   }, [status, snapshot?.totalDistanceMeters]);
 
   // ─── Live Activity distance, updated every few seconds ────────────────
-  // The elapsed clock ticks natively; distance is pushed here so the Lock Screen
-  // and Dynamic Island total stays live.
+  // The elapsed clock ticks natively; distance, pace and the interval rep are
+  // pushed here so the Lock Screen and Dynamic Island stay live.
   useEffect(() => {
     if (status !== 'running' && status !== 'paused') return;
     const push = () => {
-      const snap = runTrackingService.getSnapshot();
-      void updateActivity('run', { subtitle: fmtDistance(snap.totalDistanceMeters, preferences.units) });
+      const runStatus = status === 'running' ? 'running' : autoPauseTriggeredRef.current ? 'autoPaused' : 'paused';
+      void updateActivity('run', runActivityFields(activeRunTypeRef.current, runStatus, preferences.units));
     };
     push();
     const interval = setInterval(push, 4_000);
@@ -789,9 +843,12 @@ export const [RunProvider, useRun] = createContextHook(() => {
       type: 'run',
       title: 'Active Run',
       subtitle: fmtDistance(0, preferences.units),
-      detail: '',
+      detail: '–',
       runStart: Date.now() / 1000,
       runFrozen: null,
+      runMode: options?.runType === 'walk' ? 'walk' : 'run',
+      runStatus: 'running',
+      accentHex: app.effectiveTheme.accent,
     });
 
     return true;
@@ -826,7 +883,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
     runTrackingService.pauseTracking();
     setStatus('paused');
     autoPauseTriggeredRef.current = false;
-    void updateActivity('run', { runFrozen: runTrackingService.getElapsedSeconds() });
+    void updateActivity('run', { ...runActivityFields(activeRunTypeRef.current, 'paused', runPrefsRef.current.units), runFrozen: runTrackingService.getElapsedSeconds() });
     void runAudioService.speakRunPaused();
   }, [status]);
 
@@ -836,9 +893,21 @@ export const [RunProvider, useRun] = createContextHook(() => {
     setStatus('running');
     autoPauseTriggeredRef.current = false;
     autoPauseDetectorRef.current.reset();
-    void updateActivity('run', { runStart: clockStart(), runFrozen: null });
+    void updateActivity('run', { ...runActivityFields(activeRunTypeRef.current, 'running', runPrefsRef.current.units), runStart: clockStart(), runFrozen: null });
     void runAudioService.speakRunResumed();
   }, [status]);
+
+  // Pause / Resume tapped on the Live Activity (Lock Screen or Dynamic Island).
+  const runControlRef = useRef({ pauseRun, resumeRun });
+  runControlRef.current = { pauseRun, resumeRun };
+  useEffect(() => {
+    const sub = addRunControlListener(action => {
+      __DEV__ && console.log('[RunContext] Live Activity asked to', action);
+      if (action === 'pause') runControlRef.current.pauseRun();
+      else runControlRef.current.resumeRun();
+    });
+    return () => sub.remove();
+  }, []);
 
   /**
    * Stop tracking and finalize the run. Returns the assembled RunLog (not yet
@@ -905,8 +974,15 @@ export const [RunProvider, useRun] = createContextHook(() => {
 
     setStatus('completed');
 
-    // Dismiss Live Activity
-    void endActivity('run');
+    // The Live Activity becomes a Done card that iOS clears after a few minutes.
+    void endActivity('run', {
+      title: activeRunType === 'walk' ? 'Walk finished' : 'Run finished',
+      stats: [
+        { label: 'Distance', value: fmtDistance(distanceMeters, preferences.units) },
+        { label: 'Time', value: fmtClock(elapsedSeconds) },
+        { label: 'Avg pace', value: fmtPaceLabel(avgPace, preferences.units) },
+      ],
+    });
 
     // Ending cuts off whatever is being said or waiting, so only the summary is heard.
     await runAudioService.stopAll();

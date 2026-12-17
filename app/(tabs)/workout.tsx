@@ -43,7 +43,7 @@ import SettingsDrawer from '@/components/drawers/SettingsDrawer';
 import ColorThemeDrawer from '@/components/drawers/ColorThemeDrawer';
 import EquipmentDrawer from '@/components/drawers/EquipmentDrawer';
 import AmbientGlow from '@/components/AmbientGlow';
-import WorkoutTimerCard from '@/components/WorkoutTimerCard';
+import RestTimerPill from '@/components/RestTimerPill';
 import PartnerRestPill from '@/components/PartnerRestPill';
 import { usePartnerStore, usePartnerSession, startPartnerRest } from '@/services/partners';
 import WalkthroughMode from '@/components/WalkthroughMode';
@@ -102,7 +102,7 @@ import { toast } from '@/services/toast';
 import { minutesLabel } from '@/utils/duration';
 import { confirm, askChoice } from '@/services/confirm';
 import PrepFocus from '@/components/PrepFocus';
-import { themed, workoutInk, workoutAccent, workoutRadius } from '@/theme/workout';
+import { themed, workoutInk, workoutAccent, workoutRadius, restTimer } from '@/theme/workout';
 import { radius } from '@/theme/shape';
 
 const WEIGHT_VALUES = Array.from({ length: 201 }, (_, i) => i * 5);
@@ -1693,6 +1693,17 @@ export default function WorkoutScreen() {
     }, 150);
   }, [scrollToExercise, tracking]);
 
+  // Rest ran out (List mode rest pill): open the exercise of the next set to do,
+  // unless a row is already open.
+  const openNextSet = useCallback(() => {
+    if (expandedTrackRef.current) return;
+    const w = workoutRef.current;
+    const logs = exerciseLogsRef.current;
+    const all = [...(w?.workout ?? []), ...(w?.coreFinisher ?? [])];
+    const next = all.find(ex => !logs[ex.id]?.completed);
+    if (next) advanceToExercise(next.id);
+  }, [advanceToExercise]);
+
   const openChip = useCallback((cell: { exId: string; setIdx: number; field: 'weight' | 'reps' }) => {
     chipExpandHeight.value = CHIP_H;
     setActiveEditCell(cell);
@@ -1738,7 +1749,9 @@ export default function WorkoutScreen() {
     if (exercise) {
       // Capture toggle direction before markSetDone mutates the log
       const isMarkingDone = !(tracking.exerciseLogs[exId]?.sets[setIdx]?.done ?? false);
-      if (isMarkingDone && !feelAskedRef.current.has(exId)) {
+      // The "How did that set feel?" card is turned off (owner, 2026-12-16). Flip this to bring it back.
+      const ASK_SET_FEEL = false;
+      if (ASK_SET_FEEL && isMarkingDone && !feelAskedRef.current.has(exId)) {
         const sets = tracking.exerciseLogs[exId]?.sets ?? [];
         const justDone = sets[setIdx];
         const nothingDoneYet = !sets.some((st, i) => i !== setIdx && st.done);
@@ -4174,7 +4187,6 @@ export default function WorkoutScreen() {
             ) : null
           }
         />
-        {tracking.isWorkoutActive && <WorkoutTimerCard accent={currentAccent} />}
         {tracking.isWorkoutActive && partnerOn ? <PartnerRestPill accent={currentAccent} /> : null}
       </SafeAreaView>
 
@@ -4182,7 +4194,7 @@ export default function WorkoutScreen() {
       <ScrollView
         ref={scrollViewRef}
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: showFinished ? 0 : 120 }}
+        contentContainerStyle={{ paddingBottom: showFinished ? 0 : (tracking.isWorkoutActive ? 120 + restTimer.pillHeight + 16 : 120) }}
         onLayout={(e) => setScrollHeight(e.nativeEvent.layout.height)}
         showsVerticalScrollIndicator={false}
         removeClippedSubviews={true}
@@ -5328,6 +5340,7 @@ export default function WorkoutScreen() {
       )}
 
       <TrainModesSheet onPickFocus={() => setWalkthroughVisible(true)} />
+      {!walkthroughVisible ? <RestTimerPill accent={currentAccent} onRestOver={openNextSet} /> : null}
 
       <SettingsDrawer
         visible={settingsVisible}

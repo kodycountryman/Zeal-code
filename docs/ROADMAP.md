@@ -28,9 +28,8 @@ The app is feature-rich; the goal now is that it looks and works the same for ev
 | 2b | **42. First-time walkthrough (spotlight tours)** (owner-promoted 2026-12-16) | **SIGNED OFF** | New users need to be taught each tab; owner asked for it as the next phase |
 | 3 | Sign-off pass (no new work): Phase 28 guided runs, Phase 33 Health import, Phase 20B, Phase 23R voice, Phase 35 (tentative) | WAITING | Needs a real phone, outdoors for 28 |
 | 4 | 36. Remodel the finish screens and Insights (was 34) | PLANNED | Restyle once, after glass is settled |
-| 5 | 37. Share cards redesign (was 30) | LATER | |
-| 6 | 38. Live Activity and Dynamic Island, finish and prove it (was 31) | LATER | Needs a real phone |
-| 7 | 39. Run Replay video (was 32) | LATER | After 38 |
+| 5 | **38. Live Activity and Dynamic Island, finish and prove it** (was 31) | **ACTIVE** (owner 2026-12-16; Phase 37 deleted) | Artboards first, then Swift; needs a real phone to sign off |
+| 6 | 39. Run Replay video (was 32) | LATER | After 38 |
 | Project 2 | **Friends and Community** (was Phase 29): its own project with its own phases, see "Project 2" at the bottom | LATER (spec first) | Biggest, needs a privacy spec; starts after this roadmap |
 | Dates | 22. iOS 27 SDK (Apple rejects iOS 26 SDK builds from April 2027); 24. Android release (after 29 and 30, so Android ships looking right); 25. Exercise art (alongside); 26. Wearables; 27. Plans overhaul | LATER | Slot in by date, not by number |
 
@@ -857,28 +856,19 @@ Ideas so far (not built): Strava-like friends and partners, shared plans, a feed
 
 Done when (project level): the spec, including data and privacy, is approved; then each P2 phase has its own Done-when list.
 
-### Phase 37: Share cards redesign (was 30)
-Status: **BUILDING** (owner asked for it 2026-12-04, alongside the phase already in progress)
-
-Owner decisions:
-- No glass boxes and no circle behind medals.
-- Tapping Share opens a full-screen viewer: swipe between styles, share the one on screen.
-- Run: full-screen map, a clean black card with a smaller route, your photo with the route, and a see-through vertical stats overlay.
-- Workout: big number poster and the see-through overlay. Medal: hanging ribbon and color wash.
-- Essential stats only (run: distance, time, pace; workout: time, sets, volume, records). Small "zeal+" mark.
-- Added 2026-12-04: a floating camera button on the photo card to take a picture right there; three see-through overlays (stack, row, big hero) for runs and workouts.
-- Added 2026-12-04: 2 or 3 Advent run challenge share graphics, one with your own picture. Designs go to the owner before any are built.
-
-Done when:
-- [x] Run, workout and medal (plan and Advent) Share buttons open the viewer (medals seen from the Profile shelf)
-- [x] The overlay PNG is exported with a transparent background
-- [ ] Camera button takes a photo onto the card (live capture needs a real phone)
-- [x] Advent share designs approved by the owner (all three, 2026-12-04), then built: your photo, open door, tree; they lead the share pages of a run that opens a door (seen on the simulator with sample December runs)
-- [x] Seen on the simulator, exported images shown to the owner
-- [x] `tsc`, `audit:theme`, `audit:drawers` pass
-
 ### Phase 38: Live Activity and Dynamic Island, finish and prove it (was 31)
-Status: **PLANNED** (found already built 2026-12-11; needs a real-phone check and polish)
+Status: **ACTIVE** (owner 2026-12-16), was PLANNED (found already built 2026-12-11; needs a real-phone check and polish)
+
+Owner decisions 2026-12-16 (look like iOS: glass, native Swift; artboards in a canvas before any Swift):
+- Lock screen: Apple's system glass that picks up the wallpaper (not the 82% black tint).
+- Rest: a ring drains around the round Log Set button with the countdown inside.
+- Accent: the app accent (follows the theme, blue by default), replacing the hard-coded orange.
+- Collapsed island changes with what you're doing: lifting shows the set (Bench 3/5) and elapsed time, rest shows the ring and countdown, a run shows distance and pace.
+- Artboards cover: lifting (mid-set, rest, last set, done), run (running, paused, auto-pause), walk and intervals (work and recover, rep count). Warm-up is not covered.
+- Log Set logs the planned weight and reps in one tap and starts rest.
+- Finish: a short "Done" summary card that iOS clears after a few minutes.
+- The next exercise shows only during rest.
+- Added 2026-12-16 (owner): a skip rest button. Tapping the rest ring now skips the rest (`SkipRestIntent`), so the Log button comes back. In-app rest timer redesign, artboards first (same canvas, third row): List mode loses the big top block for a floating glass pill above the dock (ring, time left, up next, −15/+15). Tap it for a short sheet with a Clock-style ring, −15/+15 on either side, Skip, and rest length in a menu. Auto Rest moves to the workout's ••• menu. The ring goes green → yellow → red. When rest ends: haptic, chime, the pill says Go and fades, and the next set opens. Focus mode uses the same ring.
 
 What already exists (found in the code, not new work): `targets/widget/` (ZealLiveActivityWidget with lock screen and Dynamic Island, `LogNextSetIntent`, shared session store), `modules/zeal-live-activity` (JS bridge) and `plugins/withLiveActivity.js`. A workout shows the next exercise and set, a rest line that drains and shifts green to red, a countdown and a Log button; a run shows live stats. The build already signs `com.kodycountryman.zealplus.LiveActivity`.
 
@@ -951,7 +941,7 @@ Done when:
 - [ ] `tsc`, `audit:theme`, `audit:drawers`, `audit:runs`, `check:release` pass
 
 ### Phase 40: Exercise catalog redesign (iOS style)
-Status: **SIGNED OFF** (owner, 2026-12-14). Built and pushed in d76b047. Phase 37 share cards waits.
+Status: **SIGNED OFF** (owner, 2026-12-14). Built and pushed in d76b047.
 
 Owner asks: redesign the exercise catalog all the way to a native iOS look; give the muscle map in each exercise drawer real contrast.
 

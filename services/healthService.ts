@@ -168,6 +168,26 @@ class HealthService {
     }
   }
 
+  /** Resolves once any launch re-init has settled; true when Health can be read. */
+  async ready(): Promise<boolean> {
+    await this._waitForPendingInit();
+    return this.isConnected();
+  }
+
+  /**
+   * For the automatic sync, when storage says Health is connected: waits for the launch re-init
+   * and, if that failed (it can when it runs before the app is fully active), tries once more.
+   * iOS only: HealthKit's init shows no sheet for permissions already answered, while Health
+   * Connect's request could open its permission screen unasked.
+   */
+  async ensureConnected(): Promise<boolean> {
+    if (await this.ready()) return true;
+    if (Platform.OS !== 'ios' || !this.isAvailable()) return false;
+    const res = await this.requestPermissions();
+    __DEV__ && console.log('[HealthService] Re-init before auto sync:', res.granted, res.error ?? '');
+    return this.isConnected();
+  }
+
   async requestPermissions(): Promise<HealthPermissionResult> {
     __DEV__ && console.log('[HealthService] Requesting permissions on', Platform.OS);
     this._ensureLoaded();

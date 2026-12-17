@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { useAppContext } from '@/context/AppContext';
+import { useAppContext, useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking, useRestTimeRemaining } from '@/context/WorkoutTrackingContext';
-import { WORKOUT_STYLE_COLORS, BRAND_ORANGE } from '@/theme/color';
 import { planSession, formatStepTarget, type SessionStep } from '@/services/workoutSession';
 import { warmupSlot } from '@/services/warmupSets';
 import {
@@ -11,6 +10,8 @@ import {
   endWorkoutSession,
   addExternalLogListener,
   type SessionQueueStep,
+  type SessionMeta,
+  type SessionState,
 } from '@/modules/zeal-live-activity/src';
 
 // ─────────────────────────────────────────────────────────────────
@@ -45,12 +46,55 @@ function toQueueStep(step: SessionStep): SessionQueueStep {
     restAfterSec: step.restAfterSec,
     weight: step.showWeight ? step.weight : null,
     reps: step.reps,
+    setCount: step.setCount,
+    warmup: !!step.warmup,
   };
+}
+
+/**
+ * What the activity shows for this queue. Mirrors ZealSessionStore.currentState
+ * (targets/widget/_shared/ZealSessionStore.swift), which does the same after a
+ * Lock Screen log: keep the two in step.
+ */
+export function activityState(queue: SessionQueueStep[], meta: SessionMeta, resting: boolean): SessionState {
+  const head = queue[0];
+  if (!head) return { title: 'All sets logged', subtitle: 'Open Zeal+ to finish', detail: '', canLog: false };
+  const state: SessionState = {
+    title: head.title,
+    subtitle: head.subtitle,
+    detail: head.detail,
+    canLog: true,
+    // Warm-ups carry negative set indexes (warmupSlot); the dots count from 0.
+    setIndex: head.warmup ? warmupSlot(head.setIndex) : head.setIndex,
+    setCount: head.setCount,
+    isLastSet: queue.length === 1 && !head.warmup,
+    upNext: null,
+  };
+  if (resting) {
+    const target = head.detail ? ` · ${head.detail}` : '';
+    const firstOfExercise = head.warmup ? warmupSlot(head.setIndex) === 0 : head.setIndex === 0;
+    if (firstOfExercise && meta.prevTitle && meta.prevTitle !== head.title) {
+      // The exercise just finished stays on screen, all its dots filled.
+      state.title = meta.prevTitle;
+      state.setIndex = meta.prevSetCount;
+      state.setCount = meta.prevSetCount;
+      state.upNext = head.title + target;
+    } else {
+      state.upNext = `${head.warmup ? `Warm-up ${warmupSlot(head.setIndex) + 1}` : `Set ${head.setIndex + 1}`}${target}`;
+    }
+  }
+  return state;
+}
+
+function fmtDuration(minutes: number): string {
+  const m = Math.max(0, Math.round(minutes));
+  return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:00` : `${m}:00`;
 }
 
 export default function LiveActivitySync() {
   const tracking = useWorkoutTracking();
   const ctx = useAppContext();
+  const { accent } = useZealTheme();
   const restRemaining = useRestTimeRemaining();
 
   const workout = tracking.activeWorkout;
@@ -68,12 +112,14 @@ export default function LiveActivitySync() {
   activeRef.current = active;
   const applyRef = useRef(tracking.applyExternalSetLogs);
   applyRef.current = tracking.applyExternalSetLogs;
+  const cancelRestRef = useRef(tracking.cancelRestTimer);
+  cancelRestRef.current = tracking.cancelRestTimer;
   const [syncTick, setSyncTick] = useState(0);
 
   const reconcile = useCallback(() => {
     const w = workoutRef.current;
     if (!activeRef.current || !w) return;
-    const { logs, rest } = consumePendingLogs();
+    const { logs, rest, restSkipped } = consumePendingLogs();
     if (logs.length > 0) {
       const exercises = [...w.workout, ...(w.coreFinisher ?? [])];
       const entries = logs.flatMap(log => {
@@ -87,6 +133,9 @@ export default function LiveActivitySync() {
         : null;
       __DEV__ && console.log('[LiveActivity] Applying', entries.length, 'set(s) logged outside the app');
       applyRef.current(entries, restWindow);
+    } else if (restSkipped) {
+      __DEV__ && console.log('[LiveActivity] Rest skipped outside the app');
+      cancelRestRef.current();
     }
     // Republish either way: the queue on the Lock Screen may be ahead of ours.
     setSyncTick(t => t + 1);
@@ -123,18 +172,21 @@ export default function LiveActivitySync() {
     const rest = restEndsAt > Date.now()
       ? { start: (restEndsAt - Math.max(1, tracking.restTimeTotal) * 1000) / 1000, end: restEndsAt / 1000 }
       : null;
+    const prev = [...plan.allSteps].reverse().find(st => st.done);
+    const meta: SessionMeta = {
+      workoutName: workout.split || 'Workout',
+      accentHex: accent,
+      setsTotal: plan.totalCount,
+      setsDone: plan.doneCount,
+      workoutStart: Date.now() / 1000 - tracking.workoutElapsedRef.current,
+      prevTitle: prev?.exercise.name ?? null,
+      prevSetCount: prev?.setCount ?? null,
+    };
     void syncWorkoutSession({
-      meta: {
-        workoutName: workout.split || 'Workout',
-        accentHex: WORKOUT_STYLE_COLORS[workout.style] ?? BRAND_ORANGE,
-        setsTotal: plan.totalCount,
-        setsDone: plan.doneCount,
-      },
+      meta,
       queue,
       rest,
-      state: head
-        ? { title: head.title, subtitle: head.subtitle, detail: head.detail, canLog: true }
-        : { title: 'All sets logged', subtitle: 'Finish your workout in Zeal+', detail: '', canLog: false },
+      state: activityState(queue, meta, !!rest),
     }).then(result => {
       __DEV__ && console.log('[LiveActivity] sync:', result, head ? `next=${head.title} ${head.detail}` : 'done', rest ? `rest→${Math.round(rest.end - Date.now() / 1000)}s` : '');
       // Sets were logged on the Lock Screen since our last look: apply them first.
@@ -144,15 +196,28 @@ export default function LiveActivitySync() {
   }, [active, plan, restKey, syncTick]);
 
   // ── End with the workout ────────────────────────────────────────────────
+  // A finished workout (a new history entry) leaves a Done card for a few
+  // minutes; a discarded one ends the activity at once.
   const wasActiveRef = useRef(false);
+  const lastLogIdRef = useRef<string | null>(null);
+  const newestLog = tracking.workoutHistory[0];
   useEffect(() => {
     if (active) {
+      if (!wasActiveRef.current) lastLogIdRef.current = newestLog?.id ?? null;
       wasActiveRef.current = true;
     } else if (wasActiveRef.current) {
       wasActiveRef.current = false;
-      void endWorkoutSession();
+      const saved = newestLog && newestLog.id !== lastLogIdRef.current && !newestLog.isManualLog ? newestLog : null;
+      void endWorkoutSession(saved ? {
+        title: 'Nice work, workout saved',
+        stats: [
+          { label: 'Time', value: fmtDuration(saved.duration) },
+          { label: 'Sets', value: String(saved.totalSets) },
+          { label: 'Volume', value: `${Math.round(saved.totalVolume).toLocaleString()} lb` },
+        ],
+      } : null);
     }
-  }, [active]);
+  }, [active, newestLog]);
 
   // A workout doesn't survive the app being closed, so an activity still showing
   // at launch is left over: end it once the app has had time to restore state.
