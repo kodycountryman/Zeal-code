@@ -35,9 +35,58 @@ test('a single run still opens its own day', () => {
   const s = state([log('a', 10, 4.05)]);
   assert.strictEqual(s.days[9].done, true);
 });
-test('a long day makes up an earlier missed door', () => {
-  const s = state([log('a', 10, 5)]); // Dec 10 (4) opens itself; the extra mile does not carry over
+test('extra miles roll forward, never back to a missed door', () => {
+  const s = state([log('a', 10, 5)]); // Dec 10 is 4 mi: opens, +1 rolls to Dec 11 (3.1)
   assert.strictEqual(s.daysDone, 1);
+  assert.strictEqual(s.days[8].done, false); // Dec 9 stays missed
+  assert.strictEqual(s.days[9].rolledOut, 1);
+  assert.strictEqual(s.days[9].rolledOutTo, '2026-12-11');
+  assert.strictEqual(s.days[10].progress, 1); // today, Dec 11: 1 of 3.1 banked
+});
+test('a split day shows both runs and the rollover', () => {
+  const s = state([log('walk', 10, 2), log('run', 10, 2.6)]);
+  const d = s.days[9];
+  assert.strictEqual(d.activities.length, 2);
+  assert.strictEqual(d.progress, 4);
+  assert.ok(Math.abs(d.rolledOut - 0.6) < 1e-9);
+});
+test('rollover chains across days and a covered door opens on its own date', () => {
+  // Dec 5 is 6 mi. 16 mi on Dec 5: Dec 5 (6) + Dec 6 (3.1) + Dec 7 (3.1) + 3.8 into Dec 8 (4).
+  const on6 = A.computeAdvent(new Date(2026, 11, 6, 12), 2026, [log('long', 5, 16)]);
+  assert.strictEqual(on6.days[4].done, true);
+  assert.strictEqual(on6.days[5].done, true); // today, covered by Dec 5's extra
+  assert.strictEqual(on6.days[5].coveredByRollover, true);
+  assert.strictEqual(on6.days[6].done, false); // Dec 7 is covered but not open yet
+  assert.strictEqual(on6.days[6].banked, true);
+  assert.ok(Math.abs(on6.days[7].progress - 3.8) < 1e-9); // Dec 8 partly banked
+  const on7 = A.computeAdvent(new Date(2026, 11, 7, 12), 2026, [log('long', 5, 16)]);
+  assert.strictEqual(on7.days[6].done, true); // opens when its date comes
+});
+test('a short day keeps its miles and stays shut', () => {
+  const s = state([log('a', 10, 2)]);
+  assert.strictEqual(s.days[9].done, false);
+  assert.strictEqual(s.days[9].progress, 2);
+  assert.strictEqual(s.days[9].rolledOut, 0);
+  assert.strictEqual(s.days[10].progress, 0); // nothing rolls out of a short day
+});
+test('Gold Wreath needs every door on time; one short day loses it', () => {
+  const xmas = new Date(2026, 11, 25, 12);
+  const all = A.ADVENT_MILES.map((m, i) => log(`d${i}`, i + 1, m));
+  const full = A.computeAdvent(xmas, 2026, all);
+  assert.strictEqual(full.allOnTime, true);
+  assert.ok(A.earnedTiers(full).includes('wreath'));
+  const short = A.computeAdvent(xmas, 2026, all.map((r, i) => (i === 3 ? { ...r, distanceMeters: 1 * MILE } : r)));
+  assert.strictEqual(short.allOnTime, false);
+  assert.ok(!A.earnedTiers(short).includes('wreath'));
+});
+test('a door covered only by rollover still counts toward the wreath', () => {
+  const xmas = new Date(2026, 11, 25, 12);
+  // Dec 1: 3.1 + Dec 2's 4 in one run; nothing logged on Dec 2.
+  const runs = A.ADVENT_MILES.map((m, i) => log(`d${i}`, i + 1, i === 0 ? 7.1 : m)).filter((_, i) => i !== 1);
+  const s = A.computeAdvent(xmas, 2026, runs);
+  assert.strictEqual(s.days[1].done, true);
+  assert.strictEqual(s.days[1].coveredByRollover, true);
+  assert.ok(A.earnedTiers(s).includes('wreath'));
 });
 test('doorFilledBy names the door a new run opens', () => {
   const door = A.doorFilledBy(now, 2026, [log('walk', 10, 2)], log('run', 10, 2));

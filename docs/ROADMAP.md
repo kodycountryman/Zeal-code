@@ -1170,6 +1170,9 @@ Notes (2026-12-16): starting a workout used to open Focus at once; the first tim
 
 Done when: a fresh install shows the welcome sheet and each tab's tour once, Skip and finishing both stop it for good, Replay brings it back, and it looks right on Dark, Light and a theme pack (simulator screenshots of every step); `npm run audit:theme`, `npm run audit:drawers` and `tsc --noEmit` are clean.
 
+## Challenge mile rollover (2026-12-18, built outside the active phase, owner-asked)
+Advent Run (and any day-by-day distance challenge) now runs on `services/dailyChallenge.ts`. Owner decisions: miles move forward only; a day's runs and walks add up; extra over a day's distance rolls into the next day and on through the last day; a door covered by rolled miles opens on its own date; a short day keeps its progress and stays shut (later miles never go back); Gold Wreath needs all 24 doors finished on their own date (own or banked rolled miles), Bronze/Silver/Gold stay on total miles. The Advent sheet shows today's bar ("1.6 of 3.1 mi", "Walk 1.2 · +0.4 from Dec 17"), a Day by day list (empty missed days folded into one line), progress under doors ("2.0/4", "covered"), and the breakdown in the door viewer. Tests in `scripts/audit/advent-tests.js`. Seen on the simulator with sample runs; not seen on a phone.
+
 ## Theme packs + Atmosphere (2026-12-16, built outside the active phase)
 - Theme packs (`theme/packs.ts`): colors, accent, card look, drawer look (solid or system glass), background (glow, gradient, or `atmosphere`: radial lights, film grain, slow drift that stops under Reduce Motion), style-color switch, tab bar button tint. Applied live through `useZealTheme().look`.
 - Color theme is now System / Dark / Light plus Themes. Atmosphere Dark and Atmosphere Light ship as the first two.

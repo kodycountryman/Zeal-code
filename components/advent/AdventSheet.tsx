@@ -30,7 +30,8 @@ import {
   type AdventDay,
   type AdventState,
 } from '@/services/adventChallenge';
-import { WHITE, white } from '@/theme/color';
+import { WHITE, white, withAlpha } from '@/theme/color';
+import { dayBreakdown } from '@/services/dailyChallenge';
 import { swatch } from '@/theme/palette';
 import { radiusStep } from '@/theme/shape';
 
@@ -38,7 +39,10 @@ const RED = swatch.red600;
 const GREEN = swatch.green700;
 const GOLD = swatch.gold300;
 const DEEP_RED = swatch.crimson900;
+const GOLD_FILL = withAlpha(swatch.gold300, 0.3);
 const fmtMiles = (m: number) => (Number.isInteger(m) ? String(m) : m.toFixed(1));
+const fmt1 = (m: number) => (Math.round(m * 10) / 10).toFixed(1);
+
 
 interface Props {
   visible: boolean;
@@ -51,6 +55,8 @@ interface Props {
 /** The full Christmas card: countdown, sleigh trail, 24 doors, medals. */
 export default function AdventSheet({ visible, onClose, advent, onStartRun }: Props) {
   const { width } = useWindowDimensions();
+  // Four doors a row: the content is inset 20 a side with 8 between doors.
+  const doorWidth = Math.floor((width - 40 - 3 * 8) / 4);
   const join = useAdventStore((s) => s.join);
   const leave = useAdventStore((s) => s.leave);
   const joined = advent.phase !== 'invite';
@@ -64,6 +70,7 @@ export default function AdventSheet({ visible, onClose, advent, onStartRun }: Pr
   const opened = doorsYear === advent.year ? openedDays : [];
   const toOpen = advent.days.filter((d) => d.done && !opened.includes(d.day)).map((d) => d.day);
   const [looking, setLooking] = useState<AdventDay | null>(null);
+  // Days so far, plus any later day already holding rolled miles.
   const { healthConnected } = useAppContext();
   const syncHealth = useSyncHealthNow();
   const openLogRun = useLogRun((s) => s.open);
@@ -168,11 +175,12 @@ export default function AdventSheet({ visible, onClose, advent, onStartRun }: Pr
                 waiting={toOpen.includes(d.day) && !(visible && doorsLoaded)}
                 onOpened={() => markOpened(advent.year, [d.day])}
                 onLook={() => setLooking(d)}
+                width={doorWidth}
               />
             ))}
           </View>
           <Text style={styles.footnote}>
-            Missed a day? Any later run that covers its distance makes it up. {manualBackfillAllowed(advent.year) ? 'GPS, treadmill, manual and Health runs count.' : 'GPS, treadmill and Apple Health runs count.'}
+            Every run and walk on a day adds up. Extra miles roll into the next day and on; a door they cover opens on its own date. A short day keeps its miles but stays shut. {manualBackfillAllowed(advent.year) ? 'GPS, treadmill, manual and Health runs count.' : 'GPS, treadmill and Apple Health runs count.'}
           </Text>
 
           {/* Medals */}
@@ -238,27 +246,21 @@ interface DoorProps {
   waiting: boolean;
   onOpened: () => void;
   onLook: () => void;
+  width: number;
 }
 
-function Door({ day, swing, waiting, onOpened, onLook }: DoorProps) {
+function Door({ day, swing, waiting, onOpened, onLook, width }: DoorProps) {
   // Once a door starts swinging it keeps its leaf until the animation is over.
   const [swung, setSwung] = useState<number | null>(null);
   if (swing !== null && swung === null) setSwung(swing);
   const done = day.status === 'done' && !waiting;
   const today = day.status === 'today';
   const missed = day.status === 'missed';
-  const colors: [string, string] = day.day % 2 ? [swatch.crimson600, swatch.crimson900] : [swatch.green700, swatch.green900];
-  const front = (
-    <LinearGradient
-      colors={colors}
-      style={[styles.door, today && { borderColor: GOLD, borderWidth: 2 }, missed && { borderColor: swatch.yellow500, borderWidth: 1.5 }]}
-    >
-      <Text style={styles.doorNum}>{day.day}</Text>
-      <Text style={styles.doorMiles}>{fmtMiles(day.miles)} mi</Text>
-    </LinearGradient>
-  );
+  const front = <DoorFront day={day} height={styles.door.height} />;
+  // Any door with miles on it (or today's) opens the viewer with its breakdown.
+  const canLook = done || today || day.progress > 0;
   return (
-    <View style={[styles.doorWrap, !done && !waiting && !today && !missed && { opacity: 0.6 }]}>
+    <View style={[{ width }, !done && !waiting && !today && !missed && !day.banked && day.progress === 0 && { opacity: 0.6 }]}>
       {done ? (
         <Pressable
           onPress={onLook}
@@ -275,25 +277,74 @@ function Door({ day, swing, waiting, onOpened, onLook }: DoorProps) {
             onOpened={() => { setSwung(null); onOpened(); }}
           />
         </Pressable>
+      ) : canLook ? (
+        <Pressable
+          onPress={onLook}
+          accessibilityRole="button"
+          accessibilityLabel={`Door ${day.day}, ${fmt1(day.progress)} of ${fmtMiles(day.miles)} miles`}
+          testID={`advent-door-${day.day}`}
+        >
+          {front}
+        </Pressable>
       ) : front}
-      {done ? <Text style={styles.doorSub}>Dec {day.day}</Text> : missed ? <Text style={[styles.doorSub, { color: swatch.yellow500 }]}>open</Text> : <View style={{ height: 14 }} />}
+      {done ? <Text style={styles.doorSub}>Dec {day.day}</Text>
+        : missed ? <Text style={[styles.doorSub, { color: swatch.yellow500 }]}>missed</Text>
+        : <View style={{ height: 14 }} />}
     </View>
   );
 }
 
-const shortDate = (key: string) => `Dec ${Number(key.slice(8, 10))}`;
+/**
+ * A shut door: its day, and a soft yellow fill sweeping left to right as miles come in.
+ * The small line reads the distance, then the miles left, then 'ready' once rolled-in
+ * miles cover a door whose date hasn't come.
+ */
+function DoorFront({ day, height }: { day: AdventDay; height: number }) {
+  const today = day.status === 'today';
+  const missed = day.status === 'missed';
+  const colors: [string, string] = day.day % 2 ? [swatch.crimson600, swatch.crimson900] : [swatch.green700, swatch.green900];
+  const share = day.banked ? 1 : day.miles > 0 ? Math.min(1, day.progress / day.miles) : 0;
+  const label = day.banked ? 'ready' : day.progress > 0 ? `${fmt1(Math.max(0, day.miles - day.progress))} left` : `${fmtMiles(day.miles)} mi`;
+  return (
+    <LinearGradient
+      colors={colors}
+      style={[styles.door, { height }, today && { borderColor: GOLD, borderWidth: 2 }, missed && { borderColor: swatch.yellow500, borderWidth: 1.5 }]}
+    >
+      {share > 0 ? <View pointerEvents="none" style={[styles.doorFill, { width: `${share * 100}%` }]} /> : null}
+      <Text style={styles.doorNum}>{day.day}</Text>
+      <Text style={styles.doorMiles}>{label}</Text>
+    </LinearGradient>
+  );
+}
 
 /** One collected trinket, large, with the day it came from. */
 function TrinketViewer({ day, onClose }: { day: AdventDay | null; onClose: () => void }) {
   if (!day) return null;
+  const { parts, rolledOut } = dayBreakdown(day);
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.viewer} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" testID="advent-trinket-viewer">
-        <Trinket day={day.day} size={220} />
-        <Text style={styles.viewerName}>{TRINKETS[day.day - 1].name}</Text>
+        {day.done ? (
+          <>
+            <Trinket day={day.day} size={220} />
+            <Text style={styles.viewerName}>{TRINKETS[day.day - 1].name}</Text>
+          </>
+        ) : (
+          <>
+            <View style={{ width: 160 }}>
+              <DoorFront day={day} height={200} />
+            </View>
+            <Text style={styles.viewerName}>Door {day.day}</Text>
+          </>
+        )}
         <Text style={styles.viewerSub}>
-          Door {day.day} · {fmtMiles(day.miles)} mi{day.doneOn ? ` · run ${shortDate(day.doneOn)}` : ''}{day.madeUp ? ' (made up)' : ''}
+          Dec {day.day} · {fmt1(day.progress)} of {fmtMiles(day.miles)} mi
+          {day.done ? '' : day.banked ? ' · opens on its day' : day.status === 'missed' ? ' · missed' : ''}
         </Text>
+        {parts.length > 0 ? <Text style={styles.viewerParts}>{parts.join('\n')}</Text> : (
+          <Text style={styles.viewerParts}>No runs yet</Text>
+        )}
+        {rolledOut ? <Text style={styles.viewerRolled}>{rolledOut}</Text> : null}
         <Text style={styles.viewerHint}>Tap to close</Text>
       </Pressable>
     </Modal>
@@ -348,13 +399,15 @@ const styles = StyleSheet.create({
   todaySub: { color: white(0.75), ...IOS_TEXT.footnote, ...FONT.regular, marginTop: 2 },
   sectionTitle: { color: WHITE, ...IOS_TEXT.headline, ...FONT.semibold, marginTop: 24, marginBottom: 10 },
   doors: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  doorWrap: { width: '23.5%' },
   doorway: { height: 64 },
   viewer: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space[6], gap: space[2], backgroundColor: adventColor.doorway },
   viewerName: { ...text.title, color: adventColor.gold, textAlign: 'center', marginTop: space[4] },
   viewerSub: { ...text.subhead, color: adventColor.white, textAlign: 'center' },
+  viewerParts: { ...text.body, color: adventColor.white, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  viewerRolled: { ...text.subhead, color: adventColor.gold, textAlign: 'center' },
   viewerHint: { ...text.footnote, color: adventColor.snow, marginTop: space[5] },
-  door: { height: 64, borderRadius: radiusStep.r14, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: white(0.15) },
+  doorFill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: GOLD_FILL },
+  door: { height: 64, overflow: 'hidden', borderRadius: radiusStep.r14, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: white(0.15) },
   doorNum: { color: WHITE, fontSize: TYPE_SIZE.title, lineHeight: 26, ...FONT.bold },
   doorMiles: { color: white(0.85), fontSize: TYPE_SIZE.mini, ...FONT.semibold },
   doorSub: { color: white(0.7), fontSize: TYPE_SIZE.micro, textAlign: 'center', marginTop: 3, height: 11 },

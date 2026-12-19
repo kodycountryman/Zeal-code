@@ -2,11 +2,16 @@ import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ADVENT_FAKE_DATE } from '@/constants/devFlags';
 import { METERS_PER_MILE, type RunLog } from '@/types/run';
+import { runDailyChallenge, allDaysOnTime, type ChallengeActivity, type RolledMiles } from '@/services/dailyChallenge';
 
 /**
  * Advent Run: 100 miles before Christmas. One distance per day, Dec 1 to 24.
  * The card is offered every year from two weeks before December through Dec 24 (the last
  * door); once joined it shows a progress banner through Dec 27.
+ *
+ * Miles roll FORWARD (services/dailyChallenge.ts): a day's runs add up, extra over its distance
+ * rolls into the next day and on, a door covered by rolled miles opens on its own date, and a
+ * short day keeps its progress but stays shut (later miles never go back to it).
  *
  * Catching up after a late sign-up: in the launch year (2026) a late joiner can log missed runs
  * by hand or pull them from Apple Health. From 2027 on only Apple Health counts, so hand-logged
@@ -67,10 +72,21 @@ export interface AdventDay {
   miles: number;
   date: string; // YYYY-MM-DD
   done: boolean;
-  /** Filled by a later run (make-up). */
-  madeUp: boolean;
-  /** Date of the run that filled it (YYYY-MM-DD). */
-  doneOn?: string;
+  /** Miles counted toward this door so far (own + rolled in, capped at its distance). */
+  progress: number;
+  /** Miles run on this day itself. */
+  ownMiles: number;
+  /** This day's runs and walks. */
+  activities: { id: string; kind: 'run' | 'walk'; miles: number }[];
+  /** Extra from earlier days that rolled into this door. */
+  rolledIn: RolledMiles[];
+  /** Extra this day passed on, and to which date. */
+  rolledOut: number;
+  rolledOutTo: string | null;
+  /** Opened (or will open) thanks to rolled-in miles. */
+  coveredByRollover: boolean;
+  /** A future door already fully covered by rolled miles: it opens on its date. */
+  banked: boolean;
   status: 'done' | 'today' | 'open' | 'missed' | 'future';
 }
 
@@ -84,6 +100,8 @@ export interface AdventState {
   today: AdventDay | null;
   /** The day Start Run should target: today's if still open, otherwise null. */
   targetDay: AdventDay | null;
+  /** Every door finished on its own date (the Gold Wreath). */
+  allOnTime: boolean;
   /** Joined with doors already missed: how they can catch up (null when there is nothing to catch up). */
   catchUp: { manual: boolean; health: boolean; missed: number } | null;
 }
@@ -111,46 +129,40 @@ export function computeAdvent(now: Date, joinedYear: number | null, runs: RunLog
     phase = 'invite';
   }
 
-  // Counted miles: every run and walk (GPS, treadmill, manual, imported) dated Dec 1..31 of this year,
-  // added up per day, so a 2 mile walk and a 2 mile run on one day count as a 4 mile day.
-  const byDate = new Map<string, number>();
-  for (const r of runs) {
+  // Counted miles: every run and walk (GPS, treadmill, manual, imported) dated Dec 1..31 of this year.
+  // A day's activities add up, so a 2 mile walk and a 2 mile run on one day make a 4 mile day.
+  const acts: ChallengeActivity[] = [];
+  // Oldest first, so a day's runs list in the order they were done.
+  const ordered = [...runs].sort((a, b) => (a.startTime ?? a.date).localeCompare(b.startTime ?? b.date));
+  for (const r of ordered) {
     // After the launch year only Apple Health data counts, not runs typed in by hand.
     if (!manualBackfillAllowed(year) && r.source === 'manual' && !r.importedFrom) continue;
     if (r.date < dateKey(year, 12, 1) || r.date > dateKey(year, 12, 31)) continue;
-    byDate.set(r.date, (byDate.get(r.date) ?? 0) + r.distanceMeters / METERS_PER_MILE);
-  }
-  const decRuns = [...byDate.entries()]
-    .map(([date, miles]) => ({ date, miles }))
-    .sort((a, b) => a.date.localeCompare(b.date));
-
-  const days: AdventDay[] = ADVENT_MILES.map((miles, i) => ({
-    day: i + 1,
-    miles,
-    date: dateKey(year, 12, i + 1),
-    done: false,
-    madeUp: false,
-    status: 'future' as AdventDay['status'],
-  }));
-
-  // Assign each day's miles to a door, chronologically. A day's total fills its own day when it meets the
-  // distance; otherwise (or if that day is taken) it can make up the longest earlier open day it meets.
-  for (const r of decRuns) {
-    const runDay = Number(r.date.slice(8, 10));
-    const meets = (d: AdventDay) => !d.done && d.day <= Math.min(runDay, 24) && r.miles + TOLERANCE_MILES >= d.miles;
-    const own = days[runDay - 1];
-    let pick: AdventDay | undefined = own && meets(own) ? own : undefined;
-    if (!pick) {
-      pick = days.filter(meets).sort((a, b) => b.miles - a.miles)[0];
-    }
-    if (pick) {
-      pick.done = true;
-      pick.madeUp = pick.date !== r.date;
-      pick.doneOn = r.date;
-    }
+    acts.push({ id: r.id, date: r.date, miles: r.distanceMeters / METERS_PER_MILE, kind: r.runType === 'walk' ? 'walk' : 'run' });
   }
 
   const todayKey = dateKey(now.getFullYear(), month, day);
+  const results = runDailyChallenge(
+    ADVENT_MILES.map((miles, i) => ({ date: dateKey(year, 12, i + 1), miles })),
+    acts,
+    { today: todayKey, tolerance: TOLERANCE_MILES },
+  );
+  const days: AdventDay[] = results.map((r, i) => ({
+    day: i + 1,
+    miles: r.target,
+    date: r.date,
+    done: r.done,
+    progress: r.progress,
+    ownMiles: r.ownMiles,
+    activities: r.activities,
+    rolledIn: r.rolledIn,
+    rolledOut: r.rolledOut,
+    rolledOutTo: r.rolledOutTo,
+    coveredByRollover: r.coveredByRollover,
+    banked: r.covered && !r.done,
+    status: 'future' as AdventDay['status'],
+  }));
+
   for (const d of days) {
     if (d.done) d.status = 'done';
     else if (d.date === todayKey) d.status = 'today';
@@ -164,9 +176,10 @@ export function computeAdvent(now: Date, joinedYear: number | null, runs: RunLog
     phase,
     year,
     days,
-    totalMiles: decRuns.reduce((s, r) => s + r.miles, 0),
+    totalMiles: acts.reduce((s, a) => s + a.miles, 0),
     goalMiles: ADVENT_TOTAL_MILES,
     daysDone: days.filter((d) => d.done).length,
+    allOnTime: allDaysOnTime(results),
     today,
     targetDay: today && !today.done ? today : null,
     catchUp: joined && phase === 'active' && missed > 0 ? { manual: manualBackfillAllowed(year), health: true, missed } : null,
@@ -190,16 +203,18 @@ export const MEDAL_TIERS: { tier: MedalTier; label: string; blurb: string }[] = 
   { tier: 'bronze', label: 'Bronze', blurb: '50 miles' },
   { tier: 'silver', label: 'Silver', blurb: '75 miles' },
   { tier: 'gold', label: 'Gold', blurb: '100 miles' },
-  { tier: 'wreath', label: 'Gold Wreath', blurb: 'All 24 days' },
+  { tier: 'wreath', label: 'Gold Wreath', blurb: 'All 24 days on time' },
 ];
 
 /** Which medals this progress has earned. */
-export function earnedTiers(state: Pick<AdventState, 'totalMiles' | 'daysDone'>): MedalTier[] {
+export function earnedTiers(state: Pick<AdventState, 'totalMiles' | 'daysDone'> & { allOnTime?: boolean }): MedalTier[] {
   const out: MedalTier[] = [];
   if (state.totalMiles >= 50) out.push('bronze');
   if (state.totalMiles >= 75) out.push('silver');
   if (state.totalMiles >= 100) out.push('gold');
-  if (state.daysDone >= 24) out.push('wreath');
+  // Gold Wreath: all 24 doors finished on their own date (own miles or rolled miles banked in time).
+  // Miles roll forward only, so a door can't be finished late; a short or empty day loses it.
+  if (state.daysDone >= 24 && state.allOnTime !== false) out.push('wreath');
   return out;
 }
 

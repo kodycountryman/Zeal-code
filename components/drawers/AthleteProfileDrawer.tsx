@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, TextInput, Image, Platform, DeviceEventEmitter, TouchableOpacity, useWindowDimensions } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, StyleSheet, Pressable, TextInput, Image, Platform, DeviceEventEmitter, TouchableOpacity, useWindowDimensions, ActivityIndicator } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { CLOSE_DRAWERS_EVENT } from '@/components/drawers/BaseDrawer';
@@ -30,6 +30,8 @@ import InsightsSegments from '@/components/insights/InsightsSegments';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
+import { useSyncHealthNow } from '@/components/HealthAutoSync';
+import { useHealthSyncStatus } from '@/services/healthSync';
 import { withAlpha, WHITE } from '@/theme/color';
 import { iconSize, radius, space } from '@/theme/shape';
 import { FONT, TYPE_SIZE, text } from '@/theme/type';
@@ -185,6 +187,37 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
     ? `${Math.round(adventNow.totalMiles)}/${nextTier === 'bronze' ? 50 : nextTier === 'silver' ? 75 : 100} mi`
     : 'Advent Run';
 
+  // Quick Apple Health / Health Connect sync. Connecting and disconnecting stay in Settings.
+  const healthName = Platform.OS === 'ios' ? 'Apple Health' : 'Health Connect';
+  const { healthConnected } = useAppContext();
+  const syncHealthNow = useSyncHealthNow();
+  const healthSyncing = useHealthSyncStatus((s) => s.syncing);
+  const healthLastSyncAt = useHealthSyncStatus((s) => s.lastSyncAt);
+  const [syncingHere, setSyncingHere] = useState(false);
+  const syncBusy = syncingHere || healthSyncing;
+  const healthSubtitle = !healthConnected
+    ? 'Not connected. Set it up in Settings.'
+    : healthLastSyncAt ? `Last synced ${syncAgo(healthLastSyncAt)}` : 'Not synced yet';
+  const onSyncHealth = useCallback(async () => {
+    if (!hasPro) { showProGate('healthSync', openPaywall); return; }
+    if (!healthConnected) { onOpenSettings(); return; }
+    if (syncBusy) return;
+    setSyncingHere(true);
+    try {
+      const added = await syncHealthNow();
+      void notice(
+        added > 0 ? 'Synced' : 'Up to date',
+        added > 0
+          ? `Added ${added} new ${added === 1 ? 'workout' : 'workouts'} from ${healthName}.`
+          : 'No new workouts found. Anything Zeal already has is skipped.',
+      );
+    } catch {
+      void notice('Could not sync', `${healthName} didn't respond. Try again in a moment.`);
+    } finally {
+      setSyncingHere(false);
+    }
+  }, [hasPro, openPaywall, healthConnected, onOpenSettings, syncBusy, syncHealthNow, healthName]);
+
   const lockedRow = (gate: 'aboutMe' | 'insights') => (hasPro ? undefined : () => showProGate(gate, openPaywall));
   const crown = <PlatformIcon name="crown" size={iconSize.sm} color={PRO_GOLD} strokeWidth={2} />;
 
@@ -326,6 +359,18 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
               <InsightsLinkRow tab="awards" label="See awards in Insights" />
             </GroupedSection>
 
+            <GroupedSection>
+              <ListRow
+                label={`Sync ${healthName}`}
+                icon="heart-pulse"
+                subtitle={healthSubtitle}
+                trailing={syncBusy ? <ActivityIndicator /> : !hasPro ? crown : undefined}
+                chevron={!syncBusy && hasPro && !healthConnected}
+                onPress={() => void onSyncHealth()}
+                testID="profile-health-sync"
+              />
+            </GroupedSection>
+
             </View>
             </View>
             </View>
@@ -412,3 +457,14 @@ const styles = StyleSheet.create({
   medalLabel: { ...text.footnote, ...FONT.semibold, marginTop: space[1] },
   medalSub: { ...text.caption, marginTop: 1, maxWidth: 86, textAlign: 'center' },
 });
+
+/** "just now", "5 min ago", "3 h ago", "2 days ago". */
+function syncAgo(at: number): string {
+  const min = Math.max(0, Math.round((Date.now() - at) / 60000));
+  if (min < 1) return 'just now';
+  if (min < 60) return `${min} min ago`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `${h} h ago`;
+  const d = Math.round(h / 24);
+  return `${d} ${d === 1 ? 'day' : 'days'} ago`;
+}
