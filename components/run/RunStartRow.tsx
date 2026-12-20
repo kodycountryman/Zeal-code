@@ -20,14 +20,14 @@ interface Props {
   startLabel: string;
   /** Starting the Advent run: candy cane stripes, so you know which run you're starting. */
   candy: boolean;
-  /** The round hourglass, far left: run setup (intervals). Shown on every run. */
+  /** The round sliders button, far left: run setup (goal, intervals, routes). Shown on every run. */
   setup: { active: boolean; onPress: () => void };
 }
 
 export default function RunStartRow({ secondary, onStart, startLabel, candy, setup }: Props) {
   const { colors, accent } = useZealTheme();
   const glass = useNativeUI('controls') && isGlassButtonAvailable;
-  const setupLabel = setup.active ? 'Run setup, intervals on' : 'Run setup';
+  const setupLabel = setup.active ? 'Run setup, goal or intervals set' : 'Run setup';
   const start = () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     onStart();
@@ -37,7 +37,7 @@ export default function RunStartRow({ secondary, onStart, startLabel, candy, set
       {glass ? (
         // The same round glass button as the settings gear; the icon turns accent when intervals are on.
         <GlassButton
-          symbol={SF_SYMBOL_MAP.hourglass}
+          symbol={SF_SYMBOL_MAP['sliders-horizontal']}
           kind="secondary"
           diameter={BUTTON_HEIGHT}
           iconTint={setup.active ? accent : colors.text}
@@ -57,7 +57,7 @@ export default function RunStartRow({ secondary, onStart, startLabel, candy, set
             pressed && styles.pressed,
           ]}
         >
-          <PlatformIcon name="hourglass" size={18} color={setup.active ? accent : colors.text} />
+          <PlatformIcon name="sliders-horizontal" size={18} color={setup.active ? accent : colors.text} />
         </Pressable>
       )}
       {secondary ? (

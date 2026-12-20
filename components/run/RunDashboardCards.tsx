@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { Card } from '@/components/ui';
+import { GlassView } from '@/modules/zeal-glass-view/src';
 import RunMap from '@/components/run/RunMap';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
@@ -254,7 +255,7 @@ export function RunWeekTrend({
 
 /** Three small record tiles side by side; each opens the run that holds the record. */
 export function RunPRCards({ prs, units, onPress }: { prs: RunPR[]; units: RunUnits; onPress?: (runId: string) => void }) {
-  const { colors } = useZealTheme();
+  const { colors, isDark } = useZealTheme();
   const cells: { type: string; label: string }[] = [
     { type: 'fastest_mile', label: 'Fastest mile' },
     { type: 'fastest_5k', label: 'Fastest 5K' },
@@ -266,19 +267,20 @@ export function RunPRCards({ prs, units, onPress }: { prs: RunPR[]; units: RunUn
       {cells.map((c) => {
         const pr = prs.find((p) => p.type === c.type);
         return (
+          <GlassView key={c.type} intensity={isDark ? 70 : 55} tint={isDark ? 'dark' : 'light'} style={styles.prGlass}>
           <Pressable
-            key={c.type}
             onPress={pr ? () => onPress?.(pr.runId) : undefined}
             disabled={!pr || !onPress}
             accessibilityRole="button"
             testID={`run-record-${c.type}`}
-            style={({ pressed }) => [styles.prTile, { backgroundColor: colors.card }, pressed && styles.prPressed]}
+            style={({ pressed }) => [styles.prTile, pressed && styles.prPressed]}
           >
             <Text style={[styles.statLabel, { color: colors.textMuted, textAlign: 'center' }]} numberOfLines={1}>{c.label}</Text>
             <Text style={[styles.prValue, { color: colors.text, textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
               {pr ? (pr.unit === 'seconds' ? fmtTime(pr.value) : fmtDist(pr.value, units, 2)) : '—'}
             </Text>
           </Pressable>
+          </GlassView>
         );
       })}
     </View>
@@ -318,7 +320,8 @@ const styles = StyleSheet.create({
   barAxis: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
   axisText: { ...IOS_TEXT.caption1, ...FONT.regular },
   prRow: { flexDirection: 'row', gap: space[2] },
-  prTile: { flex: 1, borderRadius: radiusStep.r25, borderCurve: 'continuous', paddingVertical: space[3], paddingHorizontal: space[2], gap: 4, alignItems: 'center' },
+  prGlass: { flex: 1, borderRadius: radiusStep.r25, borderCurve: 'continuous', overflow: 'hidden' },
+  prTile: { paddingVertical: space[3], paddingHorizontal: space[2], gap: 4, alignItems: 'center' },
   prPressed: { opacity: 0.7 },
   prValue: { fontSize: TYPE_SIZE.title3, lineHeight: 24, ...FONT.bold },
 });

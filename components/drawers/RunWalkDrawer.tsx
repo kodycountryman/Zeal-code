@@ -5,7 +5,7 @@ import { StyleSheet, Text } from 'react-native';
 import { useZealTheme } from '@/context/AppContext';
 import { space, text } from '@/theme';
 import Drawer from '@/components/ui/Drawer';
-import { GroupedSection, ListRow, MenuRow, OptionRow, SliderRow, SwitchRow } from '@/components/drawers/GroupedList';
+import { GroupedSection, MenuRow, OptionRow, SliderRow, SwitchRow } from '@/components/drawers/GroupedList';
 import {
   DEFAULT_RUN_WALK,
   RUN_WALK_LIMITS,
@@ -30,12 +30,6 @@ interface Props {
   onIntervalsOnChange: (on: boolean) => void;
   /** The voice-cue setting (the same one as in Run Settings). */
   onVoiceChange: (on: boolean) => void;
-  /** Idle only: open the route planner / the saved routes. */
-  onPlanRoute?: () => void;
-  onSavedRoutes?: () => void;
-  /** The route picked for this run (guided turns), with a way to drop it. */
-  chosenRoute?: { name: string; distanceLabel: string } | null;
-  onClearRoute?: () => void;
   onClose: () => void;
   settings: RunWalkSettings | undefined;
   onSave: (settings: RunWalkSettings) => void;
@@ -54,7 +48,7 @@ interface Props {
   };
 }
 
-export default function RunWalkDrawer({ visible, intervalsOn, intervalsForced, onIntervalsOnChange, onVoiceChange, onPlanRoute, onSavedRoutes, chosenRoute, onClearRoute, onClose, settings, onSave, units, voiceOn, planHasIntervals, live }: Props) {
+export default function RunWalkDrawer({ visible, intervalsOn, intervalsForced, onIntervalsOnChange, onVoiceChange, onClose, settings, onSave, units, voiceOn, planHasIntervals, live }: Props) {
   const [draft, setDraft] = useState(settings ?? DEFAULT_RUN_WALK);
   const [custom, setCustom] = useState(false);
   const [liveOn, setLiveOn] = useState(false);
@@ -91,7 +85,7 @@ export default function RunWalkDrawer({ visible, intervalsOn, intervalsForced, o
   const selected = custom ? -1 : presetIndex(draft);
 
   return (
-    <Drawer visible={visible} onClose={close} title={live ? 'Adjust Run' : 'Run Setup'} onDone={close} doneTestID="run-walk-done" expand>
+    <Drawer visible={visible} onClose={close} title={live ? 'Adjust Run' : 'Intervals'} onDone={close} doneTestID="run-walk-done" expand>
       <GroupedSection
         title="Intervals"
         footer={live
@@ -175,18 +169,6 @@ export default function RunWalkDrawer({ visible, intervalsOn, intervalsForced, o
               step={0.5}
               onValueChange={setGoalUnits}
             />
-          ) : null}
-        </GroupedSection>
-      ) : null}
-
-      {!live && onPlanRoute ? (
-        <GroupedSection title="Routes" footer="Plan a loop or a route on the map. Loops and saved routes are part of Zeal Pro.">
-          {chosenRoute ? (
-            <ListRow icon="flag" label={chosenRoute.name} subtitle={`${chosenRoute.distanceLabel} · turn by turn on your next run`} value="Remove" onPress={() => onClearRoute?.()} testID="run-setup-chosen-route" />
-          ) : null}
-          <ListRow icon="compass" label="Plan a route" chevron onPress={() => { close(); onPlanRoute(); }} testID="run-setup-plan-route" />
-          {onSavedRoutes ? (
-            <ListRow icon="bookmark" label="Saved routes" chevron onPress={() => { close(); onSavedRoutes(); }} testID="run-setup-saved-routes" />
           ) : null}
         </GroupedSection>
       ) : null}

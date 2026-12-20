@@ -42,7 +42,8 @@ import InsightsDrawer from '@/components/drawers/InsightsDrawer';
 import SettingsDrawer from '@/components/drawers/SettingsDrawer';
 import ColorThemeDrawer from '@/components/drawers/ColorThemeDrawer';
 import EquipmentDrawer from '@/components/drawers/EquipmentDrawer';
-import AmbientGlow from '@/components/AmbientGlow';
+import { useHasNativeHeader } from '@/components/nativeHeaderContext';
+import WorkoutBackdrop, { useBackdropColor } from '@/components/workout/WorkoutBackdrop';
 import RestTimerPill from '@/components/RestTimerPill';
 import PartnerRestPill from '@/components/PartnerRestPill';
 import { usePartnerStore, usePartnerSession, startPartnerRest } from '@/services/partners';
@@ -2354,6 +2355,9 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   const totalExercises = workout?.workout.length ?? 0;
   const currentStyle = workout?.style ?? ctx.workoutStyle;
   const currentAccent = styleTint(themeLook, accent, WORKOUT_STYLE_COLORS[currentStyle]);
+  const hasNativeHeader = useHasNativeHeader();
+  const setBackdropColor = useBackdropColor((st) => st.set);
+  useEffect(() => { setBackdropColor(currentAccent); }, [currentAccent, setBackdropColor]);
 
   const hasCardio = ctx.addCardio && (workout?.cardio.length ?? 0) > 0;
   if (workout) {
@@ -4157,8 +4161,8 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   });
 
   return (
-    <View ref={dragRootRef} collapsable={false} style={[styles.root, { backgroundColor: colors.background }]}>
-      <AmbientGlow color={currentAccent} opacity={0.06} />
+    <View ref={dragRootRef} collapsable={false} style={[styles.root, { backgroundColor: hasNativeHeader ? 'transparent' : colors.background }]}>
+      {hasNativeHeader ? null : <WorkoutBackdrop color={currentAccent} />}
       <ThemeBackground />
 
       <SafeAreaView edges={['top']}>

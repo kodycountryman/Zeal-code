@@ -1,3 +1,4 @@
+import { StatusStripBackdrop } from '@/components/workout/WorkoutBackdrop';
 import React, { useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +12,7 @@ import { NativeHeaderContext } from '@/components/nativeHeaderContext';
 import { useNavBarPhoto } from '@/components/useNavBarPhoto';
 import { useAppContext, useZealTheme } from '@/context/AppContext';
 import { IS_IOS_27 } from '@/constants/platform';
+import { withAlpha } from '@/theme/color';
 import { text } from '@/theme/type';
 
 // Standard iOS navigation bar height (below the status bar), used until the
@@ -41,6 +43,8 @@ interface NativeHeaderScreenProps {
   leftTitle?: string;
   /** Replaces the title with a custom view (e.g. a live timer). Same native-view caveat as `right`. */
   center?: React.ReactNode;
+  /** The screen draws its own backdrop up under the bar, so the bar paints no band of its own. */
+  transparentBar?: boolean;
   children: React.ReactNode;
 }
 
@@ -58,7 +62,7 @@ interface NativeHeaderScreenProps {
  * dropped the first time after the bar rebuilt itself (e.g. when the user's
  * name loaded into the title).
  */
-export default function NativeHeaderScreen({ inline, title, onAvatarPress, leftTitle, right, center, children }: NativeHeaderScreenProps) {
+export default function NativeHeaderScreen({ inline, title, onAvatarPress, leftTitle, right, center, transparentBar, children }: NativeHeaderScreenProps) {
   const { colors } = useZealTheme();
   const { userPhotoUri } = useAppContext();
   const insets = useSafeAreaInsets();
@@ -119,7 +123,7 @@ export default function NativeHeaderScreen({ inline, title, onAvatarPress, leftT
             hideShadow: true,
             translucent: true,
             // Keep the theme's own background behind the bar (bar items stay glass).
-            backgroundColor: colors.background,
+            backgroundColor: transparentBar ? withAlpha(colors.background, 0.004) : colors.background,
             headerLeftBarButtonItems: leftItems,
             // Keyed by title: when the title changes the bar rebuilds its items, and
             // remounting this gives it fresh native layout.
@@ -136,6 +140,7 @@ export default function NativeHeaderScreen({ inline, title, onAvatarPress, leftT
           }}
         >
           <View style={[styles.content, { backgroundColor: colors.background, paddingTop: barExtra + BAR_CONTENT_GAP }]}>
+            {transparentBar ? <StatusStripBackdrop /> : null}
             {children}
             {barPhoto.node}
           </View>

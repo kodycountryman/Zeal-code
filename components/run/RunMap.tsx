@@ -387,15 +387,6 @@ export default function RunMap({ bare = false, controlsTop, onSettings, controls
               </TouchableOpacity>
             </MapGlassButton>
           ) : null}
-          {interactive && Math.abs(((mapHeading + 180) % 360 + 360) % 360 - 180) > 2 ? (
-            <View style={{ transform: [{ rotate: `${-mapHeading}deg` }] }}>
-              <MapGlassButton symbol="location.north.fill" onPress={faceNorth} testID="run-map-north" diameter={CONTROL_SIZE}>
-                <TouchableOpacity style={[styles.fallbackBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={faceNorth} accessibilityRole="button" accessibilityLabel="Face north" testID="run-map-north">
-                  <PlatformIcon name="compass" size={16} color={accent} />
-                </TouchableOpacity>
-              </MapGlassButton>
-            </View>
-          ) : null}
         </View>
       ) : (
         <>

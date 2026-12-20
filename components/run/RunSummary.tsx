@@ -171,8 +171,8 @@ export default function RunSummary({
             { label: 'time', value: timeDisplay },
             { label: `avg pace /${units === 'metric' ? 'km' : 'mi'}`, value: paceDisplay },
             { label: 'kcal', value: log.calories != null ? String(log.calories) : '—' },
-          ].map((t) => (
-            <View key={t.label} style={[styles.tile, { backgroundColor: fill }]}>
+          ].map((t, i) => (
+            <View key={t.label} style={[styles.tile, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: divider }]}>
               <Text style={[styles.tileValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>{t.value}</Text>
               <Text style={[text.caption, { color: colors.textMuted }]}>{t.label}</Text>
             </View>
@@ -354,8 +354,8 @@ const styles = StyleSheet.create({
   bigDistance: { ...text.runHero },
   bigUnit: { fontSize: TYPE_SIZE.title, fontWeight: '600' },
   mapCard: { height: 250, borderRadius: radiusStep.r26, overflow: 'hidden', marginTop: space[4] },
-  tiles: { flexDirection: 'row', gap: 10, marginTop: space[3] },
-  tile: { flex: 1, borderRadius: radius.group, paddingVertical: space[2], paddingHorizontal: space[2], alignItems: 'center' },
+  tiles: { flexDirection: 'row', marginTop: space[4], paddingVertical: space[2] },
+  tile: { flex: 1, paddingHorizontal: space[2], gap: space[1], alignItems: 'center' },
   tileValue: { ...text.statNumber },
   sectionLabel: { ...text.headline, marginTop: drawerNative.sectionGap, marginBottom: 10, marginLeft: drawerNative.rowPaddingH },
   group: { borderRadius: radiusStep.r22, overflow: 'hidden' },

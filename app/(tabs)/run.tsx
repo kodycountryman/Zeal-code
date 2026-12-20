@@ -55,8 +55,10 @@ import { nextPlannedSession } from '@/services/workoutSession';
 import { GlassView } from '@/modules/zeal-glass-view/src';
 import NativeHeaderScreen from '@/components/NativeHeaderScreen';
 import { GlassButton } from '@/modules/zeal-native-sheet/src';
-import IntervalRunner from '@/components/run/IntervalRunner';
+import IntervalRunner, { IntervalWash } from '@/components/run/IntervalRunner';
 import RunWalkDrawer from '@/components/drawers/RunWalkDrawer';
+import RunSetupDrawer from '@/components/drawers/RunSetupDrawer';
+import { DEFAULT_RUN_GOAL, goalSummary, goalTargets, type RunGoal } from '@/services/runGoal';
 import LiveRunSettingsDrawer from '@/components/drawers/LiveRunSettingsDrawer';
 import VoiceDrawer from '@/components/drawers/VoiceDrawer';
 import { DEFAULT_RUN_WALK, clock, distanceLabel, runWalkSummary } from '@/services/runWalk';
@@ -310,6 +312,9 @@ function RunScreen() {
   const [badgeQueue, setBadgeQueue] = useState<RunBadge[]>([]);
   const [runSettingsVisible, setRunSettingsVisible] = useState(false);
   const [runWalkVisible, setRunWalkVisible] = useState(false);
+  // Run Setup: the goal for the next run (reset to a free run once it starts) and its drawer.
+  const [runSetupVisible, setRunSetupVisible] = useState(false);
+  const [startGoal, setStartGoal] = useState<RunGoal>(DEFAULT_RUN_GOAL);
   // Live-run settings hub: each row opens its drawer, and closing that drawer returns here.
   const [liveHubVisible, setLiveHubVisible] = useState(false);
   const [liveVoiceVisible, setLiveVoiceVisible] = useState(false);
@@ -325,6 +330,7 @@ function RunScreen() {
   const openPlanner = (route?: PlannedRoute | null) => {
     setMapExpanded(false);
     setRunWalkVisible(false);
+    setRunSetupVisible(false);
     setHistoryDrawerVisible(false);
     setOpenRunId(null);
     setSavedRoutesVisible(false);
@@ -337,6 +343,7 @@ function RunScreen() {
   const openSavedRoutes = () => {
     setPlannerVisible(false);
     setRunWalkVisible(false);
+    setRunSetupVisible(false);
     if (plannerTimer.current) clearTimeout(plannerTimer.current);
     plannerTimer.current = setTimeout(() => setSavedRoutesVisible(true), duration.slow + duration.quick);
   };
@@ -490,6 +497,11 @@ function RunScreen() {
       if (linked) chooseGuidedRoute(linked);
     }
 
+    // A goal chosen in Run Setup wins over the plan's own target for this run.
+    const goalPick = goalTargets(startGoal, run.preferences.units);
+    if (goalPick.targetDistanceMeters !== undefined) targetDistanceMeters = goalPick.targetDistanceMeters;
+    if (goalPick.targetPaceSecondsPerMeter !== undefined) targetPaceSecondsPerMeter = goalPick.targetPaceSecondsPerMeter;
+
     const ok = await run.startRun({
       runType: planLinkedRunType,
       runWalk: intervalsOn,
@@ -498,6 +510,7 @@ function RunScreen() {
       targetDistanceMeters,
       targetPaceSecondsPerMeter,
       prescription: isTodayRunDay ? todayPrescription ?? undefined : undefined,
+      targetDurationSeconds: goalPick.targetDurationSeconds,
       source: isTreadmill ? 'treadmill' : 'gps',
       treadmillInitialSpeedMps: isTreadmill ? TREADMILL_DEFAULT_SPEED_MPS : undefined,
     });
@@ -506,6 +519,7 @@ function RunScreen() {
     if (ok) {
       if (planLinkedRunType === 'walk') setSelectedRunType(lastRunTypeRef.current);
       setIntervalsOn(false);
+      setStartGoal(DEFAULT_RUN_GOAL);
     }
     if (!ok) {
       // Treadmill failures are extremely rare (no permissions in play); only
@@ -787,9 +801,11 @@ function RunScreen() {
   // Today's plan intervals win; otherwise they're on from Run Setup or the Intervals run type.
   const intervalsActive = planHasIntervals || intervalsOn || selectedRunType === 'interval';
   // The lengths shown in the start card (a plan's own intervals are described by its note).
-  const intervalsText = intervalsActive && !planHasIntervals
+  const intervalsOnly = intervalsActive && !planHasIntervals
     ? runWalkSummary(runWalk ?? DEFAULT_RUN_WALK, run.preferences.units).replace(' · until you end', '')
     : undefined;
+  const goalLine = goalSummary(startGoal, run.preferences.units);
+  const intervalsText = [goalLine, intervalsOnly].filter(Boolean).join(' · ') || undefined;
 
   const startRow = run.status === 'idle' ? (
     <RunStartRow
@@ -812,7 +828,7 @@ function RunScreen() {
       onStart={() => { void handleStart(); }}
       startLabel={startLabel}
       candy={adventStart}
-      setup={{ active: intervalsActive, onPress: () => setRunWalkVisible(true) }}
+      setup={{ active: intervalsActive || startGoal.kind !== 'free', onPress: () => setRunSetupVisible(true) }}
     />
   ) : null;
 
@@ -903,10 +919,36 @@ function RunScreen() {
     />
   );
 
+  // Run Setup -> Intervals and back; a beat between, since iOS drops a sheet opened mid-exit.
+  const setupHop = (open: () => void) => {
+    setRunSetupVisible(false);
+    hubTimer.current = setTimeout(open, duration.slow + duration.quick);
+  };
+  const runSetupDrawer = (
+    <RunSetupDrawer
+      visible={runSetupVisible}
+      onClose={() => setRunSetupVisible(false)}
+      units={run.preferences.units}
+      goal={startGoal}
+      onGoalChange={setStartGoal}
+      intervalsValue={planHasIntervals ? 'Plan' : intervalsActive ? (intervalsOnly ?? 'On') : 'Off'}
+      onOpenIntervals={() => setupHop(() => setRunWalkVisible(true))}
+      onPlanRoute={() => openPlanner()}
+      onSavedRoutes={() => (hasPro ? openSavedRoutes() : showProGate('routePlanner', openPaywall))}
+      chosenRoute={guided.route ? { name: guided.route.name || 'Planned route', distanceLabel: formatRouteDistance(guided.route.distanceMeters, run.preferences.units) } : null}
+      onClearRoute={() => chooseGuidedRoute(null)}
+    />
+  );
+
   const runWalkDrawer = (
     <RunWalkDrawer
       visible={runWalkVisible}
-      onClose={() => { const fromHub = isActive; setRunWalkVisible(false); if (fromHub) backToHub(); }}
+      onClose={() => {
+        const fromHub = isActive;
+        setRunWalkVisible(false);
+        if (fromHub) backToHub();
+        else hubTimer.current = setTimeout(() => setRunSetupVisible(true), duration.slow + duration.quick);
+      }}
       settings={runWalk}
       onSave={(next) => run.updatePreferences({ runWalk: next })}
       units={run.preferences.units}
@@ -916,10 +958,6 @@ function RunScreen() {
       intervalsForced={selectedRunType === 'interval'}
       onIntervalsOnChange={setIntervalsOn}
       onVoiceChange={(on) => run.updatePreferences({ audioCuesEnabled: on })}
-      onPlanRoute={() => openPlanner()}
-      onSavedRoutes={() => (hasPro ? openSavedRoutes() : showProGate('routePlanner', openPaywall))}
-      chosenRoute={guided.route ? { name: guided.route.name || 'Planned route', distanceLabel: formatRouteDistance(guided.route.distanceMeters, run.preferences.units) } : null}
-      onClearRoute={() => chooseGuidedRoute(null)}
       live={isActive ? {
         active: !!run.intervalSnapshot?.hasIntervals,
         goalMeters: run.liveMetrics.goalMeters ?? null,
@@ -999,6 +1037,7 @@ function RunScreen() {
             style={styles.liveGlow}
           />
         )}
+        <IntervalWash />
         <SafeAreaView edges={['top']} style={{ flex: 1 }} pointerEvents="box-none">
           {/* No header while running: the map runs to the top of the screen. */}
           {/* A guided run: the next turn sits above the map. */}
@@ -1062,6 +1101,8 @@ function RunScreen() {
                 winter={wrapActive}
                 doorTargetMiles={wrapActive ? wrapTarget : null}
                 goalMeters={run.liveMetrics.goalMeters}
+                goalSeconds={run.liveMetrics.goalSeconds}
+                targetPaceSecondsPerMeter={run.liveMetrics.goalPaceSecondsPerMeter ?? undefined}
                 dense={denseLive}
               />
             </Snowy>
@@ -1094,6 +1135,7 @@ function RunScreen() {
           />
         </SafeAreaView>
         {runWalkDrawer}
+      {runSetupDrawer}
         {postRunDrawer}
         {liveHubDrawers}
         <ExpandedMapModal
@@ -1382,6 +1424,7 @@ function RunScreen() {
 
       {/* Run settings — units, auto-pause, audio (nested), HR, mileage goal */}
       {runWalkDrawer}
+      {runSetupDrawer}
         {postRunDrawer}
 
       <RunSettingsDrawer

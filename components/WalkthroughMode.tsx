@@ -1,4 +1,5 @@
 import { PartnerRestTime } from '@/components/PartnerRestPill';
+import WorkoutBackdrop from '@/components/workout/WorkoutBackdrop';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFirstTimeTour, useTourTarget } from '@/context/AppTourContext';
 import SpotlightTour from '@/components/tour/SpotlightTour';
@@ -376,6 +377,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
         // A touch above the home-swipe edge so Log Set and the dots aren't hit by accident.
         paddingBottom: Math.max(insets.bottom, 12) + space[3],
       }]}>
+        <WorkoutBackdrop color={accent} />
         {/* ── Header: elapsed time and the List button, top right ── */}
         <View style={styles.header}>
           {/* Elapsed sits just left of the mode switch, no pill around it. */}

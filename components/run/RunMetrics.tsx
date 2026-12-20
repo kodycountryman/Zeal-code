@@ -28,6 +28,8 @@ interface Props {
   doorTargetMiles?: number | null;
   /** Any run goal in meters (plan day target, etc.). Shows progress, then "Goal reached" while the run keeps going. */
   goalMeters?: number | null;
+  /** A time goal in seconds; the bar fills with elapsed time when there is no distance goal. */
+  goalSeconds?: number | null;
 }
 
 function formatDuration(totalSeconds: number): string {
@@ -72,6 +74,7 @@ export default function RunMetrics({
   winter = false,
   doorTargetMiles = null,
   goalMeters = null,
+  goalSeconds = null,
 }: Props) {
   const { colors, accent } = useZealTheme();
 
@@ -92,8 +95,9 @@ export default function RunMetrics({
 
   // Advent door (miles) takes precedence; otherwise any run goal. Shown in the runner's units.
   const goalM = doorTargetMiles ? doorTargetMiles * METERS_PER_MILE : goalMeters && goalMeters > 0 ? goalMeters : null;
-  const goalFrac = goalM ? Math.min(1, distanceMeters / goalM) : 0;
-  const goalDone = !!goalM && distanceMeters >= goalM;
+  const timeGoal = !goalM && goalSeconds && goalSeconds > 0 ? goalSeconds : null;
+  const goalFrac = goalM ? Math.min(1, distanceMeters / goalM) : timeGoal ? Math.min(1, elapsedSeconds / timeGoal) : 0;
+  const goalDone = goalM ? distanceMeters >= goalM : !!timeGoal && elapsedSeconds >= timeGoal;
   const goalInUnits = goalM ? goalM / (units === 'metric' ? METERS_PER_KM : METERS_PER_MILE) : 0;
   const goalLabel = goalM ? (Number.isInteger(Math.round(goalInUnits * 10) / 10) ? String(Math.round(goalInUnits * 10) / 10) : goalInUnits.toFixed(1)) : '';
   const goalUnit = units === 'metric' ? 'km' : 'mi';
@@ -125,7 +129,10 @@ export default function RunMetrics({
   const unitLabel = units === 'metric' ? 'km' : 'mi';
   const barColor = goalDone ? SEMANTIC.success : doorTargetMiles ? swatch.gold300 : accent;
   const dim = isPaused ? colors.textMuted : colors.text;
-  const goalText = doorTargetMiles
+  const timeGoalLabel = timeGoal ? `${Math.round(timeGoal / 60)} min` : '';
+  const goalText = timeGoal
+    ? (goalDone ? `Goal reached · ${timeGoalLabel}` : `${Math.round(goalFrac * 100)}% of goal`)
+    : doorTargetMiles
     ? (goalDone ? `Door opened · ${goalLabel} mi` : `${Math.round(goalFrac * 100)}% of today's ${goalLabel} mi door`)
     : (goalDone ? `Goal reached · ${goalLabel} ${goalUnit}` : `${Math.round(goalFrac * 100)}% of goal`);
 
@@ -155,6 +162,7 @@ export default function RunMetrics({
         </View>
         <Text style={[styles.avg, { color: colors.textSecondary }]}>
           Avg <Text style={{ color: colors.text, ...FONT.semibold }}>{avgPace}</Text> /{unitLabel}
+          {targetPaceSecondsPerMeter ? <Text>{`  ·  Target ${formatPaceDisplay(targetPaceSecondsPerMeter, units)} /${unitLabel}`}</Text> : null}
         </Text>
       </View>
 
@@ -175,14 +183,14 @@ export default function RunMetrics({
         </View>
       </View>
 
-      {goalM ? (
+      {goalM || timeGoal ? (
         <View accessible accessibilityRole="progressbar" accessibilityLabel={goalText}>
           <View style={styles.track}>
             <View style={[styles.fill, { width: `${goalFrac * 100}%`, backgroundColor: barColor }]} />
           </View>
           <View style={styles.goalRow}>
             <Text style={[styles.goalText, { color: goalDone ? SEMANTIC.success : colors.textSecondary }]}>{goalText}</Text>
-            <Text style={[styles.goalText, { color: colors.textSecondary }]}>{goalLabel} {goalUnit}</Text>
+            <Text style={[styles.goalText, { color: colors.textSecondary }]}>{timeGoal ? timeGoalLabel : `${goalLabel} ${goalUnit}`}</Text>
           </View>
         </View>
       ) : null}

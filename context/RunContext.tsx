@@ -342,6 +342,12 @@ export const [RunProvider, useRun] = createContextHook(() => {
   const [goalMeters, setGoalMeters] = useState<number | null>(null);
   /** Whether the "goal reached" cue has fired this run (once; the run keeps tracking after). */
   const goalAnnouncedRef = useRef<boolean>(false);
+  /** A time goal in seconds, and whether its "time is up" cue has fired. */
+  const targetSecondsRef = useRef<number | null>(null);
+  const timeGoalAnnouncedRef = useRef<boolean>(false);
+  const [goalSeconds, setGoalSeconds] = useState<number | null>(null);
+  /** The target pace of the run in progress, for showing it next to your pace. */
+  const [goalPace, setGoalPace] = useState<number | null>(null);
   /** Target pace in seconds-per-meter (drives pace alerts). */
   const targetPaceSecPerMeterRef = useRef<number | null>(null);
   const prevResetTokenRef = useRef<number>(app.newUserResetToken);
@@ -397,6 +403,10 @@ export const [RunProvider, useRun] = createContextHook(() => {
     targetDistanceMetersRef.current = null;
     setGoalMeters(null);
     targetPaceSecPerMeterRef.current = null;
+    targetSecondsRef.current = null;
+    timeGoalAnnouncedRef.current = false;
+    setGoalSeconds(null);
+    setGoalPace(null);
   }, []);
 
   useEffect(() => {
@@ -614,6 +624,14 @@ export const [RunProvider, useRun] = createContextHook(() => {
         void runAudioService.speakGoalReached(snap.totalDistanceMeters, preferences.units);
       }
 
+      // Time goal up: one cue, then the run keeps recording.
+      const timeTarget = targetSecondsRef.current;
+      if (timeTarget !== null && !timeGoalAnnouncedRef.current && runTrackingService.getElapsedSeconds() >= timeTarget) {
+        timeGoalAnnouncedRef.current = true;
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        void runAudioService.speak('Time goal reached.', 'milestone');
+      }
+
       // Pace alert — compares current instantaneous pace vs target
       const targetPace = targetPaceSecPerMeterRef.current;
       const currentPace = snap.currentPaceSecondsPerMeter;
@@ -787,6 +805,8 @@ export const [RunProvider, useRun] = createContextHook(() => {
     targetDistanceMeters?: number;
     /** Optional target pace in seconds per meter for pace alerts. */
     targetPaceSecondsPerMeter?: number;
+    /** Optional time goal in seconds (a cue when it is up; the run keeps recording). */
+    targetDurationSeconds?: number;
     /** Optional plan-day prescription — if it has `intervals`, the engine loads. */
     prescription?: DayPrescription;
     /** Source mode: 'gps' (default, outdoor) or 'treadmill' (indoor, no GPS) */
@@ -825,6 +845,10 @@ export const [RunProvider, useRun] = createContextHook(() => {
     targetDistanceMetersRef.current = options?.targetDistanceMeters ?? null;
     setGoalMeters(options?.targetDistanceMeters ?? null);
     targetPaceSecPerMeterRef.current = options?.targetPaceSecondsPerMeter ?? null;
+    setGoalPace(options?.targetPaceSecondsPerMeter ?? null);
+    targetSecondsRef.current = options?.targetDurationSeconds ?? null;
+    timeGoalAnnouncedRef.current = false;
+    setGoalSeconds(options?.targetDurationSeconds ?? null);
 
     // A plan day with its own intervals wins; otherwise your run/walk, on an Intervals run
     // or any run where you turned it on.
@@ -1220,6 +1244,9 @@ export const [RunProvider, useRun] = createContextHook(() => {
     targetDistanceMetersRef.current = null;
     setGoalMeters(null);
     targetPaceSecPerMeterRef.current = null;
+    targetSecondsRef.current = null;
+    setGoalSeconds(null);
+    setGoalPace(null);
     setActiveRunId(null);
     setActiveRunStartTime(null);
     setActivePlanDayId(undefined);
@@ -1387,10 +1414,12 @@ export const [RunProvider, useRun] = createContextHook(() => {
       splits: snapshot?.splits ?? [],
       routePointCount: snapshot?.routePointCount ?? 0,
       goalMeters,
+      goalSeconds,
+      goalPaceSecondsPerMeter: goalPace,
     };
   // tick is intentionally a dep so elapsed seconds updates every second
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [snapshot, status, tick, goalMeters]);
+  }, [snapshot, status, tick, goalMeters, goalSeconds, goalPace]);
 
   // ─── Stats ─────────────────────────────────────────────────────────────
 

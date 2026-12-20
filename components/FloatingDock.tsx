@@ -45,6 +45,7 @@ import { useRunDock } from '@/services/runDock';
 import { useCommunityEnabled } from '@/services/breakers';
 import { dockDestinations, destinationKey } from '@/components/dock/destinations';
 import { PlatformIcon } from '@/components/PlatformIcon';
+import TwoPlateDumbbell from '@/components/icons/TwoPlateDumbbell';
 import { PRO_GOLD, PRO_LOCKED_OPACITY } from '@/services/proGate';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useZealTheme } from '@/context/AppContext';
@@ -556,10 +557,14 @@ const DockTab = React.forwardRef<any, DockTabProps>(function DockTab(
       <View style={[styles.tabContent, contentShiftX ? { transform: [{ translateX: contentShiftX }] } : undefined]}>
         <Animated.View style={[styles.iconStack, iconContainerStyle]}>
           <Animated.View style={[StyleSheet.absoluteFillObject as any, styles.iconCenter, inactiveIconStyle]}>
-            <PlatformIcon name={tab.iconName} size={22} color={inactiveIconColor} strokeWidth={1.8} fill={tab.key === 'run' ? undefined : inactiveIconColor} />
+            {tab.key === 'train'
+              ? <TwoPlateDumbbell size={24} color={inactiveIconColor} />
+              : <PlatformIcon name={tab.iconName} size={22} color={inactiveIconColor} strokeWidth={1.8} fill={tab.key === 'run' ? undefined : inactiveIconColor} />}
           </Animated.View>
           <Animated.View style={[StyleSheet.absoluteFillObject as any, styles.iconCenter, activeIconStyle]}>
-            <PlatformIcon name={tab.iconName} size={22} color={accent} strokeWidth={2} fill={tab.key === 'run' ? undefined : accent} />
+            {tab.key === 'train'
+              ? <TwoPlateDumbbell size={24} color={accent} />
+              : <PlatformIcon name={tab.iconName} size={22} color={accent} strokeWidth={2} fill={tab.key === 'run' ? undefined : accent} />}
           </Animated.View>
         </Animated.View>
       </View>

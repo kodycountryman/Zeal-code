@@ -130,6 +130,7 @@ export default function TrainScreen() {
       leftTitle="Workout"
       onAvatarPress={openWorkoutProfileDrawer}
       right={controls}
+      transparentBar
     >
       <WorkoutScreen headerRight={controls} />
     </NativeHeaderScreen>

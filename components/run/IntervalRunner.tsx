@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import Drawer from '@/components/ui/Drawer';
 import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
-import Svg, { Circle } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { Card } from '@/components/ui';
@@ -10,7 +10,7 @@ import { useRun } from '@/context/RunContext';
 import { type SegmentType } from '@/services/intervalEngine';
 import { distanceLabel } from '@/services/runWalk';
 import { FONT, TYPE_SIZE } from '@/theme/type';
-import { SEMANTIC, white, black } from '@/theme/color';
+import { SEMANTIC, white, black, accentSoft } from '@/theme/color';
 import { swatch } from '@/theme/palette';
 import { space, text } from '@/theme';
 import { radiusStep, radius as shapeRadius } from '@/theme/shape';
@@ -39,46 +39,6 @@ function formatTime(seconds: number): string {
 function formatMeters(meters: number): string {
   if (meters >= 1000) return `${(meters / 1000).toFixed(meters % 1000 === 0 ? 0 : 1)} km`;
   return `${Math.round(meters)} m`;
-}
-
-interface SegmentProgressRingProps {
-  size: number;
-  stroke: number;
-  /** Progress 0..1 */
-  progress: number;
-  color: string;
-  trackColor: string;
-}
-
-function SegmentProgressRing({ size, stroke, progress, color, trackColor }: SegmentProgressRingProps) {
-  const radius = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const dashOffset = circumference * (1 - Math.min(1, Math.max(0, progress)));
-
-  return (
-    <Svg width={size} height={size}>
-      <Circle
-        cx={size / 2}
-        cy={size / 2}
-        r={radius}
-        stroke={trackColor}
-        strokeWidth={stroke}
-        fill="none"
-      />
-      <Circle
-        cx={size / 2}
-        cy={size / 2}
-        r={radius}
-        stroke={color}
-        strokeWidth={stroke}
-        fill="none"
-        strokeLinecap="round"
-        strokeDasharray={circumference}
-        strokeDashoffset={dashOffset}
-        transform={`rotate(-90 ${size / 2} ${size / 2})`}
-      />
-    </Svg>
-  );
 }
 
 /** `dense` is for short screens: a smaller ring and no "Next" line. */
@@ -112,78 +72,71 @@ export default function IntervalRunner({ dense = false }: { dense?: boolean }) {
   const seg = snap.currentSegment;
   if (!seg) return null;
 
-  const color = SEGMENT_COLORS[seg.type];
   const runWalk = snap.source === 'runwalk';
-  const roundText = runWalk && seg.repNumber
-    ? `ROUND ${seg.repNumber}${seg.totalReps ? ` / ${seg.totalReps}` : ''}`
-    : seg.repNumber && seg.totalReps ? `REP ${seg.repNumber} / ${seg.totalReps}` : `${snap.currentSegmentIndex + 1} / ${snap.totalSegments}`;
+  const color = runWalk ? (seg.type === 'work' ? accent : SEMANTIC.success) : SEGMENT_COLORS[seg.type];
   const trackColor = isDark ? white(0.08) : black(0.06);
 
   // Compute progress + countdown text based on segment mode
-  let progress = 0;
   let countdownText = '';
-  let countdownSubText = '';
   if (seg.mode === 'time' && seg.durationSeconds) {
-    progress = snap.elapsedInCurrentSec / seg.durationSeconds;
     countdownText = formatTime(snap.remainingInCurrentSec);
-    countdownSubText = 'remaining';
   } else if (seg.mode === 'distance' && seg.distanceMeters) {
-    progress = snap.elapsedInCurrentMeters / seg.distanceMeters;
     // Your own run/walk counts down in your unit; plan intervals are written in meters.
     countdownText = runWalk
       ? distanceLabel(snap.remainingInCurrentMeters, run.preferences.units)
       : formatMeters(snap.remainingInCurrentMeters);
-    countdownSubText = 'remaining';
   }
 
-  const ringSize = dense ? 76 : 92;
-  const ringStroke = 8;
+  const word = (seg.name ?? SEGMENT_LABELS[seg.type]).toUpperCase();
+  const rounds = runWalk ? run.intervalSnapshot?.currentSegment?.totalReps : undefined;
+  const subParts = [
+    seg.repNumber ? (rounds ? `Round ${seg.repNumber} of ${rounds}` : `Round ${seg.repNumber}`) : `${snap.currentSegmentIndex + 1} of ${snap.totalSegments}`,
+    snap.openEnded ? 'until you end' : null,
+    snap.nextSegment ? `Next: ${snap.nextSegment.label}` : null,
+  ].filter(Boolean);
+  const doneRounds = runWalk && seg.repNumber ? seg.repNumber - 1 : 0;
+  const showDots = runWalk && (rounds ? rounds <= 12 : true);
+  const dotRounds = rounds ?? Math.min(doneRounds + 1, 6);
 
   return (
     <>
-      <Card padded={false} style={styles.card}>
-        <View style={styles.mainRow}>
-          {/* Progress ring with the countdown inside */}
-          <View style={[styles.ringWrap, { width: ringSize, height: ringSize }]}>
-            <SegmentProgressRing size={ringSize} stroke={ringStroke} progress={progress} color={color} trackColor={trackColor} />
-            <View style={[styles.ringInner, { width: ringSize - 22 }]}>
-              <Text style={[styles.countdownText, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`${countdownText} ${countdownSubText}`}>
-                {countdownText}
-              </Text>
-            </View>
+      <View style={styles.block}>
+        <Text style={[styles.word, dense && styles.wordDense, { color }]} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`${word}, ${countdownText} remaining`}>
+          {word}
+        </Text>
+        <Text style={[styles.countdown, dense && styles.countdownDense, { color: colors.text }]} numberOfLines={1} accessibilityElementsHidden importantForAccessibility="no">
+          {countdownText}
+        </Text>
+        <Text style={[styles.sub, { color: colors.textSecondary }]} numberOfLines={2}>{subParts.join(' · ')}</Text>
+        {seg.targetPaceSecPerMile ? (
+          <Text style={[styles.sub, { color: colors.textSecondary }]}>target {formatPaceFromSec(seg.targetPaceSecPerMile)}/mi</Text>
+        ) : null}
+        {showDots ? (
+          <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no">
+            {Array.from({ length: dotRounds }).map((_, i) => (
+              <View
+                key={i}
+                style={[
+                  styles.dot,
+                  i < doneRounds && { backgroundColor: color },
+                  i === doneRounds && { backgroundColor: 'transparent', borderColor: color, borderWidth: 3 },
+                  i > doneRounds && { backgroundColor: trackColor },
+                ]}
+              />
+            ))}
+            {!rounds ? [0.5, 0.3, 0.15].map((o) => <View key={o} style={[styles.dash, { backgroundColor: color, opacity: o }]} />) : null}
           </View>
-
-          <View style={styles.info}>
-            <View style={styles.headerRow}>
-              <View style={[styles.typeChip, { backgroundColor: `${color}20`, borderColor: `${color}40` }]}>
-                <Text style={[styles.typeChipText, { color }]}>{(seg.name ?? SEGMENT_LABELS[seg.type]).toUpperCase()}</Text>
-              </View>
-              <Text style={[styles.repLabel, { color: colors.textSecondary }]}>
-                {roundText}
-              </Text>
-            </View>
-            <Text style={[styles.segmentLabel, { color: colors.text }]} numberOfLines={1}>{seg.label}</Text>
-            {seg.targetPaceSecPerMile ? (
-              <Text style={[styles.sub, { color: colors.textSecondary }]}>target {formatPaceFromSec(seg.targetPaceSecPerMile)}/mi</Text>
-            ) : null}
-            {snap.nextSegment && !dense ? (
-              <Text style={[styles.sub, { color: colors.textSecondary }]} numberOfLines={1}>Next: {snap.nextSegment.label}</Text>
-            ) : null}
-            {runWalk ? null : (
-              <TouchableOpacity style={styles.action} onPress={() => setListVisible(true)} activeOpacity={0.7} hitSlop={10}>
-                <Text style={[styles.link, { color: accent }]}>View workout</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
-
-        {/* Workout-wide progress bar (nothing to fill when it repeats until the run ends) */}
-        {snap.openEnded ? null : (
+        ) : snap.openEnded ? null : (
           <View style={[styles.workoutProgressTrack, { backgroundColor: trackColor }]}>
-            <View style={[styles.workoutProgressFill, { width: `${snap.workoutProgress * 100}%`, backgroundColor: accent }]} />
+            <View style={[styles.workoutProgressFill, { width: `${snap.workoutProgress * 100}%`, backgroundColor: color }]} />
           </View>
         )}
-      </Card>
+        {runWalk ? null : (
+          <TouchableOpacity style={styles.action} onPress={() => setListVisible(true)} activeOpacity={0.7} hitSlop={10}>
+            <Text style={[styles.link, { color: accent }]}>View workout</Text>
+          </TouchableOpacity>
+        )}
+      </View>
 
       {/* Workout segment list */}
       <Drawer visible={listVisible} onClose={() => setListVisible(false)} title="Workout segments">
@@ -208,6 +161,25 @@ export default function IntervalRunner({ dense = false }: { dense?: boolean }) {
   );
 }
 
+/** Colour wash behind the live run: blue on a Run step, green on Walk. Render it under the content. */
+export function IntervalWash() {
+  const { accent } = useZealTheme();
+  const run = useRun();
+  const snap = run.intervalSnapshot;
+  const seg = snap?.currentSegment;
+  if (!snap || !snap.hasIntervals || snap.isComplete || !seg) return null;
+  const runWalk = snap.source === 'runwalk';
+  const color = runWalk ? (seg.type === 'work' ? accent : SEMANTIC.success) : SEGMENT_COLORS[seg.type];
+  return (
+    <LinearGradient
+      pointerEvents="none"
+      colors={[accentSoft(color, 0), accentSoft(color, 0.22), accentSoft(color, 0.1)]}
+      locations={[0, 0.4, 1]}
+      style={styles.wash}
+    />
+  );
+}
+
 function formatPaceFromSec(secondsPerMile: number): string {
   const total = Math.round(secondsPerMile);
   const min = Math.floor(total / 60);
@@ -217,33 +189,19 @@ function formatPaceFromSec(secondsPerMile: number): string {
 
 const styles = StyleSheet.create({
   card: { padding: space[3], gap: space[2] },
-  mainRow: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
-  typeChip: {
-    paddingHorizontal: space[2],
-    paddingVertical: 2,
-    borderRadius: shapeRadius.sub,
-    borderWidth: 1,
-  },
-  typeChipText: {
-    fontSize: TYPE_SIZE.footnote,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: 1,
-  },
-  repLabel: {
-    fontSize: TYPE_SIZE.footnote,
-    ...FONT.bold,
-    letterSpacing: 0.6,
-  },
-  ringWrap: { alignItems: 'center', justifyContent: 'center' },
-  ringInner: { position: 'absolute', alignItems: 'center' },
-  countdownText: { ...text.statNumber, fontSize: TYPE_SIZE.stat, lineHeight: 32 },
-  info: { flex: 1, gap: space[1], alignItems: 'center' },
-  segmentLabel: { ...text.title, textAlign: 'center' },
+  wash: { position: 'absolute', left: 0, right: 0, bottom: 0, top: '38%' },
+  block: { alignItems: 'center', gap: space[1], paddingVertical: space[2] },
+  word: { fontSize: TYPE_SIZE.giant, lineHeight: TYPE_SIZE.giant + 6, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -1 },
+  wordDense: { fontSize: TYPE_SIZE.stat, lineHeight: TYPE_SIZE.stat + 4 },
+  countdown: { ...text.statNumber, fontSize: TYPE_SIZE.timer, lineHeight: TYPE_SIZE.timer + 4 },
+  countdownDense: { fontSize: TYPE_SIZE.stat, lineHeight: TYPE_SIZE.stat + 4 },
   sub: { ...text.footnote, textAlign: 'center' },
+  dots: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginTop: space[2] },
+  dot: { width: space[2] + 2, height: space[2] + 2, borderRadius: radiusStep.r22, borderColor: 'transparent' },
+  dash: { width: space[2] + 2, height: 3, borderRadius: radiusStep.r2 },
   action: { marginTop: space[1] },
   link: { ...text.sectionTitle },
-  workoutProgressTrack: { height: 4, borderRadius: radiusStep.r2, overflow: 'hidden' },
+  workoutProgressTrack: { alignSelf: 'stretch', height: 4, borderRadius: radiusStep.r2, overflow: 'hidden' },
   workoutProgressFill: { height: '100%', borderRadius: radiusStep.r2 },
   completeRow: {
     flexDirection: 'row',

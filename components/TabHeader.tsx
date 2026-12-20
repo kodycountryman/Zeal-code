@@ -66,7 +66,7 @@ const TabHeader = forwardRef<View, Props>(function TabHeader(
   if (hasNativeHeader) return null;
 
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, glass ? styles.rowGlass : null]}>
       <View style={styles.left}>
         <TouchableOpacity
           ref={avatarRef as unknown as React.Ref<View>}
@@ -118,6 +118,8 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     gap: 10,
   },
+  // Sits where the system bar puts the avatar, so Run lines up with Home and Train.
+  rowGlass: { paddingTop: 0 },
   left: {
     flexDirection: 'row',
     alignItems: 'center',
