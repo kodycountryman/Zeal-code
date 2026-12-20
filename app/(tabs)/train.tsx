@@ -133,7 +133,7 @@ export default function TrainScreen() {
     }, []),
   );
 
-  // The settings gear sits in the same place as on the Run tab.
+  // The settings gear sits in the same place as on the Run tab; during a workout it gives way to the timer and Focus.
   const controls = (
     <View style={styles.controls}>
       {tracking.isWorkoutActive ? (
@@ -141,8 +141,9 @@ export default function TrainScreen() {
           <HeaderElapsedClock />
           <FocusPill />
         </>
-      ) : null}
-      <SettingsGear />
+      ) : (
+        <SettingsGear />
+      )}
     </View>
   );
 
