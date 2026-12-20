@@ -441,6 +441,15 @@ export default function HomeScreen() {
     return set;
   }, [tracking.workoutHistory]);
 
+  // The style of what was logged each day, so the strip draws a dot for workouts that were never planned.
+  const completedStyles = useMemo(() => {
+    const out: Record<string, string> = {};
+    for (const log of tracking.workoutHistory) {
+      if (log.workoutStyle && !out[log.date]) out[log.date] = log.workoutStyle;
+    }
+    return out;
+  }, [tracking.workoutHistory]);
+
   // Merge manually planned workouts + strength days from active plan for calendar dots.
   // Run days get their own blue dots so hybrid/run schedules do not look like lifts.
   const allPlannedWorkouts = useMemo(() => {
@@ -771,6 +780,7 @@ export default function HomeScreen() {
       <ScrollView
         ref={homeScrollRef}
         contentContainerStyle={styles.scrollContent}
+       
         showsVerticalScrollIndicator={false}
         testID="home-scroll"
       >
@@ -783,6 +793,7 @@ export default function HomeScreen() {
               onCalendarPress={handleCalendarPress}
               onDayPress={handleDayPress}
               completedDates={completedDates}
+              completedStyles={completedStyles}
               plannedWorkouts={allPlannedWorkouts}
               completedRunDates={completedRunDates}
               plannedRunDates={plannedRunDates}
@@ -884,6 +895,7 @@ export default function HomeScreen() {
               onCalendarPress={handleCalendarPress}
               onDayPress={handleDayPress}
               completedDates={completedDates}
+              completedStyles={completedStyles}
               plannedWorkouts={allPlannedWorkouts}
               completedRunDates={completedRunDates}
               plannedRunDates={plannedRunDates}

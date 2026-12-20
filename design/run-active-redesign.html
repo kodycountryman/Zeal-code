@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zeal+ · Active run · redesign options</title>
+<style>
+:root{--acc:#8AB8FF;--route:#CC5500;--bg:#000;--card:rgba(255,255,255,.07);--hair:rgba(255,255,255,.12);--t2:rgba(235,235,245,.6);--t3:rgba(235,235,245,.3);--ok:#30D158;--red:#FF453A}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#161618;color:#fff;font-family:-apple-system,"SF Pro Display","SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:48px 40px 80px}
+h1{font-size:30px;font-weight:700;letter-spacing:-.02em}
+.sub{color:var(--t2);font-size:15px;margin:6px 0 36px;max-width:760px;line-height:1.45}
+.row{display:flex;flex-wrap:wrap;gap:44px 36px}
+.cell{width:390px}
+.cell h2{font-size:17px;font-weight:600;margin-bottom:2px}
+.cell p{font-size:13px;color:var(--t2);line-height:1.4;margin-bottom:14px;min-height:54px}
+.sec{font-size:13px;letter-spacing:.08em;color:var(--t3);text-transform:uppercase;margin:64px 0 18px}
+.phone{position:relative;width:390px;height:844px;border-radius:52px;background:#000;overflow:hidden;border:1px solid rgba(255,255,255,.14);box-shadow:0 30px 60px rgba(0,0,0,.5)}
+.phone.sm{transform-origin:top left}
+.island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:120px;height:34px;border-radius:20px;background:#000;z-index:30}
+.status{position:absolute;top:0;left:0;right:0;height:54px;display:flex;justify-content:space-between;align-items:center;padding:6px 34px 0 40px;font-size:16px;font-weight:600;z-index:20}
+.map{position:absolute;left:0;right:0;top:0;overflow:hidden}
+.map svg{width:100%;height:100%;display:block}
+.fade-b{-webkit-mask-image:linear-gradient(#000 0%,#000 38%,transparent 100%);mask-image:linear-gradient(#000 0%,#000 38%,transparent 100%)}
+.fade-b2{-webkit-mask-image:linear-gradient(#000 0%,rgba(0,0,0,.85) 30%,transparent 92%);mask-image:linear-gradient(#000 0%,rgba(0,0,0,.85) 30%,transparent 92%)}
+.abs{position:absolute}
+.tn{font-variant-numeric:tabular-nums}
+.lbl{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--t2)}
+.unit{font-size:15px;font-weight:600;color:var(--t2);letter-spacing:0}
+.glass{background:rgba(44,44,46,.55);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);border:1px solid rgba(255,255,255,.1)}
+.pill{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:15px;font-size:13px;font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.dot.p{background:#8e8e93;box-shadow:none}
+.cbtn{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.ico{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ico.f{fill:#fff;stroke:none}
+.dock{position:absolute;left:18px;bottom:26px;width:182px;height:66px;border-radius:33px}
+.dock i{display:inline-block;width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,.55);margin:0 17px}
+.dock i.on{background:var(--acc)}
+.homebar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:140px;height:5px;border-radius:3px;background:rgba(255,255,255,.7);z-index:30}
+.splitrow{display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 18px;border-radius:16px;font-size:14px}
+.splitrow b{font-weight:600;font-variant-numeric:tabular-nums}
+.splitrow span.k{color:var(--t2);margin-right:6px;font-size:12px;font-weight:500}
+.chev{width:9px;height:14px;stroke:var(--t3);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.bar{height:4px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--acc);border-radius:2px}
+.note{margin-top:14px;font-size:12.5px;color:var(--t2);line-height:1.5}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;padding:3px 8px;border-radius:6px;background:rgba(138,184,255,.16);color:var(--acc);margin-left:8px;vertical-align:2px}
+.cur{background:#0c0c0e}
+.ruler{display:flex;gap:44px 36px;flex-wrap:wrap}
+</style></head><body>
+<h1>Active run · redesign options</h1>
+<p class="sub">Same data as today: elapsed time, current pace, average pace, distance and goal progress, splits, tracking state, run type, map, voice, sleep and end/pause. Native iOS type and spacing, the Zeal theme only as accent, a route line in burnt orange, and a map that dissolves into the screen instead of ending in a hard edge. Pace is the hero in every option.</p>
+
+<div class="sec">Today, for reference</div>
+<div class="row"><div class="cell"><h2>Current</h2><p>Time appears twice (header and card), the map ends in a hard card edge, four stacked cards.</p>
+<img src="run-active-current.png" style="width:390px;border-radius:40px;border:1px solid rgba(255,255,255,.14)"></div></div>
+
+<div class="sec">Five looks</div>
+<div class="row" id="main"></div>
+
+<div class="sec">Run types and states · shown on the look you pick (here: A · Horizon)</div>
+<div class="row" id="vars"></div>
+
+<script>
+/* ---------- pieces ---------- */
+const I={
+ pause:'<svg class="ico f" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>',
+ play:'<svg class="ico f" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg>',
+ stop:'<svg class="ico f" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>',
+ vol:'<svg class="ico" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/></svg>',
+ moon:'<svg class="ico" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
+ expand:'<svg class="ico" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>',
+ loc:'<svg class="ico" viewBox="0 0 24 24"><path d="M20 4 4 11l7 2 2 7z"/></svg>',
+ gear:'<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>',
+ shoe:'<svg class="ico" viewBox="0 0 24 24"><circle cx="14" cy="4.5" r="1.8"/><path d="m7 21 3-5-2-3 3-4 3 2 3 1M10 8l-4 2M13 13l3 3 2 5"/></svg>',
+ check:'<svg class="ico" viewBox="0 0 24 24" style="width:30px;height:30px;stroke-width:3.6;stroke:#000"><path d="M5 12.5l4.6 4.6L19 7.5"/></svg>',
+ chev:'<svg class="chev" viewBox="0 0 9 14"><path d="M1.5 1.5 7 7l-5.5 5.5"/></svg>'
+};
+const status=(t='9:41')=>`<div class="island"></div><div class="status"><span>${t}</span><span style="display:flex;gap:6px;align-items:center"><svg width="18" height="12" viewBox="0 0 18 12" fill="#fff"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1" opacity=".35"/></svg><svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="22" height="12" rx="3.5" fill="none" stroke="#fff" opacity=".4"/><rect x="2" y="2" width="16" height="9" rx="2" fill="#fff"/></svg></span></div>`;
+const dock=`<div class="dock glass"><div style="display:flex;align-items:center;height:100%;justify-content:center"><i></i><i></i><i class="on"></i></div></div>`;
+
+/* fake map: dark navy streets, teal park, orange route */
+function mapSVG(h,{route=true,w=390,zoom=1,dim=1}={}){
+ const r=route?`<path d="M-20 ${h*.98} C 60 ${h*.9}, 120 ${h*.82}, 150 ${h*.7} S 210 ${h*.58}, ${w*.5} ${h*.5}" fill="none" stroke="#CC5500" stroke-width="${5*zoom}" stroke-linecap="round" stroke-linejoin="round"/>
+ <circle cx="${w*.5}" cy="${h*.5}" r="${22*zoom}" fill="rgba(138,184,255,.22)"/><circle cx="${w*.5}" cy="${h*.5}" r="${9*zoom}" fill="#8AB8FF" stroke="#fff" stroke-width="${3*zoom}"/>`:'';
+ return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" style="opacity:${dim}">
+ <rect width="${w}" height="${h}" fill="#0d2a33"/>
+ <path d="M-10 ${h*.15} Q 140 ${h*.05} 260 ${h*.18} T ${w+10} ${h*.1} L ${w+10} ${h*.3} Q 250 ${h*.34} 120 ${h*.28} T -10 ${h*.34}Z" fill="#0a3b3a"/>
+ <rect x="${w*.62}" y="${h*.56}" width="150" height="120" rx="10" fill="#0a4a44"/>
+ <g stroke="#31507a" stroke-width="${14*zoom}" fill="none" stroke-linecap="round"><path d="M-20 ${h*.62} Q 120 ${h*.52} ${w+20} ${h*.72}"/><path d="M${w*.25} -10 L ${w*.32} ${h+10}"/><path d="M${w*.78} -10 L ${w*.7} ${h+10}"/></g>
+ <g stroke="#223a5a" stroke-width="${6*zoom}" fill="none"><path d="M-10 ${h*.4} L ${w+10} ${h*.38}"/><path d="M-10 ${h*.82} L ${w+10} ${h*.9}"/><path d="M${w*.5} -10 L ${w*.46} ${h+10}"/><path d="M${w*.05} 0 L ${w*.12} ${h}"/><path d="M${w*.93} 0 L ${w*.9} ${h}"/></g>
+ <g fill="#16314e"><rect x="${w*.34}" y="${h*.44}" width="34" height="22" rx="3"/><rect x="${w*.08}" y="${h*.68}" width="40" height="28" rx="3"/><rect x="${w*.82}" y="${h*.46}" width="30" height="30" rx="3"/><rect x="${w*.56}" y="${h*.78}" width="44" height="26" rx="3"/></g>
+ ${r}</svg>`;
+}
+const topbar=(left='<span class="pill glass"><span class="dot"></span>Tracking</span>',right='Free Run')=>`<div class="abs" style="top:58px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;z-index:12">${left}<span class="lbl" style="color:rgba(255,255,255,.72)">${right}</span></div>`;
+const roundBtn=(ic,x,y,s=44,extra='')=>`<div class="cbtn glass" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;${extra}">${ic}</div>`;
+
+/* ---------- A · Horizon ---------- */
+function A({state='run',kind='outdoor'}={}){
+ const paused=state==='paused', tm=kind==='treadmill';
+ const col=paused?'rgba(255,255,255,.35)':'#fff';
+ return `<div class="phone">${status()}
+ ${tm?`<div class="abs" style="top:0;left:0;right:0;height:300px;background:radial-gradient(120% 90% at 50% 0,rgba(138,184,255,.22),transparent 70%)"></div>`:`<div class="map fade-b2" style="height:430px">${mapSVG(430)}</div>`}
+ ${topbar(`<span class="pill glass"><span class="dot ${paused?'p':''}"></span>${paused?'Paused':'Tracking'}</span>`,tm?'Treadmill · Easy Run':kind==='interval'?'Intervals':'Free Run')}
+ ${tm?'':`${roundBtn(I.vol,16,106)}${roundBtn(I.moon,16,160)}${roundBtn(I.expand,330,106)}${roundBtn(I.loc,330,160)}`}
+ ${kind==='interval'?`<div class="abs glass" style="left:16px;right:16px;top:${tm?120:292}px;height:64px;border-radius:20px;padding:11px 16px;z-index:12"><div style="display:flex;justify-content:space-between;font-size:12px" class="lbl"><span style="color:var(--acc)">Run · 3 of 8</span><span>Next: Walk 1:00</span></div><div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:3px"><b class="tn" style="font-size:26px;font-weight:700;letter-spacing:-.02em">0:48</b><span style="color:var(--t2);font-size:13px">8:00 / mi target</span></div></div>`:''}
+ <div class="abs" style="left:0;right:0;top:${kind==='interval'?372:330}px;text-align:center;z-index:12">
+  <div class="lbl" style="letter-spacing:.1em">${tm?'Speed pace':'Pace'}</div>
+  <div class="tn" style="font-size:108px;font-weight:700;letter-spacing:-.045em;line-height:.95;margin-top:2px;color:${col}">8:23<span class="unit" style="font-size:20px;margin-left:6px;letter-spacing:0">/mi</span></div>
+  <div style="color:var(--t2);font-size:15px;margin-top:6px">Avg <b class="tn" style="color:#fff;font-weight:600">8:21</b> /mi</div>
+ </div>
+ <div class="abs" style="left:28px;right:28px;top:${kind==='interval'?548:510}px;display:flex;justify-content:space-between;z-index:12">
+  <div><div class="lbl">Time</div><div class="tn" style="font-size:44px;font-weight:700;letter-spacing:-.03em;margin-top:2px;color:${col}">15:12</div></div>
+  <div style="text-align:right"><div class="lbl">Distance</div><div class="tn" style="font-size:44px;font-weight:700;letter-spacing:-.03em;margin-top:2px">1.82<span class="unit" style="margin-left:4px">mi</span></div></div>
+ </div>
+ <div class="abs" style="left:28px;right:28px;top:${kind==='interval'?628:588}px;z-index:12"><div class="bar"><i style="width:59%"></i></div><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--t2);margin-top:6px"><span>59% of goal</span><span>3.1 mi</span></div></div>
+ <div class="abs" style="left:28px;right:28px;top:${kind==='interval'?668:632}px;z-index:12;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);padding:14px 0;display:flex;justify-content:space-between;align-items:center;font-size:14px"><span><span style="color:var(--t2);font-size:12px">Last </span><b class="tn">8:19</b></span><span><span style="color:var(--t2);font-size:12px">Fastest </span><b class="tn" style="color:var(--ok)">8:04</b></span><span><span style="color:var(--t2);font-size:12px">Slowest </span><b class="tn">8:30</b></span>${I.chev}</div>
+ ${dock}
+ <div class="cbtn" style="left:222px;bottom:25px;width:68px;height:68px;background:${paused?'var(--acc)':'rgba(255,255,255,.16)'};${paused?'':'border:1px solid rgba(255,255,255,.2)'}">${(paused?I.play:I.pause).replace('class="ico f"',`class="ico f" style="width:26px;height:26px;${paused?'fill:#000':''}"`)}</div>
+ <div class="cbtn" style="left:300px;bottom:22px;width:74px;height:74px;background:var(--acc);box-shadow:0 0 24px rgba(138,184,255,.35)">${I.check}</div>
+ <div class="homebar"></div></div>`;
+}
+
+/* ---------- B · Stack (Fitness-style list) ---------- */
+function B(){
+ const row=(l,v,u='',big=false)=>`<div style="padding:${big?'4px':'10px'} 0;border-top:1px solid var(--hair)"><div class="lbl">${l}</div><div class="tn" style="font-size:${big?96:50}px;font-weight:700;letter-spacing:-.04em;line-height:1;margin-top:3px">${v}<span class="unit" style="font-size:${big?20:17}px;margin-left:5px">${u}</span></div></div>`;
+ return `<div class="phone">${status()}
+ <div class="map fade-b" style="height:520px;opacity:.55">${mapSVG(520,{zoom:1.1})}</div>
+ <div class="abs" style="inset:0;background:linear-gradient(180deg,rgba(0,0,0,.2) 0,rgba(0,0,0,.0) 25%,rgba(0,0,0,.92) 56%,#000 70%)"></div>
+ ${topbar('<span class="pill glass"><span class="dot"></span>Tracking</span>','Free Run')}
+ <div class="abs" style="left:24px;right:24px;top:300px;z-index:12">
+  <div style="padding-bottom:12px"><div class="lbl">Pace</div><div class="tn" style="font-size:96px;font-weight:700;letter-spacing:-.045em;line-height:1;margin-top:3px">8:23<span class="unit" style="font-size:20px;margin-left:6px">/mi</span></div><div style="color:var(--t2);font-size:15px;margin-top:4px">Average 8:21 /mi</div></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--hair);margin-top:8px"><div style="padding:12px 0"><div class="lbl">Time</div><div class="tn" style="font-size:44px;font-weight:700;letter-spacing:-.03em;margin-top:2px">15:12</div></div><div style="padding:12px 0 12px 20px;border-left:1px solid var(--hair)"><div class="lbl">Distance</div><div class="tn" style="font-size:44px;font-weight:700;letter-spacing:-.03em;margin-top:2px">1.82<span class="unit" style="margin-left:4px">mi</span></div></div></div>
+  <div class="bar" style="margin-top:2px"><i style="width:59%"></i></div><div style="font-size:12px;color:var(--t2);margin-top:6px">1.28 mi to your 3.1 mi goal</div>
+  <div style="margin-top:18px;border-top:1px solid var(--hair);padding:14px 0;display:flex;justify-content:space-between;align-items:center;font-size:14px"><span><span style="color:var(--t2);font-size:12px">Last </span><b class="tn">8:19</b></span><span><span style="color:var(--t2);font-size:12px">Fastest </span><b class="tn" style="color:var(--ok)">8:04</b></span><span><span style="color:var(--t2);font-size:12px">Slowest </span><b class="tn">8:30</b></span>${I.chev}</div>
+ </div>
+ ${roundBtn(I.vol,326,104,40)}${roundBtn(I.moon,326,152,40)}
+ ${dock}
+ <div class="cbtn" style="left:222px;bottom:28px;width:62px;height:62px;background:rgba(255,69,58,.18);border:1px solid rgba(255,69,58,.5)">${I.stop.replace('class="ico f"','class="ico f" style="fill:#FF453A"')}</div>
+ <div class="cbtn" style="left:300px;bottom:22px;width:74px;height:74px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.2)">${I.pause.replace('class="ico f"','class="ico f" style="width:28px;height:28px"')}</div>
+ <div class="homebar"></div></div>`;
+}
+
+/* ---------- C · Ring ---------- */
+function C(){
+ const R=118,C2=2*Math.PI*R,p=.59;
+ return `<div class="phone">${status()}
+ <div class="map fade-b2" style="height:560px;filter:blur(1.5px);opacity:.7">${mapSVG(560,{zoom:1.2})}</div>
+ ${topbar('<span class="pill glass"><span class="dot"></span>Tracking</span>','Free Run')}
+ ${roundBtn(I.vol,16,106,40)}${roundBtn(I.moon,16,154,40)}${roundBtn(I.expand,334,106,40)}
+ <div class="abs" style="left:50%;top:190px;width:290px;height:290px;margin-left:-145px;z-index:12">
+  <svg viewBox="0 0 290 290" width="290" height="290" style="position:absolute;inset:0"><circle cx="145" cy="145" r="${R}" fill="rgba(0,0,0,.45)" stroke="rgba(255,255,255,.12)" stroke-width="10"/><circle cx="145" cy="145" r="${R}" fill="none" stroke="#8AB8FF" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C2*p} ${C2}" transform="rotate(-90 145 145)"/></svg>
+  <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center"><div class="lbl">Pace</div><div class="tn" style="font-size:78px;font-weight:700;letter-spacing:-.045em;line-height:1">8:23</div><div style="color:var(--t2);font-size:14px;margin-top:2px">/mi · avg 8:21</div></div>
+ </div>
+ <div class="abs" style="left:24px;right:24px;top:510px;display:grid;grid-template-columns:1fr 1px 1fr;z-index:12;text-align:center">
+  <div><div class="lbl">Time</div><div class="tn" style="font-size:40px;font-weight:700;letter-spacing:-.03em;margin-top:2px">15:12</div></div><div style="background:var(--hair)"></div>
+  <div><div class="lbl">Distance</div><div class="tn" style="font-size:40px;font-weight:700;letter-spacing:-.03em;margin-top:2px">1.82<span class="unit" style="margin-left:3px">mi</span></div><div style="font-size:12px;color:var(--t2);margin-top:2px">of 3.1 mi goal</div></div>
+ </div>
+ <div class="abs glass splitrow" style="left:16px;right:16px;top:634px;z-index:12"><span><span class="k">Last</span><b>8:19</b></span><span><span class="k">Fastest</span><b style="color:var(--ok)">8:04</b></span><span><span class="k">Slowest</span><b>8:30</b></span>${I.chev}</div>
+ ${dock}
+ <div class="cbtn" style="left:222px;bottom:28px;width:62px;height:62px;background:rgba(255,69,58,.18);border:1px solid rgba(255,69,58,.5)">${I.stop.replace('class="ico f"','class="ico f" style="fill:#FF453A"')}</div>
+ <div class="cbtn" style="left:300px;bottom:22px;width:74px;height:74px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.2)">${I.pause.replace('class="ico f"','class="ico f" style="width:28px;height:28px"')}</div>
+ <div class="homebar"></div></div>`;
+}
+
+/* ---------- D · Sheet (map full screen, native bottom sheet) ---------- */
+function D(){
+ return `<div class="phone">${status()}
+ <div class="map" style="height:844px">${mapSVG(844,{zoom:1.2})}</div>
+ ${topbar('<span class="pill glass"><span class="dot"></span>Tracking</span>','Free Run')}
+ ${roundBtn(I.vol,330,106,44)}${roundBtn(I.moon,330,158,44)}${roundBtn(I.expand,330,210,44)}${roundBtn(I.loc,330,262,44)}
+ <div class="abs glass" style="left:8px;right:8px;top:392px;bottom:104px;border-radius:38px;z-index:12;padding:10px 22px;background:rgba(28,28,30,.72)">
+  <div style="width:38px;height:5px;border-radius:3px;background:rgba(255,255,255,.3);margin:0 auto 14px"></div>
+  <div style="display:flex;justify-content:space-between;align-items:flex-end">
+   <div><div class="lbl">Pace</div><div class="tn" style="font-size:84px;font-weight:700;letter-spacing:-.045em;line-height:1;margin-top:2px">8:23<span class="unit" style="font-size:18px;margin-left:5px">/mi</span></div></div>
+   <div style="text-align:right;padding-bottom:8px;color:var(--t2);font-size:13px">Avg<div class="tn" style="color:#fff;font-size:20px;font-weight:600">8:21</div></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px">
+   <div style="background:rgba(255,255,255,.07);border-radius:18px;padding:12px 16px"><div class="lbl">Time</div><div class="tn" style="font-size:34px;font-weight:700;letter-spacing:-.03em">15:12</div></div>
+   <div style="background:rgba(255,255,255,.07);border-radius:18px;padding:12px 16px"><div class="lbl">Distance</div><div class="tn" style="font-size:34px;font-weight:700;letter-spacing:-.03em">1.82<span class="unit" style="margin-left:3px;font-size:14px">mi</span></div></div>
+  </div>
+  <div class="bar" style="margin-top:14px"><i style="width:59%"></i></div><div style="font-size:12px;color:var(--t2);margin-top:6px">59% of 3.1 mi goal</div>
+  <div class="splitrow" style="margin-top:12px;padding:0 2px;border-top:1px solid var(--hair);border-radius:0"><span><span class="k">Last</span><b>8:19</b></span><span><span class="k">Fastest</span><b style="color:var(--ok)">8:04</b></span><span><span class="k">Slowest</span><b>8:30</b></span>${I.chev}</div>
+ </div>
+ ${dock}
+ <div class="cbtn" style="left:222px;bottom:28px;width:62px;height:62px;background:rgba(255,69,58,.18);border:1px solid rgba(255,69,58,.5)">${I.stop.replace('class="ico f"','class="ico f" style="fill:#FF453A"')}</div>
+ <div class="cbtn" style="left:300px;bottom:22px;width:74px;height:74px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.2)">${I.pause.replace('class="ico f"','class="ico f" style="width:28px;height:28px"')}</div>
+ <div class="homebar"></div></div>`;
+}
+
+/* ---------- E · Lockup (typographic, minimal) ---------- */
+function E(){
+ return `<div class="phone">${status()}
+ <div class="map fade-b" style="height:300px;opacity:.9">${mapSVG(300,{zoom:.9})}</div>
+ ${topbar('<span class="pill glass"><span class="dot"></span>Tracking</span>','Free Run')}
+ ${roundBtn(I.expand,334,104,38)}
+ <div class="abs" style="left:28px;top:300px;z-index:12">
+  <div style="font-size:15px;color:var(--t2);font-weight:500">Pace</div>
+  <div class="tn" style="font-size:132px;font-weight:600;letter-spacing:-.06em;line-height:.9;margin-left:-6px">8:23</div>
+  <div style="font-size:17px;color:var(--t2);margin-top:6px">per mile · avg <span style="color:#fff">8:21</span></div>
+ </div>
+ <div class="abs" style="left:28px;right:28px;top:520px;z-index:12;display:flex;gap:0;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair)">
+  <div style="flex:1;padding:16px 0"><div style="font-size:13px;color:var(--t2)">Time</div><div class="tn" style="font-size:36px;font-weight:600;letter-spacing:-.03em">15:12</div></div>
+  <div style="flex:1;padding:16px 0 16px 22px;border-left:1px solid var(--hair)"><div style="font-size:13px;color:var(--t2)">Distance</div><div class="tn" style="font-size:36px;font-weight:600;letter-spacing:-.03em">1.82<span class="unit" style="margin-left:3px;font-size:15px">mi</span></div></div>
+ </div>
+ <div class="abs" style="left:28px;right:28px;top:624px;z-index:12;display:flex;justify-content:space-between;font-size:14px;align-items:center"><span><span style="color:var(--t2);font-size:12px">Last </span><b class="tn">8:19</b></span><span><span style="color:var(--t2);font-size:12px">Fastest </span><b class="tn" style="color:var(--ok)">8:04</b></span><span><span style="color:var(--t2);font-size:12px">Slowest </span><b class="tn">8:30</b></span>${I.chev}</div>
+ <div class="abs" style="left:28px;right:28px;top:668px;z-index:12"><div class="bar"><i style="width:59%"></i></div><div style="font-size:12px;color:var(--t2);margin-top:6px">1.28 mi to go · 3.1 mi goal</div></div>
+ ${roundBtn(I.vol,300,462,0)}
+ <div class="abs glass" style="left:18px;right:18px;bottom:26px;height:66px;border-radius:33px;display:flex;align-items:center;z-index:12">
+  <div style="width:68px;display:flex;justify-content:center"><i style="width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,.55);display:block"></i></div>
+  <div style="flex:1;display:flex;justify-content:center;gap:10px"><div style="display:flex">${I.vol}</div><div style="width:14px"></div><div style="display:flex">${I.moon}</div></div>
+  <div style="width:56px;height:50px;border-radius:25px;background:rgba(255,69,58,.2);display:flex;align-items:center;justify-content:center;margin-right:8px">${I.stop.replace('class="ico f"','class="ico f" style="fill:#FF453A"')}</div>
+  <div style="width:82px;height:54px;border-radius:27px;background:var(--acc);display:flex;align-items:center;justify-content:center;margin-right:6px">${I.pause.replace('class="ico f"','class="ico f" style="width:26px;height:26px;fill:#000"')}</div>
+ </div>
+ <div class="homebar"></div></div>`;
+}
+
+const mains=[
+ ['A · Horizon','Map fades into black behind a huge centred pace. Time left, distance right, one thin goal bar. Splits as a hairline row (from B). Pause, then a thick blue check to finish on the far right.',A()],
+ ['B · Stack','Fitness-app list. Map is a ghost behind the top third. Left-aligned numbers separated by hairlines, no cards, no boxes.',B()],
+ ['C · Ring','Pace sits inside a ring that is the goal progress. Map is softly blurred behind it. Time and distance flank below.',C()],
+ ['D · Sheet','Map stays the full screen and the stats live in a native-style bottom sheet. Most map, most native.',D()],
+ ['E · Lockup','Typographic and quiet. A short map band that dissolves, an oversized light-weight pace, hairline rules, and a single glass control bar replacing the dock.',E()]
+];
+document.getElementById('main').innerHTML=mains.map(m=>`<div class="cell"><h2>${m[0]}${m[0].startsWith('A')?'<span class="tag">Suggested</span>':''}</h2><p>${m[1]}</p>${m[2]}</div>`).join('');
+
+const vars=[
+ ['Paused','Time and pace dim; pause becomes a resume play button in the accent.',A({state:'paused'})],
+ ['Treadmill','No map. A soft accent glow replaces it; speed controls sit in the lower card in the real build.',A({kind:'treadmill'})],
+ ['Intervals','A single glass strip above pace shows the current interval and what is next.',A({kind:'interval'})]
+];
+document.getElementById('vars').innerHTML=vars.map(m=>`<div class="cell"><h2>${m[0]}</h2><p>${m[1]}</p>${m[2]}</div>`).join('');
+</script></body></html>

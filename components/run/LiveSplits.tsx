@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { Text, StyleSheet, Pressable } from 'react-native';
 import { useZealTheme } from '@/context/AppContext';
-import { Card } from '@/components/ui';
+import { PlatformIcon } from '@/components/PlatformIcon';
 import Drawer from '@/components/ui/Drawer';
 import SplitTable from '@/components/run/SplitTable';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
 import type { RunUnits, Split } from '@/types/run';
-import { radius, space, text } from '@/theme';
-import { SEMANTIC, grey, withAlpha } from '@/theme/color';
+import { FONT, space, text } from '@/theme';
+import { SEMANTIC } from '@/theme/color';
 
 type Tone = 'last' | 'fastest' | 'slowest';
 
@@ -34,32 +34,39 @@ export default function LiveSplits({ splits, units, dense = false }: { splits: S
   const unit = units === 'metric' ? 'km' : 'mi';
   const pace = (s: Split) =>
     formatPace(units === 'metric' ? paceToSecondsPerKm(s.paceSecondsPerMeter) : paceToSecondsPerMile(s.paceSecondsPerMeter));
-  const toneColor: Record<Tone, string> = { last: colors.textSecondary, fastest: SEMANTIC.success, slowest: SEMANTIC.danger };
 
+  const empty = splits.length === 0;
+  const items = highlights(splits);
   return (
     <>
-      <Card padded={false} style={[styles.card, dense && styles.cardDense]} chevron={splits.length > 0 && !dense} onPress={splits.length > 0 ? () => setListVisible(true) : undefined} testID="live-splits">
-        {dense && splits.length > 0 ? null : <Text style={[styles.title, { color: colors.textSecondary }]}>Splits</Text>}
-        {splits.length === 0 ? (
+      <Pressable
+        style={[styles.row, { borderColor: colors.border }, dense && styles.rowDense]}
+        onPress={empty ? undefined : () => setListVisible(true)}
+        disabled={empty}
+        accessibilityRole={empty ? 'text' : 'button'}
+        accessibilityLabel={empty ? `Splits. First split after 1 ${units === 'metric' ? 'kilometer' : 'mile'}` : 'Splits, show all'}
+        testID="live-splits"
+      >
+        {empty ? (
           <Text style={[styles.empty, { color: colors.textSecondary }]}>
-            Your first split shows after 1 {units === 'metric' ? 'kilometer' : 'mile'}.
+            First split after 1 {units === 'metric' ? 'kilometer' : 'mile'}
           </Text>
         ) : (
-          <View style={styles.row}>
-            {highlights(splits).map(({ split, tone }) => (
-              <View
+          <>
+            {items.map(({ split, tone }) => (
+              <Text
                 key={split.index}
-                style={[styles.cell, dense && styles.cellDense, { backgroundColor: tone === 'last' ? grey(0.16) : withAlpha(toneColor[tone], 0.16) }]}
-                accessible
+                style={[styles.label, { color: colors.textSecondary }]}
                 accessibilityLabel={`${LABELS[tone]} split, ${unit} ${split.index}, pace ${pace(split)}`}
               >
-                <Text style={[styles.label, { color: toneColor[tone] }]} numberOfLines={1}>{LABELS[tone]} · {unit} {split.index}</Text>
-                <Text style={[styles.pace, { color: tone === 'last' ? colors.text : toneColor[tone] }]}>{pace(split)}</Text>
-              </View>
+                {LABELS[tone]}{' '}
+                <Text style={[styles.pace, { color: tone === 'fastest' ? SEMANTIC.success : colors.text }]}>{pace(split)}</Text>
+              </Text>
             ))}
-          </View>
+            <PlatformIcon name="chevron-right" size={14} color={colors.textMuted} />
+          </>
         )}
-      </Card>
+      </Pressable>
 
       <Drawer visible={listVisible} onClose={() => setListVisible(false)} title="Splits">
         <SplitTable splits={splits} units={units} showElevation={false} />
@@ -69,13 +76,9 @@ export default function LiveSplits({ splits, units, dense = false }: { splits: S
 }
 
 const styles = StyleSheet.create({
-  card: { padding: space[3], gap: space[2] },
-  cardDense: { padding: space[2] },
-  title: { ...text.headline, textAlign: 'center' },
-  empty: { ...text.subhead, textAlign: 'center' },
-  row: { flexDirection: 'row', gap: space[2] },
-  cell: { flex: 1, borderRadius: radius.sub, borderCurve: 'continuous', paddingVertical: space[2], alignItems: 'center' },
-  cellDense: { paddingVertical: space[1] },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: space[3], borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, marginHorizontal: space[1] },
+  rowDense: { paddingVertical: space[2] },
+  empty: { ...text.subhead, flex: 1, textAlign: 'center' },
   label: { ...text.footnote },
-  pace: { ...text.title },
+  pace: { ...text.subhead, ...FONT.semibold, fontVariant: ['tabular-nums'] },
 });

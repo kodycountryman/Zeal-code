@@ -11,6 +11,8 @@ import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useHasNativeHeader } from '@/components/nativeHeaderContext';
 import { TYPE_SIZE } from '@/theme/type';
 import { radiusStep } from '@/theme/shape';
+import { text } from '@/theme';
+import { GlassView } from '@/modules/zeal-glass-view/src';
 
 interface Props {
   /** Page title shown next to the avatar. e.g. "Home", "Workout", "Run" */
@@ -24,6 +26,8 @@ interface Props {
   /** TestID for the avatar button (defaults to "tab-header-avatar") */
   avatarTestID?: string;
   /** Hit-slop for the avatar — defaults to 10px on all sides */
+  /** The glass avatar and large title the native bar uses, for screens drawn over a map. */
+  glass?: boolean;
   avatarHitSlop?: { top: number; bottom: number; left: number; right: number };
 }
 
@@ -48,11 +52,12 @@ const TabHeader = forwardRef<View, Props>(function TabHeader(
     rightSlot,
     centerOverlay,
     avatarTestID = 'tab-header-avatar',
+    glass = false,
     avatarHitSlop = { top: 10, bottom: 10, left: 10, right: 10 },
   },
   avatarRef,
 ) {
-  const { colors } = useZealTheme();
+  const { colors, isDark } = useZealTheme();
   const ctx = useAppContext();
   const userPhotoUri = ctx.userPhotoUri;
   const hasNativeHeader = useHasNativeHeader();
@@ -67,7 +72,8 @@ const TabHeader = forwardRef<View, Props>(function TabHeader(
           ref={avatarRef as unknown as React.Ref<View>}
           style={[
             styles.avatarBtn,
-            { borderColor: userPhotoUri ? 'transparent' : colors.border },
+            glass ? styles.avatarGlass : null,
+            { borderColor: userPhotoUri || glass ? 'transparent' : colors.border },
           ]}
           onPress={onAvatarPress}
           testID={avatarTestID}
@@ -76,15 +82,16 @@ const TabHeader = forwardRef<View, Props>(function TabHeader(
           accessibilityRole="button"
           accessibilityLabel="Open profile"
         >
+          {glass ? <GlassView intensity={isDark ? 70 : 55} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} /> : null}
           {userPhotoUri ? (
-            <Image source={{ uri: userPhotoUri }} style={styles.avatarImage} />
+            <Image source={{ uri: userPhotoUri }} style={glass ? styles.avatarImageGlass : styles.avatarImage} />
           ) : (
-            <PlatformIcon name="user" size={17} color={colors.textSecondary} />
+            <PlatformIcon name="user" size={glass ? 22 : 17} color={glass ? colors.text : colors.textSecondary} />
           )}
         </TouchableOpacity>
 
         <Text
-          style={[styles.title, { color: colors.text }]}
+          style={[glass ? text.tabTitle : styles.title, { color: colors.text }]}
           numberOfLines={1}
           accessibilityRole="header"
         >
@@ -131,6 +138,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
+  avatarGlass: { width: 44, height: 44, borderRadius: radiusStep.r22, borderWidth: 0 },
+  avatarImageGlass: { width: 44, height: 44, borderRadius: radiusStep.r22 },
   avatarImage: {
     width: 34,
     height: 34,

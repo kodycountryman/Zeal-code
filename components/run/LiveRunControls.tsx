@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet, TouchableOpacity, type StyleProp, type ViewStyle } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
+import MapGlassButton from '@/components/run/MapGlassButton';
 import PopupCard from '@/components/ui/PopupCard';
 import { GroupedSection, SwitchRow } from '@/components/drawers/GroupedList';
 import VoiceDrawer from '@/components/drawers/VoiceDrawer';
@@ -22,7 +23,7 @@ interface Props {
 }
 
 /** Smaller than a full button; the hit slop makes up the rest of the touch target. */
-const SIZE = space[6] + space[3];
+const SIZE = 40;
 const SLOP = (TOUCH_MIN - SIZE) / 2;
 
 /** The live run's two small buttons, voice and sleep screen, each with its pop-up. */
@@ -41,26 +42,28 @@ export default function LiveRunControls({ voiceOn, onToggleVoice, canSleep, onSl
   };
   const startSleep = () => afterPopup(onSleep);
 
-  const button = (icon: AppIconName, label: string, testID: string, onPress: () => void) => (
-    <TouchableOpacity
-      style={[styles.button, circle(SIZE), { backgroundColor: colors.card, borderColor: colors.border }]}
-      onPress={onPress}
-      hitSlop={SLOP}
-      activeOpacity={0.7}
-      testID={testID}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-    >
-      <PlatformIcon name={icon} size={16} color={accent} />
-    </TouchableOpacity>
+  const button = (icon: AppIconName, symbol: string, label: string, testID: string, onPress: () => void) => (
+    <MapGlassButton symbol={symbol} onPress={onPress} testID={testID} diameter={SIZE}>
+      <TouchableOpacity
+        style={[styles.button, circle(SIZE), { backgroundColor: colors.card, borderColor: colors.border }]}
+        onPress={onPress}
+        hitSlop={SLOP}
+        activeOpacity={0.7}
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+      >
+        <PlatformIcon name={icon} size={16} color={accent} />
+      </TouchableOpacity>
+    </MapGlassButton>
   );
 
   return (
     <>
       <View style={[styles.group, inline && styles.row, style]}>
-        {button(voiceOn ? 'volume-2' : 'volume-x', voiceOn ? 'Run voice, on' : 'Run voice, off', 'run-voice-btn', () => setPopup('voice'))}
-        {onAdjust ? button('settings', 'Adjust this run', 'run-adjust-btn', onAdjust) : null}
-        {canSleep ? button('moon', 'Sleep screen', 'run-sleep-screen-btn', () => setPopup('sleep')) : null}
+        {button(voiceOn ? 'volume-2' : 'volume-x', voiceOn ? 'speaker.wave.2.fill' : 'speaker.slash.fill', voiceOn ? 'Run voice, on' : 'Run voice, off', 'run-voice-btn', () => setPopup('voice'))}
+        {onAdjust ? button('settings', 'gearshape.fill', 'Adjust this run', 'run-adjust-btn', onAdjust) : null}
+        {canSleep ? button('moon', 'moon.fill', 'Sleep screen', 'run-sleep-screen-btn', () => setPopup('sleep')) : null}
       </View>
 
       <PopupCard

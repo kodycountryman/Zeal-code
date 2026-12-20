@@ -92,6 +92,14 @@ interface Props {
   onExpand?: () => void;
   /** Override the container's size and shape (e.g. the idle hero map). */
   style?: StyleProp<ViewStyle>;
+  /** No card edge: the live run fades the map into the screen, so its controls sit at the top. */
+  bare?: boolean;
+  /** With `bare`: distance from the top of the map to its expand and recenter buttons. */
+  controlsTop?: number;
+  /** The live run's settings button, top of the right-hand column. */
+  onSettings?: () => void;
+  /** More buttons for the same column (the live run's voice and sleep), under settings. */
+  controls?: React.ReactNode;
   /** Idle hero: show your own location and follow it. */
   idle?: boolean;
   /** Draw the whole route fitted into view (last-run thumbnail). */
@@ -101,13 +109,15 @@ interface Props {
   mapType?: 'standard' | 'satellite' | 'hybrid';
 }
 
-export default function RunMap({ route, compact = false, followRunner = true, onExpand, style, idle = false, fitRoute = false, expanded = false, mapType = 'standard' }: Props) {
+export default function RunMap({ bare = false, controlsTop, onSettings, controls, route, compact = false, followRunner = true, onExpand, style, idle = false, fitRoute = false, expanded = false, mapType = 'standard' }: Props) {
   const { colors, accent, isDark } = useZealTheme();
   const Maps = useMemo(() => loadMaps(), []);
   const mapRef = useRef<any>(null);
   const [userOverrodeFollow, setUserOverrodeFollow] = useState(false);
   const relockTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const headingRef = useRef<number | null>(null);
+  const northUpRef = useRef(false);
+  const [mapHeading, setMapHeading] = useState(0);
   const compassRef = useRef<number | null>(null);
   // The close zoom is applied once (and again on recenter). After that, following only moves the
   // centre, so a pinch to zoom in or out sticks.
@@ -168,9 +178,11 @@ export default function RunMap({ route, compact = false, followRunner = true, on
     if (!mapRef.current || !lastPoint) return;
     const course = courseFromRoute(route);
     const target = course ?? compassRef.current;
-    if (target !== null) {
+    if (northUpRef.current) headingRef.current = 0;
+    else if (target !== null) {
       headingRef.current = headingRef.current === null ? target : blendAngle(headingRef.current, target, 0.6);
     }
+    setMapHeading(headingRef.current ?? 0);
     if (mapReady.current && zoomUntil.current === null) zoomUntil.current = Date.now() + ZOOM_SETTLE_MS;
     const applyZoom = zoomUntil.current === null || Date.now() < zoomUntil.current;
     try {
@@ -202,9 +214,17 @@ export default function RunMap({ route, compact = false, followRunner = true, on
     relockTimer.current = setTimeout(() => setUserOverrodeFollow(false), RELOCK_MS);
   };
 
+  const faceNorth = () => {
+    northUpRef.current = true;
+    headingRef.current = 0;
+    setMapHeading(0);
+    try { mapRef.current?.animateCamera({ heading: 0 }, { duration: 400 }); } catch { /* not supported on every map provider */ }
+  };
+
   const recenter = () => {
     if (relockTimer.current) clearTimeout(relockTimer.current);
     setUserOverrodeFollow(false);
+    northUpRef.current = false;
     zoomUntil.current = null;
     if (lastPoint) moveCamera(500);
     else showHere();
@@ -261,7 +281,7 @@ export default function RunMap({ route, compact = false, followRunner = true, on
   const polylineCoords = route.map(p => ({ latitude: p.latitude, longitude: p.longitude }));
 
   return (
-    <View style={[compact ? styles.compactContainer : styles.container, { borderColor: colors.border }, style]}>
+    <View style={[compact ? styles.compactContainer : styles.container, bare ? styles.bare : { borderColor: colors.border }, style]}>
       {/* Any touch on the live map pauses following, so a pinch isn't fought mid-gesture. */}
       <View
         style={StyleSheet.absoluteFill}
@@ -282,7 +302,7 @@ export default function RunMap({ route, compact = false, followRunner = true, on
         showsUserLocation={idle || !firstPoint}
         followsUserLocation={idle && !expanded}
         mapType={mapType}
-        showsCompass={!still}
+        showsCompass={!still && !bare}
         showsScale={false}
         showsMyLocationButton={false}
         toolbarEnabled={false}
@@ -342,36 +362,75 @@ export default function RunMap({ route, compact = false, followRunner = true, on
       </MapView>
       </View>
 
-      {/* Back to where you are, at the close zoom. */}
-      {interactive && (
-        <TouchableOpacity
-          style={[styles.recenterButton, { backgroundColor: colors.card, borderColor: colors.border }]}
-          onPress={recenter}
-          activeOpacity={0.7}
-          testID="run-map-recenter-btn"
-          accessibilityRole="button"
-          accessibilityLabel="Center the map on me"
-        >
-          <PlatformIcon name="target" size={18} color={accent} />
-        </TouchableOpacity>
-      )}
-
-      {/* Expand to the full-screen map. */}
-      {!compact && !expanded && onExpand && (
-        <View style={styles.expandSlot} pointerEvents="box-none">
-          <MapGlassButton symbol="arrow.up.left.and.arrow.down.right" onPress={onExpand} testID="run-map-expand" label="Expand map">
-            <TouchableOpacity
-              style={[styles.expandBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
-              onPress={onExpand}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel="Expand map"
-              testID="run-map-expand"
-            >
-              <PlatformIcon name="maximize-2" size={16} color={colors.text} />
-            </TouchableOpacity>
-          </MapGlassButton>
+      {bare && controlsTop != null ? (
+        /* The live run: one column of glass buttons, top right. */
+        <View style={[styles.controlColumn, { top: controlsTop }]} pointerEvents="box-none">
+          {onSettings ? (
+            <MapGlassButton symbol="gearshape.fill" onPress={onSettings} testID="run-settings-button" diameter={CONTROL_SIZE}>
+              <TouchableOpacity style={[styles.fallbackBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={onSettings} accessibilityRole="button" accessibilityLabel="Run settings" testID="run-settings-button">
+                <PlatformIcon name="settings" size={16} color={colors.text} />
+              </TouchableOpacity>
+            </MapGlassButton>
+          ) : null}
+          {controls}
+          {onExpand && !expanded ? (
+            <MapGlassButton symbol="arrow.up.left.and.arrow.down.right" onPress={onExpand} testID="run-map-expand" diameter={CONTROL_SIZE}>
+              <TouchableOpacity style={[styles.fallbackBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={onExpand} accessibilityRole="button" accessibilityLabel="Expand map" testID="run-map-expand">
+                <PlatformIcon name="maximize-2" size={16} color={colors.text} />
+              </TouchableOpacity>
+            </MapGlassButton>
+          ) : null}
+          {interactive ? (
+            <MapGlassButton symbol="location.fill" onPress={recenter} testID="run-map-recenter-btn" diameter={CONTROL_SIZE}>
+              <TouchableOpacity style={[styles.fallbackBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={recenter} accessibilityRole="button" accessibilityLabel="Center the map on me" testID="run-map-recenter-btn">
+                <PlatformIcon name="target" size={16} color={accent} />
+              </TouchableOpacity>
+            </MapGlassButton>
+          ) : null}
+          {interactive && Math.abs(((mapHeading + 180) % 360 + 360) % 360 - 180) > 2 ? (
+            <View style={{ transform: [{ rotate: `${-mapHeading}deg` }] }}>
+              <MapGlassButton symbol="location.north.fill" onPress={faceNorth} testID="run-map-north" diameter={CONTROL_SIZE}>
+                <TouchableOpacity style={[styles.fallbackBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={faceNorth} accessibilityRole="button" accessibilityLabel="Face north" testID="run-map-north">
+                  <PlatformIcon name="compass" size={16} color={accent} />
+                </TouchableOpacity>
+              </MapGlassButton>
+            </View>
+          ) : null}
         </View>
+      ) : (
+        <>
+        {/* Back to where you are, at the close zoom. */}
+        {interactive && (
+          <TouchableOpacity
+            style={[styles.recenterButton, { backgroundColor: colors.card, borderColor: colors.border }]}
+            onPress={recenter}
+            activeOpacity={0.7}
+            testID="run-map-recenter-btn"
+            accessibilityRole="button"
+            accessibilityLabel="Center the map on me"
+          >
+            <PlatformIcon name="target" size={18} color={accent} />
+          </TouchableOpacity>
+        )}
+
+        {/* Expand to the full-screen map. */}
+        {!compact && !expanded && onExpand && (
+          <View style={styles.expandSlot} pointerEvents="box-none">
+            <MapGlassButton symbol="arrow.up.left.and.arrow.down.right" onPress={onExpand} testID="run-map-expand" label="Expand map">
+              <TouchableOpacity
+                style={[styles.expandBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+                onPress={onExpand}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Expand map"
+                testID="run-map-expand"
+              >
+                <PlatformIcon name="maximize-2" size={16} color={colors.text} />
+              </TouchableOpacity>
+            </MapGlassButton>
+          </View>
+        )}
+        </>
       )}
 
       {/* Tap-to-expand for compact mode */}
@@ -385,6 +444,9 @@ export default function RunMap({ route, compact = false, followRunner = true, on
     </View>
   );
 }
+
+/** Diameter of the live run's map buttons. */
+export const CONTROL_SIZE = 40;
 
 const styles = StyleSheet.create({
   container: {
@@ -440,6 +502,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.meta,
     borderWidth: 2,
   },
+  bare: { borderWidth: 0, borderRadius: radiusStep.r0 },
+  controlColumn: { position: 'absolute', right: space[3], gap: space[2], alignItems: 'center' },
+  fallbackBtn: { width: CONTROL_SIZE, height: CONTROL_SIZE, borderRadius: CONTROL_SIZE / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   expandSlot: { position: 'absolute', top: space[3], right: space[3] },
   expandBtn: { width: 34, height: 34, borderRadius: radiusStep.r17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   recenterButton: {

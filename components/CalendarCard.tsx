@@ -60,6 +60,8 @@ interface Props {
   onCalendarPress?: () => void;
   onDayPress?: (dateStr: string, dayOffset: number) => void;
   completedDates?: Set<string>;
+  /** Date (YYYY-MM-DD) → training style of the workout logged that day; draws that style's dot even when nothing was planned. */
+  completedStyles?: Record<string, string>;
   plannedWorkouts?: PlannedWorkout[];
   /** Set of dates (YYYY-MM-DD) on which a run was completed. Renders a blue dot. */
   completedRunDates?: Set<string>;
@@ -74,6 +76,7 @@ export default function CalendarCard({
   onCalendarPress,
   onDayPress,
   completedDates,
+  completedStyles,
   plannedWorkouts,
   completedRunDates,
   plannedRunDates,
@@ -142,7 +145,11 @@ export default function CalendarCard({
               const isRunCompleted = completedRunDates?.has(day.fullDate) ?? false;
               const isRunPlanned = plannedRunDates?.has(day.fullDate) ?? false;
               const planned = plannedMap[day.fullDate];
-              const plannedColor = planned ? (WORKOUT_STYLE_COLORS[planned.style] ?? accent) : null;
+              const doneStyle = completedStyles?.[day.fullDate];
+              // What you actually logged wins over what was planned.
+              const plannedColor = doneStyle
+                ? (WORKOUT_STYLE_COLORS[doneStyle] ?? accent)
+                : planned ? (WORKOUT_STYLE_COLORS[planned.style] ?? accent) : null;
               const RUN_DOT_COLOR = SEMANTIC.info;
               const COMBO_DOT_COLOR = SEMANTIC.danger;
               const shouldShowRunDot = isRunCompleted || isRunPlanned;

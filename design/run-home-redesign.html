@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zeal+ · Run home · redesign options</title>
+<style>
+:root{--acc:#8AB8FF;--route:#CC5500;--card:rgba(255,255,255,.07);--hair:rgba(255,255,255,.12);--t2:rgba(235,235,245,.6);--t3:rgba(235,235,245,.3);--ok:#30D158;--bg:#000}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#161618;color:#fff;font-family:-apple-system,"SF Pro Display","SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:48px 40px 80px}
+h1{font-size:30px;font-weight:700;letter-spacing:-.02em}
+.sub{color:var(--t2);font-size:15px;margin:6px 0 36px;max-width:780px;line-height:1.45}
+.row{display:flex;flex-wrap:wrap;gap:44px 36px}
+.cell{width:390px}.cell h2{font-size:17px;font-weight:600;margin-bottom:2px}.cell p{font-size:13px;color:var(--t2);line-height:1.4;margin-bottom:14px;min-height:56px}
+.sec{font-size:13px;letter-spacing:.08em;color:var(--t3);text-transform:uppercase;margin:64px 0 18px}
+.phone{position:relative;width:390px;height:844px;border-radius:52px;background:#000;overflow:hidden;border:1px solid rgba(255,255,255,.14);box-shadow:0 30px 60px rgba(0,0,0,.5)}
+.island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:120px;height:34px;border-radius:20px;background:#000;z-index:30}
+.status{position:absolute;top:0;left:0;right:0;height:54px;display:flex;justify-content:space-between;align-items:center;padding:6px 34px 0 40px;font-size:16px;font-weight:600;z-index:20}
+.map{position:absolute;left:0;right:0;top:0;overflow:hidden}.map svg{width:100%;height:100%;display:block}
+.fadeA{-webkit-mask-image:linear-gradient(#000 0%,rgba(0,0,0,.85) 40%,transparent 96%);mask-image:linear-gradient(#000 0%,rgba(0,0,0,.85) 40%,transparent 96%)}
+.abs{position:absolute}.tn{font-variant-numeric:tabular-nums}
+.lbl{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--t2)}
+.unit{font-size:15px;font-weight:600;color:var(--t2)}
+.glass{background:rgba(44,44,46,.55);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);border:1px solid rgba(255,255,255,.1)}
+.pill{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:15px;font-size:13px;font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.cbtn{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;width:44px;height:44px}
+.ico{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ico.f{fill:#fff;stroke:none}
+.dock{position:absolute;left:18px;bottom:26px;width:182px;height:66px;border-radius:33px;z-index:15}
+.dock i{display:inline-block;width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,.55);margin:0 17px}.dock i.on{background:var(--acc)}
+.fab{position:absolute;right:18px;bottom:26px;width:66px;height:66px;border-radius:50%;background:var(--acc);z-index:15;box-shadow:0 0 30px rgba(138,184,255,.35)}
+.homebar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:140px;height:5px;border-radius:3px;background:rgba(255,255,255,.7);z-index:30}
+.chev{width:9px;height:14px;stroke:var(--t3);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.bar{height:4px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden}.bar>i{display:block;height:100%;background:var(--acc);border-radius:2px}
+.start{display:flex;align-items:center;justify-content:center;gap:10px;height:58px;border-radius:29px;background:var(--acc);color:#000;font-size:19px;font-weight:700;letter-spacing:-.01em;box-shadow:0 0 34px rgba(138,184,255,.28)}
+.start svg{width:20px;height:20px;fill:#000}
+.hrow{display:flex;align-items:center;justify-content:space-between;height:48px;border-bottom:.5px solid var(--hair);font-size:16px}
+.hrow:first-child{border-top:.5px solid var(--hair)}.hrow .k{color:#fff}.hrow .v{color:var(--t2);display:flex;align-items:center;gap:10px}
+.sh{font-size:13px;font-weight:600;color:var(--t2);margin:0 0 6px 2px;letter-spacing:.02em}
+.link{color:var(--acc);font-size:15px;font-weight:500}
+.note{margin-top:14px;font-size:12.5px;color:var(--t2);line-height:1.5}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;padding:3px 8px;border-radius:6px;background:rgba(138,184,255,.16);color:var(--acc);margin-left:8px;vertical-align:2px}
+.scroll{position:absolute;left:0;right:0;overflow:hidden;z-index:12}
+</style></head><body>
+<h1>Run home · redesign options</h1>
+<p class="sub">Same content as today: your location and GPS status, run type and Start, the plan or Advent challenge card, interval setup, this week (miles vs goal, trend, last run), challenges and personal records. The map sits behind everything and dissolves into the screen from the top, like the new live run. No header bar: the status bar floats over the map, the glass buttons sit on it. Route line burnt orange, Zeal theme only as accent.</p>
+
+<div class="sec">Four looks</div>
+<div class="row" id="main"></div>
+<div class="sec">States · shown on the look you pick (here: A · Horizon)</div>
+<div class="row" id="vars"></div>
+
+<script>
+const I={
+ play:'<svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg>',
+ expand:'<svg class="ico" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>',
+ loc:'<svg class="ico" viewBox="0 0 24 24"><path d="M20 4 4 11l7 2 2 7z"/></svg>',
+ gear:'<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>',
+ route:'<svg class="ico" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></svg>',
+ chev:'<svg class="chev" viewBox="0 0 9 14"><path d="M1.5 1.5 7 7l-5.5 5.5"/></svg>',
+ gift:'<svg class="ico" viewBox="0 0 24 24" style="stroke:#fff"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v9h14v-9M8 8a2.5 2.5 0 1 1 4-2 2.5 2.5 0 1 1 4 2"/></svg>'
+};
+const status=(t='9:41')=>`<div class="island"></div><div class="status"><span>${t}</span><span style="display:flex;gap:6px;align-items:center"><svg width="18" height="12" viewBox="0 0 18 12" fill="#fff"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1" opacity=".35"/></svg><svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="22" height="12" rx="3.5" fill="none" stroke="#fff" opacity=".4"/><rect x="2" y="2" width="16" height="9" rx="2" fill="#fff"/></svg></span></div>`;
+const dock=`<div class="dock glass"><div style="display:flex;align-items:center;height:100%;justify-content:center"><i></i><i></i><i class="on"></i></div></div>`;
+function mapSVG(h,{w=390,zoom=1,pin=true}={}){
+ const p=pin?`<circle cx="${w*.5}" cy="${h*.46}" r="${24*zoom}" fill="rgba(138,184,255,.22)"/><circle cx="${w*.5}" cy="${h*.46}" r="${9*zoom}" fill="#8AB8FF" stroke="#fff" stroke-width="${3*zoom}"/>`:'';
+ return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice"><rect width="${w}" height="${h}" fill="#0d2a33"/>
+ <path d="M-10 ${h*.15} Q 140 ${h*.05} 260 ${h*.18} T ${w+10} ${h*.1} L ${w+10} ${h*.3} Q 250 ${h*.34} 120 ${h*.28} T -10 ${h*.34}Z" fill="#0a3b3a"/>
+ <rect x="${w*.62}" y="${h*.56}" width="150" height="120" rx="10" fill="#0a4a44"/>
+ <g stroke="#31507a" stroke-width="${14*zoom}" fill="none" stroke-linecap="round"><path d="M-20 ${h*.62} Q 120 ${h*.52} ${w+20} ${h*.72}"/><path d="M${w*.25} -10 L ${w*.32} ${h+10}"/><path d="M${w*.78} -10 L ${w*.7} ${h+10}"/></g>
+ <g stroke="#223a5a" stroke-width="${6*zoom}" fill="none"><path d="M-10 ${h*.4} L ${w+10} ${h*.38}"/><path d="M-10 ${h*.82} L ${w+10} ${h*.9}"/><path d="M${w*.5} -10 L ${w*.46} ${h+10}"/><path d="M${w*.05} 0 L ${w*.12} ${h}"/><path d="M${w*.93} 0 L ${w*.9} ${h}"/></g>
+ <g fill="#16314e"><rect x="${w*.34}" y="${h*.44}" width="34" height="22" rx="3"/><rect x="${w*.08}" y="${h*.68}" width="40" height="28" rx="3"/><rect x="${w*.82}" y="${h*.46}" width="30" height="30" rx="3"/></g>${p}</svg>`;
+}
+const gps=`<span class="pill glass"><span class="dot"></span>GPS Ready</span>`;
+const btn=(ic,x,y)=>`<div class="cbtn glass" style="left:${x}px;top:${y}px">${ic}</div>`;
+const rows=(a)=>a.map(([k,v,x])=>`<div class="hrow"><span class="k">${k}</span><span class="v">${v}${x===false?'':I.chev}</span></div>`).join('');
+const trend=`<div style="display:flex;align-items:flex-end;gap:7px;height:46px">${[10,0,18,26,12,0,34].map((h,i)=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;justify-content:flex-end;height:100%"><div style="width:100%;height:${Math.max(h,3)}px;border-radius:3px;background:${i==6?'var(--acc)':'rgba(255,255,255,'+(h?'.35':'.1')+')'}"></div></div>`).join('')}</div><div style="display:flex;gap:7px;margin-top:5px;color:var(--t3);font-size:11px">${'MTWTFSS'.split('').map(d=>`<span style="flex:1;text-align:center">${d}</span>`).join('')}</div>`;
+
+/* A · Horizon: map top, Start card, grouped list */
+function A({plan=false,tread=false,advent=false}={}){
+ const title=advent?'Advent Run · Day 20':plan?'Easy Run · 3 mi':'Free Run';
+ const sub=advent?'Today\'s door: 4 mi':plan?'Week 3 · Half Marathon plan':'Open run';
+ const btnL=advent?'Change':plan?'Plan':'Change';
+ return `<div class="phone">${status()}
+ ${tread?`<div class="abs" style="top:0;left:0;right:0;height:360px;background:radial-gradient(120% 90% at 50% 0,rgba(138,184,255,.24),transparent 70%)"></div>`:`<div class="map fadeA" style="height:440px">${mapSVG(440)}</div>`}
+ <div class="abs" style="top:58px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;z-index:12">${tread?`<span class="pill glass">Treadmill · No GPS</span>`:gps}<span class="cbtn glass" style="position:relative;width:40px;height:40px">${I.gear}</span></div>
+ ${tread?'':`${btn(I.expand,330,112)}${btn(I.loc,330,166)}${btn(I.route,330,220)}`}
+ <div class="abs" style="left:18px;right:18px;top:${tread?170:360}px;z-index:12">
+  <div style="display:flex;justify-content:space-between;align-items:flex-end"><div><div class="lbl">${advent?'Challenge':plan?'Today':'Run type'}</div><div style="font-size:30px;font-weight:700;letter-spacing:-.025em;margin-top:2px">${title}</div><div style="color:var(--t2);font-size:14px;margin-top:2px">${sub}</div></div><span class="link" style="padding-bottom:4px">${btnL}</span></div>
+  <div class="start" style="margin-top:16px">${I.play}Start Run</div>
+ </div>
+ <div class="scroll" style="top:${tread?330:560}px;bottom:0;padding:0 18px">
+  <div class="sh">This week</div>
+  ${rows([['Distance','<b class="tn" style="color:#fff;font-weight:600">9.4</b> / 15 mi'],['Runs','3'],['Last run','Today · 3.1 mi']])}
+  <div style="margin-top:16px">${trend}</div>
+ </div>${dock}<div class="homebar"></div></div>`;
+}
+/* B · Dial: round Start sits in the fade, run type as segmented chips */
+function B(){return `<div class="phone">${status()}
+ <div class="map fadeA" style="height:470px">${mapSVG(470)}</div>
+ <div class="abs" style="top:58px;left:16px;z-index:12">${gps}</div>
+ ${btn(I.expand,330,58)}${btn(I.loc,330,112)}
+ <div class="abs" style="left:0;right:0;top:318px;text-align:center;z-index:12">
+  <div style="display:inline-flex;gap:6px;padding:4px;border-radius:20px" class="glass">${['Free','Easy','Tempo','Long'].map((t,i)=>`<span style="padding:6px 14px;border-radius:16px;font-size:14px;font-weight:600;${i==0?'background:rgba(255,255,255,.18)':'color:var(--t2)'}">${t}</span>`).join('')}</div>
+  <div style="margin:18px auto 0;width:128px;height:128px;border-radius:50%;background:var(--acc);display:flex;align-items:center;justify-content:center;box-shadow:0 0 56px rgba(138,184,255,.38)"><div style="text-align:center;color:#000"><svg viewBox="0 0 24 24" style="width:34px;height:34px;fill:#000"><path d="M7 4.5v15l12.5-7.5z"/></svg><div style="font-weight:700;font-size:17px;margin-top:-2px">Start</div></div></div>
+  <div style="color:var(--t2);font-size:13px;margin-top:12px">Free run · tap to change · intervals off</div>
+ </div>
+ <div class="scroll" style="top:560px;bottom:0;padding:0 18px">
+  <div style="display:flex;justify-content:space-between;text-align:center">${[['9.4','mi this week'],['3','runs'],['8:21','avg pace']].map(([a,b])=>`<div style="flex:1"><div class="tn" style="font-size:34px;font-weight:700;letter-spacing:-.03em">${a}</div><div class="lbl" style="margin-top:2px">${b}</div></div>`).join('')}</div>
+  <div style="margin-top:14px" class="bar"><i style="width:63%"></i></div><div style="display:flex;justify-content:space-between;color:var(--t2);font-size:12px;margin-top:6px"><span>63% of weekly goal</span><span>15 mi</span></div>
+ </div>${dock}<div class="homebar"></div></div>`}
+/* C · Plan-first: glass card over the map's lower edge */
+function C(){return `<div class="phone">${status()}
+ <div class="map fadeA" style="height:390px">${mapSVG(390,{zoom:.9})}</div>
+ <div class="abs" style="top:58px;left:16px;z-index:12">${gps}</div>${btn(I.expand,330,58)}${btn(I.loc,330,112)}
+ <div class="abs glass" style="left:16px;right:16px;top:262px;border-radius:28px;padding:18px;z-index:12">
+  <div style="display:flex;justify-content:space-between" class="lbl"><span style="color:var(--acc)">Today · Week 3 · Day 2</span><span>Half Marathon</span></div>
+  <div style="font-size:28px;font-weight:700;letter-spacing:-.025em;margin-top:6px">Easy Run</div>
+  <div style="display:flex;gap:22px;margin-top:8px;color:var(--t2);font-size:14px"><span><b class="tn" style="color:#fff">3.0</b> mi</span><span><b class="tn" style="color:#fff">9:10</b> /mi</span><span><b class="tn" style="color:#fff">~28</b> min</span></div>
+  <div class="start" style="margin-top:16px;height:54px">${I.play}Start Run</div>
+  <div style="display:flex;justify-content:space-between;margin-top:12px;font-size:14px"><span class="link">Change type</span><span class="link">Intervals</span><span class="link">Plan</span></div>
+ </div>
+ <div class="scroll" style="top:560px;bottom:0;padding:0 18px">
+  <div class="sh">This week</div>
+  <div style="display:flex;justify-content:space-between;align-items:baseline"><div><b class="tn" style="font-size:30px;letter-spacing:-.03em">9.4</b> <span class="unit">/ 15 mi</span></div><span class="link" style="font-size:13px">History</span></div>
+  <div style="margin-top:10px">${trend}</div>
+ </div>${dock}<div class="homebar"></div></div>`}
+/* D · Week-first: big week number, Start docked beside the dock */
+function D(){return `<div class="phone">${status()}
+ <div class="map fadeA" style="height:330px">${mapSVG(330,{zoom:.8})}</div>
+ <div class="abs" style="top:58px;left:16px;z-index:12">${gps}</div>${btn(I.expand,330,58)}${btn(I.loc,330,112)}
+ <div class="abs" style="left:18px;right:18px;top:226px;z-index:12">
+  <div class="lbl">This week</div>
+  <div class="tn" style="font-size:88px;font-weight:700;letter-spacing:-.045em;line-height:.95;margin-top:2px">9.4<span class="unit" style="font-size:20px;margin-left:6px;letter-spacing:0">/ 15 mi</span></div>
+  <div class="bar" style="margin-top:12px"><i style="width:63%"></i></div>
+ </div>
+ <div class="scroll" style="top:440px;bottom:110px;padding:0 18px">
+  ${rows([['Last run','Today · 3.1 mi · 8:21'],['Advent Run','Day 20 · 12 mi of 100'],['Personal records','5K 24:18'],['Free run','Change type']])}
+  <div style="margin-top:14px">${trend}</div>
+ </div>
+ ${dock}
+ <div class="abs start" style="right:18px;bottom:26px;width:178px;height:66px;border-radius:33px;z-index:15">${I.play}Start</div><div class="homebar"></div></div>`}
+
+const cell=(t,tag,d,h)=>`<div class="cell"><h2>${t}${tag?`<span class="tag">${tag}</span>`:''}</h2><p>${d}</p>${h}</div>`;
+document.getElementById('main').innerHTML=
+ cell('A · Horizon','mirrors live run','Map fades from the top. Run type as a big title with Start under it, then the week as hairline rows with the trend. Closest to the live run screen.',A())+
+ cell('B · Dial','','Run type chips and one round Start button, centred in the fade. Week as three big numbers and a goal bar. Most focused, least information.',B())+
+ cell('C · Plan card','','Today\'s plan (or the Advent door) as a glass card over the map\'s lower edge, with distance, pace and time. Best when a plan is running.',C())+
+ cell('D · Week first','','The week is the hero (miles vs goal). Start is a button beside the dock, always reachable, like the finish check on the live run.',D());
+document.getElementById('vars').innerHTML=
+ cell('With a plan','','Title and subline come from the plan; the link says Plan.',A({plan:true}))+
+ cell('Advent challenge','','Door of the day as the title; the link switches run type.',A({advent:true}))+
+ cell('Treadmill','','No map; a soft accent glow stands in for it, the way the live run does.',A({tread:true}));
+</script></body></html>

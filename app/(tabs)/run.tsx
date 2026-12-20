@@ -2,6 +2,7 @@ import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import ThemeBackground from '@/components/ThemeBackground';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform, Animated, ActionSheetIOS, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import AmbientGlow from '@/components/AmbientGlow';
@@ -12,7 +13,7 @@ import { showProGate } from '@/services/proGate';
 import RunMetrics from '@/components/run/RunMetrics';
 import { useRunDock } from '@/services/runDock';
 import SleepScreenOverlay from '@/components/run/SleepScreenOverlay';
-import RunMap from '@/components/run/RunMap';
+import RunMap, { CONTROL_SIZE } from '@/components/run/RunMap';
 import ExpandedMapModal from '@/components/run/ExpandedMapModal';
 import RoutePlannerModal from '@/components/run/RoutePlannerModal';
 import SavedRoutesDrawer from '@/components/drawers/SavedRoutesDrawer';
@@ -36,7 +37,7 @@ import AchievementModal, { type Achievement } from '@/components/drawers/Achieve
 import { type RunBadge } from '@/services/runBadges';
 import RunSettingsDrawer from '@/components/drawers/RunSettingsDrawer';
 import TabHeader from '@/components/TabHeader';
-import RunIdleHero from '@/components/run/RunIdleHero';
+import MapGlassButton from '@/components/run/MapGlassButton';
 import AdventChallengeCard, { useAdvent, useAdventBannerVisible } from '@/components/AdventChallengeCard';
 import { AdventRunWrap, AdventDoorFinish } from '@/components/advent/AdventRunWrap';
 import { useAdventRunWrap } from '@/services/adventRunWrap';
@@ -51,6 +52,7 @@ import { GUTTER, radius, space, TOUCH_MIN, SEMANTIC, TYPE_SIZE, duration } from 
 import FrostReveal from '@/components/train/FrostReveal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { nextPlannedSession } from '@/services/workoutSession';
+import { GlassView } from '@/modules/zeal-glass-view/src';
 import NativeHeaderScreen from '@/components/NativeHeaderScreen';
 import { GlassButton } from '@/modules/zeal-native-sheet/src';
 import IntervalRunner from '@/components/run/IntervalRunner';
@@ -80,9 +82,14 @@ import { BRAND_ORANGE, withAlpha } from '@/theme/color';
 import { swatch } from '@/theme/palette';
 import { radiusStep, radius as shapeRadius } from '@/theme/shape';
 
-/** The live map takes the height left over; it never gets shorter than this. */
-const LIVE_MAP_MIN_HEIGHT = 140;
-const LIVE_MAP_MIN_HEIGHT_DENSE = 120;
+/** The live map fills this share of the screen from the top, then fades out. */
+const LIVE_MAP_SHARE = 0.52;
+/** Idle Run tab: the map's share of the screen, and where the plan card starts. */
+const IDLE_MAP_SHARE = 0.5;
+const IDLE_CARD_TOP = 0.38;
+/** Header height when the native bar isn't there (older iOS draws its own). */
+const IDLE_FALLBACK_TOP = 110;
+/** How far the map dissolves in under the header. */
 /** Screens shorter than this tighten the live layout when intervals are showing. */
 const SHORT_SCREEN_HEIGHT = 900;
 /** Keeps the live cards clear of the dock and its Pause / End buttons. */
@@ -185,6 +192,7 @@ export default function RunTab() {
   const elapsed = hours ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`;
   return (
     <NativeHeaderScreen
+      inline
       title="Run"
       leftTitle="Run"
       onAvatarPress={openWorkoutProfileDrawer}
@@ -648,6 +656,12 @@ function RunScreen() {
   const gpsAcquired = run.isTreadmillMode || run.liveMetrics.routePointCount > 0;
   const { height: windowHeight } = useWindowDimensions();
   const denseLive = !!run.intervalSnapshot?.hasIntervals && windowHeight < SHORT_SCREEN_HEIGHT;
+  const [liveStatusBottom, setLiveStatusBottom] = useState(0);
+  const [liveStatusTop, setLiveStatusTop] = useState(0);
+  const liveMapHeight = Math.round(windowHeight * LIVE_MAP_SHARE);
+  const idleMapHeight = Math.round(windowHeight * IDLE_MAP_SHARE);
+  const idleSpacer = Math.max(space[6] * 3, Math.round(windowHeight * IDLE_CARD_TOP) - IDLE_FALLBACK_TOP);
+  const idleOverlayTop = IDLE_FALLBACK_TOP + space[2];
 
   const recentStats = useMemo(() => {
     const fastestMile = run.runPRs.find(p => p.type === 'fastest_mile');
@@ -948,51 +962,65 @@ function RunScreen() {
         <AmbientGlow color={accent} />
         {adventLook ? <AdventRunWrap /> : null}
         <ThemeBackground />
-        <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-          {/* The inline header is used on older phones. iOS 27 uses the native navigation bar. */}
-          <TabHeader title="Run" onAvatarPress={openWorkoutProfileDrawer} avatarTestID="run-live-profile-avatar"
-            rightSlot={<TouchableOpacity onPress={openRunSettingsDrawer} style={[styles.headerGearBtn, { borderColor: colors.border }]}
-              accessibilityRole="button" accessibilityLabel="Run settings"><PlatformIcon name="settings" size={15} color={colors.textSecondary} /></TouchableOpacity>} />
+        {/* Outdoor runs: the map fills the top of the screen and dissolves into the background. */}
+        {!run.isTreadmillMode ? (
+          <View style={[styles.liveMapBg, { height: liveMapHeight }]} pointerEvents="box-none">
+            <Snowy on={wrapActive} style={styles.fill}>
+              <RunMap
+                bare
+                controlsTop={liveStatusTop}
+                onSettings={openRunSettingsDrawer}
+                controls={<LiveRunControls {...liveControls} />}
+                route={runTrackingService.getRoute()}
+                followRunner={!isPaused}
+                onExpand={() => setMapExpanded(true)}
+                style={styles.fill}
+              />
+            </Snowy>
+            <LinearGradient
+              pointerEvents="none"
+              colors={[withAlpha(colors.background, 0), withAlpha(colors.background, 0.85), colors.background]}
+              locations={[0, 0.7, 1]}
+              style={styles.liveMapFade}
+            />
+            {!gpsAcquired && (
+              <View style={[styles.gpsBanner, styles.liveMapBanner, { backgroundColor: colors.card }]} pointerEvents="none">
+                <PlatformIcon name="compass" size={14} color={accent} />
+                <Text style={[styles.gpsBannerText, { color: colors.textSecondary }]}>
+                  Acquiring GPS signal — start moving to begin tracking
+                </Text>
+              </View>
+            )}
+          </View>
+        ) : (
+          <LinearGradient
+            pointerEvents="none"
+            colors={[withAlpha(accent, 0.22), withAlpha(accent, 0)]}
+            style={styles.liveGlow}
+          />
+        )}
+        <SafeAreaView edges={['top']} style={{ flex: 1 }} pointerEvents="box-none">
+          {/* No header while running: the map runs to the top of the screen. */}
           {/* A guided run: the next turn sits above the map. */}
           {!run.isTreadmillMode && guided.live && (
             <RouteGuidanceBanner units={run.preferences.units} style={styles.guidanceBanner} />
           )}
-          {/* Outdoor runs: the map sits at the very top, as its own card. */}
-          {!run.isTreadmillMode && (
-            <View style={[styles.liveMapSlot, styles.liveMapFill, denseLive && styles.liveMapDense]}>
-              <Snowy on={wrapActive} style={styles.fill}>
-                <RunMap
-                  route={runTrackingService.getRoute()}
-                  followRunner={!isPaused}
-                  onExpand={() => setMapExpanded(true)}
-                  style={[styles.liveMap, styles.liveMapSize]}
-                />
-              </Snowy>
-              <LiveRunControls {...liveControls} style={styles.liveMapControls} />
-              {!gpsAcquired && (
-                <View style={[styles.gpsBanner, styles.liveMapBanner, { backgroundColor: colors.card }]} pointerEvents="none">
-                  <PlatformIcon name="compass" size={14} color={accent} />
-                  <Text style={[styles.gpsBannerText, { color: colors.textSecondary }]}>
-                    Acquiring GPS signal — start moving to begin tracking
-                  </Text>
-                </View>
-              )}
-            </View>
-          )}
 
-          <View style={styles.topBar}>
-            <View style={styles.activeTopBarLeft}>
+          <View style={styles.topBar} pointerEvents="box-none" onLayout={(e) => { setLiveStatusTop(e.nativeEvent.layout.y); setLiveStatusBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height); }}>
+            <GlassView intensity={isDark ? 70 : 55} tint={isDark ? 'dark' : 'light'} style={styles.statusPill}>
               <View style={[styles.liveDot, { backgroundColor: isPaused ? colors.textMuted : SEMANTIC.success }]} />
-              <Text style={[styles.activeStatusLabel, { color: isPaused ? colors.textMuted : colors.text }]}>
-                {isPaused ? 'PAUSED' : 'TRACKING'}
+              <Text style={[styles.activeStatusLabel, { color: isPaused ? colors.textSecondary : colors.text }]}>
+                {isPaused ? 'Paused' : 'Tracking'}
               </Text>
-              {/* Treadmill runs have no map, so voice and sleep sit here. */}
-              {run.isTreadmillMode ? <LiveRunControls {...liveControls} inline /> : null}
-            </View>
-            <Text style={[styles.runTypeLabel, { color: colors.textMuted }]}>
-              {RUN_TYPE_OPTIONS.find(o => o.value === run.activeRunType)?.label.toUpperCase()}
-            </Text>
+            </GlassView>
           </View>
+          {/* Voice and sleep join the map's button column; treadmill runs have no map, so they go in a row. */}
+          {run.isTreadmillMode ? (
+            <View style={styles.treadmillControls}><LiveRunControls {...liveControls} inline /></View>
+          ) : null}
+
+          {/* Outdoor: the map shows through here. */}
+          {!run.isTreadmillMode ? <View style={styles.fill} pointerEvents="none" /> : null}
 
           {/* Fits without scrolling; scrolls only if a small phone can't hold it all. */}
           <ScrollView
@@ -1023,25 +1051,25 @@ function RunScreen() {
               <Snowy on={wrapActive}><IntervalRunner dense={denseLive} /></Snowy>
             ) : null}
 
-            <RunMetrics
-              units={run.preferences.units}
-              elapsedSeconds={run.liveMetrics.elapsedSeconds}
-              distanceMeters={run.liveMetrics.distanceMeters}
-              currentPaceSecondsPerMeter={run.liveMetrics.currentPaceSecondsPerMeter}
-              averagePaceSecondsPerMeter={run.liveMetrics.averagePaceSecondsPerMeter}
-              isPaused={isPaused}
-              winter={wrapActive}
-              doorTargetMiles={wrapActive ? wrapTarget : null}
-              goalMeters={run.liveMetrics.goalMeters}
-              dense={denseLive}
-            />
+            <Snowy on={wrapActive}>
+              <RunMetrics
+                units={run.preferences.units}
+                elapsedSeconds={run.liveMetrics.elapsedSeconds}
+                distanceMeters={run.liveMetrics.distanceMeters}
+                currentPaceSecondsPerMeter={run.liveMetrics.currentPaceSecondsPerMeter}
+                averagePaceSecondsPerMeter={run.liveMetrics.averagePaceSecondsPerMeter}
+                isPaused={isPaused}
+                winter={wrapActive}
+                doorTargetMiles={wrapActive ? wrapTarget : null}
+                goalMeters={run.liveMetrics.goalMeters}
+                dense={denseLive}
+              />
+            </Snowy>
 
             {/* Treadmill mode: speed/incline controls (there is no map). */}
             {run.isTreadmillMode && <Snowy on={wrapActive}><TreadmillPanel winter={wrapActive} /></Snowy>}
 
-            <Snowy on={wrapActive}>
-              <LiveSplits splits={run.liveMetrics.splits} units={run.preferences.units} dense={denseLive} />
-            </Snowy>
+            <LiveSplits splits={run.liveMetrics.splits} units={run.preferences.units} dense={denseLive} />
           </ScrollView>
 
           {/* Phase 10: full-screen sleep overlay */}
@@ -1093,27 +1121,43 @@ function RunScreen() {
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <AmbientGlow color={RUN_BLUE} opacity={0.008} />
       <ThemeBackground />
+      {/* Map behind the page: fades into the background from the top, like the live run. */}
+      {run.isTreadmillMode ? (
+        <LinearGradient pointerEvents="none" colors={[withAlpha(accent, 0.22), withAlpha(accent, 0)]} style={[styles.liveMapBg, { height: idleMapHeight }]} />
+      ) : (
+        <View style={[styles.liveMapBg, { height: idleMapHeight }]} pointerEvents="none">
+          <RunMap bare idle route={[]} style={styles.fill} />
+          <LinearGradient
+            pointerEvents="none"
+            colors={[withAlpha(colors.background, 0), withAlpha(colors.background, 0.85), colors.background]}
+            locations={[0, 0.7, 1]}
+            style={styles.liveMapFade}
+          />
+        </View>
+      )}
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
         <TabHeader
           title="Run"
           onAvatarPress={() => openWorkoutProfileDrawer()}
           avatarTestID="run-profile-avatar"
+          glass
           rightSlot={
             // Header settings gear. Keeping the
             // gear in the header reclaims vertical space for the stats cards
             // below. The mi/km toggle moved into RunSettingsDrawer —
             // most users pick a unit once and never flip it.
             <View style={styles.headerRightCluster}>
-              <TouchableOpacity
-                onPress={() => setRunSettingsVisible(true)}
-                activeOpacity={0.7}
-                style={[styles.headerGearBtn, { borderColor: colors.border }]}
-                testID="run-settings-button"
-                accessibilityRole="button"
-                accessibilityLabel="Run settings"
-              >
-                <PlatformIcon name="settings" size={15} color={colors.textSecondary} />
-              </TouchableOpacity>
+              <GlassView intensity={isDark ? 70 : 55} tint={isDark ? 'dark' : 'light'} style={styles.statusPill}>
+                <TouchableOpacity onPress={() => setRunSettingsVisible(true)} style={styles.idleChip} accessibilityRole="button" accessibilityLabel={`${gpsStatus.label}. Open run settings`}>
+                  <View style={[styles.liveDot, { backgroundColor: run.isTreadmillMode ? colors.textMuted : permissionStatus === 'granted' ? SEMANTIC.success : permissionStatus === 'denied' ? SEMANTIC.warning : colors.textMuted }]} />
+                  <Text style={[styles.activeStatusLabel, { color: colors.text }]}>{gpsStatus.label}</Text>
+                </TouchableOpacity>
+              </GlassView>
+              <MapGlassButton symbol="gearshape.fill" onPress={() => setRunSettingsVisible(true)} testID="run-settings-button" diameter={CONTROL_SIZE}>
+                <TouchableOpacity onPress={() => setRunSettingsVisible(true)} activeOpacity={0.7} style={[styles.idleFallbackBtn, { backgroundColor: colors.card, borderColor: colors.border }]} testID="run-settings-button" accessibilityRole="button" accessibilityLabel="Run settings">
+                  <PlatformIcon name="settings" size={16} color={colors.text} />
+                </TouchableOpacity>
+              </MapGlassButton>
             </View>
           }
         />
@@ -1129,17 +1173,8 @@ function RunScreen() {
             </TouchableOpacity>
           )}
 
-          {/* Map-first hero: your location + GPS status chip */}
-          <View ref={tourMapRef} collapsable={false}>
-          <RunIdleHero
-            gpsIcon={gpsStatus.icon}
-            gpsLabel={gpsStatus.label}
-            gpsTone={run.isTreadmillMode ? 'neutral' : permissionStatus === 'granted' ? 'ready' : permissionStatus === 'denied' ? 'warn' : 'neutral'}
-            treadmill={run.isTreadmillMode}
-            onGpsPress={() => setRunSettingsVisible(true)}
-            onExpandMap={() => setMapExpanded(true)}
-          />
-          </View>
+          {/* The map sits behind the page; this spacer leaves its upper part showing above the plan card. */}
+          <View ref={tourMapRef} collapsable={false} style={{ height: idleSpacer }} pointerEvents="none" />
 
           {/* Top: run type + Start Run right under the map, inside the plan card when a plan is started.
               On a plan rest day it sits behind the frost. */}
@@ -1251,6 +1286,24 @@ function RunScreen() {
         </ScrollView>
 
       </SafeAreaView>
+
+      {/* GPS state and map buttons sit above the scrolling page so they stay tappable. */}
+      <View style={[styles.idleOverlay, { top: idleOverlayTop }]} pointerEvents="box-none">
+        {run.isTreadmillMode ? null : (
+          <View style={styles.idleColumn} pointerEvents="box-none">
+            <MapGlassButton symbol="arrow.up.left.and.arrow.down.right" onPress={() => setMapExpanded(true)} testID="run-map-expand" diameter={CONTROL_SIZE}>
+              <TouchableOpacity style={[styles.idleFallbackBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => setMapExpanded(true)} accessibilityRole="button" accessibilityLabel="Expand map" testID="run-map-expand">
+                <PlatformIcon name="maximize-2" size={16} color={colors.text} />
+              </TouchableOpacity>
+            </MapGlassButton>
+            <MapGlassButton symbol="point.topleft.down.to.point.bottomright.curvepath" onPress={() => openPlanner()} testID="run-map-plan" diameter={CONTROL_SIZE}>
+              <TouchableOpacity style={[styles.idleFallbackBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => openPlanner()} accessibilityRole="button" accessibilityLabel="Plan a route" testID="run-map-plan">
+                <PlatformIcon name="compass" size={16} color={colors.text} />
+              </TouchableOpacity>
+            </MapGlassButton>
+          </View>
+        )}
+      </View>
 
       {/* Plan type chooser — tap "Start a Plan" opens this; selection routes
           to Strength / Run / Hybrid builder after a brief delay to avoid
@@ -1394,16 +1447,19 @@ function runBadgeToAchievement(b: RunBadge): Achievement {
 const styles = StyleSheet.create({
   floatingBar: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   guidanceBanner: { marginHorizontal: GUTTER, marginTop: space[2] },
-  liveMapSlot: { paddingHorizontal: GUTTER, paddingVertical: space[2] },
+  liveMapBg: { position: 'absolute', top: 0, left: 0, right: 0 },
+  liveMapFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '60%' },
+  liveGlow: { position: 'absolute', top: 0, left: 0, right: 0, height: 320 },
+  treadmillControls: { paddingHorizontal: GUTTER, paddingBottom: space[2] },
+  statusPill: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[3], height: 30, borderRadius: radiusStep.r16, overflow: 'hidden' },
   fill: { flex: 1 },
-  liveMapFill: { flex: 1, minHeight: LIVE_MAP_MIN_HEIGHT },
-  liveMapSize: { flex: 1, height: undefined },
+  idleOverlay: { position: 'absolute', left: GUTTER, right: GUTTER, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'flex-start' },
+  idleChip: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[3], height: 30 },
+  idleColumn: { gap: space[2], alignItems: 'center' },
+  idleFallbackBtn: { width: CONTROL_SIZE, height: CONTROL_SIZE, borderRadius: CONTROL_SIZE / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   liveContent: { flexGrow: 0, flexShrink: 1 },
-  liveMapDense: { minHeight: LIVE_MAP_MIN_HEIGHT_DENSE },
   liveContentInner: { paddingTop: space[2], paddingBottom: LIVE_BOTTOM_CLEARANCE },
-  liveMap: { borderRadius: radius.card, borderCurve: 'continuous' },
-  liveMapControls: { position: 'absolute', top: space[2] + space[3], left: GUTTER + space[3] },
-  liveMapBanner: { position: 'absolute', left: GUTTER + space[3], right: GUTTER + space[3] + TOUCH_MIN + space[2], bottom: space[5] },
+  liveMapBanner: { position: 'absolute', left: GUTTER, right: GUTTER, bottom: space[6] * 2 },
   root: {
     flex: 1,
     position: 'relative',

@@ -2,7 +2,7 @@
 // chip + details, then the buttons inside the card). With no plan it is just the title and buttons.
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Card } from '@/components/ui';
+import { GlassView } from '@/modules/zeal-glass-view/src';
 import Chip from '@/components/Chip';
 import { useZealTheme } from '@/context/AppContext';
 import { radius, space, text } from '@/theme';
@@ -45,11 +45,11 @@ function details(day: DayPrescription, units: RunUnits): string {
 }
 
 export default function RunPlanCard({ label, context, title, planName, day, units, note, meta, intervals, children, testID = 'run-plan-card' }: Props) {
-  const { colors } = useZealTheme();
+  const { colors, isDark } = useZealTheme();
   const line = meta ?? (day ? details(day, units) : '');
   return (
-    <Card padded={false} style={styles.card} testID={testID}>
-      <View style={styles.top}>
+    <GlassView intensity={isDark ? 70 : 55} tint={isDark ? 'dark' : 'light'} style={styles.card}>
+      <View style={styles.top} testID={testID}>
         {label ? (
           <View style={styles.labelRow}>
             <Text style={[text.caption, styles.label, { color: colors.textSecondary }]} numberOfLines={1}>{label}</Text>
@@ -69,7 +69,7 @@ export default function RunPlanCard({ label, context, title, planName, day, unit
         {intervals ? <Text style={[text.footnote, { color: colors.textSecondary }]} numberOfLines={1}>{intervals}</Text> : null}
       </View>
       <View style={styles.actions}>{children}</View>
-    </Card>
+    </GlassView>
   );
 }
 

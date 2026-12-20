@@ -1,13 +1,11 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { useZealTheme } from '@/context/AppContext';
-import { Card } from '@/components/ui';
-import Snowy from '@/components/run/SnowCap';
 import { LightString } from '@/components/advent/ChristmasEffects';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
 import { METERS_PER_MILE, METERS_PER_KM, RunUnits } from '@/types/run';
 import { FONT, TYPE_SIZE } from '@/theme/type';
-import { SEMANTIC, white, grey, withAlpha } from '@/theme/color';
+import { SEMANTIC, white, grey } from '@/theme/color';
 import { swatch } from '@/theme/palette';
 import { radius, radiusStep, space } from '@/theme/shape';
 
@@ -53,7 +51,7 @@ function formatDistance(meters: number, units: RunUnits): { value: string; unit:
 }
 
 function formatPaceDisplay(secondsPerMeter: number | null, units: RunUnits): string {
-  if (secondsPerMeter === null) return '—:—';
+  if (secondsPerMeter === null) return '-:--';
   const secondsPerUnit = units === 'metric'
     ? paceToSecondsPerKm(secondsPerMeter)
     : paceToSecondsPerMile(secondsPerMeter);
@@ -92,12 +90,6 @@ export default function RunMetrics({
     return SEMANTIC.danger;                        // behind pace
   }, [currentPaceSecondsPerMeter, targetPaceSecondsPerMeter, colors.text]);
 
-  // Tiles are the shared card. The Advent run paints them as frosted winter glass instead.
-  const frost = winter
-    ? [styles.frost, { backgroundColor: withAlpha(swatch.blue200, 0.1), borderColor: withAlpha(swatch.blue150, 0.28) }]
-    : null;
-  const tile = (style: StyleProp<ViewStyle>, children: React.ReactNode) =>
-    frost ? <View style={[style, frost]}>{children}</View> : <Card padded={false} style={style}>{children}</Card>;
   // Advent door (miles) takes precedence; otherwise any run goal. Shown in the runner's units.
   const goalM = doorTargetMiles ? doorTargetMiles * METERS_PER_MILE : goalMeters && goalMeters > 0 ? goalMeters : null;
   const goalFrac = goalM ? Math.min(1, distanceMeters / goalM) : 0;
@@ -130,152 +122,96 @@ export default function RunMetrics({
     );
   }
 
+  const unitLabel = units === 'metric' ? 'km' : 'mi';
+  const barColor = goalDone ? SEMANTIC.success : doorTargetMiles ? swatch.gold300 : accent;
+  const dim = isPaused ? colors.textMuted : colors.text;
+  const goalText = doorTargetMiles
+    ? (goalDone ? `Door opened · ${goalLabel} mi` : `${Math.round(goalFrac * 100)}% of today's ${goalLabel} mi door`)
+    : (goalDone ? `Goal reached · ${goalLabel} ${goalUnit}` : `${Math.round(goalFrac * 100)}% of goal`);
+
   return (
-    <View style={styles.container}>
-      {/* Hero — total time */}
+    <View style={[styles.container, dense && styles.containerDense]}>
+      {/* Hero: current pace, average pace under it */}
       <View
+        style={styles.hero}
         accessible
         accessibilityRole="text"
-        accessibilityLabel={`${isPaused ? 'Paused' : 'Elapsed time'}: ${formatDuration(elapsedSeconds)}`}
+        accessibilityLabel={`${isPaused ? 'Paused. ' : ''}Current pace ${currentPace} per ${units === 'metric' ? 'kilometer' : 'mile'}, average ${avgPace}`}
       >
-        <Snowy on={winter}>
-        {tile([styles.heroTile, winter && styles.heroTileLit, dense && styles.heroTileDense, dense && winter && styles.heroTileLit], (
-          // Dimmed on the content, not the card: system glass renders wrong under a faded parent.
-          <View style={[styles.heroContent, isPaused ? styles.dimmed : null]}>
-            <Text style={[styles.heroLabel, { color: colors.textSecondary }]} accessibilityElementsHidden importantForAccessibility="no">{isPaused ? 'PAUSED' : 'TIME'}</Text>
-            {/* No auto-shrink: it can collapse this to a dot, and even a ten-hour time fits at full size. */}
-            <Text style={[styles.heroValue, dense && styles.heroValueDense, { color: isPaused ? colors.textSecondary : colors.text }]} numberOfLines={1} maxFontSizeMultiplier={1.2} accessibilityElementsHidden importantForAccessibility="no">
-              {formatDuration(elapsedSeconds)}
-            </Text>
-          </View>
-        ))}
-          {winter ? <LightString count={14} size={5} style={styles.lights} /> : null}
-        </Snowy>
+        <Text style={[styles.label, { color: colors.textSecondary }]} accessibilityElementsHidden importantForAccessibility="no">
+          {isPaused ? 'PAUSED' : 'PACE'}
+        </Text>
+        <View style={styles.paceRow}>
+          <Text
+            style={[styles.paceValue, dense && styles.paceValueDense, { color: isPaused || currentPaceSecondsPerMeter === null ? colors.textMuted : paceColor }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.1}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          >
+            {currentPaceSecondsPerMeter === null ? '0:00' : currentPace}
+          </Text>
+          <Text style={[styles.paceUnit, { color: colors.textSecondary }]}>/{unitLabel}</Text>
+        </View>
+        <Text style={[styles.avg, { color: colors.textSecondary }]}>
+          Avg <Text style={{ color: colors.text, ...FONT.semibold }}>{avgPace}</Text> /{unitLabel}
+        </Text>
       </View>
 
-      {/* Pace + Distance row */}
+      {/* Time and distance */}
       <View style={styles.row}>
-        <View
-          style={styles.tileSlot}
-          accessible
-          accessibilityRole="text"
-          accessibilityLabel={`Current pace ${currentPace} per ${units === 'metric' ? 'kilometer' : 'mile'}, average ${avgPace}`}
-        >
-          <Snowy on={winter} style={styles.tileFill}>
-          {tile([styles.tile, dense && styles.tileDense], <>
-            <Text style={[styles.tileLabel, { color: colors.textSecondary }]}>PACE</Text>
-            <View style={styles.tileValueRow}>
-              <Text style={[styles.tileValue, { color: paceColor }]}>{currentPace}</Text>
-            </View>
-            <Text style={[styles.tileSubLabel, { color: colors.textSecondary }]}>
-              avg {avgPace} /{units === 'metric' ? 'km' : 'mi'}
-            </Text>
-          </>)}
-          </Snowy>
+        <View style={styles.stat} accessible accessibilityRole="text" accessibilityLabel={`Elapsed time ${formatDuration(elapsedSeconds)}`}>
+          <Text style={[styles.label, { color: colors.textSecondary }]} accessibilityElementsHidden importantForAccessibility="no">TIME</Text>
+          <Text style={[styles.statValue, dense && styles.statValueDense, { color: dim }]} numberOfLines={1} maxFontSizeMultiplier={1.1} accessibilityElementsHidden importantForAccessibility="no">
+            {formatDuration(elapsedSeconds)}
+          </Text>
         </View>
-        <View
-          style={styles.tileSlot}
-          accessible
-          accessibilityRole="text"
-          accessibilityLabel={`Distance ${distance.value} ${distance.unit === 'km' ? 'kilometers' : 'miles'}`}
-        >
-          <Snowy on={winter} style={styles.tileFill}>
-          {tile([styles.tile, dense && styles.tileDense], <>
-            <Text style={[styles.tileLabel, { color: colors.textSecondary }]}>DISTANCE</Text>
-            <View style={styles.tileValueRow}>
-              <Text style={[styles.tileValue, { color: colors.text }]}>{distance.value}</Text>
-              <Text style={[styles.tileUnit, { color: colors.textSecondary }]}>{distance.unit}</Text>
-            </View>
-            {goalM ? (
-              <>
-                <Text style={[styles.tileSubLabel, { color: goalDone ? SEMANTIC.success : colors.textSecondary }]}>
-                  {doorTargetMiles
-                    ? (goalDone ? `🎁 Door opened · ${goalLabel} mi` : `of ${goalLabel} mi · today's door`)
-                    : (goalDone ? `Goal reached · ${goalLabel} ${goalUnit}` : `of ${goalLabel} ${goalUnit} goal`)}
-                </Text>
-                <View style={styles.doorTrack}>
-                  <View style={[styles.doorFill, { width: `${goalFrac * 100}%`, backgroundColor: goalDone ? SEMANTIC.success : doorTargetMiles ? swatch.gold300 : accent }]} />
-                </View>
-              </>
-            ) : null}
-          </>)}
-          </Snowy>
+        <View style={[styles.stat, styles.statEnd]} accessible accessibilityRole="text" accessibilityLabel={`Distance ${distance.value} ${distance.unit === 'km' ? 'kilometers' : 'miles'}`}>
+          <Text style={[styles.label, { color: colors.textSecondary }]} accessibilityElementsHidden importantForAccessibility="no">DISTANCE</Text>
+          <Text style={[styles.statValue, dense && styles.statValueDense, { color: colors.text }]} numberOfLines={1} maxFontSizeMultiplier={1.1} accessibilityElementsHidden importantForAccessibility="no">
+            {distance.value}
+            <Text style={[styles.statUnit, { color: colors.textSecondary }]}> {distance.unit}</Text>
+          </Text>
         </View>
       </View>
 
+      {goalM ? (
+        <View accessible accessibilityRole="progressbar" accessibilityLabel={goalText}>
+          <View style={styles.track}>
+            <View style={[styles.fill, { width: `${goalFrac * 100}%`, backgroundColor: barColor }]} />
+          </View>
+          <View style={styles.goalRow}>
+            <Text style={[styles.goalText, { color: goalDone ? SEMANTIC.success : colors.textSecondary }]}>{goalText}</Text>
+            <Text style={[styles.goalText, { color: colors.textSecondary }]}>{goalLabel} {goalUnit}</Text>
+          </View>
+        </View>
+      ) : null}
+      {winter ? <LightString count={14} size={5} style={styles.lights} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    gap: 10,
-  },
-  heroTile: {
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-  },
-  // Room under the snow for the string of lights.
-  heroTileLit: { paddingTop: 30 },
-  heroTileDense: { paddingVertical: space[2] },
-  heroValueDense: { fontSize: TYPE_SIZE.heroNumber, lineHeight: 52 },
-  tileDense: { paddingVertical: space[2] },
-  lights: { position: 'absolute', top: 14, left: 14, right: 14 },
-  heroContent: { alignItems: 'center', gap: 4 },
-  dimmed: { opacity: 0.55 },
-  frost: { borderRadius: radius.card, borderWidth: 1 },
-  heroLabel: {
-    fontSize: TYPE_SIZE.footnote,
-    ...FONT.bold,
-    letterSpacing: 1.2,
-  },
-  heroValue: {
-    fontSize: TYPE_SIZE.giant,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -2,
-    lineHeight: 70,
-  },
-  row: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  tileSlot: { flex: 1 },
-  tileFill: { flex: 1 },
-  tile: {
-    flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    gap: 4,
-    alignItems: 'center',
-  },
-  tileLabel: {
-    fontSize: TYPE_SIZE.footnote,
-    ...FONT.bold,
-    letterSpacing: 0.8,
-  },
-  tileValueRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 4,
-  },
-  tileValue: {
-    fontSize: TYPE_SIZE.hero,
-    fontFamily: 'Outfit_800ExtraBold',
-    letterSpacing: -1,
-    lineHeight: 40,
-  },
-  tileUnit: {
-    fontSize: TYPE_SIZE.callout,
-    ...FONT.medium,
-  },
-  tileSubLabel: {
-    fontSize: TYPE_SIZE.footnote,
-    ...FONT.medium,
-    textAlign: 'center',
-    marginTop: 2,
-  },
-  doorTrack: { alignSelf: 'stretch', height: 4, borderRadius: radiusStep.r2, backgroundColor: white(0.18), overflow: 'hidden', marginTop: 6 },
-  doorFill: { height: 4, borderRadius: radiusStep.r2 },
+  container: { gap: space[4], paddingHorizontal: space[1] },
+  containerDense: { gap: space[2] },
+  hero: { alignItems: 'center', gap: space[1] },
+  label: { fontSize: TYPE_SIZE.caption, ...FONT.semibold, letterSpacing: 1.1 },
+  paceRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: space[1] },
+  paceValue: { fontSize: TYPE_SIZE.poster + 12, lineHeight: TYPE_SIZE.poster + 18, paddingTop: space[1], ...FONT.bold, letterSpacing: -4, fontVariant: ['tabular-nums'] },
+  paceValueDense: { fontSize: TYPE_SIZE.colossal, lineHeight: TYPE_SIZE.colossal },
+  paceUnit: { fontSize: TYPE_SIZE.title3, ...FONT.semibold },
+  avg: { fontSize: TYPE_SIZE.subhead, ...FONT.regular },
+  row: { flexDirection: 'row', justifyContent: 'space-between' },
+  stat: { flex: 1, gap: 2 },
+  statEnd: { alignItems: 'flex-end' },
+  statValue: { fontSize: TYPE_SIZE.timer, lineHeight: TYPE_SIZE.timer + 6, ...FONT.bold, letterSpacing: -1.2, fontVariant: ['tabular-nums'] },
+  statValueDense: { fontSize: TYPE_SIZE.big, lineHeight: TYPE_SIZE.big + 4 },
+  statUnit: { fontSize: TYPE_SIZE.callout, ...FONT.semibold, letterSpacing: 0 },
+  track: { height: 4, borderRadius: radiusStep.r2, backgroundColor: white(0.16), overflow: 'hidden' },
+  fill: { height: 4, borderRadius: radiusStep.r2 },
+  goalRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space[1] },
+  goalText: { fontSize: TYPE_SIZE.caption, ...FONT.regular },
+  lights: { position: 'absolute', top: -space[3], left: 0, right: 0 },
   compactRow: {
     flexDirection: 'row',
     alignItems: 'center',
