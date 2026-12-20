@@ -37,7 +37,8 @@ function prepare(source, env, worker) {
   if (flags.pilot.expression !== 'false') {
     throw new Error('COMMUNITY_PILOT_BUILD must be false in the source tree');
   }
-  if (worker && env.EAS_BUILD !== 'true') throw new Error('Worker preparation requires EAS_BUILD=true');
+  const onWorker = env.EAS_BUILD === 'true' || (env.EAS_BUILD === '1' && env.EAS_BUILD_RUNNER === 'local-build-plugin');
+  if (worker && !onWorker) throw new Error('Worker preparation requires EAS_BUILD=true');
   const pilot = worker && env.EAS_BUILD_PROFILE === pilotProfile;
   if (pilot !== (env.ZEAL_COMMUNITY_PILOT === '1')) {
     throw new Error('Community requires both the community-pilot profile and its explicit opt-in');

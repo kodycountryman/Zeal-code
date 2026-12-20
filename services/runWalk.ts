@@ -19,10 +19,10 @@ export const RUN_WALK_PRESETS = [
   { run: 60, walk: 120 },
   { run: 120, walk: 60 },
   { run: 180, walk: 60 },
-  { run: 300, walk: 60 },
+  { run: 240, walk: 60 },
 ];
 
-export const DEFAULT_RUN_WALK: RunWalkSettings = { run: time(60), walk: time(120), rounds: null };
+export const DEFAULT_RUN_WALK: RunWalkSettings = { run: time(240), walk: time(60), rounds: null };
 
 export const presetSteps = (index: number) => ({
   run: time(RUN_WALK_PRESETS[index].run),

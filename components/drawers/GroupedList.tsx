@@ -337,18 +337,43 @@ interface SliderRowProps {
   onValueChange: (value: number) => void;
   /** Track and thumb color. Default: the accent. */
   tint?: string;
+  /** Lets the value be typed too: tap it, enter a number, and onCommit gets the text. */
+  typed?: { onCommit: (raw: string) => void; keyboardType?: TextInputProps['keyboardType']; unit?: string; testID?: string };
 }
 
 /** A label and its value over a full-width slider. */
-export function SliderRow({ label, valueText, tint, ...slider }: SliderRowProps) {
+export function SliderRow({ label, valueText, tint, typed, ...slider }: SliderRowProps) {
   const { colors, accent } = useZealTheme();
   const look = useListLook();
   const color = tint ?? accent;
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const commit = () => {
+    setEditing(false);
+    if (draft.trim()) typed?.onCommit(draft);
+  };
   return (
     <View style={[styles.sliderRow, look.native && styles.sliderRowNative]}>
       <View style={styles.sliderHead}>
         <Text style={[styles.rowLabel, { color: colors.text }]}>{label}</Text>
-        <Text style={[styles.rowValue, { color: colors.textSecondary }]}>{valueText}</Text>
+        {typed ? (
+          <TextInput
+            value={editing ? draft : valueText}
+            onFocus={() => { setDraft(valueText.replace(/[^0-9.:]/g, '')); setEditing(true); }}
+            onChangeText={setDraft}
+            onBlur={commit}
+            onSubmitEditing={commit}
+            keyboardType={typed.keyboardType ?? 'decimal-pad'}
+            returnKeyType="done"
+            selectTextOnFocus
+            style={[styles.rowValue, styles.sliderTyped, { color: editing ? colors.text : accent }]}
+            selectionColor={colors.text}
+            accessibilityLabel={`${label}, tap to type`}
+            testID={typed.testID}
+          />
+        ) : (
+          <Text style={[styles.rowValue, { color: colors.textSecondary }]}>{valueText}</Text>
+        )}
       </View>
       <CustomSlider
         {...slider}
@@ -713,6 +738,7 @@ const styles = StyleSheet.create({
   spacer: { flex: 1, minWidth: 10 },
   sliderRow: { paddingHorizontal: ROW_PADDING_H, paddingTop: 12, paddingBottom: 6 },
   sliderRowNative: { paddingHorizontal: drawerNative.rowPaddingH },
+  sliderTyped: { flex: 1, textAlign: 'right', padding: 0 },
   sliderHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   slider: { marginTop: 4 },
   menuValue: { flexDirection: 'row', alignItems: 'center' },

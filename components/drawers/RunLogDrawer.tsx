@@ -9,7 +9,7 @@ import { useSubscription } from '@/context/SubscriptionContext';
 import { showProGate } from '@/services/proGate';
 import { canOpenRoutePlanner, openRoutePlanner } from '@/services/routePlannerOpener';
 import { routeFromRun } from '@/services/routePlanner';
-import { RunLog } from '@/types/run';
+import { RunLog, RunType } from '@/types/run';
 import { GroupedSection } from '@/components/drawers/GroupedList';
 import InsightsLinkRow from '@/components/insights/InsightsLinkRow';
 
@@ -27,6 +27,7 @@ interface Props {
     onNotesChange: (v: string) => void;
     onSave: () => void;
     onDiscard: () => void;
+    onRunTypeChange: (runType: RunType) => void;
     isSaving: boolean;
     winter?: boolean;
     /** Shown above the summary (the Advent door sheet). */
@@ -119,6 +120,7 @@ export default function RunLogDrawer({ visible, onClose, runId, pending, insight
           onRatingChange={pending.onRatingChange}
           notes={pending.notes}
           onNotesChange={pending.onNotesChange}
+          onRunTypeChange={pending.onRunTypeChange}
         />
       ) : log ? (
         <RunSummary
@@ -126,6 +128,7 @@ export default function RunLogDrawer({ visible, onClose, runId, pending, insight
           mode="log_view"
           editable
           onSaveEdits={handleSaveEdits}
+          onRunTypeChange={(runType) => { void run.updateRun(log.id, { runType }); }}
         />
       ) : null}
       {log && insightsLink ? (

@@ -86,7 +86,7 @@ const TabHeader = forwardRef<View, Props>(function TabHeader(
           {userPhotoUri ? (
             <Image source={{ uri: userPhotoUri }} style={glass ? styles.avatarImageGlass : styles.avatarImage} />
           ) : (
-            <PlatformIcon name="user" size={glass ? 22 : 17} color={glass ? colors.text : colors.textSecondary} />
+            <PlatformIcon name={glass ? 'user-circle' : 'user'} size={glass ? 32 : 17} color={colors.textSecondary} />
           )}
         </TouchableOpacity>
 
@@ -140,8 +140,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  avatarGlass: { width: 44, height: 44, borderRadius: radiusStep.r22, borderWidth: 0 },
-  avatarImageGlass: { width: 44, height: 44, borderRadius: radiusStep.r22 },
+  avatarGlass: { width: 44, height: 44, borderRadius: radiusStep.r22, borderWidth: 0, alignItems: 'center', justifyContent: 'center' },
+  // Inset inside the glass bubble, like the native bar's profile button on Home and Train.
+  avatarImageGlass: { width: 34, height: 34, borderRadius: radiusStep.r17 },
   avatarImage: {
     width: 34,
     height: 34,

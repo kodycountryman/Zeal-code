@@ -740,6 +740,11 @@ function generateItemDetail(name: string, type: 'warmup' | 'cooldown' | 'recover
  * React's "Expected static flag was missing" internal assertion when
  * HomeScreen rendered. A plain function default export sidesteps this.
  */
+let _openWorkoutSettings: (() => void) | null = null;
+export function openWorkoutSettings() {
+  _openWorkoutSettings?.();
+}
+
 let _openWorkoutProfileDrawer: (() => void) | null = null;
 export function openWorkoutProfileDrawer() {
   _openWorkoutProfileDrawer?.();
@@ -812,6 +817,13 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   const [aboutMeVisible, setAboutMeVisible] = useState(false);
   const [insightsVisible, setInsightsVisible] = useState(false);
   const [settingsVisible, setSettingsVisible] = useState(false);
+  const [settingsWorkoutsOnly, setSettingsWorkoutsOnly] = useState(false);
+  // The gear in the Train tab's bar opens these settings.
+  useEffect(() => {
+    const handler = () => { setSettingsWorkoutsOnly(true); setSettingsVisible(true); };
+    _openWorkoutSettings = handler;
+    return () => { if (_openWorkoutSettings === handler) _openWorkoutSettings = null; };
+  }, []);
   const [helpFaqVisible, setHelpFaqVisible] = useState(false);
   const scrollViewRef = useRef<ScrollView | null>(null);
   const tourInfoRef = useTourTarget('workout-info-card', { scroll: scrollViewRef });
@@ -5275,7 +5287,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
         onClose={() => setProfileVisible(false)}
         onOpenAboutMe={() => setAboutMeVisible(true)}
         onOpenInsights={() => setInsightsVisible(true)}
-        onOpenSettings={() => setSettingsVisible(true)}
+        onOpenSettings={() => { setSettingsWorkoutsOnly(false); setSettingsVisible(true); }}
       />
 
       <AboutMeDrawer
@@ -5349,6 +5361,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
       {!walkthroughVisible ? <RestTimerPill accent={currentAccent} onRestOver={openNextSet} /> : null}
 
       <SettingsDrawer
+        workoutsOnly={settingsWorkoutsOnly}
         visible={settingsVisible}
         onClose={() => setSettingsVisible(false)}
         onOpenColorTheme={() => setColorThemeVisible(true)}

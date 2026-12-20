@@ -7,7 +7,8 @@ const { intervalEngine: engine } = req('services/intervalEngine.ts');
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAIL', name, '\n  ', e.message); process.exitCode = 1; } };
 
-const settings = (over = {}) => ({ ...W.DEFAULT_RUN_WALK, ...over });
+const step = (seconds) => ({ measure: 'time', seconds, meters: 400 });
+const settings = (over = {}) => ({ run: step(60), walk: step(120), rounds: null, ...over });
 const now = () => engine.getSnapshot();
 const label = () => now().currentSegment?.label;
 const tickTo = (from, to, speed = 2) => { for (let t = from; t <= to; t++) engine.tick(t, t * speed); };
@@ -72,3 +73,19 @@ test('spoken cues and summaries read naturally', () => {
 });
 
 console.log(`run/walk: ${passed} tests passed`);
+
+// Typed goals
+{
+  const G = req('services/runGoal.ts');
+  const t2 = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAIL', name, '\n  ', e.message); process.exitCode = 1; } };
+  t2('typed distance goes past the slider max', () => assert.strictEqual(G.parseGoalInput('distance', '50', 'imperial'), 50));
+  t2('typed pace reads m:ss and whole minutes', () => {
+    assert.strictEqual(G.parseGoalInput('pace', '8:30', 'imperial'), 510);
+    assert.strictEqual(G.parseGoalInput('pace', '9', 'imperial'), 540);
+  });
+  t2('typed time takes minutes and ignores junk', () => {
+    assert.strictEqual(G.parseGoalInput('time', '240', 'metric'), 240);
+    assert.strictEqual(G.parseGoalInput('time', 'abc', 'metric'), null);
+    assert.strictEqual(G.parseGoalInput('distance', '0', 'metric'), null);
+  });
+}

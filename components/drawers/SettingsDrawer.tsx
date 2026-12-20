@@ -110,11 +110,13 @@ interface Props {
   onOpenExerciseCatalog?: () => void;
   onOpenHelpFaq?: () => void;
   onReplayTour?: () => void;
+  /** The Workouts page on its own, in the half-height sheet that can be pulled up (the Train tab's gear). */
+  workoutsOnly?: boolean;
 }
 
 type SettingsPage = 'main' | 'training' | 'health' | 'notifications' | 'account' | 'help' | 'dev';
 
-export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onOpenEquipment, onOpenExerciseCatalog, onOpenHelpFaq, onReplayTour }: Props) {
+export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onOpenEquipment, onOpenExerciseCatalog, onOpenHelpFaq, onReplayTour, workoutsOnly }: Props) {
   const { colors, accent, isDark } = useZealTheme();
   const tours = useAppTour();
   const replayTours = (ids?: TipId[]) => {
@@ -143,7 +145,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
   const workoutVoiceOn = useWorkoutVoice((v) => v.enabled);
 
   const [page, setPage] = useState<SettingsPage>('main');
-  useEffect(() => { if (!visible) setPage('main'); }, [visible]);
+  useEffect(() => { setPage(visible && workoutsOnly ? 'training' : 'main'); }, [visible, workoutsOnly]);
   const [notifPermStatus, setNotifPermStatus] = useState<NotifPermissionStatus>('undetermined');
   const [localNotif, setLocalNotif] = useState<NotifPrefs>(ctx.notifPrefs);
 
@@ -534,13 +536,13 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
       visible={visible}
       onClose={onClose}
       title={PAGE_TITLES[page]}
-      onBack={page === 'main' ? undefined : () => setPage('main')}
+      onBack={page === 'main' || workoutsOnly ? undefined : () => setPage('main')}
       onDone={handleSave}
       doneTestID="settings-save"
       stackBehavior="push"
       scrollResetKey={page}
       groupedBackground
-      expand
+      {...(workoutsOnly ? { resizable: true } : { expand: true })}
     >
       {page === 'main' ? (
         <>

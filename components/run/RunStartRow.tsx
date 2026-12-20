@@ -34,32 +34,17 @@ export default function RunStartRow({ secondary, onStart, startLabel, candy, set
   };
   return (
     <View style={styles.row}>
-      {glass ? (
-        // The same round glass button as the settings gear; the icon turns accent when intervals are on.
-        <GlassButton
-          symbol={SF_SYMBOL_MAP['sliders-horizontal']}
-          kind="secondary"
-          diameter={BUTTON_HEIGHT}
-          iconTint={setup.active ? accent : colors.text}
-          onPress={setup.onPress}
+      <View style={styles.modify}>
+        <Button
+          variant="secondary"
+          icon="sliders-horizontal"
+          label="Modify"
+          fullWidth
           testID="run-setup-button"
           accessibilityLabel={setupLabel}
+          onPress={setup.onPress}
         />
-      ) : (
-        <Pressable
-          onPress={setup.onPress}
-          accessibilityRole="button"
-          accessibilityLabel={setupLabel}
-          testID="run-setup-button"
-          style={({ pressed }) => [
-            styles.setupButton,
-            { borderColor: setup.active ? accent : colors.border },
-            pressed && styles.pressed,
-          ]}
-        >
-          <PlatformIcon name="sliders-horizontal" size={18} color={setup.active ? accent : colors.text} />
-        </Pressable>
-      )}
+      </View>
       {secondary ? (
         <View style={styles.type}>
           <Button variant="secondary" fullWidth {...secondary} />
@@ -121,7 +106,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  type: { flex: 1.2 },
+  modify: { flex: 1.3 },
+  type: { flex: 1 },
   start: { flex: 1.8 },
   candy: { height: BUTTON_HEIGHT, borderRadius: radius.toast, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   candyLabel: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[4], paddingVertical: space[1], borderRadius: radius.toast },

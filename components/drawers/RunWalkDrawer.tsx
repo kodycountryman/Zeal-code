@@ -82,7 +82,6 @@ export default function RunWalkDrawer({ visible, intervalsOn, intervalsForced, o
     onClose();
   };
   const update = (changes: Partial<RunWalkSettings>) => setDraft((d) => ({ ...d, ...changes }));
-  const selected = custom ? -1 : presetIndex(draft);
 
   return (
     <Drawer visible={visible} onClose={close} title={live ? 'Adjust Run' : 'Intervals'} onDone={close} doneTestID="run-walk-done" expand>
@@ -111,6 +110,43 @@ export default function RunWalkDrawer({ visible, intervalsOn, intervalsForced, o
         />
       </GroupedSection>
 
+      <IntervalSections draft={draft} custom={custom} setCustom={setCustom} update={update} units={units} />
+
+      {live ? (
+        <GroupedSection title="Goal" footer="Set or change the distance you are aiming for on this run.">
+          <SwitchRow label="Distance goal" value={goalOn} onValueChange={setGoalOn} testID="run-live-goal-switch" />
+          {goalOn ? (
+            <SliderRow
+              label="Distance"
+              valueText={distanceLabel(goalUnits * perUnit(units), units)}
+              value={goalUnits}
+              minimumValue={0.5}
+              maximumValue={units === 'metric' ? 42 : 26}
+              step={0.5}
+              onValueChange={setGoalUnits}
+            />
+          ) : null}
+        </GroupedSection>
+      ) : null}
+
+      <Text style={[styles.note, { color: colors.textSecondary }]}>
+        {voiceOn ? 'Each switch is spoken.' : 'Voice cues are muted, so switches are not spoken.'} A buzz counts down the last 3 seconds of a timed step.
+      </Text>
+    </Drawer>
+  );
+}
+
+/** The run / walk lengths and rounds. Shared by this drawer and the Run Setup drawer. */
+export function IntervalSections({ draft, custom, setCustom, update, units }: {
+  draft: RunWalkSettings;
+  custom: boolean;
+  setCustom: (custom: boolean) => void;
+  update: (changes: Partial<RunWalkSettings>) => void;
+  units: RunUnits;
+}) {
+  const selected = custom ? -1 : presetIndex(draft);
+  return (
+    <>
       <GroupedSection title="Run and walk">
         {RUN_WALK_PRESETS.map((p, i) => (
           <OptionRow
@@ -155,28 +191,7 @@ export default function RunWalkDrawer({ visible, intervalsOn, intervalsForced, o
           />
         ) : null}
       </GroupedSection>
-
-      {live ? (
-        <GroupedSection title="Goal" footer="Set or change the distance you are aiming for on this run.">
-          <SwitchRow label="Distance goal" value={goalOn} onValueChange={setGoalOn} testID="run-live-goal-switch" />
-          {goalOn ? (
-            <SliderRow
-              label="Distance"
-              valueText={distanceLabel(goalUnits * perUnit(units), units)}
-              value={goalUnits}
-              minimumValue={0.5}
-              maximumValue={units === 'metric' ? 42 : 26}
-              step={0.5}
-              onValueChange={setGoalUnits}
-            />
-          ) : null}
-        </GroupedSection>
-      ) : null}
-
-      <Text style={[styles.note, { color: colors.textSecondary }]}>
-        {voiceOn ? 'Each switch is spoken.' : 'Voice cues are muted, so switches are not spoken.'} A buzz counts down the last 3 seconds of a timed step.
-      </Text>
-    </Drawer>
+    </>
   );
 }
 

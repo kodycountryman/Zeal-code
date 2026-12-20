@@ -11,7 +11,7 @@ import { GlassButton } from '@/modules/zeal-native-sheet/src';
 import { IS_IOS_27 } from '@/constants/platform';
 import { text } from '@/theme/type';
 import { radius, space } from '@/theme/shape';
-import { WorkoutScreen, openWorkoutProfileDrawer, openWorkoutFocus } from './workout';
+import { WorkoutScreen, openWorkoutProfileDrawer, openWorkoutFocus, openWorkoutSettings } from './workout';
 
 function HeaderElapsedClock() {
   const { colors } = useZealTheme();
@@ -24,6 +24,22 @@ function HeaderElapsedClock() {
       ? `${h}:${(m % 60).toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
       : `${m}:${s.toString().padStart(2, '0')}`;
   return <Text style={[styles.headerClockText, { color: colors.textSecondary }]}>{label}</Text>;
+}
+
+function SettingsGear() {
+  const { colors } = useZealTheme();
+  if (IS_IOS_27) {
+    // A native glass button: React touch handling is unreliable inside a bar item.
+    return (
+      <GlassButton symbol="gearshape" kind="secondary" diameter={34}
+        onPress={openWorkoutSettings} testID="workout-settings-button" accessibilityLabel="Workout settings" />
+    );
+  }
+  return (
+    <TouchableOpacity onPress={openWorkoutSettings} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Workout settings" testID="workout-settings-button">
+      <PlatformIcon name="settings" size={20} color={colors.text} />
+    </TouchableOpacity>
+  );
 }
 
 function FocusPill() {
@@ -117,12 +133,18 @@ export default function TrainScreen() {
     }, []),
   );
 
-  const controls = tracking.isWorkoutActive ? (
+  // The settings gear sits in the same place as on the Run tab.
+  const controls = (
     <View style={styles.controls}>
-      <HeaderElapsedClock />
-      <FocusPill />
+      {tracking.isWorkoutActive ? (
+        <>
+          <HeaderElapsedClock />
+          <FocusPill />
+        </>
+      ) : null}
+      <SettingsGear />
     </View>
-  ) : undefined;
+  );
 
   return (
     <NativeHeaderScreen

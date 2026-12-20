@@ -15,6 +15,7 @@ import Button from '@/components/Button';
 import Pill from '@/components/ui/Pill';
 import { DateRow, GroupedSection, ListRow, MenuRow, OptionRow, SearchRow, useListLook } from '@/components/drawers/GroupedList';
 import { PlatformIcon } from '@/components/PlatformIcon';
+import PlanCard, { PlanCardSection } from '@/components/plan/PlanCard';
 import { useAppContext } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { confirm } from '@/services/confirm';
@@ -305,12 +306,11 @@ export default function PlanLibraryDrawer({ visible, onClose, onSelectWorkout, o
   const planRow = (p: CuratedPlan, from: 'home' | 'results', subtitle?: string, onPick?: () => void) => {
     const locked = !canStartPlan(p, hasPro) && !onPick;
     return (
-      <ListRow
+      <PlanCard
         key={p.id}
-        label={p.name}
+        plan={p}
         subtitle={subtitle ?? rowMeta(p)}
         trailing={locked ? lockTrailing : undefined}
-        chevron={!locked}
         onPress={onPick ?? (() => { setStartIndex(0); setPage({ kind: 'detail', id: p.id, from }); })}
         testID={`plan-library-${p.id}`}
       />
@@ -404,13 +404,13 @@ export default function PlanLibraryDrawer({ visible, onClose, onSelectWorkout, o
       </GroupedSection>
     ) : (
       <>
-        <GroupedSection title="Best match" footer={best.warning}>
+        <PlanCardSection title="Best match" footer={best.warning}>
           {planRow(best.plan, 'results', [planMeta(best.plan), ...best.reasons.slice(0, 1)].join(' · '))}
-        </GroupedSection>
+        </PlanCardSection>
         {rest.length > 0 ? (
-          <GroupedSection title="Also a good fit">
+          <PlanCardSection title="Also a good fit">
             {rest.slice(0, 5).map((r) => planRow(r.plan, 'results', r.warning ? `${planMeta(r.plan)} · ${r.warning}` : undefined))}
-          </GroupedSection>
+          </PlanCardSection>
         ) : null}
         <GroupedSection>
           <ListRow label="Browse all plans" icon="list-checks" chevron onPress={() => setPage({ kind: 'home' })} />
@@ -552,14 +552,14 @@ export default function PlanLibraryDrawer({ visible, onClose, onSelectWorkout, o
     body = (
       <>
         {same.length > 0 ? (
-          <GroupedSection title={`More ${CATEGORY_LABEL[a?.category ?? 'strength']}`} footer={a ? `Pick a plan to set beside ${a.name}.` : undefined}>
+          <PlanCardSection title={`More ${CATEGORY_LABEL[a?.category ?? 'strength']}`} footer={a ? `Pick a plan to set beside ${a.name}.` : undefined}>
             {same.map((p) => planRow(p, page.from, undefined, () => pick(p.id)))}
-          </GroupedSection>
+          </PlanCardSection>
         ) : null}
         {others.map(({ category, plans }) => (
-          <GroupedSection key={category} title={CATEGORY_LABEL[category]}>
+          <PlanCardSection key={category} title={CATEGORY_LABEL[category]}>
             {plans.map((p) => planRow(p, page.from, undefined, () => pick(p.id)))}
-          </GroupedSection>
+          </PlanCardSection>
         ))}
       </>
     );
@@ -610,9 +610,9 @@ export default function PlanLibraryDrawer({ visible, onClose, onSelectWorkout, o
         {!filtering ? (
           <>
             {forYou.length > 0 ? (
-              <GroupedSection title="For you" footer="Picked from your training style and level in Settings.">
+              <PlanCardSection title="For you" footer="Picked from your training style and level in Settings.">
                 {forYou.map((p) => planRow(p, 'home', `${CATEGORY_LABEL[p.category]} · ${rowMeta(p)}`))}
-              </GroupedSection>
+              </PlanCardSection>
             ) : null}
             <GroupedSection>
               <ListRow label="Find my plan" subtitle="Answer a few questions for a closer match" icon="sparkles" chevron
@@ -626,9 +626,9 @@ export default function PlanLibraryDrawer({ visible, onClose, onSelectWorkout, o
             <ListRow label="Clear search and types" icon="x" onPress={() => { setQuery(''); setTypes([]); }} />
           </GroupedSection>
         ) : filteredGroups.map(({ category, plans }) => (
-          <GroupedSection key={category} title={`${CATEGORY_LABEL[category]} · ${plans.length}`}>
+          <PlanCardSection key={category} title={`${CATEGORY_LABEL[category]} · ${plans.length}`}>
             {plans.map((p) => planRow(p, 'home'))}
-          </GroupedSection>
+          </PlanCardSection>
         ))}
 
         <GroupedSection title="Build your own" footer="Makes a plan from your settings, with workouts picked fresh each day instead of a set schedule.">

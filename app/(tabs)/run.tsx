@@ -37,6 +37,8 @@ import AchievementModal, { type Achievement } from '@/components/drawers/Achieve
 import { type RunBadge } from '@/services/runBadges';
 import RunSettingsDrawer from '@/components/drawers/RunSettingsDrawer';
 import TabHeader from '@/components/TabHeader';
+import { create } from 'zustand';
+import { useNativeBarOffset } from '@/components/nativeHeaderContext';
 import MapGlassButton from '@/components/run/MapGlassButton';
 import AdventChallengeCard, { useAdvent, useAdventBannerVisible } from '@/components/AdventChallengeCard';
 import { AdventRunWrap, AdventDoorFinish } from '@/components/advent/AdventRunWrap';
@@ -58,6 +60,7 @@ import { GlassButton } from '@/modules/zeal-native-sheet/src';
 import IntervalRunner, { IntervalWash } from '@/components/run/IntervalRunner';
 import RunWalkDrawer from '@/components/drawers/RunWalkDrawer';
 import RunSetupDrawer from '@/components/drawers/RunSetupDrawer';
+import { RUN_TYPE_OPTIONS } from '@/constants/runTypes';
 import { DEFAULT_RUN_GOAL, goalSummary, goalTargets, type RunGoal } from '@/services/runGoal';
 import LiveRunSettingsDrawer from '@/components/drawers/LiveRunSettingsDrawer';
 import VoiceDrawer from '@/components/drawers/VoiceDrawer';
@@ -71,7 +74,7 @@ import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import { healthService } from '@/services/healthService';
 import type { AppIconName } from '@/constants/iconMap';
 import type { DayPrescription } from '@/services/planEngine';
-import { RunLog, RunType, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
+import { RunLog, RunType, RunPR, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
 import { runAudioService } from '@/services/runAudioService';
 import { openWorkoutProfileDrawer } from './workout';
@@ -97,16 +100,6 @@ const SHORT_SCREEN_HEIGHT = 900;
 /** Keeps the live cards clear of the dock and its Pause / End buttons. */
 const LIVE_BOTTOM_CLEARANCE = 100;
 
-const RUN_TYPE_OPTIONS: { value: RunType; label: string }[] = [
-  { value: 'free', label: 'Free Run' },
-  { value: 'easy', label: 'Easy Run' },
-  { value: 'tempo', label: 'Tempo' },
-  { value: 'long_run', label: 'Long Run' },
-  { value: 'interval', label: 'Intervals' },
-  { value: 'recovery', label: 'Recovery' },
-  // Counts as a workout and toward mileage, but never toward pace or records.
-  { value: 'walk', label: 'Walk' },
-];
 
 const RUN_BLUE = SEMANTIC.info;
 /** Date (YYYY-MM-DD) the rest-day run setup was revealed; it stays revealed for that day. */
@@ -178,6 +171,12 @@ function relativeDate(iso: string): string {
  * avoid `forwardRef` on route-level default exports (expo-router + React
  * static-flag assertion compatibility).
  */
+/** The GPS state the header pill shows. RunScreen owns the permission check and reports it here. */
+const useRunGpsStatus = create<{ label: string; symbol: string; tint: string | undefined; set: (v: { label: string; symbol: string; tint: string | undefined }) => void }>((set) => ({
+  label: 'GPS Check', symbol: 'location', tint: undefined,
+  set: (v) => set(v),
+}));
+
 let _openRunSettingsDrawer: (() => void) | null = null;
 export function openRunSettingsDrawer() {
   _openRunSettingsDrawer?.();
@@ -192,15 +191,23 @@ export default function RunTab() {
   const minutes = Math.floor((total % 3600) / 60);
   const seconds = String(total % 60).padStart(2, '0');
   const elapsed = hours ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`;
+  const gps = useRunGpsStatus();
   return (
     <NativeHeaderScreen
-      inline
       title="Run"
       leftTitle="Run"
       onAvatarPress={openWorkoutProfileDrawer}
+      transparentBar
+      noBackdrop
       right={
         <View style={styles.headerRightCluster}>
-          {live && <Text style={{ color: colors.textSecondary, fontVariant: ['tabular-nums'] }} testID="run-header-clock">{elapsed}</Text>}
+          {live ? (
+            <Text style={{ color: colors.textSecondary, fontVariant: ['tabular-nums'] }} testID="run-header-clock">{elapsed}</Text>
+          ) : (
+            // Native glass buttons: React touch handling is unreliable inside a bar item.
+            <GlassButton title={gps.label} symbol={gps.symbol} kind="secondary" size="small" iconTint={gps.tint}
+              onPress={openRunSettingsDrawer} testID="run-gps-pill" accessibilityLabel={`${gps.label}. Open run settings`} />
+          )}
           <GlassButton symbol="gearshape" kind="secondary" diameter={34}
             onPress={openRunSettingsDrawer} testID="run-settings-button" accessibilityLabel="Run settings" />
         </View>
@@ -537,9 +544,20 @@ function RunScreen() {
 
   // Ending is a press-and-hold on the dock's End button (the hold is the confirmation),
   // so there is no alert here.
+  const autoSavedRef = useRef<{ id: string; result: { newPRs: RunPR[]; newBadges: RunBadge[]; trainingScore: number }; door: ReturnType<typeof doorFilledBy> } | null>(null);
   const handleEnd = useCallback(async () => {
     const log = await run.stopRun({ bodyweightLbs: ctx.weight ?? undefined });
-    if (log) setPendingRunLog(log);
+    if (!log) return;
+    // Saved the moment it ends, so closing the app on the summary never loses it. Save then
+    // keeps the notes and effort and shows the records; Discard deletes it.
+    try {
+      const door = doorFilledBy(todayForAdvent(), useAdventStore.getState().joinedYear, run.runHistory, log);
+      const result = await run.saveRun(log);
+      autoSavedRef.current = { id: log.id, result, door };
+    } catch {
+      autoSavedRef.current = null;
+    }
+    setPendingRunLog(log);
   }, [run, ctx.weight]);
 
   // During a run the bottom bar draws Pause / End instead of "+", so hand it the End action.
@@ -565,8 +583,17 @@ function RunScreen() {
       };
       const healthConnected = healthService.isConnected();
       // Advent: this run's door has just been seen opening, so the sheet shows it already open.
-      const door = doorFilledBy(todayForAdvent(), useAdventStore.getState().joinedYear, run.runHistory, finalLog);
-      const result = await run.saveRun(finalLog);
+      const auto = autoSavedRef.current?.id === finalLog.id ? autoSavedRef.current : null;
+      const door = auto ? auto.door : doorFilledBy(todayForAdvent(), useAdventStore.getState().joinedYear, run.runHistory, finalLog);
+      let result;
+      if (auto) {
+        // Already saved when the run ended: only the effort, notes and type are left to write.
+        await run.updateRun(finalLog.id, { rating: finalLog.rating, notes: finalLog.notes, runType: finalLog.runType });
+        result = auto.result;
+        autoSavedRef.current = null;
+      } else {
+        result = await run.saveRun(finalLog);
+      }
       if (door) useAdventDoors.getState().markOpened(todayForAdvent().getFullYear(), [door.day]);
 
       // A run on a hybrid plan's run day completes that day. markDayCompleted writes the
@@ -619,6 +646,7 @@ function RunScreen() {
 
   // The summary has already asked "Discard run?" before calling this.
   const handleDiscardSummary = useCallback(async () => {
+    autoSavedRef.current = null;
     await run.discardRun();
     setPendingRunLog(null);
     setPostRunRating(null);
@@ -811,19 +839,11 @@ function RunScreen() {
     <RunStartRow
       secondary={
         challengeCard
-          // iOS: change the run type (or walk) here, and leave the challenge from the same list.
-          // Android has the type chips above, so this button just leaves.
-          ? (Platform.OS === 'ios'
-            ? { label: runTypeLabel, onPress: pickChallengeRunType, testID: 'run-type-pill', accessibilityLabel: `Run type: ${runTypeLabel}` }
-            : { label: planCard ? 'My Plan' : 'Cancel', icon: planCard ? 'sparkles' : 'x', onPress: () => useAdventRunWrap.getState().disarm(), testID: 'run-challenge-exit' })
-          : planCard
-          ? (Platform.OS === 'ios' || planCard.canViewPlan
-            ? { label: 'Plan', icon: 'sparkles', onPress: openPlanMenu, testID: 'run-plan-button' }
-            : undefined)
-          // No plan: the card title names the type, so the button just says Change.
-          : (Platform.OS === 'ios'
-            ? { label: 'Change', onPress: pickRunType, testID: 'run-type-pill', accessibilityLabel: `Change run type, now ${runTypeLabel}` }
-            : undefined)
+          // The way out of the challenge (the type is picked in Modify).
+          ? { label: planCard ? 'My Plan' : 'Cancel', icon: planCard ? 'sparkles' : 'x', onPress: () => useAdventRunWrap.getState().disarm(), testID: 'run-challenge-exit' }
+          : planCard && planCard.canViewPlan
+          ? { label: 'Plan', icon: 'sparkles', onPress: () => setRunActivePlanVisible(true), testID: 'run-plan-button' }
+          : undefined
       }
       onStart={() => { void handleStart(); }}
       startLabel={startLabel}
@@ -838,6 +858,18 @@ function RunScreen() {
     if (permissionStatus === 'granted') return { icon: 'check-circle', label: 'GPS Ready' };
     return { icon: 'compass', label: 'GPS Check' };
   }, [permissionStatus, run.isTreadmillMode]);
+  const setGpsHeader = useRunGpsStatus((st) => st.set);
+  const barOffset = useNativeBarOffset();
+  useEffect(() => {
+    const granted = !run.isTreadmillMode && permissionStatus === 'granted';
+    const denied = !run.isTreadmillMode && permissionStatus === 'denied';
+    setGpsHeader({
+      label: gpsStatus.label,
+      symbol: run.isTreadmillMode ? 'figure.run.treadmill' : denied ? 'exclamationmark.triangle.fill' : granted ? 'location.fill' : 'location',
+      tint: granted ? SEMANTIC.success : denied ? SEMANTIC.warning : undefined,
+    });
+  }, [gpsStatus.label, permissionStatus, run.isTreadmillMode, setGpsHeader]);
+
 
   // Grouped-list rows: week and plan sit under This Week, the last run under Recent Activity.
   const { weekRows, recentRows } = (() => {
@@ -912,6 +944,7 @@ function RunScreen() {
         onNotesChange: setPostRunNotes,
         onSave: handleSaveRun,
         onDiscard: handleDiscardSummary,
+        onRunTypeChange: (runType: RunType) => setPendingRunLog((l) => (l ? { ...l, runType } : l)),
         isSaving: isSavingRun,
         winter: wrapActive,
         top: <AdventDoorFinish log={pendingRunLog} targetMiles={wrapActive ? wrapTarget : null} />,
@@ -919,11 +952,6 @@ function RunScreen() {
     />
   );
 
-  // Run Setup -> Intervals and back; a beat between, since iOS drops a sheet opened mid-exit.
-  const setupHop = (open: () => void) => {
-    setRunSetupVisible(false);
-    hubTimer.current = setTimeout(open, duration.slow + duration.quick);
-  };
   const runSetupDrawer = (
     <RunSetupDrawer
       visible={runSetupVisible}
@@ -931,8 +959,17 @@ function RunScreen() {
       units={run.preferences.units}
       goal={startGoal}
       onGoalChange={setStartGoal}
-      intervalsValue={planHasIntervals ? 'Plan' : intervalsActive ? (intervalsOnly ?? 'On') : 'Off'}
-      onOpenIntervals={() => setupHop(() => setRunWalkVisible(true))}
+      runType={{ options: RUN_TYPE_OPTIONS, value: selectedRunType, onChange: (v) => setSelectedRunType(v as RunType) }}
+      intervals={{
+        on: intervalsOn,
+        forced: selectedRunType === 'interval',
+        planHas: planHasIntervals,
+        onChange: setIntervalsOn,
+        settings: runWalk,
+        onSave: (next) => run.updatePreferences({ runWalk: next }),
+        voiceOn: run.preferences.audioCuesEnabled,
+        onVoiceChange: (on) => run.updatePreferences({ audioCuesEnabled: on }),
+      }}
       onPlanRoute={() => openPlanner()}
       onSavedRoutes={() => (hasPro ? openSavedRoutes() : showProGate('routePlanner', openPaywall))}
       chosenRoute={guided.route ? { name: guided.route.name || 'Planned route', distanceLabel: formatRouteDistance(guided.route.distanceMeters, run.preferences.units) } : null}
@@ -944,10 +981,8 @@ function RunScreen() {
     <RunWalkDrawer
       visible={runWalkVisible}
       onClose={() => {
-        const fromHub = isActive;
         setRunWalkVisible(false);
-        if (fromHub) backToHub();
-        else hubTimer.current = setTimeout(() => setRunSetupVisible(true), duration.slow + duration.quick);
+        if (isActive) backToHub();
       }}
       settings={runWalk}
       onSave={(next) => run.updatePreferences({ runWalk: next })}
@@ -1165,9 +1200,9 @@ function RunScreen() {
       <ThemeBackground />
       {/* Map behind the page: fades into the background from the top, like the live run. */}
       {run.isTreadmillMode ? (
-        <LinearGradient pointerEvents="none" colors={[withAlpha(accent, 0.22), withAlpha(accent, 0)]} style={[styles.liveMapBg, { height: idleMapHeight }]} />
+        <LinearGradient pointerEvents="none" colors={[withAlpha(accent, 0.22), withAlpha(accent, 0)]} style={[styles.liveMapBg, { top: -barOffset, height: idleMapHeight + barOffset }]} />
       ) : (
-        <View style={[styles.liveMapBg, { height: idleMapHeight }]} pointerEvents="none">
+        <View style={[styles.liveMapBg, { top: -barOffset, height: idleMapHeight + barOffset }]} pointerEvents="none">
           <RunMap bare idle route={[]} style={styles.fill} />
           <LinearGradient
             pointerEvents="none"
@@ -1216,7 +1251,23 @@ function RunScreen() {
           )}
 
           {/* The map sits behind the page; this spacer leaves its upper part showing above the plan card. */}
-          <View ref={tourMapRef} collapsable={false} style={{ height: idleSpacer }} pointerEvents="none" />
+          <View ref={tourMapRef} collapsable={false} style={[styles.mapSpacer, { height: idleSpacer }]} pointerEvents="box-none">
+            {run.isTreadmillMode ? null : (
+              // Pinned above the plan card, in its right-hand column.
+              <View style={styles.idleColumn} pointerEvents="box-none">
+                <MapGlassButton symbol="arrow.up.left.and.arrow.down.right" onPress={() => setMapExpanded(true)} testID="run-map-expand" diameter={CONTROL_SIZE}>
+                  <TouchableOpacity style={[styles.idleFallbackBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => setMapExpanded(true)} accessibilityRole="button" accessibilityLabel="Expand map" testID="run-map-expand">
+                    <PlatformIcon name="maximize-2" size={16} color={colors.text} />
+                  </TouchableOpacity>
+                </MapGlassButton>
+                <MapGlassButton symbol="point.topleft.down.to.point.bottomright.curvepath" onPress={() => openPlanner()} testID="run-map-plan" diameter={CONTROL_SIZE}>
+                  <TouchableOpacity style={[styles.idleFallbackBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => openPlanner()} accessibilityRole="button" accessibilityLabel="Plan a route" testID="run-map-plan">
+                    <PlatformIcon name="compass" size={16} color={colors.text} />
+                  </TouchableOpacity>
+                </MapGlassButton>
+              </View>
+            )}
+          </View>
 
           {/* Top: run type + Start Run right under the map, inside the plan card when a plan is started.
               On a plan rest day it sits behind the frost. */}
@@ -1328,24 +1379,6 @@ function RunScreen() {
         </ScrollView>
 
       </SafeAreaView>
-
-      {/* GPS state and map buttons sit above the scrolling page so they stay tappable. */}
-      <View style={[styles.idleOverlay, { top: idleOverlayTop }]} pointerEvents="box-none">
-        {run.isTreadmillMode ? null : (
-          <View style={styles.idleColumn} pointerEvents="box-none">
-            <MapGlassButton symbol="arrow.up.left.and.arrow.down.right" onPress={() => setMapExpanded(true)} testID="run-map-expand" diameter={CONTROL_SIZE}>
-              <TouchableOpacity style={[styles.idleFallbackBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => setMapExpanded(true)} accessibilityRole="button" accessibilityLabel="Expand map" testID="run-map-expand">
-                <PlatformIcon name="maximize-2" size={16} color={colors.text} />
-              </TouchableOpacity>
-            </MapGlassButton>
-            <MapGlassButton symbol="point.topleft.down.to.point.bottomright.curvepath" onPress={() => openPlanner()} testID="run-map-plan" diameter={CONTROL_SIZE}>
-              <TouchableOpacity style={[styles.idleFallbackBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => openPlanner()} accessibilityRole="button" accessibilityLabel="Plan a route" testID="run-map-plan">
-                <PlatformIcon name="compass" size={16} color={colors.text} />
-              </TouchableOpacity>
-            </MapGlassButton>
-          </View>
-        )}
-      </View>
 
       {/* Plan type chooser — tap "Start a Plan" opens this; selection routes
           to Strength / Run / Hybrid builder after a brief delay to avoid
@@ -1498,6 +1531,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   idleOverlay: { position: 'absolute', left: GUTTER, right: GUTTER, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'flex-start' },
   idleChip: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[3], height: 30 },
+  mapSpacer: { justifyContent: 'flex-end', alignItems: 'flex-end', paddingBottom: space[2] },
   idleColumn: { gap: space[2], alignItems: 'center' },
   idleFallbackBtn: { width: CONTROL_SIZE, height: CONTROL_SIZE, borderRadius: CONTROL_SIZE / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   liveContent: { flexGrow: 0, flexShrink: 1 },

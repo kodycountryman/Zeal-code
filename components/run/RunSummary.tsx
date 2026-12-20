@@ -5,7 +5,8 @@ import {
   StyleSheet,
   TouchableOpacity,
 } from 'react-native';
-import { GroupedSection, NotesRow } from '@/components/drawers/GroupedList';
+import { GroupedSection, MenuRow, NotesRow } from '@/components/drawers/GroupedList';
+import { RUN_TYPE_OPTIONS } from '@/constants/runTypes';
 import { drawerNative } from '@/theme/drawer';
 import { space, radiusStep, radius } from '@/theme/shape';
 import { text } from '@/theme/type';
@@ -20,7 +21,7 @@ import IntervalSplits from '@/components/run/IntervalSplits';
 import PaceChart from '@/components/run/PaceChart';
 import HeartRateChart from '@/components/run/HeartRateChart';
 import { DrawerLookContext } from '@/components/drawers/drawerLook';
-import { RunLog, RunPRType, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
+import { RunLog, RunPRType, RunType, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
 import { FONT, TYPE_SIZE } from '@/theme/type';
 import { withAlpha, ON_ACCENT } from '@/theme/color';
@@ -55,6 +56,8 @@ interface Props {
   /** Optional edit handler for log_view mode — triggers inline edit of rating/notes. */
   editable?: boolean;
   /** Optional callback fired when user saves edits to rating/notes (log_view). */
+  /** Change what kind of run it was, before or after saving. */
+  onRunTypeChange?: (runType: RunType) => void;
   onSaveEdits?: (updates: { rating: number | null; notes: string; averageHeartRate: number | null; maxHeartRate: number | null }) => void;
 }
 
@@ -85,6 +88,7 @@ export default function RunSummary({
   notes,
   onNotesChange,
   onSaveEdits,
+  onRunTypeChange,
   winter = false,
 }: Props) {
   const { colors, accent, isDark } = useZealTheme();
@@ -297,6 +301,19 @@ export default function RunSummary({
               </View>
             </Group>
           </>
+        ) : null}
+
+        {/* ── Run type ── */}
+        {onRunTypeChange ? (
+          <GroupedSection title="Run type" style={styles.section} groupStyle={winter ? WINTER_GROUP : undefined}>
+            <MenuRow
+              label="Type"
+              options={RUN_TYPE_OPTIONS.map((o) => ({ title: o.label }))}
+              selectedIndex={Math.max(0, RUN_TYPE_OPTIONS.findIndex((o) => o.value === log.runType))}
+              onSelect={(i) => onRunTypeChange(RUN_TYPE_OPTIONS[i].value)}
+              testID="run-summary-type"
+            />
+          </GroupedSection>
         ) : null}
 
         {/* ── How did it feel ── */}

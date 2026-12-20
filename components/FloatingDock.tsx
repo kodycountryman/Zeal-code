@@ -558,12 +558,12 @@ const DockTab = React.forwardRef<any, DockTabProps>(function DockTab(
         <Animated.View style={[styles.iconStack, iconContainerStyle]}>
           <Animated.View style={[StyleSheet.absoluteFillObject as any, styles.iconCenter, inactiveIconStyle]}>
             {tab.key === 'train'
-              ? <TwoPlateDumbbell size={24} color={inactiveIconColor} />
+              ? <TwoPlateDumbbell size={28} color={inactiveIconColor} />
               : <PlatformIcon name={tab.iconName} size={22} color={inactiveIconColor} strokeWidth={1.8} fill={tab.key === 'run' ? undefined : inactiveIconColor} />}
           </Animated.View>
           <Animated.View style={[StyleSheet.absoluteFillObject as any, styles.iconCenter, activeIconStyle]}>
             {tab.key === 'train'
-              ? <TwoPlateDumbbell size={24} color={accent} />
+              ? <TwoPlateDumbbell size={28} color={accent} />
               : <PlatformIcon name={tab.iconName} size={22} color={accent} strokeWidth={2} fill={tab.key === 'run' ? undefined : accent} />}
           </Animated.View>
         </Animated.View>

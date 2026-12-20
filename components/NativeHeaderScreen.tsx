@@ -8,7 +8,7 @@ import {
   ScreenStackHeaderRightView,
   ScreenStackHeaderCenterView,
 } from 'react-native-screens';
-import { NativeHeaderContext } from '@/components/nativeHeaderContext';
+import { NativeHeaderContext, NativeBarOffsetContext } from '@/components/nativeHeaderContext';
 import { useNavBarPhoto } from '@/components/useNavBarPhoto';
 import { useAppContext, useZealTheme } from '@/context/AppContext';
 import { IS_IOS_27 } from '@/constants/platform';
@@ -45,6 +45,8 @@ interface NativeHeaderScreenProps {
   center?: React.ReactNode;
   /** The screen draws its own backdrop up under the bar, so the bar paints no band of its own. */
   transparentBar?: boolean;
+  /** With transparentBar: no workout backdrop behind the bar (the screen draws its own, e.g. a map). */
+  noBackdrop?: boolean;
   children: React.ReactNode;
 }
 
@@ -62,7 +64,7 @@ interface NativeHeaderScreenProps {
  * dropped the first time after the bar rebuilt itself (e.g. when the user's
  * name loaded into the title).
  */
-export default function NativeHeaderScreen({ inline, title, onAvatarPress, leftTitle, right, center, transparentBar, children }: NativeHeaderScreenProps) {
+export default function NativeHeaderScreen({ inline, title, onAvatarPress, leftTitle, right, center, transparentBar, noBackdrop, children }: NativeHeaderScreenProps) {
   const { colors } = useZealTheme();
   const { userPhotoUri } = useAppContext();
   const insets = useSafeAreaInsets();
@@ -140,8 +142,8 @@ export default function NativeHeaderScreen({ inline, title, onAvatarPress, leftT
           }}
         >
           <View style={[styles.content, { backgroundColor: colors.background, paddingTop: barExtra + BAR_CONTENT_GAP }]}>
-            {transparentBar ? <StatusStripBackdrop /> : null}
-            {children}
+            {transparentBar && !noBackdrop ? <StatusStripBackdrop /> : null}
+            <NativeBarOffsetContext.Provider value={barExtra + BAR_CONTENT_GAP}>{children}</NativeBarOffsetContext.Provider>
             {barPhoto.node}
           </View>
         </ScreenStackItem>
