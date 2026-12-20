@@ -9,6 +9,7 @@ import { SCORE_TARGETS, SCORE_TIERS, type ScoreResult } from '@/services/trainin
 import { radius } from '@/theme/shape';
 
 interface Props {
+  trend?: React.ReactNode;
   visible: boolean;
   onClose: () => void;
   result: ScoreResult;
@@ -43,7 +44,7 @@ function progressTip(value: number, details: ScoreResult['details']) {
 }
 
 /** "What moves it": the Training Score broken into its three parts, with the next best thing to do. */
-export default function TrainingScoreSheet({ visible, onClose, result }: Props) {
+export default function TrainingScoreSheet({ visible, onClose, result, trend }: Props) {
   const { colors, accent } = useZealTheme();
   const { score, tier, toNextTier, breakdown, details } = result;
 
@@ -98,6 +99,7 @@ export default function TrainingScoreSheet({ visible, onClose, result }: Props) 
           </Text>
         </View>
 
+        {trend}
         {room > 0 ? (
           <GroupedSection title="Best next step">
             <View style={styles.tipRow}>

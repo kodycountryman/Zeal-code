@@ -56,6 +56,7 @@ interface Props {
   /** Weekly series the graph can show; tap its title to switch. */
   trendOptions?: TrendOption[];
   variant?: 'solid' | 'glass';
+  compact?: boolean;
 }
 
 
@@ -74,6 +75,7 @@ function TrainingScoreCard({
   onInfoPress,
   trendOptions,
   variant = 'solid',
+  compact = false,
 }: Props) {
   const { colors, accent, isDark } = useZealTheme();
   const progressPercent = Math.min((score / 1000) * 100, 100);
@@ -278,7 +280,7 @@ function TrainingScoreCard({
           <Text style={[styles.tierLabel, { color: colors.text, fontSize: TYPE_SIZE.display, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.6, lineHeight: 34 }]}>{tier}</Text>
         </View>
 
-        <View style={styles.ringRow}>
+        <View style={[styles.ringRow, compact && styles.compactRingRow]}>
           <View style={styles.ringWrap}>
             <Svg width={84} height={84} viewBox="0 0 84 84">
               <Circle cx={42} cy={42} r={36} fill="none" stroke={colors.glass.controlStrong} strokeWidth={8} />
@@ -326,34 +328,38 @@ function TrainingScoreCard({
           </View>
         </View>
 
-        <View style={[styles.metricsDivider, { backgroundColor: dividerColor }]} />
+        {!compact && (
+          <>
+            <View style={[styles.metricsDivider, { backgroundColor: dividerColor }]} />
 
-        {/* 4 customisable metric slots */}
-        <View style={styles.metricsRow}>
-          {slots.map((key, i) => {
-            const def = key ? (getMetricDef(key) ?? null) : null;
-            const resolved = key ? resolveMetricValue(key, slotInput) : null;
-            return (
-              <React.Fragment key={i}>
-                {i > 0 && (
-                  <View style={[styles.verticalDivider, { backgroundColor: verticalDivider }]} />
-                )}
-                <MetricSlot
-                  slotIndex={i}
-                  def={def}
-                  resolved={resolved}
-                  onPress={handleSlotPress}
-                  onLongPress={handleSlotLongPress}
-                  isDark={isDark}
-                  textColor={colors.text}
-                  mutedColor={mutedColor}
-                  borderColor={isDark ? white(0.18) : black(0.15)}
-                  accent={accent}
-                />
-              </React.Fragment>
-            );
-          })}
-        </View>
+            {/* 4 customisable metric slots */}
+            <View style={styles.metricsRow}>
+              {slots.map((key, i) => {
+                const def = key ? (getMetricDef(key) ?? null) : null;
+                const resolved = key ? resolveMetricValue(key, slotInput) : null;
+                return (
+                  <React.Fragment key={i}>
+                    {i > 0 && (
+                      <View style={[styles.verticalDivider, { backgroundColor: verticalDivider }]} />
+                    )}
+                    <MetricSlot
+                      slotIndex={i}
+                      def={def}
+                      resolved={resolved}
+                      onPress={handleSlotPress}
+                      onLongPress={handleSlotLongPress}
+                      isDark={isDark}
+                      textColor={colors.text}
+                      mutedColor={mutedColor}
+                      borderColor={isDark ? white(0.18) : black(0.15)}
+                      accent={accent}
+                    />
+                  </React.Fragment>
+                );
+              })}
+            </View>
+          </>
+        )}
       </CardSection>
 
       <MetricPickerSheet
@@ -383,6 +389,7 @@ export default memo(TrainingScoreCard);
 
 const styles = StyleSheet.create({
   tierRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
+  compactRingRow: { marginBottom: 0 },
   ringRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: -2, marginBottom: 14 },
   ringWrap: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center' },
   ringNumber: { position: 'absolute', width: 58, textAlign: 'center', fontSize: TYPE_SIZE.titlePlus, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.5 },

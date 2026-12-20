@@ -138,7 +138,7 @@ export default function AdventChallengeCard() {
         onStartRun={() => {
           setSheet(false);
           useAdventRunWrap.getState().arm();
-          setTimeout(() => router.push('/(tabs)/train?mode=run' as any), 350);
+          setTimeout(() => router.push('/run' as any), 350);
         }}
       />
       <MedalCelebration tier={celebrate} year={advent.year} onClose={() => setCelebrate(null)} />

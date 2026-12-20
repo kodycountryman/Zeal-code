@@ -16,7 +16,6 @@ import { SeventyFiveHardProvider } from "@/context/SeventyFiveHardContext";
 import HealthAutoSync from "@/components/HealthAutoSync";
 import { RunProvider } from "@/context/RunContext";
 import LiveActivitySync from "@/components/LiveActivitySync";
-import { TrainProvider } from "@/context/TrainContext";
 // Register the background run-tracking task at module-scope before any call
 // to Location.startLocationUpdatesAsync. This side-effect import is REQUIRED —
 // TaskManager.defineTask must run before the OS tries to wake the JS runtime.
@@ -65,6 +64,8 @@ function NotificationHandler() {
   const hasInitialized = useRef(false);
 
   useEffect(() => {
+    // Community staging uses isolated simulator bundles without push registration.
+    if (Constants.expoConfig?.extra?.communityStaging === true) return;
     if (Platform.OS === 'web' || (Platform.OS === 'android' && isExpoGo)) return;
     if (hasInitialized.current) return;
     
@@ -247,16 +248,14 @@ export default function RootLayout() {
               <WorkoutTrackingProvider>
                 <SeventyFiveHardProvider>
                   <RunProvider>
-                    <TrainProvider>
-                      <BottomSheetModalProvider>
-                        <NotificationHandler />
-                        <AutoGenerateTodayWorkout />
-                        <HealthAutoSync />
-                        <WalkthroughPromptHandler />
-                        <LiveActivitySync />
-                        <RootLayoutNav />
-                      </BottomSheetModalProvider>
-                    </TrainProvider>
+                    <BottomSheetModalProvider>
+                      <NotificationHandler />
+                      <AutoGenerateTodayWorkout />
+                      <HealthAutoSync />
+                      <WalkthroughPromptHandler />
+                      <LiveActivitySync />
+                      <RootLayoutNav />
+                    </BottomSheetModalProvider>
                   </RunProvider>
                 </SeventyFiveHardProvider>
               </WorkoutTrackingProvider>

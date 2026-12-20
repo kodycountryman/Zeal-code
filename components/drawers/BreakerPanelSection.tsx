@@ -72,6 +72,10 @@ export default function BreakerPanelSection({ onCloseSettings }: { onCloseSettin
 
   return (
     <View style={styles.wrap}>
+      <GroupedSection title="Community" footer="Show the Community tab and your private journal. Turning it off keeps your training history.">
+        {row('community', true, true)}
+      </GroupedSection>
+
       <GroupedSection title="Glass" footer="Switch glass surfaces off to compare against solid fills.">
         {row('allGlass', true, true)}
         {GLASS_BREAKERS.map((k) => row(k, false, values.allGlass))}

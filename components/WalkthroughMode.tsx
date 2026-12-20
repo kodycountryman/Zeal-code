@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import Reanimated, { interpolateColor, runOnJS, useAnimatedProps, useFrameCallback, useSharedValue } from 'react-native-reanimated';
+import ExerciseVideo from './ExerciseVideo';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -75,6 +76,8 @@ const TIME_VALUES_SECONDS = Array.from({ length: 121 }, (_, i) => i * 5);
 
 // Circuits longer than this show the active movement, the next two, and a count.
 const RAIL_VISIBLE = 4;
+/** How long the check shows after a movement's last set, before the next one opens. */
+const ADVANCE_MS = 1300;
 
 /** Back, swap and next: one size of glass circle along the bottom. */
 const NAV_H = 54;
@@ -174,6 +177,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
   }, [visible]);
 
   const index = Math.min(groupIndex, Math.max(0, groups.length - 1));
+  const workoutDone = plan.allSteps.length > 0 && plan.allSteps.every(st => st.done);
   const group = groups[index];
   const isLast = index >= groups.length - 1;
   const groupSteps = useMemo(() => (group ? stepsOf(group) : []), [group, stepsOf]);
@@ -193,17 +197,25 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
   // Only when the last set is logged here: scrubbing onto an already finished
   // movement must not push you on to the next one.
   const doneSeenRef = useRef<{ key: string; done: boolean } | null>(null);
+  // The timer lives in a ref: a re-render in the middle of the pause must not cancel it.
+  const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearAdvance = useCallback(() => {
+    if (advanceTimer.current) { clearTimeout(advanceTimer.current); advanceTimer.current = null; }
+  }, []);
+  useEffect(() => clearAdvance, [clearAdvance]);
+  useEffect(() => { if (!visible) clearAdvance(); }, [visible, clearAdvance]);
   useEffect(() => {
     if (!visible || !group) return;
     const prev = doneSeenRef.current;
     doneSeenRef.current = { key: group.key, done: allDone };
     if (!prev || prev.key !== group.key || prev.done || !allDone || isLast || emom) return;
-    const t = setTimeout(() => {
+    clearAdvance();
+    advanceTimer.current = setTimeout(() => {
+      advanceTimer.current = null;
       setGroupIndex(i => Math.min(i + 1, groups.length - 1));
       tap();
-    }, 450);
-    return () => clearTimeout(t);
-  }, [visible, group, allDone, isLast, emom, groups.length]);
+    }, ADVANCE_MS);
+  }, [visible, group, allDone, isLast, emom, groups.length, clearAdvance]);
 
   // ── Editing the target set (tap a tile to open its wheel) ─────────────
   const [activeField, setActiveField] = useState<'weight' | 'reps' | null>(null);
@@ -247,18 +259,20 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
     onToggleSet(target.exercise.id, target.setIndex, target.exercise);
   }, [target, onToggleSet]);
 
-  const goPrev = useCallback(() => { setGroupIndex(i => Math.max(0, i - 1)); tap(); }, []);
+  const goPrev = useCallback(() => { clearAdvance(); setGroupIndex(i => Math.max(0, i - 1)); tap(); }, [clearAdvance]);
   const goNext = useCallback(() => {
     if (isLast) { onClose(); return; }
+    clearAdvance();
     setGroupIndex(i => Math.min(i + 1, groups.length - 1));
     tap();
-  }, [isLast, onClose, groups.length]);
+  }, [isLast, onClose, groups.length, clearAdvance]);
   // Dragging along the dots: a crisp tick per movement, a firmer bump at either end.
   const scrubTo = useCallback((i: number) => {
+    clearAdvance();
     setGroupIndex(i);
     if (i === 0 || i === groups.length - 1) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     else Haptics.selectionAsync();
-  }, [groups.length]);
+  }, [groups.length, clearAdvance]);
   // A swipe never closes focus mode: past either end it does nothing.
   const swipeNext = useCallback(() => { if (!isLast) goNext(); }, [isLast, goNext]);
   const swipePrev = useCallback(() => { if (index > 0) goPrev(); }, [index, goPrev]);
@@ -407,6 +421,11 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
               visible={visible}
               onFinished={() => { if (!isLast) setGroupIndex(i => i + 1); }}
             />
+          ) : allDone ? (
+            <CompleteCheck
+              accent={accent}
+              label={workoutDone ? 'Workout complete' : isGroup ? 'Round complete' : 'Exercise complete'}
+            />
           ) : restActive ? (
             <RestRing
               remaining={restRemaining}
@@ -416,16 +435,6 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
               onSkip={() => { tracking.cancelRestTimer(); tap(); }}
               onAdjust={(d) => { tracking.adjustRestTimer(d); tap(); }}
             />
-          ) : allDone ? (
-            <View style={styles.complete}>
-              <View style={[styles.completeCircle, { backgroundColor: `${accent}20` }]}>
-                <PlatformIcon name="check" size={36} color={accent} strokeWidth={2.5} />
-              </View>
-              <Text style={[styles.completeText, { color: colors.text }]}>
-                {isGroup ? 'Round complete' : 'Movement complete'}
-              </Text>
-              {!isLast && <Text style={[styles.completeSub, { color: colors.textSecondary }]}>Moving on…</Text>}
-            </View>
           ) : isGroup && !target?.warmup ? (
             <GroupRail group={group} steps={groupSteps} target={target} accent={accent} />
           ) : null;
@@ -460,22 +469,14 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
               )}
 
               {!emom && dots.length > 0 && (
-                <View style={styles.dotsRow}>
-                  {dots.map((d, i) => (
-                    d.current
-                      ? <PulsingDot key={i} color={accent} />
-                      : <View key={i} style={[styles.dot, { backgroundColor: d.done ? accent : muted }, 'warm' in d && d.warm ? styles.dotWarm : null]} />
-                  ))}
-                  {target && !isGroup && (
-                    <TouchableOpacity
-                      onPress={() => tracking.addSet(target.exercise.id)}
-                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                      accessibilityLabel="Add a set"
-                      style={[styles.addDot, { borderColor: muted }]}
-                    >
-                      <PlatformIcon name="plus" size={9} color={colors.textMuted} />
-                    </TouchableOpacity>
-                  )}
+                <View style={styles.setBarWrap}>
+                  <SetBar
+                    label={isGroup ? 'Round' : 'Set'}
+                    dots={dots}
+                    accent={accent}
+                    muted={muted}
+                    onAdd={target && !isGroup ? () => tracking.addSet(target.exercise.id) : undefined}
+                  />
                 </View>
               )}
 
@@ -536,6 +537,16 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
               </ScrollView>
             );
           }
+          // A superset's A/B list rides near the top; the title, set bar and wheels centre in the space below it.
+          const railStage = !allDone && !restActive && isGroup && !target?.warmup;
+          if (stage && railStage) {
+            return (
+              <View style={styles.main}>
+                <View style={styles.railTop}>{stage}</View>
+                <View style={styles.railBlock}>{block}</View>
+              </View>
+            );
+          }
           return stage ? (
             <View style={styles.main}>
               <ScrollView style={styles.flex} contentContainerStyle={styles.stage} showsVerticalScrollIndicator={false}>
@@ -590,6 +601,12 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
               <PlatformIcon name="check" size={22} color={WHITE} strokeWidth={3} />
               <Text style={styles.logBtnText}>Log Set</Text>
             </TouchableOpacity>
+          </View>
+        )}
+
+        {!emom && !target && workoutDone && onFinishWorkout && (
+          <View style={styles.bottom}>
+            <FinishButton onPress={() => { tap(Haptics.ImpactFeedbackStyle.Medium); onFinishWorkout(); }} />
           </View>
         )}
 
@@ -662,7 +679,11 @@ function HowToSheet({
   const cues = (exercise.notes ?? '').split(/\n|(?<=\.)\s+/).map(c => c.trim()).filter(c => c && c.toLowerCase() !== exercise.name.toLowerCase());
   const nativeSheets = useNativeUI('sheets');
   const media = exercise.mediaUrl ? (
-    <Image source={{ uri: exercise.mediaUrl }} style={[styles.howToMedia, { backgroundColor: colors.card }]} contentFit="contain" autoplay />
+    <View style={[styles.howToMedia, { backgroundColor: colors.card }]}>
+      <ExerciseVideo mediaUrl={exercise.mediaUrl} visible={visible} label={exercise.name} fit="contain">
+        <Image source={{ uri: exercise.mediaUrl }} style={StyleSheet.absoluteFill} contentFit="contain" autoplay />
+      </ExerciseVideo>
+    </View>
   ) : (
     <View style={[styles.howToMedia, styles.howToMediaEmpty, { backgroundColor: colors.card }]}>
       <PlatformIcon name="play" size={28} color={colors.textMuted} />
@@ -870,6 +891,87 @@ function RestRing({
  * highlighted; done ones are checked. Long circuits show the active movement,
  * the next two, and how many more.
  */
+/** The check shown for a moment when a movement or the whole workout is done. */
+function CompleteCheck({ accent, label }: { accent: string; label: string }) {
+  const { colors } = useZealTheme();
+  const scale = useRef(new Animated.Value(0.6)).current;
+  const fade = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.parallel([
+      Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 8 }),
+      Animated.timing(fade, { toValue: 1, duration: 180, useNativeDriver: true }),
+    ]).start();
+  }, [scale, fade]);
+  return (
+    <Animated.View style={[styles.complete, { opacity: fade, transform: [{ scale }] }]}>
+      <View style={[styles.completeCircle, { backgroundColor: `${accent}20` }]}>
+        <PlatformIcon name="check" size={44} color={accent} strokeWidth={2.5} />
+      </View>
+      <Text style={[styles.completeText, { color: colors.text }]}>{label}</Text>
+    </Animated.View>
+  );
+}
+
+/** One quiet row: the word Set (or Round), a dash per set, and a + to add one. */
+function SetBar({ label, dots, accent, muted, onAdd }: {
+  label: string;
+  dots: { done: boolean; current: boolean; warm?: boolean }[];
+  accent: string;
+  muted: string;
+  onAdd?: () => void;
+}) {
+  const { colors } = useZealTheme();
+  const lit = withAlpha(accent, 0.7);
+  return (
+    <View style={styles.setBar} accessibilityLabel={`${label} ${Math.max(1, dots.findIndex(d => d.current) + 1)} of ${dots.length}`}>
+      <Text style={[styles.setBarLabel, { color: colors.textMuted }]}>{label.toUpperCase()}</Text>
+      <View style={styles.setBarDashes}>
+        {dots.map((d, i) => (
+          <View
+            key={i}
+            style={[
+              styles.dash,
+              { backgroundColor: d.current ? accent : d.done ? lit : muted },
+              d.current ? styles.dashCurrent : null,
+              d.warm ? styles.dotWarm : null,
+            ]}
+          />
+        ))}
+      </View>
+      {onAdd ? (
+        <TouchableOpacity
+          onPress={onAdd}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          accessibilityLabel="Add a set"
+          style={[styles.setBarAdd, { backgroundColor: muted }]}
+        >
+          <PlatformIcon name="plus" size={12} color={colors.textMuted} />
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+}
+
+/** Glass Finish workout button; the native glass where available, a frosted pill elsewhere. */
+function FinishButton({ onPress }: { onPress: () => void }) {
+  const { colors, isDark } = useZealTheme();
+  if (isGlassButtonAvailable) {
+    return <GlassButton title="Finish workout" symbol="checkmark" kind="secondary" size="large" fullWidth onPress={onPress} testID="walkthrough-finish" accessibilityLabel="Finish workout" />;
+  }
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.8}
+      testID="walkthrough-finish"
+      accessibilityRole="button"
+      accessibilityLabel="Finish workout"
+      style={[styles.finishBtn, { backgroundColor: isDark ? white(0.14) : black(0.06), borderColor: isDark ? white(0.22) : black(0.1) }]}
+    >
+      <Text style={[styles.finishText, { color: colors.text }]}>Finish workout</Text>
+    </TouchableOpacity>
+  );
+}
+
 function GroupRail({
   group, steps, target, accent,
 }: {
@@ -879,6 +981,8 @@ function GroupRail({
   accent: string;
 }) {
   const { colors } = useZealTheme();
+  const { isDark } = useZealTheme();
+  const muted = isDark ? white(0.14) : black(0.1);
   const round = target?.round ?? 0;
   const roundSteps = (steps as (SessionStep & { done: boolean })[]).filter(s => s.round === round);
   const activeIdx = Math.max(0, roundSteps.findIndex(s => s.key === target?.key));
@@ -892,20 +996,17 @@ function GroupRail({
       {doneBefore > 0 && (
         <Text style={[styles.railMore, { color: colors.textMuted }]}>{doneBefore} done this round</Text>
       )}
-      {shown.map(s => {
+      {shown.map((s, n) => {
         const active = s.key === target?.key;
+        const letter = String.fromCharCode(65 + (long ? activeIdx + n : n));
         return (
-          <View
-            key={s.key}
-            style={[styles.railRow, {
-              backgroundColor: active ? `${accent}14` : 'transparent',
-              borderColor: active ? `${accent}55` : colors.border,
-            }]}
-          >
-            <View style={[styles.railMark, { backgroundColor: s.done ? accent : active ? `${accent}33` : 'transparent', borderColor: s.done || active ? accent : colors.border }]}>
-              {s.done && <PlatformIcon name="check" size={11} color={WHITE} strokeWidth={3} />}
+          <View key={s.key} style={[styles.railRow, { borderTopColor: colors.border }]}>
+            <View style={[styles.railMark, { backgroundColor: s.done || active ? accent : muted }]}>
+              {s.done
+                ? <PlatformIcon name="check" size={12} color={WHITE} strokeWidth={3} />
+                : <Text style={[styles.railLetter, { color: active ? WHITE : colors.textMuted }]}>{letter}</Text>}
             </View>
-            <Text style={[styles.railName, { color: s.done ? colors.textMuted : colors.text }]} numberOfLines={1}>
+            <Text style={[styles.railName, { color: active ? colors.text : colors.textMuted, ...(active ? FONT.semibold : FONT.regular) }]}>
               {s.exercise.name}
             </Text>
             <Text style={[styles.railTarget, { color: active ? accent : colors.textMuted }]}>{formatStepTarget(s)}</Text>
@@ -914,9 +1015,6 @@ function GroupRail({
       })}
       {moreAfter > 0 && (
         <Text style={[styles.railMore, { color: colors.textMuted }]}>+{moreAfter} more</Text>
-      )}
-      {group.groupType === 'superset' && (
-        <Text style={[styles.railHint, { color: colors.textMuted }]}>No rest between movements. Rest after the round.</Text>
       )}
     </View>
   );
@@ -1061,6 +1159,8 @@ const styles = StyleSheet.create({
   clockValue: { fontSize: TYPE_SIZE.body, ...FONT.semibold, fontVariant: ['tabular-nums'], letterSpacing: 0.2 },
   main: { flex: 1 },
   mainCentered: { justifyContent: 'center' },
+  railTop: { paddingHorizontal: 22, marginTop: -6 },
+  railBlock: { flex: 1, justifyContent: 'center' },
   block: { alignItems: 'center', paddingHorizontal: 16, paddingBottom: 14 },
   stage: { paddingHorizontal: 22, paddingTop: 16, alignItems: 'center', flexGrow: 1, justifyContent: 'center' },
   emomScroll: { paddingHorizontal: 22, paddingTop: 30, paddingBottom: 12, alignItems: 'center', flexGrow: 1 },
@@ -1068,6 +1168,15 @@ const styles = StyleSheet.create({
   addDot: { width: 16, height: 16, borderRadius: radius.meta, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   groupLabel: { fontSize: TYPE_SIZE.mini, ...FONT.bold, letterSpacing: 1.6, marginBottom: 6 },
   title: { flexShrink: 1, fontSize: TYPE_SIZE.largeTitle, lineHeight: 40, ...FONT.bold, letterSpacing: -0.8, textAlign: 'center' },
+  setBarWrap: { alignSelf: 'center', width: 230, marginTop: 8 },
+  setBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 },
+  setBarLabel: { fontSize: TYPE_SIZE.micro, ...FONT.semibold, letterSpacing: 1.2 },
+  setBarDashes: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  dash: { flex: 1, height: 4, borderRadius: radius.pill },
+  dashCurrent: { height: 6 },
+  setBarAdd: { width: 22, height: 22, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  finishBtn: { height: 62, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  finishText: { fontSize: TYPE_SIZE.heading, ...FONT.semibold },
   dotsRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 14 },
   dot: { width: 9, height: 9, borderRadius: radiusStep.r4_5 },
   dotWarm: { opacity: 0.45 },
@@ -1087,10 +1196,11 @@ const styles = StyleSheet.create({
   restSkip: { marginTop: 4 },
   restBtnText: { fontSize: TYPE_SIZE.small, ...FONT.semibold },
   rail: { alignSelf: 'stretch', gap: 8, marginTop: 22 },
-  railRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, height: 64, borderRadius: radiusStep.r25, borderWidth: 1 },
-  railMark: { width: 20, height: 20, borderRadius: radiusStep.r10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  railName: { flex: 1, fontSize: TYPE_SIZE.title3, ...FONT.semibold },
-  railTarget: { fontSize: TYPE_SIZE.callout, ...FONT.semibold, fontVariant: ['tabular-nums'] },
+  railRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth },
+  railMark: { width: 24, height: 24, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  railLetter: { fontSize: TYPE_SIZE.mini, ...FONT.semibold },
+  railName: { flex: 1, fontSize: TYPE_SIZE.title3, lineHeight: 26 },
+  railTarget: { fontSize: TYPE_SIZE.callout, ...FONT.semibold, fontVariant: ['tabular-nums'], marginTop: 3 },
   railMore: { fontSize: TYPE_SIZE.caption, ...FONT.medium, textAlign: 'center' },
   railHint: { fontSize: TYPE_SIZE.caption, ...FONT.regular, textAlign: 'center', marginTop: 4 },
   emomStation: { fontSize: TYPE_SIZE.timer, ...FONT.bold, letterSpacing: -0.8, textAlign: 'center' },
@@ -1099,7 +1209,7 @@ const styles = StyleSheet.create({
   emomBtn: { alignSelf: 'stretch', height: 58, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   bottom: { paddingHorizontal: 16, gap: 10 },
   // The extra bottom margin lifts the tiles toward the middle of the screen.
-  tiles: { flexDirection: 'row', gap: 10, alignSelf: 'stretch', marginTop: 26 },
+  tiles: { flexDirection: 'row', gap: 10, alignSelf: 'stretch', marginTop: 34 },
   tileWrap: { flex: 1, gap: 8 },
   tile: { borderRadius: radiusStep.r34, borderCurve: 'continuous', borderWidth: 1.5, paddingVertical: 8, overflow: 'hidden' },
   tileHead: { flexDirection: 'row', justifyContent: 'flex-start', alignItems: 'baseline', gap: 6, paddingHorizontal: 18 },

@@ -11,7 +11,8 @@
     "ios": "expo run:ios",
     "audit:runs": "node scripts/audit/run-records-tests.js && node scripts/audit/run-walk-tests.js && node scripts/audit/voice-tests.js && node scripts/audit/session-graph-tests.js && node scripts/audit/advent-tests.js && node scripts/audit/route-planner-tests.js && node scripts/audit/route-guidance-tests.js",
     "check:release": "node scripts/check-release-flags.js",
-    "eas-build-pre-install": "node scripts/check-release-flags.js",
+    "eas-build-pre-install": "node scripts/check-release-flags.js --prepare-worker",
+    "test:community": "node --test scripts/audit/community-switch.test.js scripts/audit/community-journal.test.js scripts/audit/community-links.test.js",
     "postinstall": "node scripts/patch-native-event-emitter.js && node scripts/patch-modal-presenter.js && bash scripts/patch-expo-constants-ios.sh",
     "audit:generation": "node scripts/audit/db-check.js && node scripts/audit/load-tests.js && node scripts/audit/sweep.js",
     "audit:plans": "node scripts/audit/plan-check.js",
@@ -73,6 +74,7 @@
     "expo-symbols": "~55.0.8",
     "expo-system-ui": "~55.0.17",
     "expo-task-manager": "~55.0.15",
+    "expo-video": "~55.0.21",
     "expo-web-browser": "~55.0.15",
     "lucide-react-native": "^1.6.0",
     "react": "19.2.0",
@@ -92,6 +94,7 @@
     "react-native-web": "^0.21.0",
     "react-native-worklets": "0.7.4",
     "zod": "^4.3.6",
+    "toqr": "0.1.1",
     "zustand": "^5.0.2"
   },
   "devDependencies": {

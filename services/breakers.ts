@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { devStorage } from '@/services/testAccount/boot';
 import {
   BREAKER_DEFAULTS,
+  COMMUNITY_PILOT_BUILD,
   PRO_OVERRIDE_DEFAULT,
   NATIVE_BREAKERS,
   type BreakerKey,
@@ -11,7 +12,7 @@ import { IS_IOS_27 } from '@/constants/platform';
 
 /**
  * Live dev breakers (glass, native UI) and the Pro override. In release builds
- * this is inert: every breaker reads as its default (on) and nothing persists.
+ * local preferences are inert. Only the compiled profile controls Community.
  */
 
 const STORAGE_KEY = '@zeal_dev_breakers_v2';
@@ -50,12 +51,14 @@ export const useBreakerStore = create<State>((set, get) => ({
 }));
 
 if (__DEV__) {
+  const initial = useBreakerStore.getState();
   devStorage.get(STORAGE_KEY)
     .then((raw) => {
-      if (!raw) return;
+      // A manual change or reset during startup wins over a stale read.
+      if (!raw || useBreakerStore.getState() !== initial) return;
       const saved = JSON.parse(raw) as Partial<Persisted>;
       useBreakerStore.setState({
-        values: { ...BREAKER_DEFAULTS, ...(saved.values ?? {}) },
+        values: { ...BREAKER_DEFAULTS, ...saved.values, community: saved.values?.community === true },
         pro: saved.pro ?? PRO_OVERRIDE_DEFAULT,
       });
     })
@@ -63,8 +66,22 @@ if (__DEV__) {
 }
 
 type Master = 'allGlass' | 'allNative';
-type GlassKey = Exclude<BreakerKey, Master | (typeof NATIVE_BREAKERS)[number]>;
+type GlassKey = Exclude<BreakerKey, Master | 'community' | (typeof NATIVE_BREAKERS)[number]>;
 type NativeKey = (typeof NATIVE_BREAKERS)[number];
+
+/** A persisted dev preference can never opt a release build in. */
+function communityEnabled(state: State): boolean {
+  return __DEV__ ? state.values.community === true : COMMUNITY_PILOT_BUILD;
+}
+
+export function useCommunityEnabled(): boolean {
+  return useBreakerStore(communityEnabled);
+}
+
+/** Read at the point of use, including after an async wait. */
+export function isCommunityEnabled(): boolean {
+  return communityEnabled(useBreakerStore.getState());
+}
 
 /** Is this glass breaker on? `allGlass` off turns every glass breaker off. */
 export function useBreaker(key: GlassKey): boolean {

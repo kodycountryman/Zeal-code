@@ -23,6 +23,7 @@ export interface TodayRunRow {
 }
 
 interface Props {
+  scoreSlot?: React.ReactNode;
   mode: TodayMode;
   styleName: string;
   title: string;
@@ -50,7 +51,7 @@ const fmtNum = (n: number) => Math.round(n).toLocaleString();
  * Home's one main card. Same shell in every state (ready, in progress, done, rest day), tinted to the workout's
  * style colour; only the content changes, so Home never jumps around. A run plan due today adds a second row.
  */
-function HomeTodayCard({ mode, styleName, title, duration, exerciseCount, formatLabel, done, next, readinessPct, restNote, run, onPressCard, onStart }: Props) {
+function HomeTodayCard({ scoreSlot, mode, styleName, title, duration, exerciseCount, formatLabel, done, next, readinessPct, restNote, run, onPressCard, onStart }: Props) {
   const { colors, accent, isDark, look } = useZealTheme();
   const elapsed = useWorkoutElapsed();
   const tintBase = mode === 'rest' ? REST_GREEN : styleTint(look, accent, WORKOUT_STYLE_COLORS[styleName]);
@@ -79,12 +80,28 @@ function HomeTodayCard({ mode, styleName, title, duration, exerciseCount, format
     onStart();
   };
 
+  const summary = (
+    <>
+      <Text style={[styles.title, { color: mode === 'done' ? colors.textSecondary : colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{heading}</Text>
+
+      {chips.length > 0 ? (
+        <View style={styles.chipRow}>
+          {chips.map((c) => (
+            <View key={c} style={[styles.chip, { backgroundColor: chipBg }]}>
+              <Text style={[styles.chipText, { color: colors.text }]}>{c}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </>
+  );
+
   return (
     <CardSection
       title={label}
       dotColor={mode === 'done' ? swatch.iosGreen : tintBase}
       onPress={onPressCard}
-      chevron={!!onPressCard}
+      chevron={!!onPressCard && !scoreSlot}
       padded={false}
       cardStyle={styles.card}
       testID="home-today-card"
@@ -100,17 +117,12 @@ function HomeTodayCard({ mode, styleName, title, duration, exerciseCount, format
         </Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill="url(#sun)" />
       </Svg>
-      <Text style={[styles.title, { color: mode === 'done' ? colors.textSecondary : colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{heading}</Text>
-
-      {chips.length > 0 ? (
-        <View style={styles.chipRow}>
-          {chips.map((c) => (
-            <View key={c} style={[styles.chip, { backgroundColor: chipBg }]}>
-              <Text style={[styles.chipText, { color: colors.text }]}>{c}</Text>
-            </View>
-          ))}
+      {scoreSlot ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1, gap: 10 }}>{summary}</View>
+          {scoreSlot}
         </View>
-      ) : null}
+      ) : summary}
 
       {mode === 'ready' || mode === 'progress' ? (
         <Pressable

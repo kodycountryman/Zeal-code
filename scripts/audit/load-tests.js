@@ -131,6 +131,21 @@ test('feel check: light raises, heavy lowers, right keeps', () => {
   assert.strictEqual(L.feelFactor('right'), 1);
 });
 
+test('last workout leads: 60 x 8 last week with a 12 rep target stays well above a light start', () => {
+  const r = run({ style: 'Bodybuilding', role: 'secondary', dumbbell: true, step: 2.5, increment: 2.5, targetReps: 12, history: [set(6, 60, 8)] });
+  assert.strictEqual(r.basis, 'history');
+  assert.ok(r.weight >= 45 && r.weight <= 60, `dumbbell incline ${r.weight}`);
+});
+test('only the last two sessions count: an old light session does not pull the weight down', () => {
+  const a = run({ history: [set(4, 185, 8), set(11, 185, 8)] }).weight;
+  const b = run({ history: [set(4, 185, 8), set(11, 185, 8), set(18, 135, 8), set(25, 135, 8)] }).weight;
+  assert.strictEqual(a, b);
+});
+test('the best set of a session sets the 1RM, not its last set', () => {
+  const r = run({ history: [set(3, 200, 5), set(3, 150, 10)] });
+  assert.ok(r.e1rm >= 230, `e1rm ${r.e1rm}`);
+});
+
 console.log(`${passed} tests passed${process.exitCode ? ' (some failed)' : ''}`);
 
 // Sample users: weight, estimated reps in reserve at the target reps, and where it came from.

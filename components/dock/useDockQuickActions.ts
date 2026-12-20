@@ -1,4 +1,6 @@
-import { useRouter } from 'expo-router';
+import { isCommunityEnabled } from '@/services/breakers';
+import { usePreview, useCommunityPreview, showSheet } from '@/services/communityPreview';
+import { usePathname, useRouter } from 'expo-router';
 import type { SFSymbol } from 'sf-symbols-typescript';
 import type { AppIconName } from '@/constants/iconMap';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
@@ -28,6 +30,26 @@ export function useDockQuickActions(closeMenu: () => void, openDelayMs: number):
   const tracking = useWorkoutTracking();
   const isLiveSession = tracking.isWorkoutActive && tracking.activeWorkout?.style === 'Freestyle';
 
+  const preview = useCommunityPreview();
+  const page = usePreview(s => s.page);
+  const path = usePathname();
+  if (preview && page !== 'journal' && path === '/community') {
+    const items = [
+      ['share', 'Share a workout', 'share', 'square.and.arrow.up'],
+      ['invite', 'Invite a friend', 'user', 'person.badge.plus'],
+      ['create', 'Create a crew', 'users', 'person.2.fill'],
+      ['partner', 'Invite to train', 'dumbbell', 'dumbbell.fill'],
+    ] as const;
+    return items.map(([key, label, iconName, sfSymbol]) => ({
+      key, label, iconName, sfSymbol, locked: false,
+      onPress: () => {
+        closeMenu();
+        setTimeout(() => {
+          if (isCommunityEnabled() && usePreview.getState().page !== 'journal') showSheet(key);
+        }, openDelayMs);
+      },
+    }));
+  }
   return [
     {
       key: 'track-live',

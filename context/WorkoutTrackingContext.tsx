@@ -11,7 +11,7 @@ import { saveSessionToHealth } from '@/services/healthSync';
 import type { HealthPatch } from '@/services/healthMerge';
 import { generateWorkoutAsync } from '@/services/aiWorkoutGenerator';
 import { generateWorkout, generateCoreFinisherFromEngine } from '@/services/workoutEngine';
-import { weightCapFor, type EquipmentSelection } from '@/services/equipment';
+import { weightCapFor, withOwnedWeights, type EquipmentSelection } from '@/services/equipment';
 import { buildTrainingLog, buildFeedbackData } from '@/services/feedbackProjection';
 import { maybeAdaptiveDeload } from '@/services/adaptivePlanOverride';
 import { PRO_STYLES_SET } from '@/services/proGate';
@@ -96,6 +96,8 @@ export interface ExerciseLog {
   exerciseId: string;
   exerciseName: string;
   muscleGroup: string;
+  /** Helper muscles (triceps on a press); they colour the finish map lightly. */
+  secondaryMuscles?: string[];
   sets: SetLog[];
   /** Lighter sets before the working ones. Kept apart so they never count toward records, volume or set totals. */
   warmups?: WarmupLog[];
@@ -109,6 +111,8 @@ export interface ExerciseLog {
   prHit: boolean;
   /** The plan week's load factor when this was logged, so heavier and lighter weeks don't move your normal. */
   planLoadFactor?: number;
+  /** The prescribed set count when this log was built, so a set you removed isn't added back. */
+  plannedSets?: number;
 }
 
 export interface PersonalRecord {
@@ -141,6 +145,8 @@ export interface WorkoutLog {
   calories?: number;
   muscleGroups?: string[];
   muscleSetCounts?: Record<string, number>; // muscle name → completed sets
+  /** Sets that worked a muscle as a helper (broad names). Only the finish map reads it. */
+  muscleHelperSets?: Record<string, number>;
   startTime?: string;
   // ── Advanced manual-log fields (populated by LogPreviousWorkoutDrawer) ──
   /** ISO timestamp — paired with startTime when user captures both. */
@@ -305,7 +311,9 @@ function getSuggestedWeight(
   const fromName = (exercise.equipment ?? '').toLowerCase().includes('dumbbell') ? ['dumbbell'] : [];
   const cap = weightCapFor({ equipment_required: exercise.exerciseRef?.equipment_required ?? fromName }, equipment);
   // "capped" tells callers not to round the weight up past what is owned.
-  return cap === null || suggestion.suggestedWeight < cap ? suggestion : { ...suggestion, suggestedWeight: cap, capped: true };
+  // A weight you have already lifted is proof you have it: the owned list never holds you below it.
+  const limit = cap === null ? null : Math.max(cap, suggestion.lastWeight);
+  return limit === null || suggestion.suggestedWeight <= limit ? suggestion : { ...suggestion, suggestedWeight: limit, capped: true };
 }
 
 function idealSuggestedWeight(
@@ -569,7 +577,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
 
     // Use plan's stored equipment for plan workouts; fall back to user's global settings
     const effectiveEquipment = (prescription && hasPlan)
-      ? (ctx.activePlan?.equipment ?? ctx.selectedEquipment)
+      ? (ctx.activePlan?.equipment ? withOwnedWeights(ctx.activePlan.equipment, ctx.selectedEquipment) : ctx.selectedEquipment)
       : ctx.selectedEquipment;
 
     const params = {
@@ -1219,11 +1227,11 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
         setExerciseLogs(prev => ({ ...prev, [exercise.id]: { ...existing, warmups: buildWarmups(exercise), warmupFit: warmupFitFor(exercise) } }));
         return;
       }
-      if (existing.sets.length >= exercise.sets) return;
+      if (existing.sets.length >= exercise.sets || exercise.sets <= (existing.plannedSets ?? 0)) return;
       // Prescription grew (e.g. modify raised the set count) — pad with
       // fresh default rows, never trim rows the user may have logged.
       const padded: SetLog[] = [...existing.sets, ...buildDefaultSets(exercise, existing.sets.length)];
-      setExerciseLogs(prev => ({ ...prev, [exercise.id]: { ...existing, sets: padded } }));
+      setExerciseLogs(prev => ({ ...prev, [exercise.id]: { ...existing, sets: padded, plannedSets: exercise.sets } }));
       __DEV__ && console.log('[Tracking] Padded exercise log to match prescription:', exercise.name, existing.sets.length, '→', exercise.sets);
       return;
     }
@@ -1232,8 +1240,10 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       exerciseId: exercise.id,
       exerciseName: exercise.name,
       muscleGroup: exercise.muscleGroup,
+      secondaryMuscles: (exercise.exerciseRef as { secondary_muscles?: string[] } | null)?.secondary_muscles,
       planLoadFactor: exercise.planLoadFactor,
       sets: buildDefaultSets(exercise),
+      plannedSets: exercise.sets,
       ...(exercise.warmupSets ? { warmups: buildWarmups(exercise), warmupFit: warmupFitFor(exercise) } : {}),
       completed: false,
       prHit: false,
@@ -1305,7 +1315,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       if (!sw || sw === 'BW' || sw === '0 lb' || sw.includes('NaN') || !sw.includes('lb')) return ex;
       const { suggestedWeight, capped } = getSuggestedWeight(ctx.selectedEquipment, ex, prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight, workoutStyleRef.current);
       if (!suggestedWeight || suggestedWeight <= 0) return ex;
-      const next = `${capped ? suggestedWeight : Math.round(suggestedWeight / 5) * 5} lb`;
+      const dumbbell = (ex.equipment ?? '').toLowerCase().includes('dumbbell');
+      const next = `${capped ? suggestedWeight : roundLoad(suggestedWeight, getRoundingStep(ex), dumbbell)} lb`;
       return next === sw ? ex : { ...ex, suggestedWeight: next };
     });
     return {
@@ -1432,11 +1443,22 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       return { ...prev, [exerciseId]: { ...log, sets: newSets, prHit: log.prHit || prHit } };
     });
 
-    if (willBeMarkedDone && restSeconds > 0 && autoRestTimerRef.current) {
+    // The last set of the whole workout has nothing to rest for: the finish button takes over.
+    const lastOfWorkout = !!activeWorkout && activeWorkout.workout.every(ex => {
+      const log = exerciseLogs[ex.id];
+      const sets = log?.sets ?? [];
+      const left = log
+        ? sets.filter((st, i) => !st.done && !(ex.id === exerciseId && i === setIndex)).length
+        : ex.sets;
+      return left === 0;
+    });
+    if (willBeMarkedDone && restSeconds > 0 && autoRestTimerRef.current && !lastOfWorkout) {
       __DEV__ && console.log('[Tracking] Auto-starting rest timer after set done:', restSeconds, 's');
       startRestTimer(restSeconds);
+    } else if (willBeMarkedDone && lastOfWorkout) {
+      cancelRestTimer();
     }
-  }, [exerciseLogs, prHistory, startRestTimer]);
+  }, [exerciseLogs, prHistory, startRestTimer, cancelRestTimer, activeWorkout]);
 
   const addSet = useCallback((exerciseId: string) => {
     setExerciseLogs(prev => {
@@ -1535,16 +1557,21 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     );
 
     // Build per-muscle completed set counts (same logic as the prior saveWorkout).
+    // Counted from the logs themselves, so a swapped or added exercise still counts for its muscle.
     const rawMuscleSetCounts: Record<string, number> = {};
-    if (activeWorkout) {
-      for (const ex of activeWorkout.workout) {
-        const log = exerciseLogs[ex.id];
-        const doneSets = log ? log.sets.filter(s => s.done).length : 0;
-        const muscle = ex.muscleGroup;
-        rawMuscleSetCounts[muscle] = (rawMuscleSetCounts[muscle] ?? 0) + doneSets;
-      }
+    for (const log of Object.values(exerciseLogs)) {
+      const doneSets = log.sets.filter(s => s.done).length;
+      if (doneSets === 0 || !log.muscleGroup) continue;
+      rawMuscleSetCounts[log.muscleGroup] = (rawMuscleSetCounts[log.muscleGroup] ?? 0) + doneSets;
     }
     const muscleSetCounts = normalizeSetCounts(rawMuscleSetCounts);
+    const rawHelperSets: Record<string, number> = {};
+    for (const log of Object.values(exerciseLogs)) {
+      const doneSets = log.sets.filter(s => s.done).length;
+      if (doneSets === 0) continue;
+      for (const m of log.secondaryMuscles ?? []) rawHelperSets[m] = (rawHelperSets[m] ?? 0) + doneSets;
+    }
+    const muscleHelperSets = normalizeSetCounts(rawHelperSets);
     const muscleGroups = broadMuscleNamesFromRawCounts(rawMuscleSetCounts);
 
     // Default star=3 → 1.0× multiplier so first-save score reflects only what
@@ -1580,6 +1607,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       whatWentWell: [],
       muscleGroups,
       muscleSetCounts,
+      muscleHelperSets,
       startTime: sessionStartISO,
       endTime: new Date().toISOString(),
       feedbackComplete: false,

@@ -130,3 +130,20 @@ export function gymSelection(equipment: EquipmentSelection): EquipmentSelection 
   if (Object.keys(equipment).length > 0) return { ...equipment };
   return Object.fromEntries(ALL_EQUIPMENT_IDS.map(id => [id, 0]));
 }
+
+/**
+ * A plan keeps the equipment it was built with, and that list can be older than your gym.
+ * Where the plan already allows dumbbells (or kettlebells), the weights you own now still count,
+ * so a stale plan list never holds a load below what you have. Nothing new is unlocked.
+ */
+export function withOwnedWeights(plan: EquipmentSelection, own: EquipmentSelection): EquipmentSelection {
+  const out = { ...plan };
+  for (const prefix of ['db_', 'kb_']) {
+    const planHas = Object.keys(plan).some(id => id.startsWith(prefix) && plan[id] > 0);
+    if (!planHas) continue;
+    for (const id of Object.keys(upgradeEquipment(own))) {
+      if (id.startsWith(prefix) && own[id] > 0 && !(out[id] > 0)) out[id] = own[id];
+    }
+  }
+  return out;
+}

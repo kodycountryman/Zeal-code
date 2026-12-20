@@ -1,3 +1,5 @@
+import { showPage } from '@/services/communityPreview';
+import { ResumeRunAccessory } from '@/components/dock/NativeTabBarExtras';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { FONT, TYPE_SIZE } from '@/theme/type';
 
@@ -40,9 +42,9 @@ import { usePressScale } from '@/components/ui/PressScale';
 import { useRouter, usePathname } from 'expo-router';
 import RunDockControls from '@/components/run/RunDockControls';
 import { useRunDock } from '@/services/runDock';
-import { useTrain } from '@/context/TrainContext';
+import { useCommunityEnabled } from '@/services/breakers';
+import { dockDestinations, destinationKey } from '@/components/dock/destinations';
 import { PlatformIcon } from '@/components/PlatformIcon';
-import type { AppIconName } from '@/constants/iconMap';
 import { PRO_GOLD, PRO_LOCKED_OPACITY } from '@/services/proGate';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useZealTheme } from '@/context/AppContext';
@@ -52,34 +54,33 @@ import { useDockQuickActions } from '@/components/dock/useDockQuickActions';
 import MenuGlyph from '@/components/dock/MenuGlyph';
 import { SWIFT_SPRING, SWIFT_REANIMATED_SPRING } from '@/theme/motion';
 import { white, black, rgbaOf } from '@/theme/color';
-import { radiusStep, radius } from '@/theme/shape';
+import { radiusStep, radius, space } from '@/theme/shape';
 
-type TabDef = {
-  key: 'home' | 'train';
-  label: string;
-  route: '/' | '/train';
-  iconName: AppIconName;
-  testID: string;
-};
-
-const TABS: TabDef[] = [
-  { key: 'home', label: 'Home', route: '/', iconName: 'home', testID: 'dock-home' },
-  { key: 'train', label: 'Train', route: '/train', iconName: 'dumbbell', testID: 'dock-train' },
-];
+type TabDef = ReturnType<typeof dockDestinations>[number];
 
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 
 export default function FloatingDock() {
+  const enabled = useCommunityEnabled();
+  const tracking = useWorkoutTracking();
+  const runLive = useRunDock(s => s.live);
+  const tabs = dockDestinations(enabled, tracking.isWorkoutActive, runLive);
+  // Reset measurements when the tab count changes, preserving the drag indicator.
+  return <DockContents key={tabs.length} tabs={tabs} />;
+}
+
+function DockContents({ tabs: TABS }: { tabs: TabDef[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const { colors, accent, isDark } = useZealTheme();
   const tracking = useWorkoutTracking();
-  const { mode: trainMode } = useTrain();
+  const communityEnabled = useCommunityEnabled();
   const runLive = useRunDock((s) => s.live);
 
   // ── Live-track session detection ──────────────────────────────────────────
-  const isLiveSession = tracking.isWorkoutActive && tracking.activeWorkout?.style === 'Freestyle';
+  const freestyle = tracking.activeWorkout?.style === 'Freestyle';
+  const isLiveSession = tracking.isWorkoutActive && (freestyle || pathname !== '/train');
   const [liveElapsed, setLiveElapsed] = useState(0);
   useEffect(() => {
     if (!isLiveSession) { setLiveElapsed(0); return; }
@@ -136,18 +137,9 @@ export default function FloatingDock() {
 
   // ───── Active tab index (derived from pathname) ─────
   const activeIndex = useMemo(() => {
-    const idx = TABS.findIndex((t) => {
-      if (t.route === '/') return pathname === '/' || pathname === '/index';
-      // Legacy /workout and /run paths still exist as redirect shims during the
-      // Train-tab transition — treat them as if they were /train so the dock
-      // highlights the right tab during the redirect frame.
-      if (t.route === '/train') {
-        return pathname === '/train' || pathname === '/workout' || pathname === '/run';
-      }
-      return pathname === t.route;
-    });
+    const idx = TABS.findIndex((t) => t.key === destinationKey(pathname));
     return idx === -1 ? 0 : idx;
-  }, [pathname]);
+  }, [pathname, TABS]);
 
   // ───── Tab layout measurement (same pattern as workout.tsx segment control) ─────
   // Measure each tab's actual x offset and width via onLayout — no padding math needed.
@@ -243,7 +235,8 @@ export default function FloatingDock() {
     const tab = TABS[index];
     if (!tab) return;
     closeMenu();
-    router.push(tab.route as any);
+    if (__DEV__ && tab.key === 'community') showPage('feed');
+    router.navigate(tab.route);
   };
 
   const fireSelectionHaptic = () => {
@@ -319,10 +312,18 @@ export default function FloatingDock() {
           pointerEvents="none"
         />
 
+        {runLive && pathname !== '/run' && !tracking.isWorkoutActive && (
+          <View style={styles.resumePillTouchable}>
+            <Blur intensity={isDark ? 70 : 55} tint={dockBlurTint}
+              style={[styles.resumePill, { height: 46, width: 240, borderColor: accent }]}>
+              <ResumeRunAccessory />
+            </Blur>
+          </View>
+        )}
         {/* ── Live session resume pill ── */}
         {isLiveSession && (
           <TouchableOpacity
-            onPress={() => { closeMenu(); router.push('/live-track' as any); }}
+            onPress={() => { closeMenu(); router.push((freestyle ? '/live-track' : '/train?mode=workout') as any); }}
             activeOpacity={0.82}
             style={styles.resumePillTouchable}
           >
@@ -342,8 +343,8 @@ export default function FloatingDock() {
           </TouchableOpacity>
         )}
 
-        <View style={styles.dockRow} pointerEvents="box-none">
-          {/* ───── Left: Glass pill with 4 tabs + draggable bubble ───── */}
+        <View style={[styles.dockRow, TABS.length > 2 && styles.multiTabs]} pointerEvents="box-none">
+          {/* ───── Left: Glass pill with icon tabs + draggable bubble ───── */}
           <View style={styles.pillContainer}>
             <GestureDetector gesture={panGesture}>
               <BreakerGlass breaker="tabBarGlass"
@@ -391,6 +392,7 @@ export default function FloatingDock() {
                       inactiveIconColor={inactiveIconColor}
                       onPress={() => handleTabTap(index)}
                       onTabLayout={handleTabLayout}
+                      selected={index === activeIndex}
                       contentShiftX={tab.key === 'train' ? 1.5 : 0}
                     />
                   );
@@ -399,9 +401,9 @@ export default function FloatingDock() {
             </GestureDetector>
           </View>
 
-          {TABS[activeIndex]?.key === 'train' && trainMode === 'run' && runLive ? (
+          {TABS[activeIndex]?.key === 'run' && runLive ? (
             <RunDockControls size={54} />
-          ) : (
+          ) : communityEnabled && (tracking.isWorkoutActive || runLive) ? null : (
             <>
           {/* ───── Right: Glass pill FAB — matches tab pill height ───── */}
           <TouchableOpacity
@@ -507,11 +509,12 @@ type DockTabProps = {
   inactiveIconColor: string;
   onPress: () => void;
   onTabLayout: (index: number, x: number, width: number) => void;
+  selected: boolean;
   contentShiftX?: number;
 };
 
 const DockTab = React.forwardRef<any, DockTabProps>(function DockTab(
-  { tab, index, bubbleX, accent, inactiveIconColor, onPress, onTabLayout, contentShiftX = 0 },
+  { tab, index, bubbleX, accent, inactiveIconColor, onPress, onTabLayout, selected, contentShiftX = 0 },
   ref,
 ) {
   // closeness: 1 when bubble sits directly on this tab, 0 when one-or-more slots away
@@ -543,6 +546,7 @@ const DockTab = React.forwardRef<any, DockTabProps>(function DockTab(
       testID={tab.testID}
       accessibilityRole="tab"
       accessibilityLabel={tab.label}
+      accessibilityState={{ selected }}
       activeOpacity={0.75}
       onLayout={(e: LayoutChangeEvent) => {
         const { x, width } = e.nativeEvent.layout;
@@ -552,10 +556,10 @@ const DockTab = React.forwardRef<any, DockTabProps>(function DockTab(
       <View style={[styles.tabContent, contentShiftX ? { transform: [{ translateX: contentShiftX }] } : undefined]}>
         <Animated.View style={[styles.iconStack, iconContainerStyle]}>
           <Animated.View style={[StyleSheet.absoluteFillObject as any, styles.iconCenter, inactiveIconStyle]}>
-            <PlatformIcon name={tab.iconName} size={22} color={inactiveIconColor} strokeWidth={1.8} fill={inactiveIconColor} />
+            <PlatformIcon name={tab.iconName} size={22} color={inactiveIconColor} strokeWidth={1.8} fill={tab.key === 'run' ? undefined : inactiveIconColor} />
           </Animated.View>
           <Animated.View style={[StyleSheet.absoluteFillObject as any, styles.iconCenter, activeIconStyle]}>
-            <PlatformIcon name={tab.iconName} size={22} color={accent} strokeWidth={2} fill={accent} />
+            <PlatformIcon name={tab.iconName} size={22} color={accent} strokeWidth={2} fill={tab.key === 'run' ? undefined : accent} />
           </Animated.View>
         </Animated.View>
       </View>
@@ -586,9 +590,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
 
-  // ───── Glass pill (4 tabs) ─────
+  // ───── Glass pill ─────
+  multiTabs: { gap: space[4] },
   pillContainer: {
-    // Content-sized — pill wraps around its tabs
+    flexShrink: 1,
   },
   pill: {
     flexDirection: 'row',
@@ -605,6 +610,7 @@ const styles = StyleSheet.create({
   },
   tab: {
     width: 90,
+    flexShrink: 1,
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',

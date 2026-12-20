@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { LogBox } from 'react-native';
+import { Linking, LogBox } from 'react-native';
 import { Tabs, useRouter } from 'expo-router';
 import FloatingDock from '@/components/FloatingDock';
 import ZealTabBar from '@/components/dock/ZealTabBar';
@@ -15,9 +15,12 @@ import BuildWorkoutDrawer from '@/components/drawers/BuildWorkoutDrawer';
 import MountWhenOpened from '@/components/MountWhenOpened';
 import { useAppContext, type SavedWorkout } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
+import { useRunDock } from '@/services/runDock';
 import { useLogRun } from '@/services/logRun';
 import { AppTourProvider } from '@/context/AppTourContext';
-import { useNativeUI } from '@/services/breakers';
+import { openPreviewInvite } from '@/services/communityPreview';
+import { communityStagingConfigured, inviteTokenFromUrl, useStagingInvite } from '@/services/communityStaging';
+import { useCommunityEnabled, useNativeUI } from '@/services/breakers';
 import UnsavedRunGate from '@/components/run/UnsavedRunGate';
 import SpotlightTour from '@/components/tour/SpotlightTour';
 
@@ -25,6 +28,54 @@ import SpotlightTour from '@/components/tour/SpotlightTour';
 LogBox.ignoreLogs(['VirtualizedLists should never be nested']);
 
 function TabsWithPaywall() {
+  const { isWorkoutActive } = useWorkoutTracking();
+  const runLive = useRunDock(s => s.live);
+  const community = useCommunityEnabled() && !isWorkoutActive && !runLive;
+  const inviteRouter = useRouter();
+  const { currentUserId, isGuest } = useAppContext();
+  const handledInitialInvite = useRef(false);
+
+  useEffect(() => {
+    if (!communityStagingConfigured) return;
+    let active = true;
+    function handleUrl(url: string) {
+      if (!active || !community || !currentUserId || isGuest) return;
+      const token = inviteTokenFromUrl(url);
+      if (!token) return;
+      useStagingInvite.setState({ incoming: { token, userId: currentUserId } });
+      inviteRouter.navigate('/community');
+    }
+    const subscription = Linking.addEventListener('url', ({ url }) => handleUrl(url));
+    if (!handledInitialInvite.current && currentUserId) {
+      void Linking.getInitialURL().then((url) => {
+        if (!active || handledInitialInvite.current) return;
+        handledInitialInvite.current = true;
+        if (url) handleUrl(url);
+      }).catch(() => {});
+    }
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [community, currentUserId, inviteRouter, isGuest]);
+
+  useEffect(() => {
+    const { incoming } = useStagingInvite.getState();
+    if (incoming && (!community || isGuest || incoming.userId !== currentUserId)) {
+      useStagingInvite.setState({ incoming: null });
+    }
+  }, [community, currentUserId, isGuest]);
+
+  useEffect(() => {
+    if (!__DEV__ || !community || communityStagingConfigured) return;
+    const subscription = Linking.addEventListener('url', ({ url }) => {
+      const match = /^zeal-plus:\/\/community\?demoInvite=(demo-[0-9]{1,16})$/.exec(url);
+      if (!match) return;
+      openPreviewInvite(match[1]);
+      inviteRouter.navigate('/community');
+    });
+    return () => subscription.remove();
+  }, [community, inviteRouter]);
   const native27 = useNativeUI('tabBar');
   const { loaded, triggerAppOpen } = useSubscription();
   const triggered = useRef(false);
@@ -50,12 +101,14 @@ function TabsWithPaywall() {
         tabBar={() => (native27 ? <ZealTabBar /> : <FloatingDock />)}
       >
         <Tabs.Screen name="index" />
-        <Tabs.Screen name="train" />
-        {/* Legacy /workout and /run Tabs.Screen entries were removed —
-            no remaining router.push('/workout' | '/run') call sites in the
-            codebase, and keeping them registered surfaced a React
-            static-flag assertion when TrainScreen also composed the same
-            route components. /train is the sole entry point now. */}
+        <Tabs.Protected guard={community}>
+          <Tabs.Screen name="community" />
+        </Tabs.Protected>
+        <Tabs.Screen name="train" options={{ lazy: false }} />
+        <Tabs.Protected guard={!isWorkoutActive || runLive}>
+          <Tabs.Screen name="run" />
+        </Tabs.Protected>
+        <Tabs.Screen name="workout" options={{ href: null }} />
       </Tabs>
       <ConnectedPaywallModal />
       <PlanMedalHost />

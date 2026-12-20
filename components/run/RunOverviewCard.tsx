@@ -124,7 +124,7 @@ function RunOverviewCard({ todayPrescription, variant = 'solid', onPress }: Prop
       onPress();
       return;
     }
-    router.push('/train?mode=run');
+    router.push('/run');
   };
 
   // Nothing planned today — render nothing. Completed runs intentionally do

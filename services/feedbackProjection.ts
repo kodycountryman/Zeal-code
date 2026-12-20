@@ -51,11 +51,12 @@ function pickReferenceSet(log: WorkoutLog['exercises'][number]): WorkoutLog['exe
 export function buildTrainingLog(history: WorkoutLog[], today: Date = new Date()): TrainingLogEntry[] {
   if (!history || history.length === 0) return [];
   const cutoffMs = today.getTime() - TRAINING_LOG_LOOKBACK_DAYS * 86_400_000;
-  const seen = new Set<string>();
+  // Up to the last two sessions per exercise: the next weight is built from what you ended with.
+  const seen = new Map<string, number>();
   const out: TrainingLogEntry[] = [];
 
   // history is maintained newest-first by the context; iterate in order so
-  // the FIRST entry we see for a given exerciseId wins (most recent).
+  // the FIRST entry we see for a given exerciseId is the most recent.
   for (const log of history) {
     const logDateMs = new Date(`${log.date}T00:00:00`).getTime();
     if (logDateMs < cutoffMs) break; // sorted newest-first → safe to bail early
@@ -64,7 +65,7 @@ export function buildTrainingLog(history: WorkoutLog[], today: Date = new Date()
     if (setsCount === 0) continue;
 
     for (const ex of log.exercises) {
-      if (!ex.exerciseId || seen.has(ex.exerciseId)) continue;
+      if (!ex.exerciseId || (seen.get(ex.exerciseId) ?? 0) >= 2) continue;
       const ref = pickReferenceSet(ex);
       if (!ref) continue;
 
@@ -78,7 +79,7 @@ export function buildTrainingLog(history: WorkoutLog[], today: Date = new Date()
         repsCompleted: ref.reps,
         setsCompleted: completedSetCount,
       });
-      seen.add(ex.exerciseId);
+      seen.set(ex.exerciseId, (seen.get(ex.exerciseId) ?? 0) + 1);
     }
   }
 

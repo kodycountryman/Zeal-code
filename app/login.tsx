@@ -23,6 +23,8 @@ import { useAppContext } from '@/context/AppContext';
 // the native binary). expo-web-browser is fine to import statically.
 import * as WebBrowser from 'expo-web-browser';
 import { supabase, getOrCreateProfile, completeOAuthSignIn } from '@/services/supabase';
+import StagingSignIn from '@/components/community/StagingSignIn';
+import { communityStagingConfigured } from '@/services/communityStaging';
 import BrandButton from '@/components/ui/BrandButton';
 import { confirm, notice } from '@/services/confirm';
 import { BRAND_ORANGE, ON_ACCENT, withAlpha } from '@/theme/color';
@@ -43,6 +45,10 @@ const BULLETS: { icon: AppIconName; text: string }[] = [
 ];
 
 export default function LoginScreen() {
+  return communityStagingConfigured ? <StagingSignIn /> : <StandardLoginScreen />;
+}
+
+function StandardLoginScreen() {
   const router = useRouter();
   const { onboardingComplete, userName, login, setGooglePrefill, isGuest, continueAsGuest, finishGuestLink } = useAppContext();
 

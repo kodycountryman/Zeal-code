@@ -234,7 +234,7 @@ export default function OutdoorWorkoutCard() {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
                 // Hand off to the Run tab, tagged so the run completion auto-marks
                 // today's 75 Hard outdoor workout complete (handled in run.tsx).
-                router.push(`/train?mode=run&75hardOutdoor=${encodeURIComponent(selectedActivity)}`);
+                router.push(`/run?75hardOutdoor=${encodeURIComponent(selectedActivity)}`);
               }}
               activeOpacity={0.85}
               testID="outdoor-track-gps"

@@ -54,6 +54,14 @@ Full read/write access to all files in this project is authorized. Make edits di
 - **Free tier**: Strength only (workout plans)
 - **Pro tier**: Bodybuilding, CrossFit, HIIT, Pilates, Mobility, Low-Impact, Hybrid, Hyrox + all Running plans
 
+## Project 2 — Friends and Community
+
+For Project 2 or a release while Community is in progress, read [the master roadmap](docs/ROADMAP.md#project-2-friends-and-community) first, then [the shared build plan](docs/PROJECT-2.md). Claude Code and Codex use the same phase IDs, evidence and handoff. The master roadmap controls activation. The [workshop](docs/PROJECT-2-WORKSHOP.md) records decisions and ideas, not an implementation queue.
+
+Before each Project 2 phase, read the shared handoff and workshop answers. Ask the owner the remaining phase-specific questions in manageable rounds, explain the tradeoffs and recommend defaults. Record answers and open issues in the shared plan before dependent work. Do not repeat settled questions or treat silence as approval.
+
+Preserve the [floating dock layout](docs/project-2/dock.png). Keep the round quick action separate on the right. The owner approved Home · Train · Run with Community off and Home · Community · Train · Run when enabled. Community remains off for ordinary builds and stays hidden during active training. Use the [P2-2a master switch and release guard](docs/project-2/P2-2a.md). Ordinary production and hotfix builds must default off. Run `npm run test:community` and `npm run check:release` for release work. Recheck both modes after every build phase. Record the last verified step, remaining checks and owner sign-off in the shared handoff before switching assistants. Never infer approval from a checked box.
+
 ## Git Workflow
 - Main branch: `main`
 - Always `git push` before switching Macs; `git pull` on the other Mac before coding
@@ -74,7 +82,7 @@ Scan QR code with Expo Go app on iPhone.
 
 ## Active Notes
 - `workout.tsx` is intentionally massive — avoid splitting unless necessary
-- `DEV_FORCE_PRO = true` is currently set in `context/SubscriptionContext.tsx` — toggle to `false` before App Store submission
+- For releases, verify `DEV_FORCE_PRO` is `null` and `TEST_ACCOUNT_SWITCH` resolves to `false` in `constants/devFlags.ts`. Run `npm run check:release` and check derived values too.
 - 1 moderate npm vulnerability present (non-blocking, from `npm audit`)
 
 ## Exercise animation production

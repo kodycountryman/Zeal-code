@@ -1,3 +1,5 @@
+import AthleteProfile from '@/components/community/AthleteProfile';
+import { useCommunityPreview } from '@/services/communityPreview';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, TextInput, Image, Platform, DeviceEventEmitter, TouchableOpacity, useWindowDimensions, ActivityIndicator } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
@@ -59,6 +61,16 @@ type SharePick =
   | { kind: 'advent'; tier: MedalTier; year: number };
 
 export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, onOpenInsights, onOpenSettings }: Props) {
+  const preview = useCommunityPreview();
+  const [friendView, setFriendView] = useState(false);
+  const [account, setAccount] = useState(false);
+  const social = preview && !account;
+  useEffect(() => {
+    if (!visible || !preview) {
+      setAccount(false);
+      setFriendView(false);
+    }
+  }, [visible, preview]);
   const { colors, accent, isDark } = useZealTheme();
   const { width } = useWindowDimensions();
   const { userName, setUserName, userPhotoUri, setUserPhotoUri, saveState, weight } = useAppContext();
@@ -231,8 +243,16 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
       <Drawer
         visible={visible}
         onClose={onClose}
-        title=""
-        rightContent={
+        title={social ? (friendView ? 'Friend preview' : 'Athlete profile') : ''}
+        onBack={preview && account ? () => setAccount(false) : undefined}
+        scrollResetKey={social ? 'profile' : 'account'}
+        rightContent={social && friendView ? null : social ? (
+          <DrawerHeaderButton symbol="gearshape" onPress={onOpenSettings} testID="athlete-settings">
+            <TouchableOpacity onPress={onOpenSettings} hitSlop={8} style={styles.fallbackBtn} accessibilityLabel="Settings">
+              <PlatformIcon name="settings" size={18} color={colors.text} />
+            </TouchableOpacity>
+          </DrawerHeaderButton>
+        ) :
           <DrawerHeaderButton symbol="camera" onPress={handlePhotoPress} testID="profile-photo-button">
             <TouchableOpacity onPress={handlePhotoPress} hitSlop={8} style={styles.fallbackBtn} accessibilityLabel={userPhotoUri ? 'Change profile photo' : 'Add profile photo'}>
               <PlatformIcon name="camera" size={16} color={colors.textSecondary} />
@@ -241,14 +261,20 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
         }
         groupedBackground
         hasTextInput
-        bleed
-        overlayHeader
+        bleed={!social}
+        overlayHeader={!social}
         overlayFadeAfter={width - LIP_OVERLAP}
-        resizable
-        openFraction={0.85}
+        expand={social}
+        resizable={!social}
+        openFraction={social ? undefined : 0.85}
       >
         {shareMedal ? <ShareViewer visible onClose={() => setSharePick(null)} pages={medalSharePages(shareMedal)} fallbackText={medalShareText(shareMedal)} /> : null}
-        <>
+        {social ? (visible && <AthleteProfile
+          preview={friendView} setPreview={setFriendView}
+          awards={badgeStrip} onAward={openAchievement} onPhoto={handlePhotoPress}
+          onMore={() => setAccount(true)} name={nameInput} onName={setNameInput} onSave={handleSaveName}
+          onAwards={() => hasPro ? setAchOpen(true) : showProGate('achievements', openPaywall)}
+        />) : <>
             {/* ── Photo: edge to edge from the sheet's top, square; the initial on an accent wash until one is set ── */}
             <Pressable
               onPress={handlePhotoPress}
@@ -374,7 +400,7 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
             </View>
             </View>
             </View>
-        </>
+        </>}
       </Drawer>
 
       <MountWhenOpened open={badgesOpen && visible}>

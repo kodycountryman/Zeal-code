@@ -1,3 +1,4 @@
+import { useRun } from '@/context/RunContext';
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -40,7 +41,7 @@ export function ResumeWorkoutAccessory() {
   const router = useRouter();
   const { colors, accent } = useZealTheme();
   const tracking = useWorkoutTracking();
-  const isLiveSession = useIsLiveSession();
+  const isLiveSession = tracking.isWorkoutActive;
 
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
@@ -60,7 +61,7 @@ export function ResumeWorkoutAccessory() {
 
   return (
     <Pressable
-      onPress={() => router.push('/live-track' as any)}
+      onPress={() => router.push((tracking.activeWorkout?.style === 'Freestyle' ? '/live-track' : '/train?mode=workout') as any)}
       style={styles.accessory}
       accessibilityRole="button"
       accessibilityLabel={`Resume ${title}, ${fmtElapsed(elapsed)} elapsed`}
@@ -71,6 +72,19 @@ export function ResumeWorkoutAccessory() {
       </Text>
       <Text style={[styles.accessoryTimer, { color: accent }]}>{fmtElapsed(elapsed)}</Text>
       <PlatformIcon name="chevron-up" size={13} color={colors.textSecondary} />
+    </Pressable>
+  );
+}
+
+export function ResumeRunAccessory() {
+  const { liveMetrics } = useRun();
+  const { colors, accent } = useZealTheme();
+  const router = useRouter();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Resume run" testID="dock-resume-run" style={styles.accessory} onPress={() => router.navigate('/run')}>
+      <PlatformIcon name="footprints" size={16} color={accent} />
+      <Text style={[styles.accessoryTitle, { color: colors.text }]}>Resume run</Text>
+      <Text style={[styles.accessoryTimer, { color: accent }]}>{fmtElapsed(liveMetrics.elapsedSeconds)}</Text>
     </Pressable>
   );
 }

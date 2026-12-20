@@ -1,3 +1,5 @@
+import { showPage } from '@/services/communityPreview';
+import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useTourTarget } from '@/context/AppTourContext';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -5,11 +7,12 @@ import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useZealTheme } from '@/context/AppContext';
 import { BreakerGlass } from '@/components/BreakerGlass';
-import { TabBar, type TabBarTab } from '@/modules/zeal-native-sheet/src';
-import { ResumeWorkoutAccessory, useIsLiveSession } from '@/components/dock/NativeTabBarExtras';
+import { TabBar } from '@/modules/zeal-native-sheet/src';
+import { ResumeRunAccessory, ResumeWorkoutAccessory, useIsLiveSession } from '@/components/dock/NativeTabBarExtras';
 import { useDockQuickActions } from '@/components/dock/useDockQuickActions';
 import RunDockControls from '@/components/run/RunDockControls';
-import { useTrain } from '@/context/TrainContext';
+import { useCommunityEnabled } from '@/services/breakers';
+import { dockDestinations, destinationKey } from '@/components/dock/destinations';
 import { useRunDock } from '@/services/runDock';
 import { BRAND_ORANGE } from '@/theme/color';
 import { radiusStep } from '@/theme/shape';
@@ -22,12 +25,12 @@ import { radiusStep } from '@/theme/shape';
 const BAR_HEIGHT = 62;
 // The "+" is always the brand orange, whatever the training-style accent (STYLE.md).
 
-const TABS: (TabBarTab & { route: string })[] = [
-  { key: 'home', title: 'Home', symbol: 'house.fill', selectedSymbol: 'house.fill', route: '/' },
-  { key: 'train', title: 'Train', symbol: 'dumbbell.fill', selectedSymbol: 'dumbbell.fill', route: '/train' },
-];
-
 export default function ZealTabBar() {
+  const community = useCommunityEnabled();
+  const tracking = useWorkoutTracking();
+  const runLive = useRunDock((s) => s.live);
+  const destinations = dockDestinations(community, tracking.isWorkoutActive, runLive);
+  const tabs = destinations.map(({ key, label, symbol }) => ({ key, title: label, symbol, selectedSymbol: symbol }));
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
@@ -37,12 +40,10 @@ export default function ZealTabBar() {
   // close animation to wait for.
   const actions = useDockQuickActions(() => {}, 0);
 
-  // Legacy /workout and /run paths are redirect shims into Train.
-  const activeKey = ['/train', '/workout', '/run'].includes(pathname) ? 'train' : 'home';
-  // During a live run on the Run tab the round button on the right is Pause + End, not "+".
-  const { mode } = useTrain();
-  const runLive = useRunDock((s) => s.live);
-  const runMode = activeKey === 'train' && mode === 'run' && runLive;
+  const routeKey = destinationKey(pathname);
+  const activeKey = destinations.some((tab) => tab.key === routeKey) ? routeKey : 'home';
+  const runMode = activeKey === 'run' && runLive;
+  const resumeRun = runLive && pathname !== '/run' && !tracking.isWorkoutActive;
   const tourPlusRef = useTourTarget('dock-plus');
 
   return (
@@ -50,23 +51,24 @@ export default function ZealTabBar() {
       style={[styles.wrapper, { bottom: Math.max(insets.bottom - 13, 8) }]}
       pointerEvents="box-none"
     >
-      {isLiveSession && (
+      {(resumeRun || isLiveSession || (tracking.isWorkoutActive && pathname !== '/train')) && (
         <BreakerGlass breaker="floatingGlass" tint={isDark ? 'dark' : 'light'} style={styles.accessory}>
-          <ResumeWorkoutAccessory />
+          {resumeRun ? <ResumeRunAccessory /> : <ResumeWorkoutAccessory />}
         </BreakerGlass>
       )}
       <TabBar
         height={BAR_HEIGHT}
-        tabs={TABS}
+        tabs={tabs}
         selectedKey={activeKey}
         tint={accent}
         plusTint={look.plusTint ?? BRAND_ORANGE}
-        plusHidden={runMode}
+        plusHidden={runMode || (community && (runLive || tracking.isWorkoutActive))}
         plusIcon="menu"
         actions={actions.map((a) => ({ key: a.key, title: a.label, symbol: a.sfSymbol }))}
         onSelectTab={(key) => {
-          const tab = TABS.find((t) => t.key === key);
-          if (tab) router.push(tab.route as any);
+          const tab = destinations.find((t) => t.key === key);
+          if (__DEV__ && key === 'community') showPage('feed');
+          if (tab) router.navigate(tab.route);
         }}
         onSelectAction={(key) => actions.find((a) => a.key === key)?.onPress()}
       />

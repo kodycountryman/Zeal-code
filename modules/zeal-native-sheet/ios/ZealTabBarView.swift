@@ -29,7 +29,7 @@ final class ZealTabBarView: ExpoView {
     /// Color of the "+" button (always the brand orange; the tab tint follows the style accent).
     var plusTintHex: String = "#f87116" { didSet { applyColors() } }
     /// Hides the "+" so JS can draw a different round action in its place (the Run tab).
-    var plusHidden: Bool = false { didSet { plusButton.isHidden = plusHidden } }
+    var plusHidden: Bool = false { didSet { plusButton.isHidden = plusHidden; setNeedsLayout() } }
     /// "plus" or "menu" (two lines: a long one over a shorter one).
     var plusIcon: String = "plus" { didSet { if oldValue != plusIcon { applyColors() } } }
 
@@ -80,7 +80,12 @@ final class ZealTabBarView: ExpoView {
     override func layoutSubviews() {
         super.layoutSubviews()
         let height = bounds.height
-        let width = CGFloat(tabs.count) * itemWidth + pillPadding * 2
+        let idealWidth = CGFloat(tabs.count) * itemWidth + pillPadding * 2
+        // Reserve the detached action and, while running, the extra End target and gap.
+        // RunDockControls uses a 54 pt End target and 12 pt spacing.
+        let trailing = height + (plusHidden ? 54 + 12 : 0)
+        let available = max(0, bounds.width - 2 * horizontalInset - trailing - 16)
+        let width = tabs.count > 2 ? min(idealWidth, available) : idealWidth
 
         // With no tabs (the "+"-only configuration) the control is hidden entirely.
         control.isHidden = tabs.isEmpty

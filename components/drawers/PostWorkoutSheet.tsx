@@ -238,8 +238,13 @@ export default function PostWorkoutSheet() {
   const maxSets = Math.max(1, ...Object.values(muscleCounts));
   const muscleWeights: Record<string, number> = {};
   Object.entries(muscleCounts).forEach(([m, n]) => { muscleWeights[m] = n / maxSets; });
+  // Helper muscles (triceps on a bench press) glow at up to a third, never above a muscle the sets aimed at.
+  Object.entries(log.muscleHelperSets ?? {}).forEach(([m, n]) => {
+    const w = Math.min(0.35, (n / maxSets) * 0.35);
+    if (w > (muscleWeights[m] ?? 0)) muscleWeights[m] = w;
+  });
   const hasMuscles = Object.keys(muscleWeights).length > 0;
-  const legend = Object.entries(muscleWeights).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, w]) => ({ name, w }));
+  const legend = Object.entries(muscleCounts).map(([m]) => [m, muscleWeights[m]] as [string, number]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, w]) => ({ name, w }));
   const stats = [
     { label: 'Time', value: log.duration > 0 ? `${log.duration}m` : '<1m' },
     { label: 'Sets', value: String(log.totalSets) },

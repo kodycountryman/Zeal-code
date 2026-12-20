@@ -13,7 +13,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Blur from '@/components/ui/Blur';
-import { useFocusEffect, useLocalSearchParams, router } from 'expo-router';
+import { Redirect, useFocusEffect, useLocalSearchParams, router } from 'expo-router';
 import { useZealTheme, useAppContext, type ExercisePreference } from '@/context/AppContext';
 import { resolvePushPullLegs, isAutoPPL } from '@/utils/training';
 import { useAffinityStore } from '@/services/exerciseAffinity';
@@ -47,6 +47,7 @@ import RestTimerPill from '@/components/RestTimerPill';
 import PartnerRestPill from '@/components/PartnerRestPill';
 import { usePartnerStore, usePartnerSession, startPartnerRest } from '@/services/partners';
 import WalkthroughMode from '@/components/WalkthroughMode';
+import { withOwnedWeights } from '@/services/equipment';
 import { getExerciseTrackingType } from '@/services/exerciseTracking';
 import { isWarmupIndex, warmupSetIndex, warmupSlot, WARMUP_REST_SECONDS } from '@/services/warmupSets';
 import { restAfterSet, exerciseRest, nextPlannedSession as nextPlannedSessionFor } from '@/services/workoutSession';
@@ -68,13 +69,11 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import TabHeader from '@/components/TabHeader';
 import Chip from '@/components/Chip';
 import Button from '@/components/Button';
-import ModeToggleIcons from '@/components/train/ModeToggleIcons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Card } from '@/components/ui';
 import { SWIFT_REANIMATED_SPRING } from '@/theme/motion';
 import { useTourTarget, useAppTour, useFirstTimeTour } from '@/context/AppTourContext';
 import { useIsFocused } from '@react-navigation/native';
-import { useTrain } from '@/context/TrainContext';
 import TrainModesSheet from '@/components/tour/TrainModesSheet';
 import { FONT, TYPE_SIZE } from '@/theme/type';
 
@@ -760,7 +759,11 @@ const MemoRow = React.memo(
   (a, b) => a.sig.length === b.sig.length && a.sig.every((v, i) => Object.is(v, b.sig[i])),
 );
 
-export default function WorkoutScreen() {
+export default function LegacyWorkoutRoute() {
+  return <Redirect href="/train" />;
+}
+
+export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }) {
   const { colors, accent, isDark, look: themeLook } = useZealTheme();
   // Section switch labels: the screen's fixed white, or the theme's text colors under a theme pack.
   const tabOn = themeLook.packId ? colors.text : white(0.95);
@@ -820,7 +823,6 @@ export default function WorkoutScreen() {
   const tourFirstRowRef = useTourTarget('workout-first-row', { scroll: scrollViewRef });
   const tourApi = useAppTour();
   const paneFocused = useIsFocused();
-  const { mode: trainMode } = useTrain();
   const [colorThemeVisible, setColorThemeVisible] = useState(false);
   const [equipmentVisible, setEquipmentVisible] = useState(false);
   const [infoLabel, setInfoLabel] = useState<string | null>(null);
@@ -841,7 +843,7 @@ export default function WorkoutScreen() {
 
   // Phase 42 tours: the Workout tab before a workout; the List vs Focus sheet the first time one
   // starts (its pick opens Focus or runs the List tour); List again on replay.
-  const workoutPaneShown = paneFocused && trainMode === 'workout';
+  const workoutPaneShown = paneFocused;
   // A finished day shows the summary, not the start card, so wait for the next fresh workout.
   const hasCompletedTodayForTour = !tracking.isWorkoutActive && tracking.todayLogs.length > 0;
   useFirstTimeTour('workout', workoutPaneShown && !tracking.isWorkoutActive && !!workout && !hasCompletedTodayForTour, 900);
@@ -1292,7 +1294,7 @@ export default function WorkoutScreen() {
 
     // Use plan's stored equipment if generating a plan workout, otherwise user's global settings
     const effectiveEquipment = (prescription && hasPlan)
-      ? (ctx.activePlan?.equipment ?? ctx.selectedEquipment)
+      ? (ctx.activePlan?.equipment ? withOwnedWeights(ctx.activePlan.equipment, ctx.selectedEquipment) : ctx.selectedEquipment)
       : ctx.selectedEquipment;
 
     const params = {
@@ -2309,7 +2311,8 @@ export default function WorkoutScreen() {
 
   const beginWorkout = useCallback(() => {
     if (!workout) return;
-    tracking.startWorkout(workout);
+    // Keep sets and weights edited in list mode before starting.
+    tracking.startWorkout(workout, true);
     // Starting goes straight into the guided walk-through; the list is one tap away.
     // The Live Activity follows the session automatically (LiveActivitySync).
     openFocusOrAsk();
@@ -2323,7 +2326,7 @@ export default function WorkoutScreen() {
       {
         label: 'Start with warm-up',
         // The clock starts now: the warm-up is part of the session.
-        onPress: () => { tracking.startWorkout(workout); setPrepFocus('warmup'); },
+        onPress: () => { tracking.startWorkout(workout, true); setPrepFocus('warmup'); },
       },
       { label: 'Skip warm-up', onPress: beginWorkout },
     ]);
@@ -2725,9 +2728,7 @@ export default function WorkoutScreen() {
       const setsData = log?.sets ?? Array.from({ length: ex.sets }, (_, i) => ({
         setNumber: i + 1,
         // A weight held at the heaviest one owned stays exact.
-        weight: isRepsOnly ? 0 : suggestion.capped ? suggestion.suggestedWeight : isDumbbell
-          ? Math.round(suggestion.suggestedWeight / 2.5) * 2.5
-          : Math.round(suggestion.suggestedWeight / 5) * 5,
+        weight: isRepsOnly ? 0 : suggestion.capped ? suggestion.suggestedWeight : roundLoad(suggestion.suggestedWeight, isDumbbell ? 2.5 : 5, isDumbbell),
         reps: metricDefault,
         done: false,
       }));
@@ -4131,14 +4132,15 @@ export default function WorkoutScreen() {
     if (coolOfferedRef.current || !workout) return;
     if (!ctx.coolDown || workout.cooldown.length === 0) return;
     if (exerciseProgress.total === 0 || exerciseProgress.done < exerciseProgress.total) return;
+    // Focus mode shows its own "Workout complete" + Finish button; the offer waits for list mode.
+    if (walkthroughVisible) return;
     coolOfferedRef.current = true;
-    setWalkthroughVisible(false);
     setTimeout(() => {
       askChoice('Nice work', 'Start your cool-down?', [
         { label: 'Start cool-down', onPress: () => setPrepFocus('cooldown') },
       ], undefined, 'Not now');
     }, 500);
-  }, [tracking.isWorkoutActive, workout, ctx.coolDown, exerciseProgress.done, exerciseProgress.total]);
+  }, [tracking.isWorkoutActive, workout, ctx.coolDown, exerciseProgress.done, exerciseProgress.total, walkthroughVisible]);
 
   const handleCancelGenerate = useCallback(() => {
     if (!workout) return;
@@ -4164,9 +4166,9 @@ export default function WorkoutScreen() {
           title="Workout"
           onAvatarPress={() => setProfileVisible(true)}
           avatarTestID="workout-profile-avatar"
-          rightSlot={<ModeToggleIcons />}
+          rightSlot={headerRight}
           centerOverlay={
-            tracking.isWorkoutActive ? (
+            tracking.isWorkoutActive && !headerRight ? (
               <TouchableOpacity
                 activeOpacity={0.7}
                 style={{ position: 'absolute', left: 0, right: 0, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 10 }}
@@ -5334,7 +5336,7 @@ export default function WorkoutScreen() {
           onToggleSet={handleToggleSet}
           suspended={swapFromFocus}
           onCancelWorkout={tracking.isWorkoutActive ? () => { setWalkthroughVisible(false); tracking.resetWorkout(); } : undefined}
-          onFinishWorkout={tracking.isWorkoutActive ? () => { setWalkthroughVisible(false); setTimeout(() => tracking.beginPostWorkout(), 500); } : undefined}
+          onFinishWorkout={tracking.isWorkoutActive ? () => { coolOfferedRef.current = true; setWalkthroughVisible(false); setTimeout(() => tracking.beginPostWorkout(), 500); } : undefined}
           onSwap={(ex) => { setSwapFromFocus(true); handleSwapExercise(ex); }}
         />
       )}

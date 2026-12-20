@@ -499,6 +499,7 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
         <View style={{ width: heroWidth, height: heroWidth, backgroundColor: mediaUrl ? DEMO_BG : mapTone.card }}>
           {mediaUrl ? (
             <ExerciseAnimationView
+              visible={visible}
               mediaUrl={mediaUrl}
               exerciseName={exercise.name}
               cardBg={DEMO_BG}

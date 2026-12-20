@@ -62,7 +62,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     // Rebuild the launch options UIKit no longer passes to the app delegate,
     // so a cold-start deep link is still reported as the initial URL.
     var launchOptions: [UIApplication.LaunchOptionsKey: Any] = [:]
-    if let url = connectionOptions.urlContexts.first?.url {
+    let browsingActivity = connectionOptions.userActivities.first {
+      $0.activityType == NSUserActivityTypeBrowsingWeb && $0.webpageURL != nil
+    }
+    if let url = connectionOptions.urlContexts.first?.url ?? browsingActivity?.webpageURL {
       launchOptions[.url] = url
     }
 
@@ -74,7 +77,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
       in: window,
       launchOptions: launchOptions)
 
-    if let userActivity = connectionOptions.userActivities.first {
+    if let userActivity = connectionOptions.userActivities.first(where: {
+      $0.activityType != NSUserActivityTypeBrowsingWeb
+    }) {
       self.scene(scene, continue: userActivity)
     }
   }

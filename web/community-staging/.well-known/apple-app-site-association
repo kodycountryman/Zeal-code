@@ -1,0 +1,16 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "TFKF26JYCR.com.kodycountryman.zealplus.communitystaging"
+        ],
+        "components": [
+          {
+            "/": "/community"
+          }
+        ]
+      }
+    ]
+  }
+}

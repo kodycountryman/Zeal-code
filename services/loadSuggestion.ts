@@ -153,12 +153,12 @@ export function suggestLoad(input: LoadInput): LoadResult {
   let basis: LoadBasis = 'none';
 
   if (recent.length > 0) {
-    // Newest sessions count most. Up to three, each also fading with age.
-    const weights = [1, 0.6, 0.35];
+    // What you ended with last time leads: the best set of the last two sessions, the newest counting double.
+    const weights = [1, 0.5];
     let sum = 0;
     let wsum = 0;
-    recent.slice(0, 3).forEach((s, i) => {
-      const w = weights[i] * Math.pow(0.5, s.ageDays / 28);
+    recent.slice(0, 2).forEach((s, i) => {
+      const w = weights[i];
       sum += s.e1rm * w;
       wsum += w;
     });

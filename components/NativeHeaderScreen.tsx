@@ -30,6 +30,7 @@ const TITLE_GAP = 10;
 const TITLE_RIGHT_ROOM = 150;
 
 interface NativeHeaderScreenProps {
+  inline?: boolean;
   /** Title shown in the navigation bar. */
   title: string;
   /** Tap handler for the profile avatar, a native bar button on the leading edge. */
@@ -57,7 +58,7 @@ interface NativeHeaderScreenProps {
  * dropped the first time after the bar rebuilt itself (e.g. when the user's
  * name loaded into the title).
  */
-export default function NativeHeaderScreen({ title, onAvatarPress, leftTitle, right, center, children }: NativeHeaderScreenProps) {
+export default function NativeHeaderScreen({ inline, title, onAvatarPress, leftTitle, right, center, children }: NativeHeaderScreenProps) {
   const { colors } = useZealTheme();
   const { userPhotoUri } = useAppContext();
   const insets = useSafeAreaInsets();
@@ -92,7 +93,7 @@ export default function NativeHeaderScreen({ title, onAvatarPress, leftTitle, ri
     [hasAvatar, barPhotoUri, colors.textSecondary],
   );
 
-  if (!IS_IOS_27) return <>{children}</>;
+  if (inline || !IS_IOS_27) return <>{children}</>;
 
   // The bar is translucent, so content extends under it, and the screens'
   // own top safe-area handling only knows about the status bar. Pad by the

@@ -51,7 +51,8 @@ import { GUTTER, radius, space, TOUCH_MIN, SEMANTIC, TYPE_SIZE, duration } from 
 import FrostReveal from '@/components/train/FrostReveal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { nextPlannedSession } from '@/services/workoutSession';
-import ModeToggleIcons from '@/components/train/ModeToggleIcons';
+import NativeHeaderScreen from '@/components/NativeHeaderScreen';
+import { GlassButton } from '@/modules/zeal-native-sheet/src';
 import IntervalRunner from '@/components/run/IntervalRunner';
 import RunWalkDrawer from '@/components/drawers/RunWalkDrawer';
 import LiveRunSettingsDrawer from '@/components/drawers/LiveRunSettingsDrawer';
@@ -61,7 +62,6 @@ import Snowy from '@/components/run/SnowCap';
 import LiveSplits from '@/components/run/LiveSplits';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { useIsFocused } from '@react-navigation/native';
-import { useTrain } from '@/context/TrainContext';
 import { useFirstTimeTour, useTourTarget } from '@/context/AppTourContext';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import { healthService } from '@/services/healthService';
@@ -174,7 +174,34 @@ export function openRunSettingsDrawer() {
   _openRunSettingsDrawer?.();
 }
 
-export default function RunScreen() {
+export default function RunTab() {
+  const { status, liveMetrics } = useRun();
+  const { colors } = useZealTheme();
+  const live = status === 'running' || status === 'paused';
+  const total = Math.max(0, Math.floor(liveMetrics.elapsedSeconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = String(total % 60).padStart(2, '0');
+  const elapsed = hours ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`;
+  return (
+    <NativeHeaderScreen
+      title="Run"
+      leftTitle="Run"
+      onAvatarPress={openWorkoutProfileDrawer}
+      right={
+        <View style={styles.headerRightCluster}>
+          {live && <Text style={{ color: colors.textSecondary, fontVariant: ['tabular-nums'] }} testID="run-header-clock">{elapsed}</Text>}
+          <GlassButton symbol="gearshape" kind="secondary" diameter={34}
+            onPress={openRunSettingsDrawer} testID="run-settings-button" accessibilityLabel="Run settings" />
+        </View>
+      }
+    >
+      <RunScreen />
+    </NativeHeaderScreen>
+  );
+}
+
+function RunScreen() {
   const { colors, accent, isDark } = useZealTheme();
   const ctx = useAppContext();
   const run = useRun();
@@ -184,8 +211,7 @@ export default function RunScreen() {
   const tourSetupRef = useTourTarget('run-setup', { scroll: runScrollRef });
   const tourWeekRef = useTourTarget('run-week', { scroll: runScrollRef });
   const runPaneFocused = useIsFocused();
-  const { mode: tourTrainMode } = useTrain();
-  useFirstTimeTour('run', runPaneFocused && tourTrainMode === 'run' && run.status === 'idle', 900);
+  useFirstTimeTour('run', runPaneFocused && run.status === 'idle', 900);
   const { hasPro, openPaywall } = useSubscription();
   const seventyFiveHard = useSeventyFiveHard();
   const advent = useAdvent();
@@ -199,14 +225,14 @@ export default function RunScreen() {
   // Phase 11: when arrived from OutdoorWorkoutCard's "Track with GPS" button,
   // read the activity from the query string and set a flag so completion of
   // this run auto-marks today's 75 Hard outdoor workout complete.
-  const params = useLocalSearchParams<{ '75hardOutdoor'?: string }>();
+  const router = useRouter();
+  const { '75hardOutdoor': outdoorActivity } = useLocalSearchParams<{ '75hardOutdoor'?: string }>();
   const [pending75HardActivity, setPending75HardActivity] = useState<string | null>(null);
   useEffect(() => {
-    const activity = params['75hardOutdoor'];
-    if (typeof activity === 'string' && activity.length > 0) {
-      setPending75HardActivity(activity);
-    }
-  }, [params]);
+    if (typeof outdoorActivity !== 'string' || outdoorActivity.length === 0) return;
+    setPending75HardActivity(outdoorActivity);
+    router.setParams({ '75hardOutdoor': undefined });
+  }, [outdoorActivity, router]);
 
   const [selectedRunType, setSelectedRunType] = useState<RunType>('free');
   // What to go back to after a walk, so the next run isn't a walk by accident.
@@ -328,7 +354,6 @@ export default function RunScreen() {
       if (_openRunSettingsDrawer === handler) _openRunSettingsDrawer = null;
     };
   }, [runLive]);
-  const router = useRouter();
 
   // ─── Plan progress data ─────────────────────────────────────────────────
   const planProgressData = useMemo(() => {
@@ -924,8 +949,10 @@ export default function RunScreen() {
         {adventLook ? <AdventRunWrap /> : null}
         <ThemeBackground />
         <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-          {/* Same header row as the idle screen: it holds the space under the Train overlay header (older phones), so the map's top and its Expand button are not covered. Draws nothing on iOS 27 (native bar). */}
-          <TabHeader title="Run" onAvatarPress={() => openWorkoutProfileDrawer()} avatarTestID="run-live-profile-avatar" />
+          {/* The inline header is used on older phones. iOS 27 uses the native navigation bar. */}
+          <TabHeader title="Run" onAvatarPress={openWorkoutProfileDrawer} avatarTestID="run-live-profile-avatar"
+            rightSlot={<TouchableOpacity onPress={openRunSettingsDrawer} style={[styles.headerGearBtn, { borderColor: colors.border }]}
+              accessibilityRole="button" accessibilityLabel="Run settings"><PlatformIcon name="settings" size={15} color={colors.textSecondary} /></TouchableOpacity>} />
           {/* A guided run: the next turn sits above the map. */}
           {!run.isTreadmillMode && guided.live && (
             <RouteGuidanceBanner units={run.preferences.units} style={styles.guidanceBanner} />
@@ -1069,17 +1096,14 @@ export default function RunScreen() {
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
         <TabHeader
           title="Run"
-          // Occluded by TrainScreen's overlay header in normal use, but kept
-          // consistent: the avatar opens the shared Athlete Profile drawer.
           onAvatarPress={() => openWorkoutProfileDrawer()}
           avatarTestID="run-profile-avatar"
           rightSlot={
-            // Header-right cluster: mode toggle + settings gear. Keeping the
+            // Header settings gear. Keeping the
             // gear in the header reclaims vertical space for the stats cards
             // below. The mi/km toggle moved into RunSettingsDrawer —
             // most users pick a unit once and never flip it.
             <View style={styles.headerRightCluster}>
-              <ModeToggleIcons />
               <TouchableOpacity
                 onPress={() => setRunSettingsVisible(true)}
                 activeOpacity={0.7}

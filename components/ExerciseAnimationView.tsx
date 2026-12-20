@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { View, Animated, StyleSheet } from 'react-native';
+import ExerciseVideo from './ExerciseVideo';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { workoutInk, workoutRadius } from '@/theme/workout';
@@ -27,10 +28,20 @@ const gifVersions: Record<string, string> = {
   'walking_lunge.gif': 'b1114ed2e0aa',
   'incline_barbell_bench.gif': '43ed1dc73da9',
   'seated_dumbbell_shoulder_press.gif': '7d28f477861a',
+  'cable_lateral_raise.gif': 'f8bf5048c8c0',
+  'front_squat.gif': '480da93c7302',
+  'rear_delt_fly.gif': 'a399b37c5217',
+  'barbell_shrug.gif': '78d8905a3ef0',
+  'step_up.gif': '1436634187cc',
+  'dumbbell_rdl.gif': 'ef6ff18eb1a1',
+  'preacher_curl.gif': '303df492576e',
+  'goblet_squat.gif': 'a42503e348f2',
+  'hip_thrust.gif': '395f2e940af4',
 };
 
 interface Props {
   mediaUrl?: string;
+  visible?: boolean;
   exerciseName: string;
   cardBg: string;
   /** Shown instead of the small gradient when there's no media or it fails to load. */
@@ -43,7 +54,11 @@ interface Props {
   fade?: boolean;
 }
 
-export default function ExerciseAnimationView({ mediaUrl, exerciseName, cardBg, fallback, radius = 16, marginBottom = 12, fade = true }: Props) {
+export default function ExerciseAnimationView(props: Props) {
+  return <ExerciseMedia key={props.mediaUrl} {...props} />;
+}
+
+function ExerciseMedia({ mediaUrl, visible = true, exerciseName, cardBg, fallback, radius = 16, marginBottom = 12, fade = true }: Props) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -74,18 +89,20 @@ export default function ExerciseAnimationView({ mediaUrl, exerciseName, cardBg, 
   const version = filename && gifVersions[filename];
   return (
     <View style={[styles.container, { borderRadius: radius, marginBottom }]}>
-      {!loaded && <SkeletonPulse />}
-      <Image
-        source={{ uri: mediaUrl, cacheKey: version ? `${mediaUrl}#${version}` : undefined }}
-        style={styles.image}
-        contentFit="cover"
-        transition={300}
-        cachePolicy="disk"
-        onLoad={() => setLoaded(true)}
-        onError={() => setFailed(true)}
-        accessibilityLabel={exerciseName}
-        autoplay={true}
-      />
+      <ExerciseVideo mediaUrl={mediaUrl} visible={visible} label={exerciseName} fit="cover" loading={<SkeletonPulse />}>
+        {!loaded && <SkeletonPulse />}
+        <Image
+          source={{ uri: mediaUrl, cacheKey: version ? `${mediaUrl}#${version}` : undefined }}
+          style={styles.image}
+          contentFit="cover"
+          transition={300}
+          cachePolicy="disk"
+          onLoad={() => setLoaded(true)}
+          onError={() => setFailed(true)}
+          accessibilityLabel={exerciseName}
+          autoplay={true}
+        />
+      </ExerciseVideo>
       {fade ? (
         <LinearGradient
           colors={gradientColors}

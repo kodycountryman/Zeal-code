@@ -15,8 +15,23 @@
         "image": "macos-sequoia-15.5-xcode-26.0"
       }
     },
+    "community-staging": {
+      "extends": "development",
+      "env": {
+        "ZEAL_COMMUNITY_STAGING": "1"
+      },
+      "ios": {
+        "image": "sdk-55"
+      }
+    },
     "preview": {
       "distribution": "internal"
+    },
+    "community-pilot": {
+      "extends": "production",
+      "env": {
+        "ZEAL_COMMUNITY_PILOT": "1"
+      }
     },
     "production": {
       "autoIncrement": true,

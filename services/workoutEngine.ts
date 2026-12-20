@@ -203,6 +203,8 @@ export interface SelectedExercise {
   sets: number;
   reps: number;
   loadLbs: number;
+  /** Heaviest weight last lifted on this move: the owned-equipment cap never holds a load below it. */
+  lastLoadLbs?: number;
   restSeconds: number;
   setDurationSeconds: number;
   exerciseTotalSeconds: number;
@@ -1060,7 +1062,8 @@ function stage5LoadAndReps(
 
     // One shared calculator (services/loadSuggestion.ts): estimates what you can lift from recent sets,
     // then picks the weight that finishes the target reps with a few reps in reserve for this style and role.
-    const lastLog = trainingLog.find(l => l.exerciseId === ex.id);
+    const exerciseLogs = trainingLog.filter(l => l.exerciseId === ex.id && l.weightUsed > 0 && l.repsCompleted > 0).slice(0, 2);
+    const lastLog = exerciseLogs[0];
     const isUpper = ex.primary_muscles.some(m => UPPER_BODY_MUSCLES.has(m as never));
     const increment = isUpper ? PROGRESSIVE_OVERLOAD.upper_body_increment_lbs : PROGRESSIVE_OVERLOAD.lower_body_increment_lbs;
     const isRepBased = ((ex as any).tracking_metric?.primary ?? 'reps') === 'reps';
@@ -1071,9 +1074,7 @@ function stage5LoadAndReps(
       step: ex.weight_increment > 0 ? ex.weight_increment : 5,
       minWeight: minLoadFor(ex.equipment_required as string[], ex.weight_increment > 0 ? ex.weight_increment : 5),
       increment,
-      history: lastLog && lastLog.weightUsed > 0 && lastLog.repsCompleted > 0
-        ? [{ date: lastLog.date, weight: lastLog.weightUsed, reps: lastLog.repsCompleted }]
-        : [],
+      history: exerciseLogs.map(l => ({ date: l.date, weight: l.weightUsed, reps: l.repsCompleted })),
       dumbbell: ex.equipment_required.includes('dumbbell' as never),
       standards: { bodyweightLbs, sex, multiplier: loadEntry.multiplier, fallbackLbs: loadEntry.absolute_fallback_lbs },
     }).weight;
@@ -1083,7 +1084,9 @@ function stage5LoadAndReps(
     if (loadLbs < 0) loadLbs = 0;
 
     // Never ask for a heavier dumbbell or kettlebell than is owned; make up for it with reps.
-    const capped = capLoad(loadLbs, reps, weightCapFor(ex, availableEquipment));
+    // What you have already lifted proves you have it, so the owned list never holds you below your last weight.
+    const ownedCap = weightCapFor(ex, availableEquipment);
+    const capped = capLoad(loadLbs, reps, ownedCap === null ? null : Math.max(ownedCap, lastLog?.weightUsed ?? 0));
     loadLbs = capped.load;
     if (isRepBased) reps = capped.reps;
 
@@ -1116,6 +1119,7 @@ function stage5LoadAndReps(
       sets,
       reps,
       loadLbs,
+      lastLoadLbs: lastLog?.weightUsed ?? 0,
       restSeconds,
       setDurationSeconds: setDuration,
       exerciseTotalSeconds: totalTime,
@@ -2285,7 +2289,7 @@ export function runEngine(params: EngineParams): EngineResult {
     sets: sel.sets,
     reps: sel.reps,
     // Feedback can nudge a load up past what is owned.
-    loadLbs: Math.min(sel.loadLbs, weightCapFor(sel.exercise, params.availableEquipment) ?? Infinity),
+    loadLbs: Math.min(sel.loadLbs, Math.max(weightCapFor(sel.exercise, params.availableEquipment) ?? Infinity, sel.lastLoadLbs ?? 0)),
     restSeconds: sel.restSeconds,
     setDurationSeconds: sel.setDurationSeconds,
     exerciseTotalSeconds: sel.exerciseTotalSeconds,

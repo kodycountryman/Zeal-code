@@ -24,14 +24,15 @@ The app is feature-rich; the goal now is that it looks and works the same for ev
 | Order | Phase | Status | Why here |
 | --- | --- | --- | --- |
 | 1 | **29. Look-alike glass for every phone below iOS 27 and Android** (new) | **SIGNED OFF** | Owner: super important. Those phones see a different, flatter app |
-| 2 | **30. Cross-platform bug and lag sweep** (new) | **ACTIVE** next | A tester on Android hit real bugs (see phase) |
+| 2 | **30. Cross-platform bug and lag sweep** (new) | BUILT · device checks open | See the detailed Phase 30 handoff |
+| 2c | **43. Focus mode set bar, finish and last-workout weights** (owner-promoted 2026-12-20) | **ACTIVE** | Owner asked for it before the next TestFlight build; design signed off in `design/focus-mode-redesign.html` |
 | 2b | **42. First-time walkthrough (spotlight tours)** (owner-promoted 2026-12-16) | **SIGNED OFF** | New users need to be taught each tab; owner asked for it as the next phase |
 | 3 | Sign-off pass (no new work): Phase 28 guided runs, Phase 33 Health import, Phase 20B, Phase 23R voice, Phase 35 (tentative) | WAITING | Needs a real phone, outdoors for 28 |
 | 4 | 36. Remodel the finish screens and Insights (was 34) | PLANNED | Restyle once, after glass is settled |
-| 5 | **38. Live Activity and Dynamic Island, finish and prove it** (was 31) | **ACTIVE** (owner 2026-12-16; Phase 37 deleted) | Artboards first, then Swift; needs a real phone to sign off |
+| 5 | **38. Live Activity and Dynamic Island, finish and prove it** (was 31) | PAUSED during Project 2 (Phase 37 deleted) | Artboards first, then Swift; needs a real phone to sign off |
 | 6 | 39. Run Replay video (was 32) | LATER | After 38 |
-| Project 2 | **Friends and Community** (was Phase 29): its own project with its own phases, see "Project 2" at the bottom | LATER (spec first) | Biggest, needs a privacy spec; starts after this roadmap |
-| Dates | 22. iOS 27 SDK (Apple rejects iOS 26 SDK builds from April 2027); 24. Android release (after 29 and 30, so Android ships looking right); 25. Exercise art (alongside); 26. Wearables; 27. Plans overhaul | LATER | Slot in by date, not by number |
+| Project 2 | **Friends and Community** (was Phase 29): its own project with its own phases, see "Project 2" at the bottom | **ACTIVE** · P2-2c | Opt-in pilot identities and friend connections. |
+| Dates | 22. iOS 27 SDK (Apple rejects iOS 26 SDK builds from April 2027); 24. Android release (after 29 and 30, so Android ships looking right); 25. Exercise art (alongside); Project 3 (was 26) Wearables; 27. Plans overhaul | LATER | Slot in by date, not by number |
 
 The older "Game plan" table below is superseded by this one.
 
@@ -56,7 +57,7 @@ Fact that drives the order: the public App Store listing still shows **1.0** (ch
 | 8 | 22. iOS 27 SDK | by Feb 2027 (Apple rejects iOS 26 SDK builds from April) | nothing, waits on an Expo image |
 | 9 | 24. Android release | when wanted | Play Console steps, deploy delete-account page |
 | 10 | 25. Original exercise art | runs alongside | Lock a 3D style, produce frames |
-| 11 | 26. Wearables (spec first) | owner wants soon | Spec answers |
+| 11 | 26. Wearables, now **Project 3** (Amazfit first; spec first) | owner wants soon | Owner setup: Zepp developer account, simulator, developer mode (see the plan file) |
 | 12 | 27. Plans overhaul and visual refresh | later | Ideas pass |
 | 13 | 28. Run: route planner and guided runs (spec approved) | after 23E sign-off | Real phone outdoor run |
 | 14 | 29. Friends and Community (spec first) | later | Spec, privacy |
@@ -662,7 +663,7 @@ App Review note for the next build (new `audio` background mode):
 Done when: each wave's lines are shown working (screenshot or test), including log, delete, force close, reopen for wave 2 and a locked-screen check on a real phone for wave 4.
 
 ### Phase 23: Workout engine accuracy
-Status: **ACTIVE** from 23D (owner 2026-12-04)
+Status: **PAUSED during Project 2** · Previous marker from 23D (owner 2026-12-04). Existing sign-offs below stand.
 
 Findings: `docs/engine-audit.md`. Ask the owner tappable questions before each wave.
 
@@ -742,11 +743,9 @@ Status: **LATER** (can run alongside other phases since the owner produces the a
 Done when: the pilot is approved in the app; full replacement when no ExerciseDB GIF remains.
 
 ### Phase 26: Wearables
-Status: **LATER** (spec first)
+Status: **MOVED to Project 3** (owner 2026-12-18; see [PROJECT-3-WEARABLES.md](PROJECT-3-WEARABLES.md))
 
-- Apple Watch app and an Amazfit (Zepp OS) app: workouts and runs, heart rate, sync back
-
-Done when: the spec is approved; build steps get their own list.
+- Apple Watch app and an Amazfit (Zepp OS) app: workouts and runs, heart rate, sync back. Garmin added. Amazfit goes first.
 
 ### Phase 27: Plans overhaul and visual refresh
 Status: **LATER** (ideas first)
@@ -850,14 +849,25 @@ Done when:
 - [ ] `tsc`, `audit:theme`, `audit:drawers`, `audit:runs`, `check:release` pass
 
 ## Project 2: Friends and Community
-Status: **LATER** (owner 2026-12-12: this is its own project, not a numbered phase of the fine-tuning roadmap)
+Status: **ACTIVE** · P2-2c. Owner signed off P2-1 with remaining device checks carried forward. [Prototype](project-2/prototype.html) · [Baseline and test plan](project-2/P2-1.md). [P2-2a switch and release guard](project-2/P2-2a.md) implemented with 10 passing local tests. Signed builds and device checks remain open. [P2-2b implementation and simulator review](project-2/P2-2b.md) approved by owner. P2-2c started with signed-build and device checks carried forward.
 
-Ideas so far (not built): Strava-like friends and partners, shared plans, a feed. It gets its own phases (P2-1, P2-2, ...) written when the project starts, beginning with a spec that covers data and privacy.
+[Phase-by-phase build plan and shared handoff](PROJECT-2.md#shared-handoff) · [Community product roadmap](project-2/COMMUNITY-DIRECTION.md) · [Owner questions and idea bank](PROJECT-2-WORKSHOP.md)
 
-Done when (project level): the spec, including data and privacy, is approved; then each P2 phase has its own Done-when list.
+The first proposed pilot lets friends send a workout, start their own version, share a finish and repeat together. Shared runs, plans, a feed, challenges, live partners, clubs and public discovery follow in stages. Owner approved Home · Train · Run, with Community between Home and Train when enabled. Keep Community off for now. Training Score stays on Home. Require one master switch to hide Community while preserving Home, Train and Run for unrelated releases. Prove the off path before adding social features and at every phase. Remaining scope and order await review.
+
+Done when (project level): the owner approves the data and privacy spec, then signs off each adopted phase against its evidence and checklist. This file controls activation.
+
+### Phase 43: Focus mode set bar, finish and last-workout weights (owner-promoted 2026-12-20)
+Plan: `design/focus-mode-plan.md`. Artboards: `design/focus-mode-redesign.html`.
+- [ ] Weights: every recommendation (wheels, generated plans, Modify, added exercises, all styles) comes from the last finished workout of that exercise plus the 1RM from the best set
+- [ ] Focus mode: one-line muted set bar with a + at the end, Next up under Log Set, name and wheels mid-screen, borderless superset list with weight x reps on both rows
+- [ ] Exercise done: short check, then straight into the next exercise with rest running (auto-advance bug fixed)
+- [ ] Last set of the workout: no rest timer, "Workout complete" check, glass Finish workout button
+- [ ] Triceps missing on the finish screen muscle map
+- [ ] Pre-start list edits carry into focus mode (done, uncommitted)
 
 ### Phase 38: Live Activity and Dynamic Island, finish and prove it (was 31)
-Status: **ACTIVE** (owner 2026-12-16), was PLANNED (found already built 2026-12-11; needs a real-phone check and polish)
+Status: **PAUSED during Project 2** (owner 2026-12-16), was PLANNED (found already built 2026-12-11; needs a real-phone check and polish)
 
 Owner decisions 2026-12-16 (look like iOS: glass, native Swift; artboards in a canvas before any Swift):
 - Lock screen: Apple's system glass that picks up the wallpaper (not the 82% black tint).
@@ -1005,6 +1015,19 @@ Done when:
 - Dev tools: tab bar breaker, live font reload, the other breaker panels
 - PR medals and Santa-voice callouts: dropped
 - "Run tab section header" note: looks built by 14F (This Week and Challenges headers); owner to confirm
+
+---
+
+## Project 3: Wearables (Amazfit first, then Apple Watch and Garmin)
+Status: **PLANNING, spec first** (owner 2026-12-18). Replaces the old one-line Phase 26. Does not take over the active phase; the spikes need no Zeal release.
+
+[Plan, research, shared contract, phases and owner setup](PROJECT-3-WEARABLES.md)
+
+Owner decisions 2026-12-18: Amazfit first (the owner wears a Balance); the first apps are a lifting companion and a run companion, lifting first; the watch runs the workout alone and syncs afterwards (plan goes down before, logs come up after, works with no signal); the first goal is that it works on the owner's own watch through developer preview, with no store release yet. The Balance cannot plug into the watch's own workout screen (that is limited to the sport line), so Zeal on it is a stand-alone app. Data goes watch to the Zepp phone app to Zeal's cloud (Supabase) to Zeal, because Zeal is not the Zepp app. One shared plan/log contract (reusing the Live Activity session shape) serves all three watches.
+
+Phases: P3-0 spec and spikes on the real watch (hello-world, internet from the phone side, a 60 minute screen-off rest timer, heart rate, can the app record a run), P3-1 link and plan down, P3-2 lifting on the wrist, P3-3 logs up and merged into Zeal, P3-4 run companion, P3-5 own-watch sign-off. Apple Watch and Garmin follow as their own specs.
+
+Done when (project level): the owner signs off each phase on the watch against its evidence. Next step for the owner: the four setup items in the plan file.
 
 ---
 

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zeal+ Focus mode redesign</title>
+<style>
+body{margin:0;background:#0b0b0c;font-family:-apple-system,"SF Pro Text",Helvetica,Arial,sans-serif;color:#fff;padding:32px 16px}
+h1{font-size:18px;font-weight:500;text-align:center;margin:0 0 4px}
+p.sub{font-size:13px;color:#8a8a8e;text-align:center;margin:0 0 28px}
+.wrap{display:flex;flex-wrap:wrap;gap:28px;justify-content:center}
+.ph{width:300px;height:640px;background:#141414;border-radius:38px;padding:20px 17px;display:flex;flex-direction:column;box-sizing:border-box;border:1px solid #2a2a2c}
+.top{display:flex;justify-content:flex-end;align-items:center;gap:10px;font-size:14px;color:#8a8a8e;height:30px}
+.pill{background:#2a2a2c;border-radius:15px;padding:5px 12px;color:#e5e5e7;font-size:14px}
+.cap{font-size:11px;letter-spacing:.1em;color:#8a8a8e;text-transform:uppercase}
+.red{color:#ef4444}
+.wheel{background:#262628;border-radius:22px;height:70px;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:600}
+.seg{display:flex;gap:5px;align-items:center}
+.seg i{flex:1;height:6px;border-radius:3px;background:#3a3a3c;display:block}
+.seg i.d,.seg i.c{background:#ef4444}
+.seg i.c{height:9px}
+.plus{width:26px;height:26px;border-radius:13px;background:#2a2a2c;color:#e5e5e7;font-size:18px;display:flex;align-items:center;justify-content:center;flex:none;margin-left:5px}
+.log{background:#ef4444;border-radius:28px;height:56px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:600;gap:8px}
+.next{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:#8a8a8e;padding:0 6px}
+.next b{color:#e5e5e7;font-weight:500;font-size:14px}
+.dock{background:#262628;border-radius:26px;height:44px;display:flex;align-items:center;justify-content:space-around;margin-top:12px}
+.dock span{width:7px;height:7px;border-radius:4px;background:#555}
+.dock span.a{width:26px;background:#ef4444}
+.row{display:flex;gap:11px;align-items:flex-start;padding:13px 0;border-top:1px solid #2e2e30}
+.row .l{width:22px;height:22px;border-radius:11px;background:#2a2a2c;font-size:12px;color:#8a8a8e;display:flex;align-items:center;justify-content:center;flex:none;margin-top:1px}
+.row.cur .l{background:#ef4444;color:#fff}
+.row .n{flex:1;font-size:17px;line-height:1.25;color:#8a8a8e}
+.row.cur .n{color:#fff;font-weight:600}
+.row .w{font-size:15px;color:#8a8a8e;flex:none;margin-top:2px}
+.row.cur .w{color:#ef4444}
+.lbl{font-size:13px;color:#8a8a8e;text-align:center;margin:10px 0 0}
+.title{font-size:28px;font-weight:600;line-height:1.1;text-align:center}
+.glass{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-radius:28px;height:56px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:600;color:#fff}
+.restp{display:flex;align-items:center;justify-content:center;gap:8px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:22px;height:38px;font-size:15px;color:#e5e5e7;margin-bottom:12px}
+.ring{width:16px;height:16px;border-radius:8px;border:3px solid #34c759;border-right-color:#3a3a3c;box-sizing:border-box}
+.row.mut .n{color:#6b6b70;font-weight:400}
+.row.mut .l{background:#222224;color:#6b6b70}
+.line{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.line .cap{flex:none;color:#6b6b70;font-size:10px}
+.line .seg i{height:4px;background:#2e2e30}
+.line .seg i.d,.line .seg i.c{background:#9b3636;height:4px}
+.line .plus{width:22px;height:22px;font-size:15px;background:#222224;color:#8a8a8e}
+.line .seg{flex:1}
+.note{max-width:620px;margin:32px auto 0;font-size:13px;color:#8a8a8e;line-height:1.6}
+</style></head><body>
+<h1>Focus mode redesign, round 2</h1>
+<p class="sub">Artboards only. Nothing is built in the app yet.</p>
+<div class="wrap">
+
+<div><div class="ph"><div class="top"><span>20:39</span><span class="pill">List</span></div>
+<div style="flex:1"></div>
+<div class="title">Incline Barbell Press</div>
+<div style="display:flex;gap:11px;margin-top:16px"><div style="flex:1"><div class="cap" style="margin-bottom:6px">Weight · lb</div><div class="wheel">45</div></div><div style="flex:1"><div class="cap" style="margin-bottom:6px">Reps</div><div class="wheel">8</div></div></div>
+<div style="flex:1"></div><div class="line"><span class="cap red">Set</span><div class="seg"><i class="d"></i><i class="c"></i><i></i><i></i><i></i></div><span class="plus" style="margin-left:0">+</span></div>
+<div class="log">&#10003; Log set</div>
+<div class="next" style="margin-top:14px"><span>Next</span><b>Dumbbell Fly</b></div>
+<div class="dock"><span></span><span class="a"></span><span></span><span></span></div>
+</div><p class="lbl">1 · Single exercise</p></div>
+
+<div><div class="ph"><div class="top"><span>26:26</span><span class="pill">List</span></div>
+<div style="flex:1"></div>
+<div style="margin-bottom:6px">
+<div class="row"><span class="l" style="background:#ef4444;color:#fff">A</span><span class="n" style="color:#fff;font-weight:600">Seated Dumbbell Shoulder Press</span></div>
+<div class="row mut"><span class="l">B</span><span class="n">Dumbbell Chest Fly</span></div></div>
+<div style="display:flex;gap:11px;margin-top:16px"><div style="flex:1"><div class="cap" style="margin-bottom:6px">Weight · lb</div><div class="wheel">25</div></div><div style="flex:1"><div class="cap" style="margin-bottom:6px">Reps</div><div class="wheel">9</div></div></div>
+<div style="flex:1"></div><div class="line"><span class="cap red">Round</span><div class="seg"><i class="c"></i><i></i><i></i></div><span class="plus" style="margin-left:0">+</span></div>
+<div class="log">&#10003; Log set</div>
+<div class="next" style="margin-top:14px"><span>Then</span><b>Chest Fly</b></div>
+<div class="dock"><span></span><span></span><span class="a"></span><span></span></div>
+</div><p class="lbl">2 · Superset</p></div>
+
+<div><div class="ph"><div class="top"><span>20:39</span><span class="pill">List</span></div>
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px">
+<div style="width:96px;height:96px;border-radius:48px;background:#2d1a1a;display:flex;align-items:center;justify-content:center;color:#ef4444;font-size:46px">&#10003;</div>
+<div style="font-size:20px;font-weight:600">Exercise complete</div></div>
+<div class="dock"><span></span><span class="a"></span><span></span><span></span></div>
+</div><p class="lbl">3a · Check, about 1.5s</p></div>
+
+<div><div class="ph"><div class="top"><span>22:10</span><span class="pill">List</span></div>
+<div style="flex:1"></div>
+<div class="title">Dumbbell Chest Fly</div>
+<div style="display:flex;gap:11px;margin-top:16px"><div style="flex:1"><div class="cap" style="margin-bottom:6px">Weight · lb</div><div class="wheel">15</div></div><div style="flex:1"><div class="cap" style="margin-bottom:6px">Reps</div><div class="wheel">12</div></div></div>
+<div style="flex:1"></div><div class="line"><span class="cap red">Set</span><div class="seg"><i class="c"></i><i></i><i></i></div><span class="plus" style="margin-left:0">+</span></div>
+<div class="restp"><span class="ring"></span>Rest 1:30</div>
+<div class="log">&#10003; Log set</div>
+<div class="dock"><span></span><span></span><span class="a"></span><span></span></div>
+</div><p class="lbl">3b · Straight into the next, rest running</p></div>
+
+<div><div class="ph"><div class="top"><span>43:24</span><span class="pill">List</span></div>
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px">
+<div style="width:96px;height:96px;border-radius:48px;background:#2d1a1a;display:flex;align-items:center;justify-content:center;color:#ef4444;font-size:46px">&#10003;</div>
+<div style="font-size:20px;font-weight:600">Workout complete</div>
+<div style="font-size:14px;color:#8a8a8e">43 min · 21 sets · 10,885 lb</div></div>
+<div class="glass">Finish workout</div>
+<div class="dock" style="opacity:.0;height:44px"></div>
+</div><p class="lbl">4 · Last set logged</p></div>
+
+</div>
+<div class="note">Set line is one row: label, dashes, plus. Name, wheels and Log sit low for thumbs. Superset shows only names, with B muted until it's up. Exercise done plays a 1 to 2 second check, then opens the next exercise with the rest timer already running. The last set of the last exercise plays the same animation as Workout complete, then a glass Finish workout button.</div>
+</body></html>

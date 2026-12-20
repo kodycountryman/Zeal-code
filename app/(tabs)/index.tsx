@@ -12,7 +12,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { Platform } from 'react-native';
 import { healthService } from '@/services/healthService';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRunDock } from '@/services/runDock';
+import { showPage, showSheet, usePreview, useCommunityPreview } from '@/services/communityPreview';
+import { FriendsPreview, ScoreRing, Trend, DemoSheet } from '@/components/community/HomePreview';
+import { useCommunityEnabled } from '@/services/breakers';
+import Button from '@/components/Button';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { usePlanViewTab } from '@/components/plan/PlanSheets';
 import { resolvePushPullLegs, isAutoPPL } from '@/utils/training';
@@ -119,9 +124,22 @@ export default function HomeScreen() {
     return set;
   }, [run.runHistory]);
   const router = useRouter();
+  const community = useCommunityEnabled();
+  const preview = useCommunityPreview();
+  const liveRun = useRunDock(s => s.live);
+  const focusedSession = community && (tracking.isWorkoutActive || liveRun);
+  const browsing = preview && !focusedSession;
+  const sheet = usePreview(s => s.sheet);
+  const { openProfile } = useLocalSearchParams<{ openProfile?: string }>();
+  const showScore = tracking.workoutHistory.length > 0 || (community && run.runHistory.length > 0);
+  const lastLift = tracking.workoutHistory[0];
   const goToTrain = useCallback(() => router.navigate('/(tabs)/train' as any), [router]);
   const tourProfileRef = useTourTarget('profile-avatar');
   const homeScrollRef = useRef<ScrollView>(null);
+  useEffect(() => {
+    if (!preview) usePreview.setState(usePreview.getInitialState());
+    else if (!browsing) usePreview.setState({ page: 'today', sheet: null, reactions: {} });
+  }, [browsing, preview]);
   const tourScoreRef = useTourTarget('training-score-card', { scroll: homeScrollRef });
   const tourCalendarRef = useTourTarget('home-calendar', { scroll: homeScrollRef });
   const tourTodayRef = useTourTarget('home-today', { scroll: homeScrollRef });
@@ -288,6 +306,12 @@ export default function HomeScreen() {
   const [dayLogsDate, setDayLogsDate] = useState<string | null>(null);
   const [dayLogsEvents, setDayLogsEvents] = useState<DayEvent[]>([]);
   const [profileVisible, setProfileVisible] = useState(false);
+  useEffect(() => {
+    if (community && homeFocused && openProfile === '1') {
+      router.setParams({ openProfile: undefined });
+      setProfileVisible(true);
+    }
+  }, [community, homeFocused, openProfile, router]);
   const [aboutMeVisible, setAboutMeVisible] = useState(false);
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [colorThemeVisible, setColorThemeVisible] = useState(false);
@@ -607,7 +631,7 @@ export default function HomeScreen() {
     }
     const isRunDay = todayRunPrescription?.activity_type === 'run' && !todayRunPrescription.is_rest;
     if (isRunDay) {
-      router.push('/train?mode=run');
+      router.push('/run');
       return;
     }
     setRunActivePlanVisible(true);
@@ -692,13 +716,18 @@ export default function HomeScreen() {
   // Phase 42: the welcome sheet once, then the Home tour the first time Home shows.
   useFirstTimeTour('home', homeFocused && !insightsVisible, 1000);
 
+  const journalShortcut = community ? (
+    <Button variant="secondary" label="Private journal" icon="book-open" fullWidth
+      testID="open-private-journal" onPress={() => { if (preview) showPage('journal'); router.navigate('/community' as any); }} />
+  ) : null;
+
   const edgeToTrain = Gesture.Pan()
     .activeOffsetX([-12, 12])
     .failOffsetY([-24, 24])
     .onEnd((e) => { if (e.translationX < -40) runOnJS(goToTrain)(); });
 
   return (
-    <NativeHeaderScreen
+    <NativeHeaderScreen inline={preview || focusedSession}
       title={firstName || 'Home'}
       leftTitle={firstName || 'Home'}
       onAvatarPress={() => setProfileVisible(true)}
@@ -708,12 +737,13 @@ export default function HomeScreen() {
       <HomeSnow />
 
       <SafeAreaView edges={['top']} style={{ backgroundColor: 'transparent' }}>
-        <TabHeader
+        {focusedSession ? <Text style={{ color: colors.text, padding: 16, fontSize: TYPE_SIZE.title3, fontFamily: 'Outfit_700Bold' }}>Today</Text> : <TabHeader
+          rightSlot={browsing ? <TouchableOpacity accessibilityLabel="Activity" accessibilityRole="button" hitSlop={10} onPress={() => showSheet('activity')}><PlatformIcon name="bell" size={22} color={colors.text} /></TouchableOpacity> : undefined}
           ref={tourProfileRef as any}
           title={firstName || 'Home'}
           onAvatarPress={() => setProfileVisible(true)}
           avatarTestID="profile-avatar"
-        />
+        />}
       </SafeAreaView>
 
       {/* Background plan generation progress */}
@@ -809,8 +839,9 @@ export default function HomeScreen() {
           </Animated.View>
 
           <Animated.View entering={cardAnims.d390}>
-            {tracking.workoutHistory.length > 0 ? (
+            {showScore ? (
               <TrainingScoreCard
+                compact={community}
                 score={liveScore}
                 tier={tier}
                 readiness={readiness}
@@ -820,7 +851,7 @@ export default function HomeScreen() {
                 steps={healthSteps}
                 heartRate={healthHeartRate}
                 weeklyHoursMin={tracking.weeklyHoursMin}
-                lastWorkout={{ split: tracking.workoutHistory[0].split, duration: tracking.workoutHistory[0].duration }}
+                lastWorkout={lastLift ? { split: lastLift.split, duration: lastLift.duration } : null}
                 onPress={() => setInsightsVisible(true)}
                 onInfoPress={() => setScoreSheetVisible(true)}
                 trendOptions={trendOptions}
@@ -833,6 +864,8 @@ export default function HomeScreen() {
             )}
           </Animated.View>
 
+          {browsing && <FriendsPreview />}
+          {!focusedSession && journalShortcut}
           <View style={styles.bibleContainer} testID="bible-verse">
             <Text style={[styles.bibleText, { color: colors.textSecondary }]}>
               {mockBibleVerse.text}
@@ -864,6 +897,7 @@ export default function HomeScreen() {
           <Animated.View entering={cardAnims.d210}>
             <View ref={tourTodayRef} collapsable={false}>
             <HomeTodayCard
+              scoreSlot={browsing ? <View ref={tourScoreRef} collapsable={false}><ScoreRing score={liveScore} open={() => setScoreSheetVisible(true)} /></View> : undefined}
               mode={homeToday.mode}
               styleName={homeToday.styleName}
               title={homeToday.title}
@@ -887,11 +921,13 @@ export default function HomeScreen() {
           <LoggedTodayRows />
 
 
-          <Animated.View entering={cardAnims.d270}>
+          {browsing && <FriendsPreview />}
+          {!preview && <Animated.View entering={cardAnims.d270}>
             {/* The tour only points here once the card shows (it's empty until the first workout). */}
-            <View ref={tracking.workoutHistory.length > 0 ? tourScoreRef : undefined} collapsable={false}>
-            {tracking.workoutHistory.length > 0 ? (
+            <View ref={showScore ? tourScoreRef : undefined} collapsable={false}>
+            {showScore ? (
               <TrainingScoreCard
+                compact={community}
                 score={liveScore}
                 tier={tier}
                 readiness={readiness}
@@ -901,7 +937,7 @@ export default function HomeScreen() {
                 steps={healthSteps}
                 heartRate={healthHeartRate}
                 weeklyHoursMin={tracking.weeklyHoursMin}
-                lastWorkout={{ split: tracking.workoutHistory[0].split, duration: tracking.workoutHistory[0].duration }}
+                lastWorkout={lastLift ? { split: lastLift.split, duration: lastLift.duration } : null}
                 onPress={() => setInsightsVisible(true)}
                 onInfoPress={() => setScoreSheetVisible(true)}
                 trendOptions={trendOptions}
@@ -909,8 +945,9 @@ export default function HomeScreen() {
               />
             ) : null}
             </View>
-          </Animated.View>
+          </Animated.View>}
 
+          {!focusedSession && journalShortcut}
           {/* The banner stays mounted when hidden: it also awards the medals. */}
           <View style={adventVisible ? styles.challenges : undefined}>
             {adventVisible && <CardTitle title="Challenges" />}
@@ -929,6 +966,7 @@ export default function HomeScreen() {
 
         <View style={styles.bottomSpacer} />
       </ScrollView>
+      {homeFocused && browsing && sheet && <DemoSheet key={sheet} />}
 
       <MountWhenOpened open={anotherWorkoutVisible}>
         <StartAnotherWorkoutSheet
@@ -1006,7 +1044,7 @@ export default function HomeScreen() {
       <WorkoutLogDetail />
       <PostWorkoutSheet />
       <MountWhenOpened open={scoreSheetVisible}>
-        <TrainingScoreSheet visible={scoreSheetVisible} onClose={() => setScoreSheetVisible(false)} result={scoreResult} />
+        <TrainingScoreSheet trend={preview ? <Trend option={trendOptions[0]} /> : undefined} visible={scoreSheetVisible} onClose={() => setScoreSheetVisible(false)} result={scoreResult} />
       </MountWhenOpened>
 
       <WelcomeSheet ready={homeFocused && !insightsVisible} />
