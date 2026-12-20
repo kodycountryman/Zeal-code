@@ -1,27 +1,26 @@
 /**
  * DEV FLAGS — every build-time switch lives here.
  *
- * Release safety: anything that changes behaviour is gated on `__DEV__`, which
- * is `false` in every TestFlight / App Store build. Even a mistakenly committed
- * `true` below cannot ship enabled.
+ * Development overrides require __DEV__. The Community pilot has a separate
+ * release flag prepared only in a dedicated EAS worker copy.
  *
  * Live toggles (glass breakers) are in `services/breakers.ts` and are flipped
  * from Settings → Breaker Panel (dev builds only).
  */
 
 /**
- * Run the app as a fully populated test account (months of workouts, PRs,
- * runs, plans) plus the Test Panel in Settings. Real user data is never read
- * or written while on (storage is namespaced, see services/testAccount).
- * Dev builds only.
- */
-export const TEST_ACCOUNT_SWITCH = false;
-
-/**
  * Force Pro on/off in dev builds to bypass the paywall.
  * `null` = real RevenueCat status. MUST be null for TestFlight / App Store.
  */
 export const DEV_FORCE_PRO: boolean | null = null;
+
+/**
+ * Run the app as a fully populated test account (months of workouts, PRs,
+ * runs, plans) plus the Test Panel in Settings. Real user data is never read
+ * or written while on (storage is namespaced, see services/testAccount).
+ * Dev builds only. Follows DEV_FORCE_PRO: Force Pro on means the test account is on too.
+ */
+export const TEST_ACCOUNT_SWITCH = DEV_FORCE_PRO === true;
 
 /** Pretend today is this date (YYYY-MM-DD) for the Advent Run card while developing. null = real date. Dev builds only. */
 export const ADVENT_FAKE_DATE: string | null = null;
@@ -35,6 +34,9 @@ export const ADVENT_FAKE_PROGRESS: number | null = null;
 /** Dev only: pretend active plans are this percent done (0 to 100) so the Finish plan medal flow can be seen. null = real progress. */
 export const PLAN_MEDAL_FAKE_PCT: number | null = null;
 
+/** Keep false in source. Only the community-pilot EAS hook may turn this on. */
+export const COMMUNITY_PILOT_BUILD = false;
+
 /** Show the Breaker Panel row in Settings (dev builds only). */
 export const BREAKER_PANEL_ENABLED = __DEV__;
 
@@ -43,9 +45,11 @@ export const BREAKER_PANEL_ENABLED = __DEV__;
  * these live and remembers the overrides between launches.
  */
 export const BREAKER_DEFAULTS = {
+  /** Independent of glass and native UI. Development only. */
+  community: false,
   /** Master. Off = every glass surface below falls back to a solid fill. */
   allGlass: true,
-  /** Cards (GlassCard) across Home, Train, Run, Nutrition. */
+  /** Cards (GlassCard) across Home, Train and Run. */
   cardGlass: true,
   /** Liquid-glass card style (dark wash, no border). Off = original blur + border card. */
   liquidCards: true,
@@ -83,8 +87,9 @@ export const DATA_VARIANT_DEFAULT: DataVariant = 'full';
 export type BreakerKey = keyof typeof BREAKER_DEFAULTS;
 
 export const BREAKER_LABELS: Record<BreakerKey, { title: string; sub: string }> = {
+  community: { title: 'Community', sub: 'Enable Community in this development build' },
   allGlass: { title: 'All glass', sub: 'Master switch for every glass surface' },
-  cardGlass: { title: 'Card glass', sub: 'Home, Train, Run and Nutrition cards' },
+  cardGlass: { title: 'Card glass', sub: 'Home, Train and Run cards' },
   liquidCards: { title: 'Liquid card style', sub: 'Dark wash with no border (iOS 27)' },
   tabBarGlass: { title: 'Tab bar glass', sub: 'Dock pill and its bubble' },
   floatingGlass: { title: 'Floating glass', sub: 'Resume pill and the + button' },
