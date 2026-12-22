@@ -22,6 +22,9 @@ export const DEV_FORCE_PRO: boolean | null = null;
  */
 export const TEST_ACCOUNT_SWITCH = DEV_FORCE_PRO === true;
 
+/** Dev only: show the monthly challenges now instead of from January 2027, to review them. */
+export const MONTHLY_PREVIEW = false;
+
 /** Pretend today is this date (YYYY-MM-DD) for the Advent Run card while developing. null = real date. Dev builds only. */
 export const ADVENT_FAKE_DATE: string | null = null;
 

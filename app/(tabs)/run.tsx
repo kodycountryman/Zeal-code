@@ -40,7 +40,8 @@ import TabHeader from '@/components/TabHeader';
 import { create } from 'zustand';
 import { useNativeBarOffset } from '@/components/nativeHeaderContext';
 import MapGlassButton from '@/components/run/MapGlassButton';
-import AdventChallengeCard, { useAdvent, useAdventBannerVisible } from '@/components/AdventChallengeCard';
+import ChallengesSection from '@/components/medals/MonthlyChallengeCards';
+import { useAdvent } from '@/components/AdventChallengeCard';
 import { AdventRunWrap, AdventDoorFinish } from '@/components/advent/AdventRunWrap';
 import { useAdventRunWrap } from '@/services/adventRunWrap';
 import { useAdventDoors } from '@/services/adventDoors';
@@ -232,7 +233,6 @@ function RunScreen() {
   const { hasPro, openPaywall } = useSubscription();
   const seventyFiveHard = useSeventyFiveHard();
   const advent = useAdvent();
-  const adventVisible = useAdventBannerVisible();
   const wrapActive = useAdventRunWrap((w) => w.active);
   const wrapTarget = useAdventRunWrap((w) => w.targetMiles);
   const wrapArmed = useAdventRunWrap((w) => w.armedAt != null && Date.now() - w.armedAt < 30 * 60 * 1000);
@@ -1366,10 +1366,8 @@ function RunScreen() {
             />
           </View>
 
-          {/* The banner stays mounted when hidden: it also awards the medals. */}
-          <View style={adventVisible ? styles.section : undefined}>
-            {adventVisible && <CardTitle title="Challenges" />}
-            <AdventChallengeCard />
+          <View style={styles.section}>
+            <ChallengesSection kinds={['run']} />
           </View>
 
           {hasRunHistory && (

@@ -15,7 +15,7 @@ import { healthService } from '@/services/healthService';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRunDock } from '@/services/runDock';
 import { showPage, showSheet, usePreview, useCommunityPreview } from '@/services/communityPreview';
-import { FriendsPreview, ScoreRing, Trend, DemoSheet } from '@/components/community/HomePreview';
+import { FriendsPreview, ScoreRing, DemoSheet } from '@/components/community/HomePreview';
 import { useCommunityEnabled } from '@/services/breakers';
 import Button from '@/components/Button';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
@@ -25,7 +25,7 @@ import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import CalendarCard from '@/components/CalendarCard';
 import { useAdventRunWrap } from '@/services/adventRunWrap';
-import AdventChallengeCard, { useAdventBannerVisible } from '@/components/AdventChallengeCard';
+import ChallengesSection from '@/components/medals/MonthlyChallengeCards';
 import { CardTitle } from '@/components/ui';
 import { card } from '@/theme';
 import WorkoutOverviewCard from '@/components/WorkoutOverviewCard';
@@ -70,6 +70,8 @@ import { useRun } from '@/context/RunContext';
 import SeventyFiveHardBanner from '@/components/SeventyFiveHardBanner';
 import FinishProfileCard from '@/components/home/FinishProfileCard';
 import AllActivityDrawer from '@/components/drawers/AllActivityDrawer';
+import MapGlassButton from '@/components/run/MapGlassButton';
+import HeaderStats from '@/components/home/HeaderStats';
 import HomeTodayCard, { type TodayMode, type TodayRunRow } from '@/components/home/HomeTodayCard';
 import { nextPlannedSession } from '@/services/workoutSession';
 import { useStreak } from '@/hooks/useStreak';
@@ -113,7 +115,6 @@ function getMuscleGroupsFromSplit(split: string, style: string): string {
 
 export default function HomeScreen() {
   const { colors, accent, isDark } = useZealTheme();
-  const adventVisible = useAdventBannerVisible();
   const ctx = useAppContext();
   const tracking = useWorkoutTracking();
   const { hasPro, openPaywall } = useSubscription();
@@ -259,7 +260,8 @@ export default function HomeScreen() {
     : `${todayDuration} min`;
 
   const numericDuration = parseInt(workoutDuration) || effectiveWorkout.duration || 60;
-  const exerciseCount = Math.round(numericDuration / 8);
+  // The real count once today's workout is built; until then an estimate from the length.
+  const exerciseCount = tracking.currentGeneratedWorkout?.workout.length || Math.round(numericDuration / 8);
   const titleSourceSplit = todayPlannedWorkout?.split ?? todayPrescription?.session_type ?? effectiveWorkout.split;
   const muscleGroups = !todayPrescription?.is_rest && workoutTitle !== 'Rest Day'
     ? getMuscleGroupsFromSplit(titleSourceSplit, effectiveWorkout.style)
@@ -350,6 +352,17 @@ export default function HomeScreen() {
     [tracking.workoutHistory, run.runHistory, run.runPRs, streak],
   );
   const liveScore = scoreResult.score;
+  const openScore = useCallback(() => setScoreSheetVisible(true), []);
+  const headerStats = !preview;
+  const stats = (
+    <HeaderStats
+      score={showScore ? liveScore : null}
+      streak={streak}
+      focused={homeFocused}
+      onScore={openScore}
+      onStreak={() => setStreakSheetVisible(true)}
+    />
+  );
 
   const liveDailyTarget = useMemo(() => {
     if (tracking.isWorkoutActive) {
@@ -679,29 +692,35 @@ export default function HomeScreen() {
       next = { when: isTomorrow ? 'Tomorrow' : dow, what: `${nextDay.session_type}, ${nextDay.target_duration} min` };
     }
 
-    let runRow: TodayRunRow | null = null;
-    if (ctx.activeRunPlan) {
+    // The run block: today's run, or one quiet line saying when the next one is.
+    let runRow: TodayRunRow;
+    const startRun = () => router.push('/run');
+    const miles = (m: number) => (run.preferences.units === 'metric' ? `${(m / 1000).toFixed(1)} km` : `${(m / 1609.344).toFixed(1)} mi`);
+    if (todayRunLog) {
+      runRow = { state: 'done', title: 'Run done', sub: miles(todayRunLog.distanceMeters), onView: handleRunPlanCardPress, onStart: startRun };
+    } else if (!ctx.activeRunPlan) {
+      runRow = { state: 'quiet', title: 'Start a run', onView: startRun, onStart: startRun };
+    } else if (todayRunPrescription && !todayRunPrescription.is_rest && (todayRunPrescription.activity_type === 'run' || todayRunPrescription.activity_type === 'cross_train')) {
       const toTitle = (v: string) => v.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-      const miles = (m: number) => (run.preferences.units === 'metric' ? `${(m / 1000).toFixed(1)} km` : `${(m / 1609.344).toFixed(1)} mi`);
-      if (todayRunLog) {
-        runRow = { title: 'Run done', sub: miles(todayRunLog.distanceMeters), done: true, onPress: handleRunPlanCardPress };
-      } else if (todayRunPrescription && !todayRunPrescription.is_rest && (todayRunPrescription.activity_type === 'run' || todayRunPrescription.activity_type === 'cross_train')) {
-        // Curated plans name their own sessions ("Tempo run", "Swim", "Long ride").
-        const curated = !!todayRunPrescription.curated_kind;
-        runRow = {
-          title: curated ? todayRunPrescription.session_type : toTitle(todayRunPrescription.run_type ?? 'run'),
-          sub: curated
-            ? [todayRunPrescription.curated_distance_label, `${todayRunPrescription.target_duration} min`].filter(Boolean).join(' · ')
-            : todayRunPrescription.target_distance_miles ? `${todayRunPrescription.target_distance_miles.toFixed(1)} mi` : undefined,
-          done: false,
-          onPress: handleRunPlanCardPress,
-        };
-      } else {
-        runRow = { title: ctx.activeRunPlan.curatedPlanId ? `${ctx.activeRunPlan.name}: rest day` : 'Run plan: rest day', done: false, onPress: () => setRunActivePlanVisible(true) };
-      }
+      // Curated plans name their own sessions ("Tempo run", "Swim", "Long ride").
+      const curated = !!todayRunPrescription.curated_kind;
+      runRow = {
+        state: 'due',
+        title: curated ? todayRunPrescription.session_type : `${toTitle(todayRunPrescription.run_type ?? 'easy')} run`.replace(/Run run$/, 'Run'),
+        sub: [
+          curated ? todayRunPrescription.curated_distance_label : todayRunPrescription.target_distance_miles ? `${todayRunPrescription.target_distance_miles.toFixed(1)} mi` : undefined,
+          todayRunPrescription.target_duration ? `${todayRunPrescription.target_duration} min` : undefined,
+        ].filter(Boolean).join(' · '),
+        onView: handleRunPlanCardPress,
+        onStart: startRun,
+      };
+    } else {
+      const coming = nextPlannedSession(ctx.runPlanSchedule, todayDateStr);
+      const when = coming ? new Date(`${coming.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' }) : null;
+      runRow = { state: 'quiet', title: 'No run today', sub: coming ? `next ${when}, ${coming.session_type}` : undefined, onView: () => setRunActivePlanVisible(true), onStart: startRun };
     }
 
-    if (forced && !runRow) runRow = { title: 'Easy Run', sub: '3.0 mi', done: false, onPress: () => {} };
+    if (forced === 'rest') runRow = { state: 'due', title: 'Easy Run', sub: '3.0 mi', onView: () => {}, onStart: () => {} };
     return {
       mode,
       styleName,
@@ -742,6 +761,7 @@ export default function HomeScreen() {
       title={firstName || 'Home'}
       leftTitle={firstName || 'Home'}
       onAvatarPress={() => setProfileVisible(true)}
+      right={headerStats ? <View ref={tourScoreRef} collapsable={false}>{stats}</View> : undefined}
     >
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <ThemeBackground />
@@ -749,7 +769,7 @@ export default function HomeScreen() {
 
       <SafeAreaView edges={['top']} style={{ backgroundColor: 'transparent' }}>
         {focusedSession ? <Text style={{ color: colors.text, padding: 16, fontSize: TYPE_SIZE.title3, fontFamily: 'Outfit_700Bold' }}>Today</Text> : <TabHeader
-          rightSlot={browsing ? <TouchableOpacity accessibilityLabel="Activity" accessibilityRole="button" hitSlop={10} onPress={() => showSheet('activity')}><PlatformIcon name="bell" size={22} color={colors.text} /></TouchableOpacity> : undefined}
+          rightSlot={browsing ? <TouchableOpacity accessibilityLabel="Activity" accessibilityRole="button" hitSlop={10} onPress={() => showSheet('activity')}><PlatformIcon name="bell" size={22} color={colors.text} /></TouchableOpacity> : headerStats ? <View ref={tourScoreRef} collapsable={false}>{stats}</View> : undefined}
           ref={tourProfileRef as any}
           title={firstName || 'Home'}
           onAvatarPress={() => setProfileVisible(true)}
@@ -792,6 +812,7 @@ export default function HomeScreen() {
             <CalendarCard
               streak={streak}
               onStreakPress={() => setStreakSheetVisible(true)}
+              hideStreak={headerStats && !focusedSession}
               onCalendarPress={handleCalendarPress}
               onDayPress={handleDayPress}
               completedDates={completedDates}
@@ -894,6 +915,7 @@ export default function HomeScreen() {
             <CalendarCard
               streak={streak}
               onStreakPress={() => setStreakSheetVisible(true)}
+              hideStreak={headerStats && !focusedSession}
               onCalendarPress={handleCalendarPress}
               onDayPress={handleDayPress}
               completedDates={completedDates}
@@ -908,10 +930,11 @@ export default function HomeScreen() {
 
           <FinishProfileCard variant={isDark ? 'glass' : 'solid'} />
 
-          <Animated.View entering={cardAnims.d210}>
+          {/* No fade-in: a glass button drawn inside a fading parent comes out with no glass. */}
+          <View>
             <View ref={tourTodayRef} collapsable={false}>
             <HomeTodayCard
-              scoreSlot={browsing ? <View ref={tourScoreRef} collapsable={false}><ScoreRing score={liveScore} open={() => setScoreSheetVisible(true)} /></View> : undefined}
+              scoreSlot={browsing ? <View ref={tourScoreRef} collapsable={false}><ScoreRing score={liveScore} open={openScore} /></View> : undefined}
               mode={homeToday.mode}
               styleName={homeToday.styleName}
               title={homeToday.title}
@@ -920,53 +943,18 @@ export default function HomeScreen() {
               formatLabel={homeToday.formatLabel}
               done={homeToday.done}
               next={homeToday.next}
-              readinessPct={readiness}
-              restNote={homeToday.restNote}
               run={homeToday.runRow}
-              onPressCard={
-                homeToday.mode === 'done'
-                  ? handleViewTodayLog
-                  : (ctx.activePlan ? () => tracking.setActivePlanVisible(true) : (homeToday.mode === 'rest' ? undefined : handlePreviewPress))
-              }
-              onStart={() => router.push('/train?mode=workout')}
+              onView={homeToday.mode === 'done' ? handleViewTodayLog : homeToday.mode === 'rest' ? undefined : handlePreviewPress}
+              onStart={() => router.push(homeToday.mode === 'ready' ? '/train?mode=workout&start=1' : '/train?mode=workout')}
             />
             </View>
-          </Animated.View>
+          </View>
           <LoggedTodayRows />
 
 
           {browsing && <FriendsPreview />}
-          {!preview && <Animated.View entering={cardAnims.d270}>
-            {/* The tour only points here once the card shows (it's empty until the first workout). */}
-            <View ref={showScore ? tourScoreRef : undefined} collapsable={false}>
-            {showScore ? (
-              <TrainingScoreCard
-                compact={community}
-                score={liveScore}
-                tier={tier}
-                readiness={readiness}
-                targetDone={liveDailyTarget}
-                targetTotal={12}
-                calories={healthCalories}
-                steps={healthSteps}
-                heartRate={healthHeartRate}
-                weeklyHoursMin={tracking.weeklyHoursMin}
-                lastWorkout={lastLift ? { split: lastLift.split, duration: lastLift.duration } : null}
-                onPress={() => setInsightsVisible(true)}
-                onInfoPress={() => setScoreSheetVisible(true)}
-                trendOptions={trendOptions}
-                variant={isDark ? 'glass' : 'solid'}
-              />
-            ) : null}
-            </View>
-          </Animated.View>}
-
           {!focusedSession && journalShortcut}
-          {/* The banner stays mounted when hidden: it also awards the medals. */}
-          <View style={adventVisible ? styles.challenges : undefined}>
-            {adventVisible && <CardTitle title="Challenges" />}
-            <AdventChallengeCard />
-          </View>
+          <ChallengesSection kinds={['run', 'workout']} />
 
           <View style={styles.bibleContainer} testID="bible-verse">
             <Text style={[styles.bibleText, { color: colors.textSecondary }]}>
@@ -1058,7 +1046,7 @@ export default function HomeScreen() {
       <WorkoutLogDetail />
       <PostWorkoutSheet />
       <MountWhenOpened open={scoreSheetVisible}>
-        <TrainingScoreSheet trend={preview ? <Trend option={trendOptions[0]} /> : undefined} visible={scoreSheetVisible} onClose={() => setScoreSheetVisible(false)} result={scoreResult} />
+        <TrainingScoreSheet visible={scoreSheetVisible} onClose={() => setScoreSheetVisible(false)} result={scoreResult} />
       </MountWhenOpened>
 
       <WelcomeSheet ready={homeFocused && !insightsVisible} />
@@ -1097,7 +1085,7 @@ export default function HomeScreen() {
         <WorkoutPreviewModal
           visible={previewVisible}
           onClose={() => setPreviewVisible(false)}
-          onGoToWorkout={() => router.push('/train?mode=workout')}
+          onGoToWorkout={() => router.push(tracking.isWorkoutActive ? '/train?mode=workout' : '/train?mode=workout&start=1')}
         />
       </MountWhenOpened>
 
@@ -1180,9 +1168,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   edgeRight: { position: 'absolute', top: 120, bottom: 0, right: 0, width: 22, zIndex: 5 },
-  challenges: {
-    gap: card.titleGap,
-  },
   genProgressBanner: {
     paddingHorizontal: 16,
     paddingVertical: 8,

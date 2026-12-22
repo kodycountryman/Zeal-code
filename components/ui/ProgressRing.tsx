@@ -17,10 +17,13 @@ interface Props {
   /** Set false to draw only the children (keeps the same footprint, e.g. an earned medal). Default true. */
   ring?: boolean;
   children?: React.ReactNode;
+  /** Ring colour; the accent when not given. */
+  color?: string;
 }
 
-export default function ProgressRing({ progress, size = 40, strokeWidth = 3, done, ring = true, children }: Props) {
+export default function ProgressRing({ progress, size = 40, strokeWidth = 3, done, ring = true, children, color }: Props) {
   const { colors, accent } = useZealTheme();
+  const tint = color ?? accent;
   const r = (size - strokeWidth) / 2;
   const c = 2 * Math.PI * r;
   const share = Math.max(0, Math.min(1, progress));
@@ -32,7 +35,7 @@ export default function ProgressRing({ progress, size = 40, strokeWidth = 3, don
         {share > 0 ? (
           <Circle
             cx={mid} cy={mid} r={r} fill="none"
-            stroke={done || share >= 1 ? accent : withAlpha(accent, 0.55)}
+            stroke={done || share >= 1 || color ? tint : withAlpha(tint, 0.55)}
             strokeWidth={strokeWidth} strokeLinecap="round"
             strokeDasharray={`${c * share} ${c}`}
             transform={`rotate(-90 ${mid} ${mid})`}

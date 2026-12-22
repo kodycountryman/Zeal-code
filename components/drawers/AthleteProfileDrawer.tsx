@@ -1,7 +1,7 @@
 import AthleteProfile from '@/components/community/AthleteProfile';
 import { useCommunityPreview } from '@/services/communityPreview';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, TextInput, Image, Platform, DeviceEventEmitter, TouchableOpacity, useWindowDimensions, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Pressable, TextInput, Image, Platform, DeviceEventEmitter, TouchableOpacity, useWindowDimensions, ActivityIndicator, ScrollView } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { CLOSE_DRAWERS_EVENT } from '@/components/drawers/BaseDrawer';
@@ -14,7 +14,6 @@ import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import BadgesDrawer from '@/components/drawers/BadgesDrawer';
 import MountWhenOpened from '@/components/MountWhenOpened';
 import InsightsLinkRow from '@/components/insights/InsightsLinkRow';
-import { useAdvent } from '@/components/AdventChallengeCard';
 import AchievementModal, { type Achievement } from '@/components/drawers/AchievementModal';
 import AwardRow, { toAchievement } from '@/components/insights/AwardRow';
 import { PlatformIcon } from '@/components/PlatformIcon';
@@ -22,8 +21,10 @@ import AdventMedal from '@/components/advent/AdventMedal';
 import ShareViewer from '@/components/share/ShareViewer';
 import { medalShareText, medalSharePages, type ShareMedal } from '@/components/share/medalSharePages';
 import PlanMedalArt from '@/components/medals/PlanMedalArt';
-import { MEDAL_TIERS, useMedalStore, type MedalTier } from '@/services/adventChallenge';
-import { tierLabel, usePlanMedalStore, type PlanMedal } from '@/services/planMedals';
+import MonthlyMedalArt from '@/components/medals/MonthlyMedalArt';
+import { monthName, useMonthlyStore } from '@/services/monthlyChallenge';
+import { useMedalStore, type MedalTier } from '@/services/adventChallenge';
+import { usePlanMedalStore, type PlanMedal } from '@/services/planMedals';
 import { showProGate, PRO_GOLD } from '@/services/proGate';
 import { removeAvatarPhoto, saveAvatarPhoto } from '@/services/avatarPhoto';
 import { computeAwards, type Award } from '@/services/awards';
@@ -181,23 +182,26 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
     setAchievementModalVisible(true);
   };
 
-  const medals = useMemo(() => {
-    const plan = [...planMedals]
-      .sort((a, b) => b.finishedAt.localeCompare(a.finishedAt))
-      .map((m) => ({ key: `plan-${m.planId}`, pick: { kind: 'plan', medal: m } as SharePick, label: tierLabel(m.tier), sub: m.planName }));
-    const xmas = [...christmasMedals]
-      .sort((a, b) => b.year - a.year || MEDAL_TIERS.findIndex((m) => m.tier === b.tier) - MEDAL_TIERS.findIndex((m) => m.tier === a.tier))
-      .map((m) => ({ key: `adv-${m.year}-${m.tier}`, pick: { kind: 'advent', tier: m.tier, year: m.year } as SharePick, label: MEDAL_TIERS.find((t) => t.tier === m.tier)?.label ?? '', sub: `Advent ${m.year}` }));
-    return [...plan, ...xmas];
-  }, [planMedals, christmasMedals]);
-
-  const adventNow = useAdvent();
-  const stripMedals = medals.slice(0, 4);
-  const nextTier: MedalTier = adventNow.totalMiles >= 75 ? 'gold' : adventNow.totalMiles >= 50 ? 'silver' : 'bronze';
-  const challengeLabel = adventNow.phase === 'hidden' ? 'Earn medals from challenges and plans' : 'Christmas challenge';
-  const challengeCaption = adventNow.phase === 'active' || adventNow.phase === 'finale'
-    ? `${Math.round(adventNow.totalMiles)}/${nextTier === 'bronze' ? 50 : nextTier === 'silver' ? 75 : 100} mi`
-    : 'Advent Run';
+  // Showcase: every medal earned, all golds first, then silvers, then bronzes; newest first within each.
+  const monthlyMedals = useMonthlyStore((st) => st.medals);
+  const showcase = useMemo(() => {
+    const rank = { wreath: 0, gold: 0, silver: 1, bronze: 2 } as const; // the Gold Wreath counts as a gold
+    const plan = planMedals.map((m) => ({
+      key: `plan-${m.planId}`, tier: m.tier, date: m.finishedAt, sub: m.planName,
+      art: <PlanMedalArt tier={m.tier} mode={m.mode} size={48} />,
+    }));
+    const xmas = christmasMedals.map((m) => ({
+      key: `adv-${m.year}-${m.tier}`, tier: m.tier, date: m.earnedAt, sub: `Advent ${m.year}`,
+      art: <AdventMedal tier={m.tier} size={48} />,
+    }));
+    const monthly = monthlyMedals.map((m) => ({
+      key: `month-${m.month}-${m.kind}`, tier: m.tier,
+      date: `${m.month}-31`, // a month's medal sorts at the end of its month
+      sub: `${monthName(m.month).slice(0, 3)} ${m.month.slice(0, 4)}`,
+      art: <MonthlyMedalArt kind={m.kind} month={m.month} tier={m.tier} size={48} />,
+    }));
+    return [...plan, ...xmas, ...monthly].sort((a, b) => rank[a.tier] - rank[b.tier] || b.date.localeCompare(a.date));
+  }, [planMedals, christmasMedals, monthlyMedals]);
 
   // Quick Apple Health / Health Connect sync. Connecting and disconnecting stay in Settings.
   const healthName = Platform.OS === 'ios' ? 'Apple Health' : 'Health Connect';
@@ -337,41 +341,26 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
               <ListRow label="Settings" icon="settings" chevron onPress={onOpenSettings} testID="profile-settings-btn" />
             </GroupedSection>
 
-            {/* Badges: a card like every other section; tap for the full Badges drawer */}
-            <GroupedSection title="Badges">
-              <Pressable
-                onPress={() => setBadgesOpen(true)}
-                accessibilityRole="button"
-                accessibilityLabel="Badges"
-                testID="profile-badges"
-                style={styles.badgesBlock}
-              >
-                <View style={styles.badgeStrip}>
-                  {stripMedals.map((m) => (
-                    <View key={m.key} style={styles.badgeItem}>
-                      {m.pick.kind === 'plan'
-                        ? <PlanMedalArt tier={m.pick.medal.tier} mode={m.pick.medal.mode} size={48} />
-                        : <AdventMedal tier={m.pick.tier} size={48} />}
-                    </View>
+            {/* Showcase: earned medals only; tap for the full Badges drawer. */}
+            <GroupedSection title="Showcase">
+              <View style={styles.badgesBlock} testID="profile-badges">
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.badgeScroll} contentContainerStyle={styles.badgeStrip}>
+                  {showcase.map((m) => (
+                    <Pressable key={m.key} onPress={() => setBadgesOpen(true)} style={styles.badgeItem} accessibilityRole="button" accessibilityLabel={`${m.tier} medal, ${m.sub}`}>
+                      {m.art}
+                      <Text style={[styles.badgeCaption, { color: colors.textSecondary }]} numberOfLines={1}>{m.sub}</Text>
+                    </Pressable>
                   ))}
-                  {stripMedals.length < 4 && adventNow.phase !== 'hidden' ? (
-                    <View style={styles.badgeItem}>
-                      <AdventMedal tier={nextTier} size={48} locked />
-                      <Text style={[styles.badgeCaption, { color: colors.text }]} numberOfLines={1}>Advent Run</Text>
-                      {challengeCaption !== 'Advent Run' ? (
-                        <Text style={[styles.badgeCaption, { color: colors.textSecondary }]} numberOfLines={1}>{challengeCaption}</Text>
-                      ) : null}
-                    </View>
+                  {showcase.length === 0 ? (
+                    <Pressable onPress={() => setBadgesOpen(true)} accessibilityRole="button">
+                      <Text style={[styles.badgeCaption, { color: colors.textSecondary }]}>Your first medal will show here.</Text>
+                    </Pressable>
                   ) : null}
-                  {stripMedals.length === 0 && adventNow.phase === 'hidden' ? (
-                    <>
-                      <View style={styles.badgeItem}><AdventMedal tier="bronze" size={48} locked /></View>
-                      <View style={styles.badgeItem}><PlanMedalArt tier="bronze" mode="strength" size={48} locked /></View>
-                    </>
-                  ) : null}
-                </View>
-                <PlatformIcon name="chevron-right" size={13} color={colors.textMuted} strokeWidth={2.6} />
-              </Pressable>
+                </ScrollView>
+                <Pressable onPress={() => setBadgesOpen(true)} hitSlop={12} accessibilityRole="button" accessibilityLabel="All badges">
+                  <PlatformIcon name="chevron-right" size={13} color={colors.textMuted} strokeWidth={2.6} />
+                </Pressable>
+              </View>
             </GroupedSection>
 
             <GroupedSection>
@@ -475,7 +464,8 @@ const styles = StyleSheet.create({
   badgesTitle: { ...text.footnote, ...FONT.semibold },
   achTop: { flexDirection: 'row', alignItems: 'center' },
   achPreview: { flexDirection: 'row', justifyContent: 'space-between' },
-  badgeStrip: { flex: 1, flexDirection: 'row', gap: space[3], alignItems: 'flex-start' },
+  badgeScroll: { flex: 1 },
+  badgeStrip: { gap: space[3], alignItems: 'flex-start' },
   badgeItem: { alignItems: 'center', width: 76 },
   badgeCaption: { ...text.caption, marginTop: 2 },
   shelf: { paddingHorizontal: space[3], paddingVertical: space[4], gap: space[1] },

@@ -140,3 +140,35 @@ export function computeTrainingScore(
     },
   };
 }
+
+export interface ScorePoint {
+  date: string; // YYYY-MM-DD the score is as of
+  score: number;
+}
+
+/** Days in a row with a session, ending on `day` (or the day before, so a day still to come doesn't break it). */
+function streakOn(days: Set<string>, day: Date): number {
+  const d = new Date(day);
+  if (!days.has(ymd(d))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (days.has(ymd(d))) {
+    n += 1;
+    d.setDate(d.getDate() - 1);
+  }
+  return n;
+}
+
+/** The score as it stood at the end of each of the last `weeks` weeks, oldest first. Today's value is `current`. */
+export function scoreHistory(workouts: WorkoutLog[], runs: RunLog[], runPRs: RunPR[], current: number, weeks = 8, now: Date = new Date()): ScorePoint[] {
+  const days = new Set([...workouts.map((w) => w.date), ...runs.map((r) => r.date)]);
+  const points: ScorePoint[] = [];
+  for (let k = weeks - 1; k >= 1; k--) {
+    const at = new Date(now);
+    at.setDate(at.getDate() - 7 * k);
+    points.push({ date: ymd(at), score: computeTrainingScore(workouts, runs, runPRs, streakOn(days, at), at).score });
+  }
+  points.push({ date: ymd(now), score: current });
+  // Weeks before the first session say nothing.
+  const first = points.findIndex((p) => p.score > 0);
+  return first < 0 ? [] : points.slice(first);
+}

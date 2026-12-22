@@ -3,23 +3,26 @@ import { styleTint } from '@/theme/packs';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import Svg, { Defs, RadialGradient, Stop, Rect } from 'react-native-svg';
+import Button from '@/components/Button';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { CardSection } from '@/components/ui';
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutElapsed } from '@/context/WorkoutTrackingContext';
-import { WORKOUT_STYLE_COLORS, WHITE, SEMANTIC, white, black } from '@/theme/color';
+import { WORKOUT_STYLE_COLORS, SEMANTIC, withAlpha } from '@/theme/color';
 import { FONT, IOS_TEXT, TYPE_SIZE } from '@/theme/type';
 import { minutesLabel } from '@/utils/duration';
 import { swatch } from '@/theme/palette';
-import { radiusStep, radius } from '@/theme/shape';
+import { TOUCH_MIN, circle, radius, space } from '@/theme/shape';
 
 export type TodayMode = 'ready' | 'progress' | 'done' | 'rest';
 
 export interface TodayRunRow {
+  /** due = a run to do today, done = already run, quiet = nothing planned today. */
+  state: 'due' | 'done' | 'quiet';
   title: string;
   sub?: string;
-  done: boolean;
-  onPress: () => void;
+  onView: () => void;
+  onStart: () => void;
 }
 
 interface Props {
@@ -32,126 +35,128 @@ interface Props {
   formatLabel?: string | null;
   /** Done state. */
   done?: { name: string; minutes: number; volume: number; prs: number; score: number } | null;
-  /** "Tomorrow" or "Next" line shown on done and rest days. */
+  /** "Tomorrow" or "Next" line shown on rest days. */
   next?: { when: string; what: string } | null;
-  /** Rest state. */
-  readinessPct?: number;
-  restNote?: string;
-  /** Second row when a run plan is due today as well. */
+  /** The run block, under the workout (above it on a lifting rest day with a run due). */
   run?: TodayRunRow | null;
-  onPressCard?: () => void;
+  onView?: () => void;
   onStart: () => void;
 }
 
 const REST_GREEN = swatch.iosGreen;
 const fmtClock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const fmtNum = (n: number) => Math.round(n).toLocaleString();
+const splitOf = (name: string) => name.match(/\(([^)]+)\)/)?.[1] ?? name.trim();
 
-/**
- * Home's one main card. Same shell in every state (ready, in progress, done, rest day), tinted to the workout's
- * style colour; only the content changes, so Home never jumps around. A run plan due today adds a second row.
- */
-function HomeTodayCard({ scoreSlot, mode, styleName, title, duration, exerciseCount, formatLabel, done, next, readinessPct, restNote, run, onPressCard, onStart }: Props) {
-  const { colors, accent, isDark, look } = useZealTheme();
-  const elapsed = useWorkoutElapsed();
-  const tintBase = mode === 'rest' ? REST_GREEN : styleTint(look, accent, WORKOUT_STYLE_COLORS[styleName]);
-  const chipBg = isDark ? white(0.12) : black(0.06);
+/** The round runner or check that says what a block is. */
+function Badge({ tint, children }: { tint: string; children: React.ReactNode }) {
+  return <View style={[styles.badge, { backgroundColor: withAlpha(tint, 0.16) }]}>{children}</View>;
+}
 
-  const label =
-    mode === 'ready' ? `Today · ${styleName}`
-    : mode === 'progress' ? `In progress · ${fmtClock(elapsed)}`
-    : mode === 'done' ? 'Today · done'
-    : 'Rest day';
+/** Deliberately quiet, so Start is the one bright button. The icon is no taller than the word. */
+export function ViewButton({ onView, testID }: { onView: () => void; testID: string }) {
+  const { colors } = useZealTheme();
+  return (
+    <Pressable onPress={onView} hitSlop={space[2]} style={[styles.view, { backgroundColor: colors.glass.chip }]} accessibilityRole="button" testID={`${testID}-view`}>
+      <PlatformIcon name="binoculars" size={14} color={colors.textSecondary} fill={colors.textSecondary} />
+      <Text style={[styles.viewText, { color: colors.textSecondary }]}>View</Text>
+    </Pressable>
+  );
+}
 
-  const heading =
-    mode === 'done' ? `${(done?.name ?? title).replace(/\s*\([^)]+\)\s*/g, '').trim()} complete`
-    : mode === 'rest' ? 'Recover today'
-    : title.replace(/\s*\([^)]+\)\s*/g, '').trim();
-
-  const chips: string[] =
-    mode === 'done' && done
-      ? [minutesLabel(done.minutes), done.volume > 0 ? `${fmtNum(done.volume)} lb` : '', done.prs > 0 ? `${done.prs} PR${done.prs === 1 ? '' : 's'}` : '', done.score > 0 ? `+${done.score} ${done.score === 1 ? 'pt' : 'pts'}` : ''].filter(Boolean)
-    : mode === 'rest'
-      ? [readinessPct != null ? `Readiness ${readinessPct}%` : '', restNote ?? ''].filter(Boolean)
-      : [duration, exerciseCount ? `${exerciseCount} exercises` : '', formatLabel ?? ''].filter(Boolean);
-
+/** A small View button beside the wide start button. Also used by the Active Plan drawer. */
+export function Actions({ onView, onStart, label, testID }: { onView?: () => void; onStart: () => void; label: string; testID: string }) {
   const start = () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     onStart();
   };
+  return (
+    <View style={styles.actions}>
+      {onView ? <ViewButton onView={onView} testID={testID} /> : null}
+      <View style={styles.start}>
+        <Button variant="primary" icon="play" label={label} fullWidth onPress={start} testID={`${testID}-start`} />
+      </View>
+    </View>
+  );
+}
 
-  const summary = (
-    <>
-      <Text style={[styles.title, { color: mode === 'done' ? colors.textSecondary : colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{heading}</Text>
+/**
+ * Home's one main card, always headed "Today": the workout (ready, in progress, done or rest) and, under it,
+ * the run. Tinted to the workout's style colour.
+ */
+function HomeTodayCard({ scoreSlot, mode, styleName, title, duration, exerciseCount, formatLabel, done, next, run, onView, onStart }: Props) {
+  const { colors, accent, isDark, look } = useZealTheme();
+  const elapsed = useWorkoutElapsed();
+  const tint = mode === 'rest' ? REST_GREEN : styleTint(look, accent, WORKOUT_STYLE_COLORS[styleName]);
+  const split = formatLabel || splitOf(title);
 
-      {chips.length > 0 ? (
-        <View style={styles.chipRow}>
-          {chips.map((c) => (
-            <View key={c} style={[styles.chip, { backgroundColor: chipBg }]}>
-              <Text style={[styles.chipText, { color: colors.text }]}>{c}</Text>
-            </View>
-          ))}
+  const heading = mode === 'rest' ? 'Rest day' : mode === 'done' ? `${splitOf(done?.name ?? title)} done` : split;
+  const line = (
+    mode === 'done' && done
+      ? [minutesLabel(done.minutes), done.volume > 0 ? `${fmtNum(done.volume)} lb` : '', done.prs > 0 ? `${done.prs} PR${done.prs === 1 ? '' : 's'}` : '']
+    : mode === 'rest'
+      ? [next ? `${next.when}: ${next.what}` : '']
+    : mode === 'progress'
+      ? [`In progress ${fmtClock(elapsed)}`]
+      : [duration, exerciseCount ? `${exerciseCount} exercises` : '']
+  ).filter(Boolean).join(' · ');
+
+  const workout = (
+    <View style={styles.block} key="workout">
+      <View style={styles.head}>
+        {mode === 'done' ? <Badge tint={tint}><PlatformIcon name="check-circle" size={20} color={tint} /></Badge> : null}
+        <View style={styles.words}>
+          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{heading}</Text>
+          {line ? <Text style={[styles.line, { color: colors.textSecondary }]} numberOfLines={2}>{line}</Text> : null}
         </View>
+        {scoreSlot ?? (mode === 'done' && onView ? <ViewButton onView={onView} testID="home-today" /> : null)}
+      </View>
+      {mode === 'ready' || mode === 'progress' ? (
+        <Actions onView={onView} onStart={onStart} label={mode === 'ready' ? 'Start Workout' : 'Resume Workout'} testID="home-today" />
       ) : null}
-    </>
+    </View>
   );
 
+  const runBlock = !run ? null : run.state === 'quiet' ? (
+    <Pressable key="run" onPress={run.onView} accessibilityRole="button" testID="home-today-run-row" style={styles.quiet}>
+      <PlatformIcon name="footprints" size={15} color={colors.textSecondary} />
+      <Text style={[styles.quietText, { color: colors.textSecondary }]} numberOfLines={1}>{[run.title, run.sub].filter(Boolean).join(' · ')}</Text>
+      <PlatformIcon name="chevron-right" size={12} color={colors.textMuted} strokeWidth={2} />
+    </Pressable>
+  ) : (
+    <View key="run" style={styles.block} testID="home-today-run-row">
+      <Pressable onPress={run.onView} style={styles.head} accessibilityRole="button" accessibilityLabel={`${run.title}. View`}>
+        <Badge tint={SEMANTIC.info}>
+          <PlatformIcon name={run.state === 'done' ? 'check-circle' : 'footprints'} size={20} color={SEMANTIC.info} />
+        </Badge>
+        <View style={styles.words}>
+          <Text style={[styles.runTitle, { color: colors.text }]} numberOfLines={1}>{run.title}</Text>
+          {run.sub ? <Text style={[styles.line, { color: colors.textSecondary }]} numberOfLines={1}>{run.sub}</Text> : null}
+        </View>
+      </Pressable>
+      {run.state === 'due' ? <Actions onView={run.onView} onStart={run.onStart} label="Go to Run" testID="home-today-run" /> : null}
+    </View>
+  );
+
+  const blocks = mode === 'rest' && run?.state === 'due' ? [runBlock, workout] : [workout, runBlock];
+
+  // The card itself isn't tappable: a tap on the native play button would reach it too and open the glance.
   return (
-    <CardSection
-      title={label}
-      dotColor={mode === 'done' ? swatch.iosGreen : tintBase}
-      onPress={onPressCard}
-      chevron={!!onPressCard && !scoreSlot}
-      padded={false}
-      cardStyle={styles.card}
-      testID="home-today-card"
-    >
+    <CardSection title="Today" dotColor={mode === 'done' ? swatch.iosGreen : tint} padded={false} cardStyle={styles.card} testID="home-today-card">
       {/* A soft "sun spot" of the style colour in the top-left corner; the rest of the card stays clear glass. */}
       <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%">
         <Defs>
           <RadialGradient id="sun" cx="8%" cy="-15%" rx="78%" ry="115%" gradientUnits="objectBoundingBox">
-            <Stop offset="0" stopColor={tintBase} stopOpacity={isDark ? 0.42 : 0.3} />
-            <Stop offset="0.45" stopColor={tintBase} stopOpacity={isDark ? 0.12 : 0.09} />
-            <Stop offset="0.75" stopColor={tintBase} stopOpacity={0} />
+            <Stop offset="0" stopColor={tint} stopOpacity={isDark ? 0.42 : 0.3} />
+            <Stop offset="0.45" stopColor={tint} stopOpacity={isDark ? 0.12 : 0.09} />
+            <Stop offset="0.75" stopColor={tint} stopOpacity={0} />
           </RadialGradient>
         </Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill="url(#sun)" />
       </Svg>
-      {scoreSlot ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={{ flex: 1, gap: 10 }}>{summary}</View>
-          {scoreSlot}
-        </View>
-      ) : summary}
-
-      {mode === 'ready' || mode === 'progress' ? (
-        <Pressable
-          onPress={start}
-          accessibilityRole="button"
-          accessibilityLabel={mode === 'ready' ? 'Start workout' : 'Resume workout'}
-          testID="home-today-start"
-          style={({ pressed }) => [styles.cta, { backgroundColor: tintBase, opacity: pressed ? 0.85 : 1 }]}
-        >
-          <PlatformIcon name="play" size={16} color={WHITE} />
-          <Text style={styles.ctaText}>{mode === 'ready' ? 'Start workout' : 'Resume workout'}</Text>
-        </Pressable>
-      ) : null}
-
-      {(mode === 'done' || mode === 'rest') && next ? (
-        <View style={[styles.rowLine, { borderTopColor: colors.border }]}>
-          <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>{next.when}</Text>
-          <Text style={[styles.rowValue, { color: colors.text }]} numberOfLines={1}>{next.what}</Text>
-        </View>
-      ) : null}
-
-      {run ? (
-        <Pressable onPress={run.onPress} accessibilityRole="button" testID="home-today-run-row" style={[styles.rowLine, { borderTopColor: colors.border }]}>
-          <PlatformIcon name={run.done ? 'check-circle' : 'footprints'} size={15} color={run.done ? SEMANTIC.info : colors.textSecondary} />
-          <Text style={[styles.rowValue, { color: colors.text, flex: 1, marginLeft: 8 }]} numberOfLines={1}>{run.title}</Text>
-          {run.sub ? <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>{run.sub}</Text> : null}
-          <PlatformIcon name="chevron-right" size={12} color={colors.textMuted} strokeWidth={2} style={{ marginLeft: 6 }} />
-        </Pressable>
-      ) : null}
+      {blocks[0]}
+      {blocks[1] ? <View style={[styles.divider, { backgroundColor: colors.border }]} /> : null}
+      {blocks[1]}
     </CardSection>
   );
 }
@@ -159,14 +164,19 @@ function HomeTodayCard({ scoreSlot, mode, styleName, title, duration, exerciseCo
 export default memo(HomeTodayCard);
 
 const styles = StyleSheet.create({
-  card: { padding: 18, paddingTop: 14, gap: 10, overflow: 'hidden' },
+  card: { padding: space[4], gap: space[4], overflow: 'hidden' },
+  block: { gap: space[3] },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  badge: { ...circle(TOUCH_MIN), alignItems: 'center', justifyContent: 'center' },
+  words: { flex: 1, gap: space[1] },
   title: { fontSize: TYPE_SIZE.display, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.6, lineHeight: 34 },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.sub },
-  chipText: { ...IOS_TEXT.footnote, ...FONT.medium },
-  cta: { marginTop: 4, height: 50, borderRadius: radiusStep.r25, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  ctaText: { color: WHITE, ...IOS_TEXT.headline, ...FONT.semibold },
-  rowLine: { marginTop: 2, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  rowLabel: { ...IOS_TEXT.footnote, ...FONT.regular },
-  rowValue: { ...IOS_TEXT.subheadline, ...FONT.medium },
+  runTitle: { ...IOS_TEXT.title3, ...FONT.bold },
+  line: { ...IOS_TEXT.subheadline, ...FONT.regular },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  start: { flex: 1 },
+  view: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[1], paddingVertical: space[2], alignSelf: 'stretch', paddingHorizontal: space[4], borderRadius: radius.pill },
+  viewText: { ...IOS_TEXT.subheadline, ...FONT.semibold },
+  divider: { height: StyleSheet.hairlineWidth },
+  quiet: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  quietText: { ...IOS_TEXT.subheadline, ...FONT.regular, flex: 1 },
 });

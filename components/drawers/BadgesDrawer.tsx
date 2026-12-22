@@ -6,6 +6,8 @@ import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import InsightsLinkRow from '@/components/insights/InsightsLinkRow';
 import AdventMedal from '@/components/advent/AdventMedal';
 import PlanMedalArt from '@/components/medals/PlanMedalArt';
+import MonthlyMedalArt from '@/components/medals/MonthlyMedalArt';
+import { medalTitle, monthName, useMonthlyStore } from '@/services/monthlyChallenge';
 import { useAdvent } from '@/components/AdventChallengeCard';
 import { useZealTheme } from '@/context/AppContext';
 import {
@@ -36,6 +38,8 @@ export default function BadgesDrawer({ visible, onClose, onSharePlan, onShareAdv
   const stored = useMedalStore((s) => s.medals);
   const planMedals = usePlanMedalStore((s) => s.medals);
   const year = todayForAdvent().getFullYear();
+  const monthlyStored = useMonthlyStore((s) => s.medals);
+  const monthly = [...monthlyStored].sort((a, b) => b.month.localeCompare(a.month) || a.kind.localeCompare(b.kind));
 
   // This year's tiers: earned in the store, or reached by the progress right now.
   const reached = new Set<MedalTier>([
@@ -90,6 +94,32 @@ export default function BadgesDrawer({ visible, onClose, onSharePlan, onShareAdv
           </ScrollView>
         </GroupedSection>
       ) : null}
+
+      <GroupedSection
+        title="Monthly challenges"
+        footer={monthly.length > 0 ? undefined : 'Run 10 miles or train 8 days in a month to earn a medal. Starts January 2027.'}
+      >
+        {monthly.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shelf}>
+            {monthly.map((m) => (
+              <View key={`${m.month}-${m.kind}`} style={styles.tier} accessible accessibilityLabel={`${m.tier} ${m.kind} medal, ${medalTitle(m)}`}>
+                <MonthlyMedalArt kind={m.kind} month={m.month} tier={m.tier} size={60} />
+                <Text style={[styles.tierLabel, { color: colors.text }]} numberOfLines={1}>{m.kind === 'run' ? 'Running' : 'Workouts'}</Text>
+                <Text style={[styles.tierSub, { color: colors.textSecondary }]} numberOfLines={1}>{`${monthName(m.month).slice(0, 3)} ${m.month.slice(0, 4)}`}</Text>
+              </View>
+            ))}
+          </ScrollView>
+        ) : (
+          <View style={styles.tiers}>
+            {(['run', 'workout'] as const).map((kind) => (
+              <View key={kind} style={styles.tier}>
+                <MonthlyMedalArt kind={kind} month="2027-01" tier="gold" size={60} locked />
+                <Text style={[styles.tierLabel, { color: colors.text }]} numberOfLines={1}>{kind === 'run' ? 'Running' : 'Workouts'}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+      </GroupedSection>
 
       <GroupedSection
         title="Training plans"

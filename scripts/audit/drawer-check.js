@@ -30,6 +30,7 @@ const RULES = [
       'components/run/RouteReview.tsx': [1, 'full-screen map of a finished run, not a sheet'],
       'components/ui/PopupCard.tsx': [1, 'the shared centered pop-up'],
       'components/share/ShareViewer.tsx': [1, 'full-screen share viewer'],
+      'components/medals/MonthlyMedalShowcase.tsx': [1, 'full-screen earned medal, not a sheet'],
       'components/tour/SpotlightTour.tsx': [1, 'first-time tour overlay, sits above sheets and Focus mode'],
     },
   },

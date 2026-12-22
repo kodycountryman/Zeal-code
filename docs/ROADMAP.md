@@ -1031,6 +1031,22 @@ Done when (project level): the owner signs off each phase on the watch against i
 
 ---
 
+## Monthly challenges (promoted by owner 2026-12-22, target Jan 1 2027)
+
+Two challenges every calendar month, separate from one-off challenges such as Advent.
+
+- **Running:** gold 40 mi, silver 25, bronze 10. Walks count, as they do for Advent; December miles count for both.
+- **Workouts:** gold 16 days, silver 12, bronze 8. One per day.
+- **Joining:** automatic; progress counts from the 1st.
+- **Medals:** season coin (a new symbol each month). Running is a round coin, workouts a shield (owner chose 2026-12-22). Saved on the medal shelf as month and year.
+
+Done when:
+- [ ] Owner has approved the medal art (both shapes, three tiers, January symbol)
+- [ ] Progress for both challenges shows in the app
+- [ ] Earning a tier shows a celebration; the medal is on the shelf as "January 2027"
+- [ ] A new month starts fresh without losing earlier medals
+- [ ] Tests for tiers and month rollover pass; screenshots given
+
 ## Parking lot (not scheduled; promote only when the owner says so)
 
 ### A fleet of earnable badges (owner asked 2026-12-13)

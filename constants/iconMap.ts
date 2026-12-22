@@ -1,7 +1,7 @@
 import {
   Activity, AlertCircle, AlertTriangle, Apple, ArrowDown, ArrowDownToLine, ArrowLeft,
   ArrowLeftRight, ArrowRight, ArrowUp, ArrowUpDown, Award,
-  BarChart2, BarChart3, Bell, BellOff, Bike, BookOpen, Bookmark, Brain, Droplets,
+  BarChart2, BarChart3, Bell, BellOff, Bike, Binoculars, BookOpen, Bookmark, Brain, Droplets,
   Building2, Calendar, CalendarPlus, CalendarRange, Camera, Check, CheckCircle2,
   ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsUpDown, Circle, ClipboardList,
   Clock, Compass, Copy, Crown, Download, Dumbbell, FileText, Flag, Flame, Footprints,
@@ -24,6 +24,7 @@ export type AppIconName =
   | 'calendar' | 'calendar-plus' | 'calendar-range' | 'camera' | 'check' | 'check-circle'
   | 'chevron-down'
   | 'chevron-left' | 'chevron-right' | 'chevron-up' | 'chevron-up-down' | 'circle' | 'clipboard-list'
+  | 'binoculars'
   | 'clock' | 'compass' | 'copy' | 'crown' | 'download' | 'dumbbell' | 'file-text' | 'flag' | 'flame'
   | 'figure-run' | 'footprints' | 'grip-vertical' | 'hammer' | 'heart' | 'heart-pulse' | 'help-circle'
   | 'home' | 'hourglass' | 'info' | 'layers' | 'leaf' | 'lightbulb' | 'link' | 'list-checks' | 'lock'
@@ -36,6 +37,7 @@ export type AppIconName =
   | 'apple' | 'party-popper' | 'shuffle' | 'user' | 'user-circle' | 'users' | 'utensils' | 'watch' | 'waves' | 'wind' | 'x' | 'zap' | 'maximize-2';
 
 export const SF_SYMBOL_MAP: Record<AppIconName, string> = {
+  'binoculars':             'binoculars',
   'apple':                  'apple.logo',
   'bike':                   'bicycle',
   'droplets':               'drop',
@@ -160,6 +162,7 @@ export const SF_SYMBOL_MAP: Record<AppIconName, string> = {
 };
 
 export const LUCIDE_MAP: Record<AppIconName, LucideIcon> = {
+  'binoculars':         Binoculars,
   'apple':              Apple,
   'bike':               Bike,
   'droplets':           Droplets,

@@ -189,6 +189,8 @@ export const BRAND_ORANGE = Colors.brand.primary;
 export const MEDAL = { light: '#ffe08a', dark: '#c79a2c', ink: '#5c4510' } as const;
 /** Burnt orange for the path line on run maps. Fixed: never follows the accent pick or the theme. */
 export const ROUTE_LINE = '#cc5500';
+/** The streak's flame: the same burnt orange, fixed. */
+export const STREAK_FLAME = ROUTE_LINE;
 /** White for text and icons on accent / brand fills (buttons, the Play circle). */
 export const ON_ACCENT = '#ffffff';
 /** Advent candy cane (seasonal Start Run button). */

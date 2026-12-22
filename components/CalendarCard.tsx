@@ -57,6 +57,8 @@ function buildDays(): CalendarDay[] {
 interface Props {
   streak: number;
   onStreakPress: () => void;
+  /** The streak is shown elsewhere (Home's header), so the days get the room. */
+  hideStreak?: boolean;
   onCalendarPress?: () => void;
   onDayPress?: (dateStr: string, dayOffset: number) => void;
   completedDates?: Set<string>;
@@ -73,6 +75,7 @@ interface Props {
 export default function CalendarCard({
   streak,
   onStreakPress,
+  hideStreak = false,
   onCalendarPress,
   onDayPress,
   completedDates,
@@ -239,6 +242,7 @@ export default function CalendarCard({
 
         </View>
 
+        {hideStreak ? null : (
         <TouchableOpacity
           style={[styles.streakCell, { alignSelf: 'stretch' }]}
           onPress={onStreakPress}
@@ -255,6 +259,7 @@ export default function CalendarCard({
             >{streak}</Text>
           </View>
         </TouchableOpacity>
+        )}
     </View>
   );
 

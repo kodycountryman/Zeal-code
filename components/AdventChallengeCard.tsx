@@ -63,7 +63,8 @@ export function useAdventBannerVisible() {
  * The Advent Run banner for Home and the Run tab: a slim festive strip that opens
  * the full Christmas card. The X hides it until the next app open. Also awards medals.
  */
-export default function AdventChallengeCard() {
+/** `flush`: the banner is the top of a card around it, so it has no corners or edge of its own. */
+export default function AdventChallengeCard({ flush = false }: { flush?: boolean }) {
   const advent = useAdvent();
   const router = useRouter();
   const dismissed = useAdventBannerStore((s) => s.dismissed);
@@ -108,10 +109,10 @@ export default function AdventChallengeCard() {
             accessibilityRole="button"
             accessibilityLabel={`Advent Run. ${sub}. Open details`}
             testID="advent-banner"
-            style={({ pressed }) => [styles.banner, pressed && { opacity: 0.92 }]}
+            style={({ pressed }) => [styles.banner, !flush && styles.rounded, pressed && { opacity: 0.92 }]}
           >
             <LinearGradient colors={[swatch.crimson700, swatch.wine800, swatch.green900]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
-            <GlassEdge radius={20} />
+            {flush ? null : <GlassEdge radius={20} />}
             <Snowfall height={64} count={14} subtle />
             <LightString count={20} size={5} style={styles.lights} />
             <View style={[styles.row, advent.phase !== 'invite' && { paddingLeft: 16 }]}>
@@ -201,7 +202,8 @@ const styles = StyleSheet.create({
   sleighMini: { position: 'absolute', fontSize: TYPE_SIZE.small },
   starMini: { position: 'absolute', fontSize: TYPE_SIZE.mini },
   wrap: {},
-  banner: { minHeight: 64, borderRadius: shapeRadius.group, borderCurve: 'continuous', overflow: 'hidden', justifyContent: 'center' },
+  banner: { minHeight: 64, overflow: 'hidden', justifyContent: 'center' },
+  rounded: { borderRadius: shapeRadius.group, borderCurve: 'continuous' },
   lights: { position: 'absolute', top: 0, left: 0, right: 0 },
   row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 8, paddingLeft: 44, paddingRight: 14 },
   title: { color: WHITE, fontSize: TYPE_SIZE.leadPlus, lineHeight: 24, ...FONT.bold },

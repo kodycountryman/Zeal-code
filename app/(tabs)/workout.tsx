@@ -1166,7 +1166,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
 
   // `/train?walkthrough=1` opens the walk-through on the workout in progress
   // (e.g. a session started elsewhere, like the Test Panel demos).
-  const routeParams = useLocalSearchParams<{ walkthrough?: string }>();
+  const routeParams = useLocalSearchParams<{ walkthrough?: string; start?: string }>();
   useEffect(() => {
     if (routeParams.walkthrough !== '1' || !tracking.isWorkoutActive || !tracking.activeWorkout) return;
     setWorkout(tracking.activeWorkout);
@@ -2338,6 +2338,13 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
       { label: 'Skip warm-up', onPress: beginWorkout },
     ]);
   }, [workout, ctx.warmUp, warmupHidden, warmupChecked.size, beginWorkout, tracking]);
+
+  // `/train?start=1` (Home's Start Workout) starts today's session as the button here does.
+  useEffect(() => {
+    if (routeParams.start !== '1' || !workout || isGenerating) return;
+    router.setParams({ start: undefined });
+    if (!tracking.isWorkoutActive) handleStartWorkout();
+  }, [routeParams.start, workout, isGenerating, tracking.isWorkoutActive, handleStartWorkout]);
 
   const finishWarmup = useCallback(() => {
     if (workout) setWarmupChecked(new Set(workout.warmup.map((_, i) => i)));

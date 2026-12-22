@@ -7,6 +7,8 @@ import Svg, { Polygon } from 'react-native-svg';
 import type { SharePage } from '@/components/share/ShareViewer';
 import { CARD_H, CARD_PAD_BOTTOM, CARD_PAD_TOP, CARD_PAD_X, CARD_W, CardHeader, Wordmark } from '@/components/share/shareParts';
 import PlanMedalArt, { PLAN_RIBBON } from '@/components/medals/PlanMedalArt';
+import MonthlyMedalArt from '@/components/medals/MonthlyMedalArt';
+import { medalTitle, type MonthlyKind, type MonthlyTier } from '@/services/monthlyChallenge';
 import AdventMedal, { ADVENT_RIBBON } from '@/components/advent/AdventMedal';
 import { MEDAL_TIERS, type MedalTier } from '@/services/adventChallenge';
 import { tierLabel, type PlanMedalMode, type PlanMedalTier } from '@/services/planMedals';
@@ -17,12 +19,23 @@ import { FONT, TYPE_SIZE } from '@/theme/type';
 
 export type ShareMedal =
   | { kind: 'plan'; tier: PlanMedalTier; mode: PlanMedalMode; planName: string; daysDone: number; daysTotal: number; pct: number }
+  | { kind: 'monthly'; challenge: MonthlyKind; month: string; tier: MonthlyTier; total: string }
   | { kind: 'advent'; tier: MedalTier; year: number; progress?: string };
 
 const HANG_SIZE = 220;
 const HANG_TOP = 150;
 
 function describe(m: ShareMedal) {
+  if (m.kind === 'monthly') {
+    return {
+      word: m.tier.charAt(0).toUpperCase() + m.tier.slice(1),
+      eyebrow: medalTitle(m),
+      name: m.challenge === 'run' ? 'Running challenge' : 'Workout challenge',
+      stat: m.total,
+      look: MEDAL_SHARE[m.tier],
+      ribbon: PLAN_RIBBON[m.challenge === 'run' ? 'run' : 'strength'],
+    };
+  }
   if (m.kind === 'plan') {
     return {
       word: tierLabel(m.tier),
@@ -45,6 +58,7 @@ function describe(m: ShareMedal) {
 }
 
 function Art({ medal, size, ribbon }: { medal: ShareMedal; size: number; ribbon: boolean }) {
+  if (medal.kind === 'monthly') return <MonthlyMedalArt kind={medal.challenge} month={medal.month} tier={medal.tier} size={size} />;
   return medal.kind === 'plan'
     ? <PlanMedalArt tier={medal.tier} mode={medal.mode} size={size} ribbon={ribbon} />
     : <AdventMedal tier={medal.tier} size={size} ribbon={ribbon} />;
@@ -87,8 +101,8 @@ export function medalSharePages(medal: ShareMedal): SharePage[] {
           <View style={styles.top}><CardHeader eyebrow={d.eyebrow} title={d.name} /></View>
           <View style={styles.washArt}><Art medal={medal} size={230} ribbon /></View>
           <View style={styles.washText}>
-            <Text style={styles.washTitle}>{d.word} medal</Text>
-            <Text style={styles.stat}>{d.stat}</Text>
+            <Text style={styles.washTitle}>{medal.kind === 'monthly' ? d.stat : `${d.word} medal`}</Text>
+            <Text style={styles.stat}>{medal.kind === 'monthly' ? `${d.word} medal` : d.stat}</Text>
           </View>
           <View style={styles.markCenter}><Wordmark /></View>
         </View>

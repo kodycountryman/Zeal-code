@@ -9,7 +9,7 @@
     "lint": "expo lint",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "audit:runs": "node scripts/audit/run-records-tests.js && node scripts/audit/run-walk-tests.js && node scripts/audit/voice-tests.js && node scripts/audit/session-graph-tests.js && node scripts/audit/advent-tests.js && node scripts/audit/route-planner-tests.js && node scripts/audit/route-guidance-tests.js",
+    "audit:runs": "node scripts/audit/run-records-tests.js && node scripts/audit/run-walk-tests.js && node scripts/audit/voice-tests.js && node scripts/audit/session-graph-tests.js && node scripts/audit/advent-tests.js && node scripts/audit/monthly-tests.js && node scripts/audit/route-planner-tests.js && node scripts/audit/route-guidance-tests.js",
     "check:release": "node scripts/check-release-flags.js",
     "eas-build-pre-install": "node scripts/check-release-flags.js --prepare-worker",
     "test:community": "node --test scripts/audit/community-switch.test.js scripts/audit/community-journal.test.js scripts/audit/community-links.test.js",

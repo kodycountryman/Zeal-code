@@ -1,4 +1,3 @@
-import { isHardWeek } from '@/services/planLoad';
 import { usePlanFinish } from '@/components/medals/usePlanFinish';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, Image, Modal, Pressable, Dimensions } from 'react-native';
@@ -6,10 +5,12 @@ import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import Drawer from '@/components/ui/Drawer';
-import Button from '@/components/Button';
 import Stat from '@/components/ui/Stat';
 import { GroupedSection, ListRow, MenuRow } from '@/components/drawers/GroupedList';
 import InsightsSegments from '@/components/insights/InsightsSegments';
+import Card from '@/components/ui/Card';
+import { Actions, ViewButton } from '@/components/home/HomeTodayCard';
+import { PlanFacts, PlanHero, PlanWeekStrip } from '@/components/plan/PlanOverview';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import PlanDayPreviewDrawer from '@/components/drawers/PlanDayPreviewDrawer';
 import PlanScheduleDrawer from '@/components/drawers/PlanScheduleDrawer';
@@ -31,8 +32,6 @@ import { drawerNative } from '@/theme/drawer';
 import { radius, space, radiusStep } from '@/theme/shape';
 import { confirm, notice } from '@/services/confirm';
 import { swatch } from '@/theme/palette';
-
-const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
 const EDITABLE_STYLES = ['Strength', 'Bodybuilding', 'CrossFit', 'HIIT', 'Mobility', 'Pilates', 'Low-Impact'];
 const EDITABLE_LEVELS = ['beginner', 'intermediate', 'advanced'];
@@ -59,13 +58,6 @@ function formatDateFull(dateStr: string): string {
     const d = new Date(dateStr + 'T00:00:00');
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   } catch { return dateStr; }
-}
-
-function getWeeksLeft(endDate: string): number {
-  const now = new Date();
-  const end = new Date(endDate + 'T00:00:00');
-  const diff = end.getTime() - now.getTime();
-  return Math.max(0, Math.ceil(diff / (7 * 24 * 60 * 60 * 1000)));
 }
 
 function getCurrentWeek(startDate: string): number {
@@ -100,7 +92,6 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
   const [previewDay, setPreviewDay] = useState<DayPrescription | null>(null);
   const [previewVisible, setPreviewVisible] = useState(false);
   const [fullPlanVisible, setFullPlanVisible] = useState(false);
-  const [recoveryDismissed, setRecoveryDismissed] = useState(false);
 
   // ── Edit mode state ──
   const [isEditMode, setIsEditMode] = useState(false);
@@ -389,7 +380,6 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
   const today = getTodayStr();
   const styleColor = WORKOUT_STYLE_COLORS[plan.style] ?? accent;
   const currentWeek = getCurrentWeek(plan.startDate);
-  const weeksLeft = getWeeksLeft(plan.endDate);
   const isPlanComplete = plan.endDate < today;
   const isPlanPaused = !!plan.pausedAt;
 
@@ -398,18 +388,6 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
     ? schedule.weeks.reduce((sum, w) => sum + w.days.filter(d => !d.is_rest).length, 0)
     : plan.daysPerWeek * plan.planLength;
   const completedCount = plan.completedDays?.length ?? 0;
-  const completedPct = totalTrainingDays > 0
-    ? Math.min(100, Math.round((completedCount / totalTrainingDays) * 100))
-    : 0;
-  // Time-elapsed progress: always reflects how far through the plan calendar we are
-  const planTotalCalendarDays = plan.is75Hard ? 75 : plan.planLength * 7;
-  const elapsedCalendarDays = Math.max(0, Math.min(
-    planTotalCalendarDays,
-    Math.floor((new Date().getTime() - new Date(plan.startDate + 'T00:00:00').getTime()) / (24 * 60 * 60 * 1000)) + 1,
-  ));
-  const elapsedPct = Math.round((elapsedCalendarDays / planTotalCalendarDays) * 100);
-  // Show whichever is higher: workouts done or time elapsed
-  const progressPct = Math.max(completedPct, elapsedPct);
   // Rate = completed / training days elapsed so far (days up to and including today)
   const daysElapsedTraining = schedule
     ? schedule.weeks.reduce((sum, w) => sum + w.days.filter(d => !d.is_rest && d.date <= today).length, 0)
@@ -442,7 +420,23 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
   );
 
   const isRunToday = todayPrescription?.activity_type === 'run';
-  const equipmentCount = plan.equipment ? Object.values(plan.equipment).filter(v => v > 0).length : 0;
+  const missedCount = plan.missedDays?.length ?? 0;
+  const onSchedule = Math.min(100, adherencePct);
+  const weekShown = Math.min(currentWeek, plan.planLength);
+  const phaseName = todayPrescription ? (PHASE_DISPLAY_NAMES[todayPrescription.phase as PlanPhase] ?? todayPrescription.phase) : null;
+  const todayDone = !!plan.completedDays?.includes(today);
+  const todayName = !todayPrescription ? '' : isRunToday
+    ? (todayPrescription.run_description ?? todayPrescription.session_type ?? 'Run')
+    : (todayPrescription.session_type || todayPrescription.style);
+  const onProgressTab = plan.is75Hard && activeTab === 2;
+
+  const viewDay = (day: DayPrescription) => { setPreviewDay(day); setPreviewVisible(true); };
+  const startToday = () => {
+    if (!isRunToday) tracking.ensureTodayWorkoutGenerated();
+    onClose();
+    const to = isRunToday ? '/run' : tracking.isWorkoutActive ? '/train' : '/train?mode=workout&start=1';
+    setTimeout(() => router.navigate(to), 350);
+  };
 
   return (
     <>
@@ -450,173 +444,107 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
       visible={visible}
       onClose={onClose}
       title="Active Plan"
-      onDone={isEditMode && activeTab === 1 ? handleSaveEdits : undefined}
+      onDone={isEditMode && !onProgressTab ? handleSaveEdits : undefined}
       doneDisabled={!hasChanges || isSaving}
       doneTestID="plan-edit-save"
-      headerExtra={
+      headerExtra={plan.is75Hard ? (
         <InsightsSegments
-          items={[
-            { key: '0', label: 'Upcoming' },
-            { key: '1', label: 'Details' },
-            ...(plan.is75Hard ? [{ key: '2', label: 'Progress' }] : []),
-          ]}
-          value={String(activeTab)}
-          onChange={(key) => setActiveTab(Number(key) as 0 | 1 | 2)}
+          items={[{ key: '0', label: 'Plan' }, { key: '2', label: 'Progress' }]}
+          value={onProgressTab ? '2' : '0'}
+          onChange={(key) => setActiveTab(Number(key) as 0 | 2)}
           testIDPrefix="plan-tab"
         />
-      }
+      ) : undefined}
       expand
       scrollResetKey={activeTab}
       groupedBackground
     >
-      {/* ═══ UPCOMING TAB ═══ */}
-      {activeTab === 0 ? (<>
-        {isPlanComplete ? (
-          <GroupedSection title="Plan Complete" footer={`${formatDateShort(plan.startDate)} → ${formatDateShort(plan.endDate)}`}>
-            <ListRow label={plan.name} icon="trophy" iconColor={SEMANTIC.success} />
-            {statRow([
-              { value: String(completedCount), label: 'days done', color: SEMANTIC.success },
-              { value: `${adherencePct}%`, label: 'adherence', color: SEMANTIC.success },
-              { value: String(plan.planLength), label: 'weeks', color: SEMANTIC.success },
-            ])}
-          </GroupedSection>
-        ) : (
-          <GroupedSection title={plan.name}>
-            <View style={styles.block}>
-              <View style={styles.between}>
-                <Text style={[text.body, { color: colors.text }]}>Week {currentWeek} of {plan.planLength}</Text>
-                <Text style={[text.footnote, { color: colors.textSecondary }]}>{weeksLeft}w left</Text>
+      {!onProgressTab ? (<>
+        <View style={styles.stack}>
+          <PlanHero
+            name={plan.name}
+            subtitle={isPlanComplete
+              ? `Plan complete · ${formatDateShort(plan.startDate)} to ${formatDateShort(plan.endDate)}`
+              : [`Week ${weekShown} of ${plan.planLength}`, isPlanPaused ? 'Paused' : phaseName].filter(Boolean).join(' · ')}
+            done={completedCount}
+            total={totalTrainingDays}
+            week={weekShown}
+            weeks={plan.planLength}
+            tint={styleColor}
+            stats={[
+              { key: 'done', value: String(completedCount), label: 'done', color: SEMANTIC.success, detail: `${totalTrainingDays - completedCount} workouts to go before ${formatDateFull(plan.endDate)}.` },
+              { key: 'missed', value: String(missedCount), label: 'missed', color: missedCount ? SEMANTIC.danger : colors.textSecondary, detail: missedRecovery?.message ?? 'Nothing missed so far.' },
+              { key: 'rate', value: `${onSchedule}%`, label: 'on schedule', color: styleColor, detail: `${completedCount} of the ${daysElapsedTraining} workouts planned up to today.` },
+            ]}
+          />
+
+          {!isPlanComplete && todayPrescription ? (
+            <Card>
+              <View style={styles.today}>
+                <View>
+                  <Text style={[text.footnote, { color: styleColor }]}>Today</Text>
+                  <Text style={[styles.todayTitle, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                    {todayPrescription.is_rest ? 'Rest day' : todayDone ? `${todayName} done` : todayName}
+                  </Text>
+                  <Text style={[text.subhead, { color: colors.textSecondary }]}>
+                    {todayPrescription.is_rest ? (todayPrescription.rest_suggestion || 'Recover and come back tomorrow.') : `${todayPrescription.target_duration} min`}
+                  </Text>
+                </View>
+                {todayPrescription.is_rest ? null : todayDone ? (
+                  <View style={styles.start}><ViewButton onView={() => viewDay(todayPrescription)} testID="plan-today" /></View>
+                ) : (
+                  <Actions
+                    onView={() => viewDay(todayPrescription)}
+                    onStart={startToday}
+                    label={isRunToday ? 'Go to Run' : tracking.isWorkoutActive ? 'Resume Workout' : 'Start Workout'}
+                    testID="plan-today"
+                  />
+                )}
               </View>
-              {bar(progressPct, styleColor)}
-              <Text style={[text.footnote, { color: colors.textSecondary }]}>{progressPct}% complete</Text>
+            </Card>
+          ) : null}
+
+          {selectedWeek ? (
+            <View style={styles.weekBlock}>
+              <PlanWeekStrip
+                days={selectedWeek.days}
+                today={today}
+                completed={plan.completedDays ?? []}
+                missed={plan.missedDays ?? []}
+                tint={styleColor}
+                onPick={viewDay}
+              />
+              {selectedWeek.notes ? <Text style={[text.footnote, styles.note, { color: colors.textSecondary }]}>{selectedWeek.notes}</Text> : null}
             </View>
-            {isPlanPaused ? (
-              <ListRow
-                label="Plan Paused"
-                subtitle={`Paused ${plan.pausedAt ? `on ${formatDateShort(plan.pausedAt)}` : ''}. Resume it from the Details tab.`}
-                icon="pause"
-                iconColor={SEMANTIC.info}
-              />
-            ) : null}
-            {missedRecovery && !recoveryDismissed ? (
-              <ListRow
-                label={plan.missedDays!.length === 1 ? '1 missed day' : `${plan.missedDays!.length} missed days`}
-                subtitle={missedRecovery.message}
-                icon="alert-triangle"
-                iconColor={SEMANTIC.warning}
-                trailing={
-                  <Pressable onPress={() => setRecoveryDismissed(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Dismiss">
-                    <PlatformIcon name="x" size={14} color={colors.textSecondary} />
-                  </Pressable>
-                }
-              />
-            ) : null}
-          </GroupedSection>
-        )}
-
-        {!isPlanComplete && todayPrescription ? (
-          <GroupedSection title="Today">
-            {todayPrescription.is_rest ? (
-              <ListRow label="Recovery Day" subtitle={todayPrescription.rest_suggestion || undefined} icon="moon" iconColor={colors.textSecondary} />
-            ) : (
-              <ListRow
-                label={isRunToday
-                  ? (todayPrescription.run_description ?? todayPrescription.session_type ?? 'Run')
-                  : (todayPrescription.session_type || todayPrescription.style)}
-                subtitle={`${todayPrescription.target_duration} min · ${PHASE_DISPLAY_NAMES[todayPrescription.phase as PlanPhase] ?? todayPrescription.phase}`}
-                icon={isRunToday ? 'figure-run' : 'dumbbell'}
-                iconColor={isRunToday ? SEMANTIC.info : styleColor}
-                chevron
-                onPress={() => { setPreviewDay(todayPrescription); setPreviewVisible(true); }}
-              />
-            )}
-          </GroupedSection>
-        ) : null}
-
-        {!isPlanComplete && todayPrescription && !todayPrescription.is_rest ? (
-          <View style={styles.cta}>
-            <Button
-              label={isRunToday ? "Start Today's Run" : "Start Today's Workout"}
-              onPress={() => {
-                if (!isRunToday) tracking.ensureTodayWorkoutGenerated();
-                onClose();
-                setTimeout(() => router.navigate(isRunToday ? '/run' : '/train'), 350);
-              }}
-              size="lg"
-              fullWidth
-            />
-          </View>
-        ) : null}
-
-        {selectedWeek ? (
-          <GroupedSection title="This week" footer={selectedWeek.notes || undefined}>
-            {selectedWeek.days.map((day, dIdx) => {
-              const isToday = day.date === today;
-              const isMissed = !day.is_rest && plan.missedDays?.includes(day.date);
-              const isCompleted = !day.is_rest && plan.completedDays?.includes(day.date);
-              const isRun = day.activity_type === 'run';
-              const weekday = DAY_LABELS[new Date(day.date + 'T00:00:00').getDay()] ?? `D${dIdx + 1}`;
-              const details = [
-                `${weekday}, ${formatDateShort(day.date)}`,
-                isToday ? 'Today' : null,
-                day.is_rest ? null : `${day.target_duration} min`,
-                !day.is_rest && day.is_deload_week ? 'Deload' : null,
-                // Running weeks scale effort; lifting weeks are normal, heavier or easy.
-                isRun && !day.is_deload_week && day.intensity_modifier > 0 && day.intensity_modifier < 0.9
-                  ? `~${Math.round(day.intensity_modifier * 100)}% effort` : null,
-                !isRun && !day.is_rest && day.phase === 'taper' ? 'Taper' : null,
-                !isRun && !day.is_rest && isHardWeek(day) ? 'Heavier' : null,
-                isCompleted ? 'Done' : isMissed ? 'Missed' : null,
-              ].filter(Boolean).join(' · ');
-              return (
-                <ListRow
-                  key={dIdx}
-                  label={day.is_rest ? 'Rest' : isRun ? (day.run_description ?? day.session_type ?? 'Run') : (day.session_type || day.style)}
-                  subtitle={details}
-                  icon={day.is_rest ? 'moon' : isCompleted ? 'check-circle' : isMissed ? 'x' : isRun ? 'figure-run' : 'dumbbell'}
-                  iconColor={isCompleted ? SEMANTIC.success : isMissed ? SEMANTIC.danger : isToday ? styleColor : colors.textSecondary}
-                  chevron={!day.is_rest}
-                  onPress={day.is_rest ? undefined : () => { setPreviewDay(day); setPreviewVisible(true); }}
-                />
-              );
-            })}
-          </GroupedSection>
-        ) : null}
+          ) : null}
+        </View>
 
         <GroupedSection>
           <ListRow label="View Full Workout Plan" icon="list-checks" chevron onPress={() => setFullPlanVisible(true)} />
         </GroupedSection>
-      </>) : null}
 
-      {/* ═══ DETAILS TAB ═══ */}
-      {activeTab === 1 ? (<>
-        {!isPlanComplete && completedCount > 0 ? (
-          <GroupedSection title="Adherence">
-            {statRow([
-              { value: String(completedCount), label: 'done', color: SEMANTIC.success },
-              { value: String(plan.missedDays?.length ?? 0), label: 'missed', color: plan.missedDays?.length ? SEMANTIC.danger : colors.textMuted },
-              { value: String(totalTrainingDays), label: 'total' },
-              { value: `${adherencePct}%`, label: 'rate', color: styleColor },
-            ])}
+        {isEditMode ? (
+          <GroupedSection title="Plan" footer={isSaving ? 'Rebuilding your plan…' : 'The checkmark saves your changes and rebuilds the plan.'}>
+            {editRow('Style', EDITABLE_STYLES, editStyle ?? plan.style, String, setEditStyle)}
+            <ListRow label="Goal" value={plan.goal} />
+            {editRow('Level', EDITABLE_LEVELS, editLevel ?? plan.experienceLevel, capitalize, setEditLevel)}
+            {editRow('Days per week', EDITABLE_DAYS, editDaysPerWeek ?? plan.daysPerWeek, (v) => `${v} days`, setEditDaysPerWeek)}
+            {editRow('Duration', EDITABLE_DURATIONS, editDuration ?? plan.sessionDuration, (v) => `${v} min`, setEditDuration)}
           </GroupedSection>
-        ) : null}
-
-        <GroupedSection title="Plan" footer={isSaving ? 'Rebuilding your plan…' : isEditMode ? 'The checkmark saves your changes and rebuilds the plan.' : undefined}>
-          {editRow('Style', EDITABLE_STYLES, editStyle ?? plan.style, String, setEditStyle)}
-          <ListRow label="Goal" value={plan.goal} />
-          {editRow('Level', EDITABLE_LEVELS, editLevel ?? plan.experienceLevel, capitalize, setEditLevel)}
-          {editRow('Days per week', EDITABLE_DAYS, editDaysPerWeek ?? plan.daysPerWeek, (v) => `${v} days`, setEditDaysPerWeek)}
-          {editRow('Duration', EDITABLE_DURATIONS, editDuration ?? plan.sessionDuration, (v) => `${v} min`, setEditDuration)}
-          {plan.equipment !== undefined ? <ListRow label="Equipment" value={equipmentCount === 0 ? 'Bodyweight' : `${equipmentCount} items`} /> : null}
-        </GroupedSection>
-
-        <GroupedSection title="Schedule">
-          <ListRow label="Start" value={formatDateShort(plan.startDate)} />
-          <ListRow label="End" value={formatDateFull(plan.endDate)} />
-          <ListRow label="Weeks left" value={`${weeksLeft} weeks`} />
-          {schedule ? <ListRow label="Total training days" value={String(schedule.total_training_days)} /> : null}
-          {schedule ? <ListRow label="Total rest days" value={String(schedule.total_rest_days)} /> : null}
-        </GroupedSection>
+        ) : (
+          <View style={styles.facts}>
+            <PlanFacts
+              facts={[
+                { label: 'Goal', value: plan.goal },
+                { label: 'Style', value: plan.style },
+                { label: 'Level', value: capitalize(plan.experienceLevel) },
+                { label: 'Each week', value: `${plan.daysPerWeek} days` },
+                { label: 'Each session', value: `${plan.sessionDuration} min` },
+                { label: 'Ends', value: formatDateFull(plan.endDate) },
+              ]}
+            />
+          </View>
+        )}
 
         {isEditMode ? (
           <>
@@ -764,7 +692,13 @@ const styles = StyleSheet.create({
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   track: { height: 6, borderRadius: radius.bar, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.bar },
-  cta: { marginBottom: drawerNative.sectionGap },
+  stack: { gap: space[3], marginBottom: drawerNative.sectionGap },
+  today: { gap: space[3] },
+  todayTitle: { fontSize: TYPE_SIZE.display, fontFamily: 'Outfit_800ExtraBold' },
+  start: { flexDirection: 'row' },
+  weekBlock: { gap: space[2] },
+  note: { paddingHorizontal: space[3] },
+  facts: { marginBottom: drawerNative.sectionGap },
   barLabel: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   flex: { flex: 1 },
   heatmap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[1] },

@@ -6,6 +6,7 @@ import ZealTabBar from '@/components/dock/ZealTabBar';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { ConnectedPaywallModal } from '@/components/PaywallModal';
 import PlanMedalHost from '@/components/medals/PlanMedalHost';
+import MonthlyMedalHost from '@/components/medals/MonthlyMedalHost';
 import PlanSheets from '@/components/plan/PlanSheets';
 import ZealTipBanner from '@/components/ZealTipBanner';
 import { ToastHost } from '@/components/ui';
@@ -112,6 +113,7 @@ function TabsWithPaywall() {
       </Tabs>
       <ConnectedPaywallModal />
       <PlanMedalHost />
+      <MonthlyMedalHost />
       <ZealTipBanner />
       <ToastHost />
       <HealthImportReviewDrawer />
