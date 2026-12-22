@@ -70,18 +70,13 @@ sub-header layout (live status indicators, "Run Complete" title) — NOT
 </GlassCard>
 ```
 
-**GlassCard internals (do not change):**
-| Property | Value |
-|----------|-------|
-| `borderRadius` | 26 |
-| `borderWidth` | 1 |
-| `borderColor` dark | `rgba(255,255,255,0.09)` |
-| `borderColor` light | `rgba(0,0,0,0.07)` |
-| bg `glass` dark | `rgba(38,38,38,0.96)` + BlurView intensity 62 |
-| bg `glass` light | `rgba(255,255,255,0.76)` + BlurView intensity 36 |
-| bg `solid` | `colors.card` |
+### Shared tinted glass
 
-**Drawers** (Settings, AboutMe, AthleteProfile, etc.) use plain `View` with `backgroundColor: colors.card` — not GlassCard. GlassCard is for home screen cards only.
+- Use the same theme tint for glass cards across Home, Train, Workout, Run and other screens. This includes the Run start card and personal record tiles.
+- Use the shared `Card` shell or `GlassCard` with `shell`. Keep the finish in `theme/card.ts` and `components/GlassCard.tsx`. Avoid screen-specific overrides and extra tint layers.
+- Preserve artwork, theme accents, solid variants and platform fallbacks. Check that the tint stays consistent through Home → Train → Run → Home.
+
+**Drawers** (Settings, AboutMe, AthleteProfile, etc.) use plain `View` with `backgroundColor: colors.card`.
 
 ---
 

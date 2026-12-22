@@ -2,7 +2,7 @@
 // chip + details, then the buttons inside the card). With no plan it is just the title and buttons.
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { GlassView } from '@/modules/zeal-glass-view/src';
+import GlassCard from '@/components/GlassCard';
 import Chip from '@/components/Chip';
 import { useZealTheme } from '@/context/AppContext';
 import { radius, space, text } from '@/theme';
@@ -45,10 +45,10 @@ function details(day: DayPrescription, units: RunUnits): string {
 }
 
 export default function RunPlanCard({ label, context, title, planName, day, units, note, meta, intervals, children, testID = 'run-plan-card' }: Props) {
-  const { colors, isDark } = useZealTheme();
+  const { colors } = useZealTheme();
   const line = meta ?? (day ? details(day, units) : '');
   return (
-    <GlassView intensity={isDark ? 70 : 55} tint={isDark ? 'dark' : 'light'} style={styles.card}>
+    <GlassCard shell radius={radius.toast}>
       <View style={styles.top} testID={testID}>
         {label ? (
           <View style={styles.labelRow}>
@@ -69,12 +69,11 @@ export default function RunPlanCard({ label, context, title, planName, day, unit
         {intervals ? <Text style={[text.footnote, { color: colors.textSecondary }]} numberOfLines={1}>{intervals}</Text> : null}
       </View>
       <View style={styles.actions}>{children}</View>
-    </GlassView>
+    </GlassCard>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.toast, overflow: 'hidden' },
   top: { paddingHorizontal: space[4], paddingTop: space[4], paddingBottom: space[3], gap: space[2] },
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   label: { flex: 1 },
