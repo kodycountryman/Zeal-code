@@ -1,6 +1,10 @@
 import { EASY_WEEK_DURATION } from '@/services/planLoad';
-import { isHardRun, runWeekMiles, shareRunMiles } from '@/services/runMileage';
-import { type PlanGoal, type PlanPhase, type PlanLength, type ExperienceLevel, type PhaseWeek, type WeeklyTemplate, type RunType, type RunPlanConfig, RUN_PLAN_CONFIGS, isRunPlanGoal, buildHybridWeeklyTemplate, HYBRID_STRENGTH_ROTATIONS, getPhaseStructure, EXPERIENCE_MODIFIERS, REST_DAY_SUGGESTIONS, EVENT_TAPER_WEEKS, EVENT_SPECIFIC_MODIFICATIONS, VOLUME_GUARDRAILS, MISSED_DAY_RULES } from '@/services/planConstants';
+import { runWeekMiles, shareRunMiles } from '@/services/runMileage';
+import { paceTable, type RecentRun } from '@/services/runPaces';
+import { runDay, runLabel, runTypesForWeek, runWeekPlaces } from '@/services/runWorkouts';
+import { repTargetsByWeek, type RepTargets } from '@/services/planReps';
+import { eventDays, eventPlanFor, eventWeek, meetDay, meetSession, type EventPlan } from '@/services/eventPlans';
+import { type PlanGoal, type PlanPhase, type PlanLength, type ExperienceLevel, type PhaseWeek, type WeeklyTemplate, type RunType, type RunPlanConfig, type HybridSlot, eventTaperWeeks, RUN_PLAN_CONFIGS, isRunPlanGoal, buildHybridWeeklyTemplate, HYBRID_STRENGTH_ROTATIONS, getPhaseStructure, EXPERIENCE_MODIFIERS, REST_DAY_SUGGESTIONS, EVENT_SPECIFIC_MODIFICATIONS, VOLUME_GUARDRAILS, MISSED_DAY_RULES } from '@/services/planConstants';
 
 
 export interface DayPrescription {
@@ -19,7 +23,10 @@ export interface DayPrescription {
   rest_suggestion: string;
   notes: string;
   is_deload_week: boolean;
+  /** The event itself, on the plan's last day: "Marathon". */
   event_milestone?: string;
+  /** Custom lifting days: this week's reps for each kind of lift. Missing on plans made before Phase 27 Wave 2. */
+  rep_targets?: RepTargets;
   // ── Run-specific fields (populated only for run-mode plans) ────────────
   /** Activity type: 'strength' | 'run' | 'rest' — defaults to 'strength' on existing plans */
   activity_type?: 'strength' | 'run' | 'rest' | 'cross_train';
@@ -111,7 +118,10 @@ function buildWeeklyTemplate(
   const restDays = totalDays - daysPerWeek;
 
   const trainingDayIndices: number[] = [];
-  if (daysPerWeek <= 3) {
+  if (daysPerWeek <= 3 && style === 'Running') {
+    // The long run (or the race) is the last day of the week.
+    trainingDayIndices.push(...[1, 3, 6].slice(3 - daysPerWeek));
+  } else if (daysPerWeek <= 3) {
     const spread = [1, 3, 5];
     for (let i = 0; i < daysPerWeek; i++) {
       trainingDayIndices.push(spread[i]);
@@ -265,10 +275,10 @@ function applyEventModifications(
   if (events.length === 0 || events.includes('No specific event')) return phaseWeeks;
 
   const primaryEvent = events[0];
-  const taperWeeks = EVENT_TAPER_WEEKS[primaryEvent] ?? 0;
+  const taperWeeks = eventTaperWeeks(primaryEvent, planLength);
   const mods = EVENT_SPECIFIC_MODIFICATIONS[primaryEvent];
 
-  if (taperWeeks > 0 && phaseWeeks.length > taperWeeks + 1) {
+  if (taperWeeks > 0) {
     for (let i = phaseWeeks.length - taperWeeks; i < phaseWeeks.length; i++) {
       phaseWeeks[i] = {
         ...phaseWeeks[i],
@@ -276,7 +286,7 @@ function applyEventModifications(
         volume_modifier: 0.55 + (phaseWeeks.length - i - 1) * 0.05,
         intensity_modifier: 0.80,
         is_deload: false,
-        notes: `Taper week ${i - (phaseWeeks.length - taperWeeks) + 1} — ${mods?.notes ?? 'Reduce volume, maintain intensity'}`,
+        notes: i === phaseWeeks.length - 1 ? 'Event week: short and easy, so you show up fresh' : 'Less work at the same effort, so the rest pays off',
       };
     }
   }
@@ -352,6 +362,7 @@ export function generatePlanSchedule(input: PlanGenerationInput): GeneratedPlanS
   const cycle = input.style === 'Running' || hyroxRace ? null
     : (trainingSplit && SPLIT_NAME_TO_ROTATION[trainingSplit])
       || getSplitRotation(input.style, input.daysPerWeek, input.goal);
+  const repTargets = repTargetsByWeek(input.style, input.experienceLevel, phaseWeeks);
   let turn = 0;
   const nextSession = (weekly: string) => (cycle ? cycle[turn++ % cycle.length] : weekly);
 
@@ -385,6 +396,7 @@ export function generatePlanSchedule(input: PlanGenerationInput): GeneratedPlanS
             rest_suggestion: '',
             notes: `Deload — ${pw.notes}`,
             is_deload_week: true,
+            ...(repTargets[w] ? { rep_targets: repTargets[w] } : {}),
           });
           totalTraining++;
         } else if (tmpl.is_rest) {
@@ -421,6 +433,7 @@ export function generatePlanSchedule(input: PlanGenerationInput): GeneratedPlanS
           rest_suggestion: '',
           notes: pw.notes,
           is_deload_week: false,
+          ...(repTargets[w] ? { rep_targets: repTargets[w] } : {}),
         });
         totalTraining++;
       }
@@ -573,93 +586,6 @@ export function generate75HardSchedule(input: PlanGenerationInput): GeneratedPla
 // RUN PLAN GENERATION
 // ═══════════════════════════════════════════════════════════════════════
 
-/**
- * Pace reference (seconds per mile) for each run type, derived from the
- * user's current 5K pace or fitness level. These are coarse defaults —
- * the app can refine with per-user data over time.
- *
- * Default assumes an intermediate runner with a 10:00/mi easy pace.
- */
-interface PaceTable {
-  easy_min: number;
-  easy_max: number;
-  tempo_min: number;
-  tempo_max: number;
-  threshold_min: number;
-  threshold_max: number;
-  interval_min: number;
-  interval_max: number;
-  long_min: number;
-  long_max: number;
-  recovery_min: number;
-  recovery_max: number;
-  race_pace: number;
-}
-
-/** Default pace tables (sec/mile) per experience level, for open-ended run plans. */
-const DEFAULT_PACE_TABLES: Record<ExperienceLevel, PaceTable> = {
-  beginner: {
-    easy_min: 660, easy_max: 780,           // 11:00-13:00
-    tempo_min: 540, tempo_max: 600,         // 9:00-10:00
-    threshold_min: 510, threshold_max: 570, // 8:30-9:30
-    interval_min: 480, interval_max: 540,   // 8:00-9:00
-    long_min: 720, long_max: 840,           // 12:00-14:00
-    recovery_min: 780, recovery_max: 900,   // 13:00-15:00
-    race_pace: 600,                          // 10:00
-  },
-  intermediate: {
-    easy_min: 540, easy_max: 660,           // 9:00-11:00
-    tempo_min: 450, tempo_max: 510,         // 7:30-8:30
-    threshold_min: 420, threshold_max: 480, // 7:00-8:00
-    interval_min: 390, interval_max: 450,   // 6:30-7:30
-    long_min: 600, long_max: 720,           // 10:00-12:00
-    recovery_min: 660, recovery_max: 780,   // 11:00-13:00
-    race_pace: 510,                          // 8:30
-  },
-  advanced: {
-    easy_min: 450, easy_max: 540,           // 7:30-9:00
-    tempo_min: 390, tempo_max: 420,         // 6:30-7:00
-    threshold_min: 360, threshold_max: 390, // 6:00-6:30
-    interval_min: 330, interval_max: 390,   // 5:30-6:30
-    long_min: 480, long_max: 600,           // 8:00-10:00
-    recovery_min: 540, recovery_max: 660,   // 9:00-11:00
-    race_pace: 420,                          // 7:00
-  },
-};
-
-/**
- * Compute a pace table derived from the user's target race time.
- * Falls back to DEFAULT_PACE_TABLES[experience] when no target provided.
- */
-function computePaceTable(
-  experience: ExperienceLevel,
-  targetPaceSecPerMile?: number,
-): PaceTable {
-  if (!targetPaceSecPerMile || targetPaceSecPerMile <= 0) {
-    return DEFAULT_PACE_TABLES[experience];
-  }
-  // Base training paces off the target race pace using standard offsets:
-  //   easy = race + 90-120s, tempo = race + 20-40s, threshold = race + 5-20s,
-  //   intervals = race - 10 to + 10s, long = race + 120-150s,
-  //   recovery = race + 150-180s.
-  const p = targetPaceSecPerMile;
-  return {
-    easy_min: p + 90,
-    easy_max: p + 120,
-    tempo_min: p + 20,
-    tempo_max: p + 40,
-    threshold_min: p + 5,
-    threshold_max: p + 20,
-    interval_min: p - 10,
-    interval_max: p + 10,
-    long_min: p + 120,
-    long_max: p + 150,
-    recovery_min: p + 150,
-    recovery_max: p + 180,
-    race_pace: p,
-  };
-}
-
 /** Map a session_type label (from getSplitRotation) to its RunType. */
 function sessionTypeToRunType(sessionType: string): RunType {
   const s = sessionType.toLowerCase();
@@ -676,61 +602,20 @@ function sessionTypeToRunType(sessionType: string): RunType {
   return 'easy';
 }
 
-/** The run types of a week as it will be run: recovery weeks are all easy, and race week is easy apart from the race. */
-function runTypesForWeek(planned: RunType[], isRecoveryWeek: boolean, isRaceWeek: boolean): RunType[] {
-  const lastIdx = planned.lastIndexOf('long_run');
-  return planned.map((type, i) => {
-    if (isRaceWeek && i === lastIdx) return 'race';
-    if (isRecoveryWeek && isHardRun(type)) return 'easy';
-    // Nothing hard in the run before the race.
-    if (isRaceWeek && i === lastIdx - 1 && isHardRun(type)) return 'easy';
-    return type;
-  });
-}
-
-/** Build a short human-readable description of a run prescription. */
-function buildRunDescription(runType: RunType, distanceMiles: number, paceSecPerMile: number): string {
-  const paceTotal = Math.round(paceSecPerMile);
-  const paceMin = Math.floor(paceTotal / 60);
-  const paceSec = paceTotal % 60;
-  const paceStr = `${paceMin}:${String(paceSec).padStart(2, '0')}/mi`;
-  const distStr = Number.isInteger(distanceMiles) && distanceMiles >= 10
-    ? `${distanceMiles} mi`
-    : `${distanceMiles.toFixed(1)} mi`;
-  switch (runType) {
-    case 'easy': return `${distStr} easy @ ${paceStr}`;
-    case 'recovery': return `${distStr} recovery @ ${paceStr}`;
-    case 'tempo': return `${distStr} tempo @ ${paceStr}`;
-    case 'threshold': return `${distStr} threshold @ ${paceStr}`;
-    case 'interval': return `${distStr} w/ intervals`;
-    case 'long_run': return `${distStr} long run @ ${paceStr}`;
-    case 'fartlek': return `${distStr} fartlek`;
-    case 'hill_repeats': return `${distStr} w/ hill repeats`;
-    case 'progression': return `${distStr} progression @ ${paceStr}`;
-    case 'race': return `${distStr} race day`;
-    case 'race_pace': return `${distStr} @ race pace ${paceStr}`;
-    default: return `${distStr} @ ${paceStr}`;
-  }
-}
-
-/** Translate a target distance at a given pace into expected duration in minutes. */
-function estimateRunDurationMinutes(distanceMiles: number, paceSecPerMile: number): number {
-  const secs = distanceMiles * paceSecPerMile;
-  return Math.round(secs / 60);
-}
-
 export interface GenerateRunPlanInput extends PlanGenerationInput {
-  /** Optional target pace (seconds per mile) to calibrate prescriptions. */
+  /** The pace the goal time needs (seconds per mile). Sets race pace. */
   targetPaceSecPerMile?: number;
+  /** A recent run or race. Sets every training pace. */
+  recentRun?: RecentRun;
   /** Optional runner-supplied starting weekly mileage override. */
   startingWeeklyMiles?: number;
 }
 
 /** What a run plan really adds up to, for the builder to quote: first week, biggest week and longest run, in miles. */
-export function runPlanMiles(cfg: RunPlanConfig, experienceLevel: ExperienceLevel, daysPerWeek: number): { start: number; peak: number; long: number } {
+export function runPlanMiles(cfg: RunPlanConfig, experienceLevel: ExperienceLevel, daysPerWeek: number, weeksLong: number = cfg.defaultWeeks): { start: number; peak: number; long: number } {
   const weeks = generateRunPlanSchedule({
     goal: cfg.id, style: 'Running', event: cfg.event ? [cfg.event] : [], daysPerWeek, sessionDuration: 60,
-    experienceLevel, planLength: cfg.defaultWeeks as PlanLength, startDate: '2026-01-05', trainingSplit: 'Running',
+    experienceLevel, planLength: weeksLong, startDate: '2026-01-05', trainingSplit: 'Running',
   }).weeks.map((w) => w.days.filter((d) => d.activity_type === 'run' && d.run_type !== 'race'));
   const totals = weeks.map((runs) => runs.reduce((n, d) => n + (d.target_distance_miles ?? 0), 0));
   const longs = weeks.flat().filter((d) => d.run_type === 'long_run').map((d) => d.target_distance_miles ?? 0);
@@ -772,12 +657,13 @@ export function generateRunPlanSchedule(input: GenerateRunPlanInput): GeneratedP
   const milesByWeek = runWeekMiles({
     phases: schedule.weeks.map((w) => w.phase_week), cfg, level, runDays: input.daysPerWeek, startingWeeklyMiles: input.startingWeeklyMiles,
   });
-  const paceTable = computePaceTable(level, input.targetPaceSecPerMile);
+  const paces = paceTable({ level, raceMiles: cfg.raceDistanceMiles, goalPace: input.targetPaceSecPerMile, recentRun: input.recentRun });
+  const places = runWeekPlaces(schedule.weeks.map((w) => w.phase_week), cfg.raceDistanceMiles !== null);
 
   schedule.weeks.forEach((week, weekIdx) => {
-    const isRaceWeek = cfg.raceDistanceMiles !== null && weekIdx === schedule.weeks.length - 1;
+    const place = places[weekIdx];
     const planned = week.days.filter((d) => !d.is_rest).map((d) => sessionTypeToRunType(d.session_type));
-    const types = runTypesForWeek(planned, week.is_deload, isRaceWeek);
+    const types = runTypesForWeek(planned, place, cfg);
     const distances = shareRunMiles(types, milesByWeek[weekIdx], cfg.raceDistanceMiles);
     let runIdx = -1;
     for (const day of week.days) {
@@ -785,76 +671,12 @@ export function generateRunPlanSchedule(input: GenerateRunPlanInput): GeneratedP
         day.activity_type = 'rest';
         continue;
       }
-      day.activity_type = 'run';
-
       runIdx += 1;
-      const runType = types[runIdx];
-      if (runType === 'easy' && planned[runIdx] !== 'easy') day.session_type = 'Easy Run';
-      const distanceMiles = distances[runIdx];
-
-      // Compute target pace range
-      let paceMin: number;
-      let paceMax: number;
-      switch (runType) {
-        case 'easy':         paceMin = paceTable.easy_min;       paceMax = paceTable.easy_max;       break;
-        case 'recovery':     paceMin = paceTable.recovery_min;   paceMax = paceTable.recovery_max;   break;
-        case 'tempo':        paceMin = paceTable.tempo_min;      paceMax = paceTable.tempo_max;      break;
-        case 'threshold':    paceMin = paceTable.threshold_min;  paceMax = paceTable.threshold_max;  break;
-        case 'interval':     paceMin = paceTable.interval_min;   paceMax = paceTable.interval_max;   break;
-        case 'long_run':     paceMin = paceTable.long_min;       paceMax = paceTable.long_max;       break;
-        case 'race':         paceMin = paceTable.race_pace;      paceMax = paceTable.race_pace;      break;
-        case 'fartlek':      paceMin = paceTable.threshold_min;  paceMax = paceTable.easy_max;       break;
-        case 'hill_repeats': paceMin = paceTable.interval_min;   paceMax = paceTable.tempo_max;      break;
-        case 'progression':  paceMin = paceTable.tempo_min;      paceMax = paceTable.easy_max;       break;
-        case 'race_pace':    paceMin = paceTable.race_pace - 10; paceMax = paceTable.race_pace + 10; break;
-        default:             paceMin = paceTable.easy_min;       paceMax = paceTable.easy_max;       break;
-      }
-
-      const middlePace = Math.round((paceMin + paceMax) / 2);
-
-      day.run_type = runType;
-      day.target_distance_miles = distanceMiles;
-      day.target_pace_min_sec_per_mile = paceMin;
-      day.target_pace_max_sec_per_mile = paceMax;
-      day.target_duration = estimateRunDurationMinutes(distanceMiles, middlePace);
-      day.run_description = buildRunDescription(runType, distanceMiles, middlePace);
-
-      // Intervals get a structured spec
-      if (runType === 'interval') {
-        day.intervals = {
-          warmup_minutes: 10,
-          cooldown_minutes: 10,
-          repeats: [{
-            work_distance_meters: 400,
-            recovery_seconds: 90,
-            count: 6,
-            target_pace_sec_per_mile: paceTable.interval_min,
-            description: '6 × 400m @ 5K pace w/ 90s recovery',
-          }],
-        };
-      } else if (runType === 'hill_repeats') {
-        day.intervals = {
-          warmup_minutes: 10,
-          cooldown_minutes: 10,
-          repeats: [{
-            work_seconds: 60,
-            recovery_seconds: 90,
-            count: 8,
-            description: '8 × 60s hill repeats, jog down recovery',
-          }],
-        };
-      } else if (runType === 'fartlek') {
-        day.intervals = {
-          warmup_minutes: 10,
-          cooldown_minutes: 10,
-          repeats: [{
-            work_seconds: 60,
-            recovery_seconds: 60,
-            count: 8,
-            description: '8 × 1min hard / 1min easy',
-          }],
-        };
-      }
+      const type = types[runIdx];
+      Object.assign(day, runDay({ type, miles: distances[runIdx], paces, cfg, level, place, hasGoal: !!input.targetPaceSecPerMile }), {
+        activity_type: 'run', session_type: runLabel(type),
+      });
+      if (type === 'race') day.event_milestone = runningInput.event[0];
     }
   });
 
@@ -865,24 +687,6 @@ export function generateRunPlanSchedule(input: GenerateRunPlanInput): GeneratedP
 // ═══════════════════════════════════════════════════════════════════════
 // HYBRID PLAN GENERATION (lift + run)
 // ═══════════════════════════════════════════════════════════════════════
-
-/** Map a RunType to the (paceMin, paceMax) range from a PaceTable. */
-function paceRangeForRunType(runType: RunType, paceTable: PaceTable): { min: number; max: number } {
-  switch (runType) {
-    case 'easy':         return { min: paceTable.easy_min,       max: paceTable.easy_max };
-    case 'recovery':     return { min: paceTable.recovery_min,   max: paceTable.recovery_max };
-    case 'tempo':        return { min: paceTable.tempo_min,      max: paceTable.tempo_max };
-    case 'threshold':    return { min: paceTable.threshold_min,  max: paceTable.threshold_max };
-    case 'interval':     return { min: paceTable.interval_min,   max: paceTable.interval_max };
-    case 'long_run':     return { min: paceTable.long_min,       max: paceTable.long_max };
-    case 'race':         return { min: paceTable.race_pace,      max: paceTable.race_pace };
-    case 'fartlek':      return { min: paceTable.threshold_min,  max: paceTable.easy_max };
-    case 'hill_repeats': return { min: paceTable.interval_min,   max: paceTable.tempo_max };
-    case 'progression':  return { min: paceTable.tempo_min,      max: paceTable.easy_max };
-    case 'race_pace':    return { min: paceTable.race_pace - 10, max: paceTable.race_pace + 10 };
-    default:             return { min: paceTable.easy_min,       max: paceTable.easy_max };
-  }
-}
 
 export interface GenerateHybridPlanInput extends PlanGenerationInput {
   /** Run goal driving the run side of the hybrid plan. */
@@ -895,10 +699,16 @@ export interface GenerateHybridPlanInput extends PlanGenerationInput {
   strengthDays: number;
   /** How many run days per week. */
   runDays: number;
-  /** Target race pace (sec/mile) — calibrates run prescriptions. */
+  /** The pace the goal time needs (sec/mile). Sets race pace. */
   targetPaceSecPerMile?: number;
+  /** A recent run or race. Sets every training pace. */
+  recentRun?: RecentRun;
   /** Override starting weekly mileage. */
   startingWeeklyMiles?: number;
+  /** A week laid out for an event, long run last. Without it the usual hybrid week is used. */
+  template?: HybridSlot[];
+  /** The run goal's race isn't the event (an obstacle race), so nothing ends in it. */
+  withoutRace?: boolean;
 }
 
 /**
@@ -927,7 +737,9 @@ export function generateHybridPlanSchedule(input: GenerateHybridPlanInput): Gene
   __DEV__ && console.log('[PlanEngine] Strength:', input.strengthStyle, input.strengthSplit, `${input.strengthDays}d/wk`);
   __DEV__ && console.log('[PlanEngine] Run:', input.runGoal, `${input.runDays}d/wk`);
 
-  const runCfg = RUN_PLAN_CONFIGS[input.runGoal];
+  const runCfg: RunPlanConfig = input.withoutRace
+    ? { ...RUN_PLAN_CONFIGS[input.runGoal], raceDistanceMiles: null }
+    : RUN_PLAN_CONFIGS[input.runGoal];
 
   // Phase structure driven by run goal (the race drives periodization)
   let phaseWeeks = getPhaseStructure(input.planLength, input.runGoal);
@@ -936,7 +748,7 @@ export function generateHybridPlanSchedule(input: GenerateHybridPlanInput): Gene
   phaseWeeks = applyExperienceModifiers(phaseWeeks, input.experienceLevel);
 
   // Weekly template — which day-of-week gets which activity
-  const template = buildHybridWeeklyTemplate(
+  const template = input.template ?? buildHybridWeeklyTemplate(
     input.strengthDays,
     input.runDays,
     input.strengthSplit,
@@ -954,7 +766,11 @@ export function generateHybridPlanSchedule(input: GenerateHybridPlanInput): Gene
   const rotation = HYBRID_STRENGTH_ROTATIONS[input.strengthSplit] ?? ['Full Body'];
   const rotates = input.strengthDays < rotation.length;
   let liftTurn = 0;
-  const paceTable = computePaceTable(input.experienceLevel, input.targetPaceSecPerMile);
+  const paces = paceTable({
+    level: input.experienceLevel, raceMiles: runCfg.raceDistanceMiles, goalPace: input.targetPaceSecPerMile, recentRun: input.recentRun,
+  });
+  const places = runWeekPlaces(phaseWeeks, runCfg.raceDistanceMiles !== null);
+  const repTargets = repTargetsByWeek(input.strengthStyle, input.experienceLevel, phaseWeeks);
 
   const weeks: WeekSchedule[] = [];
   let totalTraining = 0;
@@ -965,8 +781,8 @@ export function generateHybridPlanSchedule(input: GenerateHybridPlanInput): Gene
     const pw = phaseWeeks[w];
     phasesUsed.add(pw.phase);
     const weekStartDate = addDays(input.startDate, w * 7);
-    const isRaceWeek = runCfg.raceDistanceMiles !== null && w === phaseWeeks.length - 1;
-    const runTypes = runTypesForWeek(plannedRuns, pw.is_deload, isRaceWeek);
+    const place = places[w];
+    const runTypes = runTypesForWeek(plannedRuns, place, runCfg);
     const distances = shareRunMiles(runTypes, milesByWeek[w], runCfg.raceDistanceMiles);
     let runIdx = -1;
     const days: DayPrescription[] = [];
@@ -997,7 +813,7 @@ export function generateHybridPlanSchedule(input: GenerateHybridPlanInput): Gene
       }
 
       if (slot.activity_type === 'strength') {
-        const durationMultiplier = pw.is_deload ? 0.7 : 1;
+        const durationMultiplier = place.isRecovery || place.isTaper ? EASY_WEEK_DURATION : 1;
         days.push({
           day_of_week: d,
           week_number: pw.week_number,
@@ -1006,6 +822,7 @@ export function generateHybridPlanSchedule(input: GenerateHybridPlanInput): Gene
           style: input.strengthStyle,
           session_type: rotates ? rotation[liftTurn++ % rotation.length] : slot.strength_session ?? 'Full Body',
           target_duration: Math.round(input.sessionDuration * durationMultiplier),
+          session_minutes: input.sessionDuration,
           volume_modifier: pw.volume_modifier,
           intensity_modifier: pw.intensity_modifier,
           is_rest: false,
@@ -1013,6 +830,7 @@ export function generateHybridPlanSchedule(input: GenerateHybridPlanInput): Gene
           notes: pw.is_deload ? `Deload — ${pw.notes}` : pw.notes,
           is_deload_week: pw.is_deload,
           activity_type: 'strength',
+          ...(repTargets[w] ? { rep_targets: repTargets[w] } : {}),
         });
         totalTraining++;
         continue;
@@ -1021,19 +839,13 @@ export function generateHybridPlanSchedule(input: GenerateHybridPlanInput): Gene
       // Run slot
       runIdx += 1;
       const runType = runTypes[runIdx];
-      const distanceMiles = distances[runIdx];
-
-      const { min: paceMin, max: paceMax } = paceRangeForRunType(runType, paceTable);
-      const middlePace = Math.round((paceMin + paceMax) / 2);
-
-      const dayPrescription: DayPrescription = {
+      days.push({
         day_of_week: d,
         week_number: pw.week_number,
         date: dayDate,
         phase: pw.phase,
         style: 'Running',
-        session_type: runType.replace('_', ' '),
-        target_duration: estimateRunDurationMinutes(distanceMiles, middlePace),
+        session_type: runLabel(runType),
         volume_modifier: pw.volume_modifier,
         intensity_modifier: pw.intensity_modifier,
         is_rest: false,
@@ -1041,50 +853,11 @@ export function generateHybridPlanSchedule(input: GenerateHybridPlanInput): Gene
         notes: pw.is_deload ? 'Deload — all easy effort' : pw.notes,
         is_deload_week: pw.is_deload,
         activity_type: 'run',
-        run_type: runType,
-        target_distance_miles: distanceMiles,
-        target_pace_min_sec_per_mile: paceMin,
-        target_pace_max_sec_per_mile: paceMax,
-        run_description: buildRunDescription(runType, distanceMiles, middlePace),
-      };
-
-      if (runType === 'interval') {
-        dayPrescription.intervals = {
-          warmup_minutes: 10,
-          cooldown_minutes: 10,
-          repeats: [{
-            work_distance_meters: 400,
-            recovery_seconds: 90,
-            count: 6,
-            target_pace_sec_per_mile: paceTable.interval_min,
-            description: '6 × 400m @ 5K pace w/ 90s recovery',
-          }],
-        };
-      } else if (runType === 'hill_repeats') {
-        dayPrescription.intervals = {
-          warmup_minutes: 10,
-          cooldown_minutes: 10,
-          repeats: [{
-            work_seconds: 60,
-            recovery_seconds: 90,
-            count: 8,
-            description: '8 × 60s hill repeats, jog down recovery',
-          }],
-        };
-      } else if (runType === 'fartlek') {
-        dayPrescription.intervals = {
-          warmup_minutes: 10,
-          cooldown_minutes: 10,
-          repeats: [{
-            work_seconds: 60,
-            recovery_seconds: 60,
-            count: 8,
-            description: '8 × 1min hard / 1min easy',
-          }],
-        };
-      }
-
-      days.push(dayPrescription);
+        ...(runType === 'race' ? { event_milestone: eventList[0] } : {}),
+        ...runDay({
+          type: runType, miles: distances[runIdx], paces, cfg: runCfg, level: input.experienceLevel, place, hasGoal: !!input.targetPaceSecPerMile,
+        }),
+      });
       totalTraining++;
     }
 
@@ -1109,21 +882,122 @@ export function generateHybridPlanSchedule(input: GenerateHybridPlanInput): Gene
   };
 }
 
-/**
- * A plan from the plan builder. Hybrid plans split the days between lifting and running; the rest
- * are one style. Creating and editing a plan both come through here.
- */
-export function generateBuilderSchedule(input: PlanGenerationInput): GeneratedPlanSchedule {
-  if (input.goal !== 'hybrid_lift_run') return generatePlanSchedule(input);
-  const strengthDays = input.daysPerWeek <= 2 ? 1 : Math.max(2, Math.floor(input.daysPerWeek / 2));
-  return generateHybridPlanSchedule({
-    ...input,
-    runGoal: 'run_general',
-    strengthStyle: 'Strength',
-    strengthSplit: input.trainingSplit || 'Upper / Lower',
-    strengthDays,
-    runDays: Math.max(1, input.daysPerWeek - strengthDays),
+export interface BuilderPlanInput extends PlanGenerationInput {
+  /** The event's date. The plan's weeks are counted back from it. */
+  raceDate?: string;
+  /** Running events: the pace the goal time needs (sec/mile). */
+  targetPaceSecPerMile?: number;
+  recentRun?: RecentRun;
+}
+
+/** Plans with runs in them show those days on the Run tab too. */
+export function builderPlanMode(goal: PlanGoal, events: string[]): 'hybrid' | undefined {
+  return goal === 'hybrid_lift_run' || (goal === 'event_preparation' && eventPlanFor(events)?.kind === 'run') ? 'hybrid' : undefined;
+}
+
+const allDays = (schedule: GeneratedPlanSchedule) => schedule.weeks.flatMap((w) => w.days);
+
+function recount(schedule: GeneratedPlanSchedule): GeneratedPlanSchedule {
+  const days = allDays(schedule);
+  return { ...schedule, total_training_days: days.filter((d) => !d.is_rest).length, total_rest_days: days.filter((d) => d.is_rest).length };
+}
+
+const asRest = (day: DayPrescription, suggestion: string): DayPrescription => ({
+  day_of_week: day.day_of_week, week_number: day.week_number, date: day.date, phase: day.phase, style: '', session_type: '',
+  target_duration: 0, volume_modifier: 0, intensity_modifier: 0, is_rest: true, rest_suggestion: suggestion, notes: 'Rest day',
+  is_deload_week: day.is_deload_week, activity_type: 'rest',
+});
+
+/** The plan's last day is the event, and nothing heavy or hard comes in the two days before it. */
+function finishOnEvent(schedule: GeneratedPlanSchedule, event: string): GeneratedPlanSchedule {
+  const last = schedule.weeks[schedule.weeks.length - 1];
+  const end = last.days.length - 1;
+  last.days = last.days.map((day, i) => {
+    if (i === end) return day.event_milestone ? day : { ...asRest(day, `${event} today. Trust your training`), event_milestone: event };
+    const shakeout = day.activity_type === 'run' && i < end - 1;
+    return i >= end - 2 && !day.is_rest && !shakeout ? asRest(day, 'Rest up for your event') : day;
   });
+  return recount(schedule);
+}
+
+/** Squat, bench and deadlift days, written lift by lift, ending in the meet. */
+function powerliftingSchedule(input: PlanGenerationInput): GeneratedPlanSchedule {
+  const schedule = generatePlanSchedule({ ...input, trainingSplit: 'Full Body' });
+  const places = runWeekPlaces(schedule.weeks.map((w) => w.phase_week), true);
+  schedule.weeks.forEach((week, w) => {
+    const place = places[w];
+    const kind = place.isRace ? 'meet' : place.isTaper ? 'openers' : place.isRecovery ? 'deload' : 'build';
+    let turn = 0;
+    week.days = week.days.map((day, i) => {
+      const write = (s: ReturnType<typeof meetDay>): DayPrescription => ({
+        ...day, is_rest: false, style: 'Strength', session_type: s.title, curated_exercises: s.lifts, target_duration: s.minutes,
+        session_minutes: s.minutes, volume_modifier: week.phase_week.volume_modifier, intensity_modifier: week.phase_week.intensity_modifier,
+        rest_suggestion: '', notes: week.notes, rep_targets: undefined,
+      });
+      if (place.isRace && i === week.days.length - 1) return { ...write(meetDay()), event_milestone: input.event[0] };
+      if (day.is_rest) return day;
+      return write(meetSession({ daysPerWeek: input.daysPerWeek, turn: turn++, week: kind, progress: place.progress, level: input.experienceLevel, minutes: input.sessionDuration }));
+    });
+  });
+  return finishOnEvent(schedule, input.event[0]);
+}
+
+function eventSchedule(plan: EventPlan, input: BuilderPlanInput): GeneratedPlanSchedule {
+  const daysPerWeek = eventDays(plan, input.daysPerWeek);
+  const base = { ...input, daysPerWeek, style: plan.style };
+  if (plan.kind === 'powerlifting') return powerliftingSchedule({ ...base, goal: plan.goal });
+  let schedule: GeneratedPlanSchedule;
+  if (plan.kind === 'run' && plan.runGoal) {
+    const strengthDays = plan.otherDays?.[daysPerWeek] ?? 1;
+    schedule = generateHybridPlanSchedule({
+      ...base, runGoal: plan.runGoal, withoutRace: !plan.isRace, template: eventWeek(plan, daysPerWeek),
+      strengthStyle: plan.otherStyle ?? 'Strength', strengthSplit: 'Full Body', strengthDays, runDays: daysPerWeek - strengthDays,
+    });
+  } else {
+    schedule = generatePlanSchedule({ ...base, goal: plan.goal, trainingSplit: plan.picksSplit ? input.trainingSplit : undefined });
+  }
+  return input.raceDate || plan.isRace ? finishOnEvent(schedule, input.event[0]) : schedule;
+}
+
+/** Move the plan up so its first session is on the start date, not a rest day. */
+function startOnFirstSession(schedule: GeneratedPlanSchedule, startDate: string): GeneratedPlanSchedule {
+  const lead = schedule.weeks[0]?.days.findIndex((d) => !d.is_rest) ?? 0;
+  if (lead <= 0) return schedule;
+  for (const week of schedule.weeks) {
+    week.days = week.days.map((d) => ({ ...d, date: addDays(d.date, -lead) })).filter((d) => d.date >= startDate);
+  }
+  return recount(schedule);
+}
+
+/** The date of the plan's last day. */
+export const scheduleEndDate = (schedule: GeneratedPlanSchedule): string => allDays(schedule).at(-1)?.date ?? '';
+
+/**
+ * A plan from the plan builder. Event plans train for the event, hybrid plans split the days
+ * between lifting and running, and the rest are one style. Creating and editing a plan both come
+ * through here. With a race date the plan ends on it; otherwise the first session is on the start date.
+ */
+export function generateBuilderSchedule(input: BuilderPlanInput): GeneratedPlanSchedule {
+  const event = input.goal === 'event_preparation' ? eventPlanFor(input.event) : undefined;
+  const startDate = input.raceDate ? addDays(input.raceDate, 1 - input.planLength * 7) : input.startDate;
+  const dated = { ...input, startDate };
+  let schedule: GeneratedPlanSchedule;
+  if (event) {
+    schedule = eventSchedule(event, dated);
+  } else if (input.goal === 'hybrid_lift_run') {
+    const strengthDays = input.daysPerWeek <= 2 ? 1 : Math.max(2, Math.floor(input.daysPerWeek / 2));
+    schedule = generateHybridPlanSchedule({
+      ...dated,
+      runGoal: 'run_general',
+      strengthStyle: 'Strength',
+      strengthSplit: input.trainingSplit || 'Upper / Lower',
+      strengthDays,
+      runDays: Math.max(1, input.daysPerWeek - strengthDays),
+    });
+  } else {
+    schedule = generatePlanSchedule(dated);
+  }
+  return input.raceDate ? schedule : startOnFirstSession(schedule, startDate);
 }
 
 export interface MissedDayResult {
@@ -1176,10 +1050,10 @@ export function getEventMilestones(
     label: 'Halfway point',
   });
 
-  const taperStart = planLength - (EVENT_TAPER_WEEKS[primaryEvent] ?? 1);
+  const taperStart = planLength - eventTaperWeeks(primaryEvent, planLength);
   if (taperStart > 0 && taperStart < planLength) {
     milestones.push({
-      week: taperStart,
+      week: taperStart + 1,
       date: addDays(startDate, taperStart * 7),
       label: `Taper begins for ${primaryEvent}`,
     });
@@ -1187,7 +1061,7 @@ export function getEventMilestones(
 
   milestones.push({
     week: planLength,
-    date: addDays(startDate, planLength * 7),
+    date: addDays(startDate, planLength * 7 - 1),
     label: `${primaryEvent}`,
   });
 

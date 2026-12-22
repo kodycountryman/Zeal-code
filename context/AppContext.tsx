@@ -104,6 +104,10 @@ export interface WorkoutPlan {
   targetRaceTimeSeconds?: number;
   /** For run plans: target pace used to calibrate prescriptions (sec/mile). */
   targetPaceSecPerMile?: number;
+  /** A recent run or race, used for training paces. */
+  recentRun?: { miles: number; seconds: number };
+  /** The event's date, when the plan was built to end on it. */
+  raceDate?: string;
   // ── Hybrid-only fields ──────────────────────────────────────────────
   /** For hybrid plans: which run goal drives the run side. */
   runGoalId?: PlanGoal;
@@ -1048,7 +1052,8 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
 
     const allTrainingDays = allWeeks
       .flatMap(w => w.days)
-      .filter((d: DayPrescription) => !d.is_rest && d.date >= todayStr)
+      // Runs have nothing to build ahead of time.
+      .filter((d: DayPrescription) => !d.is_rest && d.activity_type !== 'run' && d.date >= todayStr)
       .slice(0, 60);
 
     if (allTrainingDays.length === 0) return;

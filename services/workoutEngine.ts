@@ -228,6 +228,8 @@ export interface PlanPrescription {
   intensityModifier: number;
   /** Deload or taper: fewer sets, and the session may end early. */
   easyWeek?: boolean;
+  /** This week's reps for each kind of lift. */
+  repTargets?: DayPrescription['rep_targets'];
 }
 
 export interface TrainingLogEntry {
@@ -1001,6 +1003,7 @@ function stage5LoadAndReps(
   bodyweightLbs?: number,
   availableEquipment: EquipmentSelection = {},
   safety?: SafetyProfile,
+  repTargets?: PlanPrescription['repTargets'],
 ): SelectedExercise[] {
   __DEV__ && console.log('[EngineV2] Stage 5: Load & Rep Assignment');
 
@@ -1050,6 +1053,13 @@ function stage5LoadAndReps(
     } else {
       // Standard reps
       reps = minReps + Math.floor(rng() * (maxReps - minReps + 1));
+      // A plan week sets the reps, within what suits the lift. Moves with nothing to load keep their own.
+      if (repTargets && ex.equipment_required.some(e => e !== 'bodyweight')) {
+        const target = scored.role === 'primary' ? repTargets.main : ex.is_compound ? repTargets.second : repTargets.accessory;
+        reps = style === 'strength' && ex.is_compound
+          ? clamp(target, minReps, maxReps)
+          : clamp(target, ex.rep_range_floor ?? 6, Math.max(ex.rep_range_ceiling ?? 15, ex.rep_range_floor ?? 6));
+      }
     }
 
     let minSets = 2;
@@ -2257,6 +2267,7 @@ export function runEngine(params: EngineParams): EngineResult {
     params.bodyweightLbs,
     params.availableEquipment,
     safety,
+    params.planPrescription?.repTargets,
   );
 
   const fitted = FITTED_STYLES.has(s1.effectiveStyle);
@@ -3148,6 +3159,7 @@ export function generateWorkout(params: GenerateWorkoutParams, prescription?: Da
     volumeModifier: easyWeek ? 1 : prescription.volume_modifier,
     intensityModifier: loadFactor,
     easyWeek,
+    repTargets: prescription.rep_targets,
   } : undefined;
 
   const engineParams: EngineParams = {

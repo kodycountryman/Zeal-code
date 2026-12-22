@@ -23,9 +23,10 @@ import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { WORKOUT_STYLE_COLORS, BRAND_ORANGE, SEMANTIC, WHITE, white, black, grey } from '@/theme/color';
 import { PHASE_DISPLAY_NAMES } from '@/services/planConstants';
 import type { WeekSchedule } from '@/services/planEngine';
-import { generateBuilderSchedule, getEventMilestones, handleMissedDays } from '@/services/planEngine';
+import { builderPlanMode, generateBuilderSchedule, getEventMilestones, handleMissedDays, scheduleEndDate } from '@/services/planEngine';
 import type { PlanPhase } from '@/services/planConstants';
-import type { PlanGenerationInput } from '@/services/planEngine';
+import type { BuilderPlanInput } from '@/services/planEngine';
+import { eventDays, eventPlanFor } from '@/services/eventPlans';
 import type { GenerateWorkoutParams } from '@/services/workoutEngine';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import { isDayFullyComplete } from '@/services/seventyFiveHardTypes';
@@ -140,7 +141,8 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
       const updatedDays = editDaysPerWeek ?? plan.daysPerWeek;
       const updatedDuration = editDuration ?? plan.sessionDuration;
 
-      const genInput: PlanGenerationInput = {
+      const eventPlan = plan.goalId === 'event_preparation' ? eventPlanFor(plan.event) : undefined;
+      const genInput: BuilderPlanInput = {
         goal: plan.goalId as any,
         style: updatedStyle,
         event: plan.event ?? [],
@@ -151,6 +153,9 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
         startDate: plan.startDate,
         trainingSplit: plan.trainingSplit,
         is75Hard: plan.is75Hard,
+        raceDate: plan.raceDate,
+        targetPaceSecPerMile: plan.targetPaceSecPerMile,
+        recentRun: plan.recentRun,
       };
 
       const newSchedule = generateBuilderSchedule(genInput);
@@ -164,10 +169,12 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
 
       const updatedPlan = {
         ...plan,
-        style: updatedStyle,
+        style: eventPlan?.style ?? updatedStyle,
+        mode: eventPlan ? builderPlanMode(plan.goalId, plan.event) : plan.mode,
         experienceLevel: updatedLevel,
-        daysPerWeek: updatedDays,
+        daysPerWeek: eventPlan ? eventDays(eventPlan, updatedDays) : updatedDays,
         sessionDuration: updatedDuration,
+        endDate: scheduleEndDate(newSchedule) || plan.endDate,
         name: plan.name,
       };
 
@@ -421,6 +428,7 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
     </View>
   );
 
+  const eventPlan = plan.goalId === 'event_preparation' ? eventPlanFor(plan.event) : undefined;
   const isRunToday = todayPrescription?.activity_type === 'run';
   const missedCount = plan.missedDays?.length ?? 0;
   const onSchedule = Math.min(100, adherencePct);
@@ -467,6 +475,7 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
           title={plan.name}
           subtitle={isPlanComplete
             ? `Plan complete · ${formatDateShort(plan.startDate)} to ${formatDateShort(plan.endDate)}`
+            : plan.startDate > today ? `Starts ${formatDateFull(plan.startDate)}`
             : [`Week ${weekShown} of ${plan.planLength}`, isPlanPaused ? 'Paused' : phaseName].filter(Boolean).join(' · ')}
         />
         <View style={styles.stack}>
@@ -489,7 +498,7 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
                 <View>
                   <Text style={[text.footnote, { color: styleColor }]}>Today</Text>
                   <Text style={[styles.todayTitle, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                    {todayPrescription.is_rest ? 'Rest day' : todayDone ? `${todayName} done` : todayName}
+                    {todayPrescription.is_rest ? (todayPrescription.event_milestone ?? 'Rest day') : todayDone ? `${todayName} done` : todayName}
                   </Text>
                   <Text style={[text.subhead, { color: colors.textSecondary }]}>
                     {todayPrescription.is_rest ? (todayPrescription.rest_suggestion || 'Recover and come back tomorrow.') : `${todayPrescription.target_duration} min`}
@@ -530,10 +539,10 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
 
         {isEditMode ? (
           <GroupedSection title="Plan" footer={isSaving ? 'Rebuilding your plan…' : 'The checkmark saves your changes and rebuilds the plan.'}>
-            {editRow('Style', EDITABLE_STYLES, editStyle ?? plan.style, String, setEditStyle)}
+            {eventPlan ? <ListRow label="Event" value={plan.event[0]} /> : editRow('Style', EDITABLE_STYLES, editStyle ?? plan.style, String, setEditStyle)}
             <ListRow label="Goal" value={plan.goal} />
             {editRow('Level', EDITABLE_LEVELS, editLevel ?? plan.experienceLevel, capitalize, setEditLevel)}
-            {editRow('Days per week', EDITABLE_DAYS, editDaysPerWeek ?? plan.daysPerWeek, (v) => `${v} days`, setEditDaysPerWeek)}
+            {editRow('Days per week', eventPlan?.days ?? EDITABLE_DAYS, editDaysPerWeek ?? plan.daysPerWeek, (v) => `${v} days`, setEditDaysPerWeek)}
             {editRow('Duration', EDITABLE_DURATIONS, editDuration ?? plan.sessionDuration, (v) => `${v} min`, setEditDuration)}
           </GroupedSection>
         ) : (
@@ -545,7 +554,7 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
                 { label: 'Level', value: capitalize(plan.experienceLevel) },
                 { label: 'Each week', value: `${plan.daysPerWeek} days` },
                 { label: 'Each session', value: `${plan.sessionDuration} min` },
-                { label: 'Ends', value: formatDateFull(plan.endDate) },
+                { label: plan.raceDate ? plan.event[0] : 'Ends', value: formatDateFull(plan.raceDate ?? plan.endDate) },
               ]}
             />
           </View>

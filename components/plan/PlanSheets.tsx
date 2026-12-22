@@ -8,6 +8,7 @@ import RunPlanBuilderDrawer from '@/components/drawers/RunPlanBuilderDrawer';
 import WorkoutPlanDrawer from '@/components/drawers/WorkoutPlanDrawer';
 import MountWhenOpened from '@/components/MountWhenOpened';
 import { useAppContext, type WorkoutPlan } from '@/context/AppContext';
+import type { PlanCategory } from '@/services/planLibrary';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 
 /** Which tab the plan view opens on; unset means its own default. */
@@ -22,6 +23,7 @@ export default function PlanSheets() {
   const tab = usePlanViewTab((st) => st.tab);
   const setTab = usePlanViewTab((st) => st.setTab);
   const [editingPlan, setEditingPlan] = useState<WorkoutPlan | undefined>(undefined);
+  const [libraryType, setLibraryType] = useState<PlanCategory | undefined>(undefined);
   const [runBuilderVisible, setRunBuilderVisible] = useState(false);
 
   return (
@@ -31,19 +33,28 @@ export default function PlanSheets() {
           visible={tracking.workoutPlanVisible}
           onClose={() => { tracking.setWorkoutPlanVisible(false); setEditingPlan(undefined); }}
           editPlan={editingPlan}
+          onPickTriathlon={() => {
+            tracking.setWorkoutPlanVisible(false);
+            setEditingPlan(undefined);
+            setLibraryType('triathlon');
+            setTimeout(() => tracking.setPlanChooserVisible(true), 250);
+          }}
         />
       </MountWhenOpened>
 
       <MountWhenOpened open={tracking.planChooserVisible}>
         <PlanLibraryDrawer
           visible={tracking.planChooserVisible}
-          onClose={() => tracking.setPlanChooserVisible(false)}
+          initialType={libraryType}
+          onClose={() => { tracking.setPlanChooserVisible(false); setLibraryType(undefined); }}
           onSelectWorkout={() => {
             tracking.setPlanChooserVisible(false);
+            setLibraryType(undefined);
             setTimeout(() => tracking.setWorkoutPlanVisible(true), 250);
           }}
           onSelectRun={() => {
             tracking.setPlanChooserVisible(false);
+            setLibraryType(undefined);
             setTimeout(() => setRunBuilderVisible(true), 250);
           }}
         />

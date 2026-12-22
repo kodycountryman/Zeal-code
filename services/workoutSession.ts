@@ -227,3 +227,16 @@ export function nextPlannedSession(
   }
   return null;
 }
+
+/** A day the Train tab has a session for: not rest, not a run. */
+export function isTrainDay(day: DayPrescription): boolean {
+  return !day.is_rest && !!day.style && day.activity_type !== 'run' && day.activity_type !== 'cross_train';
+}
+
+/** The next session for the Train tab. An event is never pulled forward. */
+export function nextTrainSession(
+  schedule: { weeks: { days: DayPrescription[] }[] } | null | undefined,
+  todayStr: string,
+): DayPrescription | null {
+  return schedule?.weeks.flatMap((w) => w.days).find((d) => d.date > todayStr && isTrainDay(d) && !d.event_milestone) ?? null;
+}

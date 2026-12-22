@@ -1,3 +1,4 @@
+import type { AppIconName } from '@/constants/iconMap';
 import React, { useCallback, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Blur from '@/components/ui/Blur';
@@ -26,6 +27,7 @@ interface Props {
   onReveal: () => void;
   /** Smaller layout for covering a single card (copy centered, no icon). */
   compact?: boolean;
+  icon?: AppIconName;
   testID?: string;
 }
 
@@ -35,6 +37,7 @@ export default function FrostReveal({
   subtitle = 'Tap to reveal',
   onReveal,
   compact = false,
+  icon = 'moon',
   testID,
 }: Props) {
   const { colors, accent, isDark } = useZealTheme();
@@ -77,7 +80,7 @@ export default function FrostReveal({
         <Animated.View style={[compact ? styles.copyCompact : styles.copy, { opacity: copyOpacity }]}>
           {!compact && (
             <View style={[styles.icon, { backgroundColor: colors.card }]}>
-              <PlatformIcon name="moon" size={22} color={colors.textSecondary} />
+              <PlatformIcon name={icon} size={22} color={colors.textSecondary} />
             </View>
           )}
           <Text style={[styles.eyebrow, { color: colors.textSecondary }]}>{eyebrow}</Text>

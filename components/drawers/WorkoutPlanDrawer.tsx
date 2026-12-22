@@ -13,9 +13,14 @@ import { useZealTheme, useAppContext, type WorkoutPlan } from '@/context/AppCont
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
-import { PRO_GOLD, showProGate } from '@/services/proGate';
+import { PRO_GOLD, PRO_STYLES_SET, showProGate } from '@/services/proGate';
 import { WORKOUT_STYLE_COLORS, SEMANTIC, withAlpha, BRAND_ORANGE } from '@/theme/color';
-import { generateBuilderSchedule, generate75HardSchedule, isHyroxRace, type PlanGenerationInput, type DayPrescription } from '@/services/planEngine';
+import {
+  builderPlanMode, generateBuilderSchedule, generate75HardSchedule, scheduleEndDate,
+  type BuilderPlanInput, type PlanGenerationInput, type DayPrescription, type GeneratedPlanSchedule,
+} from '@/services/planEngine';
+import { eventDays, eventPlanFor, raceWindow } from '@/services/eventPlans';
+import { NO_TIMES, RaceDateSection, RaceTimesSections, readRaceTimes, timesFromPlan, type RaceTimes } from '@/components/plan/RaceSetup';
 import { COMMERCIAL_EQUIPMENT_PRESET, ALL_EQUIPMENT_IDS } from '@/mocks/equipmentData';
 import type { GenerateWorkoutParams } from '@/services/workoutEngine';
 import {
@@ -27,7 +32,7 @@ import {
   EXPERIENCE_MODIFIERS,
   PHASE_COLORS,
   PHASE_DISPLAY_NAMES,
-  getPhaseStructure,
+  RUN_PLAN_CONFIGS,
   type PlanGoal,
   type PlanLength,
   type PlanPhase,
@@ -43,6 +48,8 @@ interface Props {
   visible: boolean;
   onClose: () => void;
   editPlan?: WorkoutPlan;
+  /** Triathlon has its own ready-made plans in the library. */
+  onPickTriathlon?: () => void;
 }
 
 // ── Local helpers ─────────────────────────────────────────────────────────────
@@ -66,7 +73,6 @@ function getStyleForGoal(goal: string): string {
     case 'improve_endurance': return 'HIIT';
     case 'general_fitness':   return 'CrossFit';
     case 'hybrid_lift_run':   return 'Hybrid';
-    case 'event_preparation': return 'Hyrox';
     case 'improve_mobility':  return 'Mobility';
     default:                  return 'Strength';
   }
@@ -107,6 +113,11 @@ const EXP_CONFIG: Record<ExperienceLevel, {
   },
 };
 
+/** What the plan's days are called for events that set their own. */
+const EVENT_SPLIT = { hyrox: 'Hyrox', run: 'Runs and lifting', powerlifting: 'Squat, bench, deadlift', sessions: 'CrossFit' } as const;
+
+type StepId = 'goal' | 'event' | 'date' | 'days' | 'minutes' | 'level' | 'times' | 'equipment' | 'length' | 'review' | 'start75' | 'style75';
+
 function addWeeks(dateStr: string, weeks: number): string {
   const d = new Date(dateStr);
   d.setDate(d.getDate() + weeks * 7);
@@ -128,8 +139,8 @@ function getTodayStr(): string {
 
 interface PhaseSegment { phase: PlanPhase; weeks: number; startWeek: number; }
 
-function getPhaseSegments(goal: PlanGoal, length: PlanLength): PhaseSegment[] {
-  const weeks = getPhaseStructure(length, goal);
+/** Read off the plan itself, so tapers and short builds show as they are. */
+function getPhaseSegments(weeks: { phase: PlanPhase; week_number: number }[]): PhaseSegment[] {
   const segments: PhaseSegment[] = [];
   for (const w of weeks) {
     const last = segments[segments.length - 1];
@@ -150,6 +161,9 @@ const PHASE_DESCRIPTIONS: Record<string, string> = {
   intensification:'Load increases while volume decreases. Heavier weights and lower reps develop max strength and neural efficiency.',
   peak:           'Push toward peak output. Intensity is highest, volume is lowest. Designed to express your full strength.',
   deload:         'Active recovery week. Reduced load lets your body adapt, reduces fatigue, and sets you up for the next block.',
+  build:          'More work each week at a steady effort. This is where most of your progress is made.',
+  intensify:      'The hardest weeks of the block: heavier or faster, with a little less of it.',
+  taper:          'Less work, so you arrive at your event rested and sharp.',
   maintenance:    'Hold your current level of fitness. Lower intensity keeps you moving without adding new stress.',
 };
 
@@ -257,7 +271,7 @@ const tlStyles = StyleSheet.create({
 // Goals that map to Pro-only styles. Strength remains the free workout-plan path.
 const PRO_GOALS = new Set(['build_muscle']);
 
-export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props) {
+export default function WorkoutPlanDrawer({ visible, onClose, editPlan, onPickTriathlon }: Props) {
   const { colors, accent } = useZealTheme();
   const ctx = useAppContext();
   const { hasPro, openPaywall } = useSubscription();
@@ -273,6 +287,8 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
   const [experience, setExperience] = useState<ExperienceLevel | ''>('');
   const [planLength, setPlanLength] = useState<PlanLength>(8);
   const [startDate] = useState(getTodayStr());
+  const [raceDate, setRaceDate] = useState<string | null>(null);
+  const [times, setTimes] = useState<RaceTimes>(NO_TIMES);
   const [preGenProgress, setPreGenProgress] = useState<{ current: number; total: number } | null>(null);
   const [planEquipment, setPlanEquipment] = useState<Record<string, number>>({});
   const [planEquipPresetId, setPlanEquipPresetId] = useState<string>('');
@@ -285,12 +301,19 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
   const [hard75Style, setHard75Style] = useState('');
 
   const isEventGoal = goal === 'event_preparation';
-  const totalSteps = is75Hard ? 4 : isEventGoal ? 8 : 7;
+  const eventPlan = isEventGoal ? eventPlanFor([event]) : undefined;
+  const runCfg = eventPlan?.isRace && eventPlan.runGoal ? RUN_PLAN_CONFIGS[eventPlan.runGoal] : null;
+  const steps: StepId[] = is75Hard ? ['goal', 'start75', 'style75', 'review']
+    : isEventGoal ? ['goal', 'event', 'date', 'days', 'minutes', 'level', ...(eventPlan?.kind === 'run' ? ['times' as const] : []), 'equipment', 'review']
+      : ['goal', 'days', 'minutes', 'level', 'equipment', 'length', 'review'];
+  const totalSteps = steps.length;
+  const at = steps[step - 1];
   const goalAccent = is75Hard ? SEMANTIC.warning : goal ? (GOAL_COLORS[goal] ?? accent) : accent;
-  const autoStyle = goal ? getStyleForGoal(goal) : 'Strength';
-  // A Hyrox race plan sets its own sessions, so there is no split to pick.
-  const ownSessions = isEventGoal && isHyroxRace([event]);
-  const planSplit = ownSessions ? 'Hyrox' : selectedSplit;
+  const autoStyle = eventPlan?.style ?? (goal ? getStyleForGoal(goal) : 'Strength');
+  // Most events set their own sessions, so there is no split to pick.
+  const ownSessions = !!eventPlan && !eventPlan.picksSplit;
+  const planSplit = eventPlan && ownSessions ? EVENT_SPLIT[eventPlan.kind] : selectedSplit;
+  const raceTimes = readRaceTimes(times, runCfg?.raceDistanceMiles ?? null);
 
   // Clear split selection when days/week changes so user must re-pick
   useEffect(() => {
@@ -310,6 +333,8 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
         setSessionDuration(editPlan.sessionDuration);
         setExperience((editPlan.experienceLevel as ExperienceLevel) || '');
         setPlanLength(editPlan.planLength as PlanLength);
+        setRaceDate(editPlan.raceDate ?? null);
+        setTimes(timesFromPlan(editPlan));
         setSelectedSplit(editPlan.trainingSplit ?? '');
         const equip = editPlan.equipment ?? ctx.selectedEquipment;
         setPlanEquipment({ ...equip });
@@ -331,6 +356,7 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
         setStep(1); setGoal(''); setEvent('');
         setDaysPerWeek(4); setSessionDuration(60);
         setExperience(''); setPlanLength(8);
+        setRaceDate(null); setTimes(NO_TIMES);
         setSelectedSplit('');
         setIs75Hard(false); setHard75PickUpDay(1); setHard75StartFresh(true); setHard75Style('');
         // Initialize equipment from current settings — detect which preset matches
@@ -351,36 +377,52 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
     }
   }, [visible, editPlan, ctx.selectedEquipment, ctx.savedGyms]);
 
-  const effectiveStartDate = editPlan?.startDate ?? startDate;
-  const endDate = useMemo(() => addWeeks(effectiveStartDate, planLength), [effectiveStartDate, planLength]);
+  const wantedStart = editPlan?.startDate ?? startDate;
+  // A race date sets both the length and the first day.
+  const race = isEventGoal && raceDate ? raceWindow(wantedStart, raceDate) : null;
+  const weeks = race?.weeks ?? planLength;
+  const effectiveStartDate = race?.startDate ?? wantedStart;
 
-  const phaseSegments = useMemo<PhaseSegment[]>(() => {
-    if (!goal || !experience) return [];
-    try { return getPhaseSegments(goal as PlanGoal, planLength); } catch { return []; }
-  }, [goal, planLength, experience]);
+  const genInput = useMemo<BuilderPlanInput | null>(() => (goal && experience ? {
+    goal: goal as PlanGoal,
+    style: autoStyle,
+    event: isEventGoal && event ? [event] : [],
+    daysPerWeek,
+    sessionDuration,
+    experienceLevel: experience,
+    planLength: weeks,
+    startDate: effectiveStartDate,
+    trainingSplit: planSplit,
+    raceDate: race && raceDate ? raceDate : undefined,
+    targetPaceSecPerMile: raceTimes.goalPace,
+    recentRun: eventPlan?.kind === 'run' ? raceTimes.recentRun : undefined,
+  } : null), [goal, experience, autoStyle, isEventGoal, event, daysPerWeek, sessionDuration, weeks, effectiveStartDate, planSplit, raceDate, times]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const canGoNext = useMemo(() => {
-    if (is75Hard) {
-      switch (step) {
-        case 1: return true; // Goal already set to 75 Hard
-        case 2: return true; // Start fresh / pick up — always valid
-        case 3: return !!hard75Style && !!selectedSplit; // Style + split
-        default: return false;
-      }
+  // The review reads the real plan, so what it promises is what you get.
+  const preview = useMemo<GeneratedPlanSchedule | null>(() => {
+    if (at !== 'review' || is75Hard || !genInput) return null;
+    try { return generateBuilderSchedule(genInput); } catch { return null; }
+  }, [at, is75Hard, genInput]);
+  const phaseSegments = useMemo<PhaseSegment[]>(() => (preview ? getPhaseSegments(preview.weeks) : []), [preview]);
+  const endDate = preview ? scheduleEndDate(preview) : addWeeks(effectiveStartDate, weeks);
+  const runMiles = useMemo(() => {
+    if (!preview || eventPlan?.kind !== 'run') return null;
+    const byWeek = preview.weeks.map((w) => w.days.filter((d) => d.activity_type === 'run' && d.run_type !== 'race').map((d) => d.target_distance_miles ?? 0));
+    return { start: Math.round(byWeek[0].reduce((a, b) => a + b, 0)), peak: Math.round(Math.max(...byWeek.map((w) => w.reduce((a, b) => a + b, 0)))), long: Math.max(...byWeek.flat()) };
+  }, [preview, eventPlan?.kind]);
+
+  const canGoNext = (() => {
+    switch (at) {
+      case 'goal': return is75Hard || !!goal;
+      case 'event': return !!event;
+      case 'days': return !!planSplit;
+      case 'level': return !!experience;
+      case 'times': return raceTimes.valid;
+      case 'style75': return !!hard75Style && !!selectedSplit;
+      case 'review': return false;
+      default: return true;
     }
-    switch (step) {
-      case 1: return !!goal;
-      // Non-event step 2 = days/split; event step 2 = event picker
-      case 2: return isEventGoal ? !!event : !!selectedSplit;
-      // Non-event step 3 = session duration (always valid); event step 3 = days/split
-      case 3: return isEventGoal ? !!planSplit : true;
-      case 4: return isEventGoal ? true : !!experience;
-      case 5: return isEventGoal ? !!experience : true;
-      case 6: return true; // Equipment (event) or Plan Length (normal) — always valid
-      case 7: return true; // Plan Length (event) — always valid
-      default: return false;
-    }
-  }, [step, goal, event, experience, isEventGoal, selectedSplit, planSplit, is75Hard, hard75Style]);
+  })();
 
   const handleNext = useCallback(() => {
     if (!canGoNext) return;
@@ -473,45 +515,12 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
     }
 
     // ── Normal plan generation path ───────────────────────────────────────
-    if (!goal || !experience) return;
+    if (!goal || !experience || !genInput) return;
     const goalOption = PLAN_GOALS.find(g => g.id === goal);
     const goalLabel = goalOption?.label ?? goal;
-    const planName = `${planLength}-Week ${goalLabel} Plan`;
-
-    const genInput: PlanGenerationInput = {
-      goal: goal as PlanGoal,
-      style: autoStyle,
-      event: isEventGoal && event ? [event] : [],
-      daysPerWeek,
-      sessionDuration,
-      experienceLevel: experience as ExperienceLevel,
-      planLength,
-      startDate: effectiveStartDate,
-      trainingSplit: planSplit,
-    };
+    const planName = `${weeks}-Week ${eventPlan ? event : goalLabel} Plan`;
 
     const schedule = generateBuilderSchedule(genInput);
-
-    // Ensure the plan doesn't open on a rest day.
-    // Find how many days into week 1 the first training day falls, then
-    // shift ALL day dates backward by that offset so training day 1 = today.
-    if (schedule.weeks.length > 0) {
-      const firstTrainingIdx = schedule.weeks[0].days.findIndex(d => !d.is_rest);
-      if (firstTrainingIdx > 0) {
-        for (const week of schedule.weeks) {
-          for (const day of week.days) {
-            const d = new Date(day.date + 'T00:00:00');
-            d.setDate(d.getDate() - firstTrainingIdx);
-            day.date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-          }
-        }
-        // For new plans: strip days before today. For edits: keep all past days
-        // so the schedule history remains intact for the progress display.
-        schedule.weeks[0].days = schedule.weeks[0].days.filter(
-          d => d.date >= effectiveStartDate
-        );
-      }
-    }
 
     const plan: WorkoutPlan = {
       id: editPlan?.id ?? `plan_${Date.now()}`,
@@ -521,21 +530,25 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
       style: autoStyle,
       // Phase 6a: hybrid plans get mode='hybrid' so run.tsx can recognize them
       // and surface today's run prescription. Non-hybrid stays default ('workout').
-      mode: goal === 'hybrid_lift_run' ? 'hybrid' : undefined,
+      mode: builderPlanMode(goal as PlanGoal, genInput.event),
       event: isEventGoal && event ? [event] : [],
       daysPerWeek,
       sessionDuration,
       trainingSplit: planSplit,
       experienceLevel: experience,
-      planLength,
+      planLength: weeks,
       startDate: effectiveStartDate,
-      endDate: addWeeks(effectiveStartDate, planLength),
+      endDate: scheduleEndDate(schedule) || addWeeks(effectiveStartDate, weeks),
       createdAt: editPlan?.createdAt ?? new Date().toISOString(),
       active: true,
       schedule,
       missedDays: editPlan?.missedDays ?? [],
       completedDays: editPlan?.completedDays ?? [],
       equipment: planEquipment,
+      raceDate: genInput.raceDate,
+      targetPaceSecPerMile: genInput.targetPaceSecPerMile,
+      targetRaceTimeSeconds: raceTimes.goalSeconds,
+      recentRun: genInput.recentRun,
     };
     ctx.saveActivePlan(plan, schedule);
 
@@ -573,14 +586,11 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
 
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     onClose();
-  }, [goal, event, daysPerWeek, sessionDuration, experience, planLength, startDate, endDate, autoStyle, isEventGoal, selectedSplit, planSplit, planEquipment, editPlan, ctx, onClose, is75Hard, hard75Style, hard75StartFresh, hard75PickUpDay, seventyFiveHard, tracking]);
+  }, [goal, event, daysPerWeek, sessionDuration, experience, weeks, genInput, eventPlan, effectiveStartDate, autoStyle, isEventGoal, selectedSplit, planSplit, planEquipment, editPlan, ctx, onClose, is75Hard, hard75Style, hard75StartFresh, hard75PickUpDay, seventyFiveHard, tracking]);
 
   const goalOption = PLAN_GOALS.find(g => g.id === goal);
   const expConfig = experience ? EXP_CONFIG[experience] : null;
   const isPreviewStep = step === totalSteps;
-
-  // Map step to content: normalStep vs eventStep (event flow has one extra step)
-  const cs = (normalStep: number, eventStep: number) => isEventGoal ? eventStep : normalStep;
 
   const progressWidth = `${(step / totalSteps) * 100}%` as const;
 
@@ -608,6 +618,14 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
     : planEquipPresetId === 'commercial' ? 'Commercial Gym'
     : ctx.savedGyms.find(g => g.id === planEquipPresetId)?.name ?? `${Object.values(planEquipment).filter(v => v > 0).length} items`;
 
+  const lengthRows = (
+    <GroupedSection title="Plan length?" footer={`More weeks give you more time to build.\n${formatDateRange(effectiveStartDate, addWeeks(effectiveStartDate, planLength))}`}>
+      {(PLAN_LENGTHS as readonly number[]).map(w => (
+        <OptionRow key={w} label={`${w} weeks`} selected={planLength === w} onPress={() => setPlanLength(w)} />
+      ))}
+    </GroupedSection>
+  );
+
   const footerButton = preGenProgress ? undefined : (
     <View style={styles.footer}>
       {!isPreviewStep ? (
@@ -631,11 +649,12 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
       }
       pinnedFooter={footerButton}
       expand
+      hasTextInput
       scrollResetKey={step}
       groupedBackground
     >
       {/* ─── Step 1: Goal ─── */}
-      {step === 1 ? (
+      {at === 'goal' ? (
         <GroupedSection title="What's your goal?" footer="Choose what you're training toward">
           <ListRow
             label="75 Hard Challenge"
@@ -671,7 +690,7 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
       ) : null}
 
       {/* ─── 75 Hard: Step 2 — Start Fresh or Pick Up ─── */}
-      {is75Hard && step === 2 ? (
+      {at === 'start75' ? (
         <>
           <GroupedSection title="Where are you starting?" footer="Start fresh or pick up where you left off">
             <OptionRow label="Start Fresh (Day 1)" detail="Begin the challenge from the start" selected={hard75StartFresh} onPress={() => { setHard75StartFresh(true); setHard75PickUpDay(1); }} />
@@ -686,7 +705,7 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
       ) : null}
 
       {/* ─── 75 Hard: Step 3 — Workout 1 Style + Split ─── */}
-      {is75Hard && step === 3 ? (
+      {at === 'style75' ? (
         <>
           <GroupedSection title="Workout 1 style" footer="Your daily AI workout (45 min, indoor)">
             {(['Strength', 'Bodybuilding', 'CrossFit', 'HIIT', 'Hybrid', 'Mobility'] as const).map(s => (
@@ -699,28 +718,59 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
         </>
       ) : null}
 
-      {/* ─── Step 2 (event flow only): Event ─── */}
-      {!is75Hard && isEventGoal && step === 2 ? (
-        <GroupedSection title="Which event?" footer="Your plan will peak at the right time">
-          {PLAN_EVENTS.filter(e => e !== 'No specific event').map(ev => (
-            <OptionRow key={ev} label={ev} selected={event === ev} onPress={() => setEvent(ev)} />
-          ))}
+      {/* ─── Event ─── */}
+      {at === 'event' ? (
+        <GroupedSection title="Which event?" footer={eventPlan?.summary}>
+          {PLAN_EVENTS.filter(e => e !== 'No specific event').map(ev => {
+            const option = eventPlanFor([ev]);
+            if (!option) {
+              return onPickTriathlon ? (
+                <ListRow key={ev} label={ev} value="Ready-made plans" chevron onPress={onPickTriathlon} testID="event-triathlon" />
+              ) : null;
+            }
+            if (!hasPro && PRO_STYLES_SET.has(option.style)) {
+              return <ListRow key={ev} label={ev} trailing={<PlatformIcon name="lock" size={14} color={colors.textMuted} />} onPress={() => openPaywall()} />;
+            }
+            return (
+              <OptionRow key={ev} label={ev} selected={event === ev} onPress={() => { if (ev !== event) setTimes((t) => ({ ...t, goal: '' })); setEvent(ev); setDaysPerWeek(eventDays(option, daysPerWeek)); }} />
+            );
+          })}
         </GroupedSection>
       ) : null}
 
-      {/* ─── Days Per Week ─── */}
-      {!is75Hard && step === cs(2, 3) ? (
+      {/* ─── Event date, or how long without one ─── */}
+      {at === 'date' ? (
         <>
-          <GroupedSection title="Days per week?" footer="We'll build your weekly schedule around this">
-            {chipRow(DAYS_PER_WEEK_OPTIONS as readonly number[], daysPerWeek, String, setDaysPerWeek)}
+          <RaceDateSection
+            event={event}
+            from={wantedStart}
+            raceDate={raceDate}
+            onChange={setRaceDate}
+            suggestedWeeks={runCfg?.defaultWeeks ?? 12}
+            goodWeeks={eventPlan?.goodWeeks}
+          />
+          {!raceDate ? lengthRows : null}
+        </>
+      ) : null}
+
+      {/* ─── Race times ─── */}
+      {at === 'times' ? (
+        <RaceTimesSections times={times} onChange={setTimes} raceMiles={runCfg?.raceDistanceMiles ?? null} level={experience || 'intermediate'} />
+      ) : null}
+
+      {/* ─── Days Per Week ─── */}
+      {at === 'days' ? (
+        <>
+          <GroupedSection title="Days per week?" footer={ownSessions ? eventPlan?.summary : "We'll build your weekly schedule around this"}>
+            {chipRow(eventPlan?.days ?? (DAYS_PER_WEEK_OPTIONS as readonly number[]), daysPerWeek, String, setDaysPerWeek)}
           </GroupedSection>
           {ownSessions ? null : <GroupedSection title="Choose your split">{splitRows(SPLIT_BY_DAYS[daysPerWeek] ?? ['Full Body'])}</GroupedSection>}
         </>
       ) : null}
 
       {/* ─── Session Duration ─── */}
-      {!is75Hard && step === cs(3, 4) ? (
-        <GroupedSection title="Session length?" footer="Includes warm-up and cool-down">
+      {at === 'minutes' ? (
+        <GroupedSection title={eventPlan?.kind === 'run' ? 'Lifting session length?' : 'Session length?'} footer="Includes warm-up and cool-down">
           {SESSION_DURATION_OPTIONS.map(d => (
             <OptionRow key={d} label={`${d} min`} selected={sessionDuration === d} onPress={() => setSessionDuration(d)} />
           ))}
@@ -728,7 +778,7 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
       ) : null}
 
       {/* ─── Experience Level ─── */}
-      {!is75Hard && step === cs(4, 5) ? (
+      {at === 'level' ? (
         <GroupedSection title="Your experience?" footer="Shapes volume, intensity, and block structure">
           {(Object.keys(EXP_CONFIG) as ExperienceLevel[]).map(lvl => {
             const cfg = EXP_CONFIG[lvl];
@@ -746,7 +796,7 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
       ) : null}
 
       {/* ─── Equipment ─── */}
-      {!is75Hard && step === cs(5, 6) ? (
+      {at === 'equipment' ? (
         <GroupedSection title="What do you have access to?" footer="Equipment changes in Settings automatically apply to new workouts">
           {ctx.savedGyms.map(gym => {
             const isSelected = planEquipPresetId === gym.id;
@@ -791,13 +841,7 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
       ) : null}
 
       {/* ─── Plan Length ─── */}
-      {!is75Hard && step === cs(6, 7) ? (
-        <GroupedSection title="Plan length?" footer={`More weeks = more mesocycles = better results\n${formatDateRange(startDate, endDate)}`}>
-          {(PLAN_LENGTHS as readonly number[]).map(w => (
-            <OptionRow key={w} label={`${w} weeks`} detail={`${Math.floor(w / 4)} cycles`} selected={planLength === w} onPress={() => setPlanLength(w as PlanLength)} />
-          ))}
-        </GroupedSection>
-      ) : null}
+      {at === 'length' ? lengthRows : null}
 
       {/* ─── 75 Hard: Step 4 — Confirm & Start ─── */}
       {is75Hard && isPreviewStep && !preGenProgress ? (
@@ -839,11 +883,15 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
             <ListRow label="Goal" value={goalOption?.label ?? ''} />
             {isEventGoal && event ? <ListRow label="Event" value={event} /> : null}
             <ListRow label="Style" value={autoStyle} />
-            <ListRow label="Schedule" value={`${daysPerWeek}d/wk · ${planSplit}`} />
-            <ListRow label="Session" value={`${sessionDuration} min`} />
+            <ListRow label="Schedule" value={`${daysPerWeek} days a week`} />
+            <ListRow label="Training" value={planSplit} />
+            <ListRow label={eventPlan?.kind === 'run' ? 'Lifting session' : 'Session'} value={`${sessionDuration} min`} />
+            {runMiles ? <ListRow label="Weekly miles" value={`${runMiles.start} to ${runMiles.peak} mi`} /> : null}
+            {runMiles ? <ListRow label="Longest run" value={`${runMiles.long} mi`} /> : null}
+            {raceTimes.goalSeconds && runCfg ? <ListRow label="Goal time" value={times.goal.trim()} /> : null}
             <ListRow label="Level" value={expConfig?.label ?? ''} />
             <ListRow label="Equipment" value={equipmentLabel} />
-            <ListRow label="Dates" value={formatDateRange(startDate, endDate)} />
+            <ListRow label="Dates" value={formatDateRange(preview?.weeks[0].days[0].date ?? effectiveStartDate, endDate)} />
           </GroupedSection>
           {phaseSegments.length > 0 ? (
             <GroupedSection title="Periodization">

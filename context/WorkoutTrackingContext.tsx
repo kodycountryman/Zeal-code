@@ -31,7 +31,7 @@ import { workoutProgressCues, workoutSummaryLine, type WorkoutProgress } from '@
 import { registerWeeklyVolumeProvider } from '@/services/workoutEngine';
 import { weeklySetsByMuscle } from '@/utils/weeklyVolume';
 import { suggestLoad, setLoadFactor, minLoadFor, roundLoad, roleFromExercise, type LoadRole, type LoggedSet } from '@/services/loadSuggestion';
-import { nextPlannedSession, stepMetric } from '@/services/workoutSession';
+import { isTrainDay, nextTrainSession, stepMetric } from '@/services/workoutSession';
 import { warmupRows, retargetWarmups, isWarmupIndex, warmupSlot, type WarmupFit } from '@/services/warmupSets';
 
 const HISTORY_KEY = '@zeal_workout_history_v1';
@@ -559,13 +559,13 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       }
     }
 
-    // Rest day: never build from the rest prescription. It has no style or split,
+    // Rest day, or a day with only a run: never build from the rest prescription. It has no style or split,
     // and the engine takes those from the prescription, so the workout came out
     // empty. Pull the next planned session forward instead (the Train tab shows
     // it behind the rest-day frost); with none left, use the user's settings.
     const scheduledRx = ctx.getTodayPrescription();
-    const todayPrescription = hasPlan && scheduledRx?.is_rest
-      ? nextPlannedSession(ctx.planSchedule, todayStr)
+    const todayPrescription = hasPlan && scheduledRx && !isTrainDay(scheduledRx)
+      ? nextTrainSession(ctx.planSchedule, todayStr)
       : scheduledRx;
     const lm = ctx.lastModifyState;
 
@@ -1630,7 +1630,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     const logEntry: WorkoutLog = {
       id: sessionId,
       date: getTodayStr(),
-      isBonus: !!(ctx.activePlan && restDayPlan?.is_rest) || undefined,
+      isBonus: !!(ctx.activePlan && restDayPlan && !isTrainDay(restDayPlan)) || undefined,
       workoutName: activeWorkout?.split ?? 'Workout',
       workoutStyle: activeWorkout?.style ?? 'Strength',
       split: activeWorkout?.split ?? '',
@@ -1728,9 +1728,10 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
 
     ctx.saveState();
 
-    // Auto-mark plan day completed only when the plan workout (not an override) was finished
+    // Auto-mark plan day completed only when the plan workout (not an override) was finished.
+    // Lifting on a run day doesn't tick off the run.
     const planDay = ctx.getTodayPrescription();
-    if (ctx.activePlan && planDay && !planDay.is_rest && !ctx.workoutOverride) {
+    if (ctx.activePlan && planDay && isTrainDay(planDay) && !ctx.workoutOverride) {
       ctx.markDayCompleted(getTodayStr());
     }
 

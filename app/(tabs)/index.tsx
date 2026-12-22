@@ -73,7 +73,8 @@ import AllActivityDrawer from '@/components/drawers/AllActivityDrawer';
 import MapGlassButton from '@/components/run/MapGlassButton';
 import HeaderStats from '@/components/home/HeaderStats';
 import HomeTodayCard, { type TodayMode, type TodayRunRow } from '@/components/home/HomeTodayCard';
-import { nextPlannedSession } from '@/services/workoutSession';
+import { isTrainDay, nextPlannedSession } from '@/services/workoutSession';
+import { runLabel } from '@/services/runWorkouts';
 import { useStreak } from '@/hooks/useStreak';
 import OutdoorWorkoutCard from '@/components/OutdoorWorkoutCard';
 import RunOverviewCard from '@/components/run/RunOverviewCard';
@@ -678,7 +679,7 @@ export default function HomeScreen() {
       ? 'progress'
       : hasTodayWorkout
         ? 'done'
-        : todayPrescription?.is_rest ? 'rest' : 'ready');
+        : todayPrescription && !isTrainDay(todayPrescription) ? 'rest' : 'ready');
     const styleName = tracking.currentGeneratedWorkout?.style ?? effectiveWorkout.style;
     const formatMatch = workoutTitle.match(/\(([^)]+)\)/);
 
@@ -693,27 +694,30 @@ export default function HomeScreen() {
     }
 
     // The run block: today's run, or one quiet line saying when the next one is.
+    // A hybrid or race plan keeps its runs in the workout plan.
+    const planRun = todayPrescription?.activity_type === 'run' ? todayPrescription : null;
+    const ownRun = todayRunPrescription && !todayRunPrescription.is_rest && (todayRunPrescription.activity_type === 'run' || todayRunPrescription.activity_type === 'cross_train') ? todayRunPrescription : null;
+    const dueRun = ownRun ?? planRun;
     let runRow: TodayRunRow;
     const startRun = () => router.push('/run');
     const miles = (m: number) => (run.preferences.units === 'metric' ? `${(m / 1000).toFixed(1)} km` : `${(m / 1609.344).toFixed(1)} mi`);
     if (todayRunLog) {
       runRow = { state: 'done', title: 'Run done', sub: miles(todayRunLog.distanceMeters), onView: handleRunPlanCardPress, onStart: startRun };
-    } else if (!ctx.activeRunPlan) {
-      runRow = { state: 'quiet', title: 'Start a run', onView: startRun, onStart: startRun };
-    } else if (todayRunPrescription && !todayRunPrescription.is_rest && (todayRunPrescription.activity_type === 'run' || todayRunPrescription.activity_type === 'cross_train')) {
-      const toTitle = (v: string) => v.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    } else if (dueRun) {
       // Curated plans name their own sessions ("Tempo run", "Swim", "Long ride").
-      const curated = !!todayRunPrescription.curated_kind;
+      const curated = !!dueRun.curated_kind;
       runRow = {
         state: 'due',
-        title: curated ? todayRunPrescription.session_type : `${toTitle(todayRunPrescription.run_type ?? 'easy')} run`.replace(/Run run$/, 'Run'),
+        title: dueRun.event_milestone ?? (curated ? dueRun.session_type : runLabel(dueRun.run_type ?? 'easy')),
         sub: [
-          curated ? todayRunPrescription.curated_distance_label : todayRunPrescription.target_distance_miles ? `${todayRunPrescription.target_distance_miles.toFixed(1)} mi` : undefined,
-          todayRunPrescription.target_duration ? `${todayRunPrescription.target_duration} min` : undefined,
+          curated ? dueRun.curated_distance_label : dueRun.target_distance_miles ? `${dueRun.target_distance_miles.toFixed(1)} mi` : undefined,
+          dueRun.target_duration ? `${dueRun.target_duration} min` : undefined,
         ].filter(Boolean).join(' · '),
-        onView: handleRunPlanCardPress,
+        onView: ownRun ? handleRunPlanCardPress : () => handlePreviewRunPlanDay(dueRun),
         onStart: startRun,
       };
+    } else if (!ctx.activeRunPlan) {
+      runRow = { state: 'quiet', title: 'Start a run', onView: startRun, onStart: startRun };
     } else {
       const coming = nextPlannedSession(ctx.runPlanSchedule, todayDateStr);
       const when = coming ? new Date(`${coming.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' }) : null;
@@ -734,12 +738,13 @@ export default function HomeScreen() {
         : null,
       next: forced && !next ? { when: 'Tomorrow', what: 'Pull day, 60 min' } : next,
       restNote: todayPrescription?.is_rest ? (todayPrescription.rest_suggestion || undefined) : undefined,
+      restTitle: planRun ? (planRun.event_milestone ? 'Race day' : 'No lifting today') : todayPrescription?.event_milestone,
       runRow,
     };
   }, [
     tracking.isWorkoutActive, tracking.currentGeneratedWorkout?.style, hasTodayWorkout, todayPrescription, effectiveWorkout.style,
     workoutTitle, workoutDuration, latestTodayLog, ctx.planSchedule, ctx.activeRunPlan, todayDateStr, todayRunLog,
-    todayRunPrescription, run.preferences.units, handleRunPlanCardPress,
+    todayRunPrescription, run.preferences.units, handleRunPlanCardPress, handlePreviewRunPlanDay,
   ]);
 
 
@@ -942,6 +947,7 @@ export default function HomeScreen() {
               exerciseCount={exerciseCount}
               formatLabel={homeToday.formatLabel}
               done={homeToday.done}
+              restTitle={homeToday.restTitle}
               next={homeToday.next}
               run={homeToday.runRow}
               onView={homeToday.mode === 'done' ? handleViewTodayLog : homeToday.mode === 'rest' ? undefined : handlePreviewPress}

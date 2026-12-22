@@ -35,6 +35,8 @@ interface Props {
   formatLabel?: string | null;
   /** Done state. */
   done?: { name: string; minutes: number; volume: number; prs: number; score: number } | null;
+  /** Heading for a day with no lifting: "Rest day" unless set. */
+  restTitle?: string;
   /** "Tomorrow" or "Next" line shown on rest days. */
   next?: { when: string; what: string } | null;
   /** The run block, under the workout (above it on a lifting rest day with a run due). */
@@ -84,13 +86,13 @@ export function Actions({ onView, onStart, label, testID }: { onView?: () => voi
  * Home's one main card, always headed "Today": the workout (ready, in progress, done or rest) and, under it,
  * the run. Tinted to the workout's style colour.
  */
-function HomeTodayCard({ scoreSlot, mode, styleName, title, duration, exerciseCount, formatLabel, done, next, run, onView, onStart }: Props) {
+function HomeTodayCard({ scoreSlot, mode, styleName, title, duration, exerciseCount, formatLabel, done, restTitle = 'Rest day', next, run, onView, onStart }: Props) {
   const { colors, accent, isDark, look } = useZealTheme();
   const elapsed = useWorkoutElapsed();
   const tint = mode === 'rest' ? REST_GREEN : styleTint(look, accent, WORKOUT_STYLE_COLORS[styleName]);
   const split = formatLabel || splitOf(title);
 
-  const heading = mode === 'rest' ? 'Rest day' : mode === 'done' ? `${splitOf(done?.name ?? title)} done` : split;
+  const heading = mode === 'rest' ? restTitle : mode === 'done' ? `${splitOf(done?.name ?? title)} done` : split;
   const line = (
     mode === 'done' && done
       ? [minutesLabel(done.minutes), done.volume > 0 ? `${fmtNum(done.volume)} lb` : '', done.prs > 0 ? `${done.prs} PR${done.prs === 1 ? '' : 's'}` : '']

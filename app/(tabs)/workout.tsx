@@ -52,7 +52,7 @@ import WalkthroughMode from '@/components/WalkthroughMode';
 import { withOwnedWeights } from '@/services/equipment';
 import { getExerciseTrackingType } from '@/services/exerciseTracking';
 import { isWarmupIndex, warmupSetIndex, warmupSlot, WARMUP_REST_SECONDS } from '@/services/warmupSets';
-import { restAfterSet, exerciseRest, nextPlannedSession as nextPlannedSessionFor } from '@/services/workoutSession';
+import { restAfterSet, exerciseRest, isTrainDay, nextPlannedSession as nextPlannedSessionFor, nextTrainSession } from '@/services/workoutSession';
 import { parseRest } from '@/services/restRules';
 import FrostReveal from '@/components/train/FrostReveal';
 import PostWorkoutSheet from '@/components/drawers/PostWorkoutSheet';
@@ -1137,10 +1137,11 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
 
   // Plan prescription for today — used for rest day detection and workout tab context
   const todayPrescription = ctx.getTodayPrescription();
-  const isPlanRestDay = !!pwPlan && !!todayPrescription && todayPrescription.is_rest;
+  const isPlanRestDay = !!pwPlan && !!todayPrescription && !isTrainDay(todayPrescription);
+  const isPlanRunDay = isPlanRestDay && !todayPrescription.is_rest;
   const isPlanPaused = !!pwPlan && !!pwPlan.pausedAt;
 
-  // Rest day: the screen is never empty. The next planned training session is
+  // Rest day, or a day with only a run: the screen is never empty. The next planned training session is
   // pulled forward (else a fresh workout) and sits behind a frost the user can
   // tap away; once revealed it stays revealed until local midnight.
   const todayDateStr = (() => {
@@ -1148,7 +1149,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   })();
   const nextPlannedSession = useMemo(
-    () => (isPlanRestDay ? nextPlannedSessionFor(ctx.planSchedule, todayDateStr) : null),
+    () => (isPlanRestDay ? nextTrainSession(ctx.planSchedule, todayDateStr) : null),
     [isPlanRestDay, ctx.planSchedule, todayDateStr],
   );
   const [restRevealDate, setRestRevealDate] = useState<string | null>(null);
@@ -1251,8 +1252,8 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     // engine takes those from the prescription, so the workout came out empty (Shuffle).
     // Use the next planned session, as WorkoutTrackingContext does.
     const scheduledRx = ctx.getTodayPrescription();
-    const todayPrescription = hasPlan && scheduledRx?.is_rest
-      ? nextPlannedSessionFor(ctx.planSchedule, localDateStr(new Date()))
+    const todayPrescription = hasPlan && scheduledRx && !isTrainDay(scheduledRx)
+      ? nextTrainSession(ctx.planSchedule, localDateStr(new Date()))
       : scheduledRx;
 
     // Priority: explicit param > workoutOverride > lastModifyState > plan prescription > user settings
@@ -4235,7 +4236,8 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
             whole Train content until the user taps to reveal it. */}
         {isPlanRestDay && !!workout && !tracking.isWorkoutActive && !hasCompletedToday && restRevealDate !== todayDateStr && (
           <FrostReveal
-            eyebrow="Plan says rest today"
+            eyebrow={todayPrescription?.event_milestone ? `Today is your ${todayPrescription.event_milestone}` : isPlanRunDay ? "Today's plan is a run" : 'Plan says rest today'}
+            icon={isPlanRunDay ? 'figure-run' : 'moon'}
             onReveal={revealRestDayWorkout}
             testID="rest-day-frost"
           />

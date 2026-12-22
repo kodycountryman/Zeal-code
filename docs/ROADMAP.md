@@ -760,10 +760,19 @@ Plan engine, Wave 1 (broken things) BUILT 2026-12-22, not signed off:
 - [x] `scripts/audit/plan-engine-check.js`, part of `npm run audit:plans`
 
 New plans only, except deload weights and health swaps, which reach current plans too.
-Known limits: with shoulders set to Avoid, 9 of 53 library lifting days keep fewer than 3 lifts. Custom workout plans for events other than Hyrox (5K, Marathon, Powerlifting Meet and so on) still get Hyrox-style training, awaiting the owner. `audit:warmup` fails at some clock seconds (a 30 min Arms day can get one unrelated warm-up move); it did before this wave too.
+Known limits: with shoulders set to Avoid, 9 of 53 library lifting days keep fewer than 3 lifts. `audit:warmup` fails at some clock seconds (a 30 min Arms day can get one unrelated warm-up move); it did before this wave too.
 
-Wave 2 (next): rep and weight progression in custom plans, intervals that build, correct goal paces, race-day entry.
-Wave 3: library tuning (smaller set jumps, more dumbbell back work, true tapers, easier running in Race Prep, real circuits, honest session times).
+Wave 2 (events, progression, race day) BUILT 2026-12-22, not signed off. Owner answers: train for the event, ask for the date, recent time and goal, triathlon to the library and Olympic Weightlifting dropped.
+- [x] Each event gets its own training (`services/eventPlans.ts`): races are run plans plus 1 to 2 lifting days, Powerlifting Meet is squat, bench and deadlift, Bodybuilding Show builds muscle, CrossFit Competition is CrossFit, Obstacle Race and Military/Police Test mix runs and circuits. Hyrox unchanged. Triathlon opens the library's five plans
+- [x] Race date in both builders: the plan is 4 to 16 weeks and ends on the day, with the event on the calendar, Home, Train and Run. Skippable
+- [x] Paces (`services/runPaces.ts`) from a recent time; race-pace runs use the goal; with neither, the level
+- [x] Intervals build week to week (`services/runWorkouts.ts`); reps drop and weights rise by phase in custom plans (`services/planReps.ts`)
+- [x] Run days no longer fill the Train tab with an unrelated workout, and lifting on a run day no longer ticks off the run
+- [x] `plan-engine-check.js` covers every event, level, day count and length from 4 to 16 weeks
+
+New plans only. Free users see events that need a Pro style as locked in the event list.
+
+Wave 3 (next): library tuning (smaller set jumps, more dumbbell back work, true tapers, easier running in Race Prep, real circuits, honest session times).
 
 Visual refresh (LATER, ideas first):
 

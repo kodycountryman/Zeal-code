@@ -60,7 +60,7 @@ export function runWeekMiles(p: {
 
   const last = phases.length - 1;
   const isRecovery = (i: number) => phases[i].is_deload || phases[i].phase === 'deload';
-  const isTaper = (i: number) => hasRace && (i === last || phases[i].phase === 'taper');
+  const isTaper = (i: number) => phases[i].phase === 'taper' || (hasRace && i === last);
   const hard = phases.map((_, i) => i).filter((i) => !isRecovery(i) && !isTaper(i));
   const lastHard = hard[hard.length - 1];
   const taperOnlyRaceWeek = hasRace && lastHard === last - 1 && hard.length > 2;
@@ -73,23 +73,29 @@ export function runWeekMiles(p: {
   let week = start;
   let long = longStart;
   let step = -1;
+  let lastLong = 0;
   phases.forEach((_, i) => {
+    // Easier weeks are cut from the long run last done, not the one still to come.
+    const done = lastLong || long;
     if (hasRace && i === last) {
-      out.push({ total: week * RACE_WEEK, long: Math.min(3, long * 0.4) });
+      out.push({ total: week * RACE_WEEK, long: Math.min(3, done * 0.4) });
     } else if (isTaper(i)) {
-      const cut = TAPER[Math.min(2, last - i)] ?? TAPER[2];
-      out.push({ total: week * cut.week, long: Math.max(3, half(long * cut.long)) });
+      // An event that isn't a run still tapers, down to its last week.
+      const cut = TAPER[Math.max(1, Math.min(2, last - i))];
+      out.push({ total: week * cut.week, long: Math.max(3, half(done * cut.long)) });
     } else if (isRecovery(i)) {
-      out.push({ total: week * RECOVERY_WEEK, long: Math.max(2, half(long * RECOVERY_LONG)) });
+      out.push({ total: week * RECOVERY_WEEK, long: Math.max(2, half(done * RECOVERY_LONG)) });
     } else {
       step += 1;
       if (i === lastHard && taperOnlyRaceWeek) {
-        out.push({ total: week * LAST_BUILD_EASE.week, long: Math.max(3, half(long * LAST_BUILD_EASE.long)) });
+        out.push({ total: week * LAST_BUILD_EASE.week, long: Math.max(3, half(done * LAST_BUILD_EASE.long)) });
         return;
       }
       week = start * Math.pow(growth, step);
       long = longStart * Math.pow(longGrowth, step);
-      out.push({ total: week, long: halfDown(long) });
+      // Rounding to half miles must not turn a 10% step into a bigger one.
+      lastLong = lastLong ? Math.min(halfDown(long), Math.max(halfDown(lastLong * MAX_WEEKLY_GROWTH), lastLong + 0.5)) : halfDown(long);
+      out.push({ total: week, long: lastLong });
     }
   });
   return out;
@@ -101,12 +107,13 @@ export function shareRunMiles(types: RunType[], miles: RunWeekMiles, raceMiles: 
   const others = types.filter((t) => t !== 'long_run' && t !== 'race');
   const pool = Math.max(0, miles.total - (hasLong ? miles.long : 0));
   const weight = others.reduce((n, t) => n + (SHARE[t] ?? 1), 0) || 1;
-  const longest = types.includes('race') ? 5 : miles.long * OTHER_RUN_MAX;
+  // Around a race: short runs, about 60% of the longest run at most, and never over 5 miles.
+  const longest = types.includes('race') ? miles.long * 1.6 : miles.long * OTHER_RUN_MAX;
   return types.map((t) => {
     if (t === 'race') return raceMiles ?? miles.long;
     if (t === 'long_run') return miles.long;
     // A hard run needs room for its warm-up and cool-down.
-    const floor = isHardRun(t) ? 3 : 2;
+    const floor = isHardRun(t) && !types.includes('race') ? 3 : 2;
     return Math.max(floor, half(Math.min(longest, (pool * (SHARE[t] ?? 1)) / weight)));
   });
 }

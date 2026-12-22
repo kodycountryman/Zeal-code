@@ -68,7 +68,6 @@ export const PLAN_EVENTS = [
   'Marathon',
   'Powerlifting Meet',
   'Bodybuilding Show',
-  'Olympic Weightlifting',
   'Obstacle Race',
   'Triathlon',
   'Military/Police Test',
@@ -78,8 +77,8 @@ export const PLAN_EVENTS = [
 export type PlanEvent = typeof PLAN_EVENTS[number];
 
 export const PLAN_LENGTHS = [4, 8, 12, 16] as const;
-/** The builder offers PLAN_LENGTHS; the 10K plan is 10 weeks. */
-export type PlanLength = typeof PLAN_LENGTHS[number] | 10;
+/** Whole weeks, 4 to 16. The builder offers PLAN_LENGTHS; a race date can need any length between. */
+export type PlanLength = number;
 
 export const DAYS_PER_WEEK_OPTIONS = [2, 3, 4, 5, 6, 7] as const;
 export const SESSION_DURATION_OPTIONS = [30, 45, 60, 75, 90] as const;
@@ -325,6 +324,22 @@ function build10WeekPhases(base4: PhaseWeek[]): PhaseWeek[] {
   }));
 }
 
+/** Any other length: blocks of three to five weeks, longest first, each ending in an easy week. */
+function buildAnyLengthPhases(base4: PhaseWeek[], length: number): PhaseWeek[] {
+  const [first, build, hard, easy] = base4;
+  const blocks = Math.max(1, Math.round(length / 4));
+  const weeks = Array.from({ length: blocks }, (_, b) => {
+    const size = Math.floor(length / blocks) + (b < length % blocks ? 1 : 0);
+    const block = size === 3 ? [b === 0 ? first : build, hard, easy] : size === 5 ? [first, build, build, hard, easy] : [first, build, hard, easy];
+    return block.map((week) => ({
+      ...week,
+      volume_modifier: Math.min(1.30, week.volume_modifier + b * 0.03),
+      intensity_modifier: Math.min(1.0, week.intensity_modifier + b * 0.03),
+    }));
+  }).flat();
+  return weeks.map((week, i) => ({ ...week, week_number: i + 1 }));
+}
+
 function getBaseBlock(goal: PlanGoal): PhaseWeek[] {
   switch (goal) {
     case 'build_strength': return FOUR_WEEK_STRENGTH;
@@ -353,19 +368,11 @@ export function getPhaseStructure(planLength: PlanLength, goal: PlanGoal): Phase
     case 10: return build10WeekPhases(base);
     case 12: return build12WeekPhases(base);
     case 16: return build16WeekPhases(base);
-    default: throw new Error(`[PlanConstants] No ${planLength}-week plan`);
+    default:
+      if (!Number.isInteger(planLength) || planLength < 4 || planLength > 16) throw new Error(`[PlanConstants] No ${planLength}-week plan`);
+      return buildAnyLengthPhases(base, planLength);
   }
 }
-
-export const PHASE_REP_RANGES: Record<PlanPhase, { min_reps: number; max_reps: number; load_pct: number }> = {
-  foundation: { min_reps: 10, max_reps: 15, load_pct: 0.65 },
-  build:      { min_reps: 8,  max_reps: 12, load_pct: 0.72 },
-  intensify:  { min_reps: 4,  max_reps: 8,  load_pct: 0.82 },
-  peak:       { min_reps: 1,  max_reps: 5,  load_pct: 0.90 },
-  deload:     { min_reps: 8,  max_reps: 12, load_pct: 0.55 },
-  taper:      { min_reps: 3,  max_reps: 6,  load_pct: 0.75 },
-  test:       { min_reps: 1,  max_reps: 3,  load_pct: 0.95 },
-};
 
 export const PHASE_DISPLAY_NAMES: Record<PlanPhase, string> = {
   foundation: 'Foundation',
@@ -445,6 +452,12 @@ export const EVENT_TAPER_WEEKS: Record<string, number> = {
   'Military/Police Test': 1,
 };
 
+/** Easy weeks before an event. A plan too short for the full taper keeps one. */
+export function eventTaperWeeks(event: string, planLength: number): number {
+  const weeks = EVENT_TAPER_WEEKS[event] ?? 0;
+  return planLength > weeks + 1 ? weeks : Math.min(1, weeks);
+}
+
 export const EVENT_SPECIFIC_MODIFICATIONS: Record<string, {
   add_simulation_weeks: boolean;
   add_long_session: boolean;
@@ -457,8 +470,8 @@ export const EVENT_SPECIFIC_MODIFICATIONS: Record<string, {
   '10K': { add_simulation_weeks: false, add_long_session: true, notes: 'Tempo runs + long runs' },
   'Half Marathon': { add_simulation_weeks: false, add_long_session: true, notes: 'Progressive long runs to 10+ miles' },
   'Marathon': { add_simulation_weeks: false, add_long_session: true, notes: 'Peak long run 20 miles, then taper' },
-  'Powerlifting Meet': { add_simulation_weeks: true, add_long_session: false, peak_style_override: 'Strength', notes: 'Peak SBD, practice openers' },
-  'Bodybuilding Show': { add_simulation_weeks: false, add_long_session: false, peak_style_override: 'Bodybuilding', notes: 'Peak week water/carb manipulation' },
+  'Powerlifting Meet': { add_simulation_weeks: true, add_long_session: false, peak_style_override: 'Strength', notes: 'Fewer sets. Practice your openers, then rest' },
+  'Bodybuilding Show': { add_simulation_weeks: false, add_long_session: false, peak_style_override: 'Bodybuilding', notes: 'Lighter sessions, so you show up rested and full' },
   'Olympic Weightlifting': { add_simulation_weeks: true, add_long_session: false, peak_style_override: 'Strength', notes: 'Peak snatch + C&J' },
   'Obstacle Race': { add_simulation_weeks: false, add_long_session: true, notes: 'Grip endurance + running' },
   'Triathlon': { add_simulation_weeks: false, add_long_session: true, notes: 'Brick workouts in final phase' },

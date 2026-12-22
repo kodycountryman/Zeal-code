@@ -1,5 +1,6 @@
 // Which photo each plan wears (photos from Unsplash, in assets/plans). Every library plan has its own;
 // plans you build yourself get one by style, from a separate set, so no picture repeats.
+import { eventPlanFor } from '@/services/eventPlans';
 import type { ImageSourcePropType } from 'react-native';
 
 const BY_PLAN: Record<string, ImageSourcePropType> = {
@@ -59,9 +60,10 @@ const BY_STYLE: Record<string, ImageSourcePropType> = {
   Hybrid: require('@/assets/plans/style-hybrid.jpg'),
 };
 
-export function planPhoto(plan: { curatedPlanId?: string; style?: string; mode?: string }): ImageSourcePropType {
+export function planPhoto(plan: { curatedPlanId?: string; style?: string; mode?: string; event?: string[] }): ImageSourcePropType {
   const own = plan.curatedPlanId ? BY_PLAN[plan.curatedPlanId] : undefined;
   if (own) return own;
+  if (eventPlanFor(plan.event)?.isRace) return BY_STYLE.Running;
   if (plan.mode === 'hybrid') return BY_STYLE.Hybrid;
   return BY_STYLE[plan.style ?? ''] ?? BY_STYLE.Strength;
 }

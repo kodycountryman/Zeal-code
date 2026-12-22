@@ -98,13 +98,13 @@ export function PlanWeekStrip({ days, today, completed, missed, tint, onPick }: 
           const isDone = !day.is_rest && completed.includes(day.date);
           const isMissed = !day.is_rest && !isDone && missed.includes(day.date);
           const isRun = day.activity_type === 'run';
-          const label = day.is_rest ? 'Rest' : isRun ? 'Run' : (day.session_type || day.style);
+          const label = day.run_type === 'race' ? 'Race' : day.is_rest && day.event_milestone ? 'Event' : day.is_rest ? 'Rest' : isRun ? 'Run' : (day.session_type || day.style);
           const fill = isDone ? SEMANTIC.success : isMissed ? SEMANTIC.danger : isToday ? tint : colors.glass.chip;
           const onFill = isDone || isMissed || isToday ? getContrastTextColor(fill) : colors.text;
           return (
             <Pressable
               key={day.date}
-              style={[styles.day, day.is_rest && !isToday && styles.rest]}
+              style={[styles.day, day.is_rest && !isToday && !day.event_milestone && styles.rest]}
               disabled={day.is_rest}
               onPress={() => onPick(day)}
               accessibilityRole="button"

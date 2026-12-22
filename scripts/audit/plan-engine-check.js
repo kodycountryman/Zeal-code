@@ -9,6 +9,9 @@ const conv = req('services/planLibrary/toSchedule.ts');
 const load = req('services/planLoad.ts');
 const sug = req('services/loadSuggestion.ts');
 const safety = req('services/safety.ts');
+const paces = req('services/runPaces.ts');
+const ev = req('services/eventPlans.ts');
+const reps = req('services/planReps.ts');
 const { canDoWith, normalizeEquipment } = req('services/equipment.ts');
 const gym = req('mocks/equipmentData.ts').COMMERCIAL_EQUIPMENT_PRESET;
 const DB = new Map(req('mocks/exerciseDatabase.ts').getZealExerciseDatabase().map((e) => [e.id, e]));
@@ -57,6 +60,12 @@ function checkMileage(name, weeks, race) {
   });
   return { peakLong, peakWeek };
 }
+
+const params = (day, extra = {}) => ({
+  style: day.style, split: day.session_type, targetDuration: 60, restSlider: 0.5, availableEquipment: gym,
+  fitnessLevel: 'intermediate', sex: 'male', specialLifeCase: 'none', specialLifeCaseDetail: '', warmUp: false,
+  coolDown: false, recovery: false, addCardio: false, specificMuscles: [], bodyweightLbs: 180, ...extra,
+});
 
 // ── Run plans ───────────────────────────────────────────
 for (const cfg of Object.values(C.RUN_PLAN_CONFIGS)) for (const level of LEVELS) for (const days of [3, 4, 5, 6]) {
@@ -112,17 +121,113 @@ for (const level of LEVELS) for (const days of [2, 3, 4, 5, 6, 7]) for (const le
   check(full === (level !== 'beginner' && length >= 8 ? 1 : 0), `${name}: ${full} full simulations`);
 }
 
+// ── Event plans ─────────────────────────────────────────
+const ALL_WEEKS = Array.from({ length: 13 }, (_, i) => i + 4);
+const RACE = '2027-05-02';
+const dayBefore = (date, n) => new Date(Date.parse(`${date}T00:00:00Z`) - n * 86400000).toISOString().slice(0, 10);
+const HEAVY = /barbell_back_squat|barbell_bench_press|conventional_deadlift/;
+for (const event of C.PLAN_EVENTS) {
+  const plan = ev.EVENT_PLANS[event];
+  if (!plan) { check(['Triathlon', 'No specific event'].includes(event), `${event}: offered with no plan`); continue; }
+  for (const level of LEVELS) for (const days of plan.days) for (const length of ALL_WEEKS) for (const raceDate of [RACE, undefined]) {
+    const name = `${event} ${level} ${days}d ${length}w ${raceDate ? 'dated' : 'undated'}`;
+    const s = E.generateBuilderSchedule({
+      goal: 'event_preparation', style: 'x', event: [event], daysPerWeek: days, sessionDuration: 60, experienceLevel: level,
+      planLength: length, startDate: START, trainingSplit: 'Upper / Lower', raceDate,
+    });
+    const all = s.weeks.flatMap((w) => w.days);
+    const trained = all.filter((d) => !d.is_rest);
+    const last = all[all.length - 1];
+    check(s.weeks.length === length, `${name}: ${s.weeks.length} weeks`);
+    check(all.every((d, i) => i === 0 || dayBefore(d.date, 1) === all[i - 1].date), `${name}: a day is missing or doubled`);
+    if (raceDate) check(last.date === RACE && last.event_milestone === event, `${name}: ends ${last.date} (${last.event_milestone}), not on race day`);
+    else check(all[0].date === START && !all[0].is_rest, `${name}: doesn't start with a session today`);
+    check(all.filter((d) => d.event_milestone).length === (raceDate || plan.isRace || plan.kind === 'powerlifting' ? 1 : 0), `${name}: event shown on the wrong number of days`);
+    if (raceDate) {
+      const near = all.slice(-3, -1).filter((d) => !d.is_rest);
+      check(near.every((d) => d.activity_type === 'run' && !HARD.has(d.run_type)), `${name}: hard or lifting day right before the event`);
+      check(s.weeks[length - 1].phase === 'taper', `${name}: no taper before the event`);
+    }
+    if (plan.kind === 'run') {
+      const others = trained.filter((d) => d.activity_type !== 'run');
+      check(others.length > 0 && others.every((d) => d.style === plan.otherStyle), `${name}: wrong kind of non-run days`);
+      s.weeks.slice(0, -1).forEach((w) => check(runsOf(w).length === days - plan.otherDays[days], `${name} week ${w.week_number}: ${runsOf(w).length} runs`));
+      if (plan.isRace) {
+        checkMileage(name, s.weeks, true);
+        check(last.run_type === 'race' && last.target_distance_miles === C.RUN_PLAN_CONFIGS[plan.runGoal].raceDistanceMiles, `${name}: last day isn't the race`);
+      } else check(!trained.some((d) => d.run_type === 'race'), `${name}: a race that isn't the event`);
+    } else if (plan.kind === 'powerlifting') {
+      const lifts = trained.flatMap((d) => d.curated_exercises ?? []);
+      check(trained.every((d) => d.curated_exercises?.some((l) => HEAVY.test(l.exerciseId) && l.percent)), `${name}: a day without a competition lift`);
+      check(lifts.every((l) => DB.has(l.exerciseId) && DB.get(l.exerciseId).name === l.name), `${name}: unknown lift`);
+      for (const id of ['barbell_back_squat', 'barbell_bench_press', 'conventional_deadlift']) {
+        const tops = s.weeks.filter((w) => !easy(w)).map((w) => Math.max(0, ...w.days.flatMap((d) => (d.curated_exercises ?? []).filter((l) => l.exerciseId === id).map((l) => [].concat(l.percent)[0]))));
+        check(tops.every((t, i) => t > 0 && (i === 0 || t >= tops[i - 1])), `${name}: ${id} goes ${tops.join(', ')}`);
+      }
+      check(trained.slice(0, -1).every((d) => d.target_duration <= 65), `${name}: a session runs over`);
+    } else check(trained.every((d) => d.style === plan.style), `${name}: ${[...new Set(trained.map((d) => d.style))]} in the plan`);
+  }
+}
+for (let ahead = 27; ahead < 260; ahead += 1) {
+  const day = dayBefore(START, -ahead);
+  const { weeks, startDate } = ev.raceWindow(START, day);
+  check(weeks >= 4 && weeks <= 16 && startDate >= START && dayBefore(startDate, 1 - weeks * 7) === day, `race ${ahead} days out: ${weeks} weeks from ${startDate}`);
+}
+
+// ── Paces ───────────────────────────────────────────────
+// Known equivalents (Daniels): a 25:00 5K is close to 51:57 for 10K, 1:54 to 1:55 for a half, about 3:58 for a marathon.
+const near = (what, got, want, by) => check(Math.abs(got - want) <= by, `${what}: ${Math.round(got)} s, should be about ${want}`);
+near('25:00 5K as a 10K', paces.predictRaceSeconds({ miles: 3.107, seconds: 1500 }, 6.214), 3117, 40);
+near('25:00 5K as a half', paces.predictRaceSeconds({ miles: 3.107, seconds: 1500 }, 13.1), 6880, 90);
+near('25:00 5K as a marathon', paces.predictRaceSeconds({ miles: 3.107, seconds: 1500 }, 26.2), 14290, 200);
+for (const level of LEVELS) for (const raceMiles of [3.1, 6.2, 13.1, 26.2, null]) for (const goalPace of [undefined, 420, 600]) for (const recentRun of [undefined, { miles: 6.214, seconds: 3000 }]) {
+  const t = paces.paceTable({ level, raceMiles, goalPace, recentRun });
+  const at = `paces ${level} ${raceMiles} mi goal ${goalPace} recent ${!!recentRun}`;
+  check(t.interval.max < t.tempo.min && t.tempo.max < t.easy.min && t.easy.max <= t.recovery.max, `${at}: out of order`);
+  if (raceMiles === 13.1 && !goalPace) check((t.tempo.min + t.tempo.max) / 2 <= t.race && t.threshold.max <= t.tempo.max, `${at}: tempo slower than half marathon pace`);
+  if (goalPace && raceMiles) check(t.race === goalPace, `${at}: race pace ${t.race}`);
+  if (recentRun) check(t.easy.min === paces.paceTable({ level, raceMiles, recentRun }).easy.min, `${at}: the goal changed the easy pace`);
+  if (raceMiles && (!goalPace || !recentRun)) check(t.race < t.easy.min, `${at}: racing slower than easy running`);
+}
+check(paces.parseRaceTime('1:45', 13.1) === 6300 && paces.parseRaceTime('1:45:00', 13.1) === 6300 && paces.parseRaceTime('25:00', 3.1) === 1500, 'race times read wrong');
+check([['25', 3.1], ['1:75:00', 13.1], ['abc', 3.1], ['2:00', 3.1]].every(([t, m]) => { const v = paces.parseRaceTime(t, m); return v === null || v === 7200; }), 'nonsense race time accepted');
+
+// ── Intervals build ─────────────────────────────────────
+for (const cfg of Object.values(C.RUN_PLAN_CONFIGS)) for (const level of LEVELS) for (const days of [4, 5, 6]) {
+  const s = E.generateRunPlanSchedule({
+    goal: cfg.id, style: 'Running', event: cfg.event ? [cfg.event] : [], daysPerWeek: days, sessionDuration: 60,
+    experienceLevel: level, planLength: cfg.defaultWeeks, startDate: START, trainingSplit: 'Running',
+  });
+  const fast = s.weeks.filter((w) => !easy(w)).flatMap((w) => w.days.filter((d) => d.run_type === 'interval').map((d) => d.intervals.repeats[0].count * d.intervals.repeats[0].work_distance_meters));
+  if (fast.length > 1) check(Math.max(...fast) > fast[0], `${cfg.id} ${level} ${days}d: intervals never build (${fast.join(', ')} m)`);
+}
+
+// ── Reps in custom lifting plans ────────────────────────
+for (const [style, goal] of [['Strength', 'build_strength'], ['Bodybuilding', 'build_muscle']]) for (const level of LEVELS) for (const length of ALL_WEEKS) {
+  const s = E.generateBuilderSchedule({ goal, style, event: [], daysPerWeek: 4, sessionDuration: 60, experienceLevel: level, planLength: length, startDate: START, trainingSplit: 'Upper / Lower' });
+  const byWeek = s.weeks.map((w) => w.days.find((d) => d.rep_targets)?.rep_targets);
+  check(byWeek.every((t) => t && t.main >= 2 && t.main <= t.second && t.second <= t.accessory), `${style} ${level} ${length}w: rep targets out of order`);
+  const hard = byWeek.filter((_, i) => !easy(s.weeks[i])).map((t) => t.main);
+  check(Math.min(...hard) < hard[0], `${style} ${level} ${length}w: reps never come down (${hard.join(', ')})`);
+}
+{
+  const s = E.generateBuilderSchedule({ goal: 'build_strength', style: 'Strength', event: [], daysPerWeek: 4, sessionDuration: 60, experienceLevel: 'intermediate', planLength: 8, startDate: START, trainingSplit: 'Upper / Lower' });
+  for (const w of s.weeks) for (const day of w.days.filter((d) => !d.is_rest)) {
+    const main = eng.generateWorkout(params(day), day).workout[0];
+    const ref = DB.get(main.exerciseRef?.id);
+    if (ref?.is_compound && ref.equipment_required.some((e) => e !== 'bodyweight')) {
+      const want = Math.min(6, Math.max(3, ref.rep_range_floor ?? 3, day.rep_targets.main));
+      check(parseInt(main.reps, 10) === want, `Strength week ${w.week_number} ${main.name}: ${main.reps} reps, plan says ${want}`);
+    }
+  }
+}
+
 // Building one plan must not change the next (a 4-week event plan once rewrote the shared weeks).
 const before = JSON.stringify(C.getPhaseStructure(4, 'event_preparation'));
 E.generatePlanSchedule({ goal: 'event_preparation', style: 'Hyrox', event: ['Hyrox Race'], daysPerWeek: 4, sessionDuration: 60, experienceLevel: 'intermediate', planLength: 4, startDate: START });
 check(JSON.stringify(C.getPhaseStructure(4, 'event_preparation')) === before, 'building an event plan changes the shared week layout');
 
 // ── Library lifting days: weights ───────────────────────
-const params = (day, extra = {}) => ({
-  style: day.style, split: day.session_type, targetDuration: 60, restSlider: 0.5, availableEquipment: gym,
-  fitnessLevel: 'intermediate', sex: 'male', specialLifeCase: 'none', specialLifeCaseDetail: '', warmUp: false,
-  coolDown: false, recovery: false, addCardio: false, specificMuscles: [], bodyweightLbs: 180, ...extra,
-});
 const liftDays = lib.PLAN_LIBRARY.flatMap((p) => conv.buildCuratedSchedule(p, START).weeks
   .flatMap((w) => w.days.filter((d) => d.curated_exercises?.length).map((d) => ({ plan: p.id, week: w.week_number, day: d }))));
 for (const { plan, week, day } of liftDays) {

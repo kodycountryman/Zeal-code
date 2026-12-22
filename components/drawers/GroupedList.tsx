@@ -566,6 +566,7 @@ interface DateRowProps {
   value: Date;
   onChange: (date: Date) => void;
   maximumDate?: Date;
+  minimumDate?: Date;
   /** 'time' shows the compact time pill. */
   mode?: 'date' | 'time';
   testID?: string;
@@ -576,7 +577,7 @@ interface DateRowProps {
  * compact pill's floating calendar let the tap that closed it press whatever sat
  * underneath. Android uses the system dialog.
  */
-export function DateRow({ label, value, onChange, maximumDate, mode = 'date', testID }: DateRowProps) {
+export function DateRow({ label, value, onChange, maximumDate, minimumDate, mode = 'date', testID }: DateRowProps) {
   const { accent, isDark } = useZealTheme();
   const [open, setOpen] = useState(false);
   const valueText = mode === 'time'
@@ -593,6 +594,7 @@ export function DateRow({ label, value, onChange, maximumDate, mode = 'date', te
             mode={mode}
             display={mode === 'time' ? 'default' : 'calendar'}
             maximumDate={maximumDate}
+            minimumDate={minimumDate}
             onChange={(_e, d) => { setOpen(false); if (d) onChange(d); }}
           />
         ) : null}
@@ -608,6 +610,7 @@ export function DateRow({ label, value, onChange, maximumDate, mode = 'date', te
           mode={mode}
           display={mode === 'time' ? 'spinner' : 'inline'}
           maximumDate={maximumDate}
+          minimumDate={minimumDate}
           accentColor={accent}
           themeVariant={isDark ? 'dark' : 'light'}
           onChange={(_e, d) => { if (d) onChange(d); }}

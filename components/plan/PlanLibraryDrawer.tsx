@@ -7,7 +7,7 @@
 //   week     -> one week's days in full (lifts with sets × reps)
 //   pick     -> choose a second plan to compare with
 //   compare  -> two plans side by side
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, StyleSheet, Text, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import Drawer from '@/components/ui/Drawer';
@@ -47,6 +47,8 @@ interface Props {
   onSelectWorkout: () => void;
   /** "Build your own": the old generated running plan builder. */
   onSelectRun: () => void;
+  /** Open showing only this type of plan. */
+  initialType?: PlanCategory;
 }
 
 type Page =
@@ -178,7 +180,7 @@ function CompareRow({ label, a, b }: { label: string; a: React.ReactNode; b: Rea
   );
 }
 
-export default function PlanLibraryDrawer({ visible, onClose, onSelectWorkout, onSelectRun }: Props) {
+export default function PlanLibraryDrawer({ visible, onClose, onSelectWorkout, onSelectRun, initialType }: Props) {
   const ctx = useAppContext();
   const router = useRouter();
   const { hasPro, openPaywall } = useSubscription();
@@ -201,6 +203,13 @@ export default function PlanLibraryDrawer({ visible, onClose, onSelectWorkout, o
     onClose();
     setTimeout(() => { setPage({ kind: 'home' }); setQuery(''); }, 300);
   }, [onClose]);
+
+  useEffect(() => {
+    if (!visible) return;
+    setTypes(initialType ? [initialType] : []);
+    // Sent here for one type of plan: an old search would hide them.
+    if (initialType) { setPage({ kind: 'home' }); setQuery(''); }
+  }, [visible, initialType]);
 
   // ── For you: the quiz, answered from Settings ──
   const forYou = useMemo(() => {

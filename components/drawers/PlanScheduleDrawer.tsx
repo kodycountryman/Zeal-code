@@ -170,6 +170,7 @@ export default function PlanScheduleDrawer({ visible, onClose, onClosePlan }: Pr
           const details = [
             `${weekday}, ${formatDateShort(day.date)}`,
             isToday ? 'Today' : null,
+            day.run_type && day.target_distance_miles ? `${day.target_distance_miles} mi` : null,
             day.is_rest ? null : `${day.target_duration} min`,
             !day.is_rest && day.is_deload_week ? 'Deload' : null,
             isCompleted ? 'Done' : isMissed ? 'Missed' : null,
@@ -177,9 +178,9 @@ export default function PlanScheduleDrawer({ visible, onClose, onClosePlan }: Pr
           return (
             <ListRow
               key={dIdx}
-              label={day.is_rest ? 'Rest' : day.session_type || day.style}
+              label={day.event_milestone ?? (day.is_rest ? 'Rest' : day.session_type || day.style)}
               subtitle={details}
-              icon={day.is_rest ? 'moon' : isCompleted ? 'check-circle' : isMissed ? 'alert-triangle' : 'dumbbell'}
+              icon={day.event_milestone ? 'trophy' : day.is_rest ? 'moon' : isCompleted ? 'check-circle' : isMissed ? 'alert-triangle' : day.activity_type === 'run' ? 'figure-run' : 'dumbbell'}
               iconColor={isCompleted ? SEMANTIC.success : isMissed ? SEMANTIC.danger : isToday ? styleColor : colors.textSecondary}
               chevron={!day.is_rest}
               onPress={day.is_rest ? undefined : () => { setPreviewDay(day); setPreviewVisible(true); }}

@@ -54,6 +54,8 @@ import RunPlanCard from '@/components/run/RunPlanCard';
 import { GUTTER, radius, space, TOUCH_MIN, SEMANTIC, TYPE_SIZE, duration } from '@/theme';
 import FrostReveal from '@/components/train/FrostReveal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { PlanCategory } from '@/services/planLibrary';
+import { runLabel } from '@/services/runWorkouts';
 import { nextPlannedSession } from '@/services/workoutSession';
 import { GlassView } from '@/modules/zeal-glass-view/src';
 import NativeHeaderScreen from '@/components/NativeHeaderScreen';
@@ -306,6 +308,7 @@ function RunScreen() {
   const [planBuilderVisible, setPlanBuilderVisible] = useState(false);
   const [workoutPlanVisible, setWorkoutPlanVisible] = useState(false);
   const [planChooserVisible, setPlanChooserVisible] = useState(false);
+  const [libraryType, setLibraryType] = useState<PlanCategory | undefined>(undefined);
   const [runActivePlanVisible, setRunActivePlanVisible] = useState(false);
   const [planDayPreviewVisible, setPlanDayPreviewVisible] = useState(false);
   const [planDayPreviewDay, setPlanDayPreviewDay] = useState<DayPrescription | null>(null);
@@ -778,7 +781,7 @@ function RunScreen() {
       planName: plan.name,
       label: isToday ? "Today's Run" : `Next Run · ${when}`,
       context: plan === ctx.activeRunPlan && planProgressData ? `Week ${planProgressData.currentWeek} of ${planProgressData.totalWeeks}` : undefined,
-      title: day ? runTypeLabel : 'Rest Day',
+      title: !day ? 'Rest Day' : day.run_type && !plannedType && !day.curated_kind ? runLabel(day.run_type) : runTypeLabel,
       note: day?.intervals
         ? day.run_description
         : plannedType && plannedType.value !== selectedRunType ? `Your plan calls for ${plannedType.label}` : undefined,
@@ -1389,13 +1392,16 @@ function RunScreen() {
           stacked-sheet animation jank. */}
       <PlanLibraryDrawer
         visible={planChooserVisible}
-        onClose={() => setPlanChooserVisible(false)}
+        initialType={libraryType}
+        onClose={() => { setPlanChooserVisible(false); setLibraryType(undefined); }}
         onSelectWorkout={() => {
           setPlanChooserVisible(false);
+          setLibraryType(undefined);
           setTimeout(() => setWorkoutPlanVisible(true), 250);
         }}
         onSelectRun={() => {
           setPlanChooserVisible(false);
+          setLibraryType(undefined);
           setTimeout(() => setPlanBuilderVisible(true), 250);
         }}
       />
@@ -1404,6 +1410,11 @@ function RunScreen() {
       <WorkoutPlanDrawer
         visible={workoutPlanVisible}
         onClose={() => setWorkoutPlanVisible(false)}
+        onPickTriathlon={() => {
+          setWorkoutPlanVisible(false);
+          setLibraryType('triathlon');
+          setTimeout(() => setPlanChooserVisible(true), 250);
+        }}
       />
 
       <ExpandedMapModal visible={mapExpanded} onClose={() => setMapExpanded(false)} route={[]} onPlanRoute={() => openPlanner()} />
