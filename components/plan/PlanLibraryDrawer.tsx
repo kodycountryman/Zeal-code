@@ -16,6 +16,8 @@ import Pill from '@/components/ui/Pill';
 import { DateRow, GroupedSection, ListRow, MenuRow, OptionRow, SearchRow, useListLook } from '@/components/drawers/GroupedList';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import PlanCard, { PlanCardSection } from '@/components/plan/PlanCard';
+import PlanPhotoHero from '@/components/plan/PlanPhotoHero';
+import { planPhoto } from '@/components/plan/planPhotos';
 import { useAppContext } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { confirm } from '@/services/confirm';
@@ -418,13 +420,14 @@ export default function PlanLibraryDrawer({ visible, onClose, onSelectWorkout, o
       </>
     );
   } else if (page.kind === 'detail' && plan) {
-    title = plan.name;
+    title = CATEGORY_LABEL[plan.category];
     onBack = () => setPage(page.from === 'results' ? { kind: 'results' } : { kind: 'home' });
     const typical = typicalWeek(plan);
     const locked = !canStartPlan(plan, hasPro);
     body = (
       <>
-        <GroupedSection title={CATEGORY_LABEL[plan.category]} footer={plan.summary}>
+        <PlanPhotoHero source={planPhoto({ curatedPlanId: plan.id })} title={plan.name} />
+        <GroupedSection footer={plan.summary}>
           <ListRow label="Goal" subtitle={plan.goal} />
           <ListRow label="Level" value={LEVEL_LABEL[plan.level]} />
           <ListRow label="Length" value={`${plan.weeks} weeks`} />

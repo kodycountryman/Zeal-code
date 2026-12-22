@@ -11,6 +11,8 @@ import InsightsSegments from '@/components/insights/InsightsSegments';
 import Card from '@/components/ui/Card';
 import { Actions, ViewButton } from '@/components/home/HomeTodayCard';
 import { PlanFacts, PlanHero, PlanWeekStrip } from '@/components/plan/PlanOverview';
+import PlanPhotoHero from '@/components/plan/PlanPhotoHero';
+import { planPhoto } from '@/components/plan/planPhotos';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import PlanDayPreviewDrawer from '@/components/drawers/PlanDayPreviewDrawer';
 import PlanScheduleDrawer from '@/components/drawers/PlanScheduleDrawer';
@@ -460,12 +462,15 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
       groupedBackground
     >
       {!onProgressTab ? (<>
+        <PlanPhotoHero
+          source={planPhoto(plan)}
+          title={plan.name}
+          subtitle={isPlanComplete
+            ? `Plan complete · ${formatDateShort(plan.startDate)} to ${formatDateShort(plan.endDate)}`
+            : [`Week ${weekShown} of ${plan.planLength}`, isPlanPaused ? 'Paused' : phaseName].filter(Boolean).join(' · ')}
+        />
         <View style={styles.stack}>
           <PlanHero
-            name={plan.name}
-            subtitle={isPlanComplete
-              ? `Plan complete · ${formatDateShort(plan.startDate)} to ${formatDateShort(plan.endDate)}`
-              : [`Week ${weekShown} of ${plan.planLength}`, isPlanPaused ? 'Paused' : phaseName].filter(Boolean).join(' · ')}
             done={completedCount}
             total={totalTrainingDays}
             week={weekShown}

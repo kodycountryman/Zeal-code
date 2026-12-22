@@ -22,8 +22,6 @@ export interface HeroStat {
 }
 
 interface HeroProps {
-  name: string;
-  subtitle: string;
   done: number;
   total: number;
   week: number;
@@ -33,7 +31,7 @@ interface HeroProps {
 }
 
 /** One ring for workouts done, a segment per week, and small stats that explain themselves on tap. */
-export function PlanHero({ name, subtitle, done, total, week, weeks, tint, stats }: HeroProps) {
+export function PlanHero({ done, total, week, weeks, tint, stats }: HeroProps) {
   const { colors } = useZealTheme();
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => {
@@ -47,8 +45,6 @@ export function PlanHero({ name, subtitle, done, total, week, weeks, tint, stats
     <View style={styles.above}>
       <Card>
         <View style={styles.hero}>
-          <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>{name}</Text>
-          <Text style={[styles.sub, { color: colors.textSecondary }]}>{subtitle}</Text>
           <View style={styles.ring} accessible accessibilityLabel={`${done} of ${total} workouts done`}>
             <ProgressRing progress={total > 0 ? done / total : 0} size={148} strokeWidth={12} color={tint}>
               <Text style={[styles.count, { color: colors.text }]}>{done}</Text>
@@ -150,7 +146,6 @@ export function PlanFacts({ facts }: { facts: { label: string; value: string }[]
 const styles = StyleSheet.create({
   above: { zIndex: 1 },
   hero: { alignItems: 'center', gap: space[1] },
-  name: { ...IOS_TEXT.title3, ...FONT.bold, textAlign: 'center' },
   sub: { ...IOS_TEXT.footnote, ...FONT.regular },
   ring: { marginTop: space[3], marginBottom: space[3] },
   count: { fontSize: TYPE_SIZE.display, fontFamily: 'Outfit_800ExtraBold', fontVariant: ['tabular-nums'] },

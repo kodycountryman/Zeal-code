@@ -10,6 +10,8 @@ import type { PlanPhase } from '@/services/planConstants';
 import { formatPace } from '@/services/runTrackingService';
 import { METERS_PER_KM, METERS_PER_MILE } from '@/types/run';
 import { SEMANTIC } from '@/theme/color';
+import PlanPhotoHero from '@/components/plan/PlanPhotoHero';
+import { planPhoto } from '@/components/plan/planPhotos';
 import { usePlanFinish } from '@/components/medals/usePlanFinish';
 
 interface Props {
@@ -77,7 +79,8 @@ export default function RunActivePlanDrawer({ visible, onClose, onSelectDay }: P
 
   return (
     <Drawer visible={visible} onClose={onClose} title={plan.curatedPlanId && plan.style !== 'Running' ? 'Plan' : 'Run Plan'} stackBehavior="push" groupedBackground>
-      <GroupedSection title={plan.name ?? 'Active running schedule'}>
+      <PlanPhotoHero source={planPhoto(plan)} title={plan.name ?? 'Active running schedule'} />
+      <GroupedSection>
         <ListRow label="Runs done" value={`${completedPlanRunCount} of ${runDays.length}`} />
         <ListRow
           label="Next run"

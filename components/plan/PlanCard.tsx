@@ -1,5 +1,5 @@
 // One plan in the Start a Plan list: a solid card with the title on the left and a photo on the right
-// that fades into the card. The photo is picked by plan type (photos from Unsplash, in assets/plans).
+// that fades into the card. Each plan has its own photo (planPhotos.ts).
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
@@ -10,31 +10,8 @@ import { withAlpha } from '@/theme/color';
 import { text } from '@/theme/type';
 import { radius, space } from '@/theme/shape';
 import { drawerNative } from '@/theme/drawer';
+import { planPhoto } from '@/components/plan/planPhotos';
 import type { CuratedPlan } from '@/services/planLibrary/types';
-
-const PHOTO = {
-  strength: require('@/assets/plans/plan-strength.jpg'),
-  dumbbell: require('@/assets/plans/plan-dumbbell.jpg'),
-  running: require('@/assets/plans/plan-running.jpg'),
-  walking: require('@/assets/plans/plan-walking.jpg'),
-  swim: require('@/assets/plans/plan-swim.jpg'),
-  cycling: require('@/assets/plans/plan-cycling.jpg'),
-  bodyweight: require('@/assets/plans/plan-bodyweight.jpg'),
-} as const;
-
-/** Which photo a plan wears. Dumbbell plans get the dumbbell shot; types without their own photo share the closest one. */
-export function planPhoto(plan: CuratedPlan) {
-  if (plan.category === 'bodybuilding' || (plan.category === 'strength' && plan.equipment === 'dumbbells')) return PHOTO.dumbbell;
-  if (plan.category === 'strength' && plan.equipment === 'none') return PHOTO.bodyweight;
-  switch (plan.category) {
-    case 'running': return PHOTO.running;
-    case 'walking': return PHOTO.walking;
-    case 'swim':
-    case 'triathlon': return PHOTO.swim;
-    case 'cycling': return PHOTO.cycling;
-    default: return PHOTO.strength;
-  }
-}
 
 const CARD_HEIGHT = 112;
 const PHOTO_WIDTH = '66%';
@@ -61,12 +38,12 @@ export default function PlanCard({ plan, subtitle, trailing, onPress, testID }: 
       testID={testID}
       style={({ pressed }) => [styles.card, { backgroundColor: solid, opacity: pressed ? 0.85 : 1 }]}
     >
-      <Image source={planPhoto(plan)} style={styles.photo} contentFit="cover" accessible={false} />
+      <Image source={planPhoto({ curatedPlanId: plan.id })} style={styles.photo} contentFit="cover" accessible={false} />
       <View pointerEvents="none" style={[styles.photo, { backgroundColor: withAlpha(solid, 0.1) }]} />
       <LinearGradient
         pointerEvents="none"
-        colors={[solid, withAlpha(solid, 0.35), withAlpha(solid, 0)]}
-        locations={[0, 0.35, 0.75]}
+        colors={[solid, withAlpha(solid, 0.65), withAlpha(solid, 0)]}
+        locations={[0.05, 0.45, 0.85]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={styles.photo}
