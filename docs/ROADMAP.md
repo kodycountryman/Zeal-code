@@ -58,7 +58,7 @@ Fact that drives the order: the public App Store listing still shows **1.0** (ch
 | 9 | 24. Android release | when wanted | Play Console steps, deploy delete-account page |
 | 10 | 25. Original exercise art | runs alongside | Lock a 3D style, produce frames |
 | 11 | 26. Wearables, now **Project 3** (Amazfit first; spec first) | owner wants soon | Owner setup: Zepp developer account, simulator, developer mode (see the plan file) |
-| 12 | 27. Plans overhaul and visual refresh | later | Ideas pass |
+| 12 | 27. Plans overhaul and visual refresh | in progress | Plan engine Wave 1 built 2026-12-22, waiting for sign-off; Waves 2 and 3 next; visual refresh still an ideas pass |
 | 13 | 28. Run: route planner and guided runs (spec approved) | after 23E sign-off | Real phone outdoor run |
 | 14 | 29. Friends and Community (spec first) | later | Spec, privacy |
 | 15 | 31. Live Activity, finish and prove it (already built) | after 23E sign-off | A real phone |
@@ -748,7 +748,24 @@ Status: **MOVED to Project 3** (owner 2026-12-18; see [PROJECT-3-WEARABLES.md](P
 - Apple Watch app and an Amazfit (Zepp OS) app: workouts and runs, heart rate, sync back. Garmin added. Amazfit goes first.
 
 ### Phase 27: Plans overhaul and visual refresh
-Status: **LATER** (ideas first)
+Status: **IN PROGRESS** (owner promoted the plan-engine work 2026-12-22; the visual list below is still LATER)
+
+Plan engine, Wave 1 (broken things) BUILT 2026-12-22, not signed off:
+- [x] Custom 10K runs its full 10 weeks (it stopped at week 4)
+- [x] Custom run mileage (`services/runMileage.ts`): at most 10% more per hard week, long runs ease in recovery weeks, tapers before the race; the builder quotes the real start, peak and longest run
+- [x] Custom hybrid: safe mileage, and Push/Pull/Legs carries on week to week so legs are trained
+- [x] Custom Hyrox: real Hyrox sessions, with simulations only at the end of hard blocks (it used to get plain lifting splits)
+- [x] Library deload, taper and percent weeks change the weight, set by set
+- [x] Library lifting days respect the health settings (swap, lighten, or drop when nothing fits)
+- [x] `scripts/audit/plan-engine-check.js`, part of `npm run audit:plans`
+
+New plans only, except deload weights and health swaps, which reach current plans too.
+Known limits: with shoulders set to Avoid, 9 of 53 library lifting days keep fewer than 3 lifts. Custom workout plans for events other than Hyrox (5K, Marathon, Powerlifting Meet and so on) still get Hyrox-style training, awaiting the owner. `audit:warmup` fails at some clock seconds (a 30 min Arms day can get one unrelated warm-up move); it did before this wave too.
+
+Wave 2 (next): rep and weight progression in custom plans, intervals that build, correct goal paces, race-day entry.
+Wave 3: library tuning (smaller set jumps, more dumbbell back work, true tapers, easier running in Race Prep, real circuits, honest session times).
+
+Visual refresh (LATER, ideas first):
 
 - Workout and run plans: look, start flow, steps, toasts
 - Exercise catalog, equipment selection, Athlete Profile, Home cards

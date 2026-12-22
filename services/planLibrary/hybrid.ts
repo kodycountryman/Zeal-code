@@ -2,7 +2,7 @@
 // first after a rest day so legs are fresh; hard runs never sit the day after
 // a heavy leg day.
 import {
-  L, deload, easyRun, hillsRun, liftDay, longRun, phaseFor, raceDay, repeatsRun, shiftSets, stridesRun, tempoRun, timeRun, week,
+  L, deload, easyRun, taperLift, hillsRun, liftDay, longRun, phaseFor, raceDay, repeatsRun, shiftSets, stridesRun, tempoRun, timeRun, week,
 } from './build';
 import type { CuratedPlan, PlanSession, PlanWeek, WeekPhase } from './types';
 
@@ -60,8 +60,9 @@ const p = 9.5;
 const lift10k: PlanWeek[] = l10Long.map((_, i) => {
   const phase = phaseFor(i, l10Long, 1, true);
   const easy = phase === 'Deload' || phase === 'Taper' || phase === 'Race';
-  const lower = easy ? deload(l10Lower) : l10Lower;
-  const upper = easy ? deload(l10Upper) : l10Upper;
+  const ease = phase === 'Deload' ? deload : taperLift;
+  const lower = easy ? ease(l10Lower) : l10Lower;
+  const upper = easy ? ease(l10Upper) : l10Upper;
   const quality = [repeatsRun(6, 800, 120, 5, p, '10K pace'), tempoRun(5, 20, p), repeatsRun(5, 1000, 120, 5.5, p, '10K pace'), hillsRun(6, 45, 4, p),
     tempoRun(5.5, 25, p), repeatsRun(4, 1600, 150, 6, p, '10K pace'), stridesRun(4, p), tempoRun(6, 30, p), repeatsRun(5, 1000, 120, 5.5, p, '10K pace'),
     repeatsRun(4, 400, 90, 3.5, p, '10K pace')][i];
@@ -93,16 +94,17 @@ const shLong = [7, 8, 9, 7, 10, 11, 8, 12, 12, 13, 9, 13.1];
 const strengthHalf: PlanWeek[] = shLong.map((_, i) => {
   const phase = phaseFor(i, shLong, 1, true);
   const easy = phase === 'Deload' || phase === 'Taper' || phase === 'Race';
+  const ease = phase === 'Deload' ? deload : taperLift;
   const last = i === shLong.length - 1;
   const quality = [repeatsRun(6, 800, 120, 6, p, '10K pace'), hillsRun(8, 60, 5.5, p), repeatsRun(5, 1200, 120, 6.5, p, '10K pace'), hillsRun(6, 45, 5, p),
     repeatsRun(4, 1600, 150, 7, p, '10K pace'), tempoRun(7, 30, p), hillsRun(8, 45, 5.5, p), repeatsRun(3, 2400, 180, 8, p, 'half marathon pace'),
     tempoRun(8, 35, p), repeatsRun(4, 2000, 150, 8, p, 'half marathon pace'), repeatsRun(6, 800, 90, 5.5, p, '10K pace'), repeatsRun(4, 400, 90, 4, p, 'half marathon pace')][i];
   return week(phase, [
-    easy ? deload(shLower) : shLower,
+    easy ? ease(shLower) : shLower,
     quality,
-    easy ? deload(shUpper) : shUpper,
+    easy ? ease(shUpper) : shUpper,
     easyRun(last ? 3 : [4, 4, 4.5, 4, 5, 5, 4, 5, 5, 5, 4, 3][i], p),
-    last ? null : easy ? deload(shFull) : shFull,
+    last ? null : easy ? ease(shFull) : shFull,
     null,
     last ? raceDay('Half Marathon', 13.1, p) : longRun(shLong[i], p + 0.5),
   ], NOTE[phase]);
@@ -137,10 +139,10 @@ const raceprep: PlanWeek[] = hrRunMins.map((_, i) => {
   const quality = repeatsRun([4, 5, 6, 4, 6, 7, 4, 8, 8, 3][i], 1000, 90, [4, 4.5, 5, 4, 5, 5.5, 4, 6, 6, 3][i], 9, 'race effort');
   const compromised = timeRun('Run + stations', hrRunMins[i], `${Math.round(hrRunMins[i] / 8)} rounds: 1 km run, then 20 wall balls or 20 m lunges. Practise running on tired legs`, 'Race effort');
   return week(phase, [
-    dl || last ? deload(hrLower) : hrLower,
+    last ? taperLift(hrLower) : dl ? deload(hrLower) : hrLower,
     quality,
     null,
-    dl || last ? deload(hrUpper) : hrUpper,
+    last ? taperLift(hrUpper) : dl ? deload(hrUpper) : hrUpper,
     last ? null : dl ? deload(hrStations) : hrStations,
     last ? easyRun(2, 10, 'plus 4 short strides') : null,
     last ? timeRun('Race day', 75, 'Race day: 8 × 1 km run with a station after each. Pace the first run easy') : compromised,

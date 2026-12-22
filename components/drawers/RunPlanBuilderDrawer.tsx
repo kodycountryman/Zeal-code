@@ -17,7 +17,7 @@ import {
   type PlanGoal,
   type ExperienceLevel,
 } from '@/services/planConstants';
-import { generateRunPlanSchedule, type GenerateRunPlanInput } from '@/services/planEngine';
+import { generateRunPlanSchedule, runPlanMiles, type GenerateRunPlanInput } from '@/services/planEngine';
 import { drawerNative } from '@/theme/drawer';
 import { radius, space } from '@/theme/shape';
 import { text } from '@/theme/type';
@@ -86,6 +86,13 @@ export default function RunPlanBuilderDrawer({ visible, onClose }: Props) {
     return RUN_PLAN_CONFIGS[selectedGoal as keyof typeof RUN_PLAN_CONFIGS] ?? null;
   }, [selectedGoal]);
 
+  // Quoted from the plan itself, so the builder never promises miles the schedule doesn't have.
+  const milesByLevel = useMemo(
+    () => new Map(cfg ? EXPERIENCE_OPTIONS.map((o) => [o.value, runPlanMiles(cfg, o.value, daysPerWeek ?? cfg.defaultDaysPerWeek)]) : []),
+    [cfg, daysPerWeek],
+  );
+  const planMiles = experienceLevel ? milesByLevel.get(experienceLevel) : undefined;
+
   const targetPaceSecPerMile = useMemo(() => {
     if (!cfg) return null;
     return parseTargetTime(targetTimeInput, cfg.raceDistanceMiles);
@@ -145,7 +152,7 @@ export default function RunPlanBuilderDrawer({ visible, onClose }: Props) {
         daysPerWeek,
         sessionDuration: 60, // run duration computed per-day by the engine
         experienceLevel,
-        planLength: (planLength <= 16 ? planLength : 16) as 4 | 8 | 12 | 16,
+        planLength,
         startDate,
         trainingSplit: 'Running',
         targetPaceSecPerMile: targetPaceSecPerMile ?? undefined,
@@ -258,7 +265,7 @@ export default function RunPlanBuilderDrawer({ visible, onClose }: Props) {
               key={opt.value}
               label={opt.label}
               detail={cfg
-                ? `${opt.description}\nStart: ~${cfg.startingWeeklyMilesByLevel[opt.value]}mi/wk · Peak: ~${cfg.peakWeeklyMilesByLevel[opt.value]}mi/wk`
+                ? `${opt.description}\nStart: ~${milesByLevel.get(opt.value)?.start} mi/wk · Peak: ~${milesByLevel.get(opt.value)?.peak} mi/wk`
                 : opt.description}
               selected={experienceLevel === opt.value}
               onPress={() => setExperienceLevel(opt.value)}
@@ -315,9 +322,9 @@ export default function RunPlanBuilderDrawer({ visible, onClose }: Props) {
           <GroupedSection title="Your plan at a glance">
             <ListRow label="Length" value={`${cfg.defaultWeeks} weeks`} />
             <ListRow label="Days per week" value={String(daysPerWeek)} />
-            <ListRow label="Peak long run" value={`${cfg.longRunPeakMiles} mi`} />
+            <ListRow label="Peak long run" value={`${planMiles?.long ?? cfg.longRunPeakMiles} mi`} />
             <ListRow label="Experience" value={EXPERIENCE_OPTIONS.find(e => e.value === experienceLevel)?.label} />
-            <ListRow label="Weekly mileage" value={`${cfg.startingWeeklyMilesByLevel[experienceLevel]} → ${cfg.peakWeeklyMilesByLevel[experienceLevel]} mi`} />
+            <ListRow label="Weekly mileage" value={`${planMiles?.start} → ${planMiles?.peak} mi`} />
             {targetPaceSecPerMile ? (
               <ListRow label="Target pace" value={formatPaceDisplay(targetPaceSecPerMile)} />
             ) : null}

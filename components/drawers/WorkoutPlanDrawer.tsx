@@ -15,7 +15,7 @@ import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { PRO_GOLD, showProGate } from '@/services/proGate';
 import { WORKOUT_STYLE_COLORS, SEMANTIC, withAlpha, BRAND_ORANGE } from '@/theme/color';
-import { generatePlanSchedule, generateHybridPlanSchedule, generate75HardSchedule, type PlanGenerationInput, type GenerateHybridPlanInput, type DayPrescription } from '@/services/planEngine';
+import { generateBuilderSchedule, generate75HardSchedule, isHyroxRace, type PlanGenerationInput, type DayPrescription } from '@/services/planEngine';
 import { COMMERCIAL_EQUIPMENT_PRESET, ALL_EQUIPMENT_IDS } from '@/mocks/equipmentData';
 import type { GenerateWorkoutParams } from '@/services/workoutEngine';
 import {
@@ -288,6 +288,9 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
   const totalSteps = is75Hard ? 4 : isEventGoal ? 8 : 7;
   const goalAccent = is75Hard ? SEMANTIC.warning : goal ? (GOAL_COLORS[goal] ?? accent) : accent;
   const autoStyle = goal ? getStyleForGoal(goal) : 'Strength';
+  // A Hyrox race plan sets its own sessions, so there is no split to pick.
+  const ownSessions = isEventGoal && isHyroxRace([event]);
+  const planSplit = ownSessions ? 'Hyrox' : selectedSplit;
 
   // Clear split selection when days/week changes so user must re-pick
   useEffect(() => {
@@ -370,14 +373,14 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
       // Non-event step 2 = days/split; event step 2 = event picker
       case 2: return isEventGoal ? !!event : !!selectedSplit;
       // Non-event step 3 = session duration (always valid); event step 3 = days/split
-      case 3: return isEventGoal ? !!selectedSplit : true;
+      case 3: return isEventGoal ? !!planSplit : true;
       case 4: return isEventGoal ? true : !!experience;
       case 5: return isEventGoal ? !!experience : true;
       case 6: return true; // Equipment (event) or Plan Length (normal) — always valid
       case 7: return true; // Plan Length (event) — always valid
       default: return false;
     }
-  }, [step, goal, event, experience, isEventGoal, selectedSplit, is75Hard, hard75Style]);
+  }, [step, goal, event, experience, isEventGoal, selectedSplit, planSplit, is75Hard, hard75Style]);
 
   const handleNext = useCallback(() => {
     if (!canGoNext) return;
@@ -484,28 +487,10 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
       experienceLevel: experience as ExperienceLevel,
       planLength,
       startDate: effectiveStartDate,
-      trainingSplit: selectedSplit,
+      trainingSplit: planSplit,
     };
 
-    // Phase 6a: Hybrid plans split daysPerWeek into strength + run with sensible
-    // defaults. Roughly half the days for strength, the other half for runs.
-    // Combined-day hybrid (one session = strength block + run block) lands in 6b.
-    let schedule;
-    if (goal === 'hybrid_lift_run') {
-      const hybridStrengthDays = Math.max(2, Math.floor(daysPerWeek / 2));
-      const hybridRunDays = Math.max(1, daysPerWeek - hybridStrengthDays);
-      const hybridInput: GenerateHybridPlanInput = {
-        ...genInput,
-        runGoal: 'run_general',
-        strengthStyle: 'Strength',
-        strengthSplit: selectedSplit || 'Upper / Lower',
-        strengthDays: hybridStrengthDays,
-        runDays: hybridRunDays,
-      };
-      schedule = generateHybridPlanSchedule(hybridInput);
-    } else {
-      schedule = generatePlanSchedule(genInput);
-    }
+    const schedule = generateBuilderSchedule(genInput);
 
     // Ensure the plan doesn't open on a rest day.
     // Find how many days into week 1 the first training day falls, then
@@ -540,7 +525,7 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
       event: isEventGoal && event ? [event] : [],
       daysPerWeek,
       sessionDuration,
-      trainingSplit: selectedSplit,
+      trainingSplit: planSplit,
       experienceLevel: experience,
       planLength,
       startDate: effectiveStartDate,
@@ -588,7 +573,7 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
 
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     onClose();
-  }, [goal, event, daysPerWeek, sessionDuration, experience, planLength, startDate, endDate, autoStyle, isEventGoal, selectedSplit, planEquipment, editPlan, ctx, onClose, is75Hard, hard75Style, hard75StartFresh, hard75PickUpDay, seventyFiveHard, tracking]);
+  }, [goal, event, daysPerWeek, sessionDuration, experience, planLength, startDate, endDate, autoStyle, isEventGoal, selectedSplit, planSplit, planEquipment, editPlan, ctx, onClose, is75Hard, hard75Style, hard75StartFresh, hard75PickUpDay, seventyFiveHard, tracking]);
 
   const goalOption = PLAN_GOALS.find(g => g.id === goal);
   const expConfig = experience ? EXP_CONFIG[experience] : null;
@@ -729,7 +714,7 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
           <GroupedSection title="Days per week?" footer="We'll build your weekly schedule around this">
             {chipRow(DAYS_PER_WEEK_OPTIONS as readonly number[], daysPerWeek, String, setDaysPerWeek)}
           </GroupedSection>
-          <GroupedSection title="Choose your split">{splitRows(SPLIT_BY_DAYS[daysPerWeek] ?? ['Full Body'])}</GroupedSection>
+          {ownSessions ? null : <GroupedSection title="Choose your split">{splitRows(SPLIT_BY_DAYS[daysPerWeek] ?? ['Full Body'])}</GroupedSection>}
         </>
       ) : null}
 
@@ -854,7 +839,7 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan }: Props)
             <ListRow label="Goal" value={goalOption?.label ?? ''} />
             {isEventGoal && event ? <ListRow label="Event" value={event} /> : null}
             <ListRow label="Style" value={autoStyle} />
-            <ListRow label="Schedule" value={`${daysPerWeek}d/wk · ${selectedSplit}`} />
+            <ListRow label="Schedule" value={`${daysPerWeek}d/wk · ${planSplit}`} />
             <ListRow label="Session" value={`${sessionDuration} min`} />
             <ListRow label="Level" value={expConfig?.label ?? ''} />
             <ListRow label="Equipment" value={equipmentLabel} />

@@ -23,7 +23,7 @@ import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { WORKOUT_STYLE_COLORS, BRAND_ORANGE, SEMANTIC, WHITE, white, black, grey } from '@/theme/color';
 import { PHASE_DISPLAY_NAMES } from '@/services/planConstants';
 import type { WeekSchedule } from '@/services/planEngine';
-import { generatePlanSchedule, getEventMilestones, handleMissedDays } from '@/services/planEngine';
+import { generateBuilderSchedule, getEventMilestones, handleMissedDays } from '@/services/planEngine';
 import type { PlanPhase } from '@/services/planConstants';
 import type { PlanGenerationInput } from '@/services/planEngine';
 import type { GenerateWorkoutParams } from '@/services/workoutEngine';
@@ -153,7 +153,7 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
         is75Hard: plan.is75Hard,
       };
 
-      const newSchedule = generatePlanSchedule(genInput);
+      const newSchedule = generateBuilderSchedule(genInput);
 
       // Clear only future cached workouts
       const todayStr = getTodayStr();

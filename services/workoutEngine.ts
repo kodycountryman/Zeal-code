@@ -26,6 +26,12 @@ export interface WorkoutExercise {
   restSec?: number;
   /** A plan's heavier or lighter week, applied to the weight suggested from your history. */
   planLoadFactor?: number;
+  /** Lifts set as a percent of your max: the reps the suggested weight is worked out for. */
+  planReps?: number;
+  /** The reps in reserve that weight leaves. */
+  planRir?: number;
+  /** Sets that each have their own weight and reps (a 5, 3, 1+ day). */
+  plannedLoads?: PlannedSet[];
   /** One line shown when a Be careful health area made this move lighter and slower. */
   safetyTip?: string;
   /** Main lifts: ramp up with lighter sets before the working sets. */
@@ -135,7 +141,7 @@ import {
   SHORT_SESSION_MINUTES, SHORT_WARMUP_ITEMS, SHORT_COOLDOWN_ITEMS,
 } from '@/services/sessionTime';
 import { pickCooldown, pickWarmup, type SessionMove } from '@/services/warmupCooldown';
-import { EASY_WEEK_DURATION, EASY_WEEK_SETS, isEasyWeek, planLoadFactor, planStamp, sessionMinutes } from '@/services/planLoad';
+import { EASY_WEEK_DURATION, EASY_WEEK_LOAD, EASY_WEEK_SETS, LIBRARY_DELOAD_LOAD, isEasyWeek, percentLoadFactor, planLoadFactor, planStamp, sessionMinutes, type PlannedSet } from '@/services/planLoad';
 import { MUSCLE_CHIPS } from '@/services/workoutConfig';
 import { getZealExerciseDatabase, getExerciseDatabase, WARMUP_EXERCISES, COOLDOWN_EXERCISES, RECOVERY_ITEMS, type Exercise, type MovementType, type ZealExercise, type DefaultLoadTable, type LoadEntry } from '@/mocks/exerciseDatabase';
 import { areasToWatch, healthMode, lighterTip, isExerciseSafe, isMoveNameSafe, hasSafetyRules, parseHealthDetail, type SafetyProfile } from './safety';
@@ -173,7 +179,7 @@ import {
 } from '@/services/engineConstants';
 
 import { recommendSplit } from '@/services/splitRecommender';
-import { suggestLoad, minLoadFor } from '@/services/loadSuggestion';
+import { suggestLoad, minLoadFor, roleFromExercise, targetRir } from '@/services/loadSuggestion';
 
 import { getStyleRules, selectFormatForStyle, selectMetconFormat, getAMRAPParams, getEMOMParams, getRFTParams, getChipperParams, getLadderParams, getTabataParams, getPilatesPositionOrder, getExerciseCountForPhase, type FitnessLevel } from '@/services/styleRules';
 
@@ -2112,7 +2118,7 @@ export function runEngine(params: EngineParams): EngineResult {
     if (splitLower === 'full simulation' || splitLower === 'half simulation') {
       // A race can't be trimmed station by station, so restricted profiles get station practice.
       if (!canRaceSimulate(safetyOf(params))) {
-        params = { ...params, split: 'Station Practice' };
+        params = { ...params, split: 'Station Practice', targetDuration: Math.min(params.targetDuration, 60) };
       } else {
         // An easy week never asks for a full race: half of one.
         return buildHyroxSimulation(splitLower === 'full simulation' && !params.planPrescription?.easyWeek, params);
@@ -3011,16 +3017,104 @@ function restLabel(seconds: number): string {
 }
 
 /**
+ * The closest safe exercise for one your health settings rule out: it works the same muscle, is
+ * measured the same way, and needs only gear you have. Null when nothing fits.
+ */
+function safeStandIn(ex: ZealExercise, used: Set<string>, safety: SafetyProfile, gear: Record<string, number>): ZealExercise | null {
+  const isLifting = (c: ZealExercise) => c.eligible_styles.some((s) => (s as string) === 'strength' || (s as string) === 'bodybuilding');
+  const score = (c: ZealExercise) =>
+    (ex.substitutes.includes(c.id) ? 4 : 0)
+    + (c.movement_pattern === ex.movement_pattern ? 4 : 0)
+    + (c.primary_muscles[0] === ex.primary_muscles[0] ? 3 : 0)
+    + (c.is_compound === ex.is_compound ? 2 : 0)
+    + (c.equipment_required.some((e) => ex.equipment_required.includes(e)) ? 1 : 0)
+    - 3 * areasToWatch(c, safety).length;
+  let best: ZealExercise | null = null;
+  for (const c of getZealExerciseDatabase()) {
+    if (used.has(c.id) || !isLifting(c) || c.difficulty_tier === 'advanced') continue;
+    if (c.tracking_metric?.primary !== ex.tracking_metric?.primary) continue;
+    if (!c.primary_muscles.some((m) => ex.primary_muscles.includes(m))) continue;
+    if (!isExerciseSafe(c, safety) || !canDoWith(c, gear)) continue;
+    if (!best || score(c) > score(best)) best = c;
+  }
+  return best;
+}
+
+type PlannedLift = NonNullable<DayPrescription['curated_exercises']>[number];
+type SafeLift = PlannedLift & { careful?: string };
+
+/** A library day held to your health settings: unsafe lifts are swapped, or left out when nothing fits. */
+function safePlannedLifts(lifts: PlannedLift[], params: GenerateWorkoutParams): SafeLift[] {
+  // Your level doesn't rule out a lift here: you chose the plan. Health settings do.
+  const safety: SafetyProfile = { ...safetyOf(params), fitnessLevel: 'intermediate' };
+  if (!hasSafetyRules(safety)) return lifts;
+  const db = getZealExerciseDatabase();
+  const gear = normalizeEquipment(params.availableEquipment);
+  const used = new Set(lifts.map((l) => l.exerciseId));
+  const out: SafeLift[] = [];
+  for (const lift of lifts) {
+    const ex = db.find((z) => z.id === lift.exerciseId);
+    const watched = ex ? areasToWatch(ex, safety) : [];
+    const safe = !ex || isExerciseSafe(ex, safety);
+    if (safe && watched.length === 0) { out.push(lift); continue; }
+    const standIn = !safe || healthMode(safety) === 'safer' ? safeStandIn(ex!, used, safety, gear) : null;
+    if (standIn && (!safe || areasToWatch(standIn, safety).length === 0)) {
+      used.add(standIn.id);
+      const stillWatched = areasToWatch(standIn, safety);
+      out.push({
+        ...lift, exerciseId: standIn.id, name: standIn.name,
+        note: `In place of ${lift.name}, because of your health settings`,
+        ...(stillWatched.length ? { careful: lighterTip(stillWatched) } : {}),
+      });
+    } else if (safe) {
+      out.push({ ...lift, careful: lighterTip(watched) });
+    }
+  }
+  return out;
+}
+
+/** How this week's weight compares with the one you'd normally use for these reps. */
+function plannedLoad(lift: SafeLift, ex: WorkoutExercise, style: string, day: DayPrescription): Pick<WorkoutExercise, 'planLoadFactor' | 'planReps' | 'planRir' | 'plannedLoads'> {
+  const careful = lift.careful ? LIGHTER_LOAD_FACTOR : 1;
+  // Days saved before lifts carried their own weights still get a lighter easy week.
+  const saved = day.is_deload_week || day.phase === 'deload' ? LIBRARY_DELOAD_LOAD : day.phase === 'taper' ? EASY_WEEK_LOAD : 1;
+  const setReps = lift.reps.split(',').map((r) => parseInt(r, 10)).filter((n) => n > 0);
+  const percent = lift.percent ?? (setReps.length === 3 && lift.reps === '5, 3, 1+' ? [75, 85, 95] : undefined);
+  if (percent === undefined) {
+    const factor = (lift.load ?? saved) * careful;
+    return factor === 1 ? {} : { planLoadFactor: factor };
+  }
+  const baseReps = setReps[0] ?? 5;
+  const rir = targetRir(style, roleFromExercise(ex.movementType, ex.equipment));
+  const factors = (Array.isArray(percent) ? percent : [percent]).map((p) => percentLoadFactor(p, baseReps, rir) * careful);
+  const top = Math.max(...factors);
+  return {
+    planLoadFactor: top,
+    planReps: baseReps,
+    planRir: rir,
+    ...(Array.isArray(percent) ? { plannedLoads: factors.map((f, i) => ({ reps: setReps[i] ?? baseReps, share: f / top })) } : {}),
+  };
+}
+
+/**
  * A curated plan's lifting day (services/planLibrary): build exactly the listed
- * exercises with their sets, reps and rest. No engine picks, no randomness in
- * the main work; warm-up and cool-down still come from the usual builder.
+ * exercises with their sets, reps and rest, apart from swaps your health settings need.
+ * No engine picks, no randomness in the main work; warm-up and cool-down still come
+ * from the usual builder.
  */
 function buildCuratedWorkout(params: GenerateWorkoutParams, prescription: DayPrescription): GeneratedWorkout {
-  const refs = prescription.curated_exercises ?? [];
+  const refs = safePlannedLifts(prescription.curated_exercises ?? [], params);
+  const style = prescription.style || params.style;
   const mapped = workoutExercisesFromSavedRefs(
     refs.map((r) => ({ exerciseId: r.exerciseId, name: r.name, sets: r.sets, reps: r.reps })),
-    prescription.style || params.style,
-  ).map((ex, i) => ({ ...ex, rest: restLabel(refs[i].rest_seconds), notes: refs[i].note ?? ex.notes }));
+    style,
+  ).map((ex, i) => ({
+    ...ex,
+    rest: restLabel(refs[i].rest_seconds),
+    notes: refs[i].note ?? ex.notes,
+    ...plannedLoad(refs[i], ex, style, prescription),
+    ...(refs[i].careful ? { safetyTip: refs[i].careful } : {}),
+  }));
   const w = generateWorkoutFromSavedExercises(
     mapped,
     params.restSlider,
@@ -3034,7 +3128,7 @@ function buildCuratedWorkout(params: GenerateWorkoutParams, prescription: DayPre
   );
   return {
     ...w,
-    style: prescription.style || params.style,
+    style,
     split: prescription.session_type,
     estimatedDuration: prescription.target_duration || w.estimatedDuration,
     fixedTitle: prescription.session_type,

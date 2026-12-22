@@ -78,7 +78,8 @@ export const PLAN_EVENTS = [
 export type PlanEvent = typeof PLAN_EVENTS[number];
 
 export const PLAN_LENGTHS = [4, 8, 12, 16] as const;
-export type PlanLength = typeof PLAN_LENGTHS[number];
+/** The builder offers PLAN_LENGTHS; the 10K plan is 10 weeks. */
+export type PlanLength = typeof PLAN_LENGTHS[number] | 10;
 
 export const DAYS_PER_WEEK_OPTIONS = [2, 3, 4, 5, 6, 7] as const;
 export const SESSION_DURATION_OPTIONS = [30, 45, 60, 75, 90] as const;
@@ -239,7 +240,7 @@ export const RUN_PLAN_CONFIGS: Record<Extract<PlanGoal, 'run_5k' | 'run_10k' | '
     id: 'run_half_marathon',
     label: 'Half Marathon',
     shortLabel: 'Half',
-    description: '12-week plan with progressive long runs to 12 miles.',
+    description: '12-week plan with long runs building up to 12 miles.',
     icon: 'figure-run',
     defaultWeeks: 12,
     defaultDaysPerWeek: 4,
@@ -253,7 +254,7 @@ export const RUN_PLAN_CONFIGS: Record<Extract<PlanGoal, 'run_5k' | 'run_10k' | '
     id: 'run_marathon',
     label: 'Marathon',
     shortLabel: 'Marathon',
-    description: '16-week marathon build, peak 20-mile long run.',
+    description: '16-week marathon build, with long runs up to 20 miles.',
     icon: 'figure-run',
     defaultWeeks: 16,
     defaultDaysPerWeek: 5,
@@ -313,6 +314,17 @@ function build16WeekPhases(base4: PhaseWeek[]): PhaseWeek[] {
   return repeat4WeekBlock(base4, 4);
 }
 
+/** Two five-week blocks: an extra build week in the first, an extra hard week in the second. */
+function build10WeekPhases(base4: PhaseWeek[]): PhaseWeek[] {
+  const [first, build, hard, easy] = base4;
+  return [first, build, build, hard, easy, build, build, hard, hard, easy].map((week, i) => ({
+    ...week,
+    week_number: i + 1,
+    volume_modifier: Math.min(1.30, week.volume_modifier + (i >= 5 ? 0.03 : 0)),
+    intensity_modifier: Math.min(1.0, week.intensity_modifier + (i >= 5 ? 0.03 : 0)),
+  }));
+}
+
 function getBaseBlock(goal: PlanGoal): PhaseWeek[] {
   switch (goal) {
     case 'build_strength': return FOUR_WEEK_STRENGTH;
@@ -336,11 +348,12 @@ function getBaseBlock(goal: PlanGoal): PhaseWeek[] {
 export function getPhaseStructure(planLength: PlanLength, goal: PlanGoal): PhaseWeek[] {
   const base = getBaseBlock(goal);
   switch (planLength) {
-    case 4: return base;
+    case 4: return repeat4WeekBlock(base, 1);
     case 8: return build8WeekPhases(base);
+    case 10: return build10WeekPhases(base);
     case 12: return build12WeekPhases(base);
     case 16: return build16WeekPhases(base);
-    default: return base;
+    default: throw new Error(`[PlanConstants] No ${planLength}-week plan`);
   }
 }
 
@@ -573,7 +586,7 @@ export interface HybridSlot {
 }
 
 /** The rotations we know how to smart-place — maps split name to its session array. */
-const HYBRID_STRENGTH_ROTATIONS: Record<string, string[]> = {
+export const HYBRID_STRENGTH_ROTATIONS: Record<string, string[]> = {
   'Full Body': ['Full Body'],
   'Upper / Lower': ['Upper', 'Lower'],
   'Push / Pull / Legs': ['Push', 'Pull', 'Legs'],
@@ -659,10 +672,10 @@ export function buildHybridWeeklyTemplate(
       { day_of_week: 0, activity_type: 'run', run_type: 'long_run' },
       { day_of_week: 1, activity_type: 'strength', strength_session: rotation[0] },
       { day_of_week: 2, activity_type: 'rest' },
-      { day_of_week: 3, activity_type: 'run', run_type: 'easy' },
+      { day_of_week: 3, activity_type: 'run', run_type: hardRun },
       { day_of_week: 4, activity_type: 'strength', strength_session: rotation[1 % rotation.length] },
       { day_of_week: 5, activity_type: 'rest' },
-      { day_of_week: 6, activity_type: 'run', run_type: hardRun },
+      { day_of_week: 6, activity_type: 'run', run_type: 'easy' }, // easy the day before the long run
     ];
   }
 

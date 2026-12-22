@@ -19,10 +19,10 @@ const bbB = liftDay('Workout B', 50, [
 function beginnerBarbellWeek(i: number): PlanWeek {
   const ab = i % 2 === 0 ? [bbA, bbB, bbA] : [bbB, bbA, bbB];
   if (i < 2) {
-    const learn = (d: PlanSession) => mainSets(d, 2, 3, '8', 'Light: learn the movement, stop well short of failure');
+    const learn = (d: PlanSession) => mainSets(d, 2, 3, '8', 'Light: learn the movement, stop well short of failure', { load: 0.75 });
     return week('Base', [learn(ab[0]), null, learn(ab[1]), null, learn(ab[2]), null, null], 'Light weights. Learn each lift and find your starting weights');
   }
-  if (i === 6) return week('Deload', [deload(ab[0]), null, deload(ab[1]), null, deload(ab[2]), null, null], 'Easy week: take about 10% off and let your body catch up');
+  if (i === 6) return week('Deload', [deload(ab[0], 0.9), null, deload(ab[1], 0.9), null, deload(ab[2], 0.9), null, null], 'Easy week: about 10% lighter, so your body can catch up');
   if (i === 11) {
     const test = (d: PlanSession) => mainSets(d, 2, 3, '3', 'Work up to a heavy set of 3 with good form');
     return week('Test', [test(ab[0]), null, test(ab[1]), null, null, null, null], 'Test week: find a heavy 3 on each lift, then rest');
@@ -92,14 +92,14 @@ const ulLowerB = liftDay('Lower B', 60, [
 function upperLowerWeek(i: number): PlanWeek {
   const days = [ulUpperA, ulLowerA, ulUpperB, ulLowerB];
   const lay = (d: PlanSession[]) => [d[0], d[1], null, d[2], d[3], null, null];
-  if (i === 3 || i === 7) return week('Deload', lay(days.map(deload)), 'Deload: fewer sets and lighter weights');
+  if (i === 3 || i === 7) return week('Deload', lay(days.map((d) => deload(d))), 'Deload: fewer sets and lighter weights');
   if (i === 11) {
     const test = (d: PlanSession) => mainSets(d, 1, 4, '1-3', 'Work up to a heavy single or triple');
     return week('Test', lay(days.map(test)), 'Test week: a heavy single or triple on the first lift of each day');
   }
-  if (i < 3) return week('Base', lay(days.map((d) => mainSets(d, 2, 4, '6'))), 'Base block: 4 × 6 on the main lifts at about 75%');
-  if (i < 7) return week('Build', lay(days.map((d) => mainSets(d, 2, 5, '4'))), 'Build block: 5 × 4 on the main lifts at about 80 to 85%');
-  return week('Peak', lay(days.map((d) => mainSets(d, 2, 5, '3'))), 'Peak block: 5 × 3 on the main lifts at about 87 to 90%');
+  if (i < 3) return week('Base', lay(days.map((d) => mainSets(d, 2, 4, '6', undefined, { percent: 75 }))), 'Base block: 4 × 6 on the main lifts at about 75%');
+  if (i < 7) return week('Build', lay(days.map((d) => mainSets(d, 2, 5, '4', undefined, { percent: 82.5 }))), 'Build block: 5 × 4 on the main lifts at about 80 to 85%');
+  return week('Peak', lay(days.map((d) => mainSets(d, 2, 5, '3', undefined, { percent: 87.5 }))), 'Peak block: 5 × 3 on the main lifts at about 87 to 90%');
 }
 
 // ── Wave Strength (one main lift a day, 3-week waves) ────────────────────────
@@ -131,11 +131,11 @@ function waveWeek(i: number): PlanWeek {
   const days = [waveSquat, waveBench, waveDead, wavePress];
   const lay = (d: PlanSession[]) => [d[0], d[1], null, d[2], d[3], null, null];
   const step = i % 4;
-  if (step === 3) return week('Deload', lay(days.map((d) => mainSets(deload(d), 1, 3, '5', 'About 60%'))), 'Deload week. Next wave starts 5 to 10 lb heavier');
-  const scheme = step === 0 ? ['5', 'Wave week 1: 3 × 5 at about 75%, last set as many good reps as you can']
-    : step === 1 ? ['3', 'Wave week 2: 3 × 3 at about 85%, last set as many good reps as you can']
-      : ['5, 3, 1+', 'Wave week 3: sets of 5, 3 and 1+ at 75, 85 and 95%'];
-  return week(i < 4 ? 'Base' : i < 8 ? 'Build' : 'Peak', lay(days.map((d) => mainSets(d, 1, 3, scheme[0]))), scheme[1]);
+  if (step === 3) return week('Deload', lay(days.map((d) => mainSets(deload(d), 1, 3, '5', 'About 60% of your max', { percent: 60 }))), 'Deload week. Next wave starts 5 to 10 lb heavier');
+  const scheme: [string, string, number | number[]] = step === 0 ? ['5', 'Wave week 1: 3 × 5 at about 75%, last set as many good reps as you can', 75]
+    : step === 1 ? ['3', 'Wave week 2: 3 × 3 at about 85%, last set as many good reps as you can', 85]
+      : ['5, 3, 1+', 'Wave week 3: sets of 5, 3 and 1+ at 75, 85 and 95%', [75, 85, 95]];
+  return week(i < 4 ? 'Base' : i < 8 ? 'Build' : 'Peak', lay(days.map((d) => mainSets(d, 1, 3, scheme[0], 'Last set: as many good reps as you can', { percent: scheme[2] }))), scheme[1]);
 }
 
 // ── Powerbuilding 5-Day ──────────────────────────────────────────────────────
@@ -175,13 +175,13 @@ const pbLower = liftDay('Lower volume', 65, [
 function powerbuildingWeek(i: number): PlanWeek {
   const days = [pbSquat, pbBench, pbDead, pbUpper, pbLower];
   const lay = (d: PlanSession[]) => [d[0], d[1], d[2], null, d[3], d[4], null];
-  if (i === 4) return week('Deload', lay(days.map(deload)), 'Deload before the peak block');
+  if (i === 4) return week('Deload', lay(days.map((d) => deload(d))), 'Deload before the peak block');
   if (i === 9) {
     const t = (d: PlanSession) => mainSets(d, 1, 4, '1-2', 'Work up to a heavy single or double');
     return week('Test', [t(pbSquat), t(pbBench), t(pbDead), null, null, null, null], 'Test week: heavy singles on squat, bench and deadlift');
   }
   if (i < 4) return week('Build', lay(days), 'Build block: heavy fives plus muscle work. Add weight weekly');
-  const heavy = [pbSquat, pbBench, pbDead].map((d) => mainSets(d, 1, 5, '3', 'About 85 to 90%'));
+  const heavy = [pbSquat, pbBench, pbDead].map((d) => mainSets(d, 1, 5, '3', 'About 85 to 90%', { percent: 87.5 }));
   return week('Peak', lay([...heavy, pbUpper, pbLower]), 'Peak block: heavy triples on the big three');
 }
 

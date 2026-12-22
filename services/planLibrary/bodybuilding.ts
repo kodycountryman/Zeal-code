@@ -27,7 +27,7 @@ function hypertrophyWeeks(
             : 'Hardest week of the block: last set of each exercise close to failure'));
     }
     const last = b === blocks.length - 1;
-    if (!last || !endOnHard) out.push(week('Deload', layout(days.map(deload)), 'Deload: half the sets, lighter weights. Growth happens here'));
+    if (!last || !endOnHard) out.push(week('Deload', layout(days.map((d) => deload(d))), 'Deload: fewer sets, lighter weights. Growth happens here'));
   });
   return out;
 }

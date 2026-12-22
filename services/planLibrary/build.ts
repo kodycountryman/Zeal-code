@@ -1,6 +1,7 @@
 // Small helpers the plan files are written with. They only shorten the
 // writing: every value still comes from the plan file, so a plan is the
 // same every time it is built.
+import { EASY_WEEK_LOAD, LIBRARY_DELOAD_LOAD } from '@/services/planLoad';
 import type { IntervalSet, LiftRx, PlanSession, PlanWeek, WeekPhase } from './types';
 
 export const L = (id: string, sets: number, reps: string, rest = 90, note?: string): LiftRx =>
@@ -23,11 +24,11 @@ export function week(phase: WeekPhase, days: (PlanSession | null)[], note?: stri
 }
 
 /** Change the sets (and optionally reps) of the first `count` lifts of a day: the main lifts. */
-export function mainSets(day: PlanSession, count: number, sets: number, reps: string, note?: string): PlanSession {
+export function mainSets(day: PlanSession, count: number, sets: number, reps: string, note?: string, weight?: Pick<LiftRx, 'percent' | 'load'>): PlanSession {
   if (!day.lifts) return day;
   return {
     ...day,
-    lifts: day.lifts.map((l, i) => (i < count ? { ...l, sets, reps, ...(note ? { note } : {}) } : l)),
+    lifts: day.lifts.map((l, i) => (i < count ? { ...l, sets, reps, ...(note ? { note } : {}), ...weight } : l)),
   };
 }
 
@@ -37,14 +38,21 @@ export function shiftSets(day: PlanSession, delta: number, floor = 2): PlanSessi
   return { ...day, lifts: day.lifts.map((l) => ({ ...l, sets: Math.max(floor, l.sets + delta) })) };
 }
 
-/** A deload copy of a lifting day: one set fewer on each lift, a note to go light. */
-export function deload(day: PlanSession): PlanSession {
+function lighter(day: PlanSession, load: number, why: string): PlanSession {
   if (!day.lifts) return day;
+  const fewer = shiftSets(day, -1);
   return {
-    ...shiftSets(day, -1),
-    detail: 'Deload: same lifts, fewer sets, about 60% of your usual weight',
+    ...fewer,
+    lifts: fewer.lifts?.map((l) => ({ ...l, load })),
+    detail: `${why}: same lifts, fewer sets, about ${Math.round((1 - load) * 100)}% lighter`,
   };
 }
+
+/** A deload copy of a lifting day: one set fewer on each lift, and lighter. */
+export const deload = (day: PlanSession, load = LIBRARY_DELOAD_LOAD): PlanSession => lighter(day, load, 'Deload');
+
+/** Before a race: fewer sets, but the weight stays close to normal so strength holds. */
+export const taperLift = (day: PlanSession): PlanSession => lighter(day, EASY_WEEK_LOAD, 'Taper');
 
 // ── Endurance sessions ───────────────────────────────────────────────────────
 

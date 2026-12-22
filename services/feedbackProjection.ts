@@ -12,7 +12,7 @@
  * reuse it without circular imports.
  */
 
-import { normalWeekWeight } from '@/services/planLoad';
+import { normalWeekSet, plannedFor } from '@/services/planLoad';
 import type { WorkoutLog } from '@/context/WorkoutTrackingContext';
 import type { TrainingLogEntry, FeedbackData } from '@/services/workoutEngine';
 
@@ -71,12 +71,14 @@ export function buildTrainingLog(history: WorkoutLog[], today: Date = new Date()
 
       const completedSetCount = ex.sets.filter(s => s.done).length;
 
+      const { factor, planned } = plannedFor(ex, ex.sets.indexOf(ref));
+      const normal = normalWeekSet({ weight: ref.weight, reps: ref.reps }, factor, 5, planned && { ...planned, rir: 0 });
       out.push({
         exerciseId: ex.exerciseId,
         date: log.date,
         rpe: log.rpe ?? 6,
-        weightUsed: normalWeekWeight(ref.weight, ex.planLoadFactor, 5),
-        repsCompleted: ref.reps,
+        weightUsed: normal.weight,
+        repsCompleted: normal.reps,
         setsCompleted: completedSetCount,
       });
       seen.set(ex.exerciseId, (seen.get(ex.exerciseId) ?? 0) + 1);

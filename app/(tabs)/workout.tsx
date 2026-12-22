@@ -2742,7 +2742,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
             ? (parseNumberPrefix(ex.reps ?? '') ?? 100)
             : targetReps;
 
-      const setsData = log?.sets ?? Array.from({ length: ex.sets }, (_, i) => ({
+      const setsData = log?.sets ?? (ex.plannedLoads ? tracking.previewSets(ex) : null) ?? Array.from({ length: ex.sets }, (_, i) => ({
         setNumber: i + 1,
         // A weight held at the heaviest one owned stays exact.
         weight: isRepsOnly ? 0 : suggestion.capped ? suggestion.suggestedWeight : roundLoad(suggestion.suggestedWeight, isDumbbell ? 2.5 : 5, isDumbbell),

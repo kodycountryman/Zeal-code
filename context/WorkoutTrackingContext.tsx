@@ -1,4 +1,4 @@
-import { applyPlanLoad, normalWeekWeight } from '@/services/planLoad';
+import { applyPlanLoad, normalWeekSet, percentBaseWeight, plannedFor, type PlannedSet } from '@/services/planLoad';
 import createContextHook from '@nkzw/create-context-hook';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -111,6 +111,10 @@ export interface ExerciseLog {
   prHit: boolean;
   /** The plan week's load factor when this was logged, so heavier and lighter weeks don't move your normal. */
   planLoadFactor?: number;
+  /** Lifts set as a percent of your max: the reps, and any set-by-set weights, they were built with. */
+  planReps?: number;
+  planRir?: number;
+  plannedLoads?: PlannedSet[];
   /** The prescribed set count when this log was built, so a set you removed isn't added back. */
   plannedSets?: number;
 }
@@ -351,17 +355,18 @@ function idealSuggestedWeight(
 
   // Everything you've logged for this exercise (the calculator weighs recent sessions most).
   const history: LoggedSet[] = [];
-  let latestFactor: number | undefined;
-  let latestDate = '';
+  // What was really lifted, for "last time": the history itself holds normal-week weights.
+  const lifted: { date: string; normal: LoggedSet; weight: number; reps: number }[] = [];
   for (const log of workoutHistory) {
     const exerciseLog = log.exercises.find(e => e.exerciseName === exercise.name);
     if (!exerciseLog) continue;
-    if (log.date > latestDate) { latestDate = log.date; latestFactor = exerciseLog.planLoadFactor; }
-    for (const st of exerciseLog.sets) {
-      if (st.done && st.weight > 0 && st.reps > 0) {
-        history.push({ date: log.date, weight: normalWeekWeight(st.weight, exerciseLog.planLoadFactor, roundTo), reps: st.reps });
-      }
-    }
+    exerciseLog.sets.forEach((st, i) => {
+      if (!st.done || !(st.weight > 0) || !(st.reps > 0)) return;
+      const { factor, planned } = plannedFor(exerciseLog, i);
+      const normal = { date: log.date, ...normalWeekSet({ weight: st.weight, reps: st.reps }, factor, roundTo, planned) };
+      history.push(normal);
+      lifted.push({ date: log.date, normal, weight: st.weight, reps: st.reps });
+    });
   }
   // No logged sets? A personal record still tells us what you can do.
   if (history.length === 0) {
@@ -370,6 +375,11 @@ function idealSuggestedWeight(
     const repsPR = exercisePRs.find(pr => pr.type === 'reps');
     if (weightPR) history.push({ date: weightPR.date, weight: weightPR.value, reps: repsPR?.value ?? targetReps });
   }
+
+  // This week's weight, never lighter than the empty bar.
+  const lightest = minLoadFor(exercise.equipment ?? '', roundTo);
+  const plannedWeight = (normal: number) =>
+    exercise.planLoadFactor ? Math.max(Math.min(normal, lightest), applyPlanLoad(normal, exercise.planLoadFactor, roundTo)) : normal;
 
   const engineWeight = parseEngineSuggestedWeight(exercise.suggestedWeight);
   if (history.length > 0) {
@@ -381,10 +391,14 @@ function idealSuggestedWeight(
     if (r.basis === 'history' || r.basis === 'detrained') {
       __DEV__ && console.log(`[Suggest] ${exercise.name}: e1RM=${r.e1rm}, RIR ${r.rir}, ${r.basis} → ${r.weight}`);
       // History reads as normal-week weights; this week's factor goes on top.
+      const last = lifted
+        .filter(l => l.normal.weight === r.lastWeight && l.normal.reps === r.lastReps)
+        .sort((a, b) => b.date.localeCompare(a.date))[0];
       return {
-        suggestedWeight: applyPlanLoad(r.weight, exercise.planLoadFactor, roundTo),
-        lastWeight: applyPlanLoad(r.lastWeight, latestFactor, roundTo),
-        lastReps: r.lastReps,
+        // A percent lift reads straight off your estimated max; the usual rep-to-rep nudges would add to it.
+        suggestedWeight: plannedWeight(exercise.planReps ? percentBaseWeight(r.e1rm, exercise.planReps, exercise.planRir ?? 0) : r.weight),
+        lastWeight: last?.weight ?? r.lastWeight,
+        lastReps: last?.reps ?? r.lastReps,
         oneRepMax: r.e1rm,
       };
     }
@@ -421,7 +435,7 @@ function idealSuggestedWeight(
   const levelMul = fitnessLevel === 'beginner' ? 0.6 : fitnessLevel === 'advanced' ? 1.4 : 1.0;
   const suggested = Math.max(5, Math.round(bw * multiplier * sexMul * levelMul / roundTo) * roundTo);
   __DEV__ && console.log(`[Suggest] ${exercise.name} (no data, BW-scaled): BW=${bw}, mul=${multiplier}, suggested=${suggested}`);
-  return { suggestedWeight: suggested, lastWeight: 0, lastReps: 0, oneRepMax: 0 };
+  return { suggestedWeight: plannedWeight(suggested), lastWeight: 0, lastReps: 0, oneRepMax: 0 };
 }
 
 export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook(() => {
@@ -1186,11 +1200,12 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     return Array.from({ length: Math.max(0, exercise.sets - fromIndex) }, (_, k) => {
       const i = fromIndex + k;
       // Heavy main lifts with 4+ sets open with a lighter step toward the working weight.
-      const factor = setLoadFactor(i, exercise.sets, workoutStyleRef.current, role);
+      const own = exercise.plannedLoads?.[Math.min(i, exercise.plannedLoads.length - 1)];
+      const factor = own?.share ?? setLoadFactor(i, exercise.sets, workoutStyleRef.current, role);
       return {
         setNumber: i + 1,
         weight: roundLoad(weightData.suggestedWeight * factor, step, (exercise.equipment ?? '').toLowerCase().includes('dumbbell')),
-        reps: repsRange ? rampedReps(repsRange, i, exercise.sets) : targetReps,
+        reps: own?.reps ?? (repsRange ? rampedReps(repsRange, i, exercise.sets) : targetReps),
         done: false,
       };
     });
@@ -1263,6 +1278,9 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       muscleGroup: exercise.muscleGroup,
       secondaryMuscles: (exercise.exerciseRef as { secondary_muscles?: string[] } | null)?.secondary_muscles,
       planLoadFactor: exercise.planLoadFactor,
+      planReps: exercise.planReps,
+      planRir: exercise.planRir,
+      plannedLoads: exercise.plannedLoads,
       sets: buildDefaultSets(exercise),
       plannedSets: exercise.sets,
       ...(exercise.warmupSets ? { warmups: buildWarmups(exercise), warmupFit: warmupFitFor(exercise) } : {}),
@@ -1291,7 +1309,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
           const current = next[exercise.id];
           const log: ExerciseLog = reusableLog(current, exercise)
             ? current
-            : { exerciseId: exercise.id, exerciseName: exercise.name, muscleGroup: exercise.muscleGroup, planLoadFactor: exercise.planLoadFactor, sets: [], completed: false, prHit: false };
+            : { exerciseId: exercise.id, exerciseName: exercise.name, muscleGroup: exercise.muscleGroup, planLoadFactor: exercise.planLoadFactor, planReps: exercise.planReps, planRir: exercise.planRir, plannedLoads: exercise.plannedLoads, sets: [], completed: false, prHit: false };
           if (isWarmupIndex(setIndex)) {
             const warmups = [...(log.warmups ?? buildWarmups(exercise))];
             const slot = warmupSlot(setIndex);

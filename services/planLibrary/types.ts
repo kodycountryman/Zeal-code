@@ -30,6 +30,10 @@ export interface LiftRx {
   /** Rest between sets, in seconds. */
   rest: number;
   note?: string;
+  /** Percent of your estimated max: one number for every set, or one per set (5/3/1 weeks). */
+  percent?: number | number[];
+  /** Share of your usual weight for these reps (0.8 = 20% lighter). `percent` wins over it. */
+  load?: number;
 }
 
 export type SessionKind = 'lift' | 'run' | 'swim' | 'bike' | 'walk' | 'brick' | 'mobility';

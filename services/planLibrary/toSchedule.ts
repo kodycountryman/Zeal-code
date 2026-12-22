@@ -88,6 +88,7 @@ function toPrescription(plan: CuratedPlan, s: PlanSession | null, weekNumber: nu
   if (s.kind === 'lift' && s.lifts) {
     base.curated_exercises = s.lifts.map((l) => ({
       exerciseId: l.id, name: exerciseName(l.id), sets: l.sets, reps: l.reps, rest_seconds: l.rest, ...(l.note ? { note: l.note } : {}),
+      ...(l.percent !== undefined ? { percent: l.percent } : {}), ...(l.load !== undefined ? { load: l.load } : {}),
     }));
   }
   if (s.kind === 'run') {
