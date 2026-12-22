@@ -83,6 +83,7 @@ import { useIsFocused } from '@react-navigation/native';
 import WelcomeSheet from '@/components/tour/WelcomeSheet';
 import { FONT, TYPE_SIZE } from '@/theme/type';
 import { minutesLabel } from '@/utils/duration';
+import { useTodayDuration } from '@/hooks/useTodayDuration';
 import { radiusStep, radius } from '@/theme/shape';
 
 function getLocalDateStr(date = new Date()): string {
@@ -247,6 +248,7 @@ export default function HomeScreen() {
     hasPro,
   ]);
 
+  const todayDuration = useTodayDuration();
   const workoutTitle = todayPrescription?.is_rest
     ? 'Rest Day'
     : ctx.currentWorkoutTitle
@@ -254,7 +256,7 @@ export default function HomeScreen() {
       || (todayPrescription?.session_type || effectiveWorkout.split);
   const workoutDuration = todayPrescription?.is_rest
     ? todayPrescription.rest_suggestion || 'Recovery'
-    : `${todayPlannedWorkout?.duration ?? todayPrescription?.target_duration ?? effectiveWorkout.duration} min`;
+    : `${todayDuration} min`;
 
   const numericDuration = parseInt(workoutDuration) || effectiveWorkout.duration || 60;
   const exerciseCount = Math.round(numericDuration / 8);

@@ -31,7 +31,7 @@ import { workoutProgressCues, workoutSummaryLine, type WorkoutProgress } from '@
 import { registerWeeklyVolumeProvider } from '@/services/workoutEngine';
 import { weeklySetsByMuscle } from '@/utils/weeklyVolume';
 import { suggestLoad, setLoadFactor, minLoadFor, roundLoad, roleFromExercise, type LoadRole, type LoggedSet } from '@/services/loadSuggestion';
-import { nextPlannedSession } from '@/services/workoutSession';
+import { nextPlannedSession, stepMetric } from '@/services/workoutSession';
 import { warmupRows, retargetWarmups, isWarmupIndex, warmupSlot, type WarmupFit } from '@/services/warmupSets';
 
 const HISTORY_KEY = '@zeal_workout_history_v1';
@@ -301,12 +301,16 @@ function getRoundingStep(exercise: WorkoutExercise): number {
   return exercise.equipment?.toLowerCase().includes('dumbbell') ? 2.5 : 5;
 }
 
+const BODY_SUPPORT = new Set<string>(['bodyweight', 'pull_up_bar', 'dip_station']);
+
 /** The suggestion, held to the heaviest dumbbell or kettlebell owned. */
 function getSuggestedWeight(
   equipment: EquipmentSelection,
   ...args: Parameters<typeof idealSuggestedWeight>
 ): ReturnType<typeof idealSuggestedWeight> & { capped?: boolean } {
   const [exercise] = args;
+  // No weight column (reps only, holds, cardio) means no weight, whatever an older log says.
+  if (!stepMetric(exercise).showWeight) return { suggestedWeight: 0, lastWeight: 0, lastReps: 0, oneRepMax: 0 };
   const suggestion = idealSuggestedWeight(...args);
   const fromName = (exercise.equipment ?? '').toLowerCase().includes('dumbbell') ? ['dumbbell'] : [];
   const cap = weightCapFor({ equipment_required: exercise.exerciseRef?.equipment_required ?? fromName }, equipment);
@@ -330,6 +334,20 @@ function idealSuggestedWeight(
   const isDumbbellLift = (exercise.equipment ?? '').toLowerCase().includes('dumbbell');
   const increment = getOverloadIncrement(exercise);
   const role: LoadRole = roleFromExercise(exercise.movementType, exercise.equipment);
+
+  // A move that lifts your own body: added weight comes only from your logs.
+  const gear = exercise.exerciseRef?.equipment_required;
+  const bodySupported = !!gear && gear.every(g => BODY_SUPPORT.has(g));
+  if (bodySupported) {
+    // If you did it unweighted last time, stay unweighted: an older weighted set doesn't come back.
+    let lastDate = '';
+    let lastWeighted = true;
+    for (const log of workoutHistory) {
+      const done = log.exercises.find(e => e.exerciseName === exercise.name)?.sets.filter(st => st.done && st.reps > 0);
+      if (done?.length && log.date > lastDate) { lastDate = log.date; lastWeighted = done.some(st => st.weight > 0); }
+    }
+    if (!lastWeighted) return { suggestedWeight: 0, lastWeight: 0, lastReps: 0, oneRepMax: 0 };
+  }
 
   // Everything you've logged for this exercise (the calculator weighs recent sessions most).
   const history: LoggedSet[] = [];
@@ -377,6 +395,9 @@ function idealSuggestedWeight(
     __DEV__ && console.log(`[Suggest] ${exercise.name} (no data, engine): engineLoad=${engineWeight}`);
     return { suggestedWeight: engineWeight, lastWeight: 0, lastReps: 0, oneRepMax: 0 };
   }
+
+  // A move that lifts your own body starts at no added weight.
+  if (bodySupported) return { suggestedWeight: 0, lastWeight: 0, lastReps: 0, oneRepMax: 0 };
 
   // Tier 4: Bodyweight-scaled defaults
   const bw = bodyweightLbs > 0 ? bodyweightLbs : 160; // fallback if not set

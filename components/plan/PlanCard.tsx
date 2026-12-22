@@ -19,11 +19,13 @@ const PHOTO = {
   walking: require('@/assets/plans/plan-walking.jpg'),
   swim: require('@/assets/plans/plan-swim.jpg'),
   cycling: require('@/assets/plans/plan-cycling.jpg'),
+  bodyweight: require('@/assets/plans/plan-bodyweight.jpg'),
 } as const;
 
 /** Which photo a plan wears. Dumbbell plans get the dumbbell shot; types without their own photo share the closest one. */
 export function planPhoto(plan: CuratedPlan) {
   if (plan.category === 'bodybuilding' || (plan.category === 'strength' && plan.equipment === 'dumbbells')) return PHOTO.dumbbell;
+  if (plan.category === 'strength' && plan.equipment === 'none') return PHOTO.bodyweight;
   switch (plan.category) {
     case 'running': return PHOTO.running;
     case 'walking': return PHOTO.walking;
@@ -60,11 +62,11 @@ export default function PlanCard({ plan, subtitle, trailing, onPress, testID }: 
       style={({ pressed }) => [styles.card, { backgroundColor: solid, opacity: pressed ? 0.85 : 1 }]}
     >
       <Image source={planPhoto(plan)} style={styles.photo} contentFit="cover" accessible={false} />
-      <View pointerEvents="none" style={[styles.photo, { backgroundColor: withAlpha(solid, 0.3) }]} />
+      <View pointerEvents="none" style={[styles.photo, { backgroundColor: withAlpha(solid, 0.1) }]} />
       <LinearGradient
         pointerEvents="none"
-        colors={[solid, withAlpha(solid, 0.5), withAlpha(solid, 0)]}
-        locations={[0, 0.42, 0.9]}
+        colors={[solid, withAlpha(solid, 0.35), withAlpha(solid, 0)]}
+        locations={[0, 0.35, 0.75]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={styles.photo}

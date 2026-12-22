@@ -7,7 +7,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import AmbientGlow from '@/components/AmbientGlow';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
-import { useRun } from '@/context/RunContext';
+import { useRun, isEmptyRun } from '@/context/RunContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { showProGate } from '@/services/proGate';
 import RunMetrics from '@/components/run/RunMetrics';
@@ -548,6 +548,12 @@ function RunScreen() {
   const handleEnd = useCallback(async () => {
     const log = await run.stopRun({ bodyweightLbs: ctx.weight ?? undefined });
     if (!log) return;
+    if (isEmptyRun(log)) {
+      await run.discardRun();
+      useAdventRunWrap.getState().clear();
+      toast.show({ title: 'Nothing recorded, run not saved', durationMs: 2400 });
+      return;
+    }
     // Saved the moment it ends, so closing the app on the summary never loses it. Save then
     // keeps the notes and effort and shows the records; Discard deletes it.
     try {

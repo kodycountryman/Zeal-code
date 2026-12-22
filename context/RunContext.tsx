@@ -285,6 +285,11 @@ class AutoPauseDetector {
 
 // ─── Context ───────────────────────────────────────────────────────────────
 
+/** An accidental start: a tracked run under 0.01 mi and under 5 minutes. A long run where GPS failed is kept. */
+export function isEmptyRun(r: Pick<RunLog, 'distanceMeters' | 'durationSeconds' | 'isManualLog'>): boolean {
+  return !r.isManualLog && r.distanceMeters < 16.09 && r.durationSeconds < 300;
+}
+
 export const [RunProvider, useRun] = createContextHook(() => {
   const app = useAppContext();
 
@@ -295,12 +300,13 @@ export const [RunProvider, useRun] = createContextHook(() => {
   // Everything stored, including a run still waiting on Run Complete. The rest of the app
   // only sees `savedRuns`, so an unsaved run counts for nothing.
   const [storedRuns, setStoredRuns] = useState<RunLog[]>([]);
-  const savedRuns = useMemo(() => storedRuns.filter((r) => !r.isTentative), [storedRuns]);
+  // Empty runs saved by earlier versions stay in storage but are not listed or counted.
+  const savedRuns = useMemo(() => storedRuns.filter((r) => !r.isTentative && !isEmptyRun(r)), [storedRuns]);
   const runPRs = useMemo(() => computeAllPRs(savedRuns), [savedRuns]);
   /** Runs that were already unsaved when the app opened: each is asked about again. */
   const [unsavedAtOpen, setUnsavedAtOpen] = useState<string[]>([]);
   const recoveredRun = useMemo(
-    () => storedRuns.find((r) => r.isTentative && unsavedAtOpen.includes(r.id)) ?? null,
+    () => storedRuns.find((r) => r.isTentative && !isEmptyRun(r) && unsavedAtOpen.includes(r.id)) ?? null,
     [storedRuns, unsavedAtOpen],
   );
   const [preferences, setPreferences] = useState<RunPreferences>(DEFAULT_RUN_PREFERENCES);

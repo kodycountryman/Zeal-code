@@ -1,8 +1,7 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useAppContext, useZealTheme } from '@/context/AppContext';
+import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking, useWorkoutElapsed } from '@/context/WorkoutTrackingContext';
 import { useTourTarget } from '@/context/AppTourContext';
 import { PlatformIcon } from '@/components/PlatformIcon';
@@ -81,7 +80,6 @@ function FocusPill() {
 export default function TrainScreen() {
   const router = useRouter();
   const tracking = useWorkoutTracking();
-  const { activePlan, activeRunPlan } = useAppContext();
   const { mode, '75hardOutdoor': outdoor } = useLocalSearchParams<{
     mode?: string;
     '75hardOutdoor'?: string;
@@ -96,41 +94,6 @@ export default function TrainScreen() {
         router.navigate({ pathname: '/run', params: outdoor ? { '75hardOutdoor': outdoor } : {} });
       }
     }, [mode, outdoor, router, tracking.isWorkoutActive]),
-  );
-
-  // ── Occasional "Start a Plan" nudge ────────────────────────────────────
-  // The Home-screen CTA was removed; instead, when the user has no active
-  // plan at all, every 4th visit to this tab (starting with the 3rd) opens
-  // the plan chooser. Counter persists across sessions. Guard values are
-  // read through a ref so the effect fires once per tab focus, not again
-  // when the chooser closes.
-  const nudgeStateRef = useRef({ skip: false, setPlanChooserVisible: tracking.setPlanChooserVisible });
-  nudgeStateRef.current = {
-    skip:
-      mode === 'run' ||
-      !!activePlan ||
-      !!activeRunPlan ||
-      tracking.isWorkoutActive ||
-      tracking.planChooserVisible,
-    setPlanChooserVisible: tracking.setPlanChooserVisible,
-  };
-  useFocusEffect(
-    useCallback(() => {
-      if (nudgeStateRef.current.skip) return;
-      let cancelled = false;
-      (async () => {
-        const raw = await AsyncStorage.getItem('train_plan_nudge_visits');
-        const count = (parseInt(raw ?? '0', 10) || 0) + 1;
-        AsyncStorage.setItem('train_plan_nudge_visits', String(count)).catch(() => {});
-        if (cancelled || count % 4 !== 3) return;
-        setTimeout(() => {
-          if (!cancelled && !nudgeStateRef.current.skip) nudgeStateRef.current.setPlanChooserVisible(true);
-        }, 600);
-      })();
-      return () => {
-        cancelled = true;
-      };
-    }, []),
   );
 
   // The settings gear sits in the same place as on the Run tab; during a workout it gives way to the timer and Focus.

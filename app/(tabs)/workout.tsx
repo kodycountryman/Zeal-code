@@ -17,6 +17,7 @@ import { Redirect, useFocusEffect, useLocalSearchParams, router } from 'expo-rou
 import { useZealTheme, useAppContext, type ExercisePreference } from '@/context/AppContext';
 import { resolvePushPullLegs, isAutoPPL } from '@/utils/training';
 import { useAffinityStore } from '@/services/exerciseAffinity';
+import { useTodayDuration } from '@/hooks/useTodayDuration';
 import { feelFactor, roundLoad } from '@/services/loadSuggestion';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useWorkoutTracking, useWorkoutElapsed, type ExerciseLog } from '@/context/WorkoutTrackingContext';
@@ -117,7 +118,6 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
-const PRESET_DURATIONS = [30, 45, 60, 75, 90] as const;
 
 function TabContentSpring({ children }: { children: React.ReactNode }) {
   const anim = useRef(new RNAnimated.Value(0)).current;
@@ -139,12 +139,6 @@ function TabContentSpring({ children }: { children: React.ReactNode }) {
   );
 }
 // resolvePushPullLegs lives in utils/training.ts — imported below.
-
-function snapToPreset(d: number): number {
-  return (PRESET_DURATIONS as readonly number[]).reduce((prev, curr) =>
-    Math.abs(curr - d) < Math.abs(prev - d) ? curr : prev
-  );
-}
 
 /** Convert rest strings like "1m 30s", "2m", "60s" → plain seconds "90s", "120s", "60s" */
 function formatRestPlain(rest: string | undefined): string {
@@ -4080,7 +4074,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     }
   }, [workout, currentStyle, renderCrossFitContent, renderHyroxContent, renderHIITContent, renderCardioContent, renderMobilityContent, renderPilatesContent, renderExerciseRow, expandedTrack, tracking.exerciseLogs, tracking.isWorkoutActive, swipeOpenId, activeDragId, dragInsertIdx, dragJoinGroupId, editMode, colors, currentAccent, ctx.restBetweenSets, completedSets, dropSettling]);
 
-  const displayDuration = snapToPreset(ctx.workoutOverride?.duration ?? ctx.lastModifyState?.duration ?? ctx.targetDuration);
+  const displayDuration = useTodayDuration();
   const displaySplit = workout?.split ?? ctx.workoutOverride?.split ?? ctx.trainingSplit;
 
   const targetedMuscles = useMemo(() => {
@@ -4089,7 +4083,8 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     for (const ex of workout.workout) {
       const parts = ex.muscleGroup.split(',').map(s => s.trim());
       for (const p of parts) {
-        if (p) groups.add(p.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '));
+        // Front and side delts read as Shoulders on the card.
+        if (p) groups.add(/^(front|side) delt$/i.test(p) ? 'Shoulders' : p.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '));
       }
     }
     return Array.from(groups).slice(0, 5);

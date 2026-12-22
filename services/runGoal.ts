@@ -43,7 +43,7 @@ export function parseGoalInput(kind: 'distance' | 'time' | 'pace', raw: string, 
 }
 
 export const GOAL_KINDS: { kind: RunGoalKind; title: string }[] = [
-  { kind: 'free', title: 'Free run' },
+  { kind: 'free', title: 'No goal' },
   { kind: 'distance', title: 'Distance' },
   { kind: 'time', title: 'Time' },
   { kind: 'pace', title: 'Pace' },
