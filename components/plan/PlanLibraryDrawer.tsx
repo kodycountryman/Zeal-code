@@ -24,7 +24,7 @@ import { confirm } from '@/services/confirm';
 import { showProGate, PRO_GOLD } from '@/services/proGate';
 import { toast } from '@/services/toast';
 import {
-  CATEGORY_LABEL, CATEGORY_ORDER, EQUIPMENT_LABEL, LEVEL_LABEL, canStartPlan, getCuratedPlan, planMeta, plansByCategory,
+  CATEGORY_LABEL, CATEGORY_ORDER, EQUIPMENT_LABEL, LEVEL_LABEL, canStartPlan, getCuratedPlan, planMeta, plansByCategory, sessionLengthLabel,
   type CuratedPlan, type PlanCategory, type PlanEquipment, type PlanLevel, type PlanSession, type PlanWeek, type WeekPhase,
 } from '@/services/planLibrary';
 import {
@@ -441,7 +441,7 @@ export default function PlanLibraryDrawer({ visible, onClose, onSelectWorkout, o
           <ListRow label="Level" value={LEVEL_LABEL[plan.level]} />
           <ListRow label="Length" value={`${plan.weeks} weeks`} />
           <ListRow label="Days a week" value={String(plan.daysPerWeek)} />
-          <ListRow label="Sessions" value={`About ${plan.sessionMinutes} min`} />
+          <ListRow label="Sessions" value={sessionLengthLabel(plan)} />
           {plan.category === 'strength' || plan.category === 'bodybuilding' || plan.category === 'hybrid'
             ? <ListRow label="Equipment" value={EQUIPMENT_LABEL[plan.equipment]} /> : null}
           {plan.event ? <ListRow label="Builds to" value={plan.event} /> : null}

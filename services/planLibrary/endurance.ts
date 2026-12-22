@@ -93,10 +93,10 @@ const sprintCrunched = triPlan(4, { swim: 1400, swim2: 1200, bike: 60, run: 40, 
 const olympic = triPlan(6, { swim: 2200, swim2: 2000, bike: 75, run: 45, brickBike: 120, brickRun: 20, longRun: 70 },
   [0.5, 0.55, 0.62, 0.48, 0.68, 0.75, 0.82, 0.62, 0.9, 1, 0.7, 0.4], 1, triRace('Olympic triathlon', 1000, 40, 25, 180));
 const half = triPlan(6, { swim: 2800, swim2: 2500, bike: 90, run: 50, brickBike: 210, brickRun: 30, longRun: 105 },
-  [0.45, 0.5, 0.56, 0.45, 0.6, 0.66, 0.72, 0.58, 0.78, 0.85, 0.9, 0.7, 0.95, 1, 0.65, 0.4], 2, triRace('70.3', 1200, 45, 25, 360));
+  [0.45, 0.5, 0.56, 0.45, 0.6, 0.66, 0.72, 0.58, 0.78, 0.85, 0.9, 0.7, 0.95, 1, 0.65, 0.4], 1, triRace('70.3', 1200, 45, 25, 360));
 const full = triPlan(6, { swim: 3800, swim2: 3200, bike: 105, run: 60, brickBike: 330, brickRun: 40, longRun: 150 },
-  [0.4, 0.44, 0.48, 0.4, 0.52, 0.56, 0.6, 0.5, 0.62, 0.66, 0.7, 0.58, 0.72, 0.76, 0.8, 0.66, 0.84, 0.9, 0.94, 0.75, 1, 0.8, 0.55, 0.35],
-  3, triRace('Ironman', 1500, 60, 30, 720));
+  [0.4, 0.44, 0.48, 0.4, 0.52, 0.56, 0.6, 0.5, 0.62, 0.66, 0.7, 0.58, 0.72, 0.76, 0.8, 0.66, 0.84, 0.9, 0.94, 0.75, 1, 0.7, 0.5, 0.35],
+  2, triRace('Ironman', 1500, 60, 30, 720));
 
 // ── Swim ─────────────────────────────────────────────────────────────────────
 
@@ -217,7 +217,7 @@ const ftp: PlanWeek[] = ftpWeeks.map(([title, detail, effort], i) => {
   ], i === 0 ? 'Test week: set your FTP so every session lands at the right effort' : NOTE[phase]);
 });
 
-const fondoHours = [2, 2.25, 2.5, 2, 2.75, 3, 3.5, 2.5, 4, 4.5, 3, 0];
+const fondoHours = [2, 2.25, 2.5, 2, 2.75, 3, 3.5, 2.5, 4, 4.5, 2, 0];
 const fondo: PlanWeek[] = fondoHours.map((h, i) => {
   const last = i === fondoHours.length - 1;
   const phase = last ? 'Race' as WeekPhase : phaseFor(i, fondoHours.slice(0, -1), 1, false);
@@ -296,7 +296,7 @@ const walkHalf: PlanWeek[] = whLong.map((mi, i) => {
 export const TRIATHLON_PLANS: CuratedPlan[] = [
   {
     id: 'tri-sprint-beginner', category: 'triathlon', name: 'First Sprint Triathlon', level: 'beginner',
-    weeks: 10, daysPerWeek: 5, equipment: 'none', sessionMinutes: 40, event: 'Sprint triathlon',
+    weeks: 10, daysPerWeek: 5, equipment: 'none', sessionMinutes: 25, event: 'Sprint triathlon',
     goal: 'Finish your first sprint triathlon',
     summary: 'Five sessions a week: two swims, a bike, a run and a weekly brick (bike straight into run). Builds to a 750 m swim, 20 km ride and 5K run.',
     whoFor: ['First triathlon', 'Can swim a few lengths and run 20 minutes', 'Have a bike and a pool'],
@@ -304,7 +304,7 @@ export const TRIATHLON_PLANS: CuratedPlan[] = [
   },
   {
     id: 'tri-sprint-8wk', category: 'triathlon', name: 'Sprint Triathlon in 8 Weeks', level: 'intermediate',
-    weeks: 8, daysPerWeek: 4, equipment: 'none', sessionMinutes: 50, event: 'Sprint triathlon',
+    weeks: 8, daysPerWeek: 4, equipment: 'none', sessionMinutes: 40, event: 'Sprint triathlon',
     goal: 'Race a strong sprint on four sessions a week',
     summary: 'One swim, one run, one bike and one brick a week, each with a clear job. For people who are already fit and short on time.',
     whoFor: ['Already fit from one of the three sports', 'Only have 4 days a week', 'Race in about 2 months'],
@@ -312,7 +312,7 @@ export const TRIATHLON_PLANS: CuratedPlan[] = [
   },
   {
     id: 'tri-olympic', category: 'triathlon', name: 'Olympic Distance Triathlon', level: 'intermediate',
-    weeks: 12, daysPerWeek: 6, equipment: 'none', sessionMinutes: 60, event: 'Olympic triathlon',
+    weeks: 12, daysPerWeek: 6, equipment: 'none', sessionMinutes: 40, event: 'Olympic triathlon',
     goal: 'Race a 1.5 km swim, 40 km bike and 10K run',
     summary: 'Six days a week: two swims, a bike interval session, a run session, a long ride with a run off the bike and a long run. Easy weeks every few weeks and a one-week taper.',
     whoFor: ['Have done a sprint', 'Can swim 1,000 yards', 'Have 6 to 8 hours a week'],
@@ -320,17 +320,17 @@ export const TRIATHLON_PLANS: CuratedPlan[] = [
   },
   {
     id: 'tri-70-3', category: 'triathlon', name: 'Half Ironman (70.3)', level: 'intermediate',
-    weeks: 16, daysPerWeek: 6, equipment: 'none', sessionMinutes: 75, event: '70.3 triathlon',
+    weeks: 16, daysPerWeek: 6, equipment: 'none', sessionMinutes: 50, event: '70.3 triathlon',
     goal: 'Finish a 1.2 mi swim, 56 mi bike and 13.1 mi run',
-    summary: 'Sixteen weeks, six days a week. Long rides build to 3.5 hours with a run off the bike, long runs to about 1 hour 45, then a two-week taper.',
+    summary: 'Sixteen weeks, six days a week. Long rides build to 3.5 hours with a run off the bike, long runs to about 1 hour 45, then a taper week and an easy race week.',
     whoFor: ['Have done an Olympic or two', 'Have 8 to 12 hours a week', 'Comfortable in all three sports'],
     schedule: half,
   },
   {
     id: 'tri-ironman', category: 'triathlon', name: 'Full Ironman', level: 'advanced',
-    weeks: 24, daysPerWeek: 6, equipment: 'none', sessionMinutes: 90, event: 'Ironman',
+    weeks: 24, daysPerWeek: 6, equipment: 'none', sessionMinutes: 65, event: 'Ironman',
     goal: 'Finish a 2.4 mi swim, 112 mi bike and 26.2 mi run',
-    summary: 'Twenty-four weeks of steady build, an easy week every fourth week, long rides to 5.5 hours and long runs to 2.5 hours, then a three-week taper.',
+    summary: 'Twenty-four weeks of steady build, an easy week every fourth week, long rides to 5.5 hours and long runs to 2.5 hours, then a two-week taper and an easy race week.',
     whoFor: ['Have finished a 70.3', 'Have 12 to 18 hours a week', 'Ready for a long commitment'],
     schedule: full,
   },
@@ -347,7 +347,7 @@ export const SWIM_PLANS: CuratedPlan[] = [
   },
   {
     id: 'swim-mile', category: 'swim', name: 'Swim a Mile', level: 'beginner',
-    weeks: 10, daysPerWeek: 3, equipment: 'none', sessionMinutes: 40,
+    weeks: 10, daysPerWeek: 3, equipment: 'none', sessionMinutes: 35,
     goal: 'Swim 1,650 yards (one mile) non-stop',
     summary: 'Three swims a week: an interval set, a technique day and a continuous swim that grows each week to a full mile.',
     whoFor: ['Can swim 300 to 400 yards', 'Want a big swim goal', 'Have pool access 3 days a week'],
@@ -374,7 +374,7 @@ export const SWIM_PLANS: CuratedPlan[] = [
 export const CYCLING_PLANS: CuratedPlan[] = [
   {
     id: 'bike-base', category: 'cycling', name: 'Cycling Base Builder', level: 'beginner',
-    weeks: 8, daysPerWeek: 3, equipment: 'none', sessionMinutes: 50,
+    weeks: 8, daysPerWeek: 3, equipment: 'none', sessionMinutes: 55,
     goal: 'Ride two hours comfortably',
     summary: 'Three rides a week: a steady ride, a skills ride and a long ride that grows from 45 minutes to 2 hours.',
     whoFor: ['New to riding for fitness', 'Have a road, gravel or indoor bike', 'Want a solid base'],
@@ -382,7 +382,7 @@ export const CYCLING_PLANS: CuratedPlan[] = [
   },
   {
     id: 'bike-century', category: 'cycling', name: 'Your First Century', level: 'intermediate',
-    weeks: 12, daysPerWeek: 4, equipment: 'none', sessionMinutes: 75, event: 'Century ride',
+    weeks: 12, daysPerWeek: 4, equipment: 'none', sessionMinutes: 60, event: 'Century ride',
     goal: 'Ride 100 miles in a day',
     summary: 'Four rides a week: endurance, intervals, tempo and a long ride that builds from 25 to 75 miles before an easy week and the century.',
     whoFor: ['Can ride 25 miles', 'Signed up for a century or charity ride', 'Have weekends for long rides'],
@@ -398,7 +398,7 @@ export const CYCLING_PLANS: CuratedPlan[] = [
   },
   {
     id: 'bike-gran-fondo', category: 'cycling', name: 'Gran Fondo Climber', level: 'advanced',
-    weeks: 12, daysPerWeek: 5, equipment: 'none', sessionMinutes: 90, event: 'Gran fondo',
+    weeks: 12, daysPerWeek: 5, equipment: 'none', sessionMinutes: 75, event: 'Gran fondo',
     goal: 'Ride a long, hilly gran fondo well',
     summary: 'Five rides a week with climbing intervals, tempo work and long hilly rides up to 4.5 hours, then a taper into the event.',
     whoFor: ['Experienced riders', 'Have 8 to 10 hours a week', 'Target event with lots of climbing'],
@@ -417,7 +417,7 @@ export const WALKING_PLANS: CuratedPlan[] = [
   },
   {
     id: 'walk-5k', category: 'walking', name: 'Walk a 5K', level: 'beginner',
-    weeks: 6, daysPerWeek: 4, equipment: 'none', sessionMinutes: 35, event: '5K',
+    weeks: 6, daysPerWeek: 4, equipment: 'none', sessionMinutes: 30, event: '5K',
     goal: 'Walk a 5K event',
     summary: 'Four walks a week: two brisk walks, fast walking intervals and a long walk that builds to 3 miles before the 5K.',
     whoFor: ['Can walk 20 to 30 minutes', 'Signed up for a 5K walk', 'Want to walk faster'],
@@ -425,7 +425,7 @@ export const WALKING_PLANS: CuratedPlan[] = [
   },
   {
     id: 'walk-hike-ready', category: 'walking', name: 'Hike Ready', level: 'intermediate',
-    weeks: 8, daysPerWeek: 4, equipment: 'none', sessionMinutes: 50,
+    weeks: 8, daysPerWeek: 4, equipment: 'none', sessionMinutes: 40,
     goal: 'Get ready for a long day hike',
     summary: 'Hill walks, a leg strength circuit, a brisk walk and a weekly hike with a light pack that builds to a 4-hour day hike.',
     whoFor: ['Planning a big day hike or trip', 'Walk regularly already', 'Want strong legs on climbs'],
@@ -433,7 +433,7 @@ export const WALKING_PLANS: CuratedPlan[] = [
   },
   {
     id: 'walk-half', category: 'walking', name: 'Walk a Half Marathon', level: 'intermediate',
-    weeks: 12, daysPerWeek: 4, equipment: 'none', sessionMinutes: 60, event: 'Half Marathon',
+    weeks: 12, daysPerWeek: 4, equipment: 'none', sessionMinutes: 45, event: 'Half Marathon',
     goal: 'Walk 13.1 miles',
     summary: 'Four walks a week with intervals for speed and a long walk that builds to 10 miles before race day.',
     whoFor: ['Can walk 3 miles', 'Signed up for a half marathon walk', 'Have time for long weekend walks'],

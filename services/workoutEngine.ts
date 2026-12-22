@@ -137,7 +137,7 @@ export interface GenerateWorkoutParams {
 import { liftingRest } from '@/services/restRules';
 import {
   FITTED_STYLES, WARMUP_ITEM_SECONDS, COOLDOWN_ITEM_SECONDS, RECOVERY_ITEM_SECONDS,
-  expectedOutsideSeconds, fitSession, markRampLifts, sessionSeconds, type SessionClock,
+  calculateSetDuration, expectedOutsideSeconds, fitSession, markRampLifts, rampCounts, sessionSeconds, type SessionClock,
   SHORT_SESSION_MINUTES, SHORT_WARMUP_ITEMS, SHORT_COOLDOWN_ITEMS,
 } from '@/services/sessionTime';
 import { pickCooldown, pickWarmup, type SessionMove } from '@/services/warmupCooldown';
@@ -388,27 +388,6 @@ function calculateStyleAwareRest(style: string, restTier: RestTier, sliderMultip
   const rawRest = baseRest * sliderMultiplier;
   const clamped = clamp(rawRest, override.floor, override.ceiling);
   return Math.round(clamped / 5) * 5;
-}
-
-/** Seconds one set takes. `amount` is reps, seconds, calories or meters depending on the exercise's tracking metric. */
-function calculateSetDuration(exercise: ZealExercise, amount: number): number {
-  const metric = (exercise as any).tracking_metric?.primary ?? 'reps';
-  let dur: number;
-  if (metric === 'time_seconds') {
-    dur = amount; // the amount IS the hold time
-  } else if (metric === 'calories') {
-    dur = amount * 5; // ~12 kcal/min on an erg at working pace
-  } else if (metric === 'distance_meters') {
-    const isSled = exercise.equipment_required.includes('sled' as never);
-    const metersPerSec = isSled ? 0.8 : exercise.movement_pattern === 'carry' ? 1.0 : 2.5; // heavy sled vs loaded walk vs jog/row
-    dur = amount / metersPerSec;
-  } else {
-    dur = amount * exercise.default_tempo_seconds_per_rep;
-  }
-  if (exercise.is_unilateral) {
-    dur *= 2;
-  }
-  return Math.round(dur);
 }
 
 function calculateExerciseTime(setDuration: number, restSeconds: number, sets: number, setupTime: number, styleTransitionBuffer?: number): number {
@@ -3126,6 +3105,15 @@ function buildCuratedWorkout(params: GenerateWorkoutParams, prescription: DayPre
     ...plannedLoad(refs[i], ex, style, prescription),
     ...(refs[i].careful ? { safetyTip: refs[i].careful } : {}),
   }));
+  if (prescription.curated_circuit && mapped.length > 1) {
+    mapped.forEach((ex) => { ex.groupType = 'circuit'; ex.groupId = 'plan_circuit'; });
+  } else {
+    // The lighter sets that lead into the first lifts, as in any other workout.
+    rampCounts(mapped.map((ex) => {
+      const ref = ex.exerciseRef as ZealExercise | null;
+      return { compound: !!ref?.is_compound, loaded: (ref?.weight_increment ?? 0) > 0, reps: parseInt(ex.reps, 10) || 10 };
+    })).forEach((count, i) => { if (count) mapped[i].warmupSets = count; });
+  }
   const w = generateWorkoutFromSavedExercises(
     mapped,
     params.restSlider,

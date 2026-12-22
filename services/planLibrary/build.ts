@@ -2,25 +2,36 @@
 // writing: every value still comes from the plan file, so a plan is the
 // same every time it is built.
 import { EASY_WEEK_LOAD, LIBRARY_DELOAD_LOAD } from '@/services/planLoad';
+import { liftMinutes } from './liftTime';
 import type { IntervalSet, LiftRx, PlanSession, PlanWeek, WeekPhase } from './types';
 
 export const L = (id: string, sets: number, reps: string, rest = 90, note?: string): LiftRx =>
   note ? { id, sets, reps, rest, note } : { id, sets, reps, rest };
 
-export function liftDay(title: string, minutes: number, lifts: LiftRx[], detail?: string): PlanSession {
+/** `week` fills in the minutes, once the week's sets are settled. */
+export function liftDay(title: string, lifts: LiftRx[], detail?: string): PlanSession {
   return {
     kind: 'lift',
     title,
-    minutes,
+    minutes: 0,
     lifts,
     detail: detail ?? `${lifts.length} exercises`,
+  };
+}
+
+/** Stations done one after another, `lifts[0].sets` times round, with `roundRest` seconds after each round. */
+export function circuitDay(title: string, lifts: LiftRx[], roundRest: number, detail: string): PlanSession {
+  return {
+    ...liftDay(title, lifts.map((l, i) => (i === lifts.length - 1 ? { ...l, rest: roundRest } : l)), detail),
+    circuit: true,
   };
 }
 
 /** A week: exactly seven days, Day 1 first. null = rest. */
 export function week(phase: WeekPhase, days: (PlanSession | null)[], note?: string): PlanWeek {
   if (days.length !== 7) throw new Error(`planLibrary: a week needs 7 days, got ${days.length}`);
-  return note ? { phase, note, days } : { phase, days };
+  const timed = days.map((d) => (d?.lifts ? { ...d, minutes: liftMinutes(d.lifts, d.circuit) } : d));
+  return note ? { phase, note, days: timed } : { phase, days: timed };
 }
 
 /** Change the sets (and optionally reps) of the first `count` lifts of a day: the main lifts. */
@@ -30,6 +41,12 @@ export function mainSets(day: PlanSession, count: number, sets: number, reps: st
     ...day,
     lifts: day.lifts.map((l, i) => (i < count ? { ...l, sets, reps, ...(note ? { note } : {}), ...weight } : l)),
   };
+}
+
+/** One more set on the first `count` lifts of a day. */
+export function addSets(day: PlanSession, count: number): PlanSession {
+  if (!day.lifts) return day;
+  return { ...day, lifts: day.lifts.map((l, i) => (i < count ? { ...l, sets: l.sets + 1 } : l)) };
 }
 
 /** Add (or take away) sets on every lift of a day, never below `floor`. */
@@ -44,7 +61,7 @@ function lighter(day: PlanSession, load: number, why: string): PlanSession {
   return {
     ...fewer,
     lifts: fewer.lifts?.map((l) => ({ ...l, load })),
-    detail: `${why}: same lifts, fewer sets, about ${Math.round((1 - load) * 100)}% lighter`,
+    detail: `${why}: same ${day.circuit ? 'stations, fewer rounds' : 'lifts, fewer sets'}, about ${Math.round((1 - load) * 100)}% lighter`,
   };
 }
 

@@ -37,7 +37,7 @@ for (const p of lib.PLAN_LIBRARY) {
         for (const l of s.lifts || []) {
           check(ids.has(l.id), `${p.id} ${s.title}: exercise id "${l.id}" exists`);
           check(l.sets >= 1 && l.sets <= 8, `${p.id} ${s.title} ${l.id}: sets ${l.sets}`);
-          check(l.rest >= 30 && l.rest <= 300, `${p.id} ${s.title} ${l.id}: rest ${l.rest}`);
+          check(l.rest >= (s.circuit ? 15 : 30) && l.rest <= 300, `${p.id} ${s.title} ${l.id}: rest ${l.rest}`);
         }
       } else {
         check(!s.lifts, `${p.id} ${s.title}: only lifting days list exercises`);
@@ -50,6 +50,95 @@ for (const p of lib.PLAN_LIBRARY) {
       if (a && b && a.kind === 'lift' && b.kind === 'lift') check(a.title !== b.title, `${p.id} week ${wi + 1}: ${a.title} two days running`);
     }
   });
+}
+
+// ── The training itself (Phase 27, Wave 3) ──────────────
+const DB = new Map(db.getZealExerciseDatabase().map((e) => [e.id, e]));
+const setsIn = (w) => w.days.reduce((t, s) => t + (s?.lifts ?? []).reduce((a, l) => a + l.sets, 0), 0);
+const isEvent = (s) => s.effort === 'Race' || /^Race day|^Century ride|^Gran fondo|^Open water swim/.test(s.title);
+const minutesIn = (w) => w.days.filter((s) => s && !isEvent(s)).reduce((t, s) => t + s.minutes, 0);
+const HARD = new Set(['Base', 'Build', 'Peak']);
+for (const p of lib.PLAN_LIBRARY) {
+  const weeks = p.schedule;
+  const lifting = p.category === 'strength' || p.category === 'bodybuilding';
+  // Hard weeks add work gradually. An easy week in between is compared past, not with.
+  let lastHard = null;
+  for (const [i, w] of weeks.entries()) {
+    if (!HARD.has(w.phase)) continue;
+    const sets = setsIn(w);
+    if (lastHard && sets) check(sets <= lastHard * 1.21, `${p.id} week ${i + 1}: ${lastHard} to ${sets} sets`);
+    if (sets) lastHard = sets;
+  }
+  if (p.category === 'bodybuilding') {
+    const hard = weeks.filter((w) => HARD.has(w.phase)).map(setsIn);
+    check(Math.max(...hard) <= hard[0] * 1.26, `${p.id}: hardest week is ${Math.round((Math.max(...hard) / hard[0] - 1) * 100)}% above week 1`);
+    weeks.forEach((w, i) => { if (i && HARD.has(w.phase) && HARD.has(weeks[i - 1].phase)) check(setsIn(w) <= setsIn(weeks[i - 1]) * 1.13, `${p.id} week ${i + 1}: jumps from ${setsIn(weeks[i - 1])} to ${setsIn(w)} sets`); });
+    check(weeks[weeks.length - 1].phase === 'Deload', `${p.id}: ends on an easy week`);
+  }
+  // A taper really cuts the work, and is never the biggest week.
+  const raceWeek = weeks.findIndex((w) => w.phase === 'Race');
+  const peak = Math.max(...weeks.filter((w) => HARD.has(w.phase)).map(minutesIn));
+  weeks.forEach((w, i) => {
+    if (w.phase === 'Taper') check(minutesIn(w) <= peak * 0.8, `${p.id} week ${i + 1}: taper is ${Math.round((minutesIn(w) / peak) * 100)}% of the biggest week`);
+  });
+  if (raceWeek > 0 && weeks.length >= 8 && p.id !== 'run-couch-to-5k') check(minutesIn(weeks[raceWeek]) <= peak * 0.7, `${p.id}: race week is ${Math.round((minutesIn(weeks[raceWeek]) / peak) * 100)}% of the biggest week before the race`);
+  // Running miles climb gradually from one hard week to the biggest so far.
+  if (p.category === 'running' || p.category === 'hybrid') {
+    let most = 0;
+    weeks.forEach((w, i) => {
+      const miles = w.days.filter((s) => s?.kind === 'run' && !isEvent(s)).reduce((t, s) => t + (s.distance ?? 0), 0);
+      if (!HARD.has(w.phase) || !miles) return;
+      if (most) check(miles <= Math.max(most * 1.13, most + 2.5), `${p.id} week ${i + 1}: ${most} to ${miles} miles`);
+      most = Math.max(most, miles);
+    });
+  }
+  // The length on the card is the length of a normal day.
+  const usual = weeks.filter((w) => HARD.has(w.phase)).flatMap((w) => w.days.filter(Boolean).map((s) => s.minutes)).sort((a, b) => a - b);
+  const mid = usual[Math.floor(usual.length / 2)];
+  check(Math.abs(mid - p.sessionMinutes) <= 7, `${p.id}: says ${p.sessionMinutes} min, a normal day is ${mid}`);
+  if (lifting) check(usual[usual.length - 1] <= p.sessionMinutes + 10, `${p.id}: says ${p.sessionMinutes} min, longest day is ${usual[usual.length - 1]}`);
+  check(/^About \d+ min(, up to .+)?$/.test(lib.sessionLengthLabel(p)), `${p.id}: "${lib.sessionLengthLabel(p)}"`);
+  // Dumbbell plans train the back about as much as the chest.
+  if (p.equipment === 'dumbbells') {
+    const week = weeks.filter((w) => HARD.has(w.phase)).slice(0, 2);
+    const count = (test) => week.reduce((t, w) => t + w.days.flatMap((s) => s?.lifts ?? []).filter((l) => DB.get(l.id).primary_muscles.some(test)).reduce((a, l) => a + l.sets, 0), 0);
+    const back = count((m) => /upper_back|lats/.test(m)); const chest = count((m) => /chest/.test(m));
+    check(back >= chest * 0.75 && back >= 10, `${p.id}: ${back} back sets to ${chest} chest sets over two weeks`);
+  }
+  // Circuits: the same number of rounds everywhere, and a longer rest after each round.
+  for (const s of weeks.flatMap((w) => w.days).filter((d) => d?.circuit)) {
+    check(new Set(s.lifts.map((l) => l.sets)).size === 1, `${p.id} ${s.title}: rounds match`);
+    check(s.lifts[s.lifts.length - 1].rest > s.lifts[0].rest, `${p.id} ${s.title}: rests between rounds`);
+  }
+}
+// Hybrid Race Prep: an easy run every week, and it plays as a circuit in the app.
+{
+  const p = lib.PLAN_LIBRARY.find((x) => x.id === 'hybrid-race-prep');
+  check(p.schedule.every((w) => w.days.some((s) => s?.title === 'Easy run')), 'Race Prep: an easy run every week');
+  check(p.schedule.slice(0, 9).every((w) => w.days.some((s) => s?.circuit)), 'Race Prep: a stations circuit every week before race week');
+  const eng = req('services/workoutEngine.ts');
+  const session = req('services/workoutSession.ts');
+  const day = conv.buildCuratedSchedule(p, '2026-12-15').weeks[0].days.find((d) => d.curated_circuit);
+  const gym = req('mocks/equipmentData.ts').COMMERCIAL_EQUIPMENT_PRESET;
+  const w = eng.generateWorkout({ style: day.style, split: day.session_type, targetDuration: day.target_duration, restSlider: 0.5, availableEquipment: gym, fitnessLevel: 'intermediate', sex: 'male', specialLifeCase: 'none', specialLifeCaseDetail: '', warmUp: true, coolDown: true, recovery: false, addCardio: false, specificMuscles: [], seedOffset: 1 }, day);
+  check(w.workout.every((ex) => !ex.warmupSets), 'Race Prep: no lighter sets inside a circuit');
+  const lift = conv.buildCuratedSchedule(lib.getCuratedPlan('strength-wave'), '2026-12-15').weeks[0].days[0];
+  const squat = eng.generateWorkout({ style: 'Strength', split: '', targetDuration: 45, restSlider: 0.5, availableEquipment: gym, fitnessLevel: 'intermediate', sex: 'male', specialLifeCase: 'none', specialLifeCaseDetail: '', warmUp: true, coolDown: true, recovery: false, addCardio: false, specificMuscles: [], seedOffset: 1 }, lift).workout;
+  check(squat[0].warmupSets === 3 && squat[1].warmupSets === 1 && !squat[2].warmupSets, 'Wave Strength: lighter sets lead into the first two lifts');
+  const sets = (ex) => Array.from({ length: ex.sets }, (_, i) => ({ setNumber: i + 1, weight: 0, reps: 10, done: false }));
+  const steps = session.planSession(w, sets, 1).allSteps;
+  const n = w.workout.length;
+  check(steps.slice(0, n).every((s, i) => s.round === 0 && s.exercise === w.workout[i]) && steps[n].round === 1 && steps[n].exercise === w.workout[0], 'Race Prep: the walk-through goes station to station, then round again');
+  check(steps[0].restAfterSec === 20 && steps[n - 1].restAfterSec === 120, `Race Prep: ${steps[0].restAfterSec} sec between stations, ${steps[n - 1].restAfterSec} between rounds`);
+}
+
+// The set wheels can show every distance a plan asks for (they snap to the nearest value they have).
+{
+  const { DISTANCE_VALUES_METERS } = req('services/workoutSession.ts');
+  for (const p of lib.PLAN_LIBRARY) for (const l of p.schedule.flatMap((w) => w.days).flatMap((s) => s?.lifts ?? [])) {
+    const m = /^(\d+) m$/.exec(l.reps);
+    if (m) check(DISTANCE_VALUES_METERS.includes(+m[1]), `${p.id} ${l.id}: the wheel has ${l.reps}`);
+  }
 }
 
 // Free plans: exactly 2 Strength and 1 Run (owner, 2026-12-15).

@@ -91,6 +91,7 @@ function toPrescription(plan: CuratedPlan, s: PlanSession | null, weekNumber: nu
       ...(l.percent !== undefined ? { percent: l.percent } : {}), ...(l.load !== undefined ? { load: l.load } : {}),
     }));
   }
+  if (s.circuit) base.curated_circuit = true;
   if (s.kind === 'run') {
     base.run_type = s.runType ?? 'easy';
     if (s.distance !== undefined) base.target_distance_miles = s.distance;

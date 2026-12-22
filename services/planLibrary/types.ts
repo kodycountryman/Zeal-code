@@ -50,12 +50,14 @@ export interface PlanSession {
   kind: SessionKind;
   /** Short name shown on Home and in the plan: "Lower A", "Tempo run". */
   title: string;
-  /** About how long it takes. */
+  /** About how long it takes. Lifting days are timed from their sets and rest (`liftTime.ts`). */
   minutes: number;
   /** One line on what to do: "4 mi easy, conversational (Zone 2)". */
   detail: string;
   /** Lifting days only. */
   lifts?: LiftRx[];
+  /** The lifts are one circuit: sets are rounds, and the last lift's rest is the rest between rounds. */
+  circuit?: boolean;
   /** Run, walk, bike and swim days. Miles for run, walk and bike; yards for swim. */
   distance?: number;
   /** Effort: "Easy", "Zone 2", "Tempo", "Race pace". */
@@ -89,7 +91,7 @@ export interface CuratedPlan {
   /** Short bullets: who should pick this. */
   whoFor: string[];
   equipment: PlanEquipment;
-  /** Typical session length in minutes. */
+  /** The middle session's length in minutes. `plan-library-check.js` holds it to the real days. */
   sessionMinutes: number;
   /** Race distance this plan builds to, if any ("5K", "Half Marathon", "Olympic triathlon"). */
   event?: string;

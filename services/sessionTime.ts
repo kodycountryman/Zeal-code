@@ -71,8 +71,48 @@ export function markRampLifts(style: string, exercises: TimedExercise[], minutes
   }
 }
 
-export function rampSeconds(exercises: TimedExercise[]): number {
+/** The same rule for a written workout: lighter sets for its first two loaded compound lifts. */
+export function rampCounts(lifts: { compound: boolean; loaded: boolean; reps: number }[]): number[] {
+  let marked = 0;
+  return lifts.map((l) => {
+    if (marked >= 2 || !l.compound || !l.loaded) return 0;
+    marked += 1;
+    return marked > 1 ? 1 : l.reps <= HEAVY_REPS ? 3 : 2;
+  });
+}
+
+export function rampSeconds(exercises: { warmups?: number }[]): number {
   return exercises.reduce((sum, e) => sum + (e.warmups ?? 0), 0) * WARMUP_SET_SECONDS;
+}
+
+/** What an exercise has to say about itself for a set to be timed. */
+export interface SetTimedMove {
+  tracking_metric?: { primary?: string } | null;
+  equipment_required: readonly string[];
+  movement_pattern: string;
+  default_tempo_seconds_per_rep: number;
+  is_unilateral: boolean;
+}
+
+/** Seconds one set takes. `amount` is reps, seconds, calories or meters depending on the exercise's tracking metric. */
+export function calculateSetDuration(exercise: SetTimedMove, amount: number): number {
+  const metric = exercise.tracking_metric?.primary ?? 'reps';
+  let dur: number;
+  if (metric === 'time_seconds') {
+    dur = amount; // the amount IS the hold time
+  } else if (metric === 'calories') {
+    dur = amount * 5; // ~12 kcal/min on an erg at working pace
+  } else if (metric === 'distance_meters') {
+    const isSled = exercise.equipment_required.includes('sled');
+    const metersPerSec = isSled ? 0.8 : exercise.movement_pattern === 'carry' ? 1.0 : 2.5; // heavy sled vs loaded walk vs jog/row
+    dur = amount / metersPerSec;
+  } else {
+    dur = amount * exercise.default_tempo_seconds_per_rep;
+  }
+  if (exercise.is_unilateral) {
+    dur *= 2;
+  }
+  return Math.round(dur);
 }
 
 export interface SessionClock {

@@ -56,39 +56,39 @@ const c25k: PlanWeek[] = c25kWeeks.map((d, i) => {
 
 // ── Faster 5K ────────────────────────────────────────────────────────────────
 const p5 = 9.5;
-const fast5kLong = [5, 5.5, 6, 5, 6, 6.5, 6, 3.1];
+const fast5kLong = [5, 5.5, 6, 5, 6, 6.5, 4.5, 3.1];
 const fast5k = fourDay(fast5kLong,
-  [3, 3, 3.5, 3, 3.5, 4, 4, 3].map((m) => easyRun(m, p5)),
+  [3, 3, 3.5, 3, 3.5, 4, 3, 2.5].map((m) => easyRun(m, p5)),
   [repeatsRun(6, 400, 90, 4, p5), tempoRun(4, 15, p5), repeatsRun(8, 400, 90, 4.5, p5), hillsRun(6, 45, 4, p5),
-    repeatsRun(5, 800, 120, 5, p5), tempoRun(5, 20, p5), repeatsRun(4, 1000, 150, 5, p5), repeatsRun(4, 400, 90, 3, p5)],
-  [3, 3, 3, 3, 3.5, 3.5, 3, 2].map((m, i) => (i === 7 ? easyRun(m, p5, 'just to loosen up') : stridesRun(m, p5))),
+    repeatsRun(5, 800, 120, 5, p5), tempoRun(5, 20, p5), repeatsRun(3, 1000, 150, 4, p5), repeatsRun(4, 400, 90, 3, p5)],
+  [3, 3, 3, 3, 3.5, 3.5, 2.5, 2].map((m, i) => (i === 7 ? easyRun(m, p5, 'just to loosen up') : stridesRun(m, p5))),
   [...fast5kLong.slice(0, 7).map((m) => longRun(m, p5 + 0.5)), raceDay('5K', 3.1, 8)],
-  0,
+  1,
 );
 
 // ── 10K for beginners ───────────────────────────────────────────────────────
 const b10 = 11;
-const b10kLong = [4, 4.5, 5, 4, 5.5, 6, 4.5, 6.5, 7, 6.2];
+const b10kLong = [4, 4.5, 5, 4, 5.5, 6.5, 4.5, 7, 5, 6.2];
 const beginner10k = fourDay(b10kLong,
-  [2.5, 3, 3, 2.5, 3, 3.5, 3, 3.5, 3.5, 3].map((m) => easyRun(m, b10)),
+  [2.5, 3, 3, 2.5, 3, 3.5, 3, 3.5, 3, 2.5].map((m) => easyRun(m, b10)),
   [stridesRun(3, b10), hillsRun(6, 30, 3.5, b10), tempoRun(3.5, 12, b10 - 1), stridesRun(3, b10), repeatsRun(6, 400, 90, 4, b10 - 1, '10K pace'),
-    tempoRun(4, 15, b10 - 1), stridesRun(3, b10), repeatsRun(5, 800, 120, 4.5, b10 - 1, '10K pace'), tempoRun(4.5, 20, b10 - 1), stridesRun(3, b10)],
-  [2.5, 3, 3, 2.5, 3, 3, 3, 3.5, 3.5, 2].map((m) => easyRun(m, b10)),
+    tempoRun(4, 15, b10 - 1), stridesRun(3, b10), repeatsRun(5, 800, 120, 4.5, b10 - 1, '10K pace'), tempoRun(3.5, 12, b10 - 1), stridesRun(3, b10)],
+  [2.5, 3, 3, 2.5, 3, 3, 3, 3.5, 2.5, 2].map((m) => easyRun(m, b10)),
   [...b10kLong.slice(0, 9).map((m) => longRun(m, b10 + 0.5)), raceDay('10K', 6.2, b10)],
   1,
 );
 
 // ── 10K, intermediate ───────────────────────────────────────────────────────
 const i10 = 9.5;
-const i10kLong = [6, 7, 7.5, 6, 8, 8.5, 6.5, 9, 9, 6.2];
+const i10kLong = [6, 7, 7.5, 6, 8, 8.5, 6.5, 9, 7, 6.2];
 const intermediate10k = fiveDay(i10kLong,
-  [4, 4, 4.5, 4, 5, 5, 4, 5, 5, 4].map((m) => easyRun(m, i10)),
+  [4, 4, 4.5, 4, 5, 5, 4, 5, 4, 3].map((m) => easyRun(m, i10)),
   [repeatsRun(6, 800, 120, 5.5, i10, '10K pace'), hillsRun(8, 60, 5, i10), repeatsRun(5, 1000, 120, 6, i10, '10K pace'), hillsRun(6, 45, 4.5, i10),
     repeatsRun(4, 1600, 180, 7, i10, '10K pace'), repeatsRun(8, 600, 90, 6, i10, '5K pace'), repeatsRun(5, 800, 120, 5, i10, '10K pace'),
-    repeatsRun(3, 2000, 180, 7, i10, '10K pace'), repeatsRun(6, 1000, 120, 6.5, i10, '10K pace'), repeatsRun(4, 400, 90, 4, i10, '10K pace')],
-  [4, 4, 4, 3.5, 4.5, 4.5, 4, 5, 5, 3].map((m) => stridesRun(m, i10)),
+    repeatsRun(3, 2000, 180, 7, i10, '10K pace'), repeatsRun(4, 1000, 120, 5, i10, '10K pace'), repeatsRun(4, 400, 90, 4, i10, '10K pace')],
+  [4, 4, 4, 3.5, 4.5, 4.5, 4, 5, 4, 3].map((m) => stridesRun(m, i10)),
   [tempoRun(5, 20, i10), tempoRun(5, 22, i10), tempoRun(6, 25, i10), easyRun(4, i10), tempoRun(6, 28, i10), tempoRun(6.5, 30, i10),
-    easyRun(5, i10), tempoRun(7, 32, i10), tempoRun(6, 25, i10), easyRun(2, i10, 'plus 4 short strides')],
+    easyRun(5, i10), tempoRun(7, 32, i10), tempoRun(4.5, 15, i10), easyRun(2, i10, 'plus 4 short strides')],
   [...i10kLong.slice(0, 9).map((m) => longRun(m, i10 + 0.5)), raceDay('10K', 6.2, i10 - 1)],
   1,
 );
@@ -109,11 +109,11 @@ const beginnerHalf = fourDay(bhLong,
 const ih = 9.5;
 const ihLong = [7, 8, 9, 7, 10, 11, 8, 12, 12, 13, 9, 13.1];
 const intermediateHalf = fiveDay(ihLong,
-  [4, 4.5, 5, 4, 5, 5, 4.5, 5, 5.5, 5.5, 4.5, 4].map((m) => easyRun(m, ih)),
+  [4, 4.5, 4.5, 4, 5, 5, 4.5, 5, 5.5, 5.5, 4.5, 4].map((m) => easyRun(m, ih)),
   [repeatsRun(6, 800, 120, 6, ih, '10K pace'), hillsRun(8, 60, 5.5, ih), repeatsRun(5, 1200, 120, 6.5, ih, '10K pace'), hillsRun(6, 45, 5, ih),
     repeatsRun(4, 1600, 150, 7, ih, '10K pace'), repeatsRun(6, 1000, 90, 7, ih, '10K pace'), hillsRun(8, 45, 5.5, ih), repeatsRun(3, 2400, 180, 8, ih, 'half marathon pace'),
     repeatsRun(5, 1600, 120, 8, ih, '10K pace'), repeatsRun(4, 2000, 150, 8, ih, 'half marathon pace'), repeatsRun(6, 800, 90, 5.5, ih, '10K pace'), repeatsRun(4, 400, 90, 4, ih, 'half marathon pace')],
-  [4, 4, 4.5, 4, 5, 5, 4, 5, 5, 5, 4, 3].map((m) => stridesRun(m, ih)),
+  [4, 4, 4, 4, 5, 5, 4, 5, 5, 5, 4, 3].map((m) => stridesRun(m, ih)),
   [tempoRun(5, 20, ih), tempoRun(6, 25, ih), racePaceRun(7, 4, ih, 'half marathon'), easyRun(5, ih), tempoRun(7, 30, ih), racePaceRun(8, 5, ih, 'half marathon'),
     easyRun(5, ih), tempoRun(8, 35, ih), racePaceRun(9, 6, ih, 'half marathon'), tempoRun(8, 35, ih), racePaceRun(6, 3, ih, 'half marathon'), easyRun(2, ih, 'plus 4 short strides')],
   [...ihLong.slice(0, 11).map((m) => longRun(m, ih + 0.5)), raceDay('Half Marathon', 13.1, ih - 0.5)],
@@ -124,8 +124,8 @@ const intermediateHalf = fiveDay(ihLong,
 const bm = 11;
 const bmLong = [6, 7, 5, 8, 9, 6, 10, 11, 8, 12, 14, 10, 15, 16, 18, 12, 8, 26.2];
 const beginnerMarathon = fourDay(bmLong,
-  [3, 3, 3, 3.5, 3.5, 3, 4, 4, 3.5, 4, 4.5, 4, 5, 5, 5, 4, 3.5, 3].map((m) => easyRun(m, bm)),
-  [4, 4, 4, 5, 5, 4, 5, 6, 5, 6, 6, 5, 7, 7, 7, 6, 4, 3].map((m, i) =>
+  [3, 3, 3, 3, 3.5, 3, 4, 4, 3.5, 4, 4.5, 4, 5, 5, 5, 4, 3.5, 3].map((m) => easyRun(m, bm)),
+  [4, 4, 4, 4.5, 5, 4, 5, 6, 5, 6, 6, 5, 7, 7, 7, 6, 4, 3].map((m, i) =>
     i % 3 === 1 ? tempoRun(m, Math.round(Math.min(30, 10 + i * 1.5)), bm - 1) : i % 3 === 2 ? racePaceRun(m, Math.round(m / 2), bm - 0.5, 'marathon') : stridesRun(m, bm)),
   [3, 3, 3, 3.5, 3.5, 3, 4, 4, 3.5, 4, 4.5, 4, 5, 5, 5, 4, 3, 2].map((m) => easyRun(m, bm)),
   [...bmLong.slice(0, 17).map((m) => longRun(m, bm + 0.5, m >= 14 ? 'practice your race-day fuel' : undefined)), raceDay('Marathon', 26.2, bm + 0.5)],
@@ -184,7 +184,7 @@ export const RUNNING_PLANS: CuratedPlan[] = [
   },
   {
     id: 'run-half-beginner', category: 'running', name: 'Half Marathon for Beginners', level: 'beginner',
-    weeks: 12, daysPerWeek: 4, equipment: 'none', sessionMinutes: 50, event: 'Half Marathon',
+    weeks: 12, daysPerWeek: 4, equipment: 'none', sessionMinutes: 40, event: 'Half Marathon',
     goal: 'Finish your first half marathon strong',
     summary: 'Four runs a week. The long run climbs from 4 to 11 miles, with easy weeks every few weeks and a one-week taper before race day.',
     whoFor: ['Can run 3 to 4 miles', 'First half marathon', 'Want to finish feeling good'],
@@ -200,7 +200,7 @@ export const RUNNING_PLANS: CuratedPlan[] = [
   },
   {
     id: 'run-marathon-beginner', category: 'running', name: 'Marathon for Beginners', level: 'beginner',
-    weeks: 18, daysPerWeek: 4, equipment: 'none', sessionMinutes: 60, event: 'Marathon',
+    weeks: 18, daysPerWeek: 4, equipment: 'none', sessionMinutes: 50, event: 'Marathon',
     goal: 'Finish your first marathon',
     summary: 'Four runs a week for 18 weeks. The long run builds to 18 miles with easier weeks along the way, then a two-week taper into race day.',
     whoFor: ['Comfortable running 6 miles', 'Have done a half or a few 10Ks', 'First marathon'],
@@ -208,7 +208,7 @@ export const RUNNING_PLANS: CuratedPlan[] = [
   },
   {
     id: 'run-marathon-intermediate', category: 'running', name: 'Marathon Intermediate', level: 'intermediate',
-    weeks: 18, daysPerWeek: 5, equipment: 'none', sessionMinutes: 75, event: 'Marathon',
+    weeks: 18, daysPerWeek: 5, equipment: 'none', sessionMinutes: 70, event: 'Marathon',
     goal: 'Run a faster marathon',
     summary: 'Five runs a week with hills, intervals, tempo and long marathon-pace runs. Two 20-mile-range long runs, then a two-week taper.',
     whoFor: ['Have run a marathon before', 'Run 30 or more miles a week', 'Want a faster time'],

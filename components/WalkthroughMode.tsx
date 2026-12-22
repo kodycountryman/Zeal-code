@@ -28,6 +28,8 @@ import { useAppContext, useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking, useWorkoutElapsed, useRestTimeRemaining } from '@/context/WorkoutTrackingContext';
 import type { GeneratedWorkout, WorkoutExercise } from '@/services/workoutEngine';
 import {
+  CALORIES_VALUES,
+  DISTANCE_VALUES_METERS,
   planSession,
   formatStepTarget,
   type SessionGroup,
@@ -517,7 +519,10 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
                   <ValueTile
                     key={`r-${target.key}`}
                     label={target.metric === 'hold' ? 'HOLD' : target.metric === 'cals' ? 'CALS' : target.metric === 'dist' ? 'DIST' : 'REPS'}
-                    values={target.metric === 'hold' ? TIME_VALUES_SECONDS : REPS_VALUES}
+                    values={target.metric === 'hold' ? TIME_VALUES_SECONDS
+                      : target.metric === 'dist' ? DISTANCE_VALUES_METERS
+                      : target.metric === 'cals' ? CALORIES_VALUES
+                      : REPS_VALUES}
                     value={target.reps}
                     onChange={(v) => editValue(target, 'reps', v)}
                     open={activeField === 'reps'}

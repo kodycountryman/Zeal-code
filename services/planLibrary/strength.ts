@@ -1,16 +1,16 @@
 // Strength plans. Main lifts first on each day; the week tables below set
 // their sets × reps, so the whole plan reads top to bottom.
-import { L, deload, liftDay, mainSets, week } from './build';
+import { L, addSets, deload, liftDay, mainSets, week } from './build';
 import type { CuratedPlan, PlanSession, PlanWeek } from './types';
 
 // ── Beginner Barbell Strength (free) ─────────────────────────────────────────
-const bbA = liftDay('Workout A', 50, [
+const bbA = liftDay('Workout A', [
   L('barbell_back_squat', 3, '5', 180),
   L('barbell_bench_press', 3, '5', 180),
   L('barbell_bent_over_row', 3, '8', 120),
   L('plank', 3, '30 sec', 60),
 ]);
-const bbB = liftDay('Workout B', 50, [
+const bbB = liftDay('Workout B', [
   L('barbell_back_squat', 3, '5', 180),
   L('standing_overhead_press', 3, '5', 150),
   L('conventional_deadlift', 1, '5', 180, 'One heavy set after warm-up sets'),
@@ -31,17 +31,17 @@ function beginnerBarbellWeek(i: number): PlanWeek {
 }
 
 // ── Dumbbell Strength at Home (free) ─────────────────────────────────────────
-const dbA = liftDay('Workout A', 40, [
+const dbA = liftDay('Workout A', [
   L('goblet_squat', 3, '10', 90),
   L('dumbbell_bench_press', 3, '10', 90, 'No bench? Press from the floor'),
   L('dumbbell_row', 3, '10', 75),
   L('dumbbell_rdl', 3, '10', 90),
   L('plank', 3, '30 sec', 45),
 ]);
-const dbB = liftDay('Workout B', 40, [
+const dbB = liftDay('Workout B', [
   L('bulgarian_split_squat', 3, '8', 90),
   L('seated_dumbbell_shoulder_press', 3, '10', 90),
-  L('push_up', 3, '10', 60),
+  L('dumbbell_row', 3, '10', 75),
   L('dumbbell_curl', 3, '12', 60),
   L('dead_bug', 3, '10', 45),
 ]);
@@ -60,21 +60,21 @@ function dumbbellWeek(i: number): PlanWeek {
 }
 
 // ── Upper / Lower Strength ───────────────────────────────────────────────────
-const ulUpperA = liftDay('Upper A', 60, [
+const ulUpperA = liftDay('Upper A', [
   L('barbell_bench_press', 4, '6', 180),
   L('barbell_bent_over_row', 4, '6', 150),
   L('standing_overhead_press', 3, '8', 120),
   L('pull_up', 3, '6-8', 120, 'Use assistance if needed'),
   L('face_pull', 3, '15', 60),
 ]);
-const ulLowerA = liftDay('Lower A', 60, [
+const ulLowerA = liftDay('Lower A', [
   L('barbell_back_squat', 4, '6', 180),
   L('romanian_deadlift', 3, '8', 150),
   L('walking_lunge', 3, '10 each leg', 90),
   L('standing_calf_raise', 3, '12', 60),
   L('hanging_leg_raise', 3, '10', 60),
 ]);
-const ulUpperB = liftDay('Upper B', 60, [
+const ulUpperB = liftDay('Upper B', [
   L('standing_overhead_press', 4, '6', 150),
   L('incline_dumbbell_bench', 3, '8', 120),
   L('lat_pulldown', 3, '10', 90),
@@ -82,7 +82,7 @@ const ulUpperB = liftDay('Upper B', 60, [
   L('barbell_curl', 3, '12', 60),
   L('cable_tricep_pushdown', 3, '12', 60),
 ]);
-const ulLowerB = liftDay('Lower B', 60, [
+const ulLowerB = liftDay('Lower B', [
   L('conventional_deadlift', 4, '5', 210),
   L('front_squat', 3, '6', 150),
   L('leg_curl', 3, '10', 75),
@@ -103,25 +103,25 @@ function upperLowerWeek(i: number): PlanWeek {
 }
 
 // ── Wave Strength (one main lift a day, 3-week waves) ────────────────────────
-const waveSquat = liftDay('Squat day', 60, [
+const waveSquat = liftDay('Squat day', [
   L('barbell_back_squat', 3, '5', 180),
   L('romanian_deadlift', 3, '10', 120),
   L('bulgarian_split_squat', 3, '10', 90),
   L('hanging_leg_raise', 3, '12', 60),
 ]);
-const waveBench = liftDay('Bench day', 60, [
+const waveBench = liftDay('Bench day', [
   L('barbell_bench_press', 3, '5', 180),
   L('dumbbell_row', 4, '10', 90),
   L('dip', 3, '10', 90),
   L('face_pull', 3, '15', 60),
 ]);
-const waveDead = liftDay('Deadlift day', 60, [
+const waveDead = liftDay('Deadlift day', [
   L('conventional_deadlift', 3, '5', 210),
   L('front_squat', 3, '8', 150),
   L('leg_curl', 3, '12', 75),
   L('plank', 3, '45 sec', 60),
 ]);
-const wavePress = liftDay('Press day', 60, [
+const wavePress = liftDay('Press day', [
   L('standing_overhead_press', 3, '5', 150),
   L('pull_up', 4, '6-8', 120),
   L('incline_dumbbell_bench', 3, '10', 90),
@@ -139,25 +139,25 @@ function waveWeek(i: number): PlanWeek {
 }
 
 // ── Powerbuilding 5-Day ──────────────────────────────────────────────────────
-const pbSquat = liftDay('Heavy squat', 70, [
+const pbSquat = liftDay('Heavy squat', [
   L('barbell_back_squat', 5, '5', 210),
   L('leg_press', 3, '10', 120),
   L('leg_curl', 3, '12', 75),
   L('standing_calf_raise', 4, '12', 60),
 ]);
-const pbBench = liftDay('Heavy bench', 70, [
+const pbBench = liftDay('Heavy bench', [
   L('barbell_bench_press', 5, '5', 210),
   L('incline_dumbbell_bench', 3, '10', 120),
   L('dumbbell_lateral_raise', 4, '15', 60),
   L('cable_tricep_pushdown', 3, '12', 60),
 ]);
-const pbDead = liftDay('Heavy deadlift', 70, [
+const pbDead = liftDay('Heavy deadlift', [
   L('conventional_deadlift', 5, '3', 240),
   L('barbell_bent_over_row', 4, '8', 120),
   L('lat_pulldown', 3, '10', 90),
   L('hammer_curl', 3, '12', 60),
 ]);
-const pbUpper = liftDay('Upper volume', 65, [
+const pbUpper = liftDay('Upper volume', [
   L('standing_overhead_press', 4, '8', 150),
   L('pull_up', 4, '8', 120),
   L('dumbbell_bench_press', 3, '12', 90),
@@ -165,7 +165,7 @@ const pbUpper = liftDay('Upper volume', 65, [
   L('face_pull', 3, '15', 60),
   L('barbell_curl', 3, '10', 60),
 ]);
-const pbLower = liftDay('Lower volume', 65, [
+const pbLower = liftDay('Lower volume', [
   L('front_squat', 4, '8', 150),
   L('romanian_deadlift', 4, '8', 150),
   L('walking_lunge', 3, '12 each leg', 90),
@@ -186,14 +186,14 @@ function powerbuildingWeek(i: number): PlanWeek {
 }
 
 // ── Bodyweight Strength Foundations ─────────────────────────────────────────
-const bwA = liftDay('Workout A', 35, [
+const bwA = liftDay('Workout A', [
   L('bodyweight_squat', 3, '15', 60),
   L('push_up', 3, '8', 60, 'Hands on a bench if you need to'),
   L('inverted_row', 3, '8', 60, 'Under a sturdy table or a low bar'),
   L('glute_bridge', 3, '15', 45),
   L('plank', 3, '30 sec', 45),
 ]);
-const bwB = liftDay('Workout B', 35, [
+const bwB = liftDay('Workout B', [
   L('bodyweight_split_squat', 3, '10 each leg', 60),
   L('pike_push_up', 3, '8', 60),
   L('superman_hold', 3, '20 sec', 45),
@@ -204,9 +204,9 @@ function bodyweightWeek(i: number): PlanWeek {
   const ab = i % 2 === 0 ? [bwA, bwB, bwA] : [bwB, bwA, bwB];
   if (i === 3) return week('Deload', [deload(ab[0]), null, deload(ab[1]), null, deload(ab[2]), null, null], 'Easy week');
   if (i >= 4) {
-    const harder = (d: PlanSession) => ({ ...d, lifts: d.lifts?.map((l) => ({ ...l, sets: 4 })) });
+    const harder = (d: PlanSession) => addSets(d, [2, 4, 5, 5][i - 4]);
     return week(i === 7 ? 'Test' : 'Build', [harder(ab[0]), null, harder(ab[1]), null, harder(ab[2]), null, null],
-      i === 7 ? 'Test week: max clean reps on the last set of each move' : '4 sets now. Slow the lowering to 3 seconds');
+      i === 7 ? 'Test week: max clean reps on the last set of each move' : i === 4 ? 'A fourth set on the first two moves. Slow the lowering to 3 seconds' : i === 5 ? 'A fourth set on the next two moves too' : 'Four sets of everything, still slow on the way down');
   }
   return week('Base', [ab[0], null, ab[1], null, ab[2], null, null], 'Add 1 to 2 reps a week on each move');
 }
@@ -216,17 +216,17 @@ const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 export const STRENGTH_PLANS: CuratedPlan[] = [
   {
     id: 'strength-beginner-barbell', category: 'strength', name: 'Beginner Barbell Strength', level: 'beginner',
-    weeks: 12, daysPerWeek: 3, equipment: 'gym', sessionMinutes: 50, free: true,
+    weeks: 12, daysPerWeek: 3, equipment: 'gym', sessionMinutes: 40, free: true,
     goal: 'Get strong on the big barbell lifts',
-    summary: 'Two short full-body workouts, A and B, three days a week. You add a little weight every session while the reps stay clean, with an easy week in the middle and a test week at the end.',
+    summary: 'Two 40-minute full-body workouts, A and B, three days a week. You add a little weight every session while the reps stay clean, with an easy week in the middle and a test week at the end.',
     whoFor: ['New to barbells, or back after a long break', 'Want steady strength gains with little guesswork', 'Have a gym with a squat rack'],
     schedule: range(12).map(beginnerBarbellWeek),
   },
   {
     id: 'strength-home-dumbbell', category: 'strength', name: 'Dumbbell Strength at Home', level: 'beginner',
-    weeks: 8, daysPerWeek: 3, equipment: 'dumbbells', sessionMinutes: 40, free: true,
+    weeks: 8, daysPerWeek: 3, equipment: 'dumbbells', sessionMinutes: 45, free: true,
     goal: 'Build full-body strength with a pair of dumbbells',
-    summary: 'Three 40-minute workouts a week with dumbbells and your body weight. Reps build first, then the weights get heavier, with a test week to finish.',
+    summary: 'Three 45-minute workouts a week with dumbbells and your body weight. Reps build first, then the weights get heavier, with a test week to finish.',
     whoFor: ['Train at home', 'Have adjustable dumbbells or a few pairs', 'Want strength without a gym'],
     schedule: range(8).map(dumbbellWeek),
   },
@@ -240,7 +240,7 @@ export const STRENGTH_PLANS: CuratedPlan[] = [
   },
   {
     id: 'strength-wave', category: 'strength', name: 'Wave Strength', level: 'intermediate',
-    weeks: 12, daysPerWeek: 4, equipment: 'gym', sessionMinutes: 60, free: false,
+    weeks: 12, daysPerWeek: 4, equipment: 'gym', sessionMinutes: 45, free: false,
     goal: 'Slow, steady strength gains that keep coming',
     summary: 'One main lift a day: squat, bench, deadlift, press. Each 4-week wave goes fives, threes, then 5-3-1, then a deload, and the next wave starts a little heavier.',
     whoFor: ['Intermediate lifters', 'Like a simple plan that runs for months', 'Want a set day for each big lift'],
@@ -248,7 +248,7 @@ export const STRENGTH_PLANS: CuratedPlan[] = [
   },
   {
     id: 'strength-powerbuilding', category: 'strength', name: 'Powerbuilding 5-Day', level: 'advanced',
-    weeks: 10, daysPerWeek: 5, equipment: 'gym', sessionMinutes: 70, free: false,
+    weeks: 10, daysPerWeek: 5, equipment: 'gym', sessionMinutes: 55, free: false,
     goal: 'Get stronger and bigger at the same time',
     summary: 'Three heavy days for squat, bench and deadlift plus two higher-rep days for muscle. Four build weeks, a deload, four peak weeks, then heavy singles in week 10.',
     whoFor: ['Experienced lifters', 'Want both strength and size', 'Can train 5 days a week'],
@@ -258,7 +258,7 @@ export const STRENGTH_PLANS: CuratedPlan[] = [
     id: 'strength-bodyweight', category: 'strength', name: 'Bodyweight Strength Foundations', level: 'beginner',
     weeks: 8, daysPerWeek: 3, equipment: 'none', sessionMinutes: 35, free: false,
     goal: 'Build real strength with no equipment',
-    summary: 'Three 35-minute sessions a week using only your body weight. Reps build for three weeks, then a fourth set and slower lowering make it harder.',
+    summary: 'Three 35-minute sessions a week using only your body weight. Reps build for three weeks, then slower lowering and a fourth set, added a move or two at a time, make it harder.',
     whoFor: ['No equipment, or traveling', 'Starting from scratch', 'Want a base before lifting weights'],
     schedule: range(8).map(bodyweightWeek),
   },

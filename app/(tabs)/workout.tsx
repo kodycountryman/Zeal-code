@@ -52,7 +52,7 @@ import WalkthroughMode from '@/components/WalkthroughMode';
 import { withOwnedWeights } from '@/services/equipment';
 import { getExerciseTrackingType } from '@/services/exerciseTracking';
 import { isWarmupIndex, warmupSetIndex, warmupSlot, WARMUP_REST_SECONDS } from '@/services/warmupSets';
-import { restAfterSet, exerciseRest, isTrainDay, nextPlannedSession as nextPlannedSessionFor, nextTrainSession } from '@/services/workoutSession';
+import { CALORIES_VALUES, DISTANCE_VALUES_METERS, restAfterSet, exerciseRest, isTrainDay, nextPlannedSession as nextPlannedSessionFor, nextTrainSession } from '@/services/workoutSession';
 import { parseRest } from '@/services/restRules';
 import FrostReveal from '@/components/train/FrostReveal';
 import PostWorkoutSheet from '@/components/drawers/PostWorkoutSheet';
@@ -110,8 +110,6 @@ const WEIGHT_VALUES = Array.from({ length: 201 }, (_, i) => i * 5);
 const DUMBBELL_WEIGHT_VALUES = Array.from({ length: 401 }, (_, i) => i * 2.5);
 const REPS_VALUES = Array.from({ length: 50 }, (_, i) => i + 1);
 
-const DISTANCE_VALUES_METERS = Array.from({ length: 201 }, (_, i) => i * 10); // 0..2000m
-const CALORIES_VALUES = Array.from({ length: 151 }, (_, i) => i); // 0..150 cal
 const TIME_VALUES_SECONDS = Array.from({ length: 121 }, (_, i) => i * 5); // 0..600s
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -3276,7 +3274,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
               <Text style={{ fontSize: TYPE_SIZE.footnote, ...FONT.semibold, color: currentAccent }}>{formatRest(restFor(ex))}</Text>
             </TouchableOpacity>
           ) : (
-            <Text style={[styles.groupRest, { color: colors.textSecondary }]}>
+            <Text style={[styles.groupRest, { color: colors.textSecondary }, !prevEx && !tracking.isWorkoutActive && styles.groupRestBesideEdit]}>
               {(ex.groupType === 'superset' && workout?.workout.filter(e => e.groupId === ex.groupId).pop()?.rest) || ex.rest}
             </Text>
           )}
@@ -3298,7 +3296,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     }
 
     return null;
-  }, [currentAccent, colors, supersetBar, renderGroupGripDots, editMode, restFor, workout]);
+  }, [currentAccent, colors, supersetBar, renderGroupGripDots, editMode, restFor, workout, tracking.isWorkoutActive]);
 
   const renderStrengthRow = useCallback((ex: WorkoutExercise, idx: number, isExpanded: boolean, hideRest?: boolean) => {
     const isCompleted = tracking.exerciseLogs[ex.id]?.completed === true;
@@ -5707,6 +5705,8 @@ const styles = StyleSheet.create({
     fontSize: TYPE_SIZE.mini,
     fontWeight: '500' as const,
   },
+  // Edit floats over the first group's header, so its rest stops short of it.
+  groupRestBesideEdit: { marginRight: 44 },
   groupLinkRow: {
     alignItems: 'center',
     paddingVertical: 0,

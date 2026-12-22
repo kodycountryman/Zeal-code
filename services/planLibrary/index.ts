@@ -39,3 +39,18 @@ export function planMeta(plan: CuratedPlan): string {
   const level = plan.level.charAt(0).toUpperCase() + plan.level.slice(1);
   return `${level} · ${plan.weeks} wk · ${plan.daysPerWeek} days/wk`;
 }
+
+const duration = (exact: number): string => {
+  const minutes = Math.round(exact / 5) * 5;
+  if (minutes < 90) return `${minutes} min`;
+  const rest = minutes % 60;
+  return rest ? `${Math.floor(minutes / 60)} h ${rest} min` : `${minutes / 60} h`;
+};
+
+/** "About 50 min", or "About 40 min, up to 2 h" when some days run much longer. Race and test days don't count. */
+export function sessionLengthLabel(plan: CuratedPlan): string {
+  const usual = plan.schedule.filter((w) => w.phase !== 'Race' && w.phase !== 'Test');
+  const longest = Math.max(...usual.flatMap((w) => w.days.map((d) => d?.minutes ?? 0)));
+  const about = `About ${plan.sessionMinutes} min`;
+  return longest > plan.sessionMinutes + 15 ? `${about}, up to ${duration(longest)}` : about;
+}

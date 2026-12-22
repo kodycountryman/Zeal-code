@@ -42,6 +42,8 @@ export interface DayPrescription {
   // ── Curated plans (services/planLibrary) ──────────────────────────────
   /** Lifting days: the exact exercises to do, in order. Built as-is, not picked by the engine. */
   curated_exercises?: { exerciseId: string; name: string; sets: number; reps: string; rest_seconds: number; note?: string; percent?: number | number[]; load?: number }[];
+  /** The exercises are one circuit: a set of each in turn, round after round. */
+  curated_circuit?: boolean;
   /** The session's sport: lift, run, swim, bike, walk, brick or mobility. */
   curated_kind?: 'lift' | 'run' | 'swim' | 'bike' | 'walk' | 'brick' | 'mobility';
   /** Effort label: "Easy", "Zone 2", "Tempo". */

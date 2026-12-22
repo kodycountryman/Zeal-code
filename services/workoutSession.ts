@@ -94,6 +94,13 @@ export function restAfterSet(exercise: WorkoutExercise, workout: GeneratedWorkou
   return rest;
 }
 
+/** What the set wheels offer: 5 m steps to 100 m (sled lanes are 25 m), then 10 m steps to 2000 m. */
+export const DISTANCE_VALUES_METERS = [
+  ...Array.from({ length: 20 }, (_, i) => i * 5),
+  ...Array.from({ length: 191 }, (_, i) => 100 + i * 10),
+];
+export const CALORIES_VALUES = Array.from({ length: 151 }, (_, i) => i);
+
 export function stepMetric(exercise: WorkoutExercise): { showWeight: boolean; metric: StepMetric } {
   const t = getExerciseTrackingType(exercise);
   return {

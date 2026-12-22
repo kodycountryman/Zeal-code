@@ -772,7 +772,19 @@ Wave 2 (events, progression, race day) BUILT 2026-12-22, not signed off. Owner a
 
 New plans only. Free users see events that need a Pro style as locked in the event list.
 
-Wave 3 (next): library tuning (smaller set jumps, more dumbbell back work, true tapers, easier running in Race Prep, real circuits, honest session times).
+Wave 3 (library tuning) BUILT 2026-12-22, not signed off. Owner answers: one set on two lifts a week, real times with long days trimmed, Race Prep swaps a strength day for an easy run, muscle plans end on an easy week.
+- [x] Muscle plans add 10 to 13% more sets a week instead of about 31%, peak 20 to 25% above week 1 instead of 60 to 67%, and finish on a deload
+- [x] Tapers cut the work to 80% or less of the biggest week, and the biggest week is never labelled Taper (5K, 10K, Lift + 10K, 70.3, Ironman, Gran Fondo)
+- [x] Hybrid Race Prep: one full-body strength day, intervals, a growing easy run, a circuit of all eight stations, and run + stations
+- [x] Circuits play as circuits: station to station, 20 sec between, 2 min after each round
+- [x] Dumbbell plans train the back about as much as the chest
+- [x] Session times come from the app's own clock (`services/planLibrary/liftTime.ts`); plans with long days say so ("About 50 min, up to 70 min")
+- [x] Library lifting days show the lighter lead-in sets other workouts have
+- [x] Lift + 10K and Lift + Half: the hard run no longer follows leg day
+- [x] The walk-through logs distances up to 2000 m and calories up to 150 (both stopped at 50)
+- [x] `plan-library-check.js` covers all of the above
+
+New plans only, except the lead-in sets and the distance wheel, which reach everyone.
 
 Visual refresh (LATER, ideas first):
 
