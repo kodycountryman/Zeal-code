@@ -27,7 +27,6 @@ import { generateWorkoutAsync } from '@/services/aiWorkoutGenerator';
 import { generateCoreFinisherFromEngine } from '@/services/workoutEngine';
 import { buildCreativeWorkoutTitle } from '@/services/workoutTitle';
 import { buildTrainingLog, buildFeedbackData } from '@/services/feedbackProjection';
-import { maybeAdaptiveDeload } from '@/services/adaptivePlanOverride';
 import ModifyWorkoutDrawer from '@/components/drawers/ModifyWorkoutDrawer';
 import AddToWorkoutSheet, { type AddMode } from '@/components/AddToWorkoutSheet';
 import SwipeableExerciseRow from '@/components/SwipeableExerciseRow';
@@ -1288,15 +1287,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
 
     __DEV__ && console.log(`[WorkoutScreen] doGenerate: style=${effectiveStyle} split=${effectiveSplit} duration=${effectiveDuration} rest=${effectiveRest} muscles=${effectiveMuscles.join(',')} override=${!!ov} hasPlan=${hasPlan} usedModify=${!!lm} seedOffset=${seedOffset ?? 0}`);
 
-    // Keep the tab generation path aligned with WorkoutTrackingContext so
-    // readiness, RPE feedback, and adaptive deloads affect every workout start.
-    const basePrescription = (!ov && !style && !lm && hasPlan) ? todayPrescription : null;
-    const adaptive = maybeAdaptiveDeload(basePrescription, tracking.workoutHistory, ctx.muscleReadiness);
-    const prescription = adaptive.prescription;
-    tracking.recordAdaptiveOverride?.(adaptive.overridden, adaptive.reason);
-    if (adaptive.overridden) {
-      __DEV__ && console.log('[WorkoutScreen] Adaptive deload override applied:', adaptive.reason);
-    }
+    const prescription = (!ov && !style && !lm && hasPlan) ? todayPrescription : null;
 
     // Use plan's stored equipment if generating a plan workout, otherwise user's global settings
     const effectiveEquipment = (prescription && hasPlan)

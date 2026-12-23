@@ -759,6 +759,7 @@ export default function HomeScreen() {
   ) : null;
 
   const edgeToTrain = Gesture.Pan()
+    .enabled(!liveRun || tracking.isWorkoutActive) // No slipping off a live run: Train's tab is hidden too.
     .activeOffsetX([-12, 12])
     .failOffsetY([-24, 24])
     .onEnd((e) => { if (e.translationX < -40) runOnJS(goToTrain)(); });
@@ -853,9 +854,6 @@ export default function HomeScreen() {
                 activePlan={ctx.activePlan}
                 variant={isDark ? 'glass' : 'solid'}
                 completedLog={hasTodayWorkout ? latestTodayLog : null}
-                adaptiveDeloadReason={
-                  hasTodayWorkout ? null : (tracking.adaptiveOverride.applied ? tracking.adaptiveOverride.reason : null)
-                }
               />
             </Animated.View>
           )}

@@ -6,6 +6,8 @@ import Button from '@/components/Button';
 import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import { useAppTour } from '@/context/AppTourContext';
 import { useSubscription } from '@/context/SubscriptionContext';
+import { useMonthlyStore } from '@/services/monthlyChallenge';
+import { useOpenSheets } from '@/services/openSheets';
 import { haptic } from '@/theme/motion';
 import { drawerNative } from '@/theme/drawer';
 import { space } from '@/theme/shape';
@@ -14,13 +16,16 @@ import { space } from '@/theme/shape';
 export default function WelcomeSheet({ ready }: { ready: boolean }) {
   const { loaded, choice, choose } = useAppTour();
   const { paywallOpen } = useSubscription();
+  // An earned medal goes first; the two must never open over each other.
+  const covered = useOpenSheets((s) => s.count > 0);
+  const medalWaiting = useMonthlyStore((s) => s.queue.length > 0);
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    if (!loaded || choice || !ready || paywallOpen) return;
+    if (!loaded || choice || !ready || paywallOpen || covered || medalWaiting) return;
     const t = setTimeout(() => setVisible(true), 1200);
     return () => clearTimeout(t);
-  }, [loaded, choice, ready, paywallOpen]);
+  }, [loaded, choice, ready, paywallOpen, covered, medalWaiting]);
 
   const pick = (c: 'tour' | 'explore') => {
     haptic.select();

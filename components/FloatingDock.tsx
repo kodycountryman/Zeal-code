@@ -65,9 +65,10 @@ export default function FloatingDock() {
   const enabled = useCommunityEnabled();
   const tracking = useWorkoutTracking();
   const runLive = useRunDock(s => s.live);
-  const tabs = dockDestinations(enabled, tracking.isWorkoutActive, runLive);
-  // Reset measurements when the tab count changes, preserving the drag indicator.
-  return <DockContents key={tabs.length} tabs={tabs} />;
+  const onTrain = destinationKey(usePathname()) === 'train';
+  const tabs = dockDestinations(enabled, tracking.isWorkoutActive, runLive, onTrain);
+  // Reset measurements when the tabs change, preserving the drag indicator.
+  return <DockContents key={tabs.map((t) => t.key).join()} tabs={tabs} />;
 }
 
 function DockContents({ tabs: TABS }: { tabs: TabDef[] }) {

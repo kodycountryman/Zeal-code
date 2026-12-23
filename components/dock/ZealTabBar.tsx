@@ -29,10 +29,10 @@ export default function ZealTabBar() {
   const community = useCommunityEnabled();
   const tracking = useWorkoutTracking();
   const runLive = useRunDock((s) => s.live);
-  const destinations = dockDestinations(community, tracking.isWorkoutActive, runLive);
-  const tabs = destinations.map(({ key, label, symbol }) => ({ key, title: label, symbol, selectedSymbol: symbol }));
   const router = useRouter();
   const pathname = usePathname();
+  const routeKey = destinationKey(pathname);
+  const destinations = dockDestinations(community, tracking.isWorkoutActive, runLive, routeKey === 'train');
   const insets = useSafeAreaInsets();
   const { accent, isDark, look } = useZealTheme();
   const isLiveSession = useIsLiveSession();
@@ -40,7 +40,7 @@ export default function ZealTabBar() {
   // close animation to wait for.
   const actions = useDockQuickActions(() => {}, 0);
 
-  const routeKey = destinationKey(pathname);
+  const tabs = destinations.map(({ key, label, symbol }) => ({ key, title: label, symbol, selectedSymbol: symbol }));
   const activeKey = destinations.some((tab) => tab.key === routeKey) ? routeKey : 'home';
   const runMode = activeKey === 'run' && runLive;
   const resumeRun = runLive && pathname !== '/run' && !tracking.isWorkoutActive;

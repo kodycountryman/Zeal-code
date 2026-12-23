@@ -47,11 +47,15 @@ test('next planned session respects rest days and manual schedule priority', () 
 
 test('Run has its own destination with Community off and on', () => {
   const { dockDestinations, destinationKey } = load('components/dock/destinations.ts');
-  const keys = (enabled, workout, run) => dockDestinations(enabled, workout, run).map(tab => tab.key);
+  const keys = (...args) => dockDestinations(...args).map(tab => tab.key);
   assert.deepEqual(keys(false, false, false), ['home', 'train', 'run']);
   assert.deepEqual(keys(true, false, false), ['home', 'community', 'train', 'run']);
   assert.deepEqual(keys(true, true, false), ['home', 'train']);
-  assert.deepEqual(keys(true, false, true), ['home', 'train', 'run']);
+  // A live run hides Train, unless a workout is going too or Train is on screen.
+  assert.deepEqual(keys(true, false, true), ['home', 'run']);
+  assert.deepEqual(keys(false, false, true), ['home', 'run']);
+  assert.deepEqual(keys(false, true, true), ['home', 'train', 'run']);
+  assert.deepEqual(keys(false, false, true, true), ['home', 'train', 'run']);
   assert.equal(destinationKey('/workout'), 'train');
   assert.equal(destinationKey('/run'), 'run');
 });

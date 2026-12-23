@@ -927,7 +927,7 @@ Owner's answers (2026-12-22): the week goes first, before styles; Hybrid (liftin
 Done when: every line above seen on the simulator as a free user; trial and no-trial checked with sandbox accounts on a phone; `tsc`, `audit:theme`, `audit:drawers`, `check:release` pass.
 
 ### Phase 45: Coach, a plan that changes when life does
-Status: **ACTIVE** (2026-12-22). Wave 1 **signed off 2026-12-22**. Wave 2 is next. One wave at a time, questions before each.
+Status: **ACTIVE** (2026-12-22). Wave 1 **signed off 2026-12-22**. Wave 2 **dropped 2026-12-23**. Wave 3 is next. One wave at a time, questions before each.
 
 Why: Zeal has lifting, running, race dates, muscle readiness, injuries and equipment in one place, but a started plan barely reacts. On a missed day `handleMissedDays` (`services/planEngine.ts`) returns "will slide forward" or "will be repeated"; `ActivePlanDrawer` shows the sentence and no code was found that moves anything.
 
@@ -947,9 +947,8 @@ Wave 1, missed days really move:
 - [x] The plan screen only says what the app will do
 - [x] New audit covering every library plan and custom plan type against 1, 3, 7 and 14 missed days
 
-Wave 2, tired days:
-- [ ] Poor sleep or low readiness offers a lighter day: fewer sets or an easier run, same movements
-- [ ] Works without Health connected (nothing offered from missing data); wording stays about training, not medical
+Wave 2, tired days: **DROPPED** (owner, 2026-12-23). The app can't know when someone is tired, so it doesn't guess.
+- [x] Removed the automatic lighter day that already existed (`services/adaptivePlanOverride.ts`): it cut a plan lifting day to about 60% of its sets when any muscle was under 50% ready or the last five workouts averaged 7.5 or more effort, and normal Home never said so. Scheduled easy weeks stay. The small adjustment from the effort people rate themselves (`stage8FeedbackAdjustment`, 10% fewer or 5% more sets) stays
 
 Wave 3, travel:
 - [ ] "Away until Sunday" with a gym type rebuilds only those days, then returns to the normal gym
@@ -1164,6 +1163,9 @@ Done when:
 ## Parking lot (not scheduled; promote only when the owner says so)
 
 ### A fleet of earnable badges (owner asked 2026-12-13)
+- [x] **Screen freeze on Home, fixed 2026-12-23** (owner asked). Two monthly medals earned at once plus the Welcome sheet: the second medal opened while the first was closing over the sheet, iOS dropped it, and an invisible screen blocked every touch. Medals now share one screen, and medals and the Welcome sheet wait for each other
+- [x] **Train hidden during a run, 2026-12-23** (owner asked). A live run shows Home and Run; Home's swipe to Train is off too. Train stays if a workout is also going. Community guard updated in `test:community`
+- [ ] `npm run audit:surfaces` fails since the paywall redesign: `components/paywall/PaywallPages.tsx` draws `GlassEdge` directly (always dark there, so `SurfaceLayers`, which follows the theme, isn't a drop-in)
 - Today badges come only from Advent Run and plan medals, so the Profile Badges card is nearly empty outside December. Idea: bronze, silver and gold tiers using the existing medal art for:
   - Streaks (7, 30, 100, 365 days) and lifetime distance (25, 100, 500, 1,000 mi)
   - Firsts (first run, 5K, 10K, half marathon, workout, PR)

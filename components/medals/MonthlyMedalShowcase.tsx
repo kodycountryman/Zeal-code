@@ -19,7 +19,21 @@ import { FONT, TYPE_SIZE, text } from '@/theme/type';
 
 const TILT = 35;
 
-export default function MonthlyMedalShowcase({ medal, onClose }: { medal: Pick<MonthlyMedal, 'kind' | 'month' | 'tier'>; onClose: () => void }) {
+interface Props { medal: Pick<MonthlyMedal, 'kind' | 'month' | 'tier'>; onClose: () => void }
+
+/**
+ * One screen for however many medals are waiting: the next medal replaces the last inside it. Closing one
+ * full-screen Modal while opening another can leave iOS with an invisible one that blocks every touch.
+ */
+export default function MonthlyMedalShowcase({ medal, onClose }: Props) {
+  return (
+    <Modal visible animationType="fade" statusBarTranslucent onRequestClose={onClose}>
+      <Showcase key={`${medal.kind}-${medal.month}-${medal.tier}`} medal={medal} onClose={onClose} />
+    </Modal>
+  );
+}
+
+function Showcase({ medal, onClose }: Props) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { runHistory } = useRun();
@@ -79,33 +93,31 @@ export default function MonthlyMedalShowcase({ medal, onClose }: { medal: Pick<M
   const rise = (order: number) => FadeInDown.delay(duration.medalFlip + order * duration.quick).duration(duration.slow);
 
   return (
-    <Modal visible animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom + space[3] }]} testID="monthly-medal-showcase" accessibilityViewIsModal>
-        {medal.month.endsWith('-01') || medal.month.endsWith('-12') ? <Snowfall height={height} count={28} slow={2} /> : null}
-        <Pressable onPress={onClose} style={styles.close} accessibilityRole="button" accessibilityLabel="Close" testID="monthly-medal-done">
-          <PlatformIcon name="x" size={space[5]} color={WHITE} />
-        </Pressable>
+    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom + space[3] }]} testID="monthly-medal-showcase" accessibilityViewIsModal>
+      {medal.month.endsWith('-01') || medal.month.endsWith('-12') ? <Snowfall height={height} count={28} slow={2} /> : null}
+      <Pressable onPress={onClose} style={styles.close} accessibilityRole="button" accessibilityLabel="Close" testID="monthly-medal-done">
+        <PlatformIcon name="x" size={space[5]} color={WHITE} />
+      </Pressable>
 
-        <View style={styles.stage}>
-          <View {...drag.panHandlers}>
-            <Animated.View style={medalStyle} accessible accessibilityLabel={`${word} medal`}>
-              <MonthlyMedalArt kind={medal.kind} month={medal.month} tier={medal.tier} size={Math.min(width * 0.72, height * 0.4)} shine={shine} />
-            </Animated.View>
-          </View>
-          <Animated.Text entering={rise(0)} style={[styles.word, { color: MEDAL_SHARE[medal.tier].word }]}>{word}</Animated.Text>
-          <Animated.View entering={rise(1)} style={styles.lines}>
-            <Text style={styles.name}>{medalTitle(medal)} {medal.kind === 'run' ? 'running' : 'workout'} challenge</Text>
-            <Text style={styles.total}>{total}</Text>
+      <View style={styles.stage}>
+        <View {...drag.panHandlers}>
+          <Animated.View style={medalStyle} accessible accessibilityLabel={`${word} medal`}>
+            <MonthlyMedalArt kind={medal.kind} month={medal.month} tier={medal.tier} size={Math.min(width * 0.72, height * 0.4)} shine={shine} />
           </Animated.View>
         </View>
-
-        {/* No fade-in: a glass button drawn inside a fading parent comes out with no glass. */}
-        <View style={styles.actions}>
-          <Button label="Share" icon="image" size="lg" fullWidth onPress={() => setSharing(true)} testID="monthly-medal-share" />
-        </View>
-        <ShareViewer visible={sharing} onClose={() => setSharing(false)} pages={medalSharePages(share)} fallbackText={medalShareText(share)} />
+        <Animated.Text entering={rise(0)} style={[styles.word, { color: MEDAL_SHARE[medal.tier].word }]}>{word}</Animated.Text>
+        <Animated.View entering={rise(1)} style={styles.lines}>
+          <Text style={styles.name}>{medalTitle(medal)} {medal.kind === 'run' ? 'running' : 'workout'} challenge</Text>
+          <Text style={styles.total}>{total}</Text>
+        </Animated.View>
       </View>
-    </Modal>
+
+      {/* No fade-in: a glass button drawn inside a fading parent comes out with no glass. */}
+      <View style={styles.actions}>
+        <Button label="Share" icon="image" size="lg" fullWidth onPress={() => setSharing(true)} testID="monthly-medal-share" />
+      </View>
+      <ShareViewer visible={sharing} onClose={() => setSharing(false)} pages={medalSharePages(share)} fallbackText={medalShareText(share)} />
+    </View>
   );
 }
 

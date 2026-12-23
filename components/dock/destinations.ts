@@ -45,10 +45,16 @@ const community: Destination = {
 const regular = [home, train, run];
 const withCommunity = [home, community, train, run];
 const duringWorkout = [home, train];
+const duringRun = [home, run];
 
-export function dockDestinations(enabled: boolean, workoutActive: boolean, runLive: boolean) {
-  if (workoutActive && !runLive) return duringWorkout;
-  return enabled && !workoutActive && !runLive ? withCommunity : regular;
+/**
+ * A session keeps only the tabs it needs, so a stray tap can't leave it. Train stays during a run when a
+ * workout is going too, or when Train is already on screen (so there's a lit tab and a way back).
+ */
+export function dockDestinations(enabled: boolean, workoutActive: boolean, runLive: boolean, onTrain = false) {
+  if (runLive) return workoutActive || onTrain ? regular : duringRun;
+  if (workoutActive) return duringWorkout;
+  return enabled ? withCommunity : regular;
 }
 
 export function destinationKey(pathname: string): Destination['key'] {
