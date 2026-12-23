@@ -118,7 +118,8 @@ export default function HomeScreen() {
   const { colors, accent, isDark } = useZealTheme();
   const ctx = useAppContext();
   const tracking = useWorkoutTracking();
-  const { hasPro, openPaywall } = useSubscription();
+  const { hasPro, openPaywall, paywallOffer } = useSubscription();
+  const trialOffered = paywallOffer.status === 'ready' && paywallOffer.trialDays > 0;
   const seventyFiveHard = useSeventyFiveHard();
   const run = useRun();
   const completedRunDates = useMemo(() => {
@@ -1152,11 +1153,11 @@ export default function HomeScreen() {
         message={
           <>
             You selected <Text style={{ color: accent, ...FONT.bold }}>{ctx.workoutStyle}</Text>, a Zeal Pro training style.
-            {'\n\n'}Start a free trial to train in it. If you close without upgrading, we&apos;ll switch you to{' '}
+            {'\n\n'}{trialOffered ? 'Start a free trial to train in it.' : 'Zeal Pro unlocks it.'} If you close without upgrading, we&apos;ll switch you to{' '}
             <Text style={{ color: colors.text, ...FONT.bold }}>Strength</Text>.
           </>
         }
-        actions={[{ label: 'Start Free Trial', onPress: () => { setProStyleModalVisible(false); openPaywall({ page: 'styles', detail: ctx.workoutStyle }); } }]}
+        actions={[{ label: trialOffered ? 'Start Free Trial' : 'See Zeal Pro', onPress: () => { setProStyleModalVisible(false); openPaywall({ page: 'styles', detail: ctx.workoutStyle }); } }]}
         link={{ label: 'Switch me to Strength', onPress: handleProStyleDismiss }}
       />
 

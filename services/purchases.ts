@@ -44,6 +44,8 @@ const webStub = {
     __DEV__ && console.log('[purchases-web] getOfferings — returning null');
     return { current: null };
   },
+  /** Apple's answer on whether this person can still get the free trial (RevenueCat status number). */
+  getTrialEligibility: async (_productId: string): Promise<number | undefined> => undefined,
   purchasePackage: async (_pkg: PurchasesPackage): Promise<{ customerInfo: CustomerInfo }> => {
     __DEV__ && console.warn('[purchases-web] purchasePackage — not available on web');
     throw new Error('In-app purchases are not available in the web preview.');
@@ -97,6 +99,12 @@ if (Platform.OS !== 'web') {
         const offerings = await RC.getOfferings();
         __DEV__ && console.log('[purchases-rc] current offering:', offerings?.current?.identifier ?? 'none');
         return offerings as PurchasesOfferings;
+      },
+
+      getTrialEligibility: async (productId: string): Promise<number | undefined> => {
+        const answer = await RC.checkTrialOrIntroductoryPriceEligibility([productId]);
+        __DEV__ && console.log('[purchases-rc] trial eligibility:', answer?.[productId]?.status);
+        return answer?.[productId]?.status;
       },
 
       purchasePackage: async (pkg: PurchasesPackage): Promise<{ customerInfo: CustomerInfo }> => {

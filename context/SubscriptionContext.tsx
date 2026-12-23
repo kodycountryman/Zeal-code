@@ -5,11 +5,11 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import PurchasesWrapper from '@/services/purchases';
+import { offerFrom, paywallPackage, type OfferState } from '@/services/paywallOffer';
 import { useAppContext } from '@/context/AppContext';
 import { TEST_ACCOUNT_ENABLED } from '@/constants/testAccount';
 
 export type SubscriptionState = 'never_seen' | 'active' | 'lapsed';
-export type PaywallVersion = 'trial' | 'no_trial';
 
 const STORAGE_KEY = '@zeal_subscription_v2';
 
@@ -184,7 +184,6 @@ export const [SubscriptionProvider, useSubscription] = createContextHook(() => {
   }, []);
 
   const subscriptionState = deriveState(persisted, hasPro);
-  const paywallVersion: PaywallVersion = subscriptionState === 'never_seen' ? 'trial' : 'no_trial';
 
   const offeringsQuery = useQuery({
     queryKey: ['rc_offerings'],
@@ -193,6 +192,26 @@ export const [SubscriptionProvider, useSubscription] = createContextHook(() => {
     staleTime: 300_000,
     enabled: persistedLoaded,
   });
+
+  // The store decides who still gets the trial, not our own history: it knows about other phones and reinstalls.
+  const pkg = paywallPackage(offeringsQuery.data);
+  const productId: string | null = pkg?.product?.identifier ?? null;
+  const eligibilityQuery = useQuery({
+    queryKey: ['rc_trial_eligibility', productId],
+    // A query may not return undefined; null reads as "no trial".
+    queryFn: async () => (await PurchasesWrapper.getTrialEligibility(productId!)) ?? null,
+    retry: 1,
+    staleTime: 300_000,
+    enabled: Platform.OS === 'ios' && productId !== null,
+  });
+  const offersLoading = !persistedLoaded || offeringsQuery.isFetching && !pkg
+    || Platform.OS === 'ios' && productId !== null && eligibilityQuery.isPending;
+  const eligibility = eligibilityQuery.data ?? undefined;
+  const paywallOffer = useMemo((): OfferState => {
+    if (offersLoading) return { status: 'loading' };
+    const offer = offerFrom(pkg, Platform.OS, eligibility);
+    return offer ? { status: 'ready', ...offer } : { status: 'failed' };
+  }, [offersLoading, pkg, eligibility]);
 
   const triggerAppOpen = useCallback(async () => {
     if (hasTriggeredThisSession.current) return;
@@ -262,10 +281,7 @@ export const [SubscriptionProvider, useSubscription] = createContextHook(() => {
         __DEV__ && console.log('[subscription] Live offerings fetch — current:', offerings?.current?.identifier ?? 'none');
         queryClient.setQueryData(['rc_offerings'], offerings);
       }
-      const pkg =
-        offerings?.current?.monthly ??
-        offerings?.current?.availablePackages?.[0] ??
-        null;
+      const pkg = paywallPackage(offerings);
       if (!pkg) {
         __DEV__ && console.warn('[subscription] No package found. availablePackages:', offerings?.current?.availablePackages?.length ?? 0);
         throw new Error('No packages found in this offering. Please check your RevenueCat dashboard configuration.');
@@ -279,6 +295,8 @@ export const [SubscriptionProvider, useSubscription] = createContextHook(() => {
       const p = persistedRef.current;
       await savePersisted({ ...p, hasEverStarted: true });
       await queryClient.invalidateQueries({ queryKey: ['rc_customer_info'] });
+      // The trial is used now; ask again so a lapsed person is never offered a second one.
+      void queryClient.invalidateQueries({ queryKey: ['rc_trial_eligibility'] });
       if (isActive) {
         setPaywallOpen(false);
       }
@@ -309,7 +327,8 @@ export const [SubscriptionProvider, useSubscription] = createContextHook(() => {
     subscriptionState,
     hasPro,
     proStatusReady,
-    paywallVersion,
+    paywallOffer,
+    retryPaywallOffer: () => { void offeringsQuery.refetch(); },
     paywallOpen,
     openPaywall,
     paywallTarget,
@@ -328,7 +347,7 @@ export const [SubscriptionProvider, useSubscription] = createContextHook(() => {
     // maintaining their own persisted counter.
     appOpenCount: persisted.appOpenCount,
   }), [
-    subscriptionState, hasPro, proStatusReady, paywallVersion, paywallOpen,
+    subscriptionState, hasPro, proStatusReady, paywallOffer, offeringsQuery.refetch, paywallOpen,
     openPaywall, closePaywall, triggerAppOpen, paywallTarget,
     purchaseMutation.mutate, purchaseMutation.isPending, purchaseMutation.error,
     restoreMutation.mutate, restoreMutation.isPending, restoreMutation.error,

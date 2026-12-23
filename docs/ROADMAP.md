@@ -911,10 +911,10 @@ Plan: `design/focus-mode-plan.md`. Artboards: `design/focus-mode-redesign.html`.
 ### Phase 44: Finish the paywall
 Status: **ACTIVE** · Wave 1 (owner's go 2026-12-22). The redesign (glass on grain, four pages, opens on what was tapped) is built.
 
-Wave 1, fixes needed before the next App Store release:
-- [ ] The trial offer shows only to people Apple will give one to; everyone else sees the plain monthly price (today `isTrial` is always true in `PaywallModal.tsx`)
-- [ ] The price comes from the App Store in the person's own currency (today `'$5.99'` is typed in); while it loads or fails, the button never shows a wrong or empty price
-- [ ] The "Pro Training Style" pop-up on Home follows the same trial rule
+Wave 1, fixes needed before the next App Store release. BUILT 2026-12-22, not signed off (`services/paywallOffer.ts`, `npm run audit:paywall`). Seen on the simulator: live no-trial state from RevenueCat's test store, and faked trial and no-connection states. Still to check on a phone: a real App Store price, a new Apple ID getting the trial, and one that has used it:
+- [x] The trial offer shows only to people Apple will give one to; everyone else sees the plain monthly price (unknown counts as no trial)
+- [x] The price comes from the App Store in the person's own currency (dev builds show the test store's $0.99); while it loads or fails, the button never shows a wrong or empty price
+- [x] The "Pro Training Style" pop-up on Home follows the same trial rule
 
 Wave 2, the pitch:
 - [ ] First page is "Your first week on Pro": a real week from their goal, days and equipment; tap a day to see the workout
@@ -1250,6 +1250,7 @@ Rule: nothing leaves this list unless it was built (move it to a phase) or the o
 - Remaining breaker panels: Generation, Features, Motion and haptics, Debug overlays, Health and sensors.
 
 ### Bugs noticed
+- Canceling Apple's purchase sheet shows a "Purchase Failed" alert with raw error text (found 2026-12-22 in `PaywallModal.tsx`, not new).
 - (fixed 2026-12-03) **Apply weight to remaining sets also changed logged sets**: it now changes only the unlogged sets from the edited one on.
 - (fixed 2026-12-03) **Shuffle on a plan rest day built a workout with 0 exercises**: the Workout tab passed the engine the blank rest-day entry; it now uses the next planned session.
 - (fixed 2026-12-03) **Cool-down listed cardio intervals as stretches**: 11 cardio, carry, hinge and isolation moves no longer count as cool-down; `audit:db` now rejects any.

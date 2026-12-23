@@ -18,7 +18,8 @@ import PaywallPages from '@/components/paywall/PaywallPages';
 import WorkoutBackdrop from '@/components/workout/WorkoutBackdrop';
 import { useZealTheme } from '@/context/AppContext';
 import { PAYWALL_PAGES, type PaywallTarget } from '@/services/paywallTarget';
-import { useSubscription, PaywallVersion } from '@/context/SubscriptionContext';
+import { useSubscription } from '@/context/SubscriptionContext';
+import { offerCopy, type OfferState } from '@/services/paywallOffer';
 import { PRO_GOLD } from '@/services/proGate';
 import { SWIFT_REANIMATED_SPRING } from '@/theme/motion';
 import { notice } from '@/services/confirm';
@@ -34,7 +35,6 @@ const PRIVACY_URL = 'https://zealplus.app/privacy-policy.html';
 
 interface Props {
   visible: boolean;
-  version: PaywallVersion;
   onClose: () => void;
   onPurchase: () => void;
   onRestore: () => void;
@@ -42,15 +42,15 @@ interface Props {
   isRestoring: boolean;
   purchaseError: string | null;
   restoreError: string | null;
-  /** Display price shown in paywall copy, e.g. "$5.99". */
-  priceString: string | null;
+  /** Price and trial from the store. Nothing is sold until it is `ready`. */
+  offer: OfferState;
+  onRetryOffer: () => void;
   /** Where to open, from what the person tapped. */
   target?: PaywallTarget | null;
 }
 
 export default function PaywallModal({
   visible,
-  version,
   onClose,
   onPurchase,
   onRestore,
@@ -58,7 +58,8 @@ export default function PaywallModal({
   isRestoring,
   purchaseError,
   restoreError,
-  priceString,
+  offer,
+  onRetryOffer,
   target,
 }: Props) {
   const scaleAnim = useRef(new Animated.Value(0.96)).current;
@@ -66,7 +67,8 @@ export default function PaywallModal({
   const ctaScale = useSharedValue(1);
   const ctaAnimStyle = useAnimatedStyle(() => ({ transform: [{ scale: ctaScale.value }] }));
 
-  const isTrial = true;
+  const copy = offerCopy(offer);
+  const busy = isPurchasing || isRestoring || offer.status === 'loading';
   const { width } = useWindowDimensions();
   const { accent } = useZealTheme();
   // Read from the app window: a SafeAreaView inside this modal reports no inset and the header slid under the clock.
@@ -160,22 +162,22 @@ export default function PaywallModal({
             <View style={styles.footer}>
               {/* The price stays in view on every page (App Store guideline 3.1.2). */}
               <View>
-                <Text style={styles.priceLine}>7 days free, then {priceString ?? ''}/month</Text>
-                <Text style={styles.priceSub}>No charge until Day 8. Auto-renews monthly until canceled.</Text>
+                <Text style={styles.priceLine}>{copy.headline}</Text>
+                <Text style={styles.priceSub}>{copy.sub}</Text>
               </View>
               <Reanimated.View style={[styles.full, ctaAnimStyle]}>
                 <TouchableOpacity
-                  style={[styles.ctaBtn, (isPurchasing || isRestoring) && styles.ctaBtnLoading]}
-                  onPress={onPurchase}
+                  style={[styles.ctaBtn, busy && styles.ctaBtnLoading]}
+                  onPress={offer.status === 'failed' ? onRetryOffer : onPurchase}
                   onPressIn={() => { ctaScale.value = withSpring(0.96, SWIFT_REANIMATED_SPRING); }}
                   onPressOut={() => { ctaScale.value = withSpring(1, SWIFT_REANIMATED_SPRING); }}
                   activeOpacity={1}
-                  disabled={isPurchasing || isRestoring}
+                  disabled={busy}
                   testID="paywall-cta"
                 >
-                  {isPurchasing
+                  {isPurchasing || offer.status === 'loading'
                     ? <ActivityIndicator color={ON_ACCENT} size="small" />
-                    : <Text style={styles.ctaBtnText}>{isTrial ? 'Start 7-Day Free Trial' : `Unlock Pro · ${priceString ?? ''}/mo`}</Text>}
+                    : <Text style={styles.ctaBtnText}>{copy.cta}</Text>}
                 </TouchableOpacity>
               </Reanimated.View>
 
@@ -218,7 +220,8 @@ export function ConnectedPaywallModal() {
   const {
     paywallOpen,
     paywallTarget,
-    paywallVersion,
+    paywallOffer,
+    retryPaywallOffer,
     closePaywall,
     startPurchase,
     restorePurchases,
@@ -228,17 +231,12 @@ export function ConnectedPaywallModal() {
     restoreError,
   } = useSubscription();
 
-  // Display copy is intentionally fixed to the approved App Store price.
-  // RevenueCat offerings still drive purchasing in SubscriptionContext, but
-  // sandbox/test products can report prices like $0.99 and make the paywall
-  // copy look wrong.
-  const priceString = '$5.99';
-
   return (
     <PaywallModal
       visible={paywallOpen}
       target={paywallTarget}
-      version={paywallVersion}
+      offer={paywallOffer}
+      onRetryOffer={retryPaywallOffer}
       onClose={closePaywall}
       onPurchase={startPurchase}
       onRestore={restorePurchases}
@@ -246,7 +244,6 @@ export function ConnectedPaywallModal() {
       isRestoring={isRestoring}
       purchaseError={purchaseError}
       restoreError={restoreError}
-      priceString={priceString}
     />
   );
 }
