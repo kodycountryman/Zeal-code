@@ -22,7 +22,7 @@ const train: Destination = {
   label: 'Train',
   route: '/train',
   iconName: 'dumbbell',
-  symbol: 'dumbbell.fill',
+  symbol: 'zeal.dumbbell', // drawn by ZealTabBarView.swift, not an SF Symbol
   testID: 'dock-train',
 };
 const run: Destination = {

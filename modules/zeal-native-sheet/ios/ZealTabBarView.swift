@@ -141,7 +141,9 @@ final class ZealTabBarView: ExpoView {
             let symbolName = isSelected ? (tab["selectedSymbol"] ?? tab["symbol"]) : tab["symbol"]
             let color = isSelected ? tint : UIColor.label.withAlphaComponent(0.92)
             let base = symbolName.flatMap {
-                UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(pointSize: 21, weight: .bold))
+                $0 == "zeal.dumbbell"
+                    ? ZealTabBarView.dumbbellGlyph()
+                    : UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(pointSize: 21, weight: .bold))
             } ?? UIImage()
             // alwaysOriginal so the system keeps our color instead of re-tinting the segment.
             control.setImage(base.withTintColor(color, renderingMode: .alwaysOriginal), forSegmentAt: index)
@@ -174,6 +176,28 @@ final class ZealTabBarView: ExpoView {
             let thick: CGFloat = 3.4
             UIBezierPath(roundedRect: CGRect(x: 1, y: 7.5, width: 24, height: thick), cornerRadius: thick / 2).fill()
             UIBezierPath(roundedRect: CGRect(x: 10, y: 15, width: 15, height: thick), cornerRadius: thick / 2).fill()
+        }
+        return image.withRenderingMode(.alwaysTemplate)
+    }
+
+    /// The Train tab's dumbbell: chunky, two plates a side, the same shape as
+    /// components/icons/TwoPlateDumbbell.tsx. Drawn here because the system symbol
+    /// has one plate a side on some iOS versions.
+    private static func dumbbellGlyph() -> UIImage {
+        let size = CGSize(width: 30, height: 17)
+        let scale = size.width / 158
+        // x, y, width, height, corner radius on a 158 x 90 grid: cap, plate, handle, plate, cap.
+        let bars: [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)] = [
+            (0, 13, 20, 64, 10), (26, 0, 30, 90, 15),
+            (62, 32, 34, 26, 2),
+            (102, 0, 30, 90, 15), (138, 13, 20, 64, 10),
+        ]
+        let image = UIGraphicsImageRenderer(size: size).image { _ in
+            UIColor.black.setFill()
+            for (x, y, width, height, radius) in bars {
+                let rect = CGRect(x: x * scale, y: y * scale, width: width * scale, height: height * scale)
+                UIBezierPath(roundedRect: rect, cornerRadius: radius * scale).fill()
+            }
         }
         return image.withRenderingMode(.alwaysTemplate)
     }
