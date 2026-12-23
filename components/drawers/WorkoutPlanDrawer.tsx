@@ -680,7 +680,7 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan, onPickTr
                 iconColor={isSelected ? gColor : colors.textSecondary}
                 trailing={isLocked ? <PlatformIcon name="lock" size={14} color={colors.textMuted} /> : isSelected ? check(gColor) : <View />}
                 onPress={() => {
-                  if (isLocked) { openPaywall(); return; }
+                  if (isLocked) { openPaywall({ page: 'plans' }); return; }
                   setGoal(g.id); setIs75Hard(false);
                 }}
               />
@@ -729,7 +729,7 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan, onPickTr
               ) : null;
             }
             if (!hasPro && PRO_STYLES_SET.has(option.style)) {
-              return <ListRow key={ev} label={ev} trailing={<PlatformIcon name="lock" size={14} color={colors.textMuted} />} onPress={() => openPaywall()} />;
+              return <ListRow key={ev} label={ev} trailing={<PlatformIcon name="lock" size={14} color={colors.textMuted} />} onPress={() => openPaywall({ page: 'plans' })} />;
             }
             return (
               <OptionRow key={ev} label={ev} selected={event === ev} onPress={() => { if (ev !== event) setTimes((t) => ({ ...t, goal: '' })); setEvent(ev); setDaysPerWeek(eventDays(option, daysPerWeek)); }} />

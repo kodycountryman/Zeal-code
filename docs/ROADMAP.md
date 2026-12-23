@@ -25,12 +25,15 @@ The app is feature-rich; the goal now is that it looks and works the same for ev
 | --- | --- | --- | --- |
 | 1 | **29. Look-alike glass for every phone below iOS 27 and Android** (new) | **SIGNED OFF** | Owner: super important. Those phones see a different, flatter app |
 | 2 | **30. Cross-platform bug and lag sweep** (new) | BUILT · device checks open | See the detailed Phase 30 handoff |
-| 2c | **43. Focus mode set bar, finish and last-workout weights** (owner-promoted 2026-12-20) | **ACTIVE** | Owner asked for it before the next TestFlight build; design signed off in `design/focus-mode-redesign.html` |
+| 2c | **43. Focus mode set bar, finish and last-workout weights** (owner-promoted 2026-12-20) | **SIGNED OFF** (2026-12-22) | Owner asked for it before the next TestFlight build; design signed off in `design/focus-mode-redesign.html` |
+| 2d | **44. Finish the paywall** (planned 2026-12-22) | **ACTIVE** · Wave 1 | Two fixes must ship with the next App Store release: a used-up trial still offers 7 free days, and the price is typed in |
+| 2e | **45. Coach: a plan that changes when life does** (planned 2026-12-22) | PLANNED, 4 waves | The stand-out feature. Wave 1 also makes good on what the plan screen already says about missed days |
+| 2f | **46. Change a workout midway** (planned 2026-12-22) | PLANNED | Same idea as 45, inside one session |
 | 2b | **42. First-time walkthrough (spotlight tours)** (owner-promoted 2026-12-16) | **SIGNED OFF** | New users need to be taught each tab; owner asked for it as the next phase |
 | 3 | Sign-off pass (no new work): Phase 28 guided runs, Phase 33 Health import, Phase 20B, Phase 23R voice, Phase 35 (tentative) | WAITING | Needs a real phone, outdoors for 28 |
 | 4 | 36. Remodel the finish screens and Insights (was 34) | PLANNED | Restyle once, after glass is settled |
 | 5 | **38. Live Activity and Dynamic Island, finish and prove it** (was 31) | PAUSED during Project 2 (Phase 37 deleted) | Artboards first, then Swift; needs a real phone to sign off |
-| 6 | 39. Run Replay video (was 32) | LATER | After 38 |
+| 6 | 39. Run Replay video (was 32) | LATER | After 38; proposed 2026-12-22 to follow 46 (owner to confirm) |
 | Project 2 | **Friends and Community** (was Phase 29): its own project with its own phases, see "Project 2" at the bottom | **ACTIVE** · P2-2c | Opt-in pilot identities and friend connections. |
 | Dates | 22. iOS 27 SDK (Apple rejects iOS 26 SDK builds from April 2027); 24. Android release (after 29 and 30, so Android ships looking right); 25. Exercise art (alongside); Project 3 (was 26) Wearables; 27. Plans overhaul | LATER | Slot in by date, not by number |
 
@@ -896,6 +899,7 @@ The first proposed pilot lets friends send a workout, start their own version, s
 Done when (project level): the owner approves the data and privacy spec, then signs off each adopted phase against its evidence and checklist. This file controls activation.
 
 ### Phase 43: Focus mode set bar, finish and last-workout weights (owner-promoted 2026-12-20)
+Status: **SIGNED OFF** (owner, 2026-12-22). Built in `8c7adf0`; the boxes below were not re-checked one by one at sign-off.
 Plan: `design/focus-mode-plan.md`. Artboards: `design/focus-mode-redesign.html`.
 - [ ] Weights: every recommendation (wheels, generated plans, Modify, added exercises, all styles) comes from the last finished workout of that exercise plus the 1RM from the best set
 - [ ] Focus mode: one-line muted set bar with a + at the end, Next up under Log Set, name and wheels mid-screen, borderless superset list with weight x reps on both rows
@@ -903,6 +907,76 @@ Plan: `design/focus-mode-plan.md`. Artboards: `design/focus-mode-redesign.html`.
 - [ ] Last set of the workout: no rest timer, "Workout complete" check, glass Finish workout button
 - [ ] Triceps missing on the finish screen muscle map
 - [ ] Pre-start list edits carry into focus mode (done, uncommitted)
+
+### Phase 44: Finish the paywall
+Status: **ACTIVE** · Wave 1 (owner's go 2026-12-22). The redesign (glass on grain, four pages, opens on what was tapped) is built.
+
+Wave 1, fixes needed before the next App Store release:
+- [ ] The trial offer shows only to people Apple will give one to; everyone else sees the plain monthly price (today `isTrial` is always true in `PaywallModal.tsx`)
+- [ ] The price comes from the App Store in the person's own currency (today `'$5.99'` is typed in); while it loads or fails, the button never shows a wrong or empty price
+- [ ] The "Pro Training Style" pop-up on Home follows the same trial rule
+
+Wave 2, the pitch:
+- [ ] First page is "Your first week on Pro": a real week from their goal, days and equipment; tap a day to see the workout
+- [ ] Trial timeline (today, day 5, day 8) and a real day 5 reminder. Promise the reminder only when notifications are allowed; cancel it if the trial is canceled or the person is already paying
+- [ ] Locked features open the paywall directly, without the "See Pro" alert first
+- [ ] Progress page shows their own workouts, or a real screenshot when they have none (today the bars are an illustration)
+
+Ask first: which style the week shows when nothing was tapped, and whether the week replaces the styles page or goes before it.
+
+Done when: every line above seen on the simulator as a free user; trial and no-trial checked with sandbox accounts on a phone; `tsc`, `audit:theme`, `audit:drawers`, `check:release` pass.
+
+### Phase 45: Coach, a plan that changes when life does
+Status: **PLANNED** (2026-12-22). One wave at a time, questions before each.
+
+Why: Zeal has lifting, running, race dates, muscle readiness, injuries and equipment in one place, but a started plan barely reacts. On a missed day `handleMissedDays` (`services/planEngine.ts`) returns "will slide forward" or "will be repeated"; `ActivePlanDrawer` shows the sentence and no code was found that moves anything.
+
+Rules for every wave:
+- Suggest, never change silently: one card on Home with the change, the reason, **Accept** and **Keep original**. At most one card a day. Accepted changes can be undone.
+- Fixed rules, not generated text, so each one can be tested. No "AI" wording.
+- Never move the race date, never exceed the weekly mileage limits in `services/runMileage.ts`, keep hard runs away from leg day, respect health settings.
+- A lifting plan and a run plan can be active together (`activePlan`, `activeRunPlan`); the coach looks at both.
+- Finished days are never rewritten. Changes survive a restart and sync like the rest of the plan.
+
+Wave 1, missed days really move:
+- [ ] New `services/planCoach.ts`: takes the schedule, missed and finished days, returns a proposed schedule plus a reason
+- [ ] One missed day moves to the next day that fits, or is dropped when nothing safe fits; an easy run is dropped before a long run or a main lift
+- [ ] A missed week repeats when there is time; with a race date it picks up at a safe load instead
+- [ ] Two weeks or more offers a restart of the current phase
+- [ ] Home card with Accept, Keep original and Undo; Train, Run, the calendar and reminders all follow
+- [ ] The plan screen only says what the app will do
+- [ ] New audit covering every library plan and custom plan type against 1, 3, 7 and 14 missed days
+
+Wave 2, tired days:
+- [ ] Poor sleep or low readiness offers a lighter day: fewer sets or an easier run, same movements
+- [ ] Works without Health connected (nothing offered from missing data); wording stays about training, not medical
+
+Wave 3, travel:
+- [ ] "Away until Sunday" with a gym type rebuilds only those days, then returns to the normal gym
+
+Wave 4, race paces and the Sunday recap:
+- [ ] Clearly faster or slower runs offer new paces (`services/runPaces.ts`), from several runs, never one
+- [ ] Sunday recap: what got done, what changed, what is next; builds on `scheduleWeeklySummary`
+
+Ask first (Wave 1): is missed-day recovery free or Pro (recommended: free, since the app already promises it; Waves 2 to 4 Pro); does it reach plans already running (the earlier rule was new plans only; recommended: yes, because nothing changes without Accept); when does the card show (recommended: the next morning).
+
+Done when, per wave: its lines are true, the audit passes, screenshots given, owner signs off.
+
+### Phase 46: Change a workout midway
+Status: **PLANNED** (2026-12-22, promoted from the "Wow" ideas).
+
+- [ ] A button during a workout: **Short on time** (10, 20, 30 min left), **Something hurts** (pick the area), **Equipment is taken**
+- [ ] Only the unfinished part is rebuilt; logged sets stay. Main lifts are kept over accessories when time is short
+- [ ] "Something hurts" reuses the health swaps in `services/safety.ts` for this session only, and says to stop if it hurts
+- [ ] Preview before it applies, and one-tap undo
+- [ ] Works in List and Focus mode, including supersets and circuits; timed formats such as EMOMs get a clear answer even if it is "not for this one"
+
+Ask first: where the button lives (the settings button is hidden during a workout on purpose), and free or Pro.
+
+Done when: each choice seen in both modes, the new length lands within 10% of the time asked, tests cover it, `tsc` and the UI audits pass.
+
+### Apple Watch before Amazfit? (open question, 2026-12-22)
+The owner chose Amazfit first on 2026-12-18 and that stands. Suggestion to weigh before P3-1 starts: Amazfit suits the owner's own watch, but more iPhone customers are likely to wear an Apple Watch, and it talks to the phone directly with no cloud step. Both use the same plan and log contract, so P3-0 work is not wasted either way.
 
 ### Phase 38: Live Activity and Dynamic Island, finish and prove it (was 31)
 Status: **PAUSED during Project 2** (owner 2026-12-16), was PLANNED (found already built 2026-12-11; needs a real-phone check and polish)
@@ -1103,7 +1177,7 @@ Rule: nothing leaves this list unless it was built (move it to a phase) or the o
 
 ### "Wow" feature ideas (owner asked 2026-12-11; ranked, not scheduled)
 - **Strength map of the body**: a body figure that glows by muscle readiness and recent volume; tap a muscle to get a workout for it. Muscle readiness data already exists in `AppContext`.
-- **Adaptive workout mid-session**: say "my shoulder hurts" or "20 minutes left" and the rest of the session is rebuilt on the spot. Builds on the engine and the thumbs-up/down swap flow.
+- Adaptive workout mid-session: promoted, now Phase 46.
 - **Apple Watch app**: log sets and see rest from the wrist. Most requested, biggest build (see Phase 26 wearables).
 - **Ghost partner**: race your last run, or a friend's, as a dot on the live map. Pairs with Phase 29 friends.
 - **Year in review**: a "Wrapped"-style story of miles, lifts, PRs and streaks from the share-card engine; only pays off once a year.

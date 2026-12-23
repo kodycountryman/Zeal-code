@@ -1156,7 +1156,7 @@ export default function HomeScreen() {
             <Text style={{ color: colors.text, ...FONT.bold }}>Strength</Text>.
           </>
         }
-        actions={[{ label: 'Start Free Trial', onPress: () => { setProStyleModalVisible(false); openPaywall(); } }]}
+        actions={[{ label: 'Start Free Trial', onPress: () => { setProStyleModalVisible(false); openPaywall({ page: 'styles', detail: ctx.workoutStyle }); } }]}
         link={{ label: 'Switch me to Strength', onPress: handleProStyleDismiss }}
       />
 

@@ -1,4 +1,5 @@
 import createContextHook from '@nkzw/create-context-hook';
+import { asPaywallTarget, type PaywallTarget } from '@/services/paywallTarget';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -69,6 +70,7 @@ export const [SubscriptionProvider, useSubscription] = createContextHook(() => {
   const prevResetTokenRef = useRef<number>(app.newUserResetToken);
 
   const [paywallOpen, setPaywallOpen] = useState(false);
+  const [paywallTarget, setPaywallTarget] = useState<PaywallTarget | null>(null);
   const [persisted, setPersisted] = useState<PersistedState>(DEFAULT_PERSISTED);
   const [persistedLoaded, setPersistedLoaded] = useState(false);
 
@@ -225,6 +227,7 @@ export const [SubscriptionProvider, useSubscription] = createContextHook(() => {
           __DEV__ && console.log('[subscription] Paywall timer fired but user is now Pro — suppressed');
           return;
         }
+        setPaywallTarget(null);
         setPaywallOpen(true);
       }, 7000);
     } else {
@@ -232,7 +235,7 @@ export const [SubscriptionProvider, useSubscription] = createContextHook(() => {
     }
   }, [persistedLoaded, savePersisted]);
 
-  const openPaywall = useCallback(() => {
+  const openPaywall = useCallback((target?: unknown) => {
     // Guard against call sites that invoke openPaywall on Pro users (e.g. a
     // locked style chip tapped before hasPro_ref refreshed). Pro users never
     // see the paywall regardless of entry point.
@@ -241,6 +244,7 @@ export const [SubscriptionProvider, useSubscription] = createContextHook(() => {
       return;
     }
     __DEV__ && console.log('[subscription] Manual paywall open');
+    setPaywallTarget(asPaywallTarget(target));
     setPaywallOpen(true);
   }, []);
 
@@ -308,6 +312,7 @@ export const [SubscriptionProvider, useSubscription] = createContextHook(() => {
     paywallVersion,
     paywallOpen,
     openPaywall,
+    paywallTarget,
     closePaywall,
     triggerAppOpen,
     startPurchase: () => purchaseMutation.mutate(),
@@ -324,7 +329,7 @@ export const [SubscriptionProvider, useSubscription] = createContextHook(() => {
     appOpenCount: persisted.appOpenCount,
   }), [
     subscriptionState, hasPro, proStatusReady, paywallVersion, paywallOpen,
-    openPaywall, closePaywall, triggerAppOpen,
+    openPaywall, closePaywall, triggerAppOpen, paywallTarget,
     purchaseMutation.mutate, purchaseMutation.isPending, purchaseMutation.error,
     restoreMutation.mutate, restoreMutation.isPending, restoreMutation.error,
     persistedLoaded, offeringsQuery.data, persisted.appOpenCount,

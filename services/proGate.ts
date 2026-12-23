@@ -1,4 +1,5 @@
 import { confirm } from '@/services/confirm';
+import { paywallTargetFor, type PaywallTarget } from '@/services/paywallTarget';
 
 export const PRO_GOLD = '#d4a93e';
 export const PRO_GOLD_DIM = `${PRO_GOLD}40`;
@@ -85,7 +86,9 @@ export const PRO_FEATURE_INFO: Record<string, ProFeatureInfo> = {
 
 export function showProGate(
   featureKey: string,
-  openPaywall: () => void,
+  openPaywall: (target?: PaywallTarget) => void,
+  /** What was tapped, e.g. the training style's name. */
+  detail?: string,
 ): void {
   const info = PRO_FEATURE_INFO[featureKey] ?? {
     title: 'Zeal Pro Feature',
@@ -95,6 +98,6 @@ export function showProGate(
   __DEV__ && console.log('[proGate] Showing gate for:', featureKey);
 
   void confirm({ title: info.title, message: info.message, cancelLabel: 'Maybe Later', confirmLabel: 'See Pro' }).then((yes) => {
-    if (yes) openPaywall();
+    if (yes) openPaywall(paywallTargetFor(featureKey, detail));
   });
 }

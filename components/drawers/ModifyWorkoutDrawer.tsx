@@ -158,7 +158,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
   const styleAccent = WORKOUT_STYLE_COLORS[localStyle] ?? BRAND_ORANGE;
 
   const handleStyleSelect = useCallback((s: string) => {
-    if (!hasPro && PRO_STYLES_SET.has(s)) { showProGate('workoutStyle', openPaywall); return; }
+    if (!hasPro && PRO_STYLES_SET.has(s)) { showProGate('workoutStyle', openPaywall, s); return; }
     const cfg = getStyleConfig(s);
     setLocalStyle(s);
     setLocalSplit(cfg.slot_options[0] ?? 'Auto');

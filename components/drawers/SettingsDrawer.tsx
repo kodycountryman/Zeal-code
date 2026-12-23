@@ -485,7 +485,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
 
   const handleStyleSelect = useCallback((s: string) => {
     if (!hasPro && PRO_STYLES_SET.has(s)) {
-      showProGate('workoutStyle', openPaywall);
+      showProGate('workoutStyle', openPaywall, s);
       return;
     }
     const cfg = getStyleConfig(s);
