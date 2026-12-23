@@ -68,6 +68,7 @@ import { PRO_STYLES_SET } from '@/services/proGate';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import { useRun } from '@/context/RunContext';
 import SeventyFiveHardBanner from '@/components/SeventyFiveHardBanner';
+import CoachCard from '@/components/home/CoachCard';
 import FinishProfileCard from '@/components/home/FinishProfileCard';
 import AllActivityDrawer from '@/components/drawers/AllActivityDrawer';
 import MapGlassButton from '@/components/run/MapGlassButton';
@@ -936,6 +937,8 @@ export default function HomeScreen() {
 
           <FinishProfileCard variant={isDark ? 'glass' : 'solid'} />
 
+          <CoachCard gap={styles.scrollContent.gap} />
+
           {/* No fade-in: a glass button drawn inside a fading parent comes out with no glass. */}
           <View>
             <View ref={tourTodayRef} collapsable={false}>
@@ -1157,7 +1160,7 @@ export default function HomeScreen() {
             <Text style={{ color: colors.text, ...FONT.bold }}>Strength</Text>.
           </>
         }
-        actions={[{ label: trialOffered ? 'Start Free Trial' : 'See Zeal Pro', onPress: () => { setProStyleModalVisible(false); openPaywall({ page: 'styles', detail: ctx.workoutStyle }); } }]}
+        actions={[{ label: trialOffered ? 'Start Free Trial' : 'See Zeal Pro', onPress: () => { setProStyleModalVisible(false); openPaywall({ page: 'week', detail: ctx.workoutStyle }); } }]}
         link={{ label: 'Switch me to Strength', onPress: handleProStyleDismiss }}
       />
 

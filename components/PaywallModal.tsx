@@ -74,7 +74,7 @@ export default function PaywallModal({
   // Read from the app window: a SafeAreaView inside this modal reports no inset and the header slid under the clock.
   const insets = useSafeAreaInsets();
   const pager = useRef<ScrollView>(null);
-  const first = Math.max(0, PAYWALL_PAGES.indexOf(target?.page ?? 'styles'));
+  const first = Math.max(0, PAYWALL_PAGES.indexOf(target?.page ?? 'week'));
   const [page, setPage] = useState(first);
 
   useEffect(() => {
@@ -142,6 +142,7 @@ export default function PaywallModal({
               first={first}
               detail={target?.detail}
               accent={accent}
+              offer={offer}
               onPage={setPage}
             />
 

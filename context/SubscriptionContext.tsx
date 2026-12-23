@@ -7,6 +7,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import PurchasesWrapper from '@/services/purchases';
 import { offerFrom, paywallPackage, type OfferState } from '@/services/paywallOffer';
 import { useAppContext } from '@/context/AppContext';
+import { confirm, notice } from '@/services/confirm';
+import { cancelTrialReminder, requestNotificationPermissions, scheduleTrialReminder } from '@/services/notificationService';
+import { reminderDate } from '@/services/trialReminder';
 import { TEST_ACCOUNT_ENABLED } from '@/constants/testAccount';
 
 export type SubscriptionState = 'never_seen' | 'active' | 'lapsed';
@@ -60,6 +63,22 @@ try {
   }
 } catch (e) {
   __DEV__ && console.warn('[subscription] RC configure failed:', e);
+}
+
+/** Asked once the trial has started, so nothing stands between the person and the trial button. */
+async function offerTrialReminder(entitlement: unknown, price: string): Promise<void> {
+  const at = reminderDate(entitlement);
+  if (!at) return;
+  const day = at.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  const yes = await confirm({
+    title: "You're in. Want a reminder?",
+    message: `We can send one notification on ${day}, 3 days before the ${price} charge.`,
+    cancelLabel: 'No Thanks',
+    confirmLabel: 'Remind Me',
+  });
+  if (!yes) return;
+  const set = (await requestNotificationPermissions()) === 'granted' && (await scheduleTrialReminder(at, price));
+  if (!set) void notice('Reminder not set', 'Notifications are off for Zeal. Turn them on in your phone settings, or set your own reminder.');
 }
 
 export const [SubscriptionProvider, useSubscription] = createContextHook(() => {
@@ -176,6 +195,11 @@ export const [SubscriptionProvider, useSubscription] = createContextHook(() => {
       }
     }
   }, [hasPro, persistedLoaded, customerInfoQuery.isSuccess, savePersisted]);
+
+  // Canceled or already paying: the trial reminder would be wrong.
+  useEffect(() => {
+    if (customerInfoQuery.data && !reminderDate(customerInfoQuery.data.entitlements.active['pro'])) void cancelTrialReminder();
+  }, [customerInfoQuery.data]);
 
   const deriveState = useCallback((p: PersistedState, hp: boolean): SubscriptionState => {
     if (hp) return 'active';
@@ -299,6 +323,9 @@ export const [SubscriptionProvider, useSubscription] = createContextHook(() => {
       void queryClient.invalidateQueries({ queryKey: ['rc_trial_eligibility'] });
       if (isActive) {
         setPaywallOpen(false);
+        // After the paywall has slid away; an alert over a closing modal gets lost.
+        const price = paywallOffer.status === 'ready' ? paywallOffer.price : '';
+        if (price) setTimeout(() => void offerTrialReminder(result.customerInfo.entitlements.active['pro'], price), 700);
       }
     },
     onError: (e) => {

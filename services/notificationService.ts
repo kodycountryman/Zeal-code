@@ -13,6 +13,7 @@ export const NOTIF_ID_RUN_REMINDER = 'zeal_run_reminder';
 export const NOTIF_ID_RUN_PRE_REMINDER = 'zeal_run_pre_reminder';
 export const NOTIF_ID_RUN_STREAK_REMINDER = 'zeal_run_streak_reminder';
 export const NOTIF_ID_RUN_MILESTONE = 'zeal_run_milestone';
+export const NOTIF_ID_TRIAL_REMINDER = 'zeal_trial_reminder';
 
 export const ACTION_SKIP = 'SKIP_REST';
 export const ACTION_MINUS_15 = 'MINUS_15';
@@ -332,6 +333,36 @@ export async function cancelWeeklySummary(): Promise<void> {
 }
 
 // ─── Run-Mode Notifications ───────────────────────────────────────────────
+
+/** One notification before a free trial turns into a paid month. Replaces any earlier one. True when it was set. */
+export async function scheduleTrialReminder(at: Date, price: string): Promise<boolean> {
+  const Notifications = await getNotificationsModule();
+  const seconds = Math.floor((at.getTime() - Date.now()) / 1000);
+  if (!Notifications || seconds <= 0) return false;
+  try {
+    await cancelTrialReminder();
+    await Notifications.scheduleNotificationAsync({
+      identifier: NOTIF_ID_TRIAL_REMINDER,
+      content: {
+        title: 'Your free trial ends in 3 days',
+        // They may have canceled in Apple's settings without opening the app since.
+        body: `Unless you've canceled, Zeal Pro is ${price} a month after that. Manage it in your subscription settings.`,
+        sound: true,
+        data: { type: 'trial_reminder' },
+      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds },
+    });
+    return true;
+  } catch (e) {
+    __DEV__ && console.log('[NotifService] scheduleTrialReminder error:', e);
+    return false;
+  }
+}
+
+export async function cancelTrialReminder(): Promise<void> {
+  const Notifications = await getNotificationsModule();
+  await Notifications?.cancelScheduledNotificationAsync(NOTIF_ID_TRIAL_REMINDER).catch(() => {});
+}
 
 /**
  * Schedule a one-shot reminder for a planned run. Used by the run plan engine

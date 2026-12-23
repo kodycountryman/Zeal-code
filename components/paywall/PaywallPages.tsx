@@ -7,8 +7,13 @@ import GlassEdge from '@/components/GlassEdge';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { planPhoto } from '@/components/plan/planPhotos';
 import type { AppIconName } from '@/constants/iconMap';
+import FirstWeek from '@/components/paywall/FirstWeek';
+import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
+import { getTrainingLoadTrend } from '@/services/insightsEngine';
+import type { OfferState } from '@/services/paywallOffer';
 import { PAYWALL_PAGES, type PaywallPage } from '@/services/paywallTarget';
 import { PLAN_LIBRARY, getCuratedPlan, planMeta } from '@/services/planLibrary';
+import { DEFAULT_WEEK_STYLE } from '@/services/firstWeek';
 import { PRO_STYLES, PRO_STYLES_SET } from '@/services/proGate';
 import { brandType, onDark } from '@/theme/brand';
 import { ON_ACCENT, black } from '@/theme/color';
@@ -23,8 +28,9 @@ const INSIGHTS: { icon: AppIconName; label: string }[] = [
   { icon: 'dumbbell', label: 'Strength trends and personal records' },
   { icon: 'calendar', label: 'Your full workout history' },
 ];
-/** Bar heights (share of the chart) for the picture of a training block. */
-const BLOCK = [0.4, 0.52, 0.64, 0.38, 0.7, 0.82, 0.94, 0.55];
+/** Bar heights (share of the chart) for people without two weeks of workouts yet. Labelled as an example. */
+const EXAMPLE = [0.4, 0.52, 0.64, 0.38, 0.7, 0.82, 0.94, 0.55];
+const MIN_WEEKS = 2;
 
 const MORE: { gates: string[]; icon: AppIconName; label: string }[] = [
   { gates: ['routePlanner', 'runAudioCoaching'], icon: 'figure-run', label: 'Route planner' },
@@ -36,15 +42,39 @@ const MORE: { gates: string[]; icon: AppIconName; label: string }[] = [
 ];
 
 function headline(page: PaywallPage, detail?: string): { title: string; sub: string } {
+  if (page === 'week') {
+    return detail && PRO_STYLES_SET.has(detail) && detail !== 'Hybrid'
+      ? { title: `Your first week\nof ${detail}.`, sub: 'Built around your level and equipment. Tap a day.' }
+      : { title: 'Your first week\non Pro.', sub: 'Lifting and running, built around you. Tap a day.' };
+  }
   if (page === 'styles') {
     return {
-      title: detail && PRO_STYLES_SET.has(detail) ? `${detail},\nunlocked.` : 'Train every\nway you like.',
+      title: 'Train every\nway you like.',
       sub: `Strength is free. Pro adds ${PRO_STYLES.length} more styles.`,
     };
   }
   if (page === 'plans') return { title: 'A plan that\nbuilds with you.', sub: `${PLAN_LIBRARY.length} ready-made plans, or one built for your race date.` };
   if (page === 'insights') return { title: 'See the work\nadd up.', sub: 'What you lifted, ran and improved.' };
   return { title: 'And the rest\nof Zeal.', sub: 'One subscription, everything in the app.' };
+}
+
+/** Their own weekly weight lifted, once there is enough of it to be worth looking at. */
+function Load({ accent }: { accent: string }) {
+  const { workoutHistory } = useWorkoutTracking();
+  const volumes = getTrainingLoadTrend(workoutHistory).weeks.map((w) => w.totalVolume);
+  const top = Math.max(...volumes);
+  const own = volumes.filter((v) => v > 0).length >= MIN_WEEKS;
+  const bars = own ? volumes.map((v) => v / top) : EXAMPLE;
+  return (
+    <>
+      <Text style={styles.chartTitle}>{own ? 'Your last 8 weeks, weight lifted' : 'Example: 8 weeks, weight lifted'}</Text>
+      <View style={styles.chart} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {bars.map((h, i) => (
+          <View key={i} style={[styles.bar, { height: `${Math.max(h, 0.03) * 100}%`, backgroundColor: accent }]} />
+        ))}
+      </View>
+    </>
+  );
 }
 
 function Glass({ children }: { children: React.ReactNode }) {
@@ -109,10 +139,11 @@ interface Props {
   first: number;
   detail?: string;
   accent: string;
+  offer: OfferState;
   onPage: (index: number) => void;
 }
 
-const PaywallPages = forwardRef<ScrollView, Props>(function PaywallPages({ width, first, detail, accent, onPage }, ref) {
+const PaywallPages = forwardRef<ScrollView, Props>(function PaywallPages({ width, first, detail, accent, offer, onPage }, ref) {
   const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => onPage(Math.round(e.nativeEvent.contentOffset.x / width));
   return (
     <ScrollView
@@ -131,16 +162,14 @@ const PaywallPages = forwardRef<ScrollView, Props>(function PaywallPages({ width
             <Text style={styles.headline}>{title}</Text>
             <Text style={styles.sub}>{sub}</Text>
             {/* The photos stand on the backdrop by themselves; the lists sit on glass. */}
-            {key === 'styles' ? <Styles detail={detail} accent={accent} /> : (
+            {key === 'week' ? (
+              <FirstWeek style={detail && PRO_STYLES_SET.has(detail) ? detail : DEFAULT_WEEK_STYLE} accent={accent} offer={offer} Glass={Glass} />
+            ) : key === 'styles' ? <Styles detail={detail} accent={accent} /> : (
             <Glass>
               {key === 'plans' ? <Plans /> : null}
               {key === 'insights' ? (
                 <>
-                  <View style={styles.chart} accessibilityElementsHidden>
-                    {BLOCK.map((h, i) => (
-                      <View key={i} style={[styles.bar, { height: `${h * 100}%`, backgroundColor: accent }]} />
-                    ))}
-                  </View>
+                  <Load accent={accent} />
                   {INSIGHTS.map((r) => <IconRow key={r.label} icon={r.icon} label={r.label} line accent={accent} />)}
                 </>
               ) : null}
@@ -179,6 +208,7 @@ const styles = StyleSheet.create({
   thumb: { width: 52, height: 52, borderRadius: radius.sub },
   iconSlot: { ...circle(32), alignItems: 'center', justifyContent: 'center', backgroundColor: onDark(0.08) },
 
+  chartTitle: { ...text.caption, color: onDark(0.55), paddingHorizontal: space[2], paddingTop: space[1] },
   chart: { flexDirection: 'row', alignItems: 'flex-end', height: 96, gap: space[2], padding: space[2] },
   bar: { flex: 1, borderRadius: radius.bar },
 });

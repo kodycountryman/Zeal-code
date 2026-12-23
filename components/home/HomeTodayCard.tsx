@@ -108,7 +108,8 @@ function HomeTodayCard({ scoreSlot, mode, styleName, title, duration, exerciseCo
       <View style={styles.head}>
         {mode === 'done' ? <Badge tint={tint}><PlatformIcon name="check-circle" size={20} color={tint} /></Badge> : null}
         <View style={styles.words}>
-          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{heading}</Text>
+          {/* Wraps rather than shrinks: shrink-to-fit text can stick at a tiny size when a card above it appears. */}
+          <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>{heading}</Text>
           {line ? <Text style={[styles.line, { color: colors.textSecondary }]} numberOfLines={2}>{line}</Text> : null}
         </View>
         {scoreSlot ?? (mode === 'done' && onView ? <ViewButton onView={onView} testID="home-today" /> : null)}

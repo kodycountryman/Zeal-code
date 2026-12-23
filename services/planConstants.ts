@@ -486,13 +486,6 @@ export const VOLUME_GUARDRAILS = {
   max_training_days_per_week: 7,
 } as const;
 
-export const MISSED_DAY_RULES = {
-  slide_forward_threshold: 2,
-  resume_threshold: 3,
-  repeat_week_threshold_days: 7,
-  restart_phase_threshold_days: 14,
-} as const;
-
 // ═══════════════════════════════════════════════════════════════════════
 // HYBRID PLAN CONFIGURATION (lift + run)
 // ═══════════════════════════════════════════════════════════════════════

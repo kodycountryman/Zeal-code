@@ -926,9 +926,9 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     void AsyncStorage.setItem(DAILY_GENERATED_SNAPSHOT_KEY, JSON.stringify(payload));
   }, [dailySnapshotReady, currentGeneratedWorkout, ctx.currentWorkoutTitle]);
 
-  // A new workout plan (or none) replaces today's built workout, so Home and the
-  // Workout tab show the new plan's day right away instead of tomorrow.
-  const planIdForToday = ctx.activePlan?.id ?? null;
+  // A new workout plan (or none), or a Coach change to today, replaces today's built workout,
+  // so Home and the Workout tab show the new day right away instead of tomorrow.
+  const planIdForToday = ctx.activePlan ? `${ctx.activePlan.id}:${ctx.activePlan.todayChangedAt ?? ''}` : null;
   const prevPlanIdForTodayRef = useRef(planIdForToday);
   useEffect(() => {
     if (prevPlanIdForTodayRef.current === planIdForToday) return;

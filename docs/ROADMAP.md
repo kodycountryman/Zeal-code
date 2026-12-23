@@ -909,25 +909,25 @@ Plan: `design/focus-mode-plan.md`. Artboards: `design/focus-mode-redesign.html`.
 - [ ] Pre-start list edits carry into focus mode (done, uncommitted)
 
 ### Phase 44: Finish the paywall
-Status: **ACTIVE** · Wave 1 (owner's go 2026-12-22). The redesign (glass on grain, four pages, opens on what was tapped) is built.
+Status: **ACTIVE** · Waves 1 and 2 built, neither signed off. The redesign (glass on grain, five pages, opens on what was tapped) is built.
 
 Wave 1, fixes needed before the next App Store release. BUILT 2026-12-22, not signed off (`services/paywallOffer.ts`, `npm run audit:paywall`). Seen on the simulator: live no-trial state from RevenueCat's test store, and faked trial and no-connection states. Still to check on a phone: a real App Store price, a new Apple ID getting the trial, and one that has used it:
 - [x] The trial offer shows only to people Apple will give one to; everyone else sees the plain monthly price (unknown counts as no trial)
 - [x] The price comes from the App Store in the person's own currency (dev builds show the test store's $0.99); while it loads or fails, the button never shows a wrong or empty price
 - [x] The "Pro Training Style" pop-up on Home follows the same trial rule
 
-Wave 2, the pitch:
-- [ ] First page is "Your first week on Pro": a real week from their goal, days and equipment; tap a day to see the workout
-- [ ] Trial timeline (today, day 5, day 8) and a real day 5 reminder. Promise the reminder only when notifications are allowed; cancel it if the trial is canceled or the person is already paying
-- [ ] Locked features open the paywall directly, without the "See Pro" alert first
-- [ ] Progress page shows their own workouts, or a real screenshot when they have none (today the bars are an illustration)
+Wave 2, the pitch. BUILT 2026-12-22, not signed off (`services/firstWeek.ts`, `services/trialReminder.ts`, `components/paywall/FirstWeek.tsx`). Seen on the simulator with a faked trial. Still to check on a phone: the reminder prompt after a real sandbox trial:
+- [x] First page is "Your first week on Pro": a real week from the plan builder and workout engine, using their level, equipment and session length; tap a day to see the workout. Sign-up doesn't ask for training days, so everyone sees four
+- [x] Trial timeline (today, day 5, day 8) and a real day 5 reminder. Promise the reminder only when notifications are allowed; cancel it if the trial is canceled or the person is already paying
+- [x] Locked features open the paywall directly, without the "See Pro" alert first
+- [x] Progress page shows their own last 8 weeks once two of them have lifting; before that, bars labelled "Example" (instead of a screenshot)
 
-Ask first: which style the week shows when nothing was tapped, and whether the week replaces the styles page or goes before it.
+Owner's answers (2026-12-22): the week goes first, before styles; Hybrid (lifting and running) when nothing was tapped, otherwise the tapped style; a day opens the full workout, nothing blurred; the reminder is offered right after the trial starts, and the timeline says "We can remind you".
 
 Done when: every line above seen on the simulator as a free user; trial and no-trial checked with sandbox accounts on a phone; `tsc`, `audit:theme`, `audit:drawers`, `check:release` pass.
 
 ### Phase 45: Coach, a plan that changes when life does
-Status: **PLANNED** (2026-12-22). One wave at a time, questions before each.
+Status: **ACTIVE** (2026-12-22). Wave 1 **signed off 2026-12-22**. Wave 2 is next. One wave at a time, questions before each.
 
 Why: Zeal has lifting, running, race dates, muscle readiness, injuries and equipment in one place, but a started plan barely reacts. On a missed day `handleMissedDays` (`services/planEngine.ts`) returns "will slide forward" or "will be repeated"; `ActivePlanDrawer` shows the sentence and no code was found that moves anything.
 
@@ -939,13 +939,13 @@ Rules for every wave:
 - Finished days are never rewritten. Changes survive a restart and sync like the rest of the plan.
 
 Wave 1, missed days really move:
-- [ ] New `services/planCoach.ts`: takes the schedule, missed and finished days, returns a proposed schedule plus a reason
-- [ ] One missed day moves to the next day that fits, or is dropped when nothing safe fits; an easy run is dropped before a long run or a main lift
-- [ ] A missed week repeats when there is time; with a race date it picks up at a safe load instead
-- [ ] Two weeks or more offers a restart of the current phase
-- [ ] Home card with Accept, Keep original and Undo; Train, Run, the calendar and reminders all follow
-- [ ] The plan screen only says what the app will do
-- [ ] New audit covering every library plan and custom plan type against 1, 3, 7 and 14 missed days
+- [x] New `services/planCoach.ts`: takes the schedule, missed and finished days, returns a proposed schedule plus a reason
+- [x] One missed day moves to the next day that fits, or is dropped when nothing safe fits; an easy run is dropped before a long run or a main lift
+- [x] A missed week repeats when there is time; with a race date it picks up at a safe load instead
+- [x] Two weeks or more offers a restart of the current phase
+- [x] Home card with Accept, Keep original and Undo; Train, Run and the week strip follow. Reminders are not tied to single plan days today, so there was nothing to move
+- [x] The plan screen only says what the app will do
+- [x] New audit covering every library plan and custom plan type against 1, 3, 7 and 14 missed days
 
 Wave 2, tired days:
 - [ ] Poor sleep or low readiness offers a lighter day: fewer sets or an easier run, same movements
@@ -958,7 +958,9 @@ Wave 4, race paces and the Sunday recap:
 - [ ] Clearly faster or slower runs offer new paces (`services/runPaces.ts`), from several runs, never one
 - [ ] Sunday recap: what got done, what changed, what is next; builds on `scheduleWeeklySummary`
 
-Ask first (Wave 1): is missed-day recovery free or Pro (recommended: free, since the app already promises it; Waves 2 to 4 Pro); does it reach plans already running (the earlier rule was new plans only; recommended: yes, because nothing changes without Accept); when does the card show (recommended: the next morning).
+Owner's answers (Wave 1, 2026-12-22): Pro only, free users just see "You missed X yesterday."; the coach has the owner's model as its face; plans already started are included; the card shows the next morning; it is one slim line with the suggestion, slides in once, and expands in place to answer; when the answer is to skip a session nothing shows on Home and the plan screen says why; a missed week with no race date repeats and the plan ends one week later.
+
+Wave 1 limits: Undo works the same day, on the phone that accepted. Swims, rides and circuits have no finish button, so they only count as missed if the person has logged one on that plan. A missed session never lands beside the other active plan's hard run or leg day, so busy weeks often say "skip it and carry on".
 
 Done when, per wave: its lines are true, the audit passes, screenshots given, owner signs off.
 
@@ -1178,6 +1180,8 @@ Rule: nothing leaves this list unless it was built (move it to a phase) or the o
 ### "Wow" feature ideas (owner asked 2026-12-11; ranked, not scheduled)
 - **Strength map of the body**: a body figure that glows by muscle readiness and recent volume; tap a muscle to get a workout for it. Muscle readiness data already exists in `AppContext`.
 - Adaptive workout mid-session: promoted, now Phase 46.
+- Run tab, seen 2026-12-22 while checking the Coach: the week label can move to the next week an evening early ("Week 3" on the last day of week 2; `app/(tabs)/run.tsx` week maths), and the Plan button is cut to "Pl…" when Modify shows.
+- Dev only: test-account saved data piles up under repeated `zeal_test_account::` prefixes on the simulator.
 - **Apple Watch app**: log sets and see rest from the wrist. Most requested, biggest build (see Phase 26 wearables).
 - **Ghost partner**: race your last run, or a friend's, as a dot on the live map. Pairs with Phase 29 friends.
 - **Year in review**: a "Wrapped"-style story of miles, lifts, PRs and streaks from the share-card engine; only pays off once a year.

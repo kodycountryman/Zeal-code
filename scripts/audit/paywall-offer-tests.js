@@ -51,4 +51,49 @@ test('without a trial, or without a price, nothing says free', () => {
     assert.doesNotMatch(Object.values(offerCopy(o)).join(' '), /free|trial/i);
   }
 });
+// ── The reminder before a trial is charged ──
+const { reminderDay, reminderDate } = req('services/trialReminder.ts');
+const now = new Date('2027-01-01T12:00:00Z');
+const trial = (over) => ({ periodType: 'TRIAL', willRenew: true, expirationDate: '2027-01-08T12:00:00Z', ...over });
+test('a 7-day trial reminds on day 5, three days before the charge', () => {
+  assert.strictEqual(reminderDay(7), 5);
+  assert.strictEqual(reminderDate(trial(), now).toISOString(), '2027-01-05T12:00:00.000Z');
+});
+test('a 3-day trial is too short for a reminder', () => {
+  assert.strictEqual(reminderDay(3), null);
+  assert.strictEqual(reminderDate(trial({ expirationDate: '2027-01-04T12:00:00Z' }), now), null);
+});
+test('no reminder once canceled, paying, or past the day', () => {
+  for (const e of [trial({ willRenew: false }), trial({ periodType: 'NORMAL' }), trial({ expirationDate: null }), undefined]) assert.strictEqual(reminderDate(e, now), null);
+  assert.strictEqual(reminderDate(trial(), new Date('2027-01-06T12:00:00Z')), null);
+});
+
+// ── The first week, for every Pro style, level and kind of gym ──
+const { firstWeek, firstWeekWorkout, dayTitle, DEFAULT_WEEK_STYLE, FIRST_WEEK_DAYS } = req('services/firstWeek.ts');
+const { PRO_STYLES } = req('services/proGate.ts');
+const GYMS = { none: {}, home: { dumbbells: 1, bench: 1 }, gym: { barbell: 1, squat_rack: 1, dumbbells: 1, bench: 1, cable_machine: 1, pull_up_bar: 1, kettlebell: 1 } };
+const quiet = (fn) => { const l = console.log; console.log = () => {}; try { return fn(); } finally { console.log = l; } };
+const person = (level, availableEquipment) => ({
+  restSlider: 0.5, availableEquipment, fitnessLevel: level, sex: 'female', specialLifeCase: '', specialLifeCaseDetail: '',
+  warmUp: true, coolDown: true, recovery: false, addCardio: false,
+});
+test('every style has a full, named week starting today', () => quiet(() => {
+  for (const style of PRO_STYLES) for (const level of ['beginner', 'intermediate', 'advanced']) for (const minutes of [30, 60, 90]) {
+    const days = firstWeek({ style, level, minutes, startDate: '2027-01-01' });
+    const at = `${style} ${level} ${minutes}`;
+    assert.strictEqual(days.length, FIRST_WEEK_DAYS, at);
+    assert.strictEqual(days[0].date, '2027-01-01', at);
+    assert.ok(days.every((d) => d.date < '2027-01-08'), at);
+    for (const [gym, equipment] of Object.entries(GYMS)) days.forEach((d, i) => {
+      const w = d.activity_type === 'run' ? null : firstWeekWorkout(d, i, person(level, equipment));
+      // A short Hyrox day is rounds of a run and one station.
+      if (w) assert.ok(w.workout.length >= (style === 'Hyrox' ? 2 : 3), `${at} ${gym} day ${i + 1}: ${w.workout.length} exercises`);
+      assert.notStrictEqual(dayTitle(d, w), 'Auto', at);
+    });
+  }
+}));
+test('the default week has both lifting and running', () => quiet(() => {
+  const days = firstWeek({ style: DEFAULT_WEEK_STYLE, level: 'beginner', minutes: 45, startDate: '2027-01-01' });
+  assert.ok(days.some((d) => d.activity_type === 'run') && days.some((d) => d.activity_type !== 'run'));
+}));
 console.log(`[paywall-offer] ${passed} passed`);

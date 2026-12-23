@@ -23,7 +23,8 @@ import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { WORKOUT_STYLE_COLORS, BRAND_ORANGE, SEMANTIC, WHITE, white, black, grey } from '@/theme/color';
 import { PHASE_DISPLAY_NAMES } from '@/services/planConstants';
 import type { WeekSchedule } from '@/services/planEngine';
-import { builderPlanMode, generateBuilderSchedule, getEventMilestones, handleMissedDays, scheduleEndDate } from '@/services/planEngine';
+import { useMissedNote } from '@/hooks/useCoach';
+import { builderPlanMode, generateBuilderSchedule, getEventMilestones, scheduleEndDate } from '@/services/planEngine';
 import type { PlanPhase } from '@/services/planConstants';
 import type { BuilderPlanInput } from '@/services/planEngine';
 import { eventDays, eventPlanFor } from '@/services/eventPlans';
@@ -298,25 +299,8 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
     return ctx.getTodayPrescription();
   }, [ctx, visible]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Missed day recovery recommendation
-  const missedRecovery = useMemo(() => {
-    if (!plan?.missedDays?.length) return null;
-    const total = plan.missedDays.length;
-    // Count consecutive days missed backwards from yesterday
-    const today = getTodayStr();
-    let consecutive = 0;
-    for (let i = 1; i <= total; i++) {
-      const d = new Date(today + 'T00:00:00');
-      d.setDate(d.getDate() - i);
-      const ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      if (plan.missedDays.includes(ds)) {
-        consecutive++;
-      } else {
-        break;
-      }
-    }
-    return handleMissedDays(total, consecutive);
-  }, [plan?.missedDays]);
+  // What the app will really do about missed days (services/planCoach.ts).
+  const missedDetail = useMissedNote(plan?.id);
 
   // ── 75 Hard progress data (only used when plan.is75Hard) ──
   const [selectedPhoto, setSelectedPhoto] = useState<{ uri: string; date: string } | null>(null);
@@ -487,7 +471,7 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
             tint={styleColor}
             stats={[
               { key: 'done', value: String(completedCount), label: 'done', color: SEMANTIC.success, detail: `${totalTrainingDays - completedCount} workouts to go before ${formatDateFull(plan.endDate)}.` },
-              { key: 'missed', value: String(missedCount), label: 'missed', color: missedCount ? SEMANTIC.danger : colors.textSecondary, detail: missedRecovery?.message ?? 'Nothing missed so far.' },
+              { key: 'missed', value: String(missedCount), label: 'missed', color: missedCount ? SEMANTIC.danger : colors.textSecondary, detail: missedDetail },
               { key: 'rate', value: `${onSchedule}%`, label: 'on schedule', color: styleColor, detail: `${completedCount} of the ${daysElapsedTraining} workouts planned up to today.` },
             ]}
           />

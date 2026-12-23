@@ -121,6 +121,10 @@ export interface WorkoutPlan {
   runDays?: number;
   /** Set when the plan came from the curated library (services/planLibrary): its days are fixed, so it is never regenerated. */
   curatedPlanId?: string;
+  /** The day the last Coach suggestion was answered (services/planCoach). Days missed before it are dealt with. */
+  coachAnsweredOn?: string;
+  /** Set when the Coach (or its undo) changes today's session, so today's workout is built again. */
+  todayChangedAt?: number;
 }
 
 export interface PlanGenerationProgress {

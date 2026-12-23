@@ -1,6 +1,6 @@
 // Which page the paywall opens on, so it leads with what the person tried to open.
 
-export const PAYWALL_PAGES = ['styles', 'plans', 'insights', 'more'] as const;
+export const PAYWALL_PAGES = ['week', 'styles', 'plans', 'insights', 'more'] as const;
 export type PaywallPage = (typeof PAYWALL_PAGES)[number];
 
 export interface PaywallTarget {
@@ -10,8 +10,8 @@ export interface PaywallTarget {
 }
 
 const PAGE_FOR_GATE: Record<string, PaywallPage> = {
-  workoutStyle: 'styles',
-  supersets: 'styles',
+  workoutStyle: 'week',
+  supersets: 'week',
   planBuilder: 'plans',
   runPlans: 'plans',
   run_plan: 'plans',

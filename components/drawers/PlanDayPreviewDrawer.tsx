@@ -16,8 +16,7 @@ import type { DayPrescription } from '@/services/planEngine';
 import { generateWorkoutAsync, enforceStyleGrouping } from '@/services/aiWorkoutGenerator';
 import { generateCoreFinisherFromEngine, type GeneratedWorkout, type WorkoutExercise } from '@/services/workoutEngine';
 import { planStamp } from '@/services/planLoad';
-import { formatPace } from '@/services/runTrackingService';
-import { METERS_PER_KM, METERS_PER_MILE } from '@/types/run';
+import { formatRunDistance, formatRunPace } from '@/services/planRunText';
 import { drawerNative } from '@/theme/drawer';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { showProGate } from '@/services/proGate';
@@ -67,23 +66,6 @@ function toTitle(value: string): string {
 function getLocalDateStr(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function formatRunDistance(miles: number | undefined, units: 'imperial' | 'metric'): string | null {
-  if (!miles || miles <= 0) return null;
-  if (units === 'metric') return `${((miles * METERS_PER_MILE) / METERS_PER_KM).toFixed(1)} km`;
-  return `${miles.toFixed(miles >= 10 && Number.isInteger(miles) ? 0 : 1)} mi`;
-}
-
-function formatRunPace(day: DayPrescription, units: 'imperial' | 'metric'): string | null {
-  if (!day.target_pace_min_sec_per_mile || !day.target_pace_max_sec_per_mile) return null;
-  if (units === 'metric') {
-    const min = day.target_pace_min_sec_per_mile * (METERS_PER_KM / METERS_PER_MILE);
-    const max = day.target_pace_max_sec_per_mile * (METERS_PER_KM / METERS_PER_MILE);
-    return min === max ? `${formatPace(min)}/km` : `${formatPace(min)}-${formatPace(max)}/km`;
-  }
-  if (day.target_pace_min_sec_per_mile === day.target_pace_max_sec_per_mile) return `${formatPace(day.target_pace_min_sec_per_mile)}/mi`;
-  return `${formatPace(day.target_pace_min_sec_per_mile)}-${formatPace(day.target_pace_max_sec_per_mile)}/mi`;
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────

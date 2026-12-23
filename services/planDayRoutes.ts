@@ -48,6 +48,30 @@ export async function setPlanDayRoute(key: string, routeId: string | null): Prom
   }
 }
 
+/** Moves the links of a plan's days when the days move, all at once. Returns the links as they were. */
+export async function movePlanDayRoutes(planId: string, moved: [from: string, to: string][]): Promise<Record<string, string>> {
+  await loadPlanDayRoutes();
+  const before = Object.fromEntries(Object.entries(map).filter(([key]) => key.startsWith(`${planId}_`)));
+  const next = { ...map };
+  for (const [from] of moved) delete next[`${planId}_${from}`];
+  for (const [from, to] of moved) if (before[`${planId}_${from}`]) next[`${planId}_${to}`] = before[`${planId}_${from}`];
+  await replaceAll(next);
+  return before;
+}
+
+/** Puts a plan's links back as they were. */
+export async function restorePlanDayRoutes(planId: string, before: Record<string, string>): Promise<void> {
+  await loadPlanDayRoutes();
+  const others = Object.fromEntries(Object.entries(map).filter(([key]) => !key.startsWith(`${planId}_`)));
+  await replaceAll({ ...others, ...before });
+}
+
+async function replaceAll(next: Record<string, string>): Promise<void> {
+  map = next;
+  emit();
+  await AsyncStorage.setItem(KEY, JSON.stringify(map)).catch(() => {});
+}
+
 export function usePlanDayRoutes(): Record<string, string> {
   return useSyncExternalStore(
     (l) => {

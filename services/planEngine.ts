@@ -4,7 +4,7 @@ import { paceTable, type RecentRun } from '@/services/runPaces';
 import { runDay, runLabel, runTypesForWeek, runWeekPlaces } from '@/services/runWorkouts';
 import { repTargetsByWeek, type RepTargets } from '@/services/planReps';
 import { eventDays, eventPlanFor, eventWeek, meetDay, meetSession, type EventPlan } from '@/services/eventPlans';
-import { type PlanGoal, type PlanPhase, type PlanLength, type ExperienceLevel, type PhaseWeek, type WeeklyTemplate, type RunType, type RunPlanConfig, type HybridSlot, eventTaperWeeks, RUN_PLAN_CONFIGS, isRunPlanGoal, buildHybridWeeklyTemplate, HYBRID_STRENGTH_ROTATIONS, getPhaseStructure, EXPERIENCE_MODIFIERS, REST_DAY_SUGGESTIONS, EVENT_SPECIFIC_MODIFICATIONS, VOLUME_GUARDRAILS, MISSED_DAY_RULES } from '@/services/planConstants';
+import { type PlanGoal, type PlanPhase, type PlanLength, type ExperienceLevel, type PhaseWeek, type WeeklyTemplate, type RunType, type RunPlanConfig, type HybridSlot, eventTaperWeeks, RUN_PLAN_CONFIGS, isRunPlanGoal, buildHybridWeeklyTemplate, HYBRID_STRENGTH_ROTATIONS, getPhaseStructure, EXPERIENCE_MODIFIERS, REST_DAY_SUGGESTIONS, EVENT_SPECIFIC_MODIFICATIONS, VOLUME_GUARDRAILS } from '@/services/planConstants';
 
 
 export interface DayPrescription {
@@ -1000,39 +1000,6 @@ export function generateBuilderSchedule(input: BuilderPlanInput): GeneratedPlanS
     schedule = generatePlanSchedule(dated);
   }
   return input.raceDate ? schedule : startOnFirstSession(schedule, startDate);
-}
-
-export interface MissedDayResult {
-  action: 'slide_forward' | 'resume' | 'repeat_week' | 'restart_phase';
-  message: string;
-}
-
-export function handleMissedDays(
-  missedDayCount: number,
-  missedConsecutiveDays: number,
-): MissedDayResult {
-  if (missedConsecutiveDays >= MISSED_DAY_RULES.restart_phase_threshold_days) {
-    return {
-      action: 'restart_phase',
-      message: 'You\'ve missed 2+ weeks. Consider restarting the current phase to rebuild momentum.',
-    };
-  }
-  if (missedConsecutiveDays >= MISSED_DAY_RULES.repeat_week_threshold_days) {
-    return {
-      action: 'repeat_week',
-      message: 'Full week missed. This week will be repeated to maintain your progress.',
-    };
-  }
-  if (missedDayCount >= MISSED_DAY_RULES.resume_threshold) {
-    return {
-      action: 'resume',
-      message: '3+ days missed. Resuming at your next scheduled session — no cramming.',
-    };
-  }
-  return {
-    action: 'slide_forward',
-    message: 'Missed day will slide forward. Your split order is preserved.',
-  };
 }
 
 export function getEventMilestones(
