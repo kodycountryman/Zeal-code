@@ -24,6 +24,8 @@ export interface CoachPlan {
   raceDate?: string;
   /** The day the last suggestion was answered. Anything missed before it has been dealt with. */
   coachAnsweredOn?: string;
+  /** Days marked on the Travel screen as impossible: nothing is moved onto them. */
+  trip?: { daysOff: string[] };
 }
 
 export interface CoachInput {
@@ -41,7 +43,7 @@ export interface CoachInput {
   gentle?: boolean;
 }
 
-export type CoachKind = 'move' | 'drop' | 'repeat_week' | 'pick_up' | 'restart_phase' | 'carry_on';
+export type CoachKind = 'move' | 'drop' | 'repeat_week' | 'pick_up' | 'restart_phase' | 'carry_on' | 'paces';
 
 export interface CoachChange {
   name: string;
@@ -70,8 +72,8 @@ const MOVE_WITHIN = 6;
 const FULL_WEEK_FROM = 4;
 
 const utc = (date: string) => { const [y, m, d] = date.split('-').map(Number); return Date.UTC(y, m - 1, d); };
-const addDays = (date: string, n: number) => new Date(utc(date) + n * DAY_MS).toISOString().slice(0, 10);
-const daysBetween = (a: string, b: string) => Math.round((utc(b) - utc(a)) / DAY_MS);
+export const addDays = (date: string, n: number) => new Date(utc(date) + n * DAY_MS).toISOString().slice(0, 10);
+export const daysBetween = (a: string, b: string) => Math.round((utc(b) - utc(a)) / DAY_MS);
 const dayOfWeek = (date: string) => new Date(utc(date)).getUTCDay();
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'];
 const NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -90,7 +92,7 @@ export const sessionName = (d: DayPrescription) => d.session_type || d.style || 
 export const isEventDay = (d: DayPrescription) =>
   !!d.event_milestone || d.run_type === 'race' || d.curated_effort === 'Race' || /^race day|^century ride|^gran fondo/i.test(d.session_type);
 
-const isRun = (d: DayPrescription) => d.activity_type === 'run';
+export const isRun = (d: DayPrescription) => d.activity_type === 'run';
 const isLift = (d: DayPrescription) => !d.is_rest && !isRun(d) && d.activity_type !== 'cross_train';
 /** Swims, rides, bricks and circuits have no finish button, so not seeing one is not a missed day. */
 const cannotTell = (d: DayPrescription) => d.activity_type === 'cross_train' && d.curated_kind !== 'walk';
@@ -138,9 +140,9 @@ export function importance(d: DayPrescription): number {
 
 // ── Schedule helpers ────────────────────────────────────
 
-const daysOf = (s: GeneratedPlanSchedule) => s.weeks.flatMap((w) => w.days);
+export const daysOf = (s: GeneratedPlanSchedule) => s.weeks.flatMap((w) => w.days);
 
-function rest(slot: DayPrescription, why: string): DayPrescription {
+export function rest(slot: DayPrescription, why: string): DayPrescription {
   return {
     day_of_week: slot.day_of_week, week_number: slot.week_number, date: slot.date, phase: slot.phase, style: '', session_type: '',
     target_duration: 0, volume_modifier: 0, intensity_modifier: 0, is_rest: true, rest_suggestion: why, notes: 'Rest day',
@@ -149,11 +151,11 @@ function rest(slot: DayPrescription, why: string): DayPrescription {
 }
 
 /** A session, on another day. */
-const onDay = (session: DayPrescription, slot: Pick<DayPrescription, 'date' | 'day_of_week' | 'week_number'>): DayPrescription => ({
+export const onDay = (session: DayPrescription, slot: Pick<DayPrescription, 'date' | 'day_of_week' | 'week_number'>): DayPrescription => ({
   ...session, date: slot.date, day_of_week: slot.day_of_week, week_number: slot.week_number,
 });
 
-function rebuild(s: GeneratedPlanSchedule, weeks: WeekSchedule[]): GeneratedPlanSchedule {
+export function rebuild(s: GeneratedPlanSchedule, weeks: WeekSchedule[]): GeneratedPlanSchedule {
   const days = weeks.flatMap((w) => w.days);
   return {
     ...s, weeks,
@@ -166,13 +168,13 @@ function rebuild(s: GeneratedPlanSchedule, weeks: WeekSchedule[]): GeneratedPlan
 const isEasing = (w: WeekSchedule) => w.is_deload || w.phase === 'deload' || w.phase === 'taper';
 const hasEvent = (w: WeekSchedule) => w.days.some(isEventDay);
 
-function longestStreak(training: boolean[]): number {
+export function longestStreak(training: boolean[]): number {
   let best = 0; let run = 0;
   for (const t of training) { run = t ? run + 1 : 0; best = Math.max(best, run); }
   return best;
 }
 
-function busiestWeek(training: boolean[]): number {
+export function busiestWeek(training: boolean[]): number {
   let best = 0;
   for (let i = 0; i < training.length; i++) best = Math.max(best, training.slice(i, i + WEEK).filter(Boolean).length);
   return best;
@@ -315,6 +317,7 @@ function moveSessions(input: CoachInput, now: Situation): CoachSuggestion {
       return;
     }
     const slot = slots[i];
+    if (slot.is_rest && input.plan.trip?.daysOff.includes(slot.date)) { fill(i + 1, [...placed, null], c, left, dropped); return; }
     if (locked(slot)) { fill(i + 1, [...placed, slot], c, left, dropped); return; }
     left.forEach((d, k) => fill(i + 1, [...placed, d], c, left.slice(k + 1), dropped));
     for (let skip = 0; c + skip < total; skip++) {

@@ -44,7 +44,6 @@ import {
   cancelDailyReminder,
   scheduleStreakReminder,
   cancelStreakReminder,
-  scheduleWeeklySummary,
   cancelWeeklySummary,
   type NotifPermissionStatus,
 } from '@/services/notificationService';
@@ -402,8 +401,8 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
         else void cancelStreakReminder();
       }
       if (key === 'weeklySummaryEnabled') {
-        if (value) void scheduleWeeklySummary({ workouts: 0, hoursStr: '0h', sets: 0 });
-        else void cancelWeeklySummary();
+        // Turning it on is picked up by hooks/useWeekRecap, which knows this week's numbers.
+        if (!value) void cancelWeeklySummary();
       }
       return updated;
     });

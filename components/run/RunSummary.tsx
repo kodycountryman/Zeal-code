@@ -6,7 +6,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { GroupedSection, MenuRow, NotesRow } from '@/components/drawers/GroupedList';
-import { RUN_TYPE_OPTIONS } from '@/constants/runTypes';
+import { RECORD_LABEL, RUN_TYPE_OPTIONS } from '@/constants/runTypes';
 import { drawerNative } from '@/theme/drawer';
 import { space, radiusStep, radius } from '@/theme/shape';
 import { text } from '@/theme/type';
@@ -16,12 +16,13 @@ import { computeHRZones, formatZoneDuration } from '@/utils/hrZones';
 import HeartRateSections from '@/components/health/HeartRateSections';
 import { useMaxHeartRate } from '@/components/health/useSessionHeart';
 import RouteReview from '@/components/run/RouteReview';
+import { FlyoverButton } from '@/components/run/FlyoverPlayer';
 import ElevationChart from '@/components/run/ElevationChart';
 import IntervalSplits from '@/components/run/IntervalSplits';
 import PaceChart from '@/components/run/PaceChart';
 import HeartRateChart from '@/components/run/HeartRateChart';
 import { DrawerLookContext } from '@/components/drawers/drawerLook';
-import { RunLog, RunPRType, RunType, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
+import { RunLog, RunType, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
 import { FONT, TYPE_SIZE } from '@/theme/type';
 import { withAlpha, ON_ACCENT } from '@/theme/color';
@@ -166,6 +167,7 @@ export default function RunSummary({
         {log.route.length >= 2 ? (
           <View style={styles.mapCard}>
             <RouteReview route={log.route} splits={log.splits} units={units} height={250} />
+            <FlyoverButton log={log} />
           </View>
         ) : null}
 
@@ -350,17 +352,6 @@ export default function RunSummary({
     </DrawerLookContext.Provider>
   );
 }
-
-const RECORD_LABEL: Record<RunPRType, string> = {
-  fastest_mile: 'Fastest mile',
-  fastest_5k: 'Fastest 5K',
-  fastest_10k: 'Fastest 10K',
-  fastest_half_marathon: 'Fastest half marathon',
-  fastest_marathon: 'Fastest marathon',
-  longest_distance: 'Longest run',
-  longest_duration: 'Longest time',
-  highest_elevation_gain: 'Most climbing',
-};
 
 const styles = StyleSheet.create({
   container: { gap: 0 },

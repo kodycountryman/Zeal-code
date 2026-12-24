@@ -28,12 +28,13 @@ The app is feature-rich; the goal now is that it looks and works the same for ev
 | 2c | **43. Focus mode set bar, finish and last-workout weights** (owner-promoted 2026-12-20) | **SIGNED OFF** (2026-12-22) | Owner asked for it before the next TestFlight build; design signed off in `design/focus-mode-redesign.html` |
 | 2d | **44. Finish the paywall** (planned 2026-12-22) | **ACTIVE** · Wave 1 | Two fixes must ship with the next App Store release: a used-up trial still offers 7 free days, and the price is typed in |
 | 2e | **45. Coach: a plan that changes when life does** (planned 2026-12-22) | PLANNED, 4 waves | The stand-out feature. Wave 1 also makes good on what the plan screen already says about missed days |
+| 2g | **47. Fun Mode** (owner-promoted 2026-12-23, ahead of 46) | NEXT, 4 waves | A second look for the whole app behind a switch in Settings; Pro, with a preview |
 | 2f | **46. Change a workout midway** (planned 2026-12-22) | PLANNED | Same idea as 45, inside one session |
 | 2b | **42. First-time walkthrough (spotlight tours)** (owner-promoted 2026-12-16) | **SIGNED OFF** | New users need to be taught each tab; owner asked for it as the next phase |
 | 3 | Sign-off pass (no new work): Phase 28 guided runs, Phase 33 Health import, Phase 20B, Phase 23R voice, Phase 35 (tentative) | WAITING | Needs a real phone, outdoors for 28 |
 | 4 | 36. Remodel the finish screens and Insights (was 34) | PLANNED | Restyle once, after glass is settled |
 | 5 | **38. Live Activity and Dynamic Island, finish and prove it** (was 31) | PAUSED during Project 2 (Phase 37 deleted) | Artboards first, then Swift; needs a real phone to sign off |
-| 6 | 39. Run Replay video (was 32) | LATER | After 38; proposed 2026-12-22 to follow 46 (owner to confirm) |
+| 6 | 39. Run Replay video (was 32) | BUILT, WAITING on sign-off | Owner moved it ahead of 46 on 2026-12-23; phone check open |
 | Project 2 | **Friends and Community** (was Phase 29): its own project with its own phases, see "Project 2" at the bottom | **ACTIVE** · P2-2c | Opt-in pilot identities and friend connections. |
 | Dates | 22. iOS 27 SDK (Apple rejects iOS 26 SDK builds from April 2027); 24. Android release (after 29 and 30, so Android ships looking right); 25. Exercise art (alongside); Project 3 (was 26) Wearables; 27. Plans overhaul | LATER | Slot in by date, not by number |
 
@@ -927,7 +928,7 @@ Owner's answers (2026-12-22): the week goes first, before styles; Hybrid (liftin
 Done when: every line above seen on the simulator as a free user; trial and no-trial checked with sandbox accounts on a phone; `tsc`, `audit:theme`, `audit:drawers`, `check:release` pass.
 
 ### Phase 45: Coach, a plan that changes when life does
-Status: **ACTIVE** (2026-12-22). Wave 1 **signed off 2026-12-22**. Wave 2 **dropped 2026-12-23**. Wave 3 is next. One wave at a time, questions before each.
+Status: **ACTIVE** (2026-12-22). Wave 1 **signed off 2026-12-22**. Wave 2 **dropped 2026-12-23**. Waves 3 and 4 **built together 2026-12-23** (owner's request), waiting for sign-off. Questions before each wave.
 
 Why: Zeal has lifting, running, race dates, muscle readiness, injuries and equipment in one place, but a started plan barely reacts. On a missed day `handleMissedDays` (`services/planEngine.ts`) returns "will slide forward" or "will be repeated"; `ActivePlanDrawer` shows the sentence and no code was found that moves anything.
 
@@ -951,13 +952,19 @@ Wave 2, tired days: **DROPPED** (owner, 2026-12-23). The app can't know when som
 - [x] Removed the automatic lighter day that already existed (`services/adaptivePlanOverride.ts`): it cut a plan lifting day to about 60% of its sets when any muscle was under 50% ready or the last five workouts averaged 7.5 or more effort, and normal Home never said so. Scheduled easy weeks stay. The small adjustment from the effort people rate themselves (`stage8FeedbackAdjustment`, 10% fewer or 5% more sets) stays
 
 Wave 3, travel:
-- [ ] "Away until Sunday" with a gym type rebuilds only those days, then returns to the normal gym
+- [x] "Away until Sunday" with a gym type rebuilds only those days, then returns to the normal gym (`services/planTrip.ts`, `hooks/useTravel.ts`, `TravelDrawer`)
+- [x] Days you can't train: those sessions move to a day that fits, or are skipped. The screen shows every change before it is saved, and End trip now puts back what is still ahead
 
 Wave 4, race paces and the Sunday recap:
-- [ ] Clearly faster or slower runs offer new paces (`services/runPaces.ts`), from several runs, never one
-- [ ] Sunday recap: what got done, what changed, what is next; builds on `scheduleWeeklySummary`
+- [x] Clearly faster or slower runs offer new paces (`services/runPaces.ts`), from several runs, never one
+- [x] Sunday recap: what got done, what changed, what is next; builds on `scheduleWeeklySummary`, which now carries the week's real numbers (it always sent the empty message before)
+- [ ] On a phone: the Sunday 7 pm notification arrives and tapping it opens the recap (the simulator has notifications off for the app)
 
 Owner's answers (Wave 1, 2026-12-22): Pro only, free users just see "You missed X yesterday."; the coach has the owner's model as its face; plans already started are included; the card shows the next morning; it is one slim line with the suggestion, slides in once, and expands in place to answer; when the answer is to skip a session nothing shows on Home and the plan screen says why; a missed week with no race date repeats and the plan ends one week later.
+
+Owner's answers (Waves 3 and 4, 2026-12-23): Travel starts from the plan screen only, and Home shows a slim line while away; people mark the days they can't train; new paces change training runs only and the race goal stays; the recap is a Home card from Sunday 5 pm through Monday, plus the Sunday notification when Weekly Summary is on.
+
+Wave 3 and 4 limits: with 3 or 4 sessions a week about 70% of single days off find a new day, with 5 or 6 most are skipped. New paces need three hard runs (tempo, threshold, intervals) in a row at least 3% off the plan, change by 5% at most, and stay quiet in the last 14 days before a race. Library run plans have no target paces, so they never get a pace card. Easy runs and runs typed in by hand don't count.
 
 Wave 1 limits: Undo works the same day, on the phone that accepted. Swims, rides and circuits have no finish button, so they only count as missed if the person has logged one on that plan. A missed session never lands beside the other active plan's hard run or leg day, so busy weeks often say "skip it and carry on".
 
@@ -975,6 +982,56 @@ Status: **PLANNED** (2026-12-22, promoted from the "Wow" ideas).
 Ask first: where the button lives (the settings button is hidden during a workout on purpose), and free or Pro.
 
 Done when: each choice seen in both modes, the new length lands within 10% of the time asked, tests cover it, `tsc` and the UI audits pass.
+
+### Phase 47: Fun Mode
+Status: **NEXT** (owner, 2026-12-23: before Phase 46). Not started. Questions before each wave.
+
+Goal: a switch in Settings that swaps the app into the "one line" look. One glowing line runs through every screen: a heartbeat on Home, the barbell on Train, the road on Run. Off, the app looks exactly as it does today.
+
+Board: https://claude.ai/artifact/1gCuLscahfk3HDjn82nFJR (three tabs, workout list, focus, run in progress). Design only, drawn 2026-12-23.
+
+Owner decisions (2026-12-23):
+- The three tabs come first, then the workout and run in progress.
+- Full moving 3D: the lifter does the rep.
+- Pro. Free users can see a preview in Settings.
+- Goes before Phase 46.
+
+Checked before planning (2026-12-23):
+- The squat, deadlift and bench files in the Animation Studio share one body and one 56-bone skeleton, each with a 3 second loop. So the app needs one lifter and a small motion file per exercise. Curl, overhead press and row have files too, not opened yet.
+- The body is about 200,000 triangles. It has to be slimmed for a phone, from a copy; the studio originals are never changed.
+- The flyover module (Phase 39) already draws live 3D light on iPhone, so its approach can be reused.
+
+Rules for every wave:
+- A look, not a second app: same data, same buttons, same logic. Nothing is reachable in one look and missing in the other (Advent banner, daily verse, Warm-Up, weekly history all keep a place).
+- Starting, logging and finishing never wait on the 3D. If a scene fails to load, the normal screen shows.
+- Always dark while on. Reduce Motion and Low Power Mode show a still scene. Scenes stop drawing when they are off screen.
+- An exercise without its own motion shows the lifter standing with the right muscles lit, never the wrong lift.
+- Only animations the owner has approved ship.
+- iPhone first. Android and older builds do not show the switch.
+- Colors, type and spacing come from `@/theme`; new values go there.
+
+Wave 1, the switch and Train:
+- [ ] Settings > App > Fun Mode: a switch for Pro, a preview for free users, remembered after a restart
+- [ ] Slimmed lifter and the first motions, with the size they add to the app written down
+- [ ] Native 3D view: the lifter moves, worked muscles glow, the lifter turns around for back muscles
+- [ ] Train: exercises as plates, tap one to change the lift, Start, Plan, Shuffle, Edit and Warm-Up all work
+- [ ] Speed, heat and battery checked on a real phone before Wave 2 starts
+
+Wave 2, Home and Run:
+- [ ] Home: past weeks as ridges from real training history, today as the big beat, everything else on Home still there
+- [ ] Run: the week's miles as the road, lit as far as you have run, with the runs still to come as stops
+- [ ] The line stays joined when swiping between tabs, with the dock as it is today
+
+Wave 3, workout in progress:
+- [ ] Focus: the bar loads the real plates, the muscle warms up each set, rest countdown
+- [ ] List: the winding heartbeat line, one beat per set, with single sets still editable
+- [ ] Dumbbells, machines, bodyweight, supersets, circuits and timed formats each have a layout
+
+Wave 4, run in progress:
+- [ ] The road drawn from the real route as you run, with splits and the finish
+- [ ] Battery test on a real outdoor run; if it costs too much, a lighter version ships instead
+
+Done when, per wave: its lines are true, Fun Mode off matches today's screens (before and after screenshots), `tsc`, `audit:theme`, `audit:drawers`, `audit:runs` and `test:community` pass, and the owner signs off.
 
 ### Apple Watch before Amazfit? (open question, 2026-12-22)
 The owner chose Amazfit first on 2026-12-18 and that stands. Suggestion to weigh before P3-1 starts: Amazfit suits the owner's own watch, but more iPhone customers are likely to wear an Apple Watch, and it talks to the phone directly with no cloud step. Both use the same plan and log contract, so P3-0 work is not wasted either way.
@@ -1012,24 +1069,34 @@ Done when:
 - [ ] Accent matches the app; `tsc` and `check:release` pass
 
 ### Phase 39: Run Replay (shareable flyover video) (was 32)
-Status: **PLANNED** (spec approved in questions 2026-12-11; build not started)
+Status: **BUILT, WAITING on sign-off** (owner asked for it 2026-12-23, ahead of Phase 46; phone check still open)
 
-Goal: after a run, a short animated 3D flyover of the route, the line colored by pace, stats counting up, exported as a video to share.
+Goal: after a run, a short 3D flyover of the route, the line colored by pace, stats counting up, saved as a video to share.
 
-Plan:
-- Replay screen from the run summary: camera follows the route (Apple Maps 3D camera via `react-native-maps` `animateCamera`, pitch and heading from the route), line drawn progressively in the route colors; pace colors from splits.
-- Stats overlay (distance, time, pace, elevation) driven by the same timeline; "zeal+" mark; hero stat at the end.
-- Export: record the replay to an MP4 (screen-record the view on a fixed timeline, or render frames and encode with a native module); then the share sheet. Reuses the Phase 30 share viewer for the card around it.
-- Settings: speed (15 / 30 / 60 s), map style, show or hide stats.
-- Open question: Apple Maps 3D on iOS needs a real device to look right; the simulator world view is flat. Imported Health runs with a route can replay too (Phase 23E routes).
-- Risks: reliable frame capture of a native map view (may need `ReplayKit` or snapshots per frame); video encoding time on older phones; long runs need route thinning.
+Owner decisions (2026-12-23):
+- Look: **Light trail**. A dark satellite world where the run burns across as a wall of light. Height is the hills, color is the pace, and the ground lights up where you have been. This is the only look, so the planned "map style" setting is dropped.
+- Privacy: the saved video leaves out the first and last 1/8 mile by default, with a switch to show them. In the app you always see the whole run. The totals stay the whole run.
+- Free for everyone. Every video carries the zeal+ mark (the plus follows the app's brand color).
+- Opened from a Flyover button on the map in every run summary, and it is the first page when you tap Share.
+
+Built 2026-12-23:
+- `modules/zeal-flyover` (new native iOS module): draws the scene itself (SceneKit and Metal over Apple satellite pictures) instead of filming the map, so the player and the video show the same frames and a slow phone never drops one. The sky follows the time of day of the run.
+- Each mile sends up a beam with its split, the fastest mile is gold, and the closing shot shows the whole route with the totals and any record.
+- Player: play, pause, replay, drag to any moment, a tap you feel at each mile. Reduce Motion opens on the finished route.
+- Video: 1080 x 1920, 15 / 30 / 60 seconds, numbers on or off, progress and Cancel, then the share sheet.
+- Laps on a track dim so they do not wash out. No connection: a drawn grid replaces the satellite pictures.
+- Tests: `scripts/audit/flyover-tests.js` (12), part of `audit:runs`.
+
+Seen on the simulator with made-up runs: road loop, hills, track laps, a rough 40-point route. A 15 second video took about 25 seconds to make and is 19 MB.
+
+Still open (needs a phone and a new build): speed on a real phone, sending to Messages, a real recorded run. iPhone only for now; Android and older builds show no button.
 
 Done when:
-- [ ] Replay plays for a run with a route (screenshots or screen recording)
-- [ ] Line colored by pace; stats overlay matches the run
-- [ ] Export makes a playable MP4 that shares to Photos and Messages
-- [ ] Runs without a route show no replay button
-- [ ] `tsc`, `audit:theme`, `audit:drawers` pass
+- [x] Replay plays for a run with a route (screenshots)
+- [x] Line colored by pace; stats overlay matches the run
+- [ ] Export makes a playable MP4 that shares to Photos (done on the simulator) and Messages (needs a phone)
+- [x] Runs without a route show no replay button
+- [x] `tsc`, `audit:theme`, `audit:drawers` pass
 
 ### Phase 33: Apple Health import review and All Activity
 Status: **BUILT, WAITING on sign-off** (owner asked for it 2026-12-12; real Health data check still open)
@@ -1165,6 +1232,8 @@ Done when:
 ### A fleet of earnable badges (owner asked 2026-12-13)
 - [x] **Screen freeze on Home, fixed 2026-12-23** (owner asked). Two monthly medals earned at once plus the Welcome sheet: the second medal opened while the first was closing over the sheet, iOS dropped it, and an invisible screen blocked every touch. Medals now share one screen, and medals and the Welcome sheet wait for each other
 - [x] **Train hidden during a run, 2026-12-23** (owner asked). A live run shows Home and Run; Home's swipe to Train is off too. Train stays if a workout is also going. Community guard updated in `test:community`
+- [ ] The run summary shows the "Most climbing" record in miles (0.04 mi) instead of feet; found 2026-12-23, there before Phase 39
+- [ ] `npm run audit:warmup` fails on one of 2,160 workouts (bodybuilding Arms, 30 min: Ankle Circles in the warm-up); it already failed before Phase 45 Wave 3
 - [ ] `npm run audit:surfaces` fails since the paywall redesign: `components/paywall/PaywallPages.tsx` draws `GlassEdge` directly (always dark there, so `SurfaceLayers`, which follows the theme, isn't a drop-in)
 - Today badges come only from Advent Run and plan medals, so the Profile Badges card is nearly empty outside December. Idea: bronze, silver and gold tiers using the existing medal art for:
   - Streaks (7, 30, 100, 365 days) and lifetime distance (25, 100, 500, 1,000 mi)

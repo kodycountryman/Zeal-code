@@ -1,4 +1,5 @@
 import "@/lib/errorHandlerInit"; // must be first — patches ErrorUtils before lazy imports
+import { useRecapOpen } from '@/hooks/useWeekRecap';
 import "@/services/testAccount/boot"; // test account (dev only, off by default): isolates storage before anything reads it
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useRouter, useSegments } from "expo-router";
@@ -61,6 +62,7 @@ const isExpoGo = Constants.executionEnvironment === 'storeClient';
 
 function NotificationHandler() {
   const { adjustRestTimer, cancelRestTimer } = useWorkoutTracking();
+  const router = useRouter();
   const hasInitialized = useRef(false);
 
   useEffect(() => {
@@ -76,6 +78,8 @@ function NotificationHandler() {
 
     let responseSub: { remove: () => void } | null = null;
 
+    const openRecap = () => { useRecapOpen.getState().set(true); router.navigate('/(tabs)'); };
+
     (async () => {
       try {
         const Notifications = await import('expo-notifications');
@@ -87,8 +91,15 @@ function NotificationHandler() {
             adjustRestTimer(-15);
           } else if (actionId === ACTION_PLUS_15) {
             adjustRestTimer(15);
+          } else if (response.notification.request.content.data?.type === 'weekly_summary') {
+            openRecap();
           }
         });
+        // The tap that started the app can arrive before the listener does.
+        if (Notifications.getLastNotificationResponse()?.notification.request.content.data?.type === 'weekly_summary') {
+          Notifications.clearLastNotificationResponse();
+          openRecap();
+        }
       } catch (e) {
         __DEV__ && console.log('[NotifHandler] Notification error:', e);
       }
@@ -97,7 +108,7 @@ function NotificationHandler() {
     return () => {
       responseSub?.remove();
     };
-  }, [adjustRestTimer, cancelRestTimer]);
+  }, [adjustRestTimer, cancelRestTimer, router]);
 
   return null;
 }

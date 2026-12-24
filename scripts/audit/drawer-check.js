@@ -28,6 +28,7 @@ const RULES = [
       'components/run/ExpandedMapModal.tsx': [1, 'full-screen interactive map, not a sheet'],
   'components/run/RoutePlannerModal.tsx': [1, 'full-screen route planner map, not a sheet'],
       'components/run/RouteReview.tsx': [1, 'full-screen map of a finished run, not a sheet'],
+      'components/run/FlyoverPlayer.tsx': [1, 'full-screen flyover player, not a sheet'],
       'components/ui/PopupCard.tsx': [1, 'the shared centered pop-up'],
       'components/share/ShareViewer.tsx': [1, 'full-screen share viewer'],
       'components/medals/MonthlyMedalShowcase.tsx': [1, 'full-screen earned medal, not a sheet'],

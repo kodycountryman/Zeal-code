@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { planGear } from '@/services/planTrip';
 import { View, StyleSheet, ActivityIndicator } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
@@ -138,12 +139,14 @@ export default function PlanDayPreviewDrawer({ visible, onClose, onClosePlan, da
           return;
         }
 
+        const gear = planGear(ctx.activePlan, ctx.selectedEquipment, day.date);
         const params = {
           style: day.style,
           split: day.session_type,
           targetDuration: day.target_duration,
           restSlider: ctx.restBetweenSets,
-          availableEquipment: ctx.activePlan?.equipment ?? ctx.selectedEquipment,
+          availableEquipment: gear.equipment,
+          travel: gear.travel,
           fitnessLevel: ctx.fitnessLevel,
           sex: ctx.sex,
           specialLifeCase: ctx.specialLifeCase,

@@ -1,0 +1,11 @@
+{
+  "name": "zeal-flyover",
+  "version": "1.0.0",
+  "description": "3D light-trail flyover of a run, played live and saved as a video (SceneKit)",
+  "main": "src/index.tsx",
+  "types": "src/index.tsx",
+  "peerDependencies": {
+    "expo": "*",
+    "expo-modules-core": "*"
+  }
+}

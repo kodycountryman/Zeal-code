@@ -48,7 +48,7 @@ import RestTimerPill from '@/components/RestTimerPill';
 import PartnerRestPill from '@/components/PartnerRestPill';
 import { usePartnerStore, usePartnerSession, startPartnerRest } from '@/services/partners';
 import WalkthroughMode from '@/components/WalkthroughMode';
-import { withOwnedWeights } from '@/services/equipment';
+import { planGear } from '@/services/planTrip';
 import { getExerciseTrackingType } from '@/services/exerciseTracking';
 import { isWarmupIndex, warmupSetIndex, warmupSlot, WARMUP_REST_SECONDS } from '@/services/warmupSets';
 import { CALORIES_VALUES, DISTANCE_VALUES_METERS, restAfterSet, exerciseRest, isTrainDay, nextPlannedSession as nextPlannedSessionFor, nextTrainSession } from '@/services/workoutSession';
@@ -1290,9 +1290,10 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     const prescription = (!ov && !style && !lm && hasPlan) ? todayPrescription : null;
 
     // Use plan's stored equipment if generating a plan workout, otherwise user's global settings
-    const effectiveEquipment = (prescription && hasPlan)
-      ? (ctx.activePlan?.equipment ? withOwnedWeights(ctx.activePlan.equipment, ctx.selectedEquipment) : ctx.selectedEquipment)
-      : ctx.selectedEquipment;
+    // (or the trip's, while traveling).
+    const { equipment: effectiveEquipment, travel } = (prescription && hasPlan)
+      ? planGear(ctx.activePlan, ctx.selectedEquipment, prescription.date)
+      : { equipment: ctx.selectedEquipment, travel: false };
 
     const params = {
       style: effectiveStyle,
@@ -1300,6 +1301,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
       targetDuration: effectiveDuration,
       restSlider: effectiveRest,
       availableEquipment: effectiveEquipment,
+      travel,
       fitnessLevel: ctx.fitnessLevel,
       sex: ctx.sex,
       specialLifeCase: ctx.specialLifeCase,

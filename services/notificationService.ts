@@ -269,6 +269,8 @@ export async function scheduleWeeklySummary(stats: {
   runDistanceStr?: string;
   /** Pre-formatted average pace, e.g. "8:42/mi" — omit if no runs */
   avgPaceStr?: string;
+  /** With an active plan: "4 of 5 sessions done". */
+  planStr?: string;
 }): Promise<void> {
   const Notifications = await getNotificationsModule();
   if (!Notifications) return;
@@ -277,7 +279,8 @@ export async function scheduleWeeklySummary(stats: {
 
     const now = new Date();
     const dayOfWeek = now.getDay();
-    const daysUntilSunday = dayOfWeek === 0 ? 7 : 7 - dayOfWeek;
+    // On a Sunday before 7 pm it is still today.
+    const daysUntilSunday = dayOfWeek === 0 ? (now.getHours() < 19 ? 0 : 7) : 7 - dayOfWeek;
     const nextSunday = new Date(now);
     nextSunday.setDate(now.getDate() + daysUntilSunday);
     nextSunday.setHours(19, 0, 0, 0);
@@ -288,7 +291,9 @@ export async function scheduleWeeklySummary(stats: {
     const hasStrength = stats.workouts > 0;
     const hasRuns = (stats.runs ?? 0) > 0;
     let body: string;
-    if (hasStrength && hasRuns) {
+    if (stats.planStr) {
+      body = `${stats.planStr}${hasRuns ? ` · ${stats.runDistanceStr} run` : ''}. Tap for your recap.`;
+    } else if (hasStrength && hasRuns) {
       const runFragment = stats.avgPaceStr
         ? `${stats.runs} run${stats.runs !== 1 ? 's' : ''} · ${stats.runDistanceStr} · ${stats.avgPaceStr}`
         : `${stats.runs} run${stats.runs !== 1 ? 's' : ''} · ${stats.runDistanceStr}`;

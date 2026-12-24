@@ -11,7 +11,9 @@ import { saveSessionToHealth } from '@/services/healthSync';
 import type { HealthPatch } from '@/services/healthMerge';
 import { generateWorkoutAsync } from '@/services/aiWorkoutGenerator';
 import { generateWorkout, generateCoreFinisherFromEngine } from '@/services/workoutEngine';
-import { weightCapFor, withOwnedWeights, type EquipmentSelection } from '@/services/equipment';
+import { weightCapFor, type EquipmentSelection } from '@/services/equipment';
+import type { WorkoutPlan } from '@/context/AppContext';
+import { planGear, tripOn } from '@/services/planTrip';
 import { buildTrainingLog, buildFeedbackData } from '@/services/feedbackProjection';
 import { PRO_STYLES_SET } from '@/services/proGate';
 import { useSubscription } from '@/context/SubscriptionContext';
@@ -300,9 +302,15 @@ function getRoundingStep(exercise: WorkoutExercise): number {
 
 const BODY_SUPPORT = new Set<string>(['bodyweight', 'pull_up_bar', 'dip_station']);
 
+/** What's within reach today: the trip's equipment while traveling. */
+function gearToday(plan: WorkoutPlan | null, own: EquipmentSelection): { equipment: EquipmentSelection; away: boolean } {
+  const trip = tripOn(plan, getTodayStr());
+  return { equipment: trip?.equipment ?? own, away: !!trip };
+}
+
 /** The suggestion, held to the heaviest dumbbell or kettlebell owned. */
 function getSuggestedWeight(
-  equipment: EquipmentSelection,
+  { equipment, away }: { equipment: EquipmentSelection; away: boolean },
   ...args: Parameters<typeof idealSuggestedWeight>
 ): ReturnType<typeof idealSuggestedWeight> & { capped?: boolean } {
   const [exercise] = args;
@@ -313,7 +321,8 @@ function getSuggestedWeight(
   const cap = weightCapFor({ equipment_required: exercise.exerciseRef?.equipment_required ?? fromName }, equipment);
   // "capped" tells callers not to round the weight up past what is owned.
   // A weight you have already lifted is proof you have it: the owned list never holds you below it.
-  const limit = cap === null ? null : Math.max(cap, suggestion.lastWeight);
+  // Away from home it proves nothing about the hotel's rack.
+  const limit = cap === null ? null : away ? cap : Math.max(cap, suggestion.lastWeight);
   return limit === null || suggestion.suggestedWeight <= limit ? suggestion : { ...suggestion, suggestedWeight: limit, capped: true };
 }
 
@@ -578,9 +587,10 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     const prescription = (!ov && hasPlan) ? todayPrescription : null;
 
     // Use plan's stored equipment for plan workouts; fall back to user's global settings
-    const effectiveEquipment = (prescription && hasPlan)
-      ? (ctx.activePlan?.equipment ? withOwnedWeights(ctx.activePlan.equipment, ctx.selectedEquipment) : ctx.selectedEquipment)
-      : ctx.selectedEquipment;
+    // (or the trip's, while traveling).
+    const { equipment: effectiveEquipment, travel } = (prescription && hasPlan)
+      ? planGear(ctx.activePlan, ctx.selectedEquipment, prescription.date)
+      : { equipment: ctx.selectedEquipment, travel: false };
 
     const params = {
       style: effectiveStyle,
@@ -588,6 +598,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       targetDuration: effectiveDuration,
       restSlider: effectiveRest,
       availableEquipment: effectiveEquipment,
+      travel,
       fitnessLevel: ctx.fitnessLevel,
       sex: ctx.sex,
       specialLifeCase: ctx.specialLifeCase,
@@ -1158,7 +1169,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
   // target). The last session's rep count must not override the program, or the
   // wheels contradict the card's "sets × reps" metadata.
   const buildDefaultSets = useCallback((exercise: WorkoutExercise, fromIndex = 0): SetLog[] => {
-    const weightData = getSuggestedWeight(ctx.selectedEquipment, exercise, prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight, workoutStyleRef.current);
+    const weightData = getSuggestedWeight(gearToday(ctx.activePlan, ctx.selectedEquipment), exercise, prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight, workoutStyleRef.current);
     const targetReps = parseInt(exercise.reps, 10) || 8;
     const repsRange = parseRepsRange(exercise.reps);
     const step = getRoundingStep(exercise);
@@ -1175,7 +1186,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
         done: false,
       };
     });
-  }, [prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight, ctx.selectedEquipment]);
+  }, [prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight, ctx.selectedEquipment, ctx.activePlan]);
 
   const warmupFitFor = (exercise: WorkoutExercise): WarmupFit => {
     const step = getRoundingStep(exercise);
@@ -1318,7 +1329,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     const syncList = (list?: WorkoutExercise[]) => list?.map(ex => {
       const sw = ex.suggestedWeight;
       if (!sw || sw === 'BW' || sw === '0 lb' || sw.includes('NaN') || !sw.includes('lb')) return ex;
-      const { suggestedWeight, capped } = getSuggestedWeight(ctx.selectedEquipment, ex, prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight, workoutStyleRef.current);
+      const { suggestedWeight, capped } = getSuggestedWeight(gearToday(ctx.activePlan, ctx.selectedEquipment), ex, prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight, workoutStyleRef.current);
       if (!suggestedWeight || suggestedWeight <= 0) return ex;
       const dumbbell = (ex.equipment ?? '').toLowerCase().includes('dumbbell');
       const next = `${capped ? suggestedWeight : roundLoad(suggestedWeight, getRoundingStep(ex), dumbbell)} lb`;
@@ -1329,7 +1340,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       workout: syncList(w.workout) ?? w.workout,
       coreFinisher: w.coreFinisher ? syncList(w.coreFinisher) : w.coreFinisher,
     } as GeneratedWorkout;
-  }, [prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight, ctx.selectedEquipment]);
+  }, [prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight, ctx.selectedEquipment, ctx.activePlan]);
 
   const setCurrentGeneratedWorkout = useCallback((w: GeneratedWorkout | null) => {
     setCurrentGeneratedWorkoutState(syncSuggestedWeights(w));
@@ -2280,8 +2291,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
   }, [workoutHistory]);
 
   const getExerciseSuggestion = useCallback((exercise: WorkoutExercise) => {
-    return getSuggestedWeight(ctx.selectedEquipment, exercise, prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight, workoutStyleRef.current);
-  }, [prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight, ctx.selectedEquipment]);
+    return getSuggestedWeight(gearToday(ctx.activePlan, ctx.selectedEquipment), exercise, prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight, workoutStyleRef.current);
+  }, [prHistory, workoutHistory, ctx.fitnessLevel, ctx.sex, ctx.weight, ctx.selectedEquipment, ctx.activePlan]);
 
   // Returns the set array from the most recent session containing this exercise
   const getLastSetsForExercise = useCallback((exerciseName: string): SetLog[] => {

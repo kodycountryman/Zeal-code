@@ -9,6 +9,8 @@ import { Button, Card } from '@/components/ui';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { useCoach, type CoachState } from '@/hooks/useCoach';
+import { useRecapOpen, useWeekRecap } from '@/hooks/useWeekRecap';
+import type { WeekRecap } from '@/services/weekRecap';
 import { coachDay, type CoachChange } from '@/services/planCoach';
 import { circle, radius, space, text } from '@/theme';
 import { duration, EASE_STANDARD, haptic } from '@/theme/motion';
@@ -72,13 +74,13 @@ function ChangeRow({ change, today }: { change: CoachChange; today: string }) {
 }
 
 /** The face, "Coach" and one line. The same before and after an answer, so accepting does not make Home jump. */
-function CoachLine({ title }: { title: string }) {
+function CoachLine({ title, label = 'Coach' }: { title: string; label?: string }) {
   const { colors } = useZealTheme();
   return (
     <>
       <Image source={COACH} style={circle(FACE)} accessible={false} />
       <View style={styles.words}>
-        <Text style={[text.footnote, { color: colors.textSecondary }]}>Coach</Text>
+        <Text style={[text.footnote, { color: colors.textSecondary }]}>{label}</Text>
         <Text style={[text.headline, { color: colors.text }]} numberOfLines={2}>{title}</Text>
       </View>
     </>
@@ -126,10 +128,49 @@ function Suggestion({ coach }: { coach: Extract<CoachState, { state: 'suggest' }
   );
 }
 
-/** `gap` is the space Home leaves between cards. */
+/** The Sunday recap: one line, opened to what got done, what changed and what is next. */
+function Recap({ recap, dismiss }: { recap: WeekRecap; dismiss: () => void }) {
+  const { colors } = useZealTheme();
+  const { open, set } = useRecapOpen();
+  const rows = [['Done', recap.done], ...(recap.changed.length ? [['Changed', recap.changed.join('. ')]] : []), ['Next', recap.next]];
+  return (
+    <Card padded={false} radius={radius.group} testID="coach-recap">
+      <TouchableOpacity
+        style={styles.slim} activeOpacity={0.7} onPress={() => { haptic.select(); set(!open); }}
+        accessibilityRole="button" accessibilityLabel={`Your week: ${recap.title}`} accessibilityState={{ expanded: open }} testID="recap-toggle"
+      >
+        <CoachLine label="Your week" title={recap.title} />
+        <PlatformIcon name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
+      </TouchableOpacity>
+      <Grow open={open}>
+        <View style={styles.body}>
+          {rows.map(([label, value]) => (
+            <View key={label} accessible>
+              <Text style={[text.footnote, { color: colors.textSecondary }]}>{label}</Text>
+              <Text style={[text.subhead, { color: colors.text }]}>{value}</Text>
+            </View>
+          ))}
+          <Button variant="secondary" label="Got it" fullWidth onPress={() => { set(false); setTimeout(dismiss, duration.expand); }} testID="recap-done" />
+        </View>
+      </Grow>
+    </Card>
+  );
+}
+
+/** `gap` is the space Home leaves between cards. A suggestion comes first; the recap waits until it is answered. */
 export default function CoachCard({ gap }: { gap: number }) {
-  const { colors, accent } = useZealTheme();
   const coach = useCoach();
+  const { recap, dismiss } = useWeekRecap();
+  return (
+    <>
+      <CoachNow gap={gap} coach={coach} />
+      {recap && coach?.state !== 'suggest' ? <Recap recap={recap} dismiss={dismiss} /> : null}
+    </>
+  );
+}
+
+function CoachNow({ gap, coach }: { gap: number; coach: CoachState }) {
+  const { colors, accent } = useZealTheme();
   const focused = useIsFocused();
   const id = coach?.state === 'suggest' ? `${coach.today}:${coach.suggestion.title}` : null;
   /** The suggestion now on screen, and whether it slides in. */
@@ -170,6 +211,17 @@ export default function CoachCard({ gap }: { gap: number }) {
               <Text style={[text.headline, { color: accent }]}>Undo</Text>
             </TouchableOpacity>
           ) : null}
+        </View>
+      </Card>
+    );
+  }
+
+  if (coach.state === 'trip') {
+    return (
+      <Card padded={false} radius={radius.group} testID="coach-trip">
+        <View style={styles.slim}>
+          <PlatformIcon name="plane" size={16} color={colors.textSecondary} />
+          <Text style={[text.subhead, styles.words, { color: colors.textSecondary }]}>{`Traveling until ${coach.until} · ${coach.gear}`}</Text>
         </View>
       </Card>
     );

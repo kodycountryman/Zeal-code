@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Appearance, AppState, useColorScheme } from 'react-native';
 import { healthService } from '@/services/healthService';
+import type { PlanTrip } from '@/services/planTrip';
 import type { WorkoutExercise, GenerateWorkoutParams } from '@/services/workoutEngine';
 import { Colors, WORKOUT_STYLE_COLORS } from '@/theme/color';
 import { findPack, resolveColors, resolveLook } from '@/theme/packs';
@@ -123,6 +124,14 @@ export interface WorkoutPlan {
   curatedPlanId?: string;
   /** The day the last Coach suggestion was answered (services/planCoach). Days missed before it are dealt with. */
   coachAnsweredOn?: string;
+  /** "I'm traveling": the days away, their equipment and what moved (services/planTrip). */
+  trip?: PlanTrip;
+  /** The day the last new-paces card was answered (services/paceCheck). */
+  pacesAnsweredOn?: string;
+  /** Pace changes accepted so far, multiplied together, so rebuilding the plan keeps them. */
+  paceScale?: number;
+  /** Changes accepted from the Coach, for the Sunday recap. */
+  coachLog?: { date: string; title: string }[];
   /** Set when the Coach (or its undo) changes today's session, so today's workout is built again. */
   todayChangedAt?: number;
 }

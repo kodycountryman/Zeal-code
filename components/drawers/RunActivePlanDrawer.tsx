@@ -12,6 +12,7 @@ import { METERS_PER_KM, METERS_PER_MILE } from '@/types/run';
 import { SEMANTIC } from '@/theme/color';
 import PlanPhotoHero from '@/components/plan/PlanPhotoHero';
 import { planPhoto } from '@/components/plan/planPhotos';
+import { TravelRow } from '@/components/drawers/TravelDrawer';
 import { usePlanFinish } from '@/components/medals/usePlanFinish';
 
 interface Props {
@@ -90,6 +91,7 @@ export default function RunActivePlanDrawer({ visible, onClose, onSelectDay }: P
       </GroupedSection>
 
       <GroupedSection>
+        {plan.pausedAt || plan.is75Hard || plan.endDate < today ? null : <TravelRow />}
         <ListRow
           label="Finish Plan"
           icon="trophy"

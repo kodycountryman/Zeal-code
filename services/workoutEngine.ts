@@ -114,6 +114,8 @@ export interface GenerateWorkoutParams {
   volumeModifier?: number;
   bodyweightLbs?: number;
   cacheVariantKey?: string;
+  /** Away from the usual gym (services/planTrip): a library plan's fixed exercises are swapped to fit the equipment. */
+  travel?: boolean;
   // ── Closed-loop feedback signals (forwarded into EngineParams) ──
   /** Per-exercise like/dislike. Stage 4 scoring uses this to bias selection. */
   exercisePreferences?: Record<string, 'liked' | 'disliked' | 'neutral'>;
@@ -3032,12 +3034,13 @@ function safeStandIn(ex: ZealExercise, used: Set<string>, safety: SafetyProfile,
 
 type PlannedLift = NonNullable<DayPrescription['curated_exercises']>[number];
 type SafeLift = PlannedLift & { careful?: string };
+const TRAVEL_MIN_REPS = 8;
 
-/** A library day held to your health settings: unsafe lifts are swapped, or left out when nothing fits. */
+/** A library day held to your health settings, and to the equipment you have when you travel: lifts that don't fit are swapped, or left out when nothing does. */
 function safePlannedLifts(lifts: PlannedLift[], params: GenerateWorkoutParams): SafeLift[] {
   // Your level doesn't rule out a lift here: you chose the plan. Health settings do.
   const safety: SafetyProfile = { ...safetyOf(params), fitnessLevel: 'intermediate' };
-  if (!hasSafetyRules(safety)) return lifts;
+  if (!hasSafetyRules(safety) && !params.travel) return lifts;
   const db = getZealExerciseDatabase();
   const gear = normalizeEquipment(params.availableEquipment);
   const used = new Set(lifts.map((l) => l.exerciseId));
@@ -3046,6 +3049,22 @@ function safePlannedLifts(lifts: PlannedLift[], params: GenerateWorkoutParams): 
     const ex = db.find((z) => z.id === lift.exerciseId);
     const watched = ex ? areasToWatch(ex, safety) : [];
     const safe = !ex || isExerciseSafe(ex, safety);
+    if (ex && params.travel && !canDoWith(ex, gear)) {
+      const away = safeStandIn(ex, used, safety, gear);
+      if (!away) continue;
+      used.add(away.id);
+      const watch = areasToWatch(away, safety);
+      // Percentages and low reps belong to the barbell lift, not to its stand-in.
+      const { percent, ...kept } = lift;
+      const low = parseInt(lift.reps, 10) < TRAVEL_MIN_REPS && away.tracking_metric?.primary === 'reps';
+      out.push({
+        ...kept, exerciseId: away.id, name: away.name, note: `In place of ${lift.name} while you travel`,
+        ...(percent !== undefined && !low ? { load: 1 } : {}),
+        ...(low ? { reps: '8-12' } : {}),
+        ...(watch.length ? { careful: lighterTip(watch) } : {}),
+      });
+      continue;
+    }
     if (safe && watched.length === 0) { out.push(lift); continue; }
     const standIn = !safe || healthMode(safety) === 'safer' ? safeStandIn(ex!, used, safety, gear) : null;
     if (standIn && (!safe || areasToWatch(standIn, safety).length === 0)) {

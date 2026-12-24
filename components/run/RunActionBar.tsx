@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import FloatingActionBar from '@/components/ui/FloatingActionBar';
 import ShareViewer from '@/components/share/ShareViewer';
 import { runSharePages } from '@/components/share/runSharePages';
+import { flyoverSharePages } from '@/components/run/FlyoverPlayer';
 import { adventSharePages } from '@/components/share/adventSharePages';
 import { useAdventStore } from '@/services/adventChallenge';
 import { useRun } from '@/context/RunContext';
@@ -64,7 +65,7 @@ export default function RunActionBar({ log, mode, onSave, isSaving, onDiscard, o
       <ShareViewer
         visible={sharing}
         onClose={() => setSharing(false)}
-        pages={sharing ? [...adventSharePages(log, run?.runHistory ?? [], adventYearJoined), ...runSharePages(log, accent)] : []}
+        pages={sharing ? [...flyoverSharePages(log, run?.runPRs ?? []), ...adventSharePages(log, run?.runHistory ?? [], adventYearJoined), ...runSharePages(log, accent)] : []}
       />
     </>
   );

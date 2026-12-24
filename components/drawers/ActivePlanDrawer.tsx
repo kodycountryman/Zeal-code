@@ -23,6 +23,9 @@ import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { WORKOUT_STYLE_COLORS, BRAND_ORANGE, SEMANTIC, WHITE, white, black, grey } from '@/theme/color';
 import { PHASE_DISPLAY_NAMES } from '@/services/planConstants';
 import type { WeekSchedule } from '@/services/planEngine';
+import { scaleRunPaces } from '@/services/paceCheck';
+import { clearDaysOff, tripOn } from '@/services/planTrip';
+import { TravelRow } from '@/components/drawers/TravelDrawer';
 import { useMissedNote } from '@/hooks/useCoach';
 import { builderPlanMode, generateBuilderSchedule, getEventMilestones, scheduleEndDate } from '@/services/planEngine';
 import type { PlanPhase } from '@/services/planConstants';
@@ -159,7 +162,10 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
         recentRun: plan.recentRun,
       };
 
-      const newSchedule = generateBuilderSchedule(genInput);
+      // Paces the runner accepted, and sessions moved off travel days, survive the rebuild.
+      const rebuilt = scaleRunPaces(generateBuilderSchedule(genInput), plan.paceScale ?? 1, getTodayStr(), !!plan.targetPaceSecPerMile);
+      const away = plan.trip ? clearDaysOff({ schedule: rebuilt, today: getTodayStr(), daysOff: plan.trip.daysOff, done: new Set(plan.completedDays ?? []), other: ctx.runPlanSchedule ?? undefined }) : null;
+      const newSchedule = away?.schedule ?? rebuilt;
 
       // Clear only future cached workouts
       const todayStr = getTodayStr();
@@ -177,6 +183,7 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
         sessionDuration: updatedDuration,
         endDate: scheduleEndDate(newSchedule) || plan.endDate,
         name: plan.name,
+        ...(plan.trip && away ? { trip: { ...plan.trip, moves: away.moves } } : {}),
       };
 
       const genParamsFactory = (d: DayPrescription): GenerateWorkoutParams => ({
@@ -184,7 +191,8 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
         split: d.session_type,
         targetDuration: d.target_duration,
         restSlider: ctx.restBetweenSets,
-        availableEquipment: updatedPlan.equipment ?? {},
+        availableEquipment: tripOn(updatedPlan, d.date)?.equipment ?? updatedPlan.equipment ?? {},
+        travel: !!tripOn(updatedPlan, d.date),
         fitnessLevel: updatedLevel as any,
         sex: ctx.sex,
         specialLifeCase: ctx.specialLifeCase,
@@ -519,6 +527,7 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
 
         <GroupedSection>
           <ListRow label="View Full Workout Plan" icon="list-checks" chevron onPress={() => setFullPlanVisible(true)} />
+          {isPlanComplete || isPlanPaused || isEditMode || plan.is75Hard ? null : <TravelRow />}
         </GroupedSection>
 
         {isEditMode ? (

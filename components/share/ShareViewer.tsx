@@ -29,6 +29,8 @@ export interface SharePage {
   /** Wait before capture (map tiles). */
   settleMs?: number;
   render: (photoUri: string | null) => React.ReactNode;
+  /** A page that plays instead of being a picture: its button opens a sheet that makes the video. Only drawn while on screen. */
+  video?: { label: string; sheet: (visible: boolean, onClose: () => void) => React.ReactNode };
 }
 
 interface Props {
@@ -57,6 +59,7 @@ function Viewer({ onClose, pages, fallbackText }: Omit<Props, 'visible'>) {
   const [index, setIndex] = useState(0);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [videoOpen, setVideoOpen] = useState(false);
   const refs = useRef<Record<string, View | null>>({});
 
   const scale = Math.min((width - space[6] * 2) / CARD_W, (height - insets.top - insets.bottom - CHROME_H) / CARD_H);
@@ -122,7 +125,7 @@ function Viewer({ onClose, pages, fallbackText }: Omit<Props, 'visible'>) {
               <View style={[styles.canvas, { transform: [{ scale }] }]}>
                 {p.transparent ? <Checkerboard /> : null}
                 <View ref={(v) => { refs.current[p.key] = v; }} collapsable={false}>
-                  {p.render(photoUri)}
+                  {p.video && p.key !== page?.key ? <View style={styles.rest} /> : p.render(photoUri)}
                 </View>
               </View>
               {/* Floats over the card; outside the captured view, so it is never in the image. */}
@@ -154,16 +157,17 @@ function Viewer({ onClose, pages, fallbackText }: Omit<Props, 'visible'>) {
         ) : null}
         <View style={styles.main}>
           <Button
-            label={wantsPhoto ? 'Choose Photo' : 'Share'}
-            icon="image"
+            label={page?.video ? page.video.label : wantsPhoto ? 'Choose Photo' : 'Share'}
+            icon={page?.video ? 'play' : 'image'}
             size="lg"
             fullWidth
-            onPress={wantsPhoto ? pickPhoto : share}
+            onPress={page?.video ? () => setVideoOpen(true) : wantsPhoto ? pickPhoto : share}
             testID="share-go"
           />
         </View>
         {busy ? <ActivityIndicator color={WHITE} /> : null}
       </View>
+      {page?.video?.sheet(videoOpen, () => setVideoOpen(false))}
     </View>
   );
 }
@@ -192,6 +196,7 @@ const styles = StyleSheet.create({
   frame: { borderRadius: radius.group, borderCurve: 'continuous', overflow: 'hidden' },
   // Laid out at full design size, then shrunk to fit; the capture ignores the shrink.
   canvas: { width: CARD_W, height: CARD_H, transformOrigin: 'top left', alignItems: 'center', justifyContent: 'center' },
+  rest: { width: CARD_W, height: CARD_H, backgroundColor: BLACK },
   camera: { position: 'absolute', ...circle(TOUCH_MIN + space[3]), alignItems: 'center', justifyContent: 'center', backgroundColor: black(0.5), borderWidth: StyleSheet.hairlineWidth, borderColor: white(0.35) },
   cameraCentre: { alignSelf: 'center', top: '34%' },
   cameraCorner: { right: space[3], top: space[3] },

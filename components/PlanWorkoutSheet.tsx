@@ -7,6 +7,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { GroupedSection, ListRow, OptionRow, SearchRow } from '@/components/drawers/GroupedList';
 import { useZealTheme, useAppContext, type PlannedWorkout, type MuscleReadinessItem } from '@/context/AppContext';
 import { useSafetyFilter } from '@/hooks/useSafetyFilter';
+import { tripOn } from '@/services/planTrip';
 import { useGearFilter } from '@/hooks/useGearFilter';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { WORKOUT_STYLE_COLORS, TRAINING_SPLITS, withAlpha } from '@/theme/color';
@@ -90,7 +91,8 @@ export default function PlanWorkoutSheet({ visible, targetDate, onClose }: Props
   const ctx = useAppContext();
   const { hasPro } = useSubscription();
   const safety = useSafetyFilter();
-  const gear = useGearFilter(ctx.activePlan?.equipment);
+  const planned = tripOn(ctx.activePlan, targetDate ?? '')?.equipment ?? ctx.activePlan?.equipment;
+  const gear = useGearFilter(planned);
 
   const [step, setStep] = useState<Step>('style');
   const [selectedStyle, setSelectedStyle] = useState<string>('');
@@ -204,7 +206,7 @@ export default function PlanWorkoutSheet({ visible, targetDate, onClose }: Props
         split: selectedSplit || recommendedSplit,
         targetDuration: ctx.targetDuration,
         restSlider: ctx.restBetweenSets,
-        availableEquipment: ctx.activePlan?.equipment ?? ctx.selectedEquipment,
+        availableEquipment: planned ?? ctx.selectedEquipment,
         fitnessLevel: ctx.fitnessLevel,
         sex: ctx.sex,
         specialLifeCase: ctx.specialLifeCase,
@@ -225,7 +227,7 @@ export default function PlanWorkoutSheet({ visible, targetDate, onClose }: Props
     } finally {
       setIsGenerating(false);
     }
-  }, [selectedStyle, selectedSplit, recommendedSplit, ctx, topMuscles]);
+  }, [selectedStyle, selectedSplit, recommendedSplit, ctx, planned, topMuscles]);
 
   useEffect(() => {
     if (step === 'workout' && genExercises.length === 0 && !isGenerating) {

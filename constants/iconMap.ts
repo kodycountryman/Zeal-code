@@ -5,7 +5,7 @@ import {
   Building2, Calendar, CalendarPlus, CalendarRange, Camera, Check, CheckCircle2,
   ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsUpDown, Circle, ClipboardList,
   Clock, Compass, Copy, Crown, Download, Dumbbell, FileText, Flag, Flame, Footprints,
-  GripVertical, Hammer, Heart, HeartPulse, HelpCircle, Home, Hourglass, Info, Layers,
+  GripVertical, Hammer, Heart, HeartPulse, HelpCircle, Home, Plane, Hourglass, Info, Layers,
   Leaf, Lightbulb, Link2, ListChecks, Lock, LogIn, LogOut, Medal, MessageCircle, Minus, CircleMinus, MoreHorizontal,
   Moon, Mountain, MousePointerClick, Move, Palette, Pause, Pencil, PersonStanding,
   PartyPopper, Play, PlayCircle, Plus, RefreshCw, Repeat2, RotateCcw, Save, Scale, Search,
@@ -29,7 +29,7 @@ export type AppIconName =
   | 'figure-run' | 'footprints' | 'grip-vertical' | 'hammer' | 'heart' | 'heart-pulse' | 'help-circle'
   | 'home' | 'hourglass' | 'info' | 'layers' | 'leaf' | 'lightbulb' | 'link' | 'list-checks' | 'lock'
   | 'log-in' | 'log-out' | 'medal' | 'message-circle' | 'minus' | 'minus-circle' | 'more-horizontal' | 'moon' | 'mountain' | 'mouse-pointer-click'
-  | 'move' | 'palette' | 'pause' | 'pencil' | 'person-standing' | 'play' | 'play-circle'
+  | 'move' | 'palette' | 'pause' | 'pencil' | 'person-standing' | 'plane' | 'play' | 'play-circle'
   | 'plus' | 'refresh' | 'repeat' | 'swap' | 'rotate-ccw' | 'save' | 'share' | 'stop' | 'scale' | 'search' | 'settings'
   | 'settings-2' | 'shield' | 'skull' | 'sliders-horizontal' | 'snowflake' | 'sparkles'
   | 'star' | 'stethoscope' | 'target' | 'thumbs-down' | 'thumbs-up' | 'timer' | 'trash'
@@ -43,6 +43,7 @@ export const SF_SYMBOL_MAP: Record<AppIconName, string> = {
   'droplets':               'drop',
   'image':                  'photo',
   'mountain':               'mountain.2',
+  'plane':                  'airplane',
   'sun':                    'sun.max',
   'tree-pine':              'tree',
   'utensils':               'fork.knife',
@@ -224,6 +225,7 @@ export const LUCIDE_MAP: Record<AppIconName, LucideIcon> = {
   'help-circle':        HelpCircle,
   'hourglass':          Hourglass,
   'home':               Home,
+  'plane':              Plane,
   'info':               Info,
   'layers':             Layers,
   'leaf':               Leaf,

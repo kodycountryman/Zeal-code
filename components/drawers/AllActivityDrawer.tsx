@@ -5,6 +5,7 @@ import { ActionSheetIOS, Platform, View, Text, StyleSheet, TouchableOpacity, Pre
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import ShareViewer from '@/components/share/ShareViewer';
 import { runSharePages } from '@/components/share/runSharePages';
+import { flyoverSharePages } from '@/components/run/FlyoverPlayer';
 import { workoutSharePages } from '@/components/share/workoutSharePages';
 import Drawer from '@/components/ui/Drawer';
 import EmptyState from '@/components/ui/EmptyState';
@@ -519,7 +520,7 @@ export default function AllActivityDrawer({ visible, onClose, initialTab = 'list
         onClose={() => setSharing(null)}
         pages={(() => {
           if (!sharing) return [];
-          if (sharing.kind === 'run') { const r = run.runHistory.find((x) => x.id === sharing.id); return r ? runSharePages(r, accent) : []; }
+          if (sharing.kind === 'run') { const r = run.runHistory.find((x) => x.id === sharing.id); return r ? [...flyoverSharePages(r, run.runPRs), ...runSharePages(r, accent)] : []; }
           const w = tracking.workoutHistory.find((x) => x.id === sharing.id);
           return w ? workoutSharePages(w, accent) : [];
         })()}
