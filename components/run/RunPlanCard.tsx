@@ -6,6 +6,7 @@ import GlassCard from '@/components/GlassCard';
 import Chip from '@/components/Chip';
 import { useZealTheme } from '@/context/AppContext';
 import { radius, space, text } from '@/theme';
+import { funText } from '@/theme/fun';
 import type { DayPrescription } from '@/services/planEngine';
 import { formatPace } from '@/services/runTrackingService';
 import { METERS_PER_KM, METERS_PER_MILE, type RunUnits } from '@/types/run';
@@ -29,6 +30,8 @@ interface Props {
   /** The Plan and Start Run buttons. */
   children?: React.ReactNode;
   testID?: string;
+  /** Fun Mode: straight on the page, no card. */
+  bare?: boolean;
 }
 
 function details(day: DayPrescription, units: RunUnits): string {
@@ -44,19 +47,19 @@ function details(day: DayPrescription, units: RunUnits): string {
   ].filter(Boolean).join(' · ');
 }
 
-export default function RunPlanCard({ label, context, title, planName, day, units, note, meta, intervals, children, testID = 'run-plan-card' }: Props) {
+export default function RunPlanCard({ label, context, title, planName, day, units, note, meta, intervals, children, testID = 'run-plan-card', bare }: Props) {
   const { colors } = useZealTheme();
   const line = meta ?? (day ? details(day, units) : '');
-  return (
-    <GlassCard shell radius={radius.toast}>
-      <View style={styles.top} testID={testID}>
+  const body = (
+    <>
+      <View style={[styles.top, bare && styles.bare]} testID={testID}>
         {label ? (
           <View style={styles.labelRow}>
             <Text style={[text.caption, styles.label, { color: colors.textSecondary }]} numberOfLines={1}>{label}</Text>
             {context ? <Text style={[text.caption, { color: colors.textSecondary }]}>{context}</Text> : null}
           </View>
         ) : null}
-        <Text style={[text.bigNumber, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{title}</Text>
+        <Text style={[text.bigNumber, bare && funText.big, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{title}</Text>
         {planName ? (
           <View style={styles.metaRow}>
             <Chip variant="neutral" label={planName} />
@@ -68,13 +71,15 @@ export default function RunPlanCard({ label, context, title, planName, day, unit
         {note ? <Text style={[text.footnote, { color: colors.textMuted }]} numberOfLines={2}>{note}</Text> : null}
         {intervals ? <Text style={[text.footnote, { color: colors.textSecondary }]} numberOfLines={1}>{intervals}</Text> : null}
       </View>
-      <View style={styles.actions}>{children}</View>
-    </GlassCard>
+      <View style={[styles.actions, bare && styles.bare]}>{children}</View>
+    </>
   );
+  return bare ? <View>{body}</View> : <GlassCard shell radius={radius.toast}>{body}</GlassCard>;
 }
 
 const styles = StyleSheet.create({
   top: { paddingHorizontal: space[4], paddingTop: space[4], paddingBottom: space[3], gap: space[2] },
+  bare: { paddingHorizontal: space[1] },
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   label: { flex: 1 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: space[2], minWidth: 0 },

@@ -34,7 +34,7 @@ import { computeTrainingScore } from '@/services/trainingScore';
 import TrainingScoreSheet from '@/components/drawers/TrainingScoreSheet';
 import StreakBottomSheet from '@/components/StreakBottomSheet';
 import HomeSnow from '@/components/advent/HomeSnow';
-import Animated, { FadeInUp, runOnJS } from 'react-native-reanimated';
+import Animated, { FadeInUp, runOnJS, useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Card, EmptyState } from '@/components/ui';
 import LoggedTodayRows from '@/components/LoggedTodayRows';
@@ -68,6 +68,10 @@ import { PRO_STYLES_SET } from '@/services/proGate';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import { useRun } from '@/context/RunContext';
 import SeventyFiveHardBanner from '@/components/SeventyFiveHardBanner';
+import { FunHomeHero } from '@/components/fun/FunHomeHero';
+import { FunRidges } from '@/components/fun/FunSky';
+import { useFunOn } from '@/services/funMode';
+import { homeWeeks, minutesByDay } from '@/services/funScenes';
 import CoachCard from '@/components/home/CoachCard';
 import FinishProfileCard from '@/components/home/FinishProfileCard';
 import AllActivityDrawer from '@/components/drawers/AllActivityDrawer';
@@ -357,6 +361,10 @@ export default function HomeScreen() {
   const liveScore = scoreResult.score;
   const openScore = useCallback(() => setScoreSheetVisible(true), []);
   const headerStats = !preview;
+  // Fun Mode's Home. 75 Hard keeps its own stack of cards.
+  const funHome = useFunOn() && !preview && !focusedSession && !(seventyFiveHard.isActive && !!ctx.activePlan?.is75Hard);
+  const funScroll = useSharedValue(0);
+  const onFunScroll = useAnimatedScrollHandler((e) => { funScroll.value = e.contentOffset.y; });
   const stats = (
     <HeaderStats
       score={showScore ? liveScore : null}
@@ -364,6 +372,7 @@ export default function HomeScreen() {
       focused={homeFocused}
       onScore={openScore}
       onStreak={() => setStreakSheetVisible(true)}
+      hideStreak={funHome}
     />
   );
 
@@ -506,6 +515,14 @@ export default function HomeScreen() {
     if (ctx.activePlan?.mode === 'hybrid' && ctx.planSchedule) addRunDays(ctx.planSchedule);
     return set;
   }, [ctx.activeRunPlan, ctx.runPlanSchedule, ctx.activePlan, ctx.planSchedule]);
+
+  const trainedMinutes = useMemo(() => (funHome ? minutesByDay([
+    ...tracking.workoutHistory.map((l) => ({ date: l.date, minutes: l.duration ?? 0 })),
+    ...run.runHistory.map((r) => ({ date: r.date, minutes: r.durationSeconds / 60 })),
+  ]) : {}), [funHome, tracking.workoutHistory, run.runHistory]);
+  const funWeeks = useMemo(() => (funHome
+    ? homeWeeks(todayDateStr, trainedMinutes, new Set([...allPlannedWorkouts.map((p) => p.date), ...plannedRunDates]))
+    : []), [funHome, todayDateStr, trainedMinutes, allPlannedWorkouts, plannedRunDates]);
 
   const handleSelectDayEvent = useCallback((event: DayEvent) => {
     setDayLogsVisible(false);
@@ -770,9 +787,12 @@ export default function HomeScreen() {
       leftTitle={firstName || 'Home'}
       onAvatarPress={() => setProfileVisible(true)}
       right={headerStats ? <View ref={tourScoreRef} collapsable={false}>{stats}</View> : undefined}
+      transparentBar={funHome}
+      noBackdrop={funHome}
     >
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <ThemeBackground />
+      {funHome ? <FunRidges scroll={funScroll} playing={homeFocused} weeks={funWeeks} todayDone={todayDateStr in trainedMinutes} /> : null}
       <HomeSnow />
 
       <SafeAreaView edges={['top']} style={{ backgroundColor: 'transparent' }}>
@@ -807,10 +827,11 @@ export default function HomeScreen() {
         </TouchableOpacity>
       )}
 
-      <ScrollView
-        ref={homeScrollRef}
+      <Animated.ScrollView
+        ref={homeScrollRef as any}
         contentContainerStyle={styles.scrollContent}
-       
+        onScroll={onFunScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         testID="home-scroll"
       >
@@ -915,9 +936,12 @@ export default function HomeScreen() {
           </View>
         </>) : (<>
           {/* ─── Normal card stack ──────────────────────────────────────── */}
-          <Animated.View entering={cardAnims.d90}>
+          {/* Fun Mode's hero holds a glass button, which comes out with no glass inside a fading parent. */}
+          <Animated.View key={funHome ? 'fun' : 'cards'} entering={funHome ? undefined : cardAnims.d90}>
             <View ref={tourCalendarRef} collapsable={false}>
-            <CalendarCard
+            {funHome ? (
+              <FunHomeHero today={todayDateStr} streak={streak} trained={trainedMinutes} onStreak={() => setStreakSheetVisible(true)} onCalendar={handleCalendarPress} onDay={handleDayPress} />
+            ) : <CalendarCard
               streak={streak}
               onStreakPress={() => setStreakSheetVisible(true)}
               hideStreak={headerStats && !focusedSession}
@@ -929,7 +953,7 @@ export default function HomeScreen() {
               completedRunDates={completedRunDates}
               plannedRunDates={plannedRunDates}
               variant={isDark ? 'glass' : 'solid'}
-            />
+            />}
             </View>
           </Animated.View>
 
@@ -941,6 +965,7 @@ export default function HomeScreen() {
           <View>
             <View ref={tourTodayRef} collapsable={false}>
             <HomeTodayCard
+              bare={funHome}
               scoreSlot={browsing ? <View ref={tourScoreRef} collapsable={false}><ScoreRing score={liveScore} open={openScore} /></View> : undefined}
               mode={homeToday.mode}
               styleName={homeToday.styleName}
@@ -975,7 +1000,7 @@ export default function HomeScreen() {
         </>)}
 
         <View style={styles.bottomSpacer} />
-      </ScrollView>
+      </Animated.ScrollView>
       {homeFocused && browsing && sheet && <DemoSheet key={sheet} />}
 
       <MountWhenOpened open={anotherWorkoutVisible}>

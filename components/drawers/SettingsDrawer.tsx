@@ -21,6 +21,8 @@ const TestPanelSection: React.ComponentType<{ onCloseSettings: () => void }> | n
   __DEV__ && TEST_ACCOUNT_ENABLED ? require('@/components/drawers/TestPanelSection').default : null;
 import { useRouter } from 'expo-router';
 import Drawer from '@/components/ui/Drawer';
+import { useFunMode } from '@/services/funMode';
+import { isFunAvailable } from '@/modules/zeal-fun/src';
 import { DateRow, GroupedSection, ListRow, MenuRow, SliderRow, SwitchRow } from '@/components/drawers/GroupedList';
 import { confirm, notice, askChoice } from '@/services/confirm';
 import RunSettingsDrawer from '@/components/drawers/RunSettingsDrawer';
@@ -127,6 +129,13 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
   const ctx = useAppContext();
   const router = useRouter();
   const { hasPro, openPaywall } = useSubscription();
+
+  const fun = useFunMode();
+  const previewFun = () => {
+    fun.setPreview(true);
+    onClose();
+    toast.show({ kind: 'info', title: 'Fun Mode preview', message: 'On until you close the app.', actionLabel: 'Get Pro', onAction: () => showProGate('fun_mode', openPaywall) });
+  };
 
   const [localStyle, setLocalStyle] = useState(ctx.workoutStyle);
   const [localSplit, setLocalSplit] = useState(ctx.trainingSplit);
@@ -585,6 +594,12 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
             onPress={onOpenColorTheme}
             testID="settings-color-theme"
           />
+            {!isFunAvailable ? null : hasPro || fun.preview ? (
+              <SwitchRow label="Fun Mode" subtitle={fun.preview ? 'Preview, until you close the app' : 'One glowing line through the whole app'} icon="sparkles" iconColor={colors.textSecondary}
+                value={hasPro ? fun.on : fun.preview} onValueChange={hasPro ? fun.setOn : fun.setPreview} testID="settings-fun-mode" />
+            ) : (
+              <ListRow label="Fun Mode" badge="Pro" subtitle="One glowing line through the whole app" icon="sparkles" iconColor={colors.textSecondary} value="Preview" chevron onPress={previewFun} testID="settings-fun-mode" />
+            )}
           </GroupedSection>
 
           <GroupedSection>

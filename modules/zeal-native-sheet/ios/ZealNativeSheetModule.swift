@@ -65,6 +65,7 @@ public class ZealNativeSheetModule: Module {
             Prop("buttonSize") { (view: ZealGlassButtonView, size: String) in view.sizeName = size }
             Prop("loading") { (view: ZealGlassButtonView, value: Bool) in view.loading = value }
             Prop("disabled") { (view: ZealGlassButtonView, value: Bool) in view.disabled = value }
+            Prop("spokenLabel") { (view: ZealGlassButtonView, label: String?) in view.spokenLabel = label }
         }
 
         View(ZealSliderView.self) {

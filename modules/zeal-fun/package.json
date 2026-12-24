@@ -1,0 +1,11 @@
+{
+  "name": "zeal-fun",
+  "version": "1.0.0",
+  "description": "Fun Mode's 3D scenes: the lifter, the road and the ridges (SceneKit)",
+  "main": "src/index.tsx",
+  "types": "src/index.tsx",
+  "peerDependencies": {
+    "expo": "*",
+    "expo-modules-core": "*"
+  }
+}

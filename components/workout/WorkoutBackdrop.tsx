@@ -6,6 +6,8 @@ import { Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { create } from 'zustand';
 import { useZealTheme } from '@/context/AppContext';
+import { FunTrainBackdrop } from '@/components/fun/FunBackdrop';
+import { FUN_PACK } from '@/theme/fun';
 
 /** The workout screen reports its style colour so the strip above the native bar can match it. */
 export const useBackdropColor = create<{ color: string | null; set: (c: string) => void }>((set) => ({
@@ -50,7 +52,11 @@ function hslCss(h: number, s: number, l: number): string {
 }
 
 /** `alignToScreen`: measures where the parent sits and reaches up to the top of the screen, to sit behind a native title bar. */
-export default function WorkoutBackdrop({ color, alignToScreen = false }: { color: string; alignToScreen?: boolean }) {
+export default function WorkoutBackdrop(props: { color: string; alignToScreen?: boolean }) {
+  return useZealTheme().look.packId === FUN_PACK.id ? <FunTrainBackdrop /> : <StyleBackdrop {...props} />;
+}
+
+function StyleBackdrop({ color, alignToScreen = false }: { color: string; alignToScreen?: boolean }) {
   const { width, height } = useWindowDimensions();
   const { isDark } = useZealTheme();
   const ref = useRef<View>(null);

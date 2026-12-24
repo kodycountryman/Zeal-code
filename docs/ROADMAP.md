@@ -28,7 +28,7 @@ The app is feature-rich; the goal now is that it looks and works the same for ev
 | 2c | **43. Focus mode set bar, finish and last-workout weights** (owner-promoted 2026-12-20) | **SIGNED OFF** (2026-12-22) | Owner asked for it before the next TestFlight build; design signed off in `design/focus-mode-redesign.html` |
 | 2d | **44. Finish the paywall** (planned 2026-12-22) | **ACTIVE** · Wave 1 | Two fixes must ship with the next App Store release: a used-up trial still offers 7 free days, and the price is typed in |
 | 2e | **45. Coach: a plan that changes when life does** (planned 2026-12-22) | PLANNED, 4 waves | The stand-out feature. Wave 1 also makes good on what the plan screen already says about missed days |
-| 2g | **47. Fun Mode** (owner-promoted 2026-12-23, ahead of 46) | NEXT, 4 waves | A second look for the whole app behind a switch in Settings; Pro, with a preview |
+| 2g | **47. Fun Mode** (owner-promoted 2026-12-23, ahead of 46) | ACTIVE, 4 waves | A second look for the whole app behind a switch in Settings; Pro, with a preview |
 | 2f | **46. Change a workout midway** (planned 2026-12-22) | PLANNED | Same idea as 45, inside one session |
 | 2b | **42. First-time walkthrough (spotlight tours)** (owner-promoted 2026-12-16) | **SIGNED OFF** | New users need to be taught each tab; owner asked for it as the next phase |
 | 3 | Sign-off pass (no new work): Phase 28 guided runs, Phase 33 Health import, Phase 20B, Phase 23R voice, Phase 35 (tentative) | WAITING | Needs a real phone, outdoors for 28 |
@@ -984,7 +984,7 @@ Ask first: where the button lives (the settings button is hidden during a workou
 Done when: each choice seen in both modes, the new length lands within 10% of the time asked, tests cover it, `tsc` and the UI audits pass.
 
 ### Phase 47: Fun Mode
-Status: **NEXT** (owner, 2026-12-23: before Phase 46). Not started. Questions before each wave.
+Status: **ACTIVE** (owner, 2026-12-23: before Phase 46; 2026-12-24: all four waves back to back, no stop between them).
 
 Goal: a switch in Settings that swaps the app into the "one line" look. One glowing line runs through every screen: a heartbeat on Home, the barbell on Train, the road on Run. Off, the app looks exactly as it does today.
 
@@ -1011,25 +1011,26 @@ Rules for every wave:
 - Colors, type and spacing come from `@/theme`; new values go there.
 
 Wave 1, the switch and Train:
-- [ ] Settings > App > Fun Mode: a switch for Pro, a preview for free users, remembered after a restart
-- [ ] Slimmed lifter and the first motions, with the size they add to the app written down
-- [ ] Native 3D view: the lifter moves, worked muscles glow, the lifter turns around for back muscles
-- [ ] Train: exercises as plates, tap one to change the lift, Start, Plan, Shuffle, Edit and Warm-Up all work
-- [ ] Speed, heat and battery checked on a real phone before Wave 2 starts
+- [x] Settings > App > Fun Mode: a switch for Pro, a preview for free users, remembered after a restart
+- [x] Slimmed lifter and the first motions, with the size they add to the app written down: 0.97 MB for one lifter and four motions (back squat, bench press, deadlift, dumbbell curl). Row and overhead press are still In Review in the studio, so they are left out
+- [x] Native 3D view: the lifter moves, worked muscles glow, the lifter turns around for back muscles
+- [x] Train: exercises as plates, tap one to change the lift, Start, Plan, Shuffle, Edit and Warm-Up all work
+- [ ] Speed, heat and battery checked on a real phone (owner; Waves 2 to 4 went ahead without it, 2026-12-24)
 
 Wave 2, Home and Run:
-- [ ] Home: past weeks as ridges from real training history, today as the big beat, everything else on Home still there
-- [ ] Run: the week's miles as the road, lit as far as you have run, with the runs still to come as stops
-- [ ] The line stays joined when swiping between tabs, with the dock as it is today
+- [x] Home: past weeks as ridges from real training history, today as the big beat, everything else on Home still there
+- [x] Run: the week's miles as the road, lit as far as you have run, with the runs still to come as stops
+- [x] The line crosses every tab at the same height (35.5% of the screen), with the dock as it is today
 
 Wave 3, workout in progress:
-- [ ] Focus: the bar loads the real plates, the muscle warms up each set, rest countdown
-- [ ] List: the winding heartbeat line, one beat per set, with single sets still editable
-- [ ] Dumbbells, machines, bodyweight, supersets, circuits and timed formats each have a layout
+- [x] Focus: the bar loads the real plates, the muscle warms up each set, rest countdown
+- [x] List: the winding heartbeat line, one beat per set, with single sets still editable
+- [x] Dumbbells, machines, bodyweight, supersets and circuits have a layout in Focus and List
+- [ ] Timed formats: CrossFit, Hyrox, HIIT, cardio, mobility and Pilates lists, and EMOM in Focus, keep their own rows and clocks on the night background. A drawn layout for them is not built
 
 Wave 4, run in progress:
-- [ ] The road drawn from the real route as you run, with splits and the finish
-- [ ] Battery test on a real outdoor run; if it costs too much, a lighter version ships instead
+- [x] The road drawn from the real route as you run, with splits and the finish
+- [ ] Battery test on a real outdoor run (owner); if it costs too much, a lighter version ships instead
 
 Done when, per wave: its lines are true, Fun Mode off matches today's screens (before and after screenshots), `tsc`, `audit:theme`, `audit:drawers`, `audit:runs` and `test:community` pass, and the owner signs off.
 
@@ -1231,6 +1232,7 @@ Done when:
 
 ### A fleet of earnable badges (owner asked 2026-12-13)
 - [x] **Screen freeze on Home, fixed 2026-12-23** (owner asked). Two monthly medals earned at once plus the Welcome sheet: the second medal opened while the first was closing over the sheet, iOS dropped it, and an invisible screen blocked every touch. Medals now share one screen, and medals and the Welcome sheet wait for each other
+- [ ] A run brought back after the app was closed shows 0.00 mi while it is paused; the real distance is kept and returns when you resume or finish (found 2026-12-24)
 - [x] **Train hidden during a run, 2026-12-23** (owner asked). A live run shows Home and Run; Home's swipe to Train is off too. Train stays if a workout is also going. Community guard updated in `test:community`
 - [ ] The run summary shows the "Most climbing" record in miles (0.04 mi) instead of feet; found 2026-12-23, there before Phase 39
 - [ ] `npm run audit:warmup` fails on one of 2,160 workouts (bodybuilding Arms, 30 min: Ankle Circles in the warm-up); it already failed before Phase 45 Wave 3

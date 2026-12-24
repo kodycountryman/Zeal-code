@@ -60,6 +60,12 @@ import { nextPlannedSession } from '@/services/workoutSession';
 import { GlassView } from '@/modules/zeal-glass-view/src';
 import NativeHeaderScreen from '@/components/NativeHeaderScreen';
 import { GlassButton } from '@/modules/zeal-native-sheet/src';
+import { FunLiveRoad, FunRunDistance, FunRunNumbers } from '@/components/fun/FunLiveRun';
+import { FunRoundButton } from '@/components/fun/FunRoundButton';
+import { FunWeekRoad } from '@/components/fun/FunSky';
+import { useFunOn } from '@/services/funMode';
+import { weekRoad, type ComingRun } from '@/services/funScenes';
+import { FUN, FUN_SIZE, funText } from '@/theme/fun';
 import IntervalRunner, { IntervalWash } from '@/components/run/IntervalRunner';
 import RunWalkDrawer from '@/components/drawers/RunWalkDrawer';
 import RunSetupDrawer from '@/components/drawers/RunSetupDrawer';
@@ -72,6 +78,7 @@ import Snowy from '@/components/run/SnowCap';
 import LiveSplits from '@/components/run/LiveSplits';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { useIsFocused } from '@react-navigation/native';
+import Reanimated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { useFirstTimeTour, useTourTarget } from '@/context/AppTourContext';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import { healthService } from '@/services/healthService';
@@ -712,6 +719,12 @@ function RunScreen() {
   const liveMapHeight = Math.round(windowHeight * LIVE_MAP_SHARE);
   const idleMapHeight = Math.round(windowHeight * IDLE_MAP_SHARE);
   const idleSpacer = Math.max(space[6] * 3, Math.round(windowHeight * IDLE_CARD_TOP) - IDLE_FALLBACK_TOP);
+  const funOn = useFunOn();
+  const funScroll = useSharedValue(0);
+  const onFunScroll = useAnimatedScrollHandler((e) => { funScroll.value = e.contentOffset.y; });
+  const [pageHeight, setPageHeight] = useState(0);
+  const [funLow, setFunLow] = useState(0);
+  const [funSetupHeight, setFunSetupHeight] = useState(0);
   const idleOverlayTop = IDLE_FALLBACK_TOP + space[2];
 
   const recentStats = useMemo(() => {
@@ -881,7 +894,7 @@ function RunScreen() {
 
 
   // Grouped-list rows: week and plan sit under This Week, the last run under Recent Activity.
-  const { weekRows, recentRows } = (() => {
+  const { weekRows, recentRows, weekM, goalM } = (() => {
     const rows: RunListRow[] = [];
     const recent: RunListRow[] = [];
     const u = run.preferences.units;
@@ -935,8 +948,21 @@ function RunScreen() {
         onPress: () => setHistoryDrawerVisible(true),
       });
     }
-    return { weekRows: rows, recentRows: recent };
+    return { weekRows: rows, recentRows: recent, weekM, goalM };
   })();
+
+  // Fun Mode: the week as a road, lit as far as you have run.
+  const funRoad = funOn && run.status === 'idle' ? (() => {
+    const coming: ComingRun[] = [];
+    const schedules = [ctx.activeRunPlan ? ctx.runPlanSchedule : null, ctx.activePlan?.mode === 'hybrid' ? ctx.planSchedule : null];
+    const ranToday = run.runHistory.some((r) => r.date === todayDateStr);
+    for (const plan of schedules) for (const week of plan?.weeks ?? []) for (const d of week.days) {
+      if (!d.is_rest && d.activity_type === 'run' && !(ranToday && d.date === todayDateStr)) coming.push({ date: d.date, miles: d.target_distance_miles ?? 0 });
+    }
+    const u = run.preferences.units;
+    const per = u === 'metric' ? METERS_PER_KM : METERS_PER_MILE;
+    return { ...weekRoad(weekM, goalM, coming, todayDateStr, u), miles: (weekM / per).toFixed(1), goal: `of ${(goalM / per).toFixed(0)} ${u === 'metric' ? 'km' : 'mi'} this week` };
+  })() : null;
 
   // ─── Render: post-run summary ──────────────────────────────────────────
 
@@ -1033,6 +1059,7 @@ function RunScreen() {
   // ─── Render: active run ─────────────────────────────────────────────────
 
   if (isActive) {
+    const funGoalMeters = wrapActive && wrapTarget ? wrapTarget * METERS_PER_MILE : run.liveMetrics.goalMeters ?? null;
     const liveControls = {
       voiceOn: run.preferences.audioCuesEnabled,
       onToggleVoice: toggleVoice,
@@ -1045,7 +1072,23 @@ function RunScreen() {
         {adventLook ? <AdventRunWrap /> : null}
         <ThemeBackground />
         {/* Outdoor runs: the map fills the top of the screen and dissolves into the background. */}
-        {!run.isTreadmillMode ? (
+        {funOn ? (
+          <FunLiveRoad
+            getRoute={() => runTrackingService.getRoute()}
+            points={run.liveMetrics.routePointCount}
+            distanceMeters={run.liveMetrics.distanceMeters}
+            elapsedSeconds={run.liveMetrics.elapsedSeconds}
+            averagePace={run.liveMetrics.averagePaceSecondsPerMeter}
+            goalMeters={funGoalMeters}
+            splits={run.liveMetrics.splits}
+            units={run.preferences.units}
+            treadmill={run.isTreadmillMode}
+            paused={isPaused}
+            playing={runPaneFocused && !sleepActive && !mapExpanded}
+            bottom={funLow || windowHeight * 0.62}
+            clearTop={liveStatusBottom + FUN_SIZE.plate}
+          />
+        ) : !run.isTreadmillMode ? (
           <View style={[styles.liveMapBg, { height: liveMapHeight }]} pointerEvents="box-none">
             <Snowy on={wrapActive} style={styles.fill}>
               <RunMap
@@ -1096,18 +1139,34 @@ function RunScreen() {
                 {isPaused ? 'Paused' : 'Tracking'}
               </Text>
             </GlassView>
+            {funOn ? (
+              <View style={styles.funLiveButtons}>
+                {!run.isTreadmillMode ? <FunRoundButton icon="maximize-2" label="Open the map" onPress={() => setMapExpanded(true)} testID="fun-run-map" /> : null}
+                <LiveRunControls {...liveControls} onAdjust={openRunSettingsDrawer} inline />
+              </View>
+            ) : null}
           </View>
+          {funOn ? (
+            <FunRunDistance
+              meters={run.liveMetrics.distanceMeters}
+              goalMeters={funGoalMeters}
+              goalSeconds={run.liveMetrics.goalSeconds ?? null}
+              units={run.preferences.units}
+              note={!gpsAcquired ? 'Finding GPS, start moving' : wrapActive && wrapTarget ? "Today's door" : null}
+            />
+          ) : null}
           {/* Voice and sleep join the map's button column; treadmill runs have no map, so they go in a row. */}
-          {run.isTreadmillMode ? (
+          {run.isTreadmillMode && !funOn ? (
             <View style={styles.treadmillControls}><LiveRunControls {...liveControls} inline /></View>
           ) : null}
 
           {/* Outdoor: the map shows through here. */}
-          {!run.isTreadmillMode ? <View style={styles.fill} pointerEvents="none" /> : null}
+          {!run.isTreadmillMode || funOn ? <View style={styles.fill} pointerEvents="none" /> : null}
 
           {/* Fits without scrolling; scrolls only if a small phone can't hold it all. */}
           <ScrollView
-            style={run.isTreadmillMode ? styles.fill : styles.liveContent}
+            onLayout={funOn ? (e) => setFunLow(e.nativeEvent.layout.y) : undefined}
+            style={run.isTreadmillMode && !funOn ? styles.fill : styles.liveContent}
             contentContainerStyle={[styles.scrollContent, styles.liveContentInner]}
             showsVerticalScrollIndicator={false}
             alwaysBounceVertical={false}
@@ -1134,7 +1193,16 @@ function RunScreen() {
               <Snowy on={wrapActive}><IntervalRunner dense={denseLive} /></Snowy>
             ) : null}
 
-            <Snowy on={wrapActive}>
+            {funOn ? (
+              <FunRunNumbers
+                currentPace={run.liveMetrics.currentPaceSecondsPerMeter}
+                averagePace={run.liveMetrics.averagePaceSecondsPerMeter}
+                targetPace={run.liveMetrics.goalPaceSecondsPerMeter ?? null}
+                elapsedSeconds={run.liveMetrics.elapsedSeconds}
+                units={run.preferences.units}
+                paused={isPaused}
+              />
+            ) : <Snowy on={wrapActive}>
               <RunMetrics
                 units={run.preferences.units}
                 elapsedSeconds={run.liveMetrics.elapsedSeconds}
@@ -1149,7 +1217,7 @@ function RunScreen() {
                 targetPaceSecondsPerMeter={run.liveMetrics.goalPaceSecondsPerMeter ?? undefined}
                 dense={denseLive}
               />
-            </Snowy>
+            </Snowy>}
 
             {/* Treadmill mode: speed/incline controls (there is no map). */}
             {run.isTreadmillMode && <Snowy on={wrapActive}><TreadmillPanel winter={wrapActive} /></Snowy>}
@@ -1208,7 +1276,9 @@ function RunScreen() {
       <AmbientGlow color={RUN_BLUE} opacity={0.008} />
       <ThemeBackground />
       {/* Map behind the page: fades into the background from the top, like the live run. */}
-      {run.isTreadmillMode ? (
+      {funRoad ? (
+        <FunWeekRoad scroll={funScroll} playing={runPaneFocused} done={funRoad.done} marks={funRoad.marks} clearTop={barOffset + FUN_SIZE.dock} clearBottom={funSetupHeight + FUN_SIZE.dock} />
+      ) : run.isTreadmillMode ? (
         <LinearGradient pointerEvents="none" colors={[withAlpha(accent, 0.22), withAlpha(accent, 0)]} style={[styles.liveMapBg, { top: -barOffset, height: idleMapHeight + barOffset }]} />
       ) : (
         <View style={[styles.liveMapBg, { top: -barOffset, height: idleMapHeight + barOffset }]} pointerEvents="none">
@@ -1248,7 +1318,8 @@ function RunScreen() {
           }
         />
 
-        <ScrollView ref={runScrollRef} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <Reanimated.ScrollView ref={runScrollRef as any} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}
+          onScroll={onFunScroll} scrollEventThrottle={16} onLayout={(e) => setPageHeight(e.nativeEvent.layout.height)}>
           {/* Recovery hint if there's an orphaned run */}
           {run.status === 'paused' && !run.snapshot && run.activeRunId && (
             <TouchableOpacity onPress={handleResumePending} activeOpacity={0.7}>
@@ -1259,8 +1330,16 @@ function RunScreen() {
             </TouchableOpacity>
           )}
 
+          {/* In Fun Mode this first part fills the screen: the week up top, the next run at the bottom. */}
+          <View style={[styles.firstPart, funRoad && pageHeight > 0 && { minHeight: pageHeight - FUN_SIZE.dock + space[6] }]} pointerEvents="box-none">
           {/* The map sits behind the page; this spacer leaves its upper part showing above the plan card. */}
-          <View ref={tourMapRef} collapsable={false} style={[styles.mapSpacer, { height: idleSpacer }]} pointerEvents="box-none">
+          <View ref={tourMapRef} collapsable={false} style={[styles.mapSpacer, funRoad ? styles.funTop : { height: idleSpacer }]} pointerEvents="box-none">
+            {funRoad ? (
+              <TouchableOpacity onPress={() => setHistoryDrawerVisible(true)} activeOpacity={0.7} style={styles.funWeek} accessibilityRole="button" accessibilityLabel={`${funRoad.miles} ${funRoad.goal}. Run history`} testID="fun-run-week">
+                <Text style={[funText.title, { color: FUN.ink }]}>{funRoad.miles}</Text>
+                <Text style={[funText.line, { color: FUN.ink }]}>{funRoad.goal}</Text>
+              </TouchableOpacity>
+            ) : null}
             {run.isTreadmillMode ? null : (
               // Pinned above the plan card, in its right-hand column.
               <View style={styles.idleColumn} pointerEvents="box-none">
@@ -1280,7 +1359,7 @@ function RunScreen() {
 
           {/* Top: run type + Start Run right under the map, inside the plan card when a plan is started.
               On a plan rest day it sits behind the frost. */}
-          <View ref={tourSetupRef} collapsable={false} style={[styles.setup, runFrosted && styles.frostedSetup]}>
+          <View ref={tourSetupRef} collapsable={false} onLayout={(e) => setFunSetupHeight(e.nativeEvent.layout.height)} style={[styles.setup, runFrosted && styles.frostedSetup]}>
           {Platform.OS !== 'ios' && (
           <Card style={styles.runTypeCard}>
             <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Run Type</Text>
@@ -1319,6 +1398,7 @@ function RunScreen() {
           )}
           {challengeCard ? (
             <RunPlanCard
+              bare={!!funRoad}
               label={challengeCard.label}
               context={challengeCard.context}
               title={challengeCard.title}
@@ -1332,6 +1412,7 @@ function RunScreen() {
             </RunPlanCard>
           ) : planCard ? (
             <RunPlanCard
+              bare={!!funRoad}
               label={planCard.label}
               context={planCard.context}
               title={planCard.title}
@@ -1344,7 +1425,7 @@ function RunScreen() {
               {startRow}
             </RunPlanCard>
           ) : startRow ? (
-            <RunPlanCard title={runTypeLabel} units={run.preferences.units} intervals={intervalsText} testID="run-open-card">
+            <RunPlanCard bare={!!funRoad} title={runTypeLabel} units={run.preferences.units} intervals={intervalsText} testID="run-open-card">
               {startRow}
             </RunPlanCard>
           ) : null}
@@ -1357,6 +1438,7 @@ function RunScreen() {
               testID="run-rest-day-frost"
             />
           )}
+          </View>
           </View>
 
           {/* One card for the week: mileage, the trend and the last run. */}
@@ -1383,7 +1465,7 @@ function RunScreen() {
           {/* Mileage tracker lives in Insights ▸ Running. */}
 
           <View style={{ height: 160 }} />
-        </ScrollView>
+        </Reanimated.ScrollView>
 
       </SafeAreaView>
 
@@ -1546,6 +1628,10 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   idleOverlay: { position: 'absolute', left: GUTTER, right: GUTTER, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'flex-start' },
   idleChip: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[3], height: 30 },
+  firstPart: { gap: 12 },
+  funLiveButtons: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  funTop: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
+  funWeek: { flexDirection: 'row', alignItems: 'baseline', gap: space[2], paddingHorizontal: space[1] },
   mapSpacer: { justifyContent: 'flex-end', alignItems: 'flex-end', paddingBottom: space[2] },
   idleColumn: { gap: space[2], alignItems: 'center' },
   idleFallbackBtn: { width: CONTROL_SIZE, height: CONTROL_SIZE, borderRadius: CONTROL_SIZE / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

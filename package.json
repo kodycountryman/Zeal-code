@@ -27,6 +27,7 @@
     "audit:theme": "node scripts/audit/theme-audit.js",
     "audit:coach": "node scripts/audit/coach-tests.js && node scripts/audit/coach-wave-tests.js",
     "audit:paywall": "node scripts/audit/paywall-offer-tests.js",
+    "audit:fun": "node scripts/audit/fun-tests.js",
     "audit:radar": "node scripts/audit/radar-tests.js",
     "audit:drawers": "node scripts/audit/drawer-check.js",
     "audit:surfaces": "node scripts/audit/surface-check.js"

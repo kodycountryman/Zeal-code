@@ -20,6 +20,7 @@ Why: one edit here restyles the whole app. Spec and roadmap: `docs/design-system
 | **Toast look and timing** | `theme/toast.ts` | `components/ui/ToastView.tsx` |
 | First-run and sales screens (always-dark Login, walkthrough, Paywall) | `theme/brand.ts` | `app/login.tsx`, `app/walkthrough.tsx`, `PaywallModal`, onboarding headings |
 | Workout tab and its parts (set logger, rest timer, section checklists) | `theme/workout.ts` | `app/(tabs)/workout.tsx`, `RestTimerBar`, `WorkoutTimerCard`, `WorkoutOverviewCard` |
+| **Fun Mode** (night colors, big type, where the line crosses the screen, its theme pack) | `theme/fun.ts` | `components/fun/*`, the 3D scenes in `modules/zeal-fun`, `FUN_PACK` while the switch is on |
 | Springs, durations, haptics (`haptic.success()` etc.) | `theme/motion.ts` | animations everywhere |
 
 Import from `@/theme` (or the single file, e.g. `@/theme/color`). The old `@/constants/colors|typography|animation` paths are gone.

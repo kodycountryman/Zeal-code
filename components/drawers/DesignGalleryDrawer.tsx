@@ -23,6 +23,7 @@ import {
   swatch,
   text,
 } from '@/theme';
+import { FUN, funText } from '@/theme/fun';
 
 interface Props {
   visible: boolean;
@@ -129,6 +130,17 @@ export default function DesignGalleryDrawer({ visible, onClose }: Props) {
               <Text key={k} style={[text[k], { color: colors.text, marginBottom: 6 }]}>
                 {k}: Zeal+ 1,234
               </Text>
+            ))}
+          </View>
+        </GroupedSection>
+
+        <GroupedSection title="Fun Mode" footer="Set in theme/fun.ts. The switch is in Settings; the 3D scenes carry the same colors.">
+          <View style={[styles.block, { backgroundColor: FUN.night }]}>
+            <View style={styles.swatchRow}>
+              {[...FUN.heat, ...FUN.ridges].map((c, i) => <Swatch key={`${c}${i}`} label={i < FUN.heat.length ? 'heat' : 'ridge'} color={c} />)}
+            </View>
+            {(Object.keys(funText) as (keyof typeof funText)[]).map((k) => (
+              <Text key={k} style={[funText[k], { color: FUN.ink }]}>{k} 285</Text>
             ))}
           </View>
         </GroupedSection>

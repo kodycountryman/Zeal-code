@@ -18,6 +18,7 @@ const STORAGE_KEY = '@zeal_subscription_v2';
 
 import { DEV_FORCE_PRO } from '@/constants/devFlags'; // must be null for TestFlight / App Store
 import { useProOverride } from '@/services/breakers';
+import { useFunMode } from '@/services/funMode';
 
 interface PersistedState {
   hasEverStarted: boolean;
@@ -162,6 +163,9 @@ export const [SubscriptionProvider, useSubscription] = createContextHook(() => {
     : __DEV__ && DEV_FORCE_PRO !== null
       ? DEV_FORCE_PRO
       : customerInfoQuery.isSuccess && Boolean(customerInfoQuery.data?.entitlements.active['pro']);
+
+  // Fun Mode is Pro: once Pro is known to be inactive, the look steps back (the switch keeps its place).
+  useEffect(() => { useFunMode.setState({ locked: proStatusReady && !hasPro }); }, [proStatusReady, hasPro]);
 
   const hasPro_ref = useRef(hasPro);
   hasPro_ref.current = hasPro;

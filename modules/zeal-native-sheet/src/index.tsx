@@ -194,6 +194,7 @@ interface NativeGlassButtonProps {
   style: object;
   testID?: string;
   accessibilityLabel?: string;
+  spokenLabel?: string;
 }
 
 const NativeGlassButton = optionalNativeView<NativeGlassButtonProps>('ZealGlassButtonView');
@@ -256,6 +257,7 @@ export function GlassButton({
       style={[frame, style] as unknown as object}
       testID={testID}
       accessibilityLabel={accessibilityLabel}
+      spokenLabel={accessibilityLabel}
     />
   );
 }

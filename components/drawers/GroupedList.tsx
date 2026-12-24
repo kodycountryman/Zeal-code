@@ -299,19 +299,21 @@ interface SwitchRowProps {
   label: string;
   subtitle?: string;
   icon?: AppIconName;
+  iconColor?: string;
   value: boolean;
   onValueChange: (value: boolean) => void;
   testID?: string;
 }
 
 /** A setting that is on or off. */
-export function SwitchRow({ label, subtitle, icon, value, onValueChange, testID }: SwitchRowProps) {
+export function SwitchRow({ label, subtitle, icon, iconColor, value, onValueChange, testID }: SwitchRowProps) {
   const { colors, accent } = useZealTheme();
   return (
     <ListRow
       label={label}
       subtitle={subtitle}
       icon={icon}
+      iconColor={iconColor}
       trailing={
         <ZealSwitch
           value={value}

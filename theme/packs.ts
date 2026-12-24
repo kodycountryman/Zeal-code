@@ -44,6 +44,8 @@ export interface Signature {
   shade: string;
   edge: string;
   curve: string;
+  /** Main buttons with fully rounded ends. */
+  pill?: boolean;
 }
 
 export interface ThemePack {

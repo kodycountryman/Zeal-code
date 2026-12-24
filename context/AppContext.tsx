@@ -8,6 +8,8 @@ import type { PlanTrip } from '@/services/planTrip';
 import type { WorkoutExercise, GenerateWorkoutParams } from '@/services/workoutEngine';
 import { Colors, WORKOUT_STYLE_COLORS } from '@/theme/color';
 import { findPack, resolveColors, resolveLook } from '@/theme/packs';
+import { FUN_PACK } from '@/theme/fun';
+import { useFunOn } from '@/services/funMode';
 import type { GeneratedPlanSchedule, DayPrescription, WeekSchedule } from '@/services/planEngine';
 import { generateWorkoutAsync } from '@/services/aiWorkoutGenerator';
 import { generateCoreFinisherFromEngine } from '@/services/workoutEngine';
@@ -1633,11 +1635,13 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
 
   // Native controls (switches, sheet buttons, pickers) follow the system
   // appearance, so point it at the chosen theme. "System" hands it back.
-  const activePack = useMemo(() => findPack(appTheme), [appTheme]);
+  // Fun Mode has one look of its own, always dark, over whatever theme is saved.
+  const funOn = useFunOn();
+  const activePack = useMemo(() => (funOn ? FUN_PACK : findPack(appTheme)), [appTheme, funOn]);
 
   useEffect(() => {
-    const scheme = appTheme === 'system' ? 'unspecified'
-      : activePack ? activePack.mode
+    const scheme = activePack ? activePack.mode
+      : appTheme === 'system' ? 'unspecified'
       : appTheme === 'light' ? 'light'
       : 'dark';
     Appearance.setColorScheme?.(scheme);

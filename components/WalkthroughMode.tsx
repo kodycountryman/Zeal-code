@@ -1,3 +1,6 @@
+import { FunFocus, FunRest, FunWheel, type FocusMember } from '@/components/fun/FunFocus';
+import { useFunOn } from '@/services/funMode';
+import { FUN } from '@/theme/fun';
 import { PartnerRestTime } from '@/components/PartnerRestPill';
 import WorkoutBackdrop from '@/components/workout/WorkoutBackdrop';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -139,6 +142,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
   const { colors, isDark } = useZealTheme();
   const ctx = useAppContext();
   const insets = useSafeAreaInsets();
+  const funOn = useFunOn();
   const tracking = useWorkoutTracking();
   const restRemaining = useRestTimeRemaining();
   const restActive = tracking.isRestActive && restRemaining > 0;
@@ -415,7 +419,66 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
             the stage takes the top and the block docks low, next to the thumb. */}
         <GestureDetector gesture={swipe}>
         <View style={styles.flex}>
-        {(() => {
+        {funOn && !emom && focusStep ? (() => {
+          const ex = focusStep.exercise;
+          const own = groupSteps.filter(st => st.exercise.id === ex.id && !st.warmup);
+          const round = target?.round ?? rounds - 1;
+          const members: FocusMember[] | undefined = isGroup ? groupSteps.filter(st => st.round === round).map(st => ({
+            key: st.key, name: st.exercise.name, target: formatStepTarget(st), done: st.done, active: st.key === target?.key,
+          })) : undefined;
+          const at = Math.max(1, dots.findIndex(d => d.current) + 1);
+          return (
+            <FunFocus
+              exercise={ex}
+              weight={focusStep.showWeight ? focusStep.weight : 0}
+              progress={own.length ? own.filter(st => st.done).length / own.length : 0}
+              playing={visible && !suspended && !howToVisible}
+              group={groupLabel ? groupLabel.charAt(0) + groupLabel.slice(1).toLowerCase() : null}
+              members={members}
+              lastTime={lastTime}
+              beats={dots}
+              beatsLabel={allDone ? `${dots.length} of ${dots.length} done` : target?.warmup ? 'Warm-up set' : `${isGroup ? 'Round' : 'Set'} ${at} of ${dots.length}`}
+              onAddSet={target && !isGroup ? () => tracking.addSet(target.exercise.id) : undefined}
+              onTitle={() => { tap(); setHowToVisible(true); }}
+              titleRef={howtoRef}
+            >
+              {restActive && !restEdit ? (
+                <FunRest
+                  clock={formatClock(restRemaining)}
+                  next={target ? formatStepTarget(target) : null}
+                  onNext={() => { tap(); setRestEdit(true); }}
+                  onSkip={() => { tracking.cancelRestTimer(); tap(); }}
+                  onAdjust={(d) => { tracking.adjustRestTimer(d); tap(); }}
+                />
+              ) : !target ? (
+                <CompleteCheck accent={FUN.ready} label={workoutDone ? 'Workout complete' : isGroup ? 'Round complete' : 'Exercise complete'} />
+              ) : (
+                <>
+                  {target.showWeight && (
+                    <FunWheel
+                      key={`w-${target.key}`}
+                      label={target.warmup ? 'lb, warm-up' : 'lb'}
+                      values={(target.exercise.equipment ?? '').toLowerCase().includes('dumbbell') ? DUMBBELL_WEIGHT_VALUES : WEIGHT_VALUES}
+                      value={target.weight}
+                      onChange={(v) => editValue(target, 'weight', v)}
+                    />
+                  )}
+                  <FunWheel
+                    key={`r-${target.key}`}
+                    label={target.metric === 'hold' ? 'hold' : target.metric === 'cals' ? 'calories' : target.metric === 'dist' ? 'metres' : 'reps'}
+                    values={target.metric === 'hold' ? TIME_VALUES_SECONDS
+                      : target.metric === 'dist' ? DISTANCE_VALUES_METERS
+                      : target.metric === 'cals' ? CALORIES_VALUES
+                      : REPS_VALUES}
+                    value={target.reps}
+                    onChange={(v) => editValue(target, 'reps', v)}
+                    format={target.metric === 'hold' ? formatHold : undefined}
+                  />
+                </>
+              )}
+            </FunFocus>
+          );
+        })() : (() => {
           const stage = emom ? (
             <EmomPanel
               workout={workout}
@@ -605,8 +668,8 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
               testID="walkthrough-log-set"
               accessibilityLabel={`Log set: ${formatStepTarget(target)}`}
             >
-              <PlatformIcon name="check" size={22} color={WHITE} strokeWidth={3} />
-              <Text style={styles.logBtnText}>Log Set</Text>
+              <PlatformIcon name="check" size={22} color={funOn ? FUN.onLight : WHITE} strokeWidth={3} />
+              <Text style={[styles.logBtnText, funOn && { color: FUN.onLight }]}>Log Set</Text>
             </TouchableOpacity>
           </View>
         )}

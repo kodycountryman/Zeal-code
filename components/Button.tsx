@@ -15,6 +15,9 @@ import { SF_SYMBOL_MAP, type AppIconName } from '@/constants/iconMap';
 import { useNativeUI } from '@/services/breakers';
 import { GlassButton, isGlassButtonAvailable, type GlassButtonSize } from '@/modules/zeal-native-sheet/src';
 import { FONT, TYPE_SIZE } from '@/theme/type';
+import { radius as corner } from '@/theme/shape';
+
+const pill = corner.pill;
 
 type ButtonVariant = 'primary' | 'secondary' | 'tertiary';
 type ButtonSize = 'sm' | 'md' | 'lg';
@@ -110,7 +113,7 @@ function Button({
   const { colors, accent, isDark, look } = useZealTheme();
   const finish = variant === 'primary' && !destructive ? look.signature : undefined;
   const sizeSpec = SIZE_SPECS[size];
-  const radius = RADIUS_BY_VARIANT[variant];
+  const radius = finish?.pill ? pill : RADIUS_BY_VARIANT[variant];
   const destructiveColor = colors.status.danger;
 
   // iOS 27+: the native button (UIButton, Liquid Glass). It has its own press

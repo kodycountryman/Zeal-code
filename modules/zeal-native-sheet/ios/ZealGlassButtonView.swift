@@ -29,6 +29,9 @@ final class ZealGlassButtonView: ExpoView {
     var loading: Bool = false { didSet { apply() } }
     var disabled: Bool = false { didSet { apply() } }
 
+    /// What VoiceOver says. Without it an icon button would read out its symbol's name.
+    var spokenLabel: String? { didSet { apply() } }
+
     private let button = UIButton(type: .system)
     private var lastReported: CGSize = .zero
 
@@ -123,7 +126,7 @@ final class ZealGlassButtonView: ExpoView {
         button.titleLabel?.minimumScaleFactor = 0.7
         button.titleLabel?.lineBreakMode = .byTruncatingTail
         button.isEnabled = !disabled
-        button.accessibilityLabel = title ?? symbol
+        button.accessibilityLabel = spokenLabel ?? title ?? symbol
 
         reportSize()
     }

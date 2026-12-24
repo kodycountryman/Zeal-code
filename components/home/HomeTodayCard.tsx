@@ -10,6 +10,7 @@ import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutElapsed } from '@/context/WorkoutTrackingContext';
 import { WORKOUT_STYLE_COLORS, SEMANTIC, withAlpha } from '@/theme/color';
 import { FONT, IOS_TEXT, TYPE_SIZE } from '@/theme/type';
+import { funText } from '@/theme/fun';
 import { minutesLabel } from '@/utils/duration';
 import { swatch } from '@/theme/palette';
 import { TOUCH_MIN, circle, radius, space } from '@/theme/shape';
@@ -26,6 +27,8 @@ export interface TodayRunRow {
 }
 
 interface Props {
+  /** Fun Mode: straight on the page, no card. */
+  bare?: boolean;
   scoreSlot?: React.ReactNode;
   mode: TodayMode;
   styleName: string;
@@ -86,7 +89,7 @@ export function Actions({ onView, onStart, label, testID }: { onView?: () => voi
  * Home's one main card, always headed "Today": the workout (ready, in progress, done or rest) and, under it,
  * the run. Tinted to the workout's style colour.
  */
-function HomeTodayCard({ scoreSlot, mode, styleName, title, duration, exerciseCount, formatLabel, done, restTitle = 'Rest day', next, run, onView, onStart }: Props) {
+function HomeTodayCard({ bare, scoreSlot, mode, styleName, title, duration, exerciseCount, formatLabel, done, restTitle = 'Rest day', next, run, onView, onStart }: Props) {
   const { colors, accent, isDark, look } = useZealTheme();
   const elapsed = useWorkoutElapsed();
   const tint = mode === 'rest' ? REST_GREEN : styleTint(look, accent, WORKOUT_STYLE_COLORS[styleName]);
@@ -109,7 +112,7 @@ function HomeTodayCard({ scoreSlot, mode, styleName, title, duration, exerciseCo
         {mode === 'done' ? <Badge tint={tint}><PlatformIcon name="check-circle" size={20} color={tint} /></Badge> : null}
         <View style={styles.words}>
           {/* Wraps rather than shrinks: shrink-to-fit text can stick at a tiny size when a card above it appears. */}
-          <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>{heading}</Text>
+          <Text style={[styles.title, bare && funText.title, { color: colors.text }]} numberOfLines={2}>{heading}</Text>
           {line ? <Text style={[styles.line, { color: colors.textSecondary }]} numberOfLines={2}>{line}</Text> : null}
         </View>
         {scoreSlot ?? (mode === 'done' && onView ? <ViewButton onView={onView} testID="home-today" /> : null)}
@@ -143,6 +146,8 @@ function HomeTodayCard({ scoreSlot, mode, styleName, title, duration, exerciseCo
 
   const blocks = mode === 'rest' && run?.state === 'due' ? [runBlock, workout] : [workout, runBlock];
 
+  if (bare) return <View style={styles.bare} testID="home-today-card">{blocks}</View>;
+
   // The card itself isn't tappable: a tap on the native play button would reach it too and open the glance.
   return (
     <CardSection title="Today" dotColor={mode === 'done' ? swatch.iosGreen : tint} padded={false} cardStyle={styles.card} testID="home-today-card">
@@ -168,6 +173,7 @@ export default memo(HomeTodayCard);
 
 const styles = StyleSheet.create({
   card: { padding: space[4], gap: space[4], overflow: 'hidden' },
+  bare: { paddingHorizontal: space[1], gap: space[5] },
   block: { gap: space[3] },
   head: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   badge: { ...circle(TOUCH_MIN), alignItems: 'center', justifyContent: 'center' },

@@ -21,9 +21,11 @@ interface Props {
   focused: boolean;
   onScore: () => void;
   onStreak: () => void;
+  /** The page shows the streak itself (Fun Mode). */
+  hideStreak?: boolean;
 }
 
-function HeaderStats({ score, streak, focused, onScore, onStreak }: Props) {
+function HeaderStats({ score, streak, focused, onScore, onStreak, hideStreak }: Props) {
   const { accent } = useZealTheme();
   const shown = useScoreCountUp(score ?? 0, focused);
   const flame = useSharedValue(1);
@@ -45,12 +47,12 @@ function HeaderStats({ score, streak, focused, onScore, onStreak }: Props) {
           <Text style={[styles.value, { color: accent }]}>{shown}</Text>
         </TouchableOpacity>
       ) : null}
-      <TouchableOpacity onPress={onStreak} hitSlop={10} style={styles.stat} accessibilityRole="button" accessibilityLabel={`${streak} day streak. View details`} testID="header-streak">
+      {hideStreak ? null : <TouchableOpacity onPress={onStreak} hitSlop={10} style={styles.stat} accessibilityRole="button" accessibilityLabel={`${streak} day streak. View details`} testID="header-streak">
         <Animated.View style={flameStyle}>
           <PlatformIcon name="flame" size={ICON} color={STREAK_FLAME} fill={STREAK_FLAME} />
         </Animated.View>
         <Text style={[styles.value, { color: STREAK_FLAME }]}>{streak}</Text>
-      </TouchableOpacity>
+      </TouchableOpacity>}
     </View>
   );
 }

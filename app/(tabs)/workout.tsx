@@ -1,5 +1,8 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { styleTint } from '@/theme/packs';
+import { FunTrainHero } from '@/components/fun/FunTrainHero';
+import { useFunOn } from '@/services/funMode';
+import { FunPanel, FunWorkoutLine } from '@/components/fun/FunWorkoutLine';
 import WorkoutCardArt from '@/components/WorkoutCardArt';
 import ThemeBackground from '@/components/ThemeBackground';
 import ChoicePrompt from '@/components/ui/ChoicePrompt';
@@ -1120,6 +1123,9 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   const [dayLogsVisible, setDayLogsVisible] = useState(false);
   // For the finished screen, which fills the space down to the tab bar.
   const [scrollHeight, setScrollHeight] = useState(0);
+  const funOn = useFunOn();
+  /** Scrolled past the lifter, so it can stop drawing. */
+  const [funPast, setFunPast] = useState(false);
   const [loggedRowsHeight, setLoggedRowsHeight] = useState(0);
   const showFinished = hasCompletedToday && !postWorkoutDismissed;
 
@@ -2771,7 +2777,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
             style={[
               styles.logSetsCard,
               {
-                backgroundColor: themed(workoutInk.logCard, isDark),
+                backgroundColor: funOn ? colors.card : themed(workoutInk.logCard, isDark),
                 borderColor: isDark ? `${colors.border}55` : `${colors.border}40`,
               },
             ]}
@@ -3039,7 +3045,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     if (isCFMetconEx || isHIIT) {
       return (
         <View style={[styles.trackPanel, { backgroundColor: 'transparent', borderTopColor: `${colors.border}30` }]}>
-          <View style={[styles.logSetsCard, { backgroundColor: themed(workoutInk.logCard, isDark), borderColor: isDark ? `${colors.border}55` : `${colors.border}40` }]}>
+          <View style={[styles.logSetsCard, { backgroundColor: funOn ? colors.card : themed(workoutInk.logCard, isDark), borderColor: isDark ? `${colors.border}55` : `${colors.border}40` }]}>
             <Text style={[styles.trackPanelLabel, { color: colors.textSecondary }]}>LOG RESULT</Text>
             <View style={styles.trackResultRow}>
               <View style={styles.trackResultField}>
@@ -3089,7 +3095,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
       );
     }
 
-    const _logSetsCardStyle: ViewStyle[] = [styles.logSetsCard, { backgroundColor: themed(workoutInk.logCard, isDark), borderColor: isDark ? `${colors.border}55` : `${colors.border}40` }];
+    const _logSetsCardStyle: ViewStyle[] = [styles.logSetsCard, { backgroundColor: funOn ? colors.card : themed(workoutInk.logCard, isDark), borderColor: isDark ? `${colors.border}55` : `${colors.border}40` }];
     const _trackPanelStyle: ViewStyle[] = [styles.trackPanel, { backgroundColor: 'transparent', borderTopColor: `${colors.border}30` }];
 
     if (isCardioStyle) {
@@ -4090,6 +4096,32 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   }, [workout]);
 
 
+  const openPlanMenu = () => {
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          options: ['Cancel', 'Modify Workout', 'View Workout Plan'],
+          cancelButtonIndex: 0,
+        },
+        (buttonIndex) => {
+          if (buttonIndex === 1) setModifyVisible(true);
+          if (buttonIndex === 2) tracking.setActivePlanVisible(true);
+        }
+      );
+    } else {
+      askChoice('Workout Options', undefined, [
+        { label: 'Modify Workout', onPress: () => setModifyVisible(true) },
+        { label: 'View Workout Plan', onPress: () => tracking.setActivePlanVisible(true) },
+      ]);
+    }
+  };
+
+  // Fun Mode: the lifter fills the screen, so the list is one scroll below it.
+  const showFunPanel = (tab: 0 | 1 | 2) => {
+    switchPanelTab(tab);
+    requestAnimationFrame(() => scrollViewRef.current?.scrollTo({ y: scrollHeight - 4, animated: true }));
+  };
+
   const totalSets = useMemo(() => {
     if (!workout) return 0;
     return workout.workout.reduce((sum, ex) => sum + (ex.sets ?? 0), 0);
@@ -4133,6 +4165,9 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   }, [workout, tracking.exerciseLogs, ctx.coreFinisher, ctx.addCardio]);
 
   // Edit floats on the first group header's line when there is one; otherwise it gets its own slim row.
+  // Fun Mode's list: one winding line, a beat for every set. Editing, and the timed formats, keep their own rows.
+  const funLine = funOn && tracking.isWorkoutActive && !editMode && activePanel === 1 && !['CrossFit', 'Hyrox', 'HIIT', 'Cardio', 'Mobility', 'Pilates'].includes(currentStyle);
+  const PanelCard = funLine ? FunPanel : Card;
   const floatEdit = !editMode && !tracking.isWorkoutActive && !!workout?.workout?.[0]?.groupType;
 
   // Last set logged: offer the cool-down (only when the cool-down option is on).
@@ -4213,7 +4248,11 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
         testID="workout-scroll"
         scrollEventThrottle={16}
         scrollEnabled={scrollEnabled}
-        onScroll={(e) => { scrollOffsetRef.current = e.nativeEvent.contentOffset.y; }}
+        onScroll={(e) => {
+          const y = e.nativeEvent.contentOffset.y;
+          scrollOffsetRef.current = y;
+          if (funOn) setFunPast(y > scrollHeight * 0.8);
+        }}
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
@@ -4404,6 +4443,29 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
                 </View>
               </Card>
             ) : (
+              funOn && scrollHeight > 0 ? (
+              /* ── Fun Mode: the lifter ── */
+              <View ref={tourInfoRef} collapsable={false}>
+                <FunTrainHero
+                  exercises={workout?.workout ?? []}
+                  title={displaySplit || 'Auto'}
+                  subtitle={[currentStyle, `${displayDuration} min`, totalExercises > 0 ? `${totalExercises} exercises` : ''].filter(Boolean).join(' · ')}
+                  metaLine={(ex) => exerciseMetaLine(ex, tracking.exerciseLogs[ex.id])}
+                  height={Math.max(scrollHeight - 4, 520)}
+                  playing={paneFocused && !funPast && !isGenerating}
+                  secondary={ctx.activePlan
+                    ? { label: 'Plan', icon: 'sparkles', onPress: openPlanMenu }
+                    : { label: 'Modify', icon: 'sliders-horizontal', onPress: () => setModifyVisible(true) }}
+                  onStart={handleStartWorkout}
+                  onShuffle={handleRegenerate}
+                  onEdit={() => { setEditMode(true); showFunPanel(1); }}
+                  onOpenExercise={handleExerciseTap}
+                  onWarmup={hasWarmupTab ? () => showFunPanel(0) : undefined}
+                  onCooldown={hasPostContent ? () => showFunPanel(2) : undefined}
+                  refs={{ shuffle: tourShuffleRef as never, secondary: tourModifyRef as never, start: tourStartRef as never }}
+                />
+              </View>
+              ) : (
               /* ── Normal Workout Card ── */
               <View ref={tourInfoRef} collapsable={false}>
               <Card padded={false}
@@ -4480,25 +4542,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
                         label="Plan"
                         fullWidth
                         testID="modify-workout-card"
-                        onPress={() => {
-                          if (Platform.OS === 'ios') {
-                            ActionSheetIOS.showActionSheetWithOptions(
-                              {
-                                options: ['Cancel', 'Modify Workout', 'View Workout Plan'],
-                                cancelButtonIndex: 0,
-                              },
-                              (buttonIndex) => {
-                                if (buttonIndex === 1) setModifyVisible(true);
-                                if (buttonIndex === 2) tracking.setActivePlanVisible(true);
-                              }
-                            );
-                          } else {
-                            askChoice('Workout Options', undefined, [
-                              { label: 'Modify Workout', onPress: () => setModifyVisible(true) },
-                              { label: 'View Workout Plan', onPress: () => tracking.setActivePlanVisible(true) },
-                            ]);
-                          }
-                        }}
+                        onPress={openPlanMenu}
                       />
                     ) : (
                       <View ref={tourModifyRef as any} collapsable={false}>
@@ -4531,6 +4575,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
                 </View>
               </Card>
               </View>
+              )
             )}
           </>
         )}
@@ -4541,7 +4586,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
             On rest days the panel is hidden until the user generates an
             override workout (Quick Workout / Custom). Once `workout` is set,
             show the panel so the exercises actually render. */}
-        {(!hasCompletedToday || postWorkoutDismissed) && (!isPlanRestDay || !!workout) && <View ref={tourPanelRef} collapsable={false}><Card padded={false} style={[styles.tabPanel, {
+        {(!hasCompletedToday || postWorkoutDismissed) && (!isPlanRestDay || !!workout) && <View ref={tourPanelRef} collapsable={false}><PanelCard padded={false} style={[styles.tabPanel, {
           marginHorizontal: 16,
           marginTop: 14,
           alignSelf: 'flex-start' as const,
@@ -4634,7 +4679,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
           {activePanel === 1 && !!workout && (
             <View style={[styles.editRow, floatEdit && styles.editRowFloat]}>
               <View style={styles.editRowProgress}>
-                {tracking.isWorkoutActive && exerciseProgress.total > 0 && !editMode && (
+                {tracking.isWorkoutActive && exerciseProgress.total > 0 && !editMode && !funLine && (
                   <View style={styles.progressDots}>
                     {Array.from({ length: exerciseProgress.total }, (_, i) => (
                       <View
@@ -4757,7 +4802,18 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
                     });
                   }}
                 >
-                  {renderWorkoutExercises()}
+                  {funLine && workout ? (
+                    <FunWorkoutLine
+                      workout={workout}
+                      openId={expandedTrack}
+                      metaLine={(ex) => exerciseMetaLine(ex, tracking.exerciseLogs[ex.id])}
+                      onToggle={handleToggleTrackPanel}
+                      onInfo={handleExerciseTap}
+                      onLog={handleToggleSet}
+                      onRowLayout={(id, layout) => rowLayoutsRef.current.set(id, layout)}
+                      renderPanel={renderTrackingPanel}
+                    />
+                  ) : renderWorkoutExercises()}
                 </View>
                 {/* The empty row at the end of the list: add an exercise, superset or circuit. */}
                 <View style={styles.addRowWrap}>
@@ -4861,7 +4917,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
 
 
           </View>
-        </Card></View>}
+        </PanelCard></View>}
 
         {/* ── Core Finisher — standalone card below unified tab card ── */}
         {activePanel === 1 && (!hasCompletedToday || postWorkoutDismissed) && (!isPlanRestDay || !!workout) && ctx.coreFinisher && workout?.coreFinisher && workout.coreFinisher.length > 0 && (
