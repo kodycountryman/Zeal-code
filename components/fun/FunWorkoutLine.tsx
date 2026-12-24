@@ -66,7 +66,7 @@ export function FunWorkoutLine({ workout, openId, metaLine, onToggle, onInfo, on
         <Text style={[funText.line, styles.sub, styles.of]}>{`of ${total} sets`}</Text>
       </View>
       {width > 0 ? rows.map((row, i) => (
-        <LineRow key={row.ex.id} row={row} index={i} last={i === rows.length - 1} total={total} width={width} now={now?.exercise.id === row.ex.id ? now : null}
+        <LineRow key={row.ex.id} row={row} index={i} reached={i > 0 && rows[i - 1].steps.length > 0 && rows[i - 1].steps.every((s) => s.done)} last={i === rows.length - 1} total={total} width={width} now={now?.exercise.id === row.ex.id ? now : null}
           open={openId === row.ex.id} meta={metaLine(row.ex)} onToggle={onToggle} onInfo={onInfo} onLog={onLog} onRowLayout={onRowLayout}
           panel={openId === row.ex.id ? renderPanel(row.ex) : null} />
       )) : null}
@@ -74,8 +74,8 @@ export function FunWorkoutLine({ workout, openId, metaLine, onToggle, onInfo, on
   );
 }
 
-function LineRow({ row, index, last, total, width, now, open, meta, onToggle, onInfo, onLog, onRowLayout, panel }: {
-  row: Row; index: number; last: boolean; total: number; width: number; now: Step | null; open: boolean; meta: string; panel: React.ReactNode;
+function LineRow({ row, index, reached, last, total, width, now, open, meta, onToggle, onInfo, onLog, onRowLayout, panel }: {
+  row: Row; index: number; /** The exercise before is done, so the light runs on into this one. */ reached: boolean; last: boolean; total: number; width: number; now: Step | null; open: boolean; meta: string; panel: React.ReactNode;
 } & Pick<Props, 'onToggle' | 'onInfo' | 'onLog' | 'onRowLayout'>) {
   const [height, setHeight] = useState(0);
   const { ex, steps, first, tag } = row;
@@ -85,7 +85,7 @@ function LineRow({ row, index, last, total, width, now, open, meta, onToggle, on
   const seg = (b - a) / Math.max(1, steps.length);
   const tall = Math.min(20, Math.abs(seg) * 0.8);
   const all = steps.length > 0 && steps.every((s) => s.done);
-  const begun = steps.some((s) => s.done) || !!now;
+  const lead = index === 0 ? steps.some((s) => s.done) || !!now : reached;
   const at = steps.filter((s) => s.done).length;
 
   const draw = (d: string, lit: boolean, color: string, key: string, glow = false) => (
@@ -99,7 +99,7 @@ function LineRow({ row, index, last, total, width, now, open, meta, onToggle, on
     <View onLayout={(e) => { setHeight(e.nativeEvent.layout.height); onRowLayout(ex.id, { y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height }); }}>
       {height > 0 ? (
         <Svg pointerEvents="none" width={width} height={height} style={styles.line}>
-          {draw(index === 0 ? `M${from} ${MID} L${a} ${MID}` : `M${from} 0 V${MID - TURN} Q${from} ${MID} ${a} ${MID}`, begun, beatColor(first, total), 'in')}
+          {draw(index === 0 ? `M${from} ${MID} L${a} ${MID}` : `M${from} 0 V${MID - TURN} Q${from} ${MID} ${a} ${MID}`, lead, beatColor(first, total), 'in')}
           {steps.map((s, j) => {
             const x = a + seg * j;
             const current = now?.key === s.key;

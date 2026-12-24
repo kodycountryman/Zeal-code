@@ -49,6 +49,8 @@ export default function DrawerHeaderButton({
   if (!native27 || !isGlassButtonAvailable) return children;
 
   const iconOnly = !title && !!symbol;
+  // The fallback button already says what it does; the glass one says the same.
+  const spoken = (children.props as { accessibilityLabel?: string }).accessibilityLabel;
   return (
     <GlassButton
       title={title}
@@ -60,7 +62,7 @@ export default function DrawerHeaderButton({
       onPress={onPress}
       disabled={disabled}
       testID={testID}
-      accessibilityLabel={title ?? (symbol === 'xmark' ? 'Close' : symbol === 'chevron.left' ? 'Back' : symbol === 'checkmark' ? 'Done' : symbol)}
+      accessibilityLabel={title ?? spoken ?? (symbol === 'xmark' ? 'Close' : symbol === 'chevron.left' ? 'Back' : symbol === 'checkmark' ? 'Done' : symbol)}
     />
   );
 }

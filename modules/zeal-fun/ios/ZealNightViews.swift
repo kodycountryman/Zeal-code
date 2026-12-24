@@ -86,6 +86,7 @@ final class ZealRoadView: FunSceneView {
     private var engine: RoadEngine?
     private var loading = false
     private var labels: [RoadLabel] = []
+    private var drawn: (Double, [RoadMark], Double, CGSize)?
 
     private var shownAlpha: CGFloat { dark ? 0.38 : 1 }
     override var isLoaded: Bool { engine != nil }
@@ -112,7 +113,11 @@ final class ZealRoadView: FunSceneView {
 
     private func show() {
         guard let engine, bounds.height > 0 else { return }
-        fill(engine, size: bounds.size)
+        // The week only changes when a run is saved, but React sends it again with every tap on the page.
+        let week = (done, marks, lineY, bounds.size)
+        let same = drawn.map { $0.0 == week.0 && $0.1 == week.1 && $0.2 == week.2 && $0.3 == week.3 } ?? false
+        if live || !same { fill(engine, size: bounds.size) }
+        drawn = live ? nil : week
         name()
         if still || !playing { redraw() }
     }

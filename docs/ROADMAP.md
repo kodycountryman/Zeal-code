@@ -1232,7 +1232,8 @@ Done when:
 
 ### A fleet of earnable badges (owner asked 2026-12-13)
 - [x] **Screen freeze on Home, fixed 2026-12-23** (owner asked). Two monthly medals earned at once plus the Welcome sheet: the second medal opened while the first was closing over the sheet, iOS dropped it, and an invisible screen blocked every touch. Medals now share one screen, and medals and the Welcome sheet wait for each other
-- [ ] A run brought back after the app was closed shows 0.00 mi while it is paused; the real distance is kept and returns when you resume or finish (found 2026-12-24)
+- [ ] **A run is lost if the app closes in the middle of it** (found 2026-12-24, there since the first run build). On reopening, the Run tab shows it paused at 0.00 mi. Resume says Tracking but never restarts GPS, and 30 seconds later the empty run is saved over the good one (133 points became 0 in the test). The Resume or Discard question that would bring it back properly sits on a page that can't show while a run is paused. The run's goal is not saved either, and Home doesn't offer the run until the Run tab has been opened once
+- [ ] On Run, the profile button does nothing until Train has been opened once after launch, because the profile drawer lives on the Train tab (found 2026-12-24)
 - [x] **Train hidden during a run, 2026-12-23** (owner asked). A live run shows Home and Run; Home's swipe to Train is off too. Train stays if a workout is also going. Community guard updated in `test:community`
 - [ ] The run summary shows the "Most climbing" record in miles (0.04 mi) instead of feet; found 2026-12-23, there before Phase 39
 - [ ] `npm run audit:warmup` fails on one of 2,160 workouts (bodybuilding Arms, 30 min: Ankle Circles in the warm-up); it already failed before Phase 45 Wave 3

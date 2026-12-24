@@ -550,7 +550,7 @@ function RunScreen() {
     } else if (!isTreadmill) {
       setPermissionStatus('granted');
     }
-  }, [run, selectedRunType, intervalsOn, ctx, advent, hasPro]);
+  }, [run, selectedRunType, intervalsOn, startGoal, ctx, advent, hasPro]);
 
   // Ending is a press-and-hold on the dock's End button (the hold is the confirmation),
   // so there is no alert here.

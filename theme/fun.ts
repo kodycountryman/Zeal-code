@@ -54,8 +54,8 @@ export const funText = {
   big: { fontSize: 40, lineHeight: 44, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -1.4 },
   /** Focus: the lift's name. */
   focus: { fontSize: 32, lineHeight: 37, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -1 },
-  /** The rest countdown. */
-  count: { fontSize: 60, lineHeight: 64, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -2, fontVariant: ['tabular-nums'] },
+  /** The rest countdown. The hair of padding stops tight spacing from shaving the last digit; the margin gives it back. */
+  count: { fontSize: 60, lineHeight: 64, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -2, fontVariant: ['tabular-nums'], paddingRight: 2, marginRight: -2 },
   name: { fontSize: 20, lineHeight: 25, fontFamily: 'Outfit_700Bold', letterSpacing: -0.4 },
   line: { fontSize: 16, lineHeight: 21, letterSpacing: 0, ...FONT.medium },
   small: { fontSize: 13, lineHeight: 17, letterSpacing: 0, ...FONT.medium },

@@ -85,12 +85,23 @@ class FunSceneView: ExpoView {
         }
     }
 
+    /// A sheet, pop-up or full screen is over this one. The scene holds still until it closes, to save battery.
+    private var covered: Bool {
+        var next: UIResponder? = self
+        while let r = next {
+            if let owner = r as? UIViewController { return owner.presentedViewController.map { !$0.isBeingDismissed } ?? false }
+            next = r.next
+        }
+        return false
+    }
+
     /// Stands between the display link and the view, so the link does not keep the view alive.
     private final class Beat: NSObject {
         weak var view: FunSceneView?
         init(_ view: FunSceneView) { self.view = view }
         @objc func tick(_ link: CADisplayLink) {
             guard let view else { link.invalidate(); return }
+            if view.covered { view.last = 0; return }
             let step = view.last == 0 ? 0 : min(0.1, link.timestamp - view.last)
             view.last = link.timestamp
             view.advance(Float(step))
