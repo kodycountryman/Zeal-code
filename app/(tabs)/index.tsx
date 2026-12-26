@@ -67,6 +67,7 @@ import { useFunOn } from '@/services/funMode';
 import { homeWeeks, minutesByDay } from '@/services/funScenes';
 import CoachCard from '@/components/home/CoachCard';
 import FinishProfileCard from '@/components/home/FinishProfileCard';
+import GoalCard from '@/components/home/GoalCard';
 import AllActivityDrawer from '@/components/drawers/AllActivityDrawer';
 import MapGlassButton from '@/components/run/MapGlassButton';
 import HeaderStats from '@/components/home/HeaderStats';
@@ -843,6 +844,7 @@ export default function HomeScreen() {
           </Animated.View>
 
           <FinishProfileCard variant={isDark ? 'glass' : 'solid'} />
+          <GoalCard />
 
           <Animated.View key="75h-banner" entering={cardAnims.d150}>
             <SeventyFiveHardBanner
@@ -947,6 +949,7 @@ export default function HomeScreen() {
           </Animated.View>
 
           <FinishProfileCard variant={isDark ? 'glass' : 'solid'} />
+          <GoalCard />
 
           <CoachCard gap={styles.scrollContent.gap} />
 

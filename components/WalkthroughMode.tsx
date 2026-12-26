@@ -1,6 +1,7 @@
 import { FunFocus, FunRest, FunWheel, type FocusMember } from '@/components/fun/FunFocus';
 import { useFunOn } from '@/services/funMode';
 import { lbUnit } from '@/services/dumbbells';
+import { showsCardio } from '@/services/goalRules';
 import { FUN } from '@/theme/fun';
 import { PartnerRestTime } from '@/components/PartnerRestPill';
 import WorkoutBackdrop from '@/components/workout/WorkoutBackdrop';
@@ -186,6 +187,8 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
 
   const index = Math.min(groupIndex, Math.max(0, groups.length - 1));
   const workoutDone = plan.allSteps.length > 0 && plan.allSteps.every(st => st.done);
+  // Focus has no cardio screen, so the end of the lifting says what is left.
+  const cardioLeft = showsCardio(workout, ctx.addCardio) ? workout.cardio : [];
   const group = groups[index];
   const isLast = index >= groups.length - 1;
   const groupSteps = useMemo(() => (group ? stepsOf(group) : []), [group, stepsOf]);
@@ -677,6 +680,14 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
 
         {!emom && !target && workoutDone && onFinishWorkout && (
           <View style={styles.bottom}>
+            {cardioLeft.length > 0 ? (
+              <View style={styles.cardioLeft} testID="walkthrough-cardio">
+                <Text style={[text.footnote, { color: colors.textSecondary }]}>Finish with</Text>
+                {cardioLeft.map((c) => (
+                  <Text key={c.name} style={[text.headline, { color: colors.text }]}>{`${c.name}, ${c.duration}`}</Text>
+                ))}
+              </View>
+            ) : null}
             <FinishButton onPress={() => { tap(Haptics.ImpactFeedbackStyle.Medium); onFinishWorkout(); }} />
           </View>
         )}
@@ -1247,6 +1258,7 @@ const styles = StyleSheet.create({
   dashCurrent: { height: 6 },
   setBarAdd: { width: 22, height: 22, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   finishBtn: { height: 62, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  cardioLeft: { alignItems: 'center', gap: space[1], marginBottom: space[4] },
   finishText: { fontSize: TYPE_SIZE.heading, ...FONT.semibold },
   dotsRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 14 },
   dot: { width: 9, height: 9, borderRadius: radiusStep.r4_5 },

@@ -160,6 +160,8 @@ export interface LastModifyState {
 }
 
 const STORAGE_KEY = '@zeal_app_state_v4';
+/** Set once the Home question about their goal has been answered or closed. */
+export const GOAL_ASKED_KEY = '@zeal_goal_asked_v1';
 const OVERRIDE_STORAGE_KEY = '@zeal_workout_override';
 const SAVED_WORKOUTS_KEY = '@zeal_saved_workouts_v1';
 const EXERCISE_PREFS_KEY = '@zeal_exercise_prefs_v3';
@@ -1259,6 +1261,12 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     // device shouldn't reuse the previous user's marker).
     if (currentUserId) void clearFirstSyncFlag(currentUserId);
     hydratedForUserRef.current = null;
+    // The next account on this phone must not train to this one's goal. Theirs comes back from the cloud.
+    setWorkoutGoal(null);
+    AsyncStorage.removeItem(GOAL_ASKED_KEY).catch(() => {});
+    AsyncStorage.getItem(STORAGE_KEY).then((raw) => {
+      if (raw) return AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...JSON.parse(raw), workoutGoal: null }));
+    }).catch(() => {});
     void supabase.auth.signOut().catch((e) =>
       __DEV__ && console.log('[AppContext] Supabase signOut error:', e)
     );

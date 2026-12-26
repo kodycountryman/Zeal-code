@@ -1,6 +1,8 @@
+import type { AppIconName } from '@/constants/iconMap';
+
 /**
  * Single source of truth for training goals.
- * Used by sign-up, About Me, the Home question and the plan finder (icons are attached there).
+ * Used by sign-up, About Me and the Home question.
  * What each goal does to a workout lives in services/goalRules.ts.
  */
 export const TRAINING_GOAL_KEYS = [
@@ -14,3 +16,13 @@ export const TRAINING_GOAL_KEYS = [
 ] as const;
 
 export type TrainingGoal = typeof TRAINING_GOAL_KEYS[number];
+
+export const GOAL_ICONS: Record<TrainingGoal, AppIconName> = {
+  'Build Muscle': 'dumbbell',
+  'Get Stronger': 'trending-up',
+  'Tone Up': 'target',
+  'Lose Weight': 'flame',
+  'Better Conditioning': 'activity',
+  'Improve Flexibility': 'leaf',
+  'Sport Performance': 'trophy',
+};

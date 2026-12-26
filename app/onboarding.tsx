@@ -21,7 +21,7 @@ import type { FitnessLevel, Sex } from '@/context/AppContext';
 import WheelPicker from '@/components/WheelPicker';
 import { UNANSWERED_BODY } from '@/constants/profileDefaults';
 import { EQUIPMENT_CATEGORIES, EQUIPMENT_SETUP_OPTIONS, type EquipmentSetupKey } from '@/mocks/equipmentData';
-import { type TrainingGoal as Goal } from '@/constants/fitnessGoals';
+import { GOAL_ICONS, TRAINING_GOAL_KEYS, type TrainingGoal as Goal } from '@/constants/fitnessGoals';
 import { notice } from '@/services/confirm';
 import { BRAND_ORANGE, ON_ACCENT, withAlpha } from '@/theme/color';
 import { brandType } from '@/theme/brand';
@@ -48,15 +48,6 @@ const DEFAULT_PROFILE = {
   heightIn: 10,
   workoutStyle: 'Strength',
 };
-
-const GOALS: { key: Goal; icon: AppIconName }[] = [
-  { key: 'Build Muscle', icon: 'dumbbell' },
-  { key: 'Get Stronger', icon: 'trending-up' },
-  { key: 'Lose Weight', icon: 'flame' },
-  { key: 'Better Conditioning', icon: 'activity' },
-  { key: 'Improve Flexibility', icon: 'leaf' },
-  { key: 'Sport Performance', icon: 'trophy' },
-];
 
 const LEVELS: { key: FitnessLevel; label: string; desc: string }[] = [
   { key: 'beginner', label: 'Beginner', desc: 'Less than 6 months of consistent training' },
@@ -352,14 +343,14 @@ function GoalStep({ value, onChange }: { value: Goal | null; onChange: (v: Goal)
   const { colors } = useZealTheme();
   return (
     <View style={styles.step}>
-      <Heading title="What's your main goal?" subtitle="You can change this any time." />
+      <Heading title="What's your main goal?" subtitle="It shapes your workouts. You can change it any time." />
       <View style={styles.goalGrid}>
-        {GOALS.map((g) => {
-          const selected = value === g.key;
+        {TRAINING_GOAL_KEYS.map((g) => {
+          const selected = value === g;
           return (
-            <ChoiceCard key={g.key} selected={selected} onPress={() => onChange(g.key)} style={styles.goalCard}>
-              <PlatformIcon name={g.icon} size={26} color={selected ? BRAND_ORANGE : colors.textSecondary} strokeWidth={2} />
-              <Text style={[styles.goalLabel, { color: colors.text }]}>{g.key}</Text>
+            <ChoiceCard key={g} selected={selected} onPress={() => onChange(g)} style={styles.goalCard}>
+              <PlatformIcon name={GOAL_ICONS[g]} size={26} color={selected ? BRAND_ORANGE : colors.textSecondary} strokeWidth={2} />
+              <Text style={[styles.goalLabel, { color: colors.text }]}>{g}</Text>
             </ChoiceCard>
           );
         })}

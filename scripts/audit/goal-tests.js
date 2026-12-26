@@ -63,6 +63,10 @@ check(S['Lose Weight'].all.every((w) => {
   const ids = {}; w.workout.forEach((e, i) => { if (e.groupType === 'superset') (ids[e.groupId] = ids[e.groupId] || []).push(i); });
   return Object.values(ids).every((at) => at.length === 2 && at[1] === at[0] + 1 && at.every((i) => w.workout[i].role !== 'primary') && w.workout[at[0]].sets === w.workout[at[1]].sets);
 }), 'pairs are two lifts side by side with the same sets, and never a main lift');
+check(['Lose Weight', 'Better Conditioning'].every((g) => S[g].all.every((w) => w.workout.every((e) => {
+  const ref = refOf(e);
+  return e.groupType !== 'superset' || !(ref?.is_compound && ref?.spinal_load === 'heavy');
+}))), 'a heavy lift such as a deadlift is never supersetted');
 check(S['Improve Flexibility'].stretch > S.none.stretch + 1, 'Improve Flexibility stretches longer');
 check(['Get Stronger', 'Build Muscle', 'Improve Flexibility', 'Sport Performance'].every((g) => S[g].finish === 0), 'only the goals that say so get a cardio finish');
 check(S['Tone Up'].finish === 5 && S['Lose Weight'].finish === 10 && S['Better Conditioning'].finish === 10, 'an hour ends on 5, 10 and 10 minutes of cardio');

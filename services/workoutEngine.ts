@@ -1184,10 +1184,12 @@ function breaksLiftingPair(aRole: ExerciseRole, a: ZealExercise, bRole: Exercise
 
 const MOST_PAIRS = 3;
 
-/** Puts lifts that work different muscles back to back, up to three pairs. Main lifts and core work stay on their own. */
+/** Puts lifts that work different muscles back to back, up to three pairs. Main lifts, heavy lifts and core work stay on their own. */
 function pairSmallLifts(exercises: EngineWorkoutExercise[]): void {
   const isCore = (e: EngineWorkoutExercise) => e.exerciseRef.primary_muscles.some((m) => m === 'core' || m === 'obliques' || m === 'transverse_abdominis');
-  const free = (e: EngineWorkoutExercise) => !e.groupType && e.role !== 'primary' && !isCore(e);
+  // A deadlift can be the second lift of the day. It is still far too heavy to superset.
+  const heavy = (e: EngineWorkoutExercise) => e.exerciseRef.is_compound && e.exerciseRef.spinal_load === 'heavy';
+  const free = (e: EngineWorkoutExercise) => !e.groupType && e.role !== 'primary' && !isCore(e) && !heavy(e);
   const share = (a: EngineWorkoutExercise, b: EngineWorkoutExercise) =>
     a.exerciseRef.primary_muscles.some((m) => (b.exerciseRef.primary_muscles as string[]).includes(m));
   let pairs = new Set(exercises.filter((e) => e.groupType === 'superset').map((e) => e.groupId)).size;

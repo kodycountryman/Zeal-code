@@ -16,6 +16,9 @@ import { GroupedSection, ListRow, ExpandRow, OptionRow, FieldRow, MenuRow, DateR
 import { FONT, IOS_TEXT } from '@/theme/type';
 import { confirm } from '@/components/ui';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
+import { useChangeGoal } from '@/hooks/useChangeGoal';
+import { TRAINING_GOAL_KEYS } from '@/constants/fitnessGoals';
+import { goalEffect, isTrainingGoal } from '@/services/goalRules';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BODY_AREAS, formatHealthDetail, parseHealthDetail, pregnancyTrimester, usesBodyAreas, type BodyArea, type HealthDetail } from '@/services/safety';
 import { drawerNative } from '@/theme/drawer';
@@ -63,15 +66,6 @@ const SPECIAL_LIFE_CASES: { id: SpecialLifeCase; label: string; sub: string }[] 
 ];
 
 const TRIMESTER_NAMES = ['First', 'Second', 'Third'];
-
-const TRAINING_GOALS = [
-  'Build Muscle',
-  'Get Stronger',
-  'Lose Weight',
-  'Better Conditioning',
-  'Improve Flexibility',
-  'Sport Performance',
-];
 
 const ACTIVITY_LEVELS: { id: ActivityLevel; label: string; sub: string }[] = [
   { id: 'sedentary',        label: 'Sedentary',      sub: 'Little to no exercise' },
@@ -130,7 +124,11 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
   const [localBodyFat, setLocalBodyFat] = useState(ctx.bodyFat);
   const [localFitnessLevel, setLocalFitnessLevel] = useState<FitnessLevel>(ctx.fitnessLevel);
   const [localActivityLevel, setLocalActivityLevel] = useState<ActivityLevel>(ctx.activityLevel ?? 'moderately_active');
-  const [localGoals, setLocalGoals] = useState<string[]>(ctx.trainingGoals);
+  // The goal in use, or the one they gave before goals did anything. Saving only puts it to work once it is tapped.
+  const goalNow = ctx.workoutGoal ?? ctx.trainingGoals.find(isTrainingGoal) ?? null;
+  const [localGoal, setLocalGoal] = useState<string | null>(goalNow);
+  const [goalTapped, setGoalTapped] = useState(false);
+  const changeGoal = useChangeGoal();
   const [localSLC, setLocalSLC] = useState<SpecialLifeCase>(ctx.specialLifeCase);
   const [localSLCDetail, setLocalSLCDetail] = useState(ctx.specialLifeCaseDetail);
 
@@ -170,13 +168,15 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
       setLocalBodyFat(ctx.bodyFat);
       setLocalFitnessLevel(ctx.fitnessLevel);
       setLocalActivityLevel(ctx.activityLevel ?? 'moderately_active');
-      setLocalGoals(ctx.trainingGoals);
+      setLocalGoal(goalNow);
+      setGoalTapped(false);
       setLocalSLC(ctx.specialLifeCase);
       setLocalSLCDetail(ctx.specialLifeCaseDetail);
       setOpen(null);
     }
-  }, [visible, ctx.userName, ctx.dateOfBirth, ctx.heightFt, ctx.heightIn, ctx.weight, ctx.sex, ctx.bodyFat, ctx.fitnessLevel, ctx.activityLevel, ctx.trainingGoals, ctx.specialLifeCase, ctx.specialLifeCaseDetail]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [visible, ctx.userName, ctx.dateOfBirth, ctx.heightFt, ctx.heightIn, ctx.weight, ctx.sex, ctx.bodyFat, ctx.fitnessLevel, ctx.activityLevel, goalNow, ctx.specialLifeCase, ctx.specialLifeCaseDetail]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const goalChanged = goalTapped && localGoal !== ctx.workoutGoal;
   const hasChanges = useMemo(() => {
     const dob = parseDOB(ctx.dateOfBirth);
     return (
@@ -186,10 +186,10 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
       localWeight !== ctx.weight || localSex !== ctx.sex ||
       localBodyFat !== ctx.bodyFat || localFitnessLevel !== ctx.fitnessLevel ||
       localActivityLevel !== (ctx.activityLevel ?? 'moderately_active') ||
-      JSON.stringify(localGoals) !== JSON.stringify(ctx.trainingGoals) ||
+      goalChanged ||
       localSLC !== ctx.specialLifeCase || localSLCDetail !== ctx.specialLifeCaseDetail
     );
-  }, [localName, localDOBDay, localDOBMonth, localDOBYear, localHFt, localHIn, localWeight, localSex, localBodyFat, localFitnessLevel, localActivityLevel, localGoals, localSLC, localSLCDetail, ctx]);
+  }, [localName, localDOBDay, localDOBMonth, localDOBYear, localHFt, localHIn, localWeight, localSex, localBodyFat, localFitnessLevel, localActivityLevel, goalChanged, localSLC, localSLCDetail, ctx]);
 
   const handleCancel = useCallback(async () => {
     if (!hasChanges) { onClose(); return; }
@@ -214,7 +214,6 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
     ctx.setBodyFat(localBodyFat);
     ctx.setFitnessLevel(localFitnessLevel);
     ctx.setActivityLevel(localActivityLevel);
-    ctx.setTrainingGoals(localGoals);
     ctx.setSpecialLifeCase(localSLC);
     ctx.setSpecialLifeCaseDetail(localSLCDetail);
     ctx.saveState();
@@ -229,14 +228,13 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
         .catch(() => {})
         .finally(ctx.bumpSettingsSaveVersion);
     }
+    // The new health or level settings rebuild today's workout anyway, so there is nothing to offer.
+    if (goalChanged && localGoal) {
+      if (safetyChanged) ctx.confirmGoal(localGoal);
+      else void changeGoal(localGoal);
+    }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     onClose();
-  };
-
-  const toggleGoal = (goal: string) => {
-    setLocalGoals((prev) =>
-      prev.includes(goal) ? prev.filter((g) => g !== goal) : [...prev, goal]
-    );
   };
 
   const bmi = calcBMI(localWeight, localHFt, localHIn);
@@ -257,7 +255,6 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
     return age > 0 ? age : null;
   }, [localDOBDay, localDOBMonth, localDOBYear]);
 
-  const goalsValue = localGoals.length === 0 ? 'None' : `${localGoals.length} selected`;
 
   const health = parseHealthDetail(localSLCDetail);
   const setHealth = (next: Partial<HealthDetail>) => setLocalSLCDetail(formatHealthDetail({ ...health, ...next }));
@@ -418,9 +415,16 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
           />
         </GroupedSection>
 
-        <GroupedSection title="Training goals" footer={`Select all that apply. ${goalsValue}.`}>
-          {TRAINING_GOALS.map((g) => (
-            <OptionRow key={g} label={g} selected={localGoals.includes(g)} onPress={() => toggleGoal(g)} />
+        <GroupedSection title="Main goal" footer="Shapes your Strength, Bodybuilding and Hybrid workouts. Plans keep their own goal.">
+          {TRAINING_GOAL_KEYS.map((g) => (
+            <OptionRow
+              key={g}
+              label={g}
+              detail={localGoal === g ? goalEffect(g) : undefined}
+              selected={localGoal === g}
+              onPress={() => { setLocalGoal(g); setGoalTapped(true); }}
+              testID={`about-goal-${g}`}
+            />
           ))}
         </GroupedSection>
 

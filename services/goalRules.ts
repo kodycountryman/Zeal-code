@@ -133,6 +133,13 @@ export function goalNote(goal: string | null | undefined, style: string): string
   return rule ? `${goal}: ${rule.note}` : null;
 }
 
+/** What picking this goal does: "8 to 15 reps, short rests, a cardio finish". */
+export function goalEffect(goal: string): string {
+  if (!isTrainingGoal(goal)) return '';
+  const rule = RULES[goal];
+  return [rule.note, rule.finishMinutes ? 'a cardio finish' : '', rule.powerFirst ? 'a jump or throw first' : ''].filter(Boolean).join(', ');
+}
+
 /** Is there a cardio block to show? The full one follows its switch; a goal's finish was already decided when the workout was built. */
 export function showsCardio(workout: { cardio?: { goalFinish?: boolean }[] }, addCardio: boolean): boolean {
   return !!workout.cardio?.length && (addCardio || workout.cardio.some((c) => c.goalFinish));

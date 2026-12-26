@@ -1125,11 +1125,12 @@ Rules that win over the goal: health and injury limits, beginner rep floors, eac
 - The finish is 5 minutes in a 30 minute session, up to 8 at 45 and up to 10 at an hour. Under 30 minutes there is none. It is switched off in Settings or Modify ("Short cardio finish"), and the 20 minute cardio add-on replaces it.
 - Plan days follow their plan, whether it came from the library or was built. A goal does nothing until it is confirmed: 648 workouts with no goal came out identical to the build before this wave.
 
-**Wave 3: choosing it**
-- [ ] Tone Up in sign-up and About Me, from one shared list; About Me picks one main goal
-- [ ] The one-time Home card for current users: confirm or change
-- [ ] The workout says what the goal did, in a few words ("Tone Up: 10 to 15 reps, short rests")
-- [ ] Changing the goal offers to rebuild today's workout, never one already started
+**Wave 3: choosing it** (built 2026-12-26)
+- [x] Tone Up in sign-up and About Me, from one shared list; About Me picks one main goal
+- [x] The one-time Home card for current users: confirm or change
+- [x] The workout says what the goal did, in a few words ("Tone Up: 10 to 15 reps, short rests")
+- [x] Changing the goal offers to rebuild today's workout, never one already started
+- Also: signing out clears the goal, so a second account on the phone never trains to the first one's. Focus names the cardio finish when the lifting is done. Heavy lifts such as a deadlift are never supersetted by a goal.
 
 **Wave 4: plans and focus areas**
 - [ ] The plan finder starts from their goal, with Tone up and Lose weight as answers. Both point to the muscle and lift-and-run plans already in the library; no new plans in this phase

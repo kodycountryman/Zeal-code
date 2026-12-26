@@ -2,7 +2,7 @@ import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { styleTint } from '@/theme/packs';
 import { FunTrainHero } from '@/components/fun/FunTrainHero';
 import { useFunOn } from '@/services/funMode';
-import { showsCardio } from '@/services/goalRules';
+import { goalNote, showsCardio } from '@/services/goalRules';
 import { lbUnit, weightIsEach } from '@/services/dumbbells';
 import { FunPanel, FunWorkoutLine } from '@/components/fun/FunWorkoutLine';
 import WorkoutCardArt from '@/components/WorkoutCardArt';
@@ -94,7 +94,7 @@ const CHIP_SPRING = { damping: 22, stiffness: 280, mass: 0.8 } as const;
 import { PRO_STYLES_SET, showProGate } from '@/services/proGate';
 import { PHASE_DISPLAY_NAMES } from '@/services/planConstants';
 import type { PlanPhase } from '@/services/planConstants';
-import { BRAND_ORANGE, SEMANTIC } from '@/theme';
+import { BRAND_ORANGE, SEMANTIC, space } from '@/theme';
 import { toast as toastTheme } from '@/theme/toast';
 import { toast } from '@/services/toast';
 import { minutesLabel } from '@/utils/duration';
@@ -2325,6 +2325,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   const setBackdropColor = useBackdropColor((st) => st.set);
   useEffect(() => { setBackdropColor(currentAccent); }, [currentAccent, setBackdropColor]);
 
+  const goalLine = goalNote(workout?.goal, workout?.style ?? '');
   const hasCardio = !!workout && showsCardio(workout, ctx.addCardio);
   if (workout) {
     __DEV__ && console.log('[WorkoutScreen] Component visibility:', {
@@ -4405,6 +4406,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
                   exercises={workout?.workout ?? []}
                   title={displaySplit || 'Auto'}
                   subtitle={[currentStyle, `${displayDuration} min`, totalExercises > 0 ? `${totalExercises} exercises` : ''].filter(Boolean).join(' · ')}
+                  note={goalLine}
                   metaLine={(ex) => exerciseMetaLine(ex, tracking.exerciseLogs[ex.id])}
                   height={Math.max(scrollHeight - 4, 520)}
                   playing={paneFocused && !funPast && !isGenerating}
@@ -4485,6 +4487,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
                       {totalExercises > 0 && `${totalExercises} exercises`}
                     </Text>
                   </View>
+                  {goalLine ? <Text style={[styles.workoutGoalLine, { color: colors.textSecondary }]} numberOfLines={1} testID="workout-goal-line">{goalLine}</Text> : null}
 
                 </View>
 
@@ -5599,6 +5602,11 @@ const styles = StyleSheet.create({
     alignItems: 'center' as const,
     gap: 8,
     minWidth: 0,
+  },
+  workoutGoalLine: {
+    fontSize: TYPE_SIZE.footnote,
+    ...FONT.regular,
+    marginTop: space[1],
   },
   shufflePill: {
     flexDirection: 'row' as const,
