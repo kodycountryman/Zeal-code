@@ -98,6 +98,25 @@ test('heavier people lift more, but not in a straight line', () => {
   assert.ok(w300 < w160 * (300 / 160), `not proportional: ${w300} vs ${w160 * 300 / 160}`);
   assert.ok(w300 / 300 < w160 / 160, 'relative strength drops as bodyweight rises');
 });
+test('no answer for sex starts on the lighter table, never the 160 lb man', () => {
+  const { getDifficultyKey } = req('services/engineConstants.ts');
+  const { UNANSWERED_BODY } = req('constants/profileDefaults.ts');
+  assert.strictEqual(getDifficultyKey('prefer_not', 'intermediate'), 'female_intermediate');
+  assert.strictEqual(getDifficultyKey('male', 'beginner'), 'male_beginner');
+  assert.strictEqual(UNANSWERED_BODY.sex, 'prefer_not');
+  const { generateWorkout } = req('services/workoutEngine.ts');
+  const build = (body) => {
+    let seed = 7; const real = Math.random; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    try {
+      return generateWorkout({ style: 'Strength', split: 'Full Body', targetDuration: 60, restSlider: 50, availableEquipment: { barbell: 1, dumbbells: 1, bench: 1, squat_rack: 1, cable_machine: 1 },
+        fitnessLevel: 'beginner', specialLifeCase: 'none', specialLifeCaseDetail: '', warmUp: true, coolDown: true, recovery: false, addCardio: false, specificMuscles: [], ...body }).workout;
+    } finally { Math.random = real; }
+  };
+  const pounds = (w) => w.reduce((n, e) => n + (parseFloat(String(e.suggestedWeight)) || 0), 0);
+  const skipped = build({ sex: UNANSWERED_BODY.sex, bodyweightLbs: UNANSWERED_BODY.weight }), man = build({ sex: 'male', bodyweightLbs: 160 });
+  assert.deepStrictEqual(skipped.map((e) => e.name), man.map((e) => e.name), 'same exercises');
+  assert.ok(pounds(skipped) > 0 && pounds(skipped) < pounds(man) * 0.8, `skipped ${pounds(skipped)} lb, man ${pounds(man)} lb`);
+});
 test('the curve leaves the 160 lb anchor unchanged', () => {
   const r = run({ standards: { bodyweightLbs: 160, sex: 'male', multiplier: 0.65, fallbackLbs: 135 } });
   assert.strictEqual(r.weight, 150);

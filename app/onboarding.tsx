@@ -17,7 +17,9 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import type { AppIconName } from '@/constants/iconMap';
 import Button from '@/components/Button';
 import { useAppContext, useZealTheme } from '@/context/AppContext';
-import type { FitnessLevel } from '@/context/AppContext';
+import type { FitnessLevel, Sex } from '@/context/AppContext';
+import WheelPicker from '@/components/WheelPicker';
+import { UNANSWERED_BODY } from '@/constants/profileDefaults';
 import { EQUIPMENT_CATEGORIES, EQUIPMENT_SETUP_OPTIONS, type EquipmentSetupKey } from '@/mocks/equipmentData';
 import { type TrainingGoal as Goal } from '@/constants/fitnessGoals';
 import { notice } from '@/services/confirm';
@@ -29,13 +31,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { PROFILE_SETUP_KEY } from '@/components/home/FinishProfileCard';
 
 // ─────────────────────────────────────────────────────────────────
-// Onboarding — four questions, then Home.
+// Onboarding — five questions, then Home.
 //
-//   1 Name   2 Goal   3 Experience   4 Where you train (+ 5 Custom equipment)
+//   1 Name   2 Goal   3 Experience   4 Sex and weight (can be skipped)
+//   5 Where you train (+ Custom equipment)
 //
 // One question per screen on the theme's card color, a thin progress line, and
 // a native glass Continue button on iOS 27+. Everything else (birthday, height,
-// weight, notifications, Health) is asked later, in context, so people reach
+// notifications, Health) is asked later, in context, so people reach
 // Home quickly; the sensible defaults below are used until then.
 // ─────────────────────────────────────────────────────────────────
 
@@ -43,8 +46,6 @@ const DEFAULT_PROFILE = {
   dateOfBirth: '1995-06-01',
   heightFt: 5,
   heightIn: 10,
-  weight: 160,
-  sex: 'male' as const,
   workoutStyle: 'Strength',
 };
 
@@ -63,7 +64,14 @@ const LEVELS: { key: FitnessLevel; label: string; desc: string }[] = [
   { key: 'advanced', label: 'Advanced', desc: '2+ years of serious, consistent training' },
 ];
 
-type Step = 'name' | 'goal' | 'level' | 'setup' | 'custom';
+const SEXES: { key: Sex; label: string }[] = [
+  { key: 'female', label: 'Female' },
+  { key: 'male', label: 'Male' },
+  { key: 'prefer_not', label: 'Prefer not to say' },
+];
+const POUNDS = Array.from({ length: 321 }, (_, i) => i + 80);
+
+type Step = 'name' | 'goal' | 'level' | 'body' | 'setup' | 'custom';
 
 export default function OnboardingScreen() {
   const router = useRouter();
@@ -74,6 +82,9 @@ export default function OnboardingScreen() {
   const [name, setName] = useState(ctx.googlePrefill?.name ?? '');
   const [goal, setGoal] = useState<Goal | null>(null);
   const [level, setLevel] = useState<FitnessLevel | null>(null);
+  const [sex, setSex] = useState<Sex | null>(null);
+  const [weight, setWeight] = useState(150);
+  const [bodySkipped, setBodySkipped] = useState(false);
   const [setup, setSetup] = useState<EquipmentSetupKey | null>(null);
   const [customEquip, setCustomEquip] = useState<Record<string, number>>({});
   const [generating, setGenerating] = useState(false);
@@ -82,12 +93,12 @@ export default function OnboardingScreen() {
   const contentAnim = useRef(new Animated.Value(0)).current;
   const slideDir = useRef(1);
 
-  // Progress counts the four questions; the Custom picker is part of the last one.
-  const stepNumber = step === 'name' ? 1 : step === 'goal' ? 2 : step === 'level' ? 3 : 4;
+  // Progress counts the five questions; the Custom picker is part of the last one.
+  const stepNumber = step === 'name' ? 1 : step === 'goal' ? 2 : step === 'level' ? 3 : step === 'body' ? 4 : 5;
 
   useEffect(() => {
     Animated.timing(progressAnim, {
-      toValue: stepNumber / 4,
+      toValue: stepNumber / 5,
       duration: 300,
       useNativeDriver: false,
     }).start();
@@ -100,16 +111,20 @@ export default function OnboardingScreen() {
       case 'name': return name.trim().length > 0;
       case 'goal': return goal !== null;
       case 'level': return level !== null;
+      case 'body': return sex !== null;
       case 'setup': return setup !== null;
       case 'custom': return true;
     }
-  }, [step, name, goal, level, setup]);
+  }, [step, name, goal, level, sex, setup]);
 
   const finish = useCallback(async () => {
     setGenerating(true);
     try {
       const option = EQUIPMENT_SETUP_OPTIONS.find((o) => o.key === setup);
       const equipment = option?.equipment ?? customEquip;
+
+      const answered = !bodySkipped && sex !== null;
+      const body = answered ? { sex, weight } : UNANSWERED_BODY;
 
       // Reset any previous user's data before applying this profile.
       await ctx.resetForNewUser();
@@ -120,8 +135,8 @@ export default function OnboardingScreen() {
         dateOfBirth: DEFAULT_PROFILE.dateOfBirth,
         heightFt: DEFAULT_PROFILE.heightFt,
         heightIn: DEFAULT_PROFILE.heightIn,
-        weight: DEFAULT_PROFILE.weight,
-        sex: DEFAULT_PROFILE.sex,
+        weight: body.weight,
+        sex: body.sex,
         fitnessLevel: level ?? 'beginner',
         trainingGoals: [goal ?? 'Build Muscle'],
         workoutStyle: DEFAULT_PROFILE.workoutStyle,
@@ -138,7 +153,7 @@ export default function OnboardingScreen() {
 
       ctx.completeOnboarding();
       // The questions skipped here are asked later from a Home card.
-      AsyncStorage.setItem(PROFILE_SETUP_KEY, JSON.stringify({ done: [] })).catch(() => {});
+      AsyncStorage.setItem(PROFILE_SETUP_KEY, JSON.stringify({ done: answered ? ['sex', 'weight'] : [] })).catch(() => {});
       setGenerating(false);
 
       // If RN's navigation stalls, force the replace so the user always lands on Home.
@@ -152,14 +167,15 @@ export default function OnboardingScreen() {
       setGenerating(false);
       void notice('Something went wrong', "We couldn't save your profile. Please try again.");
     }
-  }, [ctx, name, goal, level, setup, customEquip, router]);
+  }, [ctx, name, goal, level, sex, weight, bodySkipped, setup, customEquip, router]);
 
   const goNext = useCallback(() => {
     slideDir.current = 1;
     switch (step) {
       case 'name': setStep('goal'); break;
       case 'goal': setStep('level'); break;
-      case 'level': setStep('setup'); break;
+      case 'level': setStep('body'); break;
+      case 'body': setBodySkipped(false); setStep('setup'); break;
       case 'setup':
         if (setup === 'custom') setStep('custom');
         else void finish();
@@ -173,10 +189,17 @@ export default function OnboardingScreen() {
     switch (step) {
       case 'goal': setStep('name'); break;
       case 'level': setStep('goal'); break;
-      case 'setup': setStep('level'); break;
+      case 'body': setStep('level'); break;
+      case 'setup': setStep('body'); break;
       case 'custom': setStep('setup'); break;
     }
   }, [step]);
+
+  const skipBody = useCallback(() => {
+    slideDir.current = 1;
+    setBodySkipped(true);
+    setStep('setup');
+  }, []);
 
   const continueLabel =
     step === 'custom' || (step === 'setup' && setup !== 'custom') ? 'Start Training' : 'Continue';
@@ -236,6 +259,7 @@ export default function OnboardingScreen() {
             {step === 'name' && <NameStep name={name} onChange={setName} onSubmit={goNext} />}
             {step === 'goal' && <GoalStep value={goal} onChange={setGoal} />}
             {step === 'level' && <LevelStep value={level} onChange={setLevel} />}
+            {step === 'body' && <BodyStep sex={sex} onSex={setSex} weight={weight} onWeight={setWeight} />}
             {step === 'setup' && <SetupStep value={setup} onChange={setSetup} />}
             {step === 'custom' && <CustomEquipmentStep value={customEquip} onChange={setCustomEquip} />}
           </Animated.View>
@@ -249,6 +273,11 @@ export default function OnboardingScreen() {
               disabled={!canContinue}
               testID="onboarding-continue"
             />
+            {step === 'body' && (
+              <TouchableOpacity onPress={skipBody} style={styles.skip} activeOpacity={0.7} accessibilityRole="button" testID="onboarding-skip-body">
+                <Text style={[styles.skipText, { color: colors.textSecondary }]}>Skip</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -354,6 +383,27 @@ function LevelStep({ value, onChange }: { value: FitnessLevel | null; onChange: 
             {value === l.key && <PlatformIcon name="check" size={iconSize.md} color={BRAND_ORANGE} strokeWidth={3} />}
           </ChoiceCard>
         ))}
+      </View>
+    </View>
+  );
+}
+
+function BodyStep({ sex, onSex, weight, onWeight }: { sex: Sex | null; onSex: (v: Sex) => void; weight: number; onWeight: (v: number) => void }) {
+  const { colors } = useZealTheme();
+  return (
+    <View style={styles.step}>
+      <Heading title="Set your starting weights" subtitle="Your sex and weight set the first weights we suggest. After that, we go by what you lift." />
+      <View style={styles.list}>
+        {SEXES.map((s) => (
+          <ChoiceCard key={s.key} selected={sex === s.key} onPress={() => onSex(s.key)}>
+            <Text style={[styles.choiceTitle, styles.flex, { color: colors.text }]}>{s.label}</Text>
+            {sex === s.key && <PlatformIcon name="check" size={iconSize.md} color={BRAND_ORANGE} strokeWidth={3} />}
+          </ChoiceCard>
+        ))}
+      </View>
+      <View style={[styles.weightCard, { backgroundColor: colors.card }]}>
+        <Text style={[styles.choiceTitle, styles.flex, { color: colors.text }]}>Weight</Text>
+        <WheelPicker values={POUNDS} selectedValue={weight} onValueChange={onWeight} formatValue={(v) => `${v} lb`} width={130} textColor={colors.text} />
       </View>
     </View>
   );
@@ -499,6 +549,9 @@ const styles = StyleSheet.create({
   },
   itemName: { ...text.subhead, flex: 1, paddingRight: space[3] },
   checkbox: { ...circle(22), borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  weightCard: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[4], borderRadius: radius.group, overflow: 'hidden' },
+  skip: { height: TOUCH_MIN, alignItems: 'center', justifyContent: 'center' },
+  skipText: { ...text.subhead, ...FONT.semibold },
   bottomBar: { paddingHorizontal: space[5], paddingTop: space[2], paddingBottom: space[3] },
   generating: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 32 },
   generatingTitle: { ...text.title, textAlign: 'center' },

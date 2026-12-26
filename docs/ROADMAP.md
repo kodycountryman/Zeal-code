@@ -1108,11 +1108,12 @@ Draft numbers (starting point, owner to approve sample workouts in Wave 2). Rest
 
 Rules that win over the goal: health and injury limits, beginner rep floors, each lift's own safe rep range, a plan's own goal, and anything changed by hand for that day.
 
-**Wave 1: right first weights**
-- [ ] Sign-up page for sex and weight, with a line saying they set the starting weights, and Skip
-- [ ] No answer means the lighter starting weights, never the 160 lb man
-- [ ] The Home profile card doesn't ask again for what sign-up already has
-- [ ] People already signed up keep their logged weights
+**Wave 1: right first weights** (built 2026-12-26)
+- [x] Sign-up page for sex and weight, with a line saying they set the starting weights, and Skip
+- [x] No answer means the lighter starting weights, never the 160 lb man
+- [x] The Home profile card doesn't ask again for what sign-up already has
+- [x] People already signed up keep their logged weights
+- Also covers guests who skip sign-in. No answer means the lighter table at 135 lb until they say otherwise.
 
 **Wave 2: the goal builds the workout**
 - [ ] One rules file for goals (reps, sets, rest, finish), read by the workout builder everywhere a workout is made

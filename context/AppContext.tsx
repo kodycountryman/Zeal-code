@@ -1,4 +1,5 @@
 import createContextHook from '@nkzw/create-context-hook';
+import { UNANSWERED_BODY } from '@/constants/profileDefaults';
 import { resolveAvatarUri } from '@/services/avatarPhoto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -312,8 +313,8 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
 
   const [heightFt, setHeightFt] = useState<number>(5);
   const [heightIn, setHeightIn] = useState<number>(10);
-  const [weight, setWeight] = useState<number>(160);
-  const [sex, setSex] = useState<Sex>('male');
+  const [weight, setWeight] = useState<number>(UNANSWERED_BODY.weight);
+  const [sex, setSex] = useState<Sex>(UNANSWERED_BODY.sex);
   const [bodyFat, setBodyFat] = useState<number>(0);
   const [fitnessLevel, setFitnessLevel] = useState<FitnessLevel>('beginner');
   const [trainingGoals, setTrainingGoals] = useState<string[]>(['Build Muscle']);

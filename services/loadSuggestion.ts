@@ -19,7 +19,7 @@ export type LoadRole = 'primary' | 'secondary' | 'accessory';
 export interface LoadStandards {
   /** The user's bodyweight, if known. */
   bodyweightLbs?: number;
-  /** 'male' or 'female'; picks the bodyweight the strength curve is anchored at. */
+  /** 'male', 'female' or 'prefer_not'; picks the bodyweight the strength curve is anchored at. */
   sex?: string;
   /** Fraction of bodyweight for a typical ~8-rep working set (the load table's `multiplier`). */
   multiplier?: number;
@@ -72,8 +72,12 @@ export const STANDARDS_SCALE = 1.5;
  */
 export const BODYWEIGHT_EXPONENT = 0.7;
 const ANCHOR_BODYWEIGHT = { male: 160, female: 135 };
+/** Which first-time weights to use. Only "male" gets the heavier table; no answer gets the lighter one. */
+export function startingTable(sex?: string): 'male' | 'female' {
+  return (sex ?? '').toLowerCase() === 'male' ? 'male' : 'female';
+}
 export function effectiveBodyweight(bodyweightLbs: number, sex?: string): number {
-  const anchor = (sex ?? '').toLowerCase() === 'female' ? ANCHOR_BODYWEIGHT.female : ANCHOR_BODYWEIGHT.male;
+  const anchor = ANCHOR_BODYWEIGHT[startingTable(sex)];
   return anchor * Math.pow(bodyweightLbs / anchor, BODYWEIGHT_EXPONENT);
 }
 
