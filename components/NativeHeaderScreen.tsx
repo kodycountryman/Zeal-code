@@ -8,7 +8,7 @@ import {
   ScreenStackHeaderRightView,
   ScreenStackHeaderCenterView,
 } from 'react-native-screens';
-import { NativeHeaderContext, NativeBarOffsetContext } from '@/components/nativeHeaderContext';
+import { NativeHeaderContext, NativeBarOffsetContext, NativeScreenRootContext } from '@/components/nativeHeaderContext';
 import { useNavBarPhoto } from '@/components/useNavBarPhoto';
 import { useAppContext, useZealTheme } from '@/context/AppContext';
 import { IS_IOS_27 } from '@/constants/platform';
@@ -73,6 +73,7 @@ export default function NativeHeaderScreen({ inline, title, onAvatarPress, leftT
   const barPhoto = useNavBarPhoto(userPhotoUri, IS_IOS_27);
   const barPhotoUri = barPhoto.source?.uri;
   const [headerHeight, setHeaderHeight] = useState(0);
+  const rootRef = useRef<View>(null);
 
   // Stable press handler + memoized items: a new array/closure every render makes the native
   // bar rebuild its items, and the avatar and title could vanish after a sheet closed.
@@ -141,9 +142,11 @@ export default function NativeHeaderScreen({ inline, title, onAvatarPress, leftT
             ) : undefined,
           }}
         >
-          <View style={[styles.content, { backgroundColor: colors.background, paddingTop: barExtra + BAR_CONTENT_GAP }]}>
+          <View ref={rootRef} collapsable={false} style={[styles.content, { backgroundColor: colors.background, paddingTop: barExtra + BAR_CONTENT_GAP }]}>
             {transparentBar && !noBackdrop ? <StatusStripBackdrop /> : null}
-            <NativeBarOffsetContext.Provider value={barExtra + BAR_CONTENT_GAP}>{children}</NativeBarOffsetContext.Provider>
+            <NativeScreenRootContext.Provider value={rootRef}>
+              <NativeBarOffsetContext.Provider value={barExtra + BAR_CONTENT_GAP}>{children}</NativeBarOffsetContext.Provider>
+            </NativeScreenRootContext.Provider>
             {barPhoto.node}
           </View>
         </ScreenStackItem>

@@ -203,6 +203,7 @@ export default function PlanDayPreviewDrawer({ visible, onClose, onClosePlan, da
     // Tag with planDayDate so the tracking context recognizes this as a plan workout
     const taggedWorkout = { ...workout, planDayDate: day.date };
     tracking.setCurrentGeneratedWorkout(taggedWorkout);
+    ctx.setCurrentWorkoutTitle(''); // a different workout: the Workout tab names it
     onClose();
     onClosePlan();
     setTimeout(() => router.navigate('/train' as any), 400);

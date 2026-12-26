@@ -14,14 +14,18 @@ const PALETTE: Record<MedalTier, { a: string; b: string; ring: string; glyph: st
 
 export const ADVENT_RIBBON: [string, string] = [swatch.red600, swatch.green700];
 
-/** A Christmas medal: ribbon, rim, face with a star (wreath tier gets a holly ring). Locked = dimmed. */
-export default function AdventMedal({ tier, size = 84, locked = false, ribbon = true }: { tier: MedalTier; size?: number; locked?: boolean; ribbon?: boolean }) {
+/** Just the medal, the same size and in the same place in its square as a monthly challenge medal. */
+export const COIN_VIEW = '3.5 29.4 93 93';
+
+/** A Christmas medal: ribbon, rim, face with a star (wreath tier gets a holly ring). Locked = dimmed. `coin`: no ribbon, for shelves. */
+export default function AdventMedal({ tier, size = 84, locked = false, ribbon = true, coin = false }: { tier: MedalTier; size?: number; locked?: boolean; ribbon?: boolean; coin?: boolean }) {
   const p = PALETTE[tier];
   const id = `m-${tier}`;
   const W = 100;
+  const height = coin ? size : size * 1.2;
   return (
-    <View style={{ width: size, height: size * 1.2, opacity: locked ? 0.28 : 1 }}>
-      <Svg width={size} height={size * 1.2} viewBox="0 0 100 120">
+    <View style={{ width: size, height, opacity: locked ? 0.28 : 1 }}>
+      <Svg width={size} height={height} viewBox={coin ? COIN_VIEW : '0 0 100 120'}>
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
             <Stop offset="0" stopColor={p.a} />
@@ -29,7 +33,7 @@ export default function AdventMedal({ tier, size = 84, locked = false, ribbon = 
           </LinearGradient>
         </Defs>
         {/* ribbon */}
-        {ribbon ? (
+        {ribbon && !coin ? (
           <>
             <Polygon points="30,0 50,0 58,40 40,40" fill={ADVENT_RIBBON[0]} />
             <Polygon points="70,0 50,0 42,40 60,40" fill={ADVENT_RIBBON[1]} />

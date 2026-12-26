@@ -67,8 +67,6 @@ enum ZealSessionStore {
     static let metaKey = "zeal.session.meta"
     static let pendingKey = "zeal.session.pending"
     static let restKey = "zeal.session.rest"
-    /// Set when the rest ring is tapped outside the app; the app ends its own rest.
-    static let restSkippedKey = "zeal.session.restSkipped"
     /// Posted (in the app's process) after the Log button logs a set.
     static let didLogNotification = Notification.Name("ZealSessionDidLogExternally")
 
@@ -129,6 +127,10 @@ enum ZealSessionStore {
             let target = head.detail.isEmpty ? "" : " · \(head.detail)"
             if shownIndex == 0, let prev = meta?.prevTitle, prev != head.title {
                 // The exercise just finished stays on screen, all its dots filled.
+                // When the rest ends the card turns into the next exercise by itself.
+                state.nextTitle = head.title
+                state.nextSetIndex = shownIndex
+                state.nextSetCount = head.setCount
                 state.title = prev
                 state.setIndex = meta?.prevSetCount
                 state.setCount = meta?.prevSetCount
@@ -140,22 +142,14 @@ enum ZealSessionStore {
         return state
     }
 
-    /// Skip the running rest: the card shows the Log button again. Returns the new
-    /// state, or nil when no rest is running.
-    @discardableResult
-    static func skipRest(now: Date = Date()) -> ZealActivityState? {
-        guard let rest = self.rest, rest.end > now.timeIntervalSince1970 else { return nil }
-        write(Optional<ZealSessionRest>.none, restKey)
-        defaults?.set(now.timeIntervalSince1970, forKey: restSkippedKey)
-        return currentState(now: now)
-    }
-
     /// Log the next set: record it for the app, start its rest, advance the queue.
-    /// Returns the new state, or nil when there's nothing left to log.
+    /// Returns the new state, or nil when there's nothing left to log. The Log button stays on
+    /// the card during a rest, so a tap within two seconds of the last log is a double tap: ignored.
     @discardableResult
     static func logNext(now: Date = Date()) -> ZealActivityState? {
         var queue = self.queue
         guard !queue.isEmpty else { return nil }
+        if let rest = self.rest, now.timeIntervalSince1970 - rest.start < 2 { return nil }
         let step = queue.removeFirst()
 
         var pending = self.pending

@@ -43,5 +43,29 @@ test('a medal upgrades but is never awarded twice', () => {
   assert.strictEqual(M.newMedals(have, [], days('2027-01', 9)).length, 0);
   assert.strictEqual(M.newMedals(have, [], days('2027-01', 12))[0].tier, 'silver');
 });
+test('the month before January is last December', () => {
+  assert.strictEqual(M.monthBefore('2027-01'), '2026-12');
+  assert.strictEqual(M.monthBefore('2027-03'), '2027-02');
+});
+
+const SC = req('services/showcase.ts');
+const medal = (key, tier, date) => ({ key, tier, date });
+const shelf = [medal('b1', 'bronze', '2026-12-20'), medal('g1', 'gold', '2026-10-01'), medal('s1', 'silver', '2026-11-01'), medal('g2', 'gold', '2026-12-01'), medal('b2', 'bronze', '2026-01-01'), medal('w1', 'wreath', '2026-12-25')];
+const keys = (pins) => SC.pickShowcase(shelf, pins).map((m) => m.key);
+test('Showcase: four at most, highest tier first, newest first', () => {
+  assert.deepStrictEqual(keys([]), ['w1', 'g2', 'g1', 's1']);
+});
+test('Showcase: three pins lead in pinned order, the fourth is the newest of the highest left', () => {
+  assert.deepStrictEqual(keys(['b2', 'g2', 's1']), ['b2', 'g2', 's1', 'w1']);
+});
+test('Showcase: a pin of a medal you no longer have is ignored', () => {
+  assert.deepStrictEqual(keys(['gone', 'b1']), ['b1', 'w1', 'g2', 'g1']);
+});
+test('Showcase: three pins at most, and unpinning works', () => {
+  const have = shelf.map((m) => m.key);
+  assert.strictEqual(SC.togglePin(['b1', 'g1', 's1'], 'g2', have), null);
+  assert.deepStrictEqual(SC.togglePin(['b1', 'g1', 's1'], 'g1', have), ['b1', 's1']);
+  assert.deepStrictEqual(SC.togglePin(['b1', 'gone', 's1'], 'g2', have), ['b1', 's1', 'g2']);
+});
 
 console.log(`[monthly-tests] ${passed} passed${process.exitCode ? ', with failures' : ''}`);

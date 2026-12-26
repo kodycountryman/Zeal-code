@@ -4,6 +4,7 @@ import Svg, { Defs, LinearGradient, Stop, Circle, Polygon, Path } from 'react-na
 import type { PlanMedalMode, PlanMedalTier } from '@/services/planMedals';
 import { WHITE, BRAND_ORANGE } from '@/theme/color';
 import { swatch } from '@/theme/palette';
+import { COIN_VIEW } from '@/components/advent/AdventMedal';
 
 const PALETTE: Record<PlanMedalTier, { a: string; b: string; ring: string; glyph: string }> = {
   bronze: { a: swatch.bronze300, b: swatch.bronze600, ring: swatch.bronze800, glyph: swatch.peach50 },
@@ -16,21 +17,22 @@ export const PLAN_RIBBON: Record<PlanMedalMode, [string, string]> = {
   hybrid: [swatch.purple500, swatch.purple700],
 };
 
-/** Plan medal: same family as the Advent medals (ribbon, rim, face) with a check mark and the plan type's ribbon colour. */
-export default function PlanMedalArt({ tier, mode, size = 84, locked = false, ribbon = true }: { tier: PlanMedalTier; mode: PlanMedalMode; size?: number; locked?: boolean; ribbon?: boolean }) {
+/** Plan medal: same family as the Advent medals (ribbon, rim, face) with a check mark and the plan type's ribbon colour. `coin`: no ribbon, for shelves. */
+export default function PlanMedalArt({ tier, mode, size = 84, locked = false, ribbon = true, coin = false }: { tier: PlanMedalTier; mode: PlanMedalMode; size?: number; locked?: boolean; ribbon?: boolean; coin?: boolean }) {
   const p = PALETTE[tier];
   const [r1, r2] = PLAN_RIBBON[mode];
   const id = `pm-${tier}-${mode}`;
+  const height = coin ? size : size * 1.2;
   return (
-    <View style={{ width: size, height: size * 1.2, opacity: locked ? 0.28 : 1 }}>
-      <Svg width={size} height={size * 1.2} viewBox="0 0 100 120">
+    <View style={{ width: size, height, opacity: locked ? 0.28 : 1 }}>
+      <Svg width={size} height={height} viewBox={coin ? COIN_VIEW : '0 0 100 120'}>
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
             <Stop offset="0" stopColor={p.a} />
             <Stop offset="1" stopColor={p.b} />
           </LinearGradient>
         </Defs>
-        {ribbon ? (
+        {ribbon && !coin ? (
           <>
             <Polygon points="30,0 50,0 58,40 40,40" fill={r1} />
             <Polygon points="70,0 50,0 42,40 60,40" fill={r2} />

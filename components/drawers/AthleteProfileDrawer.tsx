@@ -1,7 +1,7 @@
 import AthleteProfile from '@/components/community/AthleteProfile';
 import { useCommunityPreview } from '@/services/communityPreview';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, TextInput, Image, Platform, DeviceEventEmitter, TouchableOpacity, useWindowDimensions, ActivityIndicator, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Pressable, TextInput, Image, Platform, DeviceEventEmitter, TouchableOpacity, useWindowDimensions, ActivityIndicator } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { CLOSE_DRAWERS_EVENT } from '@/components/drawers/BaseDrawer';
@@ -17,14 +17,11 @@ import InsightsLinkRow from '@/components/insights/InsightsLinkRow';
 import AchievementModal, { type Achievement } from '@/components/drawers/AchievementModal';
 import AwardRow, { toAchievement } from '@/components/insights/AwardRow';
 import { PlatformIcon } from '@/components/PlatformIcon';
-import AdventMedal from '@/components/advent/AdventMedal';
 import ShareViewer from '@/components/share/ShareViewer';
 import { medalShareText, medalSharePages, type ShareMedal } from '@/components/share/medalSharePages';
-import PlanMedalArt from '@/components/medals/PlanMedalArt';
-import MonthlyMedalArt from '@/components/medals/MonthlyMedalArt';
-import { monthName, useMonthlyStore } from '@/services/monthlyChallenge';
-import { useMedalStore, type MedalTier } from '@/services/adventChallenge';
-import { usePlanMedalStore, type PlanMedal } from '@/services/planMedals';
+import ShowcaseRow, { useEarnedMedals } from '@/components/medals/ShowcaseRow';
+import { type MedalTier } from '@/services/adventChallenge';
+import { type PlanMedal } from '@/services/planMedals';
 import { showProGate, PRO_GOLD } from '@/services/proGate';
 import { removeAvatarPhoto, saveAvatarPhoto } from '@/services/avatarPhoto';
 import { computeAwards, type Award } from '@/services/awards';
@@ -72,11 +69,11 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
       setFriendView(false);
     }
   }, [visible, preview]);
-  const { colors, accent, isDark } = useZealTheme();
+  const { colors, accent, isDark, look } = useZealTheme();
+  // Glass drawers: the page is the sheet itself, so it starts under the picture instead of sliding over it.
+  const { allGlass } = look.drawer;
   const { width } = useWindowDimensions();
   const { userName, setUserName, userPhotoUri, setUserPhotoUri, saveState, weight } = useAppContext();
-  const christmasMedals = useMedalStore((st) => st.medals);
-  const planMedals = usePlanMedalStore((st) => st.medals);
   const { hasPro, openPaywall } = useSubscription();
   const { workoutHistory, prHistory } = useWorkoutTracking();
 
@@ -182,26 +179,7 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
     setAchievementModalVisible(true);
   };
 
-  // Showcase: every medal earned, all golds first, then silvers, then bronzes; newest first within each.
-  const monthlyMedals = useMonthlyStore((st) => st.medals);
-  const showcase = useMemo(() => {
-    const rank = { wreath: 0, gold: 0, silver: 1, bronze: 2 } as const; // the Gold Wreath counts as a gold
-    const plan = planMedals.map((m) => ({
-      key: `plan-${m.planId}`, tier: m.tier, date: m.finishedAt, sub: m.planName,
-      art: <PlanMedalArt tier={m.tier} mode={m.mode} size={48} />,
-    }));
-    const xmas = christmasMedals.map((m) => ({
-      key: `adv-${m.year}-${m.tier}`, tier: m.tier, date: m.earnedAt, sub: `Advent ${m.year}`,
-      art: <AdventMedal tier={m.tier} size={48} />,
-    }));
-    const monthly = monthlyMedals.map((m) => ({
-      key: `month-${m.month}-${m.kind}`, tier: m.tier,
-      date: `${m.month}-31`, // a month's medal sorts at the end of its month
-      sub: `${monthName(m.month).slice(0, 3)} ${m.month.slice(0, 4)}`,
-      art: <MonthlyMedalArt kind={m.kind} month={m.month} tier={m.tier} size={48} />,
-    }));
-    return [...plan, ...xmas, ...monthly].sort((a, b) => rank[a.tier] - rank[b.tier] || b.date.localeCompare(a.date));
-  }, [planMedals, christmasMedals, monthlyMedals]);
+  const hasMedals = useEarnedMedals().length > 0;
 
   // Quick Apple Health / Health Connect sync. Connecting and disconnecting stay in Settings.
   const healthName = Platform.OS === 'ios' ? 'Apple Health' : 'Health Connect';
@@ -267,7 +245,7 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
         hasTextInput
         bleed={!social}
         overlayHeader={!social}
-        overlayFadeAfter={width - LIP_OVERLAP}
+        overlayFadeAfter={width - (allGlass ? 0 : LIP_OVERLAP)}
         expand={social}
         resizable={!social}
         openFraction={social ? undefined : 0.85}
@@ -297,9 +275,9 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
             </Pressable>
 
             {/* ── The page slides up over the photo's bottom, its rounded top finished by a thin glass band ── */}
-            <View style={styles.lipWrap}>
-            <Blur intensity={40} tint={isDark ? 'dark' : 'light'} style={[styles.lip, { backgroundColor: withAlpha(WHITE, 0.16), borderTopColor: withAlpha(WHITE, 0.7) }]} />
-            <View style={[styles.panel, { backgroundColor: colors.background }]}>
+            <View style={allGlass ? undefined : styles.lipWrap}>
+            {allGlass ? null : <Blur intensity={40} tint={isDark ? 'dark' : 'light'} style={[styles.lip, { backgroundColor: withAlpha(WHITE, 0.16), borderTopColor: withAlpha(WHITE, 0.7) }]} />}
+            <View style={[styles.panel, { backgroundColor: allGlass ? 'transparent' : colors.background }]}>
 
             {/* ── Name (tap to edit) and plan ── */}
             <View style={styles.titleBlock}>
@@ -341,22 +319,14 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
               <ListRow label="Settings" icon="settings" chevron onPress={onOpenSettings} testID="profile-settings-btn" />
             </GroupedSection>
 
-            {/* Showcase: earned medals only; tap for the full Badges drawer. */}
+            {/* Showcase: four medals, pinned ones first. Tap for every badge, and to pin. */}
             <GroupedSection title="Showcase">
               <View style={styles.badgesBlock} testID="profile-badges">
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.badgeScroll} contentContainerStyle={styles.badgeStrip}>
-                  {showcase.map((m) => (
-                    <Pressable key={m.key} onPress={() => setBadgesOpen(true)} style={styles.badgeItem} accessibilityRole="button" accessibilityLabel={`${m.tier} medal, ${m.sub}`}>
-                      {m.art}
-                      <Text style={[styles.badgeCaption, { color: colors.textSecondary }]} numberOfLines={1}>{m.sub}</Text>
-                    </Pressable>
-                  ))}
-                  {showcase.length === 0 ? (
-                    <Pressable onPress={() => setBadgesOpen(true)} accessibilityRole="button">
-                      <Text style={[styles.badgeCaption, { color: colors.textSecondary }]}>Your first medal will show here.</Text>
-                    </Pressable>
-                  ) : null}
-                </ScrollView>
+                {hasMedals ? <ShowcaseRow onPress={() => setBadgesOpen(true)} hint="Opens Badges" /> : (
+                  <Pressable style={styles.badgesEmpty} onPress={() => setBadgesOpen(true)} accessibilityRole="button">
+                    <Text style={[styles.badgeCaption, { color: colors.textSecondary }]}>Your first medal will show here.</Text>
+                  </Pressable>
+                )}
                 <Pressable onPress={() => setBadgesOpen(true)} hitSlop={12} accessibilityRole="button" accessibilityLabel="All badges">
                   <PlatformIcon name="chevron-right" size={13} color={colors.textMuted} strokeWidth={2.6} />
                 </Pressable>
@@ -464,9 +434,7 @@ const styles = StyleSheet.create({
   badgesTitle: { ...text.footnote, ...FONT.semibold },
   achTop: { flexDirection: 'row', alignItems: 'center' },
   achPreview: { flexDirection: 'row', justifyContent: 'space-between' },
-  badgeScroll: { flex: 1 },
-  badgeStrip: { gap: space[3], alignItems: 'flex-start' },
-  badgeItem: { alignItems: 'center', width: 76 },
+  badgesEmpty: { flex: 1 },
   badgeCaption: { ...text.caption, marginTop: 2 },
   shelf: { paddingHorizontal: space[3], paddingVertical: space[4], gap: space[1] },
   medal: { width: 92, alignItems: 'center' },

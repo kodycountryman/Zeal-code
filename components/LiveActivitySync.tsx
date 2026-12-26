@@ -75,6 +75,10 @@ export function activityState(queue: SessionQueueStep[], meta: SessionMeta, rest
     const firstOfExercise = head.warmup ? warmupSlot(head.setIndex) === 0 : head.setIndex === 0;
     if (firstOfExercise && meta.prevTitle && meta.prevTitle !== head.title) {
       // The exercise just finished stays on screen, all its dots filled.
+      // When the rest ends the card turns into the next exercise by itself.
+      state.nextTitle = head.title;
+      state.nextSetIndex = state.setIndex;
+      state.nextSetCount = state.setCount;
       state.title = meta.prevTitle;
       state.setIndex = meta.prevSetCount;
       state.setCount = meta.prevSetCount;
@@ -119,7 +123,7 @@ export default function LiveActivitySync() {
   const reconcile = useCallback(() => {
     const w = workoutRef.current;
     if (!activeRef.current || !w) return;
-    const { logs, rest, restSkipped } = consumePendingLogs();
+    const { logs, rest } = consumePendingLogs();
     if (logs.length > 0) {
       const exercises = [...w.workout, ...(w.coreFinisher ?? [])];
       const entries = logs.flatMap(log => {
@@ -133,9 +137,8 @@ export default function LiveActivitySync() {
         : null;
       __DEV__ && console.log('[LiveActivity] Applying', entries.length, 'set(s) logged outside the app');
       applyRef.current(entries, restWindow);
-    } else if (restSkipped) {
-      __DEV__ && console.log('[LiveActivity] Rest skipped outside the app');
-      cancelRestRef.current();
+      // Logged mid-rest with no rest after it (a superset): the old countdown is over.
+      if (!restWindow) cancelRestRef.current();
     }
     // Republish either way: the queue on the Lock Screen may be ahead of ours.
     setSyncTick(t => t + 1);
@@ -156,15 +159,8 @@ export default function LiveActivitySync() {
   // Stable while a countdown runs; changes when rest starts, ends, or is adjusted ±15s.
   const restKey = Math.round(restEndsAt / 2000);
 
-  // The widget picks its rest-bar color from the time left each time it renders,
-  // so while a rest runs, republish every few seconds to keep the color easing
-  // green → yellow → red.
-  useEffect(() => {
-    if (!active || restKey === 0) return;
-    const id = setInterval(() => setSyncTick(t => t + 1), 6000);
-    return () => clearInterval(id);
-  }, [active, restKey]);
-
+  // Not republished while a rest just runs down: iOS turns the card to the next set two
+  // minutes after the last update at the earliest, so every extra update would delay that.
   useEffect(() => {
     if (!active || !plan || !workout) return;
     const queue = plan.remaining.map(toQueueStep);

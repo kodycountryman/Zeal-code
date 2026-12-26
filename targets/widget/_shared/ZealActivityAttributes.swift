@@ -55,6 +55,10 @@ struct ZealActivityState: Codable, Hashable {
     var isLastSet: Bool?
     /// Workout, during rest: what comes next ("Set 4 · 185 lb × 5" or "Incline DB Press · 60 lb × 10").
     var upNext: String?
+    /// Workout, during the rest before a new exercise: what the card turns into when the rest ends.
+    var nextTitle: String?
+    var nextSetIndex: Int?
+    var nextSetCount: Int?
     /// Done card stats (time, sets, volume / distance, time, pace). Non-nil = the activity is finished.
     var stats: [ZealStat]?
     /// Run: "run" or "walk".

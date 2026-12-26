@@ -146,6 +146,50 @@ test('the best set of a session sets the 1RM, not its last set', () => {
   assert.ok(r.e1rm >= 230, `e1rm ${r.e1rm}`);
 });
 
+const D = req('services/dumbbells.ts');
+const db = (name) => ({ name, equipment: 'Dumbbell' });
+test('a dumbbell in each hand reads "lb ea"', () => {
+  for (const n of ['Dumbbell Bench Press', 'Lateral Raise', 'Bulgarian Split Squat', 'Hammer Curl']) assert.strictEqual(D.lbUnit(db(n)), 'lb ea', n);
+  assert.strictEqual(D.lbUnit({ name: 'DB Shoulder Press' }), 'lb ea');
+});
+test('one dumbbell, a barbell or a machine reads "lb"', () => {
+  for (const n of ['Goblet Squat', 'Single-Arm Dumbbell Row', 'Concentration Curl', 'Dumbbell Snatch']) assert.strictEqual(D.lbUnit(db(n)), 'lb', n);
+  assert.strictEqual(D.lbUnit({ name: 'Barbell Back Squat', equipment: 'Barbell' }), 'lb');
+  assert.strictEqual(D.lbUnit({ name: 'Leg Press', equipment: 'Machine' }), 'lb');
+  assert.strictEqual(D.lbUnit(null), 'lb');
+});
+
+// Superset rest: once per round, when every movement has done it.
+const S = req('services/workoutSession.ts');
+const lift = (id, sets, extra) => ({ id, name: id, sets, reps: '10', rest: '60s', restSec: 60, movementType: 'compound', equipment: 'Barbell', groupId: 'g', groupType: 'superset', ...extra });
+const logs = (done) => (ex) => Array.from({ length: ex.sets }, (_, i) => ({ setNumber: i + 1, weight: 100, reps: 10, done: (done[ex.id] ?? []).includes(i) }));
+const [A, B] = [lift('A', 3), lift('B', 3)];
+const restFor = (ex, i, done, all = [A, B]) => S.restAfterSet(ex, all, 1, i, logs(done));
+test('superset: no rest after the first movement, rest after the second', () => {
+  assert.strictEqual(restFor(A, 0, {}), 0);
+  assert.strictEqual(restFor(B, 0, { A: [0] }), 60);
+});
+test('superset: the same rule when the second movement is logged first', () => {
+  assert.strictEqual(restFor(B, 0, {}), 0);
+  assert.strictEqual(restFor(A, 0, { B: [0] }), 60);
+});
+test('superset: the last set of the first movement does not rest', () => {
+  assert.strictEqual(restFor(A, 2, { A: [0, 1], B: [0, 1] }), 0);
+});
+test('superset: a set with no partner set left rests', () => {
+  const longA = lift('A', 4);
+  assert.strictEqual(restFor(longA, 3, { A: [0, 1, 2], B: [0, 1, 2] }, [longA, B]), 60);
+});
+test('superset of three rests after the third; a straight set always rests', () => {
+  const C = lift('C', 3);
+  assert.deepStrictEqual([restFor(A, 0, {}, [A, B, C]), restFor(B, 0, { A: [0] }, [A, B, C]), restFor(C, 0, { A: [0], B: [0] }, [A, B, C])], [0, 0, 60]);
+  assert.strictEqual(restFor(lift('D', 3, { groupId: null, groupType: null }), 0, {}), 60);
+});
+test('the walk-through and Dynamic Island rest at the end of each round', () => {
+  const { allSteps } = S.planSession({ workout: [A, B] }, logs({}), 1);
+  assert.deepStrictEqual(allSteps.map((x) => `${x.exercise.id}${x.restAfterSec}`), ['A0', 'B60', 'A0', 'B60', 'A0', 'B60']);
+});
+
 console.log(`${passed} tests passed${process.exitCode ? ' (some failed)' : ''}`);
 
 // Sample users: weight, estimated reps in reserve at the target reps, and where it came from.

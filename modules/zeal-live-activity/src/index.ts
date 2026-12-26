@@ -95,6 +95,10 @@ export interface SessionState {
   setCount?: number | null;
   isLastSet?: boolean;
   upNext?: string | null;
+  /** During the rest before a new exercise: what the card turns into when the rest ends. */
+  nextTitle?: string | null;
+  nextSetIndex?: number | null;
+  nextSetCount?: number | null;
 }
 
 export interface SessionPayload {
@@ -118,7 +122,7 @@ export interface PendingLog {
 interface NativeModule {
   isAvailable(): boolean;
   syncWorkoutSession(payload: SessionPayload): Promise<'ok' | 'pending' | 'unavailable'>;
-  consumePendingLogs(): { logs: PendingLog[]; rest: { start: number; end: number } | null; restSkipped?: boolean };
+  consumePendingLogs(): { logs: PendingLog[]; rest: { start: number; end: number } | null };
   endWorkoutSession(final: FinalCard | null): Promise<void>;
   startActivity(params: ActivityParams): Promise<string | null>;
   updateActivity(type: string, params: UpdateParams): Promise<void>;
@@ -152,8 +156,7 @@ export async function syncWorkoutSession(payload: SessionPayload): Promise<'ok' 
   }
 }
 
-/** `restSkipped`: the rest ring was tapped on the Lock Screen / Dynamic Island since the last call. */
-export function consumePendingLogs(): { logs: PendingLog[]; rest: { start: number; end: number } | null; restSkipped?: boolean } {
+export function consumePendingLogs(): { logs: PendingLog[]; rest: { start: number; end: number } | null } {
   if (!native) return { logs: [], rest: null };
   try {
     return native.consumePendingLogs();

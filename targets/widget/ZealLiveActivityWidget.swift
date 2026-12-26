@@ -10,14 +10,19 @@ import WidgetKit
 //  • System glass: no background tint, so iOS draws its own material and text
 //    uses primary / secondary, which adapt to the wallpaper.
 //  • Lifting: exercise, set line, set dots, and one round control on the right:
-//    Log (Finish on the workout's last set) while you lift, the draining rest
-//    ring with its countdown while you rest (tap it to skip the rest).
-//    The next set or exercise shows only during rest.
+//    Log (Finish on the workout's last set). While you rest it stays, inside the
+//    draining rest ring, and the countdown sits next to "Rest": the set can be
+//    logged the moment you are ready. The next set or exercise shows only then.
 //  • Run / walk: distance first, time and pace beside it, a pause/resume button.
 //    Intervals swap to the current rep: orange for work, green for recover.
 //  • Done: a short summary card that iOS clears after a few minutes.
 //  • Collapsed island: set and elapsed time while lifting, ring and countdown at
-//    rest, distance and pace on a run, rep and time left in intervals.
+//    rest, distance and pace on a run, rep and time left in intervals. Beside
+//    another app (music) the numbers narrow to fit; they are never cut off.
+//  • When a rest runs out the card turns to the next set by itself: the app sets
+//    the activity's stale date to the end of the rest. iOS never redraws a stale
+//    card sooner than two minutes after its last update, so after a shorter rest
+//    it reads 0:00 for a while. That is why Log is on the card all through a rest.
 // ─────────────────────────────────────────────────────────────────
 
 /// The app's default accent (theme/color.ts `accent`), used when none is sent.
@@ -47,8 +52,7 @@ private func onAccent(_ hex: String?) -> Color {
 }
 
 /// The rest color for how much of the rest is left: green → yellow → red, the
-/// same stops as the in-app rest bars (utils/restColor.ts). Evaluated each render;
-/// the app republishes every few seconds during a rest.
+/// same stops as the in-app rest bars (utils/restColor.ts). Evaluated each render.
 private func restColor(_ window: ClosedRange<Date>, now: Date = Date()) -> Color {
     let total = window.upperBound.timeIntervalSince(window.lowerBound)
     let ratio = total > 0 ? max(0, min(1, window.upperBound.timeIntervalSince(now) / total)) : 0
@@ -78,6 +82,21 @@ private extension ZealActivityState {
         let start = min(phaseStart ?? end.addingTimeInterval(-60), end)
         return start...end
     }
+    /// What to draw. Once a rest is over (iOS redraws the activity at its stale date, which is
+    /// the end of the rest) this is the next set with its Log button, without the app running.
+    func current(stale: Bool, now: Date = Date()) -> ZealActivityState {
+        guard let end = restTimerEnd, stale || end <= now else { return self }
+        var next = self
+        next.restTimerEnd = nil
+        next.restTimerStart = nil
+        next.upNext = nil
+        if let nextTitle {
+            next.title = nextTitle
+            next.setIndex = nextSetIndex
+            next.setCount = nextSetCount
+        }
+        return next
+    }
     var isDone: Bool { stats != nil }
     var isWalk: Bool { runMode == "walk" }
     var hasIntervals: Bool { phase != nil }
@@ -100,19 +119,20 @@ private extension ZealActivityState {
 struct ZealLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ZealActivityAttributes.self) { context in
+            let state = context.state.current(stale: context.isStale)
             Group {
                 if context.attributes.activityType == "run" {
-                    RunCard(state: context.state)
+                    RunCard(state: state)
                 } else {
-                    WorkoutCard(state: context.state)
+                    WorkoutCard(state: state)
                 }
             }
             .padding(.vertical, 14)
             .padding(.leading, 16)
             .padding(.trailing, 14)
-            .activitySystemActionForegroundColor(zealAccent(context.state.accentHex))
+            .activitySystemActionForegroundColor(zealAccent(state.accentHex))
         } dynamicIsland: { context in
-            let state = context.state
+            let state = context.state.current(stale: context.isStale)
             let accent = zealAccent(state.accentHex)
             let isRun = context.attributes.activityType == "run"
 
@@ -153,10 +173,14 @@ private struct WorkoutCard: View {
             let resting = state.restWindow != nil
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(expanded && resting ? "Rest" : state.title)
-                        .font(.system(size: expanded ? 22 : 20, weight: .semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                    if expanded, let window = state.restWindow {
+                        RestLine(window: window, size: 22)
+                    } else {
+                        Text(state.title)
+                            .font(.system(size: expanded ? 22 : 20, weight: .semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
                     if state.canLog == false {
                         Text(state.subtitle)
                             .font(.system(size: 15))
@@ -177,6 +201,9 @@ private struct WorkoutCard: View {
                             .minimumScaleFactor(0.85)
                             .padding(.top, 2)
                     }
+                    if !expanded, let window = state.restWindow {
+                        RestLine(window: window, size: 15).padding(.top, 2)
+                    }
                     if let count = state.setCount, count > 0 {
                         SetDots(index: state.setIndex ?? 0, count: count, highlight: !resting, accent: zealAccent(state.accentHex))
                             .padding(.top, 9)
@@ -191,14 +218,8 @@ private struct WorkoutCard: View {
                     }
                 }
                 Spacer(minLength: 0)
-                if let window = state.restWindow {
-                    Button(intent: SkipRestIntent()) {
-                        RestRing(window: window, diameter: expanded ? 64 : 68)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Skip rest")
-                } else if state.canLog != false {
-                    LogButton(state: state, diameter: expanded ? 60 : 68)
+                if state.canLog != false {
+                    LogButton(state: state, diameter: expanded ? 64 : 68)
                 }
             }
         }
@@ -226,49 +247,68 @@ private struct SetDots: View {
 
 /// Logs the next set and starts its rest. On the workout's last set it reads
 /// Finish: it logs that set and the card shows the workout is ready to finish.
+/// During a rest the button sits inside the draining ring.
 private struct LogButton: View {
     let state: ZealActivityState
     let diameter: CGFloat
 
     var body: some View {
         let last = state.isLastSet == true
+        let window = state.restWindow
+        let disc = window == nil ? diameter : diameter - 14
         Button(intent: LogNextSetIntent()) {
             VStack(spacing: 1) {
                 Image(systemName: last ? "flag.fill" : "checkmark")
-                    .font(.system(size: diameter * 0.32, weight: .bold))
+                    .font(.system(size: disc * 0.32, weight: .bold))
                 Text(last ? "Finish" : "Log")
                     .font(.system(size: 12, weight: .semibold))
             }
             .foregroundStyle(onAccent(state.accentHex))
-            .frame(width: diameter, height: diameter)
+            .frame(width: disc, height: disc)
             .background(Circle().fill(zealAccent(state.accentHex)))
+            .frame(width: diameter, height: diameter)
+            .background { if let window { RestRing(window: window, diameter: diameter) } }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(last ? "Log last set and finish" : "Log set")
     }
 }
 
-/// The rest countdown: a ring that drains by itself, the time left inside.
+/// The rest, as a ring that drains by itself.
 private struct RestRing: View {
     let window: ClosedRange<Date>
     let diameter: CGFloat
 
     var body: some View {
-        ZStack {
-            ProgressView(timerInterval: window, countsDown: true) {
-                EmptyView()
-            } currentValueLabel: {
-                EmptyView()
-            }
-            .progressViewStyle(.circular)
-            .tint(restColor(window))
-            .frame(width: diameter, height: diameter)
-            Text(timerInterval: window, countsDown: true)
-                .font(.system(size: diameter * 0.26, weight: .semibold).monospacedDigit())
-                .multilineTextAlignment(.center)
-                .frame(width: diameter - 14)
+        ProgressView(timerInterval: window, countsDown: true) {
+            EmptyView()
+        } currentValueLabel: {
+            EmptyView()
         }
+        .progressViewStyle(.circular)
+        .tint(restColor(window))
         .frame(width: diameter, height: diameter)
+    }
+}
+
+/// "Rest 0:45". A still copy of the time sets the width, since a running timer takes all it can get.
+private struct RestLine: View {
+    let window: ClosedRange<Date>
+    let size: CGFloat
+
+    var body: some View {
+        HStack(spacing: size * 0.3) {
+            Text("Rest")
+            Text(timerTemplate(window.upperBound.timeIntervalSince(window.lowerBound)))
+                .hidden()
+                .overlay(alignment: .leading) {
+                    Text(timerInterval: window, countsDown: true).multilineTextAlignment(.leading)
+                }
+                .foregroundStyle(restColor(window))
+        }
+        .font(.system(size: size, weight: .semibold).monospacedDigit())
+        .lineLimit(1)
+        .fixedSize()
     }
 }
 
@@ -543,6 +583,50 @@ private struct SmallRing: View {
     }
 }
 
+/// Collapsed island text that is never cut to "0:…". With music playing, iOS squeezes both
+/// halves into about 50 points, so narrower cuts of the font step in before anything is dropped.
+/// A running timer asks for all the width there is, so a still copy (`template`) sets the size.
+private struct TightText: View {
+    var text: Text
+    var template: String
+    var size: CGFloat = 14
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            cut(size, .standard)
+            cut(size, .condensed)
+            cut(size - 1, .compressed)
+            cut(size - 3, .compressed)
+        }
+    }
+
+    private func cut(_ size: CGFloat, _ width: Font.Width) -> some View {
+        let font = Font.system(size: size, weight: .semibold).width(width).monospacedDigit()
+        return Text(template)
+            .font(font)
+            .lineLimit(1)
+            .fixedSize()
+            .hidden()
+            .overlay(alignment: .trailing) {
+                text.font(font).lineLimit(1).multilineTextAlignment(.trailing)
+            }
+    }
+}
+
+/// "0:45", or "00:45" / "0:00:45" for longer windows: the widest a countdown over `window` gets.
+private func timerTemplate(_ seconds: TimeInterval) -> String {
+    if seconds >= 3600 { return "0:00:00" }
+    return seconds >= 600 ? "00:00" : "0:00"
+}
+
+private func countdown(_ window: ClosedRange<Date>, size: CGFloat = 14) -> TightText {
+    TightText(
+        text: Text(timerInterval: window, countsDown: true),
+        template: timerTemplate(window.upperBound.timeIntervalSince(window.lowerBound)),
+        size: size
+    )
+}
+
 private struct CompactLeading: View {
     let state: ZealActivityState
     let isRun: Bool
@@ -563,11 +647,22 @@ private struct CompactLeading: View {
         }
     }
 
-    private func label(_ symbol: String, _ color: Color, _ text: String?) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: symbol).font(.system(size: 13, weight: .bold)).foregroundStyle(color)
-            if let text { Text(text).font(.system(size: 14, weight: .semibold).monospacedDigit()).lineLimit(1) }
+    /// Icon and number; the number alone when there is no room for both.
+    @ViewBuilder private func label(_ symbol: String, _ color: Color, _ text: String?) -> some View {
+        let icon = Image(systemName: symbol).font(.system(size: 13, weight: .bold)).foregroundStyle(color)
+        if let text {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 5) { icon; number(text, .standard) }
+                HStack(spacing: 3) { icon; number(text, .compressed) }
+                number(text, .compressed)
+            }
+        } else {
+            icon
         }
+    }
+
+    private func number(_ text: String, _ width: Font.Width) -> some View {
+        Text(text).font(.system(size: 14, weight: .semibold).width(width).monospacedDigit()).lineLimit(1).fixedSize()
     }
 }
 
@@ -577,37 +672,41 @@ private struct CompactTrailing: View {
     let accent: Color
 
     var body: some View {
-        Group {
-            if state.isDone {
-                Text("Done")
-            } else if !isRun, let window = state.restWindow {
-                Text(timerInterval: window, countsDown: true).foregroundStyle(restColor(window))
-            } else if isRun, state.hasIntervals, let window = state.phaseWindow {
-                Text(timerInterval: window, countsDown: true).foregroundStyle(state.phaseColor)
-            } else if isRun {
-                Text(state.detail.isEmpty ? "–" : state.detail).foregroundStyle(accent)
-            } else if let start = state.workoutStart {
-                Text(timerInterval: start...start.addingTimeInterval(60 * 60 * 12), countsDown: false).foregroundStyle(accent)
-            } else {
-                EmptyView()
-            }
+        if state.isDone {
+            still("Done")
+        } else if !isRun, let window = state.restWindow {
+            countdown(window).foregroundStyle(restColor(window))
+        } else if isRun, state.hasIntervals, let window = state.phaseWindow {
+            countdown(window).foregroundStyle(state.phaseColor)
+        } else if isRun {
+            still(state.detail.isEmpty ? "–" : state.detail).foregroundStyle(accent)
+        } else if let start = state.workoutStart {
+            TightText(
+                text: Text(timerInterval: start...start.addingTimeInterval(60 * 60 * 12), countsDown: false),
+                template: timerTemplate(max(600, Date().timeIntervalSince(start) + 120))
+            )
+            .foregroundStyle(accent)
         }
-        .font(.system(size: 14, weight: .semibold).monospacedDigit())
-        .multilineTextAlignment(.trailing)
-        .frame(maxWidth: 56, alignment: .trailing)
     }
+
+    private func still(_ text: String) -> TightText { TightText(text: Text(text), template: text) }
 }
 
+/// The small circle beside another app's activity: always a number while there is one to show.
 private struct Minimal: View {
     let state: ZealActivityState
     let isRun: Bool
     let accent: Color
 
     var body: some View {
-        if !isRun, let window = state.restWindow {
-            SmallRing(window: window, color: restColor(window))
+        if state.isDone {
+            Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(recoverGreen)
+        } else if !isRun, let window = state.restWindow {
+            countdown(window, size: 13).foregroundStyle(restColor(window))
         } else if isRun, state.hasIntervals, let window = state.phaseWindow {
-            SmallRing(window: window, color: state.phaseColor)
+            countdown(window, size: 13).foregroundStyle(state.phaseColor)
+        } else if !isRun, let sets = state.setFraction {
+            TightText(text: Text(sets), template: sets, size: 13).foregroundStyle(accent)
         } else {
             Image(systemName: isRun ? (state.isWalk ? "figure.walk" : "figure.run") : "dumbbell.fill")
                 .font(.system(size: 13, weight: .bold))

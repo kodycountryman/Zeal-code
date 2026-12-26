@@ -38,17 +38,10 @@ import Animated, { FadeInUp, runOnJS, useAnimatedScrollHandler, useSharedValue }
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Card, EmptyState } from '@/components/ui';
 import LoggedTodayRows from '@/components/LoggedTodayRows';
-import AthleteProfileDrawer from '@/components/drawers/AthleteProfileDrawer';
-import AboutMeDrawer from '@/components/drawers/AboutMeDrawer';
-import SettingsDrawer from '@/components/drawers/SettingsDrawer';
-import ColorThemeDrawer from '@/components/drawers/ColorThemeDrawer';
-import EquipmentDrawer from '@/components/drawers/EquipmentDrawer';
+import { openInsights, openProfile as showProfile, useProfileSheets } from '@/services/profileSheets';
 import PostWorkoutSheet from '@/components/drawers/PostWorkoutSheet';
 import WorkoutLogDetail from '@/components/WorkoutLogDetail';
-import InsightsDrawer from '@/components/drawers/InsightsDrawer';
-import ExerciseCatalogDrawer from '@/components/drawers/ExerciseCatalogDrawer';
 import RunActivePlanDrawer from '@/components/drawers/RunActivePlanDrawer';
-import HelpFaqDrawer from '@/components/drawers/HelpFaqDrawer';
 import WorkoutPreviewModal from '@/components/WorkoutPreviewModal';
 import PlanWorkoutSheet from '@/components/PlanWorkoutSheet';
 import PlanDayPreviewDrawer from '@/components/drawers/PlanDayPreviewDrawer';
@@ -316,21 +309,15 @@ export default function HomeScreen() {
   const [dayLogsVisible, setDayLogsVisible] = useState(false);
   const [dayLogsDate, setDayLogsDate] = useState<string | null>(null);
   const [dayLogsEvents, setDayLogsEvents] = useState<DayEvent[]>([]);
-  const [profileVisible, setProfileVisible] = useState(false);
   useEffect(() => {
     if (community && homeFocused && openProfile === '1') {
       router.setParams({ openProfile: undefined });
-      setProfileVisible(true);
+      showProfile();
     }
   }, [community, homeFocused, openProfile, router]);
-  const [aboutMeVisible, setAboutMeVisible] = useState(false);
-  const [settingsVisible, setSettingsVisible] = useState(false);
-  const [colorThemeVisible, setColorThemeVisible] = useState(false);
-  const [equipmentVisible, setEquipmentVisible] = useState(false);
-  const [insightsVisible, setInsightsVisible] = useState(false);
+  const insightsVisible = useProfileSheets((s) => !!s.open.insights);
   const [allActivityVisible, setAllActivityVisible] = useState(false);
   const [scoreSheetVisible, setScoreSheetVisible] = useState(false);
-  const [helpFaqVisible, setHelpFaqVisible] = useState(false);
   const [previewVisible, setPreviewVisible] = useState(false);
   const [runActivePlanVisible, setRunActivePlanVisible] = useState(false);
 
@@ -364,6 +351,7 @@ export default function HomeScreen() {
   // Fun Mode's Home. 75 Hard keeps its own stack of cards.
   const funHome = useFunOn() && !preview && !focusedSession && !(seventyFiveHard.isActive && !!ctx.activePlan?.is75Hard);
   const funScroll = useSharedValue(0);
+  const [pageTop, setPageTop] = useState(0);
   const onFunScroll = useAnimatedScrollHandler((e) => { funScroll.value = e.contentOffset.y; });
   const stats = (
     <HeaderStats
@@ -776,7 +764,7 @@ export default function HomeScreen() {
   ) : null;
 
   const edgeToTrain = Gesture.Pan()
-    .enabled(!liveRun || tracking.isWorkoutActive) // No slipping off a live run: Train's tab is hidden too.
+    .enabled(!funHome && (!liveRun || tracking.isWorkoutActive)) // Fun Mode swipes anywhere (useTabSwipe). No slipping off a live run: Train's tab is hidden too.
     .activeOffsetX([-12, 12])
     .failOffsetY([-24, 24])
     .onEnd((e) => { if (e.translationX < -40) runOnJS(goToTrain)(); });
@@ -785,7 +773,7 @@ export default function HomeScreen() {
     <NativeHeaderScreen inline={preview || focusedSession}
       title={firstName || 'Home'}
       leftTitle={firstName || 'Home'}
-      onAvatarPress={() => setProfileVisible(true)}
+      onAvatarPress={showProfile}
       right={headerStats ? <View ref={tourScoreRef} collapsable={false}>{stats}</View> : undefined}
       transparentBar={funHome}
       noBackdrop={funHome}
@@ -800,7 +788,7 @@ export default function HomeScreen() {
           rightSlot={browsing ? <TouchableOpacity accessibilityLabel="Activity" accessibilityRole="button" hitSlop={10} onPress={() => showSheet('activity')}><PlatformIcon name="bell" size={22} color={colors.text} /></TouchableOpacity> : headerStats ? <View ref={tourScoreRef} collapsable={false}>{stats}</View> : undefined}
           ref={tourProfileRef as any}
           title={firstName || 'Home'}
-          onAvatarPress={() => setProfileVisible(true)}
+          onAvatarPress={showProfile}
           avatarTestID="profile-avatar"
         />}
       </SafeAreaView>
@@ -828,6 +816,7 @@ export default function HomeScreen() {
       )}
 
       <Animated.ScrollView
+        onLayout={(e) => setPageTop(e.nativeEvent.layout.y)}
         ref={homeScrollRef as any}
         contentContainerStyle={styles.scrollContent}
         onScroll={onFunScroll}
@@ -912,13 +901,13 @@ export default function HomeScreen() {
                 heartRate={healthHeartRate}
                 weeklyHoursMin={tracking.weeklyHoursMin}
                 lastWorkout={lastLift ? { split: lastLift.split, duration: lastLift.duration } : null}
-                onPress={() => setInsightsVisible(true)}
+                onPress={openInsights}
                 onInfoPress={() => setScoreSheetVisible(true)}
                 trendOptions={trendOptions}
                 variant={isDark ? 'glass' : 'solid'}
               />
             ) : (
-              <Card onPress={() => setInsightsVisible(true)}>
+              <Card onPress={openInsights}>
                 <EmptyState icon="bar-chart-3" title="No insights yet" message="Log a workout to see your training score, analytics, and more." />
               </Card>
             )}
@@ -940,7 +929,7 @@ export default function HomeScreen() {
           <Animated.View key={funHome ? 'fun' : 'cards'} entering={funHome ? undefined : cardAnims.d90}>
             <View ref={tourCalendarRef} collapsable={false}>
             {funHome ? (
-              <FunHomeHero today={todayDateStr} streak={streak} trained={trainedMinutes} onStreak={() => setStreakSheetVisible(true)} onCalendar={handleCalendarPress} onDay={handleDayPress} />
+              <FunHomeHero page={pageTop} today={todayDateStr} streak={streak} trained={trainedMinutes} onStreak={() => setStreakSheetVisible(true)} onCalendar={handleCalendarPress} onDay={handleDayPress} />
             ) : <CalendarCard
               streak={streak}
               onStreakPress={() => setStreakSheetVisible(true)}
@@ -1019,60 +1008,6 @@ export default function HomeScreen() {
         />
       </MountWhenOpened>
 
-      <AthleteProfileDrawer
-        visible={profileVisible}
-        onClose={() => setProfileVisible(false)}
-        onOpenAboutMe={() => setAboutMeVisible(true)}
-        onOpenInsights={() => setInsightsVisible(true)}
-        onOpenSettings={() => setSettingsVisible(true)}
-      />
-
-      <MountWhenOpened open={aboutMeVisible}>
-        <AboutMeDrawer
-          visible={aboutMeVisible}
-          onClose={() => setAboutMeVisible(false)}
-        />
-      </MountWhenOpened>
-
-      <MountWhenOpened open={settingsVisible}>
-        <SettingsDrawer
-          visible={settingsVisible}
-          onClose={() => setSettingsVisible(false)}
-          onOpenColorTheme={() => setColorThemeVisible(true)}
-          onOpenEquipment={() => setEquipmentVisible(true)}
-          onOpenExerciseCatalog={() => tracking.setExerciseCatalogVisible(true)}
-          onOpenHelpFaq={() => setHelpFaqVisible(true)}
-          onReplayTour={() => {
-            // Close ALL open drawers before starting tour
-            setSettingsVisible(false);
-            setProfileVisible(false);
-            setAboutMeVisible(false);
-            setInsightsVisible(false);
-            setColorThemeVisible(false);
-            setEquipmentVisible(false);
-            setHelpFaqVisible(false);
-            // Phase 4: navigate to the new full-page walkthrough route
-            setTimeout(() => {
-              router.push('/walkthrough');
-            }, 350);
-          }}
-        />
-      </MountWhenOpened>
-
-      <MountWhenOpened open={colorThemeVisible}>
-        <ColorThemeDrawer
-          visible={colorThemeVisible}
-          onClose={() => setColorThemeVisible(false)}
-        />
-      </MountWhenOpened>
-
-      <MountWhenOpened open={equipmentVisible}>
-        <EquipmentDrawer
-          visible={equipmentVisible}
-          onClose={() => setEquipmentVisible(false)}
-        />
-      </MountWhenOpened>
-
       <MountWhenOpened open={allActivityVisible}>
         <AllActivityDrawer visible={allActivityVisible} onClose={() => setAllActivityVisible(false)} initialTab="calendar" />
       </MountWhenOpened>
@@ -1083,34 +1018,11 @@ export default function HomeScreen() {
       </MountWhenOpened>
 
       <WelcomeSheet ready={homeFocused && !insightsVisible} />
-      <MountWhenOpened open={insightsVisible}>
-        <InsightsDrawer
-          visible={insightsVisible}
-          onClose={() => setInsightsVisible(false)}
-        />
-      </MountWhenOpened>
-
-      <MountWhenOpened open={tracking.exerciseCatalogVisible}>
-        <ExerciseCatalogDrawer
-          visible={tracking.exerciseCatalogVisible}
-          onClose={() => tracking.setExerciseCatalogVisible(false)}
-          onBack={() => tracking.setExerciseCatalogVisible(false)}
-        />
-      </MountWhenOpened>
-
       <MountWhenOpened open={runActivePlanVisible}>
         <RunActivePlanDrawer
           visible={runActivePlanVisible}
           onClose={() => setRunActivePlanVisible(false)}
           onSelectDay={handlePreviewRunPlanDay}
-        />
-      </MountWhenOpened>
-
-      <MountWhenOpened open={helpFaqVisible}>
-        <HelpFaqDrawer
-          visible={helpFaqVisible}
-          onClose={() => setHelpFaqVisible(false)}
-          onBack={() => setHelpFaqVisible(false)}
         />
       </MountWhenOpened>
 

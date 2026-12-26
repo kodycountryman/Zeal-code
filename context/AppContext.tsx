@@ -10,6 +10,7 @@ import { Colors, WORKOUT_STYLE_COLORS } from '@/theme/color';
 import { findPack, resolveColors, resolveLook } from '@/theme/packs';
 import { FUN_PACK } from '@/theme/fun';
 import { useFunOn } from '@/services/funMode';
+import { useGlassDrawers } from '@/services/glassDrawers';
 import type { GeneratedPlanSchedule, DayPrescription, WeekSchedule } from '@/services/planEngine';
 import { generateWorkoutAsync } from '@/services/aiWorkoutGenerator';
 import { generateCoreFinisherFromEngine } from '@/services/workoutEngine';
@@ -1637,6 +1638,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
   // appearance, so point it at the chosen theme. "System" hands it back.
   // Fun Mode has one look of its own, always dark, over whatever theme is saved.
   const funOn = useFunOn();
+  const glassDrawers = useGlassDrawers((s) => s.on);
   const activePack = useMemo(() => (funOn ? FUN_PACK : findPack(appTheme)), [appTheme, funOn]);
 
   useEffect(() => {
@@ -1653,8 +1655,8 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       : appTheme !== 'light'; // Dark, or a theme that no longer exists
     const styleAccent = reflectWorkoutColor && !activePack?.signature ? WORKOUT_STYLE_COLORS[workoutStyle] : undefined;
     const accent = styleAccent ?? activePack?.accent ?? Colors.accent;
-    return { colors: resolveColors(isDark, activePack), accent, isDark, look: resolveLook(isDark, activePack) };
-  }, [appTheme, activePack, systemScheme, workoutStyle, reflectWorkoutColor]);
+    return { colors: resolveColors(isDark, activePack), accent, isDark, look: resolveLook(isDark, activePack, glassDrawers) };
+  }, [appTheme, activePack, systemScheme, workoutStyle, reflectWorkoutColor, glassDrawers]);
 
   // The saved Change Workout choices apply every day when there is no plan. With a plan,
   // they only win on the day they were set (a later day follows the plan's prescription).

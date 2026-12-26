@@ -502,6 +502,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
   const proWaitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** False until AsyncStorage daily snapshot has been read (avoids duplicate generation on cold start). */
   const snapshotHydratedRef = useRef(false);
+  /** Today's workout was read from disk on launch. */
+  const savedTodayFoundRef = useRef(false);
   const pendingEnsureAfterHydrateRef = useRef(false);
   const ensureTodayWorkoutGeneratedRef = useRef<() => void>(() => {});
 
@@ -792,6 +794,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
           // An empty cached workout (no exercises) is ignored and regenerated.
           if (data?.date === todayStr && data?.workout && (data.workout.workout?.length ?? 0) > 0) {
             setCurrentGeneratedWorkout(data.workout);
+            savedTodayFoundRef.current = true;
             generatedForDateRef.current = todayStr;
             if (typeof data.title === 'string' && data.title.trim()) {
               ctx.setCurrentWorkoutTitle(data.title);
@@ -906,17 +909,21 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
   // A new workout plan (or none), or a Coach change to today, replaces today's built workout,
   // so Home and the Workout tab show the new day right away instead of tomorrow.
   const planIdForToday = ctx.activePlan ? `${ctx.activePlan.id}:${ctx.activePlan.todayChangedAt ?? ''}` : null;
-  const prevPlanIdForTodayRef = useRef(planIdForToday);
+  // The stored plan arriving on launch is not a new plan: undefined until it has loaded.
+  const prevPlanIdForTodayRef = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    if (prevPlanIdForTodayRef.current === planIdForToday) return;
+    if (!ctx.loaded || prevPlanIdForTodayRef.current === planIdForToday) return;
+    const firstLoad = prevPlanIdForTodayRef.current === undefined;
     prevPlanIdForTodayRef.current = planIdForToday;
+    // Keep today's saved workout. One built before the plan had loaded is still replaced.
+    if (firstLoad && (!planIdForToday || !currentGeneratedWorkout || savedTodayFoundRef.current)) return;
     if (isWorkoutActive) return;
     setCurrentGeneratedWorkout(null);
     generatedForDateRef.current = null;
     rebuildAfterPlanChangeRef.current = true;
     void AsyncStorage.removeItem(DAILY_GENERATED_SNAPSHOT_KEY).catch(() => {});
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planIdForToday]);
+  }, [planIdForToday, ctx.loaded]);
   // Build the new day once the old workout is gone (this runs after the render
   // that cleared it, so the generator sees the cleared state).
   const rebuildAfterPlanChangeRef = useRef(false);
@@ -1471,7 +1478,9 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     if (willBeMarkedDone && restSeconds > 0 && autoRestTimerRef.current && !lastOfWorkout) {
       __DEV__ && console.log('[Tracking] Auto-starting rest timer after set done:', restSeconds, 's');
       startRestTimer(restSeconds);
-    } else if (willBeMarkedDone && lastOfWorkout) {
+    } else if (willBeMarkedDone && (lastOfWorkout || restSeconds <= 0)) {
+      // Nothing to rest for: the workout is done, or it's straight on to the superset partner,
+      // so a rest still running from the round before ends here.
       cancelRestTimer();
     }
   }, [exerciseLogs, prHistory, startRestTimer, cancelRestTimer, activeWorkout]);

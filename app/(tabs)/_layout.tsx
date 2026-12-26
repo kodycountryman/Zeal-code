@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Linking, LogBox } from 'react-native';
+import { Linking, LogBox, StyleSheet, View } from 'react-native';
 import { Tabs, useRouter } from 'expo-router';
 import FloatingDock from '@/components/FloatingDock';
 import ZealTabBar from '@/components/dock/ZealTabBar';
@@ -8,13 +8,14 @@ import { ConnectedPaywallModal } from '@/components/PaywallModal';
 import PlanMedalHost from '@/components/medals/PlanMedalHost';
 import MonthlyMedalHost from '@/components/medals/MonthlyMedalHost';
 import PlanSheets from '@/components/plan/PlanSheets';
+import ProfileSheets from '@/components/ProfileSheets';
 import ZealTipBanner from '@/components/ZealTipBanner';
 import { ToastHost } from '@/components/ui';
 import HealthImportReviewDrawer from '@/components/drawers/HealthImportReviewDrawer';
 import LogWorkoutDrawer from '@/components/drawers/LogWorkoutDrawer';
 import BuildWorkoutDrawer from '@/components/drawers/BuildWorkoutDrawer';
 import MountWhenOpened from '@/components/MountWhenOpened';
-import { useAppContext, type SavedWorkout } from '@/context/AppContext';
+import { useAppContext, useZealTheme, type SavedWorkout } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useRunDock } from '@/services/runDock';
 import { useLogRun } from '@/services/logRun';
@@ -22,11 +23,18 @@ import { AppTourProvider } from '@/context/AppTourContext';
 import { openPreviewInvite } from '@/services/communityPreview';
 import { communityStagingConfigured, inviteTokenFromUrl, useStagingInvite } from '@/services/communityStaging';
 import { useCommunityEnabled, useNativeUI } from '@/services/breakers';
+import { GestureDetector } from 'react-native-gesture-handler';
+import { useTabSwipe } from '@/components/fun/useTabSwipe';
+import { useFunOn } from '@/services/funMode';
 import UnsavedRunGate from '@/components/run/UnsavedRunGate';
 import SpotlightTour from '@/components/tour/SpotlightTour';
 
 // WheelPicker uses FlatList inside the workout tab's ScrollView — known RN limitation, works correctly
 LogBox.ignoreLogs(['VirtualizedLists should never be nested']);
+
+/** Left to right, as in the dock. */
+const TAB_ORDER = ['index', 'train', 'run'] as const;
+const TAB_ORDER_COMMUNITY = ['index', 'community', 'train', 'run'] as const;
 
 function TabsWithPaywall() {
   const { isWorkoutActive } = useWorkoutTracking();
@@ -78,6 +86,9 @@ function TabsWithPaywall() {
     return () => subscription.remove();
   }, [community, inviteRouter]);
   const native27 = useNativeUI('tabBar');
+  const { colors } = useZealTheme();
+  // Fun Mode swipes between tabs. Not during a session, so a stray swipe can't leave it.
+  const swipe = useTabSwipe(useFunOn() && !isWorkoutActive && !runLive, community ? TAB_ORDER_COMMUNITY : TAB_ORDER);
   const { loaded, triggerAppOpen } = useSubscription();
   const triggered = useRef(false);
 
@@ -95,22 +106,26 @@ function TabsWithPaywall() {
 
   return (
     <>
+      <GestureDetector gesture={swipe.gesture}>
+      <View style={[styles.fill, { backgroundColor: colors.background }]} collapsable={false}>
       <Tabs
         screenOptions={{ headerShown: false }}
         // iOS 27+: the native Photos-style bar (tab pill leading, "+" menu
         // trailing). Older iOS keeps the custom floating dock.
-        tabBar={() => (native27 ? <ZealTabBar /> : <FloatingDock />)}
+        tabBar={(props) => { swipe.onBar(props); return native27 ? <ZealTabBar /> : <FloatingDock />; }}
       >
-        <Tabs.Screen name="index" />
+        <Tabs.Screen name="index" options={swipe.options('index')} />
         <Tabs.Protected guard={community}>
-          <Tabs.Screen name="community" />
+          <Tabs.Screen name="community" options={swipe.options('community')} />
         </Tabs.Protected>
-        <Tabs.Screen name="train" options={{ lazy: false }} />
+        <Tabs.Screen name="train" options={{ lazy: false, ...swipe.options('train') }} />
         <Tabs.Protected guard={!isWorkoutActive || runLive}>
-          <Tabs.Screen name="run" />
+          <Tabs.Screen name="run" options={{ lazy: !swipe.ready, ...swipe.options('run') }} />
         </Tabs.Protected>
         <Tabs.Screen name="workout" options={{ href: null }} />
       </Tabs>
+      </View>
+      </GestureDetector>
       <ConnectedPaywallModal />
       <PlanMedalHost />
       <MonthlyMedalHost />
@@ -120,6 +135,7 @@ function TabsWithPaywall() {
       <LogWorkoutSheet />
       <FavoritesSheet />
       <PlanSheets />
+      <ProfileSheets />
       <UnsavedRunGate />
       <SpotlightTour />
     </>
@@ -169,3 +185,5 @@ export default function TabLayout() {
     </AppTourProvider>
   );
 }
+
+const styles = StyleSheet.create({ fill: { flex: 1 } });

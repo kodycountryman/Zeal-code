@@ -7,7 +7,7 @@ import {
   Clock, Compass, Copy, Crown, Download, Dumbbell, FileText, Flag, Flame, Footprints,
   GripVertical, Hammer, Heart, HeartPulse, HelpCircle, Home, Plane, Hourglass, Info, Layers,
   Leaf, Lightbulb, Link2, ListChecks, Lock, LogIn, LogOut, Medal, MessageCircle, Minus, CircleMinus, MoreHorizontal,
-  Moon, Mountain, MousePointerClick, Move, Palette, Pause, Pencil, PersonStanding,
+  Moon, Mountain, MousePointerClick, Move, Palette, Pause, Pencil, PersonStanding, Pin,
   PartyPopper, Play, PlayCircle, Plus, RefreshCw, Repeat2, RotateCcw, Save, Scale, Search,
   Settings, Settings2, Share as ShareIcon, Square, Shield, Shuffle, Skull, SlidersHorizontal, Snowflake, Sparkles,
   Star, Stethoscope, Target, ThumbsDown, ThumbsUp, Timer, Trash2, TrendingDown,
@@ -29,7 +29,7 @@ export type AppIconName =
   | 'figure-run' | 'footprints' | 'grip-vertical' | 'hammer' | 'heart' | 'heart-pulse' | 'help-circle'
   | 'home' | 'hourglass' | 'info' | 'layers' | 'leaf' | 'lightbulb' | 'link' | 'list-checks' | 'lock'
   | 'log-in' | 'log-out' | 'medal' | 'message-circle' | 'minus' | 'minus-circle' | 'more-horizontal' | 'moon' | 'mountain' | 'mouse-pointer-click'
-  | 'move' | 'palette' | 'pause' | 'pencil' | 'person-standing' | 'plane' | 'play' | 'play-circle'
+  | 'move' | 'palette' | 'pause' | 'pencil' | 'person-standing' | 'pin' | 'plane' | 'play' | 'play-circle'
   | 'plus' | 'refresh' | 'repeat' | 'swap' | 'rotate-ccw' | 'save' | 'share' | 'stop' | 'scale' | 'search' | 'settings'
   | 'settings-2' | 'shield' | 'skull' | 'sliders-horizontal' | 'snowflake' | 'sparkles'
   | 'star' | 'stethoscope' | 'target' | 'thumbs-down' | 'thumbs-up' | 'timer' | 'trash'
@@ -120,6 +120,7 @@ export const SF_SYMBOL_MAP: Record<AppIconName, string> = {
   'party-popper':           'party.popper',
   'palette':                'paintpalette',
   'pause':                  'pause',
+  'pin':                    'pin',
   'pencil':                 'pencil',
   'person-standing':        'figure.stand',
   'play':                   'play',
@@ -225,6 +226,7 @@ export const LUCIDE_MAP: Record<AppIconName, LucideIcon> = {
   'help-circle':        HelpCircle,
   'hourglass':          Hourglass,
   'home':               Home,
+  'pin':                Pin,
   'plane':              Plane,
   'info':               Info,
   'layers':             Layers,

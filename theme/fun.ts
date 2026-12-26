@@ -44,7 +44,7 @@ export const FUN_SIZE = {
   /** Space the floating dock needs under the last button. */
   dock: 108,
   /** One row of a number you roll in Focus. */
-  wheel: 38,
+  wheel: 44,
   /** Height of the screen the scenes were drawn on: their distances grow with the phone. */
   board: 844,
 } as const;
@@ -52,6 +52,8 @@ export const FUN_SIZE = {
 export const funText = {
   title: { fontSize: 46, lineHeight: 50, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -1.6 },
   big: { fontSize: 40, lineHeight: 44, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -1.4 },
+  /** A number you roll in Focus: must fit its row (FUN_SIZE.wheel) or the digits are cut off. */
+  roll: { fontSize: 36, lineHeight: 43, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -1.2 },
   /** Focus: the lift's name. */
   focus: { fontSize: 32, lineHeight: 37, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -1 },
   /** The rest countdown. The hair of padding stops tight spacing from shaving the last digit; the margin gives it back. */
@@ -99,6 +101,7 @@ export const FUN_PACK: ThemePack = {
   card: { variant: 'shell', radius: 28, fill: 'rgba(12,16,32,0.6)' },
   drawer: {
     glass: true,
+    allGlass: true,
     sheet: '#0C1020',
     group: withAlpha('#B9D0FF', 0.07),
     groupSolid: '#161C30',

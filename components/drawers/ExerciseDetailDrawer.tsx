@@ -19,6 +19,7 @@ import Svg, { Polyline, Circle as SvgCircle } from 'react-native-svg';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { showProGate } from '@/services/proGate';
+import { lbUnit } from '@/services/dumbbells';
 import { useWorkoutTracking, type WorkoutLog } from '@/context/WorkoutTrackingContext';
 import { WORKOUT_STYLE_COLORS, withAlpha, ON_ACCENT, MUSCLE_MAP, DISLIKE, DEMO_BG, WHITE } from '@/theme/color';
 import Blur from '@/components/ui/Blur';
@@ -371,7 +372,9 @@ const titleCase = (m: string) => {
 };
 
 export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, onClose, primaryAction }: Props) {
-  const { colors, accent, isDark } = useZealTheme();
+  const { colors, accent, isDark, look } = useZealTheme();
+  // Glass drawers: the page is the sheet itself, so it starts under the picture instead of sliding over it.
+  const { allGlass } = look.drawer;
   const ctx = useAppContext();
   const { hasPro, openPaywall } = useSubscription();
   const { workoutHistory } = useWorkoutTracking();
@@ -493,7 +496,7 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
       groupedBackground
       bleed
       overlayHeader
-      overlayFadeAfter={heroWidth - LIP_OVERLAP}
+      overlayFadeAfter={heroWidth - (allGlass ? 0 : LIP_OVERLAP)}
     >
         {/* ── Media hero: the demo runs edge to edge from the sheet's top; a muscle map when there's no demo ── */}
         <View style={{ width: heroWidth, height: heroWidth, backgroundColor: mediaUrl ? DEMO_BG : mapTone.card }}>
@@ -512,9 +515,9 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
         </View>
 
         {/* ── The page slides up over the demo's bottom, its rounded top finished by a thin glass band ── */}
-        <View style={styles.lipWrap}>
-          <Blur intensity={40} tint={isDark ? 'dark' : 'light'} style={[styles.lip, { backgroundColor: withAlpha(WHITE, 0.16), borderTopColor: withAlpha(WHITE, 0.7) }]} />
-          <View style={[styles.panel, { backgroundColor: colors.background }]}>
+        <View style={allGlass ? undefined : styles.lipWrap}>
+          {allGlass ? null : <Blur intensity={40} tint={isDark ? 'dark' : 'light'} style={[styles.lip, { backgroundColor: withAlpha(WHITE, 0.16), borderTopColor: withAlpha(WHITE, 0.7) }]} />}
+          <View style={[styles.panel, { backgroundColor: allGlass ? 'transparent' : colors.background }]}>
 
         {/* ── Title ── */}
         <View style={styles.titleBlock}>
@@ -563,7 +566,7 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
           )}
           {hasHistory && currentOrmStr ? <ListRow label="Est. 1RM" value={currentOrmStr} /> : null}
           {bestOrm ? <ListRow label="Best" value={`${bestOrm} lb`} /> : null}
-          {nextTarget !== null ? <ListRow label="Next target" value={`${nextTarget} lb × 5`} /> : null}
+          {nextTarget !== null ? <ListRow label="Next target" value={`${nextTarget} ${lbUnit(exercise)} × 5`} /> : null}
         </GroupedSection>
 
         {primaryAction ? (

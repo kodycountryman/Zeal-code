@@ -26,7 +26,6 @@ private let queueKey = "zeal.session.queue"
 private let metaKey = "zeal.session.meta"
 private let pendingKey = "zeal.session.pending"
 private let restKey = "zeal.session.rest"
-private let restSkippedKey = "zeal.session.restSkipped"
 private let didLogNotification = Notification.Name("ZealSessionDidLogExternally")
 /// Posted by PauseRunIntent / ResumeRunIntent (targets/widget/_shared/RunControlIntent.swift).
 private let runControlNotification = Notification.Name("ZealRunControlRequested")
@@ -144,7 +143,10 @@ public class ZealLiveActivityModule: Module {
             dict["restTimerEnd"] = rest?["end"]
             if dict["canLog"] == nil { dict["canLog"] = true }
             guard let state = decodeState(dict.compactMapValues { $0 is NSNull ? nil : $0 }) else { return "unavailable" }
-            let content = ActivityContent(state: state, staleDate: nil)
+            // iOS redraws the activity when it goes stale: once the rest is over the card turns to
+            // the next set even while the app is asleep. It does so no sooner than two minutes after
+            // the last update, so don't publish during a rest without a reason: each one moves that on.
+            let content = ActivityContent(state: state, staleDate: state.restTimerEnd)
 
             let existing = Activity<ZealActivityAttributes>.activities.filter { $0.attributes.activityType == "workout" }
             if let activity = existing.first {
@@ -170,17 +172,15 @@ public class ZealLiveActivityModule: Module {
         Function("consumePendingLogs") { () -> [String: Any] in
             let logs = self.readJSON(pendingKey) as? [Any] ?? []
             let rest = self.readJSON(restKey)
-            let skipped = self.defaults?.object(forKey: restSkippedKey) != nil
             self.defaults?.removeObject(forKey: pendingKey)
-            self.defaults?.removeObject(forKey: restSkippedKey)
-            return ["logs": logs, "rest": rest ?? NSNull(), "restSkipped": skipped]
+            return ["logs": logs, "rest": rest ?? NSNull()]
         }
 
         /// `final` (optional): the Done card's fields ({ title, stats: [{label, value}] }).
         /// With it the activity shows the card and iOS clears it after a few minutes;
         /// without it (discarded, left over) the activity goes at once.
         AsyncFunction("endWorkoutSession") { (final: [String: Any]?) async in
-            for key in [queueKey, metaKey, pendingKey, restKey, restSkippedKey] { self.defaults?.removeObject(forKey: key) }
+            for key in [queueKey, metaKey, pendingKey, restKey] { self.defaults?.removeObject(forKey: key) }
             guard #available(iOS 16.2, *) else { return }
             await Self.end(type: "workout", final: final)
         }

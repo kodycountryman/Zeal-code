@@ -11,7 +11,7 @@ import { useRun } from '@/context/RunContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { todayForAdvent } from '@/services/adventChallenge';
 import {
-  MONTHLY_FIRST_MONTH, MONTHLY_TARGETS, monthKey, nextTier, runMiles, tierFor, workoutDays, type MonthlyKind, type MonthlyMedal,
+  MONTHLY_FIRST_MONTH, MONTHLY_TARGETS, monthBefore, monthKey, monthName, nextTier, runMiles, tierFor, workoutDays, type MonthlyKind, type MonthlyMedal,
 } from '@/services/monthlyChallenge';
 import { card } from '@/theme';
 import { FONT, text } from '@/theme/type';
@@ -26,7 +26,10 @@ export default function ChallengesSection({ kinds }: { kinds: MonthlyKind[] }) {
   const adventVisible = useAdventBannerVisible();
   const [open, setOpen] = useState<MonthlyKind | null>(null);
   const [won, setWon] = useState<Pick<MonthlyMedal, 'kind' | 'month' | 'tier'> | null>(null);
-  const month = monthKey(todayForAdvent());
+  const today = monthKey(todayForAdvent());
+  // The month before they start, the rows show what is coming, with nothing counted yet.
+  const soon = today < MONTHLY_FIRST_MONTH && today === monthBefore(MONTHLY_FIRST_MONTH);
+  const month = soon ? MONTHLY_FIRST_MONTH : today;
   const monthly = month >= MONTHLY_FIRST_MONTH;
   const title = adventVisible || monthly ? <CardTitle title="Challenges" /> : null;
 
@@ -55,7 +58,7 @@ export default function ChallengesSection({ kinds }: { kinds: MonthlyKind[] }) {
             const target = MONTHLY_TARGETS[kind][next];
             const unit = kind === 'run' ? 'mi' : 'days';
             const shown = kind === 'run' ? Math.round(value * 10) / 10 : value;
-            const line = have === 'gold' ? `${shown} ${unit} · Gold earned` : `${shown} of ${target} ${unit} to ${TIER_NAME[next]}`;
+            const line = soon ? `Starts ${monthName(month)} 1` : have === 'gold' ? `${shown} ${unit} · Gold earned` : `${shown} of ${target} ${unit} to ${TIER_NAME[next]}`;
             const got = have ? { kind, month, tier: have } : null;
             return (
               <Pressable key={kind} onPress={() => (got ? setWon(got) : setOpen(kind))} style={({ pressed }) => [styles.row, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={`${kind === 'run' ? 'Running' : 'Workouts'}, ${line}. ${got ? 'Show medal' : 'Show medals'}`} testID={`monthly-row-${kind}`}>
@@ -63,9 +66,11 @@ export default function ChallengesSection({ kinds }: { kinds: MonthlyKind[] }) {
                 <View style={styles.info}>
                   <Text style={[text.body, FONT.semibold, { color: colors.text }]}>{kind === 'run' ? 'Running' : 'Workouts'}</Text>
                   <Text style={[text.footnote, { color: colors.textSecondary }]}>{line}</Text>
-                  <View style={[styles.track, { backgroundColor: colors.border }]}>
-                    <View style={[styles.fill, { backgroundColor: accent, width: `${Math.min(100, (value / target) * 100)}%` }]} />
-                  </View>
+                  {soon ? null : (
+                    <View style={[styles.track, { backgroundColor: colors.border }]}>
+                      <View style={[styles.fill, { backgroundColor: accent, width: `${Math.min(100, (value / target) * 100)}%` }]} />
+                    </View>
+                  )}
                 </View>
               </Pressable>
             );

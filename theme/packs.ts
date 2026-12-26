@@ -75,6 +75,8 @@ export interface ThemePack {
   drawer?: {
     /** Keep the system glass sheet (translucent) instead of painting a solid one. */
     glass?: boolean;
+    /** Every drawer is see-through at every height, with no solid page or black sheet of its own. */
+    allGlass?: boolean;
     sheet?: string;
     group?: string;
     groupSolid?: string;
@@ -103,6 +105,8 @@ export interface ResolvedLook {
     groupRadius: number;
     /** True when a pack paints the sheet itself (no system glass). */
     custom: boolean;
+    /** Every drawer stays glass, even at full height. */
+    allGlass: boolean;
   };
   background: ThemeBackgroundSpec;
   styleColors: boolean;
@@ -370,7 +374,8 @@ export function resolveColors(isDark: boolean, pack?: ThemePack): ThemeColors {
   };
 }
 
-export function resolveLook(isDark: boolean, pack?: ThemePack): ResolvedLook {
+/** `glassDrawers`: the Color Theme switch that makes every drawer see-through, whatever the theme. */
+export function resolveLook(isDark: boolean, pack?: ThemePack, glassDrawers = false): ResolvedLook {
   const nativeTone = isDark ? drawerNative.dark : drawerNative.light;
   return {
     signature: pack?.signature,
@@ -387,7 +392,8 @@ export function resolveLook(isDark: boolean, pack?: ThemePack): ResolvedLook {
       divider: pack?.drawer?.divider ?? nativeTone.divider,
       pressed: pack?.drawer?.pressed ?? nativeTone.pressed,
       groupRadius: pack?.drawer?.groupRadius ?? drawerNative.groupRadius,
-      custom: !!pack && !pack.drawer?.glass,
+      custom: !!pack && !pack.drawer?.glass && !glassDrawers,
+      allGlass: glassDrawers || !!pack?.drawer?.allGlass,
     },
     background: pack?.background ?? { id: 'none' },
     styleColors: pack?.styleColors ?? true,

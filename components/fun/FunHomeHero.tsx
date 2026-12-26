@@ -1,13 +1,15 @@
 // Fun Mode's Home: the streak, and this week's days along the line. The line itself is drawn by FunRidges behind the page.
-import React, { useRef, useState } from 'react';
+import React, { useRef } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
-import { useNativeBarOffset } from '@/components/nativeHeaderContext';
+import { useTopOnScreen } from '@/components/nativeHeaderContext';
 import { FunRoundButton } from '@/components/fun/FunRoundButton';
 import { lineDays } from '@/services/funScenes';
 import { FUN, FUN_LINE, FUN_SIZE, funText } from '@/theme/fun';
 import { GUTTER, space, TOUCH_MIN } from '@/theme/shape';
 
 interface Props {
+  /** Where the page's scroll view starts. */
+  page: number;
   today: string;
   streak: number;
   trained: Record<string, number>;
@@ -22,17 +24,15 @@ const TODAY_DROP = 84;
 const DAY_DROP = 38;
 const DAY_WIDTH = 34;
 
-export function FunHomeHero({ today, streak, trained, onStreak, onCalendar, onDay }: Props) {
+export function FunHomeHero({ page, today, streak, trained, onStreak, onCalendar, onDay }: Props) {
   const { width, height } = useWindowDimensions();
-  const [top, setTop] = useState<number | null>(null);
   const root = useRef<View>(null);
-  // The native bar pushes the page down without the measurement knowing.
-  const bar = useNativeBarOffset();
+  const { top, measure } = useTopOnScreen(root, page);
   const s = height / FUN_SIZE.board;
-  const line = height * FUN_LINE - (top ?? 0) - bar;
+  const line = height * FUN_LINE - (top ?? 0);
 
   return (
-    <View ref={root} collapsable={false} testID="fun-home-hero" onLayout={() => root.current?.measureInWindow((_x, y) => setTop((was) => was ?? y))}
+    <View ref={root} collapsable={false} testID="fun-home-hero" onLayout={measure}
       style={[styles.root, { height: Math.max(line + (TODAY_DROP + 52) * s, 200) }]}>
       <View style={styles.head}>
         <TouchableOpacity onPress={onStreak} activeOpacity={0.7} style={styles.streak} accessibilityRole="button" accessibilityLabel={`${streak} days in a row. View details`} testID="fun-streak">

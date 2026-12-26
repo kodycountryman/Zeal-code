@@ -17,6 +17,7 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
+import { supersetMembers } from '@/services/workoutSession';
 import { useWorkoutTracking, useRestTimeRemaining } from '@/context/WorkoutTrackingContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { PlatformIcon } from '@/components/PlatformIcon';
@@ -29,6 +30,7 @@ import type { ZealExercise } from '@/mocks/exerciseDatabase';
 import FinishSheet from '@/components/live-track/FinishSheet';
 import type { WorkoutExercise, GeneratedWorkout } from '@/services/workoutEngine';
 import { showProGate } from '@/services/proGate';
+import { weightIsEach } from '@/services/dumbbells';
 import { askChoice, askText, confirm, notice } from '@/services/confirm';
 import { SWIFT_REANIMATED_SPRING, haptic } from '@/theme/motion';
 import { text } from '@/theme/type';
@@ -331,7 +333,10 @@ export default function LiveTrackScreen() {
     // Rest: the exercise's own, else what you last set on the rest bar, else 90 s.
     const ex = exercisesRef.current.find((e) => e.id === exerciseId);
     const rest = ex?.restSec ?? (ex ? firstInt(ex.rest, 0) : 0) ?? 0;
-    tracking.markSetDone(exerciseId, setIndex, rest > 0 ? rest : tracking.restTimeTotal > 0 ? tracking.restTimeTotal : 90);
+    // Mid-superset: straight on to the other movement, no rest until each has done this set.
+    const partnerLeft = !!ex && supersetMembers(ex, exercisesRef.current)
+      .some((e) => e.id !== ex.id && tracking.previewSets(e)[setIndex]?.done === false);
+    tracking.markSetDone(exerciseId, setIndex, partnerLeft ? 0 : rest > 0 ? rest : tracking.restTimeTotal > 0 ? tracking.restTimeTotal : 90);
     lastActivityRef.current = Date.now();
     inactivityAlertShownRef.current = false;
     haptic.medium();
@@ -482,7 +487,7 @@ export default function LiveTrackScreen() {
                     <>
                       <View style={styles.setHeaderRow}>
                         <Text style={[text.caption, styles.colSet, { color: colors.textSecondary }]}>Set</Text>
-                        <Text style={[text.caption, styles.colWeight, { color: colors.textSecondary }]}>Weight</Text>
+                        <Text style={[text.caption, styles.colWeight, { color: colors.textSecondary }]}>{weightIsEach(ex) ? 'Weight ea' : 'Weight'}</Text>
                         <Text style={[text.caption, styles.colReps, { color: colors.textSecondary }]}>Reps</Text>
                         <View style={styles.checkHit} />
                       </View>

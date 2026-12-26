@@ -21,6 +21,9 @@ export const SWIFT_REANIMATED_SPRING = {
 /** Durations in ms. */
 export const duration = { quick: 150, normal: 220, slow: 320, expand: 250, countUp: 1200, countUpDelay: 500, medalFlip: 1100, medalSweep: 1300 } as const;
 
+/** One tab sliding in beside another (React Native Animated.spring): quick, and never past the edge. */
+export const TAB_SLIDE = { stiffness: 300, damping: 34, mass: 1, overshootClamping: true } as const;
+
 /** Standard iOS ease (in-out) for layout motion such as rows opening. */
 export const EASE_STANDARD = [0.4, 0, 0.2, 1] as const;
 

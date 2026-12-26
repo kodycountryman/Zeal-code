@@ -43,6 +43,8 @@ const UNMEASURED_FRACTION = 0.6;
 const SHEET_TOP_PADDING = 18;
 // Gap kept between the top of the screen safe area and a fully open sheet.
 const FULL_TOP_MARGIN = 10;
+// Fun Mode: iOS turns a sheet solid at its full height, so tall drawers rest this far short of it and stay glass.
+const GLASS_TOP_MARGIN = 16;
 // How far a floating header's fade runs below its buttons.
 const OVERLAY_FADE_TAIL = 20;
 
@@ -93,7 +95,7 @@ function useNativeSurface() {
   const plain = !look.drawer.custom;
   const glass = plain && (scheme === 'dark') === isDark;
   const solid = look.drawer.sheet;
-  return { glass, solid };
+  return { glass, solid, tallGlass: glass && look.drawer.allGlass };
 }
 
 /**
@@ -141,7 +143,7 @@ function NativeSheetDrawer({
   overlayHeader = false,
   overlayFadeAfter,
 }: BaseDrawerProps) {
-  const { colors } = useZealTheme();
+  const { colors, look: themeLook } = useZealTheme();
   const surface = useNativeSurface();
   const [scrolled, setScrolled] = useState(false);
   const glass = look === 'native' && surface.glass && !sheetColor;
@@ -167,9 +169,11 @@ function NativeSheetDrawer({
   // longer apply on iOS 27+): a drawer opens straight to its own full size,
   // which is exactly its content height when the content fits on screen,
   // otherwise the full viewport with the content scrolling.
+  const tallGlass = glass && surface.tallGlass;
   const detents = useMemo<SheetDetent[]>(() => {
-    if (resizable) return openFraction ? [Math.round(SCREEN_HEIGHT * openFraction), 'large'] : ['medium', 'large'];
-    if (expand) return ['large'];
+    const full: SheetDetent = tallGlass ? SCREEN_HEIGHT - insets.top - insets.bottom - GLASS_TOP_MARGIN : 'large';
+    if (resizable) return openFraction ? [Math.round(SCREEN_HEIGHT * openFraction), full] : ['medium', full];
+    if (expand) return [full];
     // Until the content has been measured (a frame or two, while the sheet is
     // still sliding in), use a neutral mid height.
     if (contentHeight <= 0) return [SCREEN_HEIGHT * UNMEASURED_FRACTION];
@@ -181,8 +185,8 @@ function NativeSheetDrawer({
       ? Math.max(own, SHEET_TOP_PADDING + pickerHeaderHeight + pickerContentHeight + insets.bottom)
       : own;
     const fullViewport = SCREEN_HEIGHT - Math.max(insets.top, 0) - FULL_TOP_MARGIN;
-    return fit < fullViewport ? [fit] : ['large'];
-  }, [resizable, openFraction, expand, overlayHeader, headerHeight, contentHeight, pinnedHeight, insets.top, insets.bottom, picker.isOpen, pickerHeaderHeight, pickerContentHeight]);
+    return fit < fullViewport ? [fit] : [full];
+  }, [tallGlass, resizable, openFraction, expand, overlayHeader, headerHeight, contentHeight, pinnedHeight, insets.top, insets.bottom, picker.isOpen, pickerHeaderHeight, pickerContentHeight]);
 
   // Reset measurements so the drawer re-fits on the next open. This runs from the
   // Modal's onDismiss (after the close animation has finished), not when `visible`
@@ -253,7 +257,11 @@ function NativeSheetDrawer({
           {look === 'native' ? (
             <View style={styles.flex}>
               {scroller}
-              {scrolled && !overlayHeader ? (
+              {scrolled && !overlayHeader && tallGlass ? (
+                // A solid fade would show as a dark band on glass: a hairline marks the edge instead.
+                <View pointerEvents="none" style={[styles.headerLine, { backgroundColor: themeLook.drawer.divider }]} />
+              ) : null}
+              {scrolled && !overlayHeader && !tallGlass ? (
                 // Content fades out under the header instead of being cut off.
                 <LinearGradient
                   pointerEvents="none"
@@ -494,6 +502,13 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 2,
+  },
+  headerLine: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: StyleSheet.hairlineWidth,
   },
   headerFade: {
     position: 'absolute',

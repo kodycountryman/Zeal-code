@@ -169,11 +169,11 @@ final class RidgesEngine {
         let W = Float(view.size.width)
         light(before, width: 1.7 * s, glow: 15 * s, color: blue, power: 1.5, span: W)
         light(after, width: 1.5 * s, glow: 9 * s, color: blue, power: 0.42, span: W)
-        light(today, width: 2.7 * s, glow: 26 * s, color: white, power: data.todayDone ? 2.4 : 1.7, span: W, echo: 0.2)
+        light(today, width: 2.7 * s, glow: 26 * s, color: white, power: data.todayDone ? 2.4 : 1.7, span: W)
     }
 
-    /// A line of light and its reflection. Each piece knows how far every pixel is from the line, so corners stay clean.
-    private func light(_ line: [SIMD2<Float>], width: Float, glow: Float, color: V3, power: Float, span: Float, echo: Float = 0.34) {
+    /// A line of light. Each piece knows how far every pixel is from the line, so corners stay clean.
+    private func light(_ line: [SIMD2<Float>], width: Float, glow: Float, color: V3, power: Float, span: Float) {
         var p: [V3] = [], c: [SIMD4<Float>] = [], uv: [SIMD2<Float>] = [], idx: [UInt32] = [], ends: [SIMD2<Float>] = []
         for (a, b) in zip(line, line.dropFirst()) {
             let len = simd_length(b - a)
@@ -188,32 +188,26 @@ final class RidgesEngine {
             idx += [v, v + 1, v + 2, v + 2, v + 1, v + 3]
         }
         guard !p.isEmpty else { return }
-        for mirror in [true, false] {
-            let body = """
-            float zf_x = max(max(-zf_uv.x, zf_uv.x - in.span.x), 0.0);
-            float zf_d = length(float2(zf_x, zf_uv.y));
-            float zf_core = 1.0 - smoothstep(\(width * 0.55), \(width * 0.55 + 0.9), zf_d);
-            float zf_halo = pow(saturate(1.0 - zf_d / \(glow)), 3.6);
-            // A pulse runs along the week, as it does on a monitor.
-            float zf_p = fract(in.span.y * 0.62 - u_time * 0.22);
-            float zf_pulse = pow(zf_p, 14.0) * 1.6;
-            zf_c = mix(zf_c * float3(0.35, 0.62, 1.0), zf_c, zf_core);
-            zf_a = zf_core * (1.0 + zf_pulse) + zf_halo * (0.40 + zf_pulse * 0.45);
-            \(mirror ? "zf_a *= \(echo) * exp(-in.depth * \(0.022 / view.scale)) * (0.25 + 1.2 * zn_noise(float2(in.span.y * 26.0, in.depth * 0.16 + u_time * 1.1)));" : "")
-            """
-            let move = mirror ? "_geometry.position.x += (sin(_geometry.position.y * 0.11 + u_time * 1.6) + sin(_geometry.position.y * 0.047 - u_time)) * 2.2;" : ""
-            // Brightest wins, so two pieces of one line do not add up where they meet.
-            let m = keep(Night.glow(body, geometry: "#pragma arguments\nfloat u_time;\n#pragma varyings\nfloat2 span;\nfloat depth;\n#pragma body\nout.span = _geometry.texcoords[1];\nout.depth = max(_geometry.position.y, 0.0);\n\(move)", blend: .max, depth: false))
-            let n = Night.mesh(p, c, uv, idx, m, order: mirror ? 2 : 4)
-            if let g = n.geometry {
-                let extra = SCNGeometrySource(data: ends.withUnsafeBufferPointer { Data(buffer: $0) }, semantic: .texcoord, vectorCount: ends.count, usesFloatComponents: true, componentsPerVector: 2, bytesPerComponent: 4, dataOffset: 0, dataStride: 8)
-                let both = SCNGeometry(sources: g.sources + [extra], elements: g.elements)
-                both.materials = [m]
-                n.geometry = both
-            }
-            if mirror { n.scale.y = -1 }
-            world.addChildNode(n)
+        // Brightest wins, so two pieces of one line do not add up where they meet.
+        let m = keep(Night.glow("""
+        float zf_x = max(max(-zf_uv.x, zf_uv.x - in.span.x), 0.0);
+        float zf_d = length(float2(zf_x, zf_uv.y));
+        float zf_core = 1.0 - smoothstep(\(width * 0.55), \(width * 0.55 + 0.9), zf_d);
+        float zf_halo = pow(saturate(1.0 - zf_d / \(glow)), 3.6);
+        // A pulse runs along the week, as it does on a monitor.
+        float zf_p = fract(in.span.y * 0.62 - u_time * 0.22);
+        float zf_pulse = pow(zf_p, 14.0) * 1.6;
+        zf_c = mix(zf_c * float3(0.35, 0.62, 1.0), zf_c, zf_core);
+        zf_a = zf_core * (1.0 + zf_pulse) + zf_halo * (0.40 + zf_pulse * 0.45);
+        """, geometry: "#pragma varyings\nfloat2 span;\n#pragma body\nout.span = _geometry.texcoords[1];", blend: .max, depth: false))
+        let n = Night.mesh(p, c, uv, idx, m, order: 4)
+        if let g = n.geometry {
+            let extra = SCNGeometrySource(data: ends.withUnsafeBufferPointer { Data(buffer: $0) }, semantic: .texcoord, vectorCount: ends.count, usesFloatComponents: true, componentsPerVector: 2, bytesPerComponent: 4, dataOffset: 0, dataStride: 8)
+            let both = SCNGeometry(sources: g.sources + [extra], elements: g.elements)
+            both.materials = [m]
+            n.geometry = both
         }
+        world.addChildNode(n)
     }
 
     func update(_ step: Float) {

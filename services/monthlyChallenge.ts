@@ -30,6 +30,12 @@ export interface MonthlyRun {
 
 export const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 
+/** "2027-01" -> "2026-12". */
+export function monthBefore(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  return monthKey(new Date(y, m - 2, 1));
+}
+
 export function monthName(month: string): string {
   const [y, m] = month.split('-').map(Number);
   return new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'long' });

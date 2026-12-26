@@ -1,5 +1,6 @@
 import { FunFocus, FunRest, FunWheel, type FocusMember } from '@/components/fun/FunFocus';
 import { useFunOn } from '@/services/funMode';
+import { lbUnit } from '@/services/dumbbells';
 import { FUN } from '@/theme/fun';
 import { PartnerRestTime } from '@/components/PartnerRestPill';
 import WorkoutBackdrop from '@/components/workout/WorkoutBackdrop';
@@ -333,7 +334,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
       const steps = plan.allSteps.filter(s => s.exercise.id === ex.id && !s.warmup);
       const step = steps.find(s => !s.done) ?? steps[0];
       // Name and weight only; bodyweight and timed moves show the name.
-      return step && step.showWeight && step.weight > 0 ? `${ex.name} · ${step.weight} lb` : ex.name;
+      return step && step.showWeight && step.weight > 0 ? `${ex.name} · ${step.weight} ${lbUnit(ex)}` : ex.name;
     };
     if (target && isGroup) {
       const after = plan.allSteps.slice(plan.allSteps.findIndex(s => s.key === target.key) + 1).find(s => !s.done && s.group.key === group.key && s.exercise.id !== target.exercise.id);
@@ -349,7 +350,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
     if (!target || isGroup) return null;
     const last = tracking.getLastSetsForExercise(target.exercise.name).find(s => s.done);
     if (!last) return null;
-    return formatStepTarget({ weight: last.weight, reps: last.reps, showWeight: target.showWeight, metric: target.metric });
+    return formatStepTarget({ exercise: target.exercise, weight: last.weight, reps: last.reps, showWeight: target.showWeight, metric: target.metric });
   })();
 
   const muted = isDark ? white(0.14) : black(0.1);
@@ -457,7 +458,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
                   {target.showWeight && (
                     <FunWheel
                       key={`w-${target.key}`}
-                      label={target.warmup ? 'lb, warm-up' : 'lb'}
+                      label={`${lbUnit(target.exercise)}${target.warmup ? ', warm-up' : ''}`}
                       values={(target.exercise.equipment ?? '').toLowerCase().includes('dumbbell') ? DUMBBELL_WEIGHT_VALUES : WEIGHT_VALUES}
                       value={target.weight}
                       onChange={(v) => editValue(target, 'weight', v)}
@@ -569,7 +570,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
                     <ValueTile
                       key={`w-${target.key}`}
                       label={target.warmup ? 'WARM-UP' : 'WEIGHT'}
-                      unit="lb"
+                      unit={lbUnit(target.exercise)}
                       values={(target.exercise.equipment ?? '').toLowerCase().includes('dumbbell') ? DUMBBELL_WEIGHT_VALUES : WEIGHT_VALUES}
                       value={target.weight}
                       onChange={(v) => editValue(target, 'weight', v)}
@@ -642,7 +643,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
               >
                 <PlatformIcon name="copy" size={13} color={accent} />
                 <Text style={[styles.applyPillText, { color: accent }]}>
-                  Use {pendingApply.field === 'weight' ? `${pendingApply.value} lb` : `${pendingApply.value}`} for remaining sets
+                  Use {pendingApply.field === 'weight' ? `${pendingApply.value} ${lbUnit(plan.allSteps.find(s => s.exercise.id === pendingApply.exId)?.exercise)}` : `${pendingApply.value}`} for remaining sets
                 </Text>
               </TouchableOpacity>
             )}

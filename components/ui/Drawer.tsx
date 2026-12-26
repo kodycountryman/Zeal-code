@@ -57,8 +57,9 @@ export default function Drawer({
   visible, onClose, title, onBack, rightContent, headerExtra, children, footer, pinnedFooter,
   expand, scrollResetKey, snapPoints, hasTextInput, groupedBackground = false, look = DEFAULT_DRAWER_LOOK, onDone, doneDisabled, doneTestID, resizable, openFraction, stackBehavior, sheetColor, titleColor, bleed, deep, overlayHeader, overlayFadeAfter,
 }: DrawerProps) {
-  const { colors, isDark } = useZealTheme();
-  const deepOn = !!deep && isDark;
+  const { colors, isDark, look: themeLook } = useZealTheme();
+  // Fun Mode's drawers are all glass, so none of them goes solid black.
+  const deepOn = !!deep && isDark && !themeLook.drawer.allGlass;
   const [hint, setHint] = useState<{ title: string; message: string } | null>(null);
   const showHint = useCallback((title: string, message: string) => setHint({ title, message }), []);
   useEffect(() => {

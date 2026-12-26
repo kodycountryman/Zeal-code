@@ -3,6 +3,7 @@ import { useAppContext, AppTheme } from '@/context/AppContext';
 import Drawer from '@/components/ui/Drawer';
 import { GroupedSection, OptionRow, SwitchRow } from '@/components/drawers/GroupedList';
 import { useSnowSetting } from '@/services/seasonalSnow';
+import { useGlassDrawers } from '@/services/glassDrawers';
 import { View } from 'react-native';
 import { availablePacks, findPack, resolveColors, type ThemePack } from '@/theme/packs';
 import { radius, space } from '@/theme/shape';
@@ -34,6 +35,8 @@ export default function ColorThemeDrawer({ visible, onClose }: Props) {
   const packs = availablePacks();
   const snowOn = useSnowSetting((st) => st.enabled);
   const setSnowOn = useSnowSetting((st) => st.setEnabled);
+  const glassOn = useGlassDrawers((st) => st.on);
+  const setGlassOn = useGlassDrawers((st) => st.setOn);
   const [localTheme, setLocalTheme] = useState<AppTheme>(appTheme);
   const [localReflect, setLocalReflect] = useState(reflectWorkoutColor);
 
@@ -76,6 +79,10 @@ export default function ColorThemeDrawer({ visible, onClose }: Props) {
         {BASE_THEMES.map((t) => (
           <OptionRow key={t.id} label={t.label} selected={localTheme === t.id} onPress={() => handleThemeSelect(t.id)} testID={`theme-${t.id}`} />
         ))}
+      </GroupedSection>
+
+      <GroupedSection footer="Every drawer in the app is see-through, like in Fun Mode.">
+        <SwitchRow label="Glass drawers" value={glassOn} onValueChange={setGlassOn} />
       </GroupedSection>
 
       {packs.length > 0 ? (

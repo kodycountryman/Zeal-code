@@ -12,6 +12,7 @@ import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { WORKOUT_STYLE_COLORS, withAlpha, MUSCLE_MAP } from '@/theme/color';
 import { getWorkoutComparison } from '@/services/workoutComparison';
+import { lbUnit } from '@/services/dumbbells';
 import ShareViewer from '@/components/share/ShareViewer';
 import { workoutSharePages } from '@/components/share/workoutSharePages';
 import { confirm } from '@/services/confirm';
@@ -221,7 +222,7 @@ export default function PostWorkoutSheet() {
     : log.exercises.filter((ex) => ex.prHit).map((ex) => {
         const done = ex.sets.filter((st) => st.done);
         const best = done.reduce((m, st) => (st.weight > m.weight || (st.weight === m.weight && st.reps > m.reps) ? st : m), done[0]);
-        return { name: ex.exerciseName, value: best ? (best.weight > 0 ? `${best.weight} lb × ${best.reps}` : `${best.reps} reps`) : '' };
+        return { name: ex.exerciseName, value: best ? (best.weight > 0 ? `${best.weight} ${lbUnit({ name: ex.exerciseName })} × ${best.reps}` : `${best.reps} reps`) : '' };
       });
   const tileFill = drawerNative[isDark ? 'dark' : 'light'].group;
   const divider = drawerNative[isDark ? 'dark' : 'light'].divider;

@@ -22,6 +22,7 @@ import { getZealExerciseDatabase } from '@/mocks/exerciseDatabase';
 import { METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
 import { useCardioForm } from '@/components/drawers/useCardioForm';
 import { ACTIVITIES, type ActivityKind } from '@/services/activityKinds';
+import { lbUnit } from '@/services/dumbbells';
 import { FONT, IOS_TEXT } from '@/theme/type';
 import { WHITE } from '@/theme/color';
 import { radiusStep } from '@/theme/shape';
@@ -443,7 +444,7 @@ export default function LogWorkoutDrawer({ visible, onClose, initialKind = 'work
                       style={[styles.setInput, { color: colors.text, backgroundColor: colors.cardSecondary }]}
                       accessibilityLabel={`Set ${i + 1} weight`}
                     />
-                    <Text style={[styles.setUnit, { color: colors.textSecondary }]}>lb ×</Text>
+                    <Text style={[styles.setUnit, { color: colors.textSecondary }]}>{lbUnit(ex)} ×</Text>
                     <TextInput
                       value={st.reps}
                       onChangeText={(t) => updateSet(ex.key, i, { reps: t })}

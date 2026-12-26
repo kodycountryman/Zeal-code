@@ -2,6 +2,7 @@ import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { styleTint } from '@/theme/packs';
 import { FunTrainHero } from '@/components/fun/FunTrainHero';
 import { useFunOn } from '@/services/funMode';
+import { lbUnit, weightIsEach } from '@/services/dumbbells';
 import { FunPanel, FunWorkoutLine } from '@/components/fun/FunWorkoutLine';
 import WorkoutCardArt from '@/components/WorkoutCardArt';
 import ThemeBackground from '@/components/ThemeBackground';
@@ -39,22 +40,17 @@ import LoggedTodayRows from '@/components/LoggedTodayRows';
 import RestEditorSheet, { formatRest } from '@/components/RestEditorSheet';
 import SwipeableSetRow from '@/components/SwipeableSetRow';
 import ExerciseDetailDrawer from '@/components/drawers/ExerciseDetailDrawer';
-import AthleteProfileDrawer from '@/components/drawers/AthleteProfileDrawer';
-import AboutMeDrawer from '@/components/drawers/AboutMeDrawer';
-import InsightsDrawer from '@/components/drawers/InsightsDrawer';
-import SettingsDrawer from '@/components/drawers/SettingsDrawer';
-import ColorThemeDrawer from '@/components/drawers/ColorThemeDrawer';
-import EquipmentDrawer from '@/components/drawers/EquipmentDrawer';
 import { useHasNativeHeader } from '@/components/nativeHeaderContext';
 import WorkoutBackdrop, { useBackdropColor } from '@/components/workout/WorkoutBackdrop';
 import RestTimerPill from '@/components/RestTimerPill';
 import PartnerRestPill from '@/components/PartnerRestPill';
 import { usePartnerStore, usePartnerSession, startPartnerRest } from '@/services/partners';
 import WalkthroughMode from '@/components/WalkthroughMode';
+import { openProfile } from '@/services/profileSheets';
 import { planGear } from '@/services/planTrip';
 import { getExerciseTrackingType } from '@/services/exerciseTracking';
 import { isWarmupIndex, warmupSetIndex, warmupSlot, WARMUP_REST_SECONDS } from '@/services/warmupSets';
-import { CALORIES_VALUES, DISTANCE_VALUES_METERS, restAfterSet, exerciseRest, isTrainDay, nextPlannedSession as nextPlannedSessionFor, nextTrainSession } from '@/services/workoutSession';
+import { CALORIES_VALUES, DISTANCE_VALUES_METERS, restAfterSet, exerciseRest, supersetMembers, isTrainDay, nextPlannedSession as nextPlannedSessionFor, nextTrainSession } from '@/services/workoutSession';
 import { parseRest } from '@/services/restRules';
 import FrostReveal from '@/components/train/FrostReveal';
 import PostWorkoutSheet from '@/components/drawers/PostWorkoutSheet';
@@ -62,8 +58,6 @@ import HealthImportBanner from '@/components/HealthImportBanner';
 import HealthImportSheet from '@/components/HealthImportSheet';
 import { MoveInfoDrawer, SectionInfoDrawer } from '@/components/drawers/WorkoutInfoDrawers';
 import WorkoutLogDetail from '@/components/WorkoutLogDetail';
-import ExerciseCatalogDrawer from '@/components/drawers/ExerciseCatalogDrawer';
-import HelpFaqDrawer from '@/components/drawers/HelpFaqDrawer';
 import WheelPicker from '@/components/WheelPicker';
 import WheelGuideModal from '@/components/WheelGuideModal';
 import StartAnotherWorkoutSheet from '@/components/StartAnotherWorkoutSheet';
@@ -172,7 +166,7 @@ function getExecutionSuffix(ex: WorkoutExercise): string {
  * them (3×10 at 135 lb; mixed sets read 10/8/6), otherwise it shows the plan.
  */
 function exerciseMetaLine(ex: WorkoutExercise, log?: ExerciseLog): string {
-  const plannedWeight = ex.suggestedWeight && !ex.suggestedWeight.includes('NaN') && ex.suggestedWeight !== 'BW' && ex.suggestedWeight !== '0 lb' ? ex.suggestedWeight : '';
+  const plannedWeight = ex.suggestedWeight && !ex.suggestedWeight.includes('NaN') && ex.suggestedWeight !== 'BW' && ex.suggestedWeight !== '0 lb' ? ex.suggestedWeight.replace(/lb$/, lbUnit(ex)) : '';
   const planned = `${plannedWeight ? `${plannedWeight} · ` : ''}${ex.sets}×${ex.reps && ex.reps !== 'NaN' ? ex.reps : '—'}${getExecutionSuffix(ex)}${ex.safetyTip ? ' · Light and slow' : ''}`;
   const sets = log?.sets;
   if (!sets || sets.length === 0) return planned;
@@ -181,7 +175,7 @@ function exerciseMetaLine(ex: WorkoutExercise, log?: ExerciseLog): string {
   const repText = reps.every((r) => r === reps[0]) ? `${sets.length}×${reps[0]}` : reps.join('/');
   const maxW = Math.max(...weights);
   const weightText = maxW > 0
-    ? (weights.every((w) => w === weights[0]) ? `${weights[0]} lb` : `${Math.min(...weights)}–${maxW} lb`)
+    ? (weights.every((w) => w === weights[0]) ? `${weights[0]} ${lbUnit(ex)}` : `${Math.min(...weights)}–${maxW} ${lbUnit(ex)}`)
     : '';
   return `${weightText ? `${weightText} · ` : ''}${repText}${getExecutionSuffix(ex)}`;
 }
@@ -373,6 +367,8 @@ function SetProgressDots({ setsData, accent, borderColor }: { setsData: Array<{ 
     </View>
   );
 }
+
+const allExercises = (w: import('@/services/workoutEngine').GeneratedWorkout) => [...w.workout, ...(w.coreFinisher ?? [])];
 
 // --- Superset auto-advance helpers ---
 const ADVANCE_GROUP_TYPES = new Set<string>(['superset']);
@@ -721,29 +717,6 @@ function generateItemDetail(name: string, type: 'warmup' | 'cooldown' | 'recover
   };
 }
 
-/**
- * Module-scoped handler registry for TrainScreen's static overlay header.
- *
- * The overlay's avatar press needs to open the profile drawer living inside
- * WorkoutScreen without lifting the drawer state up. We register the
- * handler on mount and expose a named helper so TrainScreen can fire it.
- *
- * Why not `forwardRef` on the default export? expo-router registers this
- * file as a Tabs.Screen route — its static analysis of route components
- * doesn't play well with forwardRef's `$$typeof` marker, which triggered
- * React's "Expected static flag was missing" internal assertion when
- * HomeScreen rendered. A plain function default export sidesteps this.
- */
-let _openWorkoutSettings: (() => void) | null = null;
-export function openWorkoutSettings() {
-  _openWorkoutSettings?.();
-}
-
-let _openWorkoutProfileDrawer: (() => void) | null = null;
-export function openWorkoutProfileDrawer() {
-  _openWorkoutProfileDrawer?.();
-}
-
 /** Opens Focus mode (the one-set-at-a-time view) on the workout in progress. Used by the Train header's pill. */
 let _openWorkoutFocus: (() => void) | null = null;
 export function openWorkoutFocus() {
@@ -798,27 +771,6 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   const [dropSettling, setDropSettling] = useState(false);
   const [activeEditCell, setActiveEditCell] = useState<{ exId: string; setIdx: number; field: 'weight' | 'reps' } | null>(null);
   const [completedSets, setCompletedSets] = useState<Record<string, Set<number>>>({});
-  const [profileVisible, setProfileVisible] = useState(false);
-  // Register the drawer opener with the module-scoped registry so
-  // TrainScreen's overlay header can trigger it. See openWorkoutProfileDrawer.
-  useEffect(() => {
-    const handler = () => setProfileVisible(true);
-    _openWorkoutProfileDrawer = handler;
-    return () => {
-      if (_openWorkoutProfileDrawer === handler) _openWorkoutProfileDrawer = null;
-    };
-  }, []);
-  const [aboutMeVisible, setAboutMeVisible] = useState(false);
-  const [insightsVisible, setInsightsVisible] = useState(false);
-  const [settingsVisible, setSettingsVisible] = useState(false);
-  const [settingsWorkoutsOnly, setSettingsWorkoutsOnly] = useState(false);
-  // The gear in the Train tab's bar opens these settings.
-  useEffect(() => {
-    const handler = () => { setSettingsWorkoutsOnly(true); setSettingsVisible(true); };
-    _openWorkoutSettings = handler;
-    return () => { if (_openWorkoutSettings === handler) _openWorkoutSettings = null; };
-  }, []);
-  const [helpFaqVisible, setHelpFaqVisible] = useState(false);
   const scrollViewRef = useRef<ScrollView | null>(null);
   const tourInfoRef = useTourTarget('workout-info-card', { scroll: scrollViewRef });
   const tourModifyRef = useTourTarget('modify-workout-card', { scroll: scrollViewRef });
@@ -830,8 +782,6 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   const tourFirstRowRef = useTourTarget('workout-first-row', { scroll: scrollViewRef });
   const tourApi = useAppTour();
   const paneFocused = useIsFocused();
-  const [colorThemeVisible, setColorThemeVisible] = useState(false);
-  const [equipmentVisible, setEquipmentVisible] = useState(false);
   const [infoLabel, setInfoLabel] = useState<string | null>(null);
   const [regenCounter, setRegenCounter] = useState<number>(() => Math.floor(Math.random() * 9999) + 1);
   const [walkthroughVisible, setWalkthroughVisible] = useState(false);
@@ -879,11 +829,11 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   const weightOfferRef = useRef<number | null>(null);
   const applyValueRef = useRef(tracking.applyValueToRemainingSets);
   applyValueRef.current = tracking.applyValueToRemainingSets;
-  const offerWeight = useCallback((offer: { exId: string; setIdx: number; weight: number } | null) => {
+  const offerWeight = useCallback((offer: { exId: string; setIdx: number; weight: number; unit: string } | null) => {
     if (weightOfferRef.current !== null) toast.dismiss(weightOfferRef.current);
     weightOfferRef.current = offer && toast.show({
       kind: 'info',
-      title: `Apply ${offer.weight} lb to remaining sets?`,
+      title: `Apply ${offer.weight} ${offer.unit} to remaining sets?`,
       actionLabel: 'Apply',
       // This set onwards, never one already logged.
       onAction: () => applyValueRef.current(offer.exId, offer.setIdx, 'weight', offer.weight),
@@ -1412,13 +1362,12 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
           setGeneratingElapsed(0);
           setWorkout(tracking.currentGeneratedWorkout);
           ctx.setCurrentWorkoutTitle(
-            tracking.currentGeneratedWorkout.fixedTitle ?? buildCreativeWorkoutTitle({
+            tracking.currentGeneratedWorkout.fixedTitle ?? (currentWorkoutTitleRef.current || buildCreativeWorkoutTitle({
               style: tracking.currentGeneratedWorkout.style,
               split: tracking.currentGeneratedWorkout.split,
               metconFormat: tracking.currentGeneratedWorkout.metconFormat,
               duration: tracking.currentGeneratedWorkout.estimatedDuration,
-              previousTitle: currentWorkoutTitleRef.current,
-            })
+            }))
           );
           setWarmupHidden(false);
           setTrackedExercises(new Set());
@@ -1463,13 +1412,12 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
       setGeneratingIsAI(false);
       setGeneratingElapsed(0);
       ctx.setCurrentWorkoutTitle(
-        tracking.currentGeneratedWorkout.fixedTitle ?? buildCreativeWorkoutTitle({
+        tracking.currentGeneratedWorkout.fixedTitle ?? (currentWorkoutTitleRef.current || buildCreativeWorkoutTitle({
           style: tracking.currentGeneratedWorkout.style,
           split: tracking.currentGeneratedWorkout.split,
           metconFormat: tracking.currentGeneratedWorkout.metconFormat,
           duration: tracking.currentGeneratedWorkout.estimatedDuration,
-          previousTitle: currentWorkoutTitleRef.current,
-        })
+        }))
       );
       setWarmupHidden(false);
       setTrackedExercises(new Set());
@@ -1730,7 +1678,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     });
   }, [chipExpandHeight]);
 
-  const handleMarkExerciseDoneRef = useRef<(exId: string, exercise?: WorkoutExercise) => void>(() => {});
+  const handleMarkExerciseDoneRef = useRef<(exId: string, exercise?: WorkoutExercise, restHandled?: boolean) => void>(() => {});
 
   const handleToggleSet = useCallback((exId: string, setIdx: number, exercise?: WorkoutExercise) => {
     closeChip();
@@ -1739,7 +1687,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     }
     // A lighter set only ticks and rests: no records, no auto-advance, no "how did it feel".
     if (isWarmupIndex(setIdx)) {
-      const rest = Math.min(WARMUP_REST_SECONDS, exercise && workout ? restAfterSet(exercise, workout, ctx.restBetweenSets) : WARMUP_REST_SECONDS);
+      const rest = Math.min(WARMUP_REST_SECONDS, exercise && workout ? restAfterSet(exercise, allExercises(workout), ctx.restBetweenSets, setIdx, tracking.previewSets) : WARMUP_REST_SECONDS);
       const ticking = !tracking.previewWarmups(exercise!)[warmupSlot(setIdx)]?.done;
       requestAnimationFrame(() => {
         tracking.markSetDone(exId, setIdx, rest);
@@ -1769,9 +1717,9 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
         }
       }
       // Rest comes from the session engine so the list, walk-through and Live
-      // Activity agree (no rest between the movements of a superset).
+      // Activity agree (a superset rests once every movement has done the round).
       const effectiveRestSec = workout
-        ? restAfterSet(exercise, workout, ctx.restBetweenSets)
+        ? restAfterSet(exercise, allExercises(workout), ctx.restBetweenSets, setIdx, tracking.previewSets)
         : exerciseRest(exercise, ctx.restBetweenSets);
       let isLastInGroup = false;
       if (exercise.groupType === 'superset' && exercise.groupId && workout) {
@@ -1787,7 +1735,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
         const updatedSets = tracking.exerciseLogs[exId]?.sets ?? [];
         const allDone = updatedSets.length > 0 && updatedSets.every((s, i) => i === setIdx ? true : s.done);
         if (allDone) {
-          setTimeout(() => handleMarkExerciseDoneRef.current(exId, exercise), 400);
+          setTimeout(() => handleMarkExerciseDoneRef.current(exId, exercise, true), 400);
         }
         // Un-complete: if a set was unchecked on a completed exercise, revert completion
         if (!isMarkingDone && tracking.exerciseLogs[exId]?.completed) {
@@ -1803,6 +1751,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
         if (isMarkingDone && exercise.groupId && ADVANCE_GROUP_TYPES.has(exercise.groupType ?? '')) {
           if (autoAdvanceTimeoutRef.current) clearTimeout(autoAdvanceTimeoutRef.current);
           if (!isLastInGroup) {
+            pendingGroupRestRef.current = null; // the last round's rest must not pull you back to the first movement
             // Advance to next exercise in group
             const delay = allDone ? 450 : 300;
             __DEV__ && console.log('[AutoAdvance] Mid-group → scheduling open next in', delay, 'ms');
@@ -1841,7 +1790,8 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     }
   }, [tracking, ctx.restBetweenSets, workout, closeChip, advanceToExercise]);
 
-  const handleMarkExerciseDone = useCallback((exId: string, exercise?: WorkoutExercise) => {
+  /** `restHandled`: its last set was just logged, which already started the rest (or rightly didn't, mid-superset). */
+  const handleMarkExerciseDone = useCallback((exId: string, exercise?: WorkoutExercise, restHandled = false) => {
     if (!tracking.isWorkoutActive && workout) {
       tracking.startWorkout(workout, true);
     }
@@ -1850,11 +1800,13 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     const exerciseCount = workout?.workout.length ?? 0;
     const isLastExercise = newTracked.size >= exerciseCount && exerciseCount > 0;
     setTrackedExercises(newTracked);
+    const partnerLeft = !!exercise && !!workout && supersetMembers(exercise, allExercises(workout))
+      .some(ex => ex.id !== exId && !tracking.exerciseLogs[ex.id]?.completed);
     const restSec = exercise
       ? exerciseRest(exercise, ctx.restBetweenSets)
       : 90;
     requestAnimationFrame(() => {
-      tracking.markExerciseComplete(exId, isLastExercise ? 0 : restSec);
+      tracking.markExerciseComplete(exId, isLastExercise || restHandled || partnerLeft ? 0 : restSec);
     });
 
     // Auto-collapse after 1s, then auto-expand next exercise
@@ -2824,7 +2776,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
                 <Text style={[styles.trackTableCol, styles.trackSetNumCol, { color: colors.textSecondary }]}>Set</Text>
                 {!isRepsOnly && !isHoldForTime && !isCaloriesMovement && !isDistanceOnly && (
                   <Text style={[styles.trackTableCol, { color: colors.textSecondary, flex: 2, textAlign: 'center' as const }]}>
-                    {`Weight${isDumbbell ? ' ea.' : ''}`}
+                    {`Weight${weightIsEach(ex) ? ' ea' : ''}`}
                   </Text>
                 )}
                 <Text style={[styles.trackTableCol, { color: colors.textSecondary, flex: 1, textAlign: 'center' as const }]}>
@@ -2901,7 +2853,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
                             // Offer the new weight to the sets still to do, if any differ
                             const remaining = warm ? [] : setsData.filter((s, i) => i > setIdx && !s.done);
                             if (remaining.length > 0 && remaining.some(s => s.weight !== v)) {
-                              offerWeight({ exId: ex.id, setIdx, weight: v });
+                              offerWeight({ exId: ex.id, setIdx, weight: v, unit: lbUnit(ex) });
                             } else {
                               offerWeight(null);
                             }
@@ -3204,7 +3156,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
                 Set {setIdx + 1}
               </Text>
               <Text style={[styles.trackSetValue, { color: colors.text }]}>
-                {ex.suggestedWeight} × {ex.reps}
+                {ex.suggestedWeight?.replace(/lb$/, lbUnit(ex))} × {ex.reps}
               </Text>
             </SetRowPressable>
           );
@@ -3348,7 +3300,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
           </TouchableOpacity>
           {!isCompleted && (
             <Text style={[styles.exerciseMeta, { color: colors.textSecondary }]}>
-              {tracking.exerciseLogs[ex.id]?.sets?.length ? exerciseMetaLine(ex, tracking.exerciseLogs[ex.id]) : `${weight ? `${weight} · ` : ''}${ex.sets}×${repRange}${exSuffix}`}
+              {tracking.exerciseLogs[ex.id]?.sets?.length ? exerciseMetaLine(ex, tracking.exerciseLogs[ex.id]) : `${weight ? `${weight.replace(/lb$/, lbUnit(ex))} · ` : ''}${ex.sets}×${repRange}${exSuffix}`}
             </Text>
           )}
           {/* Edit mode: this exercise's rest, as a quiet tappable line. Group members have none (the group has one). */}
@@ -4209,7 +4161,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
       <SafeAreaView edges={['top']}>
         <TabHeader
           title="Workout"
-          onAvatarPress={() => setProfileVisible(true)}
+          onAvatarPress={openProfile}
           avatarTestID="workout-profile-avatar"
           rightSlot={headerRight}
           centerOverlay={
@@ -5333,24 +5285,6 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
         primaryAction={detailExercise ? { label: 'Swap exercise', onPress: () => { setDetailVisible(false); handleSwapExercise(detailExercise); } } : undefined}
       />
 
-      <AthleteProfileDrawer
-        visible={profileVisible}
-        onClose={() => setProfileVisible(false)}
-        onOpenAboutMe={() => setAboutMeVisible(true)}
-        onOpenInsights={() => setInsightsVisible(true)}
-        onOpenSettings={() => { setSettingsWorkoutsOnly(false); setSettingsVisible(true); }}
-      />
-
-      <AboutMeDrawer
-        visible={aboutMeVisible}
-        onClose={() => setAboutMeVisible(false)}
-      />
-
-      <InsightsDrawer
-        visible={insightsVisible}
-        onClose={() => setInsightsVisible(false)}
-      />
-
       {/* Superset membership question */}
       <ChoicePrompt
         onCancel={() => setSupersetPrompt(null)}
@@ -5410,49 +5344,6 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
 
       <TrainModesSheet onPickFocus={() => setWalkthroughVisible(true)} />
       {!walkthroughVisible ? <RestTimerPill accent={currentAccent} onRestOver={openNextSet} /> : null}
-
-      <SettingsDrawer
-        workoutsOnly={settingsWorkoutsOnly}
-        visible={settingsVisible}
-        onClose={() => setSettingsVisible(false)}
-        onOpenColorTheme={() => setColorThemeVisible(true)}
-        onOpenEquipment={() => setEquipmentVisible(true)}
-        onOpenExerciseCatalog={() => tracking.setExerciseCatalogVisible(true)}
-        onOpenHelpFaq={() => setHelpFaqVisible(true)}
-        onReplayTour={() => {
-          setSettingsVisible(false);
-          setProfileVisible(false);
-          setAboutMeVisible(false);
-          setInsightsVisible(false);
-          setColorThemeVisible(false);
-          setEquipmentVisible(false);
-          setHelpFaqVisible(false);
-          // Phase 4: navigate to the new full-page walkthrough route
-          setTimeout(() => {
-            router.push('/walkthrough');
-          }, 350);
-        }}
-      />
-
-      <ExerciseCatalogDrawer
-        visible={tracking.exerciseCatalogVisible}
-        onClose={() => tracking.setExerciseCatalogVisible(false)}
-      />
-
-      <HelpFaqDrawer
-        visible={helpFaqVisible}
-        onClose={() => setHelpFaqVisible(false)}
-      />
-
-      <ColorThemeDrawer
-        visible={colorThemeVisible}
-        onClose={() => setColorThemeVisible(false)}
-      />
-
-      <EquipmentDrawer
-        visible={equipmentVisible}
-        onClose={() => setEquipmentVisible(false)}
-      />
 
       <DayLogsSheet
         visible={dayLogsVisible}

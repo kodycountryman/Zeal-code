@@ -107,7 +107,7 @@ export function FunFocus({ exercise, weight, progress, playing, group, members, 
 export function FunWheel({ label, values, value, onChange, format }: { label: string; values: number[]; value: number; onChange: (v: number) => void; format?: (v: number) => string }) {
   return (
     <View style={styles.wheel} accessibilityRole="adjustable" accessibilityLabel={`${label}, ${format ? format(value) : value}. Swipe up or down to change.`}>
-      <WheelPicker values={values} selectedValue={value} onValueChange={onChange} textColor={FUN.ink} visibleItems={3} itemHeight={FUN_SIZE.wheel} selectedFontSize={funText.big.fontSize} formatValue={format} scrollEnabled />
+      <WheelPicker values={values} selectedValue={value} onValueChange={onChange} textColor={FUN.ink} visibleItems={3} itemHeight={FUN_SIZE.wheel} selectedFontSize={funText.roll.fontSize} formatValue={format} scrollEnabled />
       <Text style={[funText.small, styles.sub, styles.centre]}>{label}</Text>
     </View>
   );

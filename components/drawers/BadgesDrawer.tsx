@@ -1,5 +1,5 @@
-// Badges: the Christmas challenge medals, finished training plan medals, and a way into milestones.
-import React from 'react';
+// Badges: the Showcase and its pins, the Christmas challenge medals, finished training plan medals, and a way into milestones.
+import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import Drawer from '@/components/ui/Drawer';
 import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
@@ -7,6 +7,9 @@ import InsightsLinkRow from '@/components/insights/InsightsLinkRow';
 import AdventMedal from '@/components/advent/AdventMedal';
 import PlanMedalArt from '@/components/medals/PlanMedalArt';
 import MonthlyMedalArt from '@/components/medals/MonthlyMedalArt';
+import ShowcaseRow, { PinMark, useEarnedMedals } from '@/components/medals/ShowcaseRow';
+import { notice } from '@/services/confirm';
+import { MAX_PINS, adventMedalKey, monthlyMedalKey, planMedalKey, togglePin, useShowcasePins } from '@/services/showcase';
 import { medalTitle, monthName, useMonthlyStore } from '@/services/monthlyChallenge';
 import { useAdvent } from '@/components/AdventChallengeCard';
 import { useZealTheme } from '@/context/AppContext';
@@ -33,13 +36,27 @@ interface Props {
 const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
 
 export default function BadgesDrawer({ visible, onClose, onSharePlan, onShareAdvent, onOpenMilestones }: Props) {
-  const { colors } = useZealTheme();
+  const { colors, accent } = useZealTheme();
   const advent = useAdvent();
   const stored = useMedalStore((s) => s.medals);
   const planMedals = usePlanMedalStore((s) => s.medals);
   const year = todayForAdvent().getFullYear();
   const monthlyStored = useMonthlyStore((s) => s.medals);
   const monthly = [...monthlyStored].sort((a, b) => b.month.localeCompare(a.month) || a.kind.localeCompare(b.kind));
+
+  // Pin mode: tapping an earned medal pins or unpins it for the Showcase instead of sharing it.
+  const [pinning, setPinning] = useState(false);
+  useEffect(() => { if (!visible) setPinning(false); }, [visible]);
+  const earnedKeys = useEarnedMedals().map((m) => m.key);
+  const { pins, setPins } = useShowcasePins();
+  const pinned = pins.filter((k) => earnedKeys.includes(k));
+  const pinTap = (key: string) => {
+    const next = togglePin(pins, key, earnedKeys);
+    if (next) setPins(next);
+    else void notice(`${MAX_PINS} medals pinned`, 'Unpin one to make room.');
+  };
+  const mark = (key: string) => (pinned.includes(key) ? <PinMark /> : null);
+  const pinLabel = (key: string) => (pinned.includes(key) ? ', pinned' : '');
 
   // This year's tiers: earned in the store, or reached by the progress right now.
   const reached = new Set<MedalTier>([
@@ -59,20 +76,39 @@ export default function BadgesDrawer({ visible, onClose, onSharePlan, onShareAdv
 
   return (
     <Drawer visible={visible} onClose={onClose} title="Badges" resizable openFraction={0.85} groupedBackground>
+      {earnedKeys.length > 0 ? (
+        <GroupedSection
+          title="Showcase"
+          footer={pinning
+            ? `Tap a medal to pin or unpin it. ${pinned.length} of ${MAX_PINS} pinned.`
+            : `Pin up to ${MAX_PINS}. Your highest, newest medals fill the rest.`}
+          accessory={(
+            <Pressable onPress={() => setPinning((v) => !v)} hitSlop={12} accessibilityRole="button" testID="showcase-pin">
+              <Text style={[styles.pinAction, { color: accent }]}>{pinning ? 'Done' : 'Pin medals'}</Text>
+            </Pressable>
+          )}
+        >
+          <View style={styles.showcase}>
+            <ShowcaseRow showPins onPress={(key) => (pinning ? pinTap(key) : setPinning(true))} />
+          </View>
+        </GroupedSection>
+      ) : null}
+
       <GroupedSection title={`Christmas challenge ${year}`} footer={challengeNote}>
         <View style={styles.tiers}>
           {MEDAL_TIERS.map((t) => {
             const got = reached.has(t.tier);
+            const key = adventMedalKey({ year, tier: t.tier });
             return (
               <Pressable
                 key={t.tier}
-                disabled={!got}
-                onPress={() => onShareAdvent(t.tier, year)}
+                disabled={!got || (pinning && !earnedKeys.includes(key))}
+                onPress={() => (pinning ? pinTap(key) : onShareAdvent(t.tier, year))}
                 accessibilityRole="button"
-                accessibilityLabel={`${t.label} medal, ${t.blurb}${got ? ', earned' : ', locked'}`}
+                accessibilityLabel={`${t.label} medal, ${t.blurb}${got ? ', earned' : ', locked'}${pinLabel(key)}`}
                 style={styles.tier}
               >
-                <AdventMedal tier={t.tier} size={60} locked={!got} />
+                <View><AdventMedal tier={t.tier} size={60} coin locked={!got} />{mark(key)}</View>
                 <Text style={[styles.tierLabel, { color: colors.text }]} numberOfLines={1}>{t.label}</Text>
                 <Text style={[styles.tierSub, { color: colors.textSecondary }]} numberOfLines={1}>{t.blurb}</Text>
               </Pressable>
@@ -85,8 +121,8 @@ export default function BadgesDrawer({ visible, onClose, onSharePlan, onShareAdv
         <GroupedSection title="Past Christmas medals" footer="Tap a medal to share it.">
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shelf}>
             {past.map((m) => (
-              <Pressable key={`${m.year}-${m.tier}`} onPress={() => onShareAdvent(m.tier, m.year)} style={styles.tier} accessibilityRole="button">
-                <AdventMedal tier={m.tier} size={60} />
+              <Pressable key={`${m.year}-${m.tier}`} onPress={() => (pinning ? pinTap(adventMedalKey(m)) : onShareAdvent(m.tier, m.year))} style={styles.tier} accessibilityRole="button">
+                <View><AdventMedal tier={m.tier} size={60} coin />{mark(adventMedalKey(m))}</View>
                 <Text style={[styles.tierLabel, { color: colors.text }]} numberOfLines={1}>{MEDAL_TIERS.find((t) => t.tier === m.tier)?.label}</Text>
                 <Text style={[styles.tierSub, { color: colors.textSecondary }]}>{m.year}</Text>
               </Pressable>
@@ -102,11 +138,12 @@ export default function BadgesDrawer({ visible, onClose, onSharePlan, onShareAdv
         {monthly.length > 0 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shelf}>
             {monthly.map((m) => (
-              <View key={`${m.month}-${m.kind}`} style={styles.tier} accessible accessibilityLabel={`${m.tier} ${m.kind} medal, ${medalTitle(m)}`}>
-                <MonthlyMedalArt kind={m.kind} month={m.month} tier={m.tier} size={60} />
+              <Pressable key={`${m.month}-${m.kind}`} disabled={!pinning} onPress={() => pinTap(monthlyMedalKey(m))} style={styles.tier} accessible
+                accessibilityRole={pinning ? 'button' : undefined} accessibilityLabel={`${m.tier} ${m.kind} medal, ${medalTitle(m)}${pinLabel(monthlyMedalKey(m))}`}>
+                <View><MonthlyMedalArt kind={m.kind} month={m.month} tier={m.tier} size={60} />{mark(monthlyMedalKey(m))}</View>
                 <Text style={[styles.tierLabel, { color: colors.text }]} numberOfLines={1}>{m.kind === 'run' ? 'Running' : 'Workouts'}</Text>
                 <Text style={[styles.tierSub, { color: colors.textSecondary }]} numberOfLines={1}>{`${monthName(m.month).slice(0, 3)} ${m.month.slice(0, 4)}`}</Text>
-              </View>
+              </Pressable>
             ))}
           </ScrollView>
         ) : (
@@ -128,8 +165,8 @@ export default function BadgesDrawer({ visible, onClose, onSharePlan, onShareAdv
         {plans.length > 0 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shelf}>
             {plans.map((m) => (
-              <Pressable key={m.planId} onPress={() => onSharePlan(m)} style={styles.tier} accessibilityRole="button" accessibilityLabel={`${tierLabel(m.tier)} medal, ${m.planName}`}>
-                <PlanMedalArt tier={m.tier} mode={m.mode} size={60} />
+              <Pressable key={m.planId} onPress={() => (pinning ? pinTap(planMedalKey(m)) : onSharePlan(m))} style={styles.tier} accessibilityRole="button" accessibilityLabel={`${tierLabel(m.tier)} medal, ${m.planName}${pinLabel(planMedalKey(m))}`}>
+                <View><PlanMedalArt tier={m.tier} mode={m.mode} size={60} coin />{mark(planMedalKey(m))}</View>
                 <Text style={[styles.tierLabel, { color: colors.text }]} numberOfLines={1}>{tierLabel(m.tier)}</Text>
                 <Text style={[styles.tierSub, { color: colors.textSecondary }]} numberOfLines={1}>{m.planName}</Text>
               </Pressable>
@@ -139,7 +176,7 @@ export default function BadgesDrawer({ visible, onClose, onSharePlan, onShareAdv
           <View style={styles.tiers}>
             {PLAN_MEDAL_TIERS.map((t) => (
               <View key={t.tier} style={styles.tier}>
-                <PlanMedalArt tier={t.tier} mode="strength" size={60} locked />
+                <PlanMedalArt tier={t.tier} mode="strength" size={60} coin locked />
                 <Text style={[styles.tierLabel, { color: colors.text }]} numberOfLines={1}>{t.label}</Text>
                 <Text style={[styles.tierSub, { color: colors.textSecondary }]}>{t.minPct}%+ done</Text>
               </View>
@@ -157,6 +194,8 @@ export default function BadgesDrawer({ visible, onClose, onSharePlan, onShareAdv
 }
 
 const styles = StyleSheet.create({
+  showcase: { flexDirection: 'row', paddingVertical: space[4], paddingHorizontal: space[2] },
+  pinAction: { ...text.subhead, ...FONT.semibold },
   tiers: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: space[4], paddingHorizontal: space[2] },
   shelf: { paddingHorizontal: space[3], paddingVertical: space[4], gap: space[2] },
   tier: { width: 84, alignItems: 'center' },

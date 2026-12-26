@@ -87,7 +87,7 @@ import type { DayPrescription } from '@/services/planEngine';
 import { RunLog, RunType, RunPR, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
 import { runAudioService } from '@/services/runAudioService';
-import { openWorkoutProfileDrawer } from './workout';
+import { openProfile } from '@/services/profileSheets';
 import { runTrackingService } from '@/services/runTrackingService';
 import { prTypeLabel } from '@/services/runPRService';
 import { FONT } from '@/theme/type';
@@ -206,7 +206,7 @@ export default function RunTab() {
     <NativeHeaderScreen
       title="Run"
       leftTitle="Run"
-      onAvatarPress={openWorkoutProfileDrawer}
+      onAvatarPress={openProfile}
       transparentBar
       noBackdrop
       right={
@@ -275,10 +275,13 @@ function RunScreen() {
   })();
   const isRunRestDay = !!ctx.activeRunPlan && !!ctx.getTodayRunPrescription()?.is_rest;
   const [runRestRevealDate, setRunRestRevealDate] = useState<string | null>(null);
-  // Read on focus so a reset elsewhere (Test Panel) brings the frost back.
-  useFocusEffect(useCallback(() => {
+  // Read on focus so a reset elsewhere (Test Panel) brings the frost back, and once before that: Fun Mode has this tab
+  // ready, and in view while you swipe to it, before it is first opened.
+  const readRunReveal = useCallback(() => {
     AsyncStorage.getItem(RUN_REST_REVEAL_KEY).then(setRunRestRevealDate).catch(() => {});
-  }, []));
+  }, []);
+  useEffect(readRunReveal, [readRunReveal]);
+  useFocusEffect(readRunReveal);
   const revealRestDayRun = useCallback(() => {
     setRunRestRevealDate(todayDateStr);
     AsyncStorage.setItem(RUN_REST_REVEAL_KEY, todayDateStr).catch(() => {});
@@ -1294,7 +1297,7 @@ function RunScreen() {
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
         <TabHeader
           title="Run"
-          onAvatarPress={() => openWorkoutProfileDrawer()}
+          onAvatarPress={openProfile}
           avatarTestID="run-profile-avatar"
           glass
           rightSlot={

@@ -1032,6 +1032,24 @@ Wave 4, run in progress:
 - [x] The road drawn from the real route as you run, with splits and the finish
 - [ ] Battery test on a real outdoor run (owner); if it costs too much, a lighter version ships instead
 
+Owner feedback round (2026-12-24):
+- [x] Drawers are glass in Fun Mode, tall ones included. Still their own look: the Advent sheet, the exercise picker inside a workout, and plan photo headers
+- [x] Home's upside-down heartbeat removed, the rows behind it kept
+- [x] Day labels sit in the right place on a cold start and after switching Fun Mode on; the weight and reps numbers in Focus are no longer clipped
+- [x] Swipe between Home, Train and Run. Off during a workout or a run
+- [ ] Cleaner Home, Focus and List: drawn in `design/fun-mode-cleaner/`, waiting for the owner's go. Ideas on the same board (not scheduled): the year as ridges, a finished workout as a poster, a gold line for a new best
+
+Owner feedback round (2026-12-26, not Fun Mode only):
+- [x] Weights held one in each hand say "lb ea" (dumbbell bench press 40 lb ea). Lifts done with one dumbbell, such as a goblet squat, stay "lb". The rule is in `services/dumbbells.ts`
+- [x] Glass drawers switch in Color Theme, for the regular look. Off by default; Fun Mode is always glass. Same three exceptions as above
+- [x] Medals in the profile and Badges are the medal alone, no ribbon. The full medal page keeps its ribbon
+- [x] Monthly challenges on Home before January: the card now shows both with "Starts January 1". They had only shown in December in test builds
+- [x] Dynamic Island fixes, listed under Phase 38
+- [x] Today's workout and its name stay the same when the app is closed and reopened with a plan active
+- [x] Superset rest starts once every movement has done the round, in the list, walk-through, Live Track and Dynamic Island. Finishing the first movement no longer starts one, and a rest left over from the last round ends when the next set is logged
+- [x] Showcase is always one row of four at most. Pin up to three in Badges (Pin medals); the newest of the highest medals fill the rest. Rules in `services/showcase.ts`
+- [ ] Owner check on the phone
+
 Done when, per wave: its lines are true, Fun Mode off matches today's screens (before and after screenshots), `tsc`, `audit:theme`, `audit:drawers`, `audit:runs` and `test:community` pass, and the owner signs off.
 
 ### Apple Watch before Amazfit? (open question, 2026-12-22)
@@ -1050,6 +1068,13 @@ Owner decisions 2026-12-16 (look like iOS: glass, native Swift; artboards in a c
 - Finish: a short "Done" summary card that iOS clears after a few minutes.
 - The next exercise shows only during rest.
 - Added 2026-12-16 (owner): a skip rest button. Tapping the rest ring now skips the rest (`SkipRestIntent`), so the Log button comes back. In-app rest timer redesign, artboards first (same canvas, third row): List mode loses the big top block for a floating glass pill above the dock (ring, time left, up next, −15/+15). Tap it for a short sheet with a Clock-style ring, −15/+15 on either side, Skip, and rest length in a menu. Auto Rest moves to the workout's ••• menu. The ring goes green → yellow → red. When rest ends: haptic, chime, the pill says Go and fades, and the next set opens. Focus mode uses the same ring.
+
+Owner fixes 2026-12-26 (asked for directly; the phase stays paused):
+- [x] Beside music the times read in full instead of dots. The text narrows to fit (checked next to playing audio in the simulator)
+- [x] Log is there for the whole rest, inside the draining ring, so a finished rest never blocks it. This replaces tapping the ring to skip the rest: logging the next set ends the rest
+- [x] A second tap within 2 seconds of a logged set is ignored, so a double tap cannot log two sets
+- [x] The card moves on to the next set by itself after a rest. Limit set by iOS: with the app asleep it redraws no sooner than about 2 minutes after the last update, so a short rest can still show 0:00 until then (seen in the simulator with the app frozen)
+- [ ] Owner check on the phone, with music playing
 
 What already exists (found in the code, not new work): `targets/widget/` (ZealLiveActivityWidget with lock screen and Dynamic Island, `LogNextSetIntent`, shared session store), `modules/zeal-live-activity` (JS bridge) and `plugins/withLiveActivity.js`. A workout shows the next exercise and set, a rest line that drains and shifts green to red, a countdown and a Log button; a run shows live stats. The build already signs `com.kodycountryman.zealplus.LiveActivity`.
 
@@ -1232,8 +1257,9 @@ Done when:
 
 ### A fleet of earnable badges (owner asked 2026-12-13)
 - [x] **Screen freeze on Home, fixed 2026-12-23** (owner asked). Two monthly medals earned at once plus the Welcome sheet: the second medal opened while the first was closing over the sheet, iOS dropped it, and an invisible screen blocked every touch. Medals now share one screen, and medals and the Welcome sheet wait for each other
+- [x] **Today's workout changes every time the app opens, when a plan is active** (found and fixed 2026-12-26). The stored plan loading at launch was read as a new plan, which cleared the saved workout
 - [ ] **A run is lost if the app closes in the middle of it** (found 2026-12-24, there since the first run build). On reopening, the Run tab shows it paused at 0.00 mi. Resume says Tracking but never restarts GPS, and 30 seconds later the empty run is saved over the good one (133 points became 0 in the test). The Resume or Discard question that would bring it back properly sits on a page that can't show while a run is paused. The run's goal is not saved either, and Home doesn't offer the run until the Run tab has been opened once
-- [ ] On Run, the profile button does nothing until Train has been opened once after launch, because the profile drawer lives on the Train tab (found 2026-12-24)
+- [x] **Profile button on Run, fixed 2026-12-24** (owner asked). It did nothing until Train had been opened, because the drawer lived on Train. Profile, Insights, Settings and the drawers behind them now sit above the tabs, one shared set
 - [x] **Train hidden during a run, 2026-12-23** (owner asked). A live run shows Home and Run; Home's swipe to Train is off too. Train stays if a workout is also going. Community guard updated in `test:community`
 - [ ] The run summary shows the "Most climbing" record in miles (0.04 mi) instead of feet; found 2026-12-23, there before Phase 39
 - [ ] `npm run audit:warmup` fails on one of 2,160 workouts (bodybuilding Arms, 30 min: Ankle Circles in the warm-up); it already failed before Phase 45 Wave 3

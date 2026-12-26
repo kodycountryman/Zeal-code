@@ -10,7 +10,8 @@ import { GlassButton } from '@/modules/zeal-native-sheet/src';
 import { IS_IOS_27 } from '@/constants/platform';
 import { text } from '@/theme/type';
 import { radius, space } from '@/theme/shape';
-import { WorkoutScreen, openWorkoutProfileDrawer, openWorkoutFocus, openWorkoutSettings } from './workout';
+import { WorkoutScreen, openWorkoutFocus } from './workout';
+import { openProfile, openWorkoutSettings } from '@/services/profileSheets';
 
 function HeaderElapsedClock() {
   const { colors } = useZealTheme();
@@ -114,7 +115,7 @@ export default function TrainScreen() {
     <NativeHeaderScreen
       title="Workout"
       leftTitle="Workout"
-      onAvatarPress={openWorkoutProfileDrawer}
+      onAvatarPress={openProfile}
       right={controls}
       transparentBar
     >

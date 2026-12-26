@@ -1,4 +1,5 @@
 import type { GeneratedWorkout, WorkoutExercise } from '@/services/workoutEngine';
+import { lbUnit } from '@/services/dumbbells';
 import { calculateRest } from '@/services/workoutEngine';
 import { parseRest } from '@/services/restRules';
 import { warmupSetIndex, WARMUP_REST_SECONDS } from '@/services/warmupSets';
@@ -81,17 +82,31 @@ export function exerciseRest(exercise: WorkoutExercise, restBetweenSets: number)
     ?? calculateRest(exercise.movementType as MovementType, Math.round(restBetweenSets * 100));
 }
 
+/** The movements of the superset `exercise` is in; just itself when it isn't in one. */
+export function supersetMembers(exercise: WorkoutExercise, exercises: WorkoutExercise[]): WorkoutExercise[] {
+  if (exercise.groupType !== 'superset' || !exercise.groupId) return [exercise];
+  const members = exercises.filter(ex => ex.groupId === exercise.groupId);
+  return members.length > 0 ? members : [exercise];
+}
+
 /**
- * Rest after logging a set of `exercise`. Mid-superset movements get no rest so
- * the partner movement follows straight away; the superset's last movement rests.
+ * Rest after logging set `setIndex` of `exercise`. A superset rests once per round, when every
+ * movement has done that set, whichever order they are logged in. A movement with fewer sets
+ * doesn't hold up the rounds it isn't in. Lighter sets rest after the last movement's only.
  */
-export function restAfterSet(exercise: WorkoutExercise, workout: GeneratedWorkout, restBetweenSets: number): number {
-  const rest = exerciseRest(exercise, restBetweenSets);
-  if (exercise.groupType === 'superset' && exercise.groupId) {
-    const members = workout.workout.filter(ex => ex.groupId === exercise.groupId);
-    if (members[members.length - 1]?.id !== exercise.id) return 0;
-  }
-  return rest;
+export function restAfterSet(
+  exercise: WorkoutExercise,
+  exercises: WorkoutExercise[],
+  restBetweenSets: number,
+  setIndex: number,
+  setsFor: (exercise: WorkoutExercise) => SetLog[],
+): number {
+  const members = supersetMembers(exercise, exercises);
+  const last = members[members.length - 1];
+  const waiting = setIndex < 0
+    ? last.id !== exercise.id
+    : members.some(ex => ex.id !== exercise.id && setsFor(ex)[setIndex]?.done === false);
+  return waiting ? 0 : exerciseRest(last, restBetweenSets);
 }
 
 /** What the set wheels offer: 5 m steps to 100 m (sled lanes are 25 m), then 10 m steps to 2000 m. */
@@ -115,14 +130,15 @@ function formatHold(seconds: number): string {
   return m > 0 ? `${m}:${String(s).padStart(2, '0')}` : `${s}s`;
 }
 
-/** "200 lb × 6", "12 reps", "45s hold", "20 cal", "400 m". */
-export function formatStepTarget(step: Pick<SessionStep, 'weight' | 'reps' | 'showWeight' | 'metric'>): string {
+/** "200 lb × 6", "40 lb ea × 9" (a dumbbell in each hand), "12 reps", "45s hold", "20 cal", "400 m". */
+export function formatStepTarget(step: Pick<SessionStep, 'exercise' | 'weight' | 'reps' | 'showWeight' | 'metric'>): string {
+  const lb = lbUnit(step.exercise);
   switch (step.metric) {
     case 'hold': return `${formatHold(step.reps)} hold`;
     case 'cals': return `${step.reps} cal`;
-    case 'dist': return step.showWeight && step.weight > 0 ? `${step.weight} lb · ${step.reps} m` : `${step.reps} m`;
+    case 'dist': return step.showWeight && step.weight > 0 ? `${step.weight} ${lb} · ${step.reps} m` : `${step.reps} m`;
     default:
-      return step.showWeight && step.weight > 0 ? `${step.weight} lb × ${step.reps}` : `${step.reps} reps`;
+      return step.showWeight && step.weight > 0 ? `${step.weight} ${lb} × ${step.reps}` : `${step.reps} reps`;
   }
 }
 
@@ -168,7 +184,7 @@ export function planSession(
           reps: set.reps,
           showWeight,
           metric,
-          restAfterSec: Math.min(WARMUP_REST_SECONDS, restAfterSet(exercise, workout, restBetweenSets)),
+          restAfterSec: Math.min(WARMUP_REST_SECONDS, restAfterSet(exercise, group.exercises, restBetweenSets, warmupSetIndex(k), setsFor)),
           group,
           round: -1,
           done: set.done,
@@ -190,7 +206,8 @@ export function planSession(
           reps: set.reps,
           showWeight,
           metric,
-          restAfterSec: restAfterSet(exercise, workout, restBetweenSets),
+          // By the time this set comes up, the movements before it have done theirs.
+          restAfterSec: restAfterSet(exercise, group.exercises.slice(i), restBetweenSets, r, setsFor),
           group,
           round: r,
           done: set.done,

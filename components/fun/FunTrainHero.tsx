@@ -1,13 +1,13 @@
 // Fun Mode's Train: the line is the barbell, held by a lifter made of light. Exercises are plates; tap one to see that lift.
 // Stands in for the workout card only. Every action comes from the Train screen, and the exercise list stays below.
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Button from '@/components/Button';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import type { AppIconName } from '@/constants/iconMap';
 import { FunLifter } from '@/components/fun/FunLifter';
-import { useNativeBarOffset } from '@/components/nativeHeaderContext';
+import { useTopOnScreen } from '@/components/nativeHeaderContext';
 import { FunRoundButton } from '@/components/fun/FunRoundButton';
 import { getZealExerciseDatabase } from '@/mocks/exerciseDatabase';
 import { lifterFor, plannedLb, type LifterShow } from '@/services/funLifter';
@@ -73,9 +73,9 @@ function Plate({ text, icon, label, on, onPress, testID }: { text?: string; icon
 export function FunTrainHero({ exercises, title, subtitle, metaLine, height, playing, secondary, onStart, onShuffle, onEdit, onOpenExercise, onWarmup, onCooldown, refs }: Props) {
   const { width, height: screen } = useWindowDimensions();
   const [picked, setPicked] = useState(0);
-  const [top, setTop] = useState<number | null>(null);
   const [platesY, setPlatesY] = useState(0);
   const root = useRef<View>(null);
+  const { top, measure } = useTopOnScreen(root, height);
   const row = useRef<ScrollView>(null);
   const index = Math.min(picked, Math.max(0, exercises.length - 1));
   const ex = exercises[index] as WorkoutExercise | undefined;
@@ -85,7 +85,6 @@ export function FunTrainHero({ exercises, title, subtitle, metaLine, height, pla
   useEffect(() => { setPicked(0); row.current?.scrollTo({ x: 0, animated: false }); }, [firstId]);
 
   const show = useMemo(() => (ex ? lifterFor(ex, libraryMuscles(ex.name)) : STANDING), [ex]);
-  const measure = useCallback(() => { root.current?.measureInWindow((_x, y) => setTop((was) => was ?? y)); }, []);
 
   const pick = (i: number) => {
     if (i === index && ex) { onOpenExercise(ex); return; }
@@ -95,9 +94,7 @@ export function FunTrainHero({ exercises, title, subtitle, metaLine, height, pla
   };
 
   // The line keeps its place on the screen unless something above pushed this down too far for the title to fit.
-  // The native bar pushes the page down without the measurement knowing.
-  const bar = useNativeBarOffset();
-  const lineY = Math.max(screen * FUN_LINE - (top ?? 0) - bar, 130);
+  const lineY = Math.max(screen * FUN_LINE - (top ?? 0), 130);
   // Feet stand behind the plates and fade out there, so the lifter fills the screen.
   const footY = platesY + FUN_SIZE.plate * 0.8;
   const ready = top !== null && platesY > 0;
