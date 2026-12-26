@@ -443,6 +443,8 @@ export interface ProfileSettings {
   sex?: string;
   bodyFat?: number;
   trainingGoals?: string[];
+  workoutGoal?: string | null;
+  goalFinish?: boolean;
   specialLifeCase?: string;
   specialLifeCaseDetail?: string;
   activityLevel?: string;

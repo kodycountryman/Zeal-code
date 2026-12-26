@@ -1,5 +1,6 @@
 import { useAppTour, TOUR_LABEL, type TipId, type TourId } from '@/context/AppTourContext';
 import { toast } from '@/services/toast';
+import { goalHasFinish, goalShapesStyle } from '@/services/goalRules';
 import React, { useRef, useCallback, useEffect, useMemo, useState } from 'react';
 import { findPack } from '@/theme/packs';
 import {
@@ -145,6 +146,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
   const [localCoolDown, setLocalCoolDown] = useState(ctx.coolDown);
   const [localRecovery, setLocalRecovery] = useState(ctx.recovery);
   const [localCardio, setLocalCardio] = useState(ctx.addCardio);
+  const [localFinish, setLocalFinish] = useState(ctx.goalFinish);
   const [localCoreFinisher, setLocalCoreFinisher] = useState(ctx.coreFinisher);
   const [healthConnecting, setHealthConnecting] = useState(false);
   const [dangerOpen, setDangerOpen] = useState(false);
@@ -455,6 +457,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
       setLocalCoolDown(c.coolDown);
       setLocalRecovery(c.recovery);
       setLocalCardio(c.addCardio);
+      setLocalFinish(c.goalFinish);
       setLocalCoreFinisher(c.coreFinisher);
       setDangerOpen(false);
     }
@@ -470,6 +473,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
     c.setCoolDown(localCoolDown);
     c.setRecovery(localRecovery);
     c.setAddCardio(localCardio);
+    c.setGoalFinish(localFinish);
     c.setCoreFinisher(localCoreFinisher);
     c.clearWorkoutOverride();
     c.clearLastModifyState();
@@ -482,6 +486,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
       coolDown: localCoolDown,
       recovery: localRecovery,
       addCardio: localCardio,
+      goalFinish: localFinish,
       coreFinisher: localCoreFinisher,
     });
     __DEV__ && console.log('[SettingsDrawer] Saved settings permanently:', localStyle, localSplit);
@@ -489,7 +494,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
       c.bumpSettingsSaveVersion();
     }, 50);
     onClose();
-  }, [localStyle, localSplit, localDuration, localRest, localWarmUp, localCoolDown, localRecovery, localCardio, localCoreFinisher, onClose]);
+  }, [localStyle, localSplit, localDuration, localRest, localWarmUp, localCoolDown, localRecovery, localCardio, localFinish, localCoreFinisher, onClose]);
 
   const handleStyleSelect = useCallback((s: string) => {
     if (!hasPro && PRO_STYLES_SET.has(s)) {
@@ -524,6 +529,9 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
     { label: 'Warm-up', detail: '+5 min', val: localWarmUp, set: setLocalWarmUp },
     { label: 'Cool-down', detail: '+5 min', val: localCoolDown, set: setLocalCoolDown },
     { label: 'Recovery', detail: '+10 min', val: localRecovery, set: setLocalRecovery },
+    // The full block replaces the short finish, so only one of them is offered at a time.
+    ...(goalHasFinish(ctx.workoutGoal) && goalShapesStyle(localStyle) && !localCardio
+      ? [{ label: 'Short cardio finish', detail: '5 to 10 min, inside your time', val: localFinish, set: setLocalFinish }] : []),
     { label: 'Cardio finisher', detail: '+20 min', val: localCardio, set: setLocalCardio },
     { label: 'Core finisher', detail: 'Short core block', val: localCoreFinisher, set: setLocalCoreFinisher },
   ];

@@ -2,6 +2,7 @@ import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { styleTint } from '@/theme/packs';
 import { FunTrainHero } from '@/components/fun/FunTrainHero';
 import { useFunOn } from '@/services/funMode';
+import { showsCardio } from '@/services/goalRules';
 import { lbUnit, weightIsEach } from '@/services/dumbbells';
 import { FunPanel, FunWorkoutLine } from '@/components/fun/FunWorkoutLine';
 import WorkoutCardArt from '@/components/WorkoutCardArt';
@@ -1266,6 +1267,8 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
       coolDown: ctx.coolDown,
       recovery: ctx.recovery,
       addCardio: ctx.addCardio,
+      goal: ctx.workoutGoal,
+      goalFinish: ctx.goalFinish,
       specificMuscles: effectiveMuscles,
       seedOffset: seedOffset ?? 0,
       planPhase: prescription?.phase,
@@ -2322,7 +2325,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   const setBackdropColor = useBackdropColor((st) => st.set);
   useEffect(() => { setBackdropColor(currentAccent); }, [currentAccent, setBackdropColor]);
 
-  const hasCardio = ctx.addCardio && (workout?.cardio.length ?? 0) > 0;
+  const hasCardio = !!workout && showsCardio(workout, ctx.addCardio);
   if (workout) {
     __DEV__ && console.log('[WorkoutScreen] Component visibility:', {
       hasCardio,
@@ -4108,7 +4111,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     // Main exercises + only the first core finisher (rendering uses .slice(0,1)) + cardio items
     const mainExs = workout.workout ?? [];
     const renderedCF = (ctx.coreFinisher && workout.coreFinisher?.length) ? workout.coreFinisher.slice(0, 1) : [];
-    const cardioCount = (ctx.addCardio && workout.cardio?.length) ? workout.cardio.length : 0;
+    const cardioCount = showsCardio(workout, ctx.addCardio) ? workout.cardio.length : 0;
     const trackable = [...mainExs, ...renderedCF];
     const total = trackable.length + cardioCount;
     const done = trackable.filter(ex => tracking.exerciseLogs[ex.id]?.completed === true).length;

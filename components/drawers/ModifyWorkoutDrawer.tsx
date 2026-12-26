@@ -7,6 +7,7 @@ import {
 import { drawerNative } from '@/theme/drawer';
 import ZealSwitch from '@/components/ZealSwitch';
 import { showProGate, PRO_STYLES_SET } from '@/services/proGate';
+import { goalHasFinish, goalShapesStyle } from '@/services/goalRules';
 import { recommendTodaysSplit } from '@/utils/training';
 import { useZealTheme, useAppContext, type WorkoutOverride, type LastModifyState } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
@@ -65,6 +66,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
   const [localCoolDown, setLocalCoolDown] = useState(ctx.coolDown);
   const [localRecovery, setLocalRecovery] = useState(ctx.recovery);
   const [localCardio, setLocalCardio] = useState(ctx.addCardio);
+  const [localFinish, setLocalFinish] = useState(ctx.goalFinish);
   const [localCoreFinisher, setLocalCoreFinisher] = useState(ctx.coreFinisher);
 
   // Muscles is a multi-select, so it opens as a second page inside the same sheet.
@@ -150,6 +152,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
       setLocalCoolDown(c.coolDown);
       setLocalRecovery(c.recovery);
       setLocalCardio(c.addCardio);
+      setLocalFinish(c.goalFinish);
       setLocalCoreFinisher(c.coreFinisher);
       setPage('main');
     }
@@ -240,6 +243,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
     c.setCoolDown(localCoolDown);
     c.setRecovery(localRecovery);
     c.setAddCardio(localCardio);
+    c.setGoalFinish(localFinish);
     c.setCoreFinisher(localCoreFinisher);
     setSaveRequest(n => n + 1);
 
@@ -257,7 +261,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
     onWorkoutChanged(localStyle, effectiveSplit, localDuration, selectedMuscles, localRest);
     onClose();
   }, [localStyle, localSplit, localDuration, localRest, selectedMuscles, gymPreset,
-      localWarmUp, localCoolDown, localRecovery, localCardio, localCoreFinisher,
+      localWarmUp, localCoolDown, localRecovery, localCardio, localFinish, localCoreFinisher,
       config, onWorkoutChanged, onClose]);
 
   const durationMin = config.duration_min;
@@ -279,6 +283,9 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
     { label: 'Warm-up', detail: '+5 min', val: localWarmUp, set: setLocalWarmUp },
     { label: 'Cool-down', detail: '+5 min', val: localCoolDown, set: setLocalCoolDown },
     { label: 'Recovery', detail: '+10 min', val: localRecovery, set: setLocalRecovery },
+    // The full block replaces the short finish, so only one of them is offered at a time.
+    ...(goalHasFinish(ctx.workoutGoal) && goalShapesStyle(localStyle) && !localCardio
+      ? [{ label: 'Short cardio finish', detail: '5 to 10 min, inside your time', val: localFinish, set: setLocalFinish }] : []),
     { label: 'Cardio finisher', detail: '20 min', val: localCardio, set: setLocalCardio },
     { label: 'Core finisher', detail: 'Short core block', val: localCoreFinisher, set: setLocalCoreFinisher },
   ];

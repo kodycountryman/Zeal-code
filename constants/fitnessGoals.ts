@@ -1,11 +1,12 @@
 /**
  * Single source of truth for training goals.
- * Used in onboarding (with icons attached locally) and AboutMeDrawer.
- * Add or rename a goal here and both screens stay in sync.
+ * Used by sign-up, About Me, the Home question and the plan finder (icons are attached there).
+ * What each goal does to a workout lives in services/goalRules.ts.
  */
 export const TRAINING_GOAL_KEYS = [
   'Build Muscle',
   'Get Stronger',
+  'Tone Up',
   'Lose Weight',
   'Better Conditioning',
   'Improve Flexibility',

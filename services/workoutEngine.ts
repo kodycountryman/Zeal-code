@@ -46,6 +46,8 @@ export interface CardioItem {
   rpe: string;
   notes: string;
   protocol?: string;
+  /** The short finish a goal adds, not the 20 minute cardio add-on. */
+  goalFinish?: boolean;
 }
 
 export interface WarmupItem {
@@ -92,6 +94,8 @@ export interface GeneratedWorkout {
   planStamp?: string;
   /** Curated plan days: the session's own name ("Upper A"), used as the workout title. */
   fixedTitle?: string;
+  /** The training goal that shaped it, when one did. */
+  goal?: string;
 }
 
 export interface GenerateWorkoutParams {
@@ -113,6 +117,10 @@ export interface GenerateWorkoutParams {
   planPhase?: string;
   volumeModifier?: number;
   bodyweightLbs?: number;
+  /** The goal the person confirmed. Leave out and nothing about the workout changes. Plan days follow their plan instead. */
+  goal?: string | null;
+  /** False turns off the short cardio finish some goals add. */
+  goalFinish?: boolean;
   cacheVariantKey?: string;
   /** Away from the usual gym (services/planTrip): a library plan's fixed exercises are swapped to fit the equipment. */
   travel?: boolean;
@@ -137,6 +145,7 @@ export interface GenerateWorkoutParams {
 // ═══════════════════════════════════════════════════════
 
 import { liftingRest } from '@/services/restRules';
+import { finishMinutesFor, goalReps, goalRuleFor, type GoalRule } from '@/services/goalRules';
 import {
   FITTED_STYLES, WARMUP_ITEM_SECONDS, COOLDOWN_ITEM_SECONDS, RECOVERY_ITEM_SECONDS,
   calculateSetDuration, expectedOutsideSeconds, fitSession, markRampLifts, rampCounts, sessionSeconds, type SessionClock,
@@ -276,6 +285,7 @@ export interface EngineParams {
   muscleReadiness?: Record<string, number>;
   /** The user's bodyweight, for starting weights when there's no history. */
   bodyweightLbs?: number;
+  goalRule?: GoalRule | null;
 }
 
 export interface EngineWarmupItem {
@@ -985,6 +995,7 @@ function stage5LoadAndReps(
   availableEquipment: EquipmentSelection = {},
   safety?: SafetyProfile,
   repTargets?: PlanPrescription['repTargets'],
+  goalRule?: GoalRule | null,
 ): SelectedExercise[] {
   __DEV__ && console.log('[EngineV2] Stage 5: Load & Rep Assignment');
 
@@ -1011,6 +1022,15 @@ function stage5LoadAndReps(
       minReps = Math.min(Math.max(ex.rep_range_floor ?? floor, floor), ceil);
       maxReps = Math.max(Math.min(ex.rep_range_ceiling ?? ceil, ceil), minReps);
     }
+    const conditioning = style === 'hybrid' && ['cardio', 'plyometric', 'carry'].includes(ex.movement_pattern as string);
+    const lift = {
+      isMain: scored.role === 'primary' && (ex.equipment_required as string[]).some((q) => q !== 'bodyweight'),
+      isCompound: ex.is_compound,
+    };
+    const wanted = goalRule && !conditioning
+      ? goalReps(goalRule, { ...lift, floor: ex.rep_range_floor ?? 6, ceiling: ex.rep_range_ceiling ?? 15 }, fitnessLevel || 'intermediate')
+      : null;
+    if (wanted) [minReps, maxReps] = wanted;
     let reps: number;
     const trackingMetric = (ex as any).tracking_metric?.primary ?? 'reps';
 
@@ -1088,12 +1108,10 @@ function stage5LoadAndReps(
     if (isRepBased) reps = capped.reps;
 
     const exerciseRestSec = (ex as any).default_rest_sec as number | undefined;
-    const conditioning = style === 'hybrid' && ['cardio', 'plyometric', 'carry'].includes(ex.movement_pattern as string);
-    const lift = {
-      isMain: scored.role === 'primary' && (ex.equipment_required as string[]).some((q) => q !== 'bodyweight'),
-      isCompound: ex.is_compound,
-    };
-    const restSeconds = (conditioning ? null : liftingRest(style, lift, sliderMultiplier))
+    const styleRest = conditioning ? null : liftingRest(style, lift, sliderMultiplier);
+    const goalRest = conditioning ? null : liftingRest(style, lift, sliderMultiplier, goalRule?.rest);
+    // Heavy sets of 5 or fewer always get the longer of the two.
+    const restSeconds = (isRepBased && reps <= 5 && styleRest && goalRest ? Math.max(styleRest, goalRest) : goalRest)
       ?? calculateStyleAwareRest(style, scored.restTier, sliderMultiplier, exerciseRestSec);
     const styleTransition = TRANSITION_BUFFER_BY_STYLE[style] ?? TRANSITION_BUFFER_SECONDS;
     // A move that still loads a Be careful area is done light and slow: about 60% of the weight,
@@ -1162,6 +1180,32 @@ function applyWeeklyVolumeBias(selected: SelectedExercise[], style: string, budg
 /** Strength and Bodybuilding never superset a main lift, or two compound lifts. */
 function breaksLiftingPair(aRole: ExerciseRole, a: ZealExercise, bRole: ExerciseRole, b: ZealExercise): boolean {
   return aRole === 'primary' || bRole === 'primary' || (a.is_compound && b.is_compound);
+}
+
+const MOST_PAIRS = 3;
+
+/** Puts lifts that work different muscles back to back, up to three pairs. Main lifts and core work stay on their own. */
+function pairSmallLifts(exercises: EngineWorkoutExercise[]): void {
+  const isCore = (e: EngineWorkoutExercise) => e.exerciseRef.primary_muscles.some((m) => m === 'core' || m === 'obliques' || m === 'transverse_abdominis');
+  const free = (e: EngineWorkoutExercise) => !e.groupType && e.role !== 'primary' && !isCore(e);
+  const share = (a: EngineWorkoutExercise, b: EngineWorkoutExercise) =>
+    a.exerciseRef.primary_muscles.some((m) => (b.exerciseRef.primary_muscles as string[]).includes(m));
+  let pairs = new Set(exercises.filter((e) => e.groupType === 'superset').map((e) => e.groupId)).size;
+  for (let i = 0; i < exercises.length && pairs < MOST_PAIRS; i++) {
+    const first = exercises[i];
+    if (!free(first)) continue;
+    const at = exercises.findIndex((e, j) => j > i && free(e) && !share(first, e) && !breaksLiftingPair(first.role, first.exerciseRef, e.role, e.exerciseRef));
+    if (at < 0) continue;
+    const [second] = exercises.splice(at, 1);
+    exercises.splice(i + 1, 0, second);
+    pairs += 1;
+    const sets = Math.min(first.sets, second.sets);
+    for (const e of [first, second]) {
+      e.groupType = 'superset';
+      e.groupId = `superset_g${pairs}`;
+      e.sets = sets;
+    }
+  }
 }
 
 function stage6TimeValidation(
@@ -1358,6 +1402,7 @@ function buildPrep(
   rng: () => number,
   safety: SafetyProfile,
   gear: Record<string, number>,
+  extraStretches = 0,
 ): { warmup: EngineWarmupItem[]; cooldown: EngineCooldownItem[] } {
   const pool = getZealExerciseDatabase().filter((ex) => isExerciseSafe(ex, safety) && canDoWith(ex, gear));
 
@@ -1376,8 +1421,8 @@ function buildPrep(
 
   const cooldown: EngineCooldownItem[] = [];
   if (include.coolDown) {
-    const count = short ? SHORT_COOLDOWN_ITEMS : COOLDOWN_ITEMS;
-    cooldown.push(...pickCooldown(pool, session, count, short ? count : COOLDOWN_EXERCISE_COUNT.max, rng));
+    const count = (short ? SHORT_COOLDOWN_ITEMS : COOLDOWN_ITEMS) + extraStretches;
+    cooldown.push(...pickCooldown(pool, session, count, short ? count : Math.max(count, COOLDOWN_EXERCISE_COUNT.max), rng));
     for (const c of shuffleArray(ownedByName(safeByName(COOLDOWN_EXERCISES, safety), gear), rng)) {
       if (cooldown.length >= COOLDOWN_EXERCISE_COUNT.min) break;
       if (!cooldown.some((x) => x.name === c.name)) {
@@ -2249,12 +2294,14 @@ export function runEngine(params: EngineParams): EngineResult {
     params.availableEquipment,
     safety,
     params.planPrescription?.repTargets,
+    params.goalRule,
   );
 
   const fitted = FITTED_STYLES.has(s1.effectiveStyle);
   const distraction = DISTRACTION_FACTOR_BY_STYLE[s1.effectiveStyle] ?? DISTRACTION_BUFFER_FACTOR;
   // The chosen time covers everything, so the lifting gets what the rest of the session leaves.
-  const outside = fitted ? expectedOutsideSeconds(params, params.cardioSeconds ?? 0, s1.effectiveDuration) : 0;
+  const extraStretchSeconds = params.coolDown ? (params.goalRule?.extraStretches ?? 0) * COOLDOWN_ITEM_SECONDS : 0;
+  const outside = fitted ? expectedOutsideSeconds(params, params.cardioSeconds ?? 0, s1.effectiveDuration) + extraStretchSeconds : 0;
   const targetSeconds = s1.effectiveDuration * 60;
   const workBudget = Math.max(targetSeconds - outside, targetSeconds * 0.4) * distraction;
 
@@ -2367,6 +2414,7 @@ export function runEngine(params: EngineParams): EngineResult {
   const metconTimeCap = groupingResult.timeCap;
   const metconRounds = groupingResult.rounds;
   selectedFormat = groupingResult.format;
+  if (params.goalRule?.pairSmallLifts && isStrengthOrBB) pairSmallLifts(workoutExercises);
 
   // Hybrid: group conditioning exercises (cardio/plyometric/carry) as a circuit.
   // These come from the conditioning_block phase and sit at the end of the list.
@@ -2412,6 +2460,10 @@ export function runEngine(params: EngineParams): EngineResult {
     warmup.length * WARMUP_ITEM_SECONDS +
     cooldown.length * COOLDOWN_ITEM_SECONDS +
     recovery.length * RECOVERY_ITEM_SECONDS;
+  if (params.goalRule?.powerFirst && s1.effectiveDuration >= POWER_FIRST_MINUTES) {
+    const opener = pickPowerOpener(workoutExercises, params, safety, targetMuscles, rng);
+    if (opener) workoutExercises.unshift(opener);
+  }
   markRampLifts(s1.effectiveStyle, workoutExercises, s1.effectiveDuration);
   const clock: SessionClock = {
     factor: distraction,
@@ -2438,6 +2490,7 @@ export function runEngine(params: EngineParams): EngineResult {
     sessionMovesOf(workoutExercises.map((e) => ({ name: e.exerciseRef.name, sets: e.sets, exerciseRef: e.exerciseRef }))),
     { warmUp: params.warmUp, coolDown: params.coolDown },
     shortSession, seededRandom(getDaySeed() + (params.seedOffset ?? 0) * 97 + 17), safety, normalizeEquipment(params.availableEquipment),
+    params.goalRule?.extraStretches,
   );
   clock.outsideSeconds += (prep.warmup.length - warmup.length) * WARMUP_ITEM_SECONDS
     + (prep.cooldown.length - cooldown.length) * COOLDOWN_ITEM_SECONDS;
@@ -2801,6 +2854,87 @@ const MACHINE_CARDIO: [string, string][] = [
 const LOW_IMPACT_CARDIO: [string, string][] = [['Stationary Bike', 'stationary_bike'], ['Elliptical', 'elliptical']];
 const BODYWEIGHT_CARDIO = ['Outdoor Run', 'High Knees', 'Burpee', 'Mountain Climber'];
 
+/** Shorter sessions go straight to the lifts. */
+const POWER_FIRST_MINUTES = 30;
+/** Jumps for a day that trains legs, a throw for one that doesn't. Easiest first. */
+const LEG_OPENERS = ['box_jump', 'broad_jump', 'jump_squat'];
+const UPPER_OPENERS = ['medicine_ball_slam'];
+const LEG_MUSCLES = new Set(['quads', 'glutes', 'hamstrings', 'calves']);
+
+/** A fresh, low-rep jump or throw to open the session. Nothing when health, soreness, level or gear rule it out. */
+function pickPowerOpener(
+  session: EngineWorkoutExercise[],
+  params: EngineParams,
+  safety: SafetyProfile,
+  targetMuscles: string[],
+  rng: () => number,
+): EngineWorkoutExercise | null {
+  const legs = targetMuscles.some((m) => LEG_MUSCLES.has(m));
+  const gear = normalizeEquipment(params.availableEquipment);
+  // Beginners learn the lifts first; the throw needs no practice.
+  const ids = legs && params.fitnessLevel !== 'beginner' ? LEG_OPENERS : legs ? [] : UPPER_OPENERS;
+  if (['pregnant', 'postpartum', 'chronic_pain'].includes(safety.specialLifeCase ?? '')) return null;
+  const tired = (m: string) => (params.muscleReadiness?.[normalizeMuscleGroup(m)] ?? 100) < 50;
+  const options = getZealExerciseDatabase().filter((ex) =>
+    ids.includes(ex.id) && isExerciseSafe(ex, safety) && areasToWatch(ex, safety).length === 0 && canDoWith(ex, gear)
+    && !session.some((s) => s.exerciseRef.id === ex.id) && !ex.primary_muscles.some(tired));
+  if (options.length === 0) return null;
+  const ex = options[Math.floor(rng() * options.length)];
+  const reps = Math.max(ex.rep_range_floor ?? 5, 4);
+  const [sets, restSeconds] = [3, 75];
+  const setDurationSeconds = calculateSetDuration(ex, reps);
+  return {
+    exerciseRef: ex,
+    role: 'secondary',
+    sets,
+    reps,
+    loadLbs: 0,
+    restSeconds,
+    setDurationSeconds,
+    exerciseTotalSeconds: calculateExerciseTime(setDurationSeconds, restSeconds, sets, ex.setup_time_seconds, TRANSITION_BUFFER_SECONDS),
+    groupType: null,
+    groupId: null,
+  };
+}
+
+/** The 5 to 10 minute cardio some goals end on. It uses the machine they have, or moves that need nothing. */
+function goalFinishItems(minutes: number, goal: string, fitnessLevel: string, rng: () => number, safety: SafetyProfile, gear: Record<string, number>): CardioItem[] {
+  if (minutes <= 0) return [];
+  const gentle = ['pregnant', 'postpartum', 'chronic_pain'].includes(safety.specialLifeCase ?? '');
+  const steady = gentle || goal === 'Tone Up' || fitnessLevel === 'beginner';
+  const { choices, noGear } = cardioChoices(safety, gear);
+  // With no machine, a steady finish is a walk or an easy run; hard bursts can be moves on the spot.
+  const usable = steady && noGear ? choices.filter((n) => n === 'Outdoor Run' || n === 'Brisk Walk') : choices.filter((n) => n !== 'Outdoor Run' || !noGear);
+  const name = (usable.length ? usable : choices)[Math.floor(rng() * (usable.length || choices.length))];
+  if (!name) return [];
+  return [{
+    name,
+    duration: `${minutes} min`,
+    format: steady ? 'Steady' : 'Intervals',
+    rpe: gentle ? '4-5' : steady ? '5-6' : '7',
+    notes: '',
+    protocol: steady ? 'One steady pace you can hold to the end' : '30 sec hard, 30 sec easy, to the end',
+    goalFinish: true,
+  }];
+}
+
+/** Cardio that suits their gear and health. */
+function cardioChoices(safety: SafetyProfile, gear: Record<string, number>): { choices: string[]; noGear: boolean } {
+  const usable = (list: [string, string][]) =>
+    safeNames(list.filter(([, id]) => gear[id] > 0).map(([name]) => name), safety);
+  let choices = usable(MACHINE_CARDIO);
+  // Low-impact machines only join when something had to be taken out.
+  if (choices.length < MACHINE_CARDIO.length) choices = [...choices, ...usable(LOW_IMPACT_CARDIO)];
+  // No cardio gear: bodyweight moves, or a walk when none of those suit.
+  const noGear = choices.length === 0;
+  if (noGear) {
+    choices = safeNames(BODYWEIGHT_CARDIO, safety);
+    const seated = safety.specialLifeCase === 'disability' && parseHealthDetail(safety.specialLifeCaseDetail).seatedOnly;
+    if (choices.length === 0 && !seated) choices = ['Brisk Walk'];
+  }
+  return { choices, noGear };
+}
+
 function generateCardioItems(
   addCardio: boolean,
   style: string,
@@ -2809,20 +2943,7 @@ function generateCardioItems(
   gear: Record<string, number>,
 ): CardioItem[] {
   if (!addCardio) return [];
-  const usable = (list: [string, string][]) =>
-    safeNames(list.filter(([, id]) => gear[id] > 0).map(([name]) => name), safety);
-  let cardioExercises = usable(MACHINE_CARDIO);
-  // Low-impact machines only join when something had to be taken out.
-  if (cardioExercises.length < MACHINE_CARDIO.length) {
-    cardioExercises = [...cardioExercises, ...usable(LOW_IMPACT_CARDIO)];
-  }
-  // No cardio gear: bodyweight moves, or a walk when none of those suit.
-  const noGear = cardioExercises.length === 0;
-  if (noGear) {
-    cardioExercises = safeNames(BODYWEIGHT_CARDIO, safety);
-    const seated = safety.specialLifeCase === 'disability' && parseHealthDetail(safety.specialLifeCaseDetail).seatedOnly;
-    if (cardioExercises.length === 0 && !seated) cardioExercises = ['Brisk Walk'];
-  }
+  const { choices: cardioExercises, noGear } = cardioChoices(safety, gear);
   if (cardioExercises.length === 0) return [];
   // Pregnancy, postpartum and chronic pain get easy steady work only.
   const gentle = ['pregnant', 'postpartum', 'chronic_pain'].includes(safety.specialLifeCase ?? '');
@@ -3169,6 +3290,9 @@ export function generateWorkout(params: GenerateWorkoutParams, prescription?: Da
     repTargets: prescription.rep_targets,
   } : undefined;
 
+  // Plan days follow the plan's own goal.
+  const goalRule = prescription ? null : goalRuleFor(params.goal, params.style);
+
   const engineParams: EngineParams = {
     style: params.style,
     split: params.split,
@@ -3196,11 +3320,16 @@ export function generateWorkout(params: GenerateWorkoutParams, prescription?: Da
     feedbackData: params.feedbackData,
     muscleReadiness: params.muscleReadiness,
     bodyweightLbs: params.bodyweightLbs,
+    goalRule,
   };
 
   // Cardio is built first so the lifting leaves room for it.
   const cardioRng = seededRandom(getDaySeed() + params.style.length);
-  const cardioItems = generateCardioItems(params.addCardio, params.style, cardioRng, safetyOf(params), normalizeEquipment(params.availableEquipment));
+  const cardioGear = normalizeEquipment(params.availableEquipment);
+  // The full cardio add-on replaces the short finish, never both.
+  const cardioItems = goalRule && !params.addCardio && params.goalFinish !== false
+    ? goalFinishItems(finishMinutesFor(params.goal, params.style, buildMinutes), params.goal!, params.fitnessLevel, cardioRng, safetyOf(params), cardioGear)
+    : generateCardioItems(params.addCardio, params.style, cardioRng, safetyOf(params), cardioGear);
   const result = runEngine({ ...engineParams, cardioSeconds: estimateCardioSeconds(cardioItems) });
   const displayStyle = mapEngineStyleToDisplay(result.engineStyle);
 
@@ -3237,6 +3366,7 @@ export function generateWorkout(params: GenerateWorkoutParams, prescription?: Da
 
   return {
     ...(prescription ? { planStamp: planStamp(params) } : {}),
+    ...(goalRule && params.goal ? { goal: params.goal } : {}),
     warmup: warmupItems,
     workout: workoutExercises,
     cardio: cardioItems,

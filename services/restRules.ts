@@ -13,9 +13,9 @@ export interface RestedLift {
   isCompound: boolean;
 }
 
-/** Rest for a lifting set, moved by the rest slider. Null when the style keeps its own rules. */
-export function liftingRest(style: string, lift: RestedLift, sliderMultiplier: number): number | null {
-  const rests = LIFTING[style];
+/** Rest for a lifting set, moved by the rest slider. Null when the style keeps its own rules. A goal can bring its own. */
+export function liftingRest(style: string, lift: RestedLift, sliderMultiplier: number, goalRest?: { main: number; big: number; small: number } | null): number | null {
+  const rests = goalRest ?? LIFTING[style];
   if (!rests) return null;
   const base = lift.isMain && lift.isCompound ? rests.main : lift.isCompound ? rests.big : rests.small;
   return Math.round(Math.min(300, Math.max(30, base * sliderMultiplier)) / 5) * 5;
