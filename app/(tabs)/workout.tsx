@@ -1,3 +1,9 @@
+import { useSafetyFilter } from '@/hooks/useSafetyFilter';
+import { useNativeUI } from '@/services/breakers';
+import { tripOn } from '@/services/planTrip';
+import AdjustWorkoutDrawer from '@/components/workout/AdjustWorkoutDrawer';
+import { undoMidway, type MidwayPlan, type MidwayState } from '@/services/midway';
+import { useMidwayUndo, type SessionCopy } from '@/services/midwayUndo';
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { styleTint } from '@/theme/packs';
 import { FunTrainHero } from '@/components/fun/FunTrainHero';
@@ -788,6 +794,11 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   const [walkthroughVisible, setWalkthroughVisible] = useState(false);
   // Focus mode steps aside (stays mounted) while the swap drawer is open over it.
   const [swapFromFocus, setSwapFromFocus] = useState(false);
+  // Phase 46: change what is left of a workout that is going.
+  const [adjustVisible, setAdjustVisible] = useState(false);
+  const [adjustedKey, setAdjustedKey] = useState(0);
+  const undoCopy = useMidwayUndo((s) => s.before);
+  const nativeSheets = useNativeUI('sheets');
   // Edit mode: drag handles, delete minus and rest chips are only shown while editing.
   const [editMode, setEditMode] = useState(false);
   const [restEditor, setRestEditor] = useState<{ title: string; ids: string[]; seconds: number } | null>(null);
@@ -1470,6 +1481,71 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ctx.settingsSaveVersion]);
+
+  // ── Phase 46: adjust the workout that is going ──
+  const midwaySafety = useSafetyFilter().profile;
+  const midwayGear = tripOn(ctx.activePlan, todayDateStr)?.equipment ?? ctx.selectedEquipment;
+  const midwayState = useMemo<MidwayState | null>(() => (adjustVisible && workout ? {
+    workout,
+    logs: tracking.exerciseLogs,
+    // Moves ticked off without sets (mobility) count as done.
+    setsFor: (ex) => (doneExercises.has(ex.id) ? tracking.previewSets(ex).map((s) => ({ ...s, done: true })) : tracking.previewSets(ex)),
+    warmupsFor: tracking.previewWarmups,
+    restBetweenSets: ctx.restBetweenSets,
+    coolDown: ctx.coolDown && cooldownChecked.size === 0,
+    cardio: showsCardio(workout, ctx.addCardio),
+    safety: midwaySafety,
+    equipment: midwayGear,
+  } : null), [adjustVisible, workout, tracking.exerciseLogs, tracking.previewSets, tracking.previewWarmups, doneExercises, ctx.restBetweenSets, ctx.coolDown, ctx.addCardio, cooldownChecked, midwaySafety, midwayGear]);
+
+  const showSession = useCallback((copy: SessionCopy) => {
+    if (Platform.OS !== 'web') LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setWorkout(copy.workout);
+    tracking.replaceSession(copy.workout, copy.logs);
+    const finished = Object.values(copy.logs).filter((l) => l.completed).map((l) => l.exerciseId);
+    setTrackedExercises((prev) => new Set([...[...prev].filter((id) => copy.logs[id]?.completed !== false), ...finished]));
+    setExpandedTrack(null);
+    setAdjustedKey((k) => k + 1);
+  }, [tracking]);
+
+  const undoAdjust = useCallback(() => {
+    const before = useMidwayUndo.getState().before;
+    const now = workoutRef.current;
+    if (!before || !now) return;
+    useMidwayUndo.getState().used();
+    setAdjustVisible(false);
+    showSession(undoMidway(before, { workout: now, logs: exerciseLogsRef.current }));
+  }, [showSession]);
+
+  const applyAdjust = useCallback((plan: MidwayPlan) => {
+    if (!workout) return;
+    useMidwayUndo.getState().remember({ workout, logs: tracking.exerciseLogs });
+    setAdjustVisible(false);
+    // A stand-in's row shows the weight its sets start from, like every other row.
+    const withWeight = (ex: WorkoutExercise) => {
+      const weight = ex.suggestedWeight ? 0 : tracking.previewSets(ex)[0]?.weight ?? 0;
+      return weight > 0 ? { ...ex, suggestedWeight: `${weight} lb` } : ex;
+    };
+    const next = { ...plan.workout, workout: plan.workout.workout.map(withWeight), ...(plan.workout.coreFinisher ? { coreFinisher: plan.workout.coreFinisher.map(withWeight) } : {}) };
+    showSession({ workout: next, logs: plan.logs });
+    if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    toast.show({ kind: 'success', title: 'Workout adjusted', message: `About ${plan.minutesAfter} min left`, actionLabel: 'Undo', onAction: undoAdjust });
+  }, [workout, tracking.exerciseLogs, tracking.previewSets, showSession, undoAdjust]);
+
+  /** Thrown away: tomorrow's look at today shows the workout as it was planned, not the shortened one. */
+  const discardWorkout = useCallback(() => {
+    const { original } = useMidwayUndo.getState();
+    tracking.resetWorkout();
+    if (!original) return;
+    setWorkout(original);
+    tracking.setCurrentGeneratedWorkout(original);
+  }, [tracking]);
+
+  useEffect(() => {
+    if (tracking.isWorkoutActive) return;
+    useMidwayUndo.getState().clear();
+    setAdjustVisible(false);
+  }, [tracking.isWorkoutActive]);
 
   // Reset postWorkoutDismissed when a workout ends so the completed state returns
   useEffect(() => {
@@ -2313,7 +2389,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
 
   const handleCompleteWorkout = useCallback(() => {
     askChoice('Finish Workout?', 'Save this session, or discard it without logging anything.', [
-      { label: 'Discard Workout', destructive: true, onPress: () => tracking.resetWorkout() },
+      { label: 'Discard Workout', destructive: true, onPress: discardWorkout },
       { label: 'Finish & Save', onPress: () => tracking.beginPostWorkout() },
     ], undefined, 'Keep Going');
   }, [tracking]);
@@ -4158,6 +4234,16 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     outputRange: ['0deg', '360deg'],
   });
 
+  const adjustSheet = (
+    <AdjustWorkoutDrawer
+      visible={adjustVisible}
+      state={midwayState}
+      onClose={() => setAdjustVisible(false)}
+      onApply={applyAdjust}
+      onUndo={undoCopy ? undoAdjust : undefined}
+    />
+  );
+
   return (
     <View ref={dragRootRef} collapsable={false} style={[styles.root, { backgroundColor: hasNativeHeader ? 'transparent' : colors.background }]}>
       {hasNativeHeader ? null : <WorkoutBackdrop color={currentAccent} />}
@@ -4180,7 +4266,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
                     tracking.pauseWorkout();
                   }
                   void confirm({ title: 'Workout Paused', message: 'Your workout timer is paused.', cancelLabel: 'Resume', confirmLabel: 'End', destructive: true }).then((end) => {
-                    if (end) tracking.resetWorkout();
+                    if (end) discardWorkout();
                     else tracking.pauseWorkout();
                   });
                 }}
@@ -4661,6 +4747,19 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
                         : ''}
                 </Text>
               </View>
+              {tracking.isWorkoutActive && !editMode && (
+                <TouchableOpacity
+                  onPress={() => { if (Platform.OS !== 'web') Haptics.selectionAsync(); setAdjustVisible(true); }}
+                  activeOpacity={0.6}
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 6 }}
+                  style={styles.editTextBtn}
+                  testID="adjust-workout"
+                  accessibilityRole="button"
+                  accessibilityLabel="Adjust workout"
+                >
+                  <Text style={{ fontSize: TYPE_SIZE.callout, color: currentAccent, ...FONT.medium }}>Adjust</Text>
+                </TouchableOpacity>
+              )}
               <TouchableOpacity
                 onPress={() => {
                   if (Platform.OS !== 'web') Haptics.selectionAsync();
@@ -5342,12 +5441,17 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
           accent={currentAccent}
           onClose={() => setWalkthroughVisible(false)}
           onToggleSet={handleToggleSet}
-          suspended={swapFromFocus}
-          onCancelWorkout={tracking.isWorkoutActive ? () => { setWalkthroughVisible(false); tracking.resetWorkout(); } : undefined}
+          suspended={swapFromFocus || (adjustVisible && !nativeSheets)}
+          onAdjust={tracking.isWorkoutActive ? () => setAdjustVisible(true) : undefined}
+          adjustSheet={nativeSheets && walkthroughVisible ? adjustSheet : null}
+          adjustedKey={adjustedKey}
+          onCancelWorkout={tracking.isWorkoutActive ? () => { setWalkthroughVisible(false); discardWorkout(); } : undefined}
           onFinishWorkout={tracking.isWorkoutActive ? () => { coolOfferedRef.current = true; setWalkthroughVisible(false); setTimeout(() => tracking.beginPostWorkout(), 500); } : undefined}
           onSwap={(ex) => { setSwapFromFocus(true); handleSwapExercise(ex); }}
         />
       )}
+
+      {nativeSheets && walkthroughVisible ? null : adjustSheet}
 
       <TrainModesSheet onPickFocus={() => setWalkthroughVisible(true)} />
       {!walkthroughVisible ? <RestTimerPill accent={currentAccent} onRestOver={openNextSet} /> : null}

@@ -973,15 +973,22 @@ Wave 1 limits: Undo works the same day, on the phone that accepted. Swims, rides
 Done when, per wave: its lines are true, the audit passes, screenshots given, owner signs off.
 
 ### Phase 46: Change a workout midway
-Status: **PLANNED** (2026-12-22, promoted from the "Wow" ideas).
+Status: **BUILT, awaiting sign-off** (2026-12-26; planned 2026-12-22, promoted from the "Wow" ideas).
 
-- [ ] A button during a workout: **Short on time** (10, 20, 30 min left), **Something hurts** (pick the area), **Equipment is taken**
-- [ ] Only the unfinished part is rebuilt; logged sets stay. Main lifts are kept over accessories when time is short
-- [ ] "Something hurts" reuses the health swaps in `services/safety.ts` for this session only, and says to stop if it hurts
-- [ ] Preview before it applies, and one-tap undo
-- [ ] Works in List and Focus mode, including supersets and circuits; timed formats such as EMOMs get a clear answer even if it is "not for this one"
+- [x] A button during a workout: **Short on time** (10, 20, 30 min left), **Something hurts** (pick the area), **Equipment is taken**
+- [x] Only the unfinished part is rebuilt; logged sets stay. Main lifts are kept over accessories when time is short
+- [x] "Something hurts" reuses the health swaps in `services/safety.ts` for this session only, and says to stop if it hurts
+- [x] Preview before it applies, and one-tap undo
+- [x] Works in List and Focus mode, including supersets and circuits; timed formats such as EMOMs get a clear answer even if it is "not for this one"
 
-Ask first: where the button lives (the settings button is hidden during a workout on purpose), and free or Pro.
+Chosen while the owner had it running without stops (2026-12-26, open to change): the button is called **Adjust**, beside Edit in List and at the top left in Focus. Free for everyone, since part of it is about safety.
+
+How it works: `services/midway.ts` (rules), `services/midwayUndo.ts` (undo), `components/workout/AdjustWorkoutDrawer.tsx` (sheet), tests in `npm run audit:midway` (`DAY=n` tries another day).
+- Short on time: the next main lift gets two sets before anything else; cardio and cool-down give way first; a long circuit can lose stations. Clock and round formats (CrossFit, HIIT, Hyrox, Cardio, Mobility, Pilates, EMOM and the like) say it isn't for them.
+- Something hurts: moves that load the area are swapped or left out for this workout only, and later swaps in the same workout keep avoiding it.
+- Equipment is taken: only the next lift that needs it changes.
+- Checked over 40 days of generated workouts (about 9,600 cuts): all but 6 days' worth of odd cases land within 10%. The misses are single Hybrid circuits with a few long stations left, 1 to 3 minutes short; the preview shows the real time.
+- Found on the way and fixed: a swapped or added exercise you had never done started from an old rough formula (a single-leg deadlift at 140 lb a hand). It now starts where a newly built workout would (35 lb).
 
 Done when: each choice seen in both modes, the new length lands within 10% of the time asked, tests cover it, `tsc` and the UI audits pass.
 
@@ -1351,6 +1358,7 @@ Done when:
 ### A fleet of earnable badges (owner asked 2026-12-13)
 - [x] **Screen freeze on Home, fixed 2026-12-23** (owner asked). Two monthly medals earned at once plus the Welcome sheet: the second medal opened while the first was closing over the sheet, iOS dropped it, and an invisible screen blocked every touch. Medals now share one screen, and medals and the Welcome sheet wait for each other
 - [x] **Today's workout changes every time the app opens, when a plan is active** (found and fixed 2026-12-26). The stored plan loading at launch was read as a new plan, which cleared the saved workout
+- **A lifting workout is lost if the app closes in the middle of it** (found 2026-12-26 while testing Phase 46; there all along). Logged sets are only held in memory until Finish, so a crash, a phone restart or iOS closing the app loses them; Home then offers Start Workout as if nothing happened. The run got the same protection in Phase 48. Suggested as the next fix
 - [x] **A run is lost if the app closes in the middle of it** (found 2026-12-24, there since the first run build). On reopening, the Run tab shows it paused at 0.00 mi. Resume says Tracking but never restarts GPS, and 30 seconds later the empty run is saved over the good one (133 points became 0 in the test). The Resume or Discard question that would bring it back properly sits on a page that can't show while a run is paused. The run's goal is not saved either, and Home doesn't offer the run until the Run tab has been opened once **Promoted to Phase 48, 2026-12-26.**
 - [x] **Profile button on Run, fixed 2026-12-24** (owner asked). It did nothing until Train had been opened, because the drawer lived on Train. Profile, Insights, Settings and the drawers behind them now sit above the tabs, one shared set
 - [x] **Train hidden during a run, 2026-12-23** (owner asked). A live run shows Home and Run; Home's swipe to Train is off too. Train stays if a workout is also going. Community guard updated in `test:community`

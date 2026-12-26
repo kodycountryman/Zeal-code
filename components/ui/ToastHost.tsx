@@ -8,7 +8,8 @@ import ToastView from '@/components/ui/ToastView';
 import { useToastStore } from '@/services/toast';
 import { toast as toastTheme } from '@/theme';
 
-export default function ToastHost() {
+/** `top` places it under a full-screen view's header (Focus covers the usual host). */
+export default function ToastHost({ top }: { top?: number } = {}) {
   const current = useToastStore((s) => s.current);
   const dismiss = useToastStore((s) => s.dismiss);
   const insets = useSafeAreaInsets();
@@ -21,7 +22,7 @@ export default function ToastHost() {
 
   if (!current) return null;
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom - 13, 8) + toastTheme.aboveDock }]}>
+    <View pointerEvents="box-none" style={[styles.wrap, top !== undefined ? { top } : { bottom: Math.max(insets.bottom - 13, 8) + toastTheme.aboveDock }]}>
       <Animated.View key={current.id} entering={FadeInDown.duration(toastTheme.fadeInMs)} exiting={FadeOutDown.duration(toastTheme.fadeOutMs)}>
         <ToastView
           kind={current.kind}

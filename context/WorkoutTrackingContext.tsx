@@ -1,4 +1,6 @@
 import { applyPlanLoad, normalWeekSet, percentBaseWeight, plannedFor, type PlannedSet } from '@/services/planLoad';
+import type { ZealExercise } from '@/mocks/exerciseDatabase';
+import { useMidwayUndo } from '@/services/midwayUndo';
 import createContextHook from '@nkzw/create-context-hook';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -10,7 +12,7 @@ import type { GeneratedWorkout, WorkoutExercise } from '@/services/workoutEngine
 import { saveSessionToHealth } from '@/services/healthSync';
 import type { HealthPatch } from '@/services/healthMerge';
 import { generateWorkoutAsync } from '@/services/aiWorkoutGenerator';
-import { generateWorkout, generateCoreFinisherFromEngine } from '@/services/workoutEngine';
+import { firstWeight, generateWorkout, generateCoreFinisherFromEngine } from '@/services/workoutEngine';
 import { weightCapFor, type EquipmentSelection } from '@/services/equipment';
 import type { WorkoutPlan } from '@/context/AppContext';
 import { planGear, tripOn } from '@/services/planTrip';
@@ -415,7 +417,14 @@ function idealSuggestedWeight(
   // A move that lifts your own body starts at no added weight.
   if (bodySupported) return { suggestedWeight: 0, lastWeight: 0, lastReps: 0, oneRepMax: 0 };
 
-  // Tier 4: Bodyweight-scaled defaults
+  // A swap, an added move or a stand-in: the same first weight a newly built workout would give it.
+  const ref = exercise.exerciseRef as Partial<ZealExercise> | null;
+  if (ref?.default_load_table && ref.equipment_required && ref.primary_muscles) {
+    const first = firstWeight(ref as ZealExercise, { targetReps, style, role, sex, fitnessLevel, bodyweightLbs });
+    return { suggestedWeight: first > 0 ? plannedWeight(first) : 0, lastWeight: 0, lastReps: 0, oneRepMax: 0 };
+  }
+
+  // Tier 4: Bodyweight-scaled defaults, for moves you made yourself
   const bw = bodyweightLbs > 0 ? bodyweightLbs : 160; // fallback if not set
   const isHeavyCompound = exercise.movementType === 'heavyCompound';
   const isModerateCompound = exercise.movementType === 'moderateCompound';
@@ -903,7 +912,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     const day = getTodayStr();
     const payload: DailyGeneratedSnapshot = {
       date: day,
-      workout: currentGeneratedWorkout,
+      // Changed midway: what is saved stays the workout as planned, since its logged sets aren't saved with it.
+      workout: useMidwayUndo.getState().original ?? currentGeneratedWorkout,
       title: ctx.currentWorkoutTitle || '',
     };
     void AsyncStorage.setItem(DAILY_GENERATED_SNAPSHOT_KEY, JSON.stringify(payload));
@@ -1394,6 +1404,14 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
   const restoreExerciseLog = useCallback((log: ExerciseLog) => {
     setExerciseLogs(prev => (prev[log.exerciseId] ? prev : { ...prev, [log.exerciseId]: log }));
   }, []);
+
+  /** Swap in a changed version of the workout that is going, logs and all (services/midway). */
+  const replaceSession = useCallback((workout: GeneratedWorkout, logs: Record<string, ExerciseLog>) => {
+    setExerciseLogs(logs);
+    setActiveWorkout(workout);
+    setCurrentGeneratedWorkout(workout);
+    setExpandedExercise(null);
+  }, [setCurrentGeneratedWorkout]);
 
   // Copy an edited value onto this and all later not-yet-logged sets.
   const applyValueToRemainingSets = useCallback((exerciseId: string, fromSetIdx: number, field: 'weight' | 'reps', value: number) => {
@@ -2432,6 +2450,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     initExerciseLog,
     clearExerciseLog,
     restoreExerciseLog,
+    replaceSession,
     updateSetLog,
     applyValueToRemainingSets,
     markSetDone,
@@ -2482,7 +2501,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     currentGeneratedWorkout, setCurrentGeneratedWorkout, discardGeneratedWorkout,
     isGeneratingWorkout, ensureTodayWorkoutGenerated,
     startWorkout, pauseWorkout, resetWorkout, addExerciseToActiveWorkout, setActiveWorkoutName, startRestTimer, adjustRestTimer,
-    setRestPreset, cancelRestTimer, initExerciseLog, clearExerciseLog, restoreExerciseLog, updateSetLog, applyValueToRemainingSets,
+    setRestPreset, cancelRestTimer, initExerciseLog, clearExerciseLog, restoreExerciseLog, replaceSession, updateSetLog, applyValueToRemainingSets,
     markSetDone, addSet, removeSet, unmarkExerciseComplete, markExerciseComplete,
     updateExerciseResult, calculateTrainingScore, calculateScore, beginPostWorkout,
     applyFeedbackPatch, openFeedbackForLog, lastSavedLogId,

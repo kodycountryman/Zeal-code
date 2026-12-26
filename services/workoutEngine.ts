@@ -98,6 +98,8 @@ export interface GeneratedWorkout {
   goal?: string;
   /** The focus areas that got more work in it. */
   focus?: string[];
+  /** Areas that hurt during this session (services/midway). It is not saved to the profile. */
+  soreToday?: string[];
 }
 
 export interface GenerateWorkoutParams {
@@ -195,7 +197,7 @@ import {
 } from '@/services/engineConstants';
 
 import { recommendSplit } from '@/services/splitRecommender';
-import { suggestLoad, minLoadFor, roleFromExercise, targetRir } from '@/services/loadSuggestion';
+import { suggestLoad, minLoadFor, roleFromExercise, targetRir, type LoadRole } from '@/services/loadSuggestion';
 
 import { getStyleRules, selectFormatForStyle, selectMetconFormat, getAMRAPParams, getEMOMParams, getRFTParams, getChipperParams, getLadderParams, getTabataParams, getPilatesPositionOrder, getExerciseCountForPhase, type FitnessLevel } from '@/services/styleRules';
 
@@ -3015,7 +3017,7 @@ function generateCardioItems(
   return items;
 }
 
-function estimateCardioSeconds(items: CardioItem[]): number {
+export function estimateCardioSeconds(items: CardioItem[]): number {
   return items.reduce((sum, item) => {
     const match = item.duration.match(/(\d+(?:\.\d+)?)/);
     return sum + (match ? Math.round(parseFloat(match[1]) * 60) : 0);
@@ -3038,6 +3040,29 @@ export function calculateRest(movementType: MovementType, sliderValue: number): 
   else if (movementType === 'circuit') restTier = 'quick_bodyweight';
   else restTier = 'isolation';
   return calculateTieredRest(restTier, sliderMultiplier);
+}
+
+/**
+ * A first weight for a move you have never logged: what the generator would give it. Swaps, added moves and
+ * stand-ins use it, so they start where a freshly built workout would. 0 when there is nothing to load.
+ */
+export function firstWeight(ex: ZealExercise, who: { targetReps: number; style: string; role: LoadRole; sex: string; fitnessLevel: string; bodyweightLbs: number }): number {
+  const table = ex.default_load_table as unknown as Record<string, LoadEntry> | undefined;
+  const entry = table?.[getDifficultyKey(who.sex, who.fitnessLevel)] ?? table?.male_intermediate;
+  if (!entry || (ex.equipment_required as string[]).every((q) => q === 'bodyweight')) return 0;
+  const step = ex.weight_increment > 0 ? ex.weight_increment : 5;
+  const upper = ex.primary_muscles.some((m) => UPPER_BODY_MUSCLES.has(m as never));
+  return suggestLoad({
+    targetReps: (ex.tracking_metric?.primary ?? 'reps') === 'reps' ? who.targetReps : 8,
+    style: who.style.toLowerCase().replace(/[\s-]+/g, '_'),
+    role: who.role,
+    step,
+    minWeight: minLoadFor(ex.equipment_required as string[], step),
+    increment: upper ? PROGRESSIVE_OVERLOAD.upper_body_increment_lbs : PROGRESSIVE_OVERLOAD.lower_body_increment_lbs,
+    history: [],
+    dumbbell: ex.equipment_required.includes('dumbbell' as never),
+    standards: { bodyweightLbs: who.bodyweightLbs, sex: who.sex, multiplier: entry.multiplier, fallbackLbs: entry.absolute_fallback_lbs },
+  }).weight;
 }
 
 /** Build full workout rows from saved-workout refs (id + display name only). */
@@ -3158,8 +3183,14 @@ function restLabel(seconds: number): string {
  * The closest safe exercise for one your health settings rule out: it works the same muscle, is
  * measured the same way, and needs only gear you have. Null when nothing fits.
  */
-function safeStandIn(ex: ZealExercise, used: Set<string>, safety: SafetyProfile, gear: Record<string, number>): ZealExercise | null {
-  const isLifting = (c: ZealExercise) => c.eligible_styles.some((s) => (s as string) === 'strength' || (s as string) === 'bodybuilding');
+export function safeStandIn(
+  ex: ZealExercise, used: Set<string>, safety: SafetyProfile, gear: Record<string, number>,
+  /** One more rule a stand-in has to pass (an area that hurts today). */
+  also: (c: ZealExercise) => boolean = () => true,
+): ZealExercise | null {
+  // Conditioning moves may be replaced by conditioning moves; lifts only by lifts.
+  const lifts = (c: ZealExercise) => c.eligible_styles.some((s) => (s as string) === 'strength' || (s as string) === 'bodybuilding');
+  const isLifting = (c: ZealExercise) => lifts(c) || !lifts(ex);
   const score = (c: ZealExercise) =>
     (ex.substitutes.includes(c.id) ? 4 : 0)
     + (c.movement_pattern === ex.movement_pattern ? 4 : 0)
@@ -3172,7 +3203,7 @@ function safeStandIn(ex: ZealExercise, used: Set<string>, safety: SafetyProfile,
     if (used.has(c.id) || !isLifting(c) || c.difficulty_tier === 'advanced') continue;
     if (c.tracking_metric?.primary !== ex.tracking_metric?.primary) continue;
     if (!c.primary_muscles.some((m) => ex.primary_muscles.includes(m))) continue;
-    if (!isExerciseSafe(c, safety) || !canDoWith(c, gear)) continue;
+    if (!isExerciseSafe(c, safety) || !canDoWith(c, gear) || !also(c)) continue;
     if (!best || score(c) > score(best)) best = c;
   }
   return best;

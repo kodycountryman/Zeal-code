@@ -8,6 +8,7 @@ import WorkoutBackdrop from '@/components/workout/WorkoutBackdrop';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFirstTimeTour, useTourTarget } from '@/context/AppTourContext';
 import SpotlightTour from '@/components/tour/SpotlightTour';
+import ToastHost from '@/components/ui/ToastHost';
 import {
   View,
   Text,
@@ -104,6 +105,12 @@ interface Props {
   onToggleSet: (exId: string, setIdx: number, exercise?: WorkoutExercise) => void;
   /** The swap button (bottom centre): open the swap picker for this movement. */
   onSwap?: (exercise: WorkoutExercise) => void;
+  /** The Adjust button (top left): short on time, something hurts, equipment is taken. */
+  onAdjust?: () => void;
+  /** Its sheet, drawn over Focus. */
+  adjustSheet?: React.ReactNode;
+  /** Changes when the workout was adjusted: jump to the first movement with work left. */
+  adjustedKey?: number;
   /** Hide the screen without losing its place (e.g. a drawer is open over it). */
   suspended?: boolean;
 }
@@ -140,7 +147,7 @@ function isEmomGroup(workout: GeneratedWorkout, group: SessionGroup): boolean {
     && (group.groupType === 'rounds' || group.groupType === 'circuit');
 }
 
-export default function WalkthroughMode({ visible, workout, accent, onClose, onToggleSet, onSwap, suspended, onCancelWorkout, onFinishWorkout }: Props) {
+export default function WalkthroughMode({ visible, workout, accent, onClose, onToggleSet, onSwap, onAdjust, adjustSheet, adjustedKey, suspended, onCancelWorkout, onFinishWorkout }: Props) {
   const { colors, isDark } = useZealTheme();
   const ctx = useAppContext();
   const insets = useSafeAreaInsets();
@@ -180,10 +187,13 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
   // On open: jump to the first movement that still has work left.
   useEffect(() => {
     if (!visible) return;
+    // A movement an adjustment cut short is not one you just finished: no moving on from it as well.
+    clearAdvance();
+    doneSeenRef.current = null;
     const firstIncomplete = groups.findIndex(g => !isGroupDone(g));
     setGroupIndex(firstIncomplete === -1 ? Math.max(0, groups.length - 1) : firstIncomplete);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
+  }, [visible, adjustedKey]);
 
   const index = Math.min(groupIndex, Math.max(0, groups.length - 1));
   const workoutDone = plan.allSteps.length > 0 && plan.allSteps.every(st => st.done);
@@ -390,6 +400,33 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
         <WorkoutBackdrop color={accent} />
         {/* ── Header: elapsed time and the List button, top right ── */}
         <View style={styles.header}>
+          {onAdjust && !workoutDone ? (
+            <View style={styles.headerLeft}>
+              {isGlassButtonAvailable ? (
+                <GlassButton
+                  title="Adjust"
+                  symbol="slider.horizontal.3"
+                  kind="secondary"
+                  size="small"
+                  onPress={() => { tap(); onAdjust(); }}
+                  testID="walkthrough-adjust"
+                  accessibilityLabel="Adjust workout"
+                />
+              ) : (
+                <TouchableOpacity
+                  onPress={() => { tap(); onAdjust(); }}
+                  style={[styles.listBtn, { backgroundColor: colors.card }]}
+                  activeOpacity={0.7}
+                  testID="walkthrough-adjust"
+                  accessibilityRole="button"
+                  accessibilityLabel="Adjust workout"
+                >
+                  <PlatformIcon name="sliders-horizontal" size={15} color={colors.textSecondary} />
+                  <Text style={[styles.listBtnText, { color: colors.textSecondary }]}>Adjust</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          ) : null}
           {/* Elapsed sits just left of the mode switch, no pill around it. */}
           <ElapsedClock color={colors.textSecondary} />
           <View ref={closeRef} collapsable={false}>
@@ -736,6 +773,9 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
       )}
       {/* Focus mode is its own native screen, so its first-time tour draws in here. */}
       <SpotlightTour host="focus" />
+      {adjustSheet}
+      {/* The app's own toasts sit behind this screen. */}
+      <ToastHost top={Math.max(insets.top, 16) + space[6] * 2} />
       </GestureHandlerRootView>
     </Modal>
   );
@@ -1236,6 +1276,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 14, paddingHorizontal: 16, paddingTop: 10 },
+  headerLeft: { flex: 1, alignItems: 'flex-start' },
   listBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 34, borderRadius: radius.pill },
   listBtnText: { fontSize: TYPE_SIZE.footnote, ...FONT.semibold },
   clockValue: { fontSize: TYPE_SIZE.body, ...FONT.semibold, fontVariant: ['tabular-nums'], letterSpacing: 0.2 },
