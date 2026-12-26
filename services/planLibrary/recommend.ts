@@ -5,6 +5,8 @@ import type { CuratedPlan, PlanCategory, PlanEquipment, PlanLevel } from './type
 export type PlanGoalAnswer =
   | 'stronger'
   | 'muscle'
+  | 'tone'
+  | 'lose_weight'
   | 'lift_and_run'
   | 'run'
   | 'triathlon'
@@ -27,6 +29,8 @@ export interface PlanAnswers {
 export const GOAL_OPTIONS: { id: PlanGoalAnswer; label: string; subtitle: string }[] = [
   { id: 'stronger', label: 'Get stronger', subtitle: 'Lift heavier on the big lifts' },
   { id: 'muscle', label: 'Build muscle', subtitle: 'Size and shape' },
+  { id: 'tone', label: 'Tone up', subtitle: 'Muscle plans, with some lifting and running' },
+  { id: 'lose_weight', label: 'Lose weight', subtitle: 'Lift and run through the week, or build muscle' },
   { id: 'lift_and_run', label: 'Lift and run', subtitle: 'Strength and endurance together' },
   { id: 'run', label: 'Run', subtitle: 'Start running or race a distance' },
   { id: 'triathlon', label: 'Triathlon', subtitle: 'Sprint to Ironman' },
@@ -38,6 +42,8 @@ export const GOAL_OPTIONS: { id: PlanGoalAnswer; label: string; subtitle: string
 const GOAL_CATEGORY: Record<PlanGoalAnswer, PlanCategory[]> = {
   stronger: ['strength'],
   muscle: ['bodybuilding', 'strength'],
+  tone: ['bodybuilding', 'hybrid'],
+  lose_weight: ['hybrid', 'bodybuilding'],
   lift_and_run: ['hybrid'],
   run: ['running', 'hybrid'],
   triathlon: ['triathlon'],
@@ -47,7 +53,14 @@ const GOAL_CATEGORY: Record<PlanGoalAnswer, PlanCategory[]> = {
 };
 
 export function goalNeedsEquipment(goal: PlanGoalAnswer): boolean {
-  return goal === 'stronger' || goal === 'muscle' || goal === 'lift_and_run';
+  return goal === 'stronger' || goal === 'muscle' || goal === 'tone' || goal === 'lose_weight' || goal === 'lift_and_run';
+}
+
+/** The finder's answer for the goal they train to. Null when no plan type is a clear match. */
+export function planGoalFor(goal: string | null | undefined): PlanGoalAnswer | null {
+  return ({
+    'Build Muscle': 'muscle', 'Get Stronger': 'stronger', 'Tone Up': 'tone', 'Lose Weight': 'lose_weight', 'Better Conditioning': 'lift_and_run',
+  } as Record<string, PlanGoalAnswer>)[goal ?? ''] ?? null;
 }
 
 /** The race or event choices that exist for a goal (from the plans themselves). */

@@ -28,7 +28,7 @@ import {
   type CuratedPlan, type PlanCategory, type PlanEquipment, type PlanLevel, type PlanSession, type PlanWeek, type WeekPhase,
 } from '@/services/planLibrary';
 import {
-  GOAL_OPTIONS, eventOptionsFor, goalNeedsEquipment, recommendPlans, type PlanAnswers, type PlanGoalAnswer,
+  GOAL_OPTIONS, eventOptionsFor, goalNeedsEquipment, planGoalFor, recommendPlans, type PlanAnswers, type PlanGoalAnswer,
 } from '@/services/planLibrary/recommend';
 import { buildCuratedActivePlan, exerciseName, planMode } from '@/services/planLibrary/toSchedule';
 import type { AppIconName } from '@/constants/iconMap';
@@ -213,14 +213,15 @@ export default function PlanLibraryDrawer({ visible, onClose, onSelectWorkout, o
 
   // ── For you: the quiz, answered from Settings ──
   const forYou = useMemo(() => {
-    const g = STYLE_GOAL[ctx.workoutStyle] ?? 'stronger';
+    // Runners get runs. Everyone else gets plans for the goal they train to.
+    const g = (ctx.workoutStyle === 'Running' ? null : planGoalFor(ctx.workoutGoal)) ?? STYLE_GOAL[ctx.workoutStyle] ?? 'stronger';
     const lv = (ctx.fitnessLevel as PlanLevel) ?? 'beginner';
     const d = ctx.activePlan?.daysPerWeek ?? (lv === 'beginner' ? 3 : 4);
     return recommendPlans({
       goal: g, level: lv, daysPerWeek: d,
       ...(goalNeedsEquipment(g) ? { equipment: equipmentFrom(ctx.selectedEquipment) } : {}),
     }).slice(0, 3).map((r) => r.plan);
-  }, [ctx.workoutStyle, ctx.fitnessLevel, ctx.activePlan?.daysPerWeek, ctx.selectedEquipment]);
+  }, [ctx.workoutStyle, ctx.workoutGoal, ctx.fitnessLevel, ctx.activePlan?.daysPerWeek, ctx.selectedEquipment]);
 
   const typesLabel = types.length === 0 ? 'All'
     : types.length <= 2 ? types.map((t) => CATEGORY_LABEL[t]).join(', ')
@@ -622,13 +623,13 @@ export default function PlanLibraryDrawer({ visible, onClose, onSelectWorkout, o
         {!filtering ? (
           <>
             {forYou.length > 0 ? (
-              <PlanCardSection title="For you" footer="Picked from your training style and level in Settings.">
+              <PlanCardSection title="For you" footer={ctx.workoutStyle !== 'Running' && planGoalFor(ctx.workoutGoal) ? 'Picked from your main goal and level in About Me.' : 'Picked from your training style and level.'}>
                 {forYou.map((p) => planRow(p, 'home', `${CATEGORY_LABEL[p.category]} · ${rowMeta(p)}`))}
               </PlanCardSection>
             ) : null}
             <GroupedSection>
               <ListRow label="Find my plan" subtitle="Answer a few questions for a closer match" icon="sparkles" chevron
-                onPress={() => setPage({ kind: 'quiz', step: 0 })} testID="plan-library-find" />
+                onPress={() => { if (!goal) setGoal(planGoalFor(ctx.workoutGoal)); setPage({ kind: 'quiz', step: 0 }); }} testID="plan-library-find" />
             </GroupedSection>
           </>
         ) : null}

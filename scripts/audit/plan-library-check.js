@@ -173,6 +173,10 @@ check(top({ goal: 'run', level: 'beginner', daysPerWeek: 3, event: '5K' }) === '
 check(top({ goal: 'run', level: 'intermediate', daysPerWeek: 5, event: 'Marathon' }) === 'run-marathon-intermediate', 'intermediate, 5 days, marathon -> Marathon Intermediate');
 check(top({ goal: 'triathlon', level: 'advanced', daysPerWeek: 6, event: 'Ironman' }) === 'tri-ironman', 'advanced triathlete, Ironman -> Full Ironman');
 check(top({ goal: 'muscle', level: 'advanced', daysPerWeek: 6, equipment: 'gym' }) === 'bb-ppl', 'advanced, 6 days, muscle -> PPL');
+for (const [goal, cats] of [['tone', ['bodybuilding', 'hybrid']], ['lose_weight', ['hybrid', 'bodybuilding']]]) for (const level of ['beginner', 'intermediate', 'advanced']) {
+  const list = rec.recommendPlans({ goal, level, daysPerWeek: 4, equipment: 'gym' });
+  check(list.length >= 3 && list.every((r) => cats.includes(r.plan.category)), `${goal}, ${level}: ${list.slice(0, 2).map((r) => r.plan.id).join(', ')}`);
+}
 check(rec.recommendPlans({ goal: 'muscle', level: 'beginner', daysPerWeek: 4, equipment: 'none' }).every((r) => r.plan.equipment === 'none'), 'no equipment -> no gym or dumbbell plans');
 const tight = rec.recommendPlans({ goal: 'run', level: 'beginner', daysPerWeek: 4, event: 'Marathon', eventDate: '2027-02-01' }, new Date('2026-12-15T12:00:00'));
 check(!!tight.find((r) => r.plan.id === 'run-marathon-beginner')?.warning, 'marathon 7 weeks away -> warning on an 18-week plan');

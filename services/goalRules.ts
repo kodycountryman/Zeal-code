@@ -1,6 +1,7 @@
 // What a training goal does to a lifting workout: reps, sets, rest and the finish.
 // Pure (no React Native imports) so scripts/audit/goal-tests.js can run it.
 // Every goal decides the same way for everyone; sex only sets first weights (services/loadSuggestion.ts).
+import { focusNote } from '@/services/focusAreas';
 import { TRAINING_GOAL_KEYS, type TrainingGoal } from '@/constants/fitnessGoals';
 
 export type RepRange = readonly [number, number];
@@ -127,10 +128,13 @@ export function goalReps(rule: GoalRule, lift: GoalLift, fitnessLevel: string): 
   return [min, Math.max(min, Math.min(high, top))];
 }
 
-/** "Tone Up: 8 to 15 reps, short rests". Null when the goal didn't shape this workout. */
-export function goalNote(goal: string | null | undefined, style: string): string | null {
-  const rule = goalRuleFor(goal, style);
-  return rule ? `${goal}: ${rule.note}` : null;
+/** "Tone Up: 8 to 15 reps, short rests, extra glutes". Null when neither a goal nor a focus area shaped it. */
+export function goalNote(workout: { goal?: string; focus?: string[]; style: string } | null | undefined): string | null {
+  if (!workout) return null;
+  const rule = goalRuleFor(workout.goal, workout.style);
+  const extra = focusNote(workout.focus);
+  if (!rule) return extra ? extra[0].toUpperCase() + extra.slice(1) : null;
+  return `${workout.goal}: ${[rule.note, extra].filter(Boolean).join(', ')}`;
 }
 
 /** What picking this goal does: "8 to 15 reps, short rests, a cardio finish". */

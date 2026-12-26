@@ -219,3 +219,53 @@ export function fitSession(
     for (const e of last) list.splice(list.indexOf(e), 1);
   }
 }
+
+/**
+ * Gives up to `most` units more work: one extra set each, best match first. When the session is
+ * full, the time comes from the units that match nothing and can spare a set. Returns whether
+ * anything changed. Changes `list` in place.
+ */
+export function focusSession(
+  list: TimedExercise[],
+  targetSeconds: number,
+  clock: SessionClock,
+  /** How well a move matches, 0 for not at all. Null means leave it exactly as it is. */
+  match: (e: TimedExercise) => number | null,
+  /** Matches any focus area, so it never gives up a set. */
+  keeps: (e: TimedExercise) => boolean,
+  most = 2,
+): boolean {
+  const all = units(list, clock).filter((u) => u.every((e) => e.groupType !== 'circuit'));
+  const limit = Math.max(targetSeconds * 1.04, sessionSeconds(list, clock));
+  const setSets = (unit: TimedExercise[], change: number) => {
+    for (const e of unit) {
+      e.sets += change;
+      e.exerciseTotalSeconds = timeExercise(e, list, clock);
+    }
+  };
+  const score = (u: TimedExercise[]) => Math.max(...u.map((e) => match(e) ?? 0));
+  const growing = all
+    .filter((u) => score(u) > 0 && u.every((e) => match(e) !== null && e.sets < MAX_SETS))
+    .sort((a, b) => score(b) - score(a) || a[0].sets - b[0].sets);
+  let grown = 0;
+  for (const unit of growing) {
+    if (grown >= most) break;
+    setSets(unit, 1);
+    const taken: TimedExercise[][] = [];
+    while (sessionSeconds(list, clock) > limit) {
+      const from = all
+        .filter((u) => u !== unit && !u.some(keeps) && u.every((e) => e.sets > (e.role === 'primary' ? MIN_SETS + 1 : MIN_SETS)))
+        .sort((a, b) => a[0].sets - b[0].sets).pop();
+      if (!from) break;
+      setSets(from, -1);
+      taken.push(from);
+    }
+    if (sessionSeconds(list, clock) > limit) {
+      taken.forEach((u) => setSets(u, 1));
+      setSets(unit, -1);
+      continue;
+    }
+    grown += 1;
+  }
+  return grown > 0;
+}

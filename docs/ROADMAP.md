@@ -1132,10 +1132,12 @@ Rules that win over the goal: health and injury limits, beginner rep floors, eac
 - [x] Changing the goal offers to rebuild today's workout, never one already started
 - Also: signing out clears the goal, so a second account on the phone never trains to the first one's. Focus names the cardio finish when the lifting is done. Heavy lifts such as a deadlift are never supersetted by a goal.
 
-**Wave 4: plans and focus areas**
-- [ ] The plan finder starts from their goal, with Tone up and Lose weight as answers. Both point to the muscle and lift-and-run plans already in the library; no new plans in this phase
-- [ ] Building your own plan starts from their goal
-- [ ] Focus areas in About Me: a little more work for up to two areas, without skipping the rest of the day
+**Wave 4: plans and focus areas** (built 2026-12-26)
+- [x] The plan finder starts from their goal, with Tone up and Lose weight as answers. Both point to the muscle and lift-and-run plans already in the library; no new plans in this phase
+- [x] Building your own plan starts from their goal
+- [x] Focus areas in About Me: a little more work for up to two areas, without skipping the rest of the day
+- "For you" in Start a Plan follows the goal too. Runners still see runs.
+- Rules: `services/focusAreas.ts`. A focus adds a set to the lifts that train it, and can bring in one lift when the small one it replaces has its muscles covered elsewhere. Heavy lifts are never the ones replaced, lifts eased for a sore area get no extra work, the time stays inside the chosen length, and days that don't train the area don't change. Plan days ignore it.
 
 Copy: no promised pounds or dates, and nothing that suggests women and men need different exercises. The goal decides, not sex.
 

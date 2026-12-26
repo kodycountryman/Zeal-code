@@ -445,6 +445,7 @@ export interface ProfileSettings {
   trainingGoals?: string[];
   workoutGoal?: string | null;
   goalFinish?: boolean;
+  focusAreas?: string[];
   specialLifeCase?: string;
   specialLifeCaseDetail?: string;
   activityLevel?: string;

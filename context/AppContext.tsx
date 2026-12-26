@@ -324,6 +324,8 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
   const [workoutGoal, setWorkoutGoal] = useState<string | null>(null);
   /** The short cardio finish some goals add. */
   const [goalFinish, setGoalFinish] = useState<boolean>(true);
+  /** Up to two areas that get a little more work on lifting days (services/focusAreas). */
+  const [focusAreas, setFocusAreas] = useState<string[]>([]);
   const [specialLifeCase, setSpecialLifeCase] = useState<SpecialLifeCase>('none');
   const [specialLifeCaseDetail, setSpecialLifeCaseDetail] = useState<string>('');
   const [activityLevel, setActivityLevel] = useState<ActivityLevel>('moderately_active');
@@ -455,6 +457,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
             if (d.trainingGoals) setTrainingGoals(d.trainingGoals);
             if (d.workoutGoal !== undefined) setWorkoutGoal(d.workoutGoal);
             if (d.goalFinish !== undefined) setGoalFinish(d.goalFinish);
+            if (d.focusAreas) setFocusAreas(d.focusAreas);
             if (d.specialLifeCase) setSpecialLifeCase(d.specialLifeCase);
             if (d.specialLifeCaseDetail !== undefined)
               setSpecialLifeCaseDetail(d.specialLifeCaseDetail);
@@ -796,6 +799,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
           if (s.trainingGoals) setTrainingGoals(s.trainingGoals);
           if (s.workoutGoal !== undefined) setWorkoutGoal(s.workoutGoal);
           if (s.goalFinish !== undefined) setGoalFinish(s.goalFinish);
+          if (s.focusAreas) setFocusAreas(s.focusAreas);
           if (s.specialLifeCase) setSpecialLifeCase(s.specialLifeCase as SpecialLifeCase);
           if (s.specialLifeCaseDetail !== undefined) setSpecialLifeCaseDetail(s.specialLifeCaseDetail);
           if (s.activityLevel) setActivityLevel(s.activityLevel as ActivityLevel);
@@ -870,7 +874,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     const t = setTimeout(() => {
       void CloudSync.pushProfileSettings(currentUserId!, {
         dateOfBirth, heightFt, heightIn, weight, sex, bodyFat,
-        trainingGoals, workoutGoal, goalFinish, specialLifeCase, specialLifeCaseDetail, activityLevel,
+        trainingGoals, workoutGoal, goalFinish, focusAreas, specialLifeCase, specialLifeCaseDetail, activityLevel,
         workoutStyle, trainingSplit, targetDuration, restBetweenSets,
         warmUp, coolDown, recovery, addCardio, coreFinisher,
         selectedEquipment, notifPrefs,
@@ -880,7 +884,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     dateOfBirth, heightFt, heightIn, weight, sex, bodyFat,
-    trainingGoals, workoutGoal, goalFinish, specialLifeCase, specialLifeCaseDetail, activityLevel,
+    trainingGoals, workoutGoal, goalFinish, focusAreas, specialLifeCase, specialLifeCaseDetail, activityLevel,
     workoutStyle, trainingSplit, targetDuration, restBetweenSets,
     warmUp, coolDown, recovery, addCardio, coreFinisher,
     selectedEquipment, notifPrefs, currentUserId, loaded,
@@ -962,6 +966,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       recovery: settings.recovery,
       addCardio: settings.addCardio,
       goalFinish: settings.goalFinish ?? goalFinish,
+      focusAreas,
       coreFinisher: settings.coreFinisher ?? coreFinisher,
       appTheme,
       reflectWorkoutColor,
@@ -980,7 +985,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     );
   }, [
     userName, userPhotoUri, dateOfBirth, heightFt, heightIn, weight, sex, bodyFat,
-    fitnessLevel, trainingGoals, workoutGoal, goalFinish, specialLifeCase, specialLifeCaseDetail, muscleReadiness,
+    fitnessLevel, trainingGoals, workoutGoal, goalFinish, focusAreas, specialLifeCase, specialLifeCaseDetail, muscleReadiness,
     appTheme, reflectWorkoutColor, selectedEquipment, savedGyms,
     streak, lastStreakDate, hoursTrainedToday, targetDone, currentWorkoutTitle,
     healthSyncEnabled, healthConnected, loaded,
@@ -1263,9 +1268,10 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     hydratedForUserRef.current = null;
     // The next account on this phone must not train to this one's goal. Theirs comes back from the cloud.
     setWorkoutGoal(null);
+    setFocusAreas([]);
     AsyncStorage.removeItem(GOAL_ASKED_KEY).catch(() => {});
     AsyncStorage.getItem(STORAGE_KEY).then((raw) => {
-      if (raw) return AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...JSON.parse(raw), workoutGoal: null }));
+      if (raw) return AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...JSON.parse(raw), workoutGoal: null, focusAreas: [] }));
     }).catch(() => {});
     void supabase.auth.signOut().catch((e) =>
       __DEV__ && console.log('[AppContext] Supabase signOut error:', e)
@@ -1305,6 +1311,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     setTrainingGoals(['Build Muscle']);
     setWorkoutGoal(null);
     setGoalFinish(true);
+    setFocusAreas([]);
     setSpecialLifeCase('none');
     setSpecialLifeCaseDetail('');
     setMuscleReadiness(DEFAULT_MUSCLE_READINESS);
@@ -1402,6 +1409,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     setTrainingGoals(profile.trainingGoals);
     setWorkoutGoal(profile.trainingGoals[0] ?? null);
     setGoalFinish(true);
+    setFocusAreas([]);
     setWorkoutStyle(profile.workoutStyle);
     setSelectedEquipment(profile.selectedEquipment);
     setWarmUp(profile.warmUp);
@@ -1431,6 +1439,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       trainingGoals: profile.trainingGoals,
       workoutGoal: profile.trainingGoals[0] ?? null,
       goalFinish: true,
+      focusAreas: [],
       specialLifeCase: 'none',
       specialLifeCaseDetail: '',
       muscleReadiness: DEFAULT_MUSCLE_READINESS,
@@ -1616,6 +1625,11 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
   }, [loaded]);
 
   /** Sets the one goal that shapes lifting workouts, and saves it once it has rendered. */
+  const saveFocusAreas = useCallback((areas: string[]) => {
+    setFocusAreas(areas);
+    setSaveRequest((n) => n + 1);
+  }, []);
+
   const confirmGoal = useCallback((goal: string) => {
     setWorkoutGoal(goal);
     setTrainingGoals([goal]);
@@ -1637,6 +1651,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       trainingGoals,
       workoutGoal,
       goalFinish,
+      focusAreas,
       specialLifeCase,
       specialLifeCaseDetail,
       activityLevel,
@@ -1725,6 +1740,8 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       workoutGoal,
       confirmGoal,
       goalFinish,
+      focusAreas,
+      saveFocusAreas,
       setGoalFinish,
       specialLifeCase,
       setSpecialLifeCase,
@@ -1832,7 +1849,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     }),
     [
       userName, userPhotoUri, dateOfBirth, heightFt, heightIn, weight, sex, bodyFat,
-      fitnessLevel, trainingGoals, workoutGoal, confirmGoal, goalFinish, specialLifeCase, specialLifeCaseDetail,
+      fitnessLevel, trainingGoals, workoutGoal, confirmGoal, goalFinish, focusAreas, saveFocusAreas, specialLifeCase, specialLifeCaseDetail,
       muscleReadiness, workoutStyle, trainingSplit, targetDuration, restBetweenSets,
       warmUp, coolDown, recovery, addCardio, coreFinisher, setCoreFinisher, appTheme, reflectWorkoutColor,
       selectedEquipment, savedGyms, effectiveTheme, saveState, loaded,

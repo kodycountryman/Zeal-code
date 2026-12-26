@@ -1269,6 +1269,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
       addCardio: ctx.addCardio,
       goal: ctx.workoutGoal,
       goalFinish: ctx.goalFinish,
+      focusAreas: ctx.focusAreas,
       specificMuscles: effectiveMuscles,
       seedOffset: seedOffset ?? 0,
       planPhase: prescription?.phase,
@@ -2325,7 +2326,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   const setBackdropColor = useBackdropColor((st) => st.set);
   useEffect(() => { setBackdropColor(currentAccent); }, [currentAccent, setBackdropColor]);
 
-  const goalLine = goalNote(workout?.goal, workout?.style ?? '');
+  const goalLine = goalNote(workout);
   const hasCardio = !!workout && showsCardio(workout, ctx.addCardio);
   if (workout) {
     __DEV__ && console.log('[WorkoutScreen] Component visibility:', {
@@ -4487,7 +4488,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
                       {totalExercises > 0 && `${totalExercises} exercises`}
                     </Text>
                   </View>
-                  {goalLine ? <Text style={[styles.workoutGoalLine, { color: colors.textSecondary }]} numberOfLines={1} testID="workout-goal-line">{goalLine}</Text> : null}
+                  {goalLine ? <Text style={[styles.workoutGoalLine, { color: colors.textSecondary }]} numberOfLines={2} testID="workout-goal-line">{goalLine}</Text> : null}
 
                 </View>
 

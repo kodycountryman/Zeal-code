@@ -96,6 +96,8 @@ export interface GeneratedWorkout {
   fixedTitle?: string;
   /** The training goal that shaped it, when one did. */
   goal?: string;
+  /** The focus areas that got more work in it. */
+  focus?: string[];
 }
 
 export interface GenerateWorkoutParams {
@@ -121,6 +123,8 @@ export interface GenerateWorkoutParams {
   goal?: string | null;
   /** False turns off the short cardio finish some goals add. */
   goalFinish?: boolean;
+  /** Up to two areas (services/focusAreas) that get a little more work on lifting days. Plan days ignore them. */
+  focusAreas?: string[];
   cacheVariantKey?: string;
   /** Away from the usual gym (services/planTrip): a library plan's fixed exercises are swapped to fit the equipment. */
   travel?: boolean;
@@ -145,10 +149,11 @@ export interface GenerateWorkoutParams {
 // ═══════════════════════════════════════════════════════
 
 import { liftingRest } from '@/services/restRules';
-import { finishMinutesFor, goalReps, goalRuleFor, type GoalRule } from '@/services/goalRules';
+import { finishMinutesFor, goalReps, goalRuleFor, goalShapesStyle, type GoalRule } from '@/services/goalRules';
+import { areaMatch, areasOnDay, cleanFocus, pickFocusLifts } from '@/services/focusAreas';
 import {
   FITTED_STYLES, WARMUP_ITEM_SECONDS, COOLDOWN_ITEM_SECONDS, RECOVERY_ITEM_SECONDS,
-  calculateSetDuration, expectedOutsideSeconds, fitSession, markRampLifts, rampCounts, sessionSeconds, type SessionClock,
+  calculateSetDuration, expectedOutsideSeconds, fitSession, focusSession, markRampLifts, rampCounts, sessionSeconds, type SessionClock,
   SHORT_SESSION_MINUTES, SHORT_WARMUP_ITEMS, SHORT_COOLDOWN_ITEMS,
 } from '@/services/sessionTime';
 import { pickCooldown, pickWarmup, type SessionMove } from '@/services/warmupCooldown';
@@ -286,6 +291,7 @@ export interface EngineParams {
   /** The user's bodyweight, for starting weights when there's no history. */
   bodyweightLbs?: number;
   goalRule?: GoalRule | null;
+  focusAreas?: string[];
 }
 
 export interface EngineWarmupItem {
@@ -330,6 +336,8 @@ export interface EngineResult {
   metconRounds: number | null;
   feedbackApplied: boolean;
   planApplied: boolean;
+  /** Focus areas that got more work. */
+  focus: string[];
   /** The split actually used (Auto resolves to Push, Pull or Legs). */
   resolvedSplit?: string;
   selectedFormat: string | null;
@@ -2134,6 +2142,7 @@ function buildHyroxSimulation(fullRace: boolean, params: EngineParams): EngineRe
     estimatedWorkingSeconds: totalSeconds,
     estimatedTotalSeconds: totalSeconds,
     targetMuscles: [],
+    focus: [],
     engineStyle: 'hyrox',
     metconFormat: simLabel,
     metconTimeCap: null,
@@ -2319,8 +2328,11 @@ export function runEngine(params: EngineParams): EngineResult {
   // An easy week takes sets out below, so nothing should move them back in.
   const volumeBiased = easyWeek ? timeValidated : applyWeeklyVolumeBias(timeValidated, s1.effectiveStyle, workBudget);
 
+  const focusAreas = areasOnDay(params.focusAreas ?? [], targetMuscles);
+  const picked = focusAreas.length ? pickFocusLifts(volumeBiased, withLoadReps, focusAreas, requiredCount) : volumeBiased;
+
   const { adjusted: fedBack, applied: feedbackApplied, volumeFactor: feedbackVolume = 1 } = stage8FeedbackAdjustment(
-    volumeBiased,
+    picked,
     params.feedbackData,
     s1.planApplied,
   );
@@ -2487,6 +2499,16 @@ export function runEngine(params: EngineParams): EngineResult {
       dropRequired: s1.effectiveDuration <= 20,
     });
   }
+  // Focus areas come last, so nothing after them evens the sets out again.
+  const refOf = (e: unknown) => (e as EngineWorkoutExercise).exerciseRef;
+  const focus = focusAreas.filter((area) => {
+    const grew = focusSession(
+      workoutExercises, targetSeconds, clock,
+      (e) => ((e as EngineWorkoutExercise).safetyTip ? null : areaMatch(refOf(e), area)),
+      (e) => focusAreas.some((a) => areaMatch(refOf(e), a) === 2),
+    );
+    return grew || picked.some((p) => !volumeBiased.includes(p) && areaMatch(p.exercise, area) === 2);
+  });
   // Fitting can change which muscles get the work, so the moves are matched to the final session.
   const prep = buildPrep(
     sessionMovesOf(workoutExercises.map((e) => ({ name: e.exerciseRef.name, sets: e.sets, exerciseRef: e.exerciseRef }))),
@@ -2529,6 +2551,7 @@ export function runEngine(params: EngineParams): EngineResult {
     metconRounds: easyRounds,
     feedbackApplied,
     planApplied: s1.planApplied,
+    focus,
     resolvedSplit: s1.effectiveSplit,
     selectedFormat,
     sessionArchitectureUsed: s1.effectiveStyle,
@@ -3323,6 +3346,7 @@ export function generateWorkout(params: GenerateWorkoutParams, prescription?: Da
     muscleReadiness: params.muscleReadiness,
     bodyweightLbs: params.bodyweightLbs,
     goalRule,
+    focusAreas: !prescription && goalShapesStyle(params.style) ? cleanFocus(params.focusAreas) : [],
   };
 
   // Cardio is built first so the lifting leaves room for it.
@@ -3369,6 +3393,7 @@ export function generateWorkout(params: GenerateWorkoutParams, prescription?: Da
   return {
     ...(prescription ? { planStamp: planStamp(params) } : {}),
     ...(goalRule && params.goal ? { goal: params.goal } : {}),
+    ...(result.focus.length ? { focus: result.focus } : {}),
     warmup: warmupItems,
     workout: workoutExercises,
     cardio: cardioItems,

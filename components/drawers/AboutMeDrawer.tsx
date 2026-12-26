@@ -19,6 +19,7 @@ import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useChangeGoal } from '@/hooks/useChangeGoal';
 import { TRAINING_GOAL_KEYS } from '@/constants/fitnessGoals';
 import { goalEffect, isTrainingGoal } from '@/services/goalRules';
+import { FOCUS_AREAS, MOST_FOCUS_AREAS } from '@/services/focusAreas';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BODY_AREAS, formatHealthDetail, parseHealthDetail, pregnancyTrimester, usesBodyAreas, type BodyArea, type HealthDetail } from '@/services/safety';
 import { drawerNative } from '@/theme/drawer';
@@ -129,6 +130,7 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
   const [localGoal, setLocalGoal] = useState<string | null>(goalNow);
   const [goalTapped, setGoalTapped] = useState(false);
   const changeGoal = useChangeGoal();
+  const [localFocus, setLocalFocus] = useState<string[]>(ctx.focusAreas);
   const [localSLC, setLocalSLC] = useState<SpecialLifeCase>(ctx.specialLifeCase);
   const [localSLCDetail, setLocalSLCDetail] = useState(ctx.specialLifeCaseDetail);
 
@@ -170,13 +172,15 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
       setLocalActivityLevel(ctx.activityLevel ?? 'moderately_active');
       setLocalGoal(goalNow);
       setGoalTapped(false);
+      setLocalFocus(ctx.focusAreas);
       setLocalSLC(ctx.specialLifeCase);
       setLocalSLCDetail(ctx.specialLifeCaseDetail);
       setOpen(null);
     }
-  }, [visible, ctx.userName, ctx.dateOfBirth, ctx.heightFt, ctx.heightIn, ctx.weight, ctx.sex, ctx.bodyFat, ctx.fitnessLevel, ctx.activityLevel, goalNow, ctx.specialLifeCase, ctx.specialLifeCaseDetail]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [visible, ctx.userName, ctx.dateOfBirth, ctx.heightFt, ctx.heightIn, ctx.weight, ctx.sex, ctx.bodyFat, ctx.fitnessLevel, ctx.activityLevel, goalNow, ctx.focusAreas, ctx.specialLifeCase, ctx.specialLifeCaseDetail]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const goalChanged = goalTapped && localGoal !== ctx.workoutGoal;
+  const focusChanged = [...localFocus].sort().join() !== [...ctx.focusAreas].sort().join();
   const hasChanges = useMemo(() => {
     const dob = parseDOB(ctx.dateOfBirth);
     return (
@@ -186,10 +190,10 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
       localWeight !== ctx.weight || localSex !== ctx.sex ||
       localBodyFat !== ctx.bodyFat || localFitnessLevel !== ctx.fitnessLevel ||
       localActivityLevel !== (ctx.activityLevel ?? 'moderately_active') ||
-      goalChanged ||
+      goalChanged || focusChanged ||
       localSLC !== ctx.specialLifeCase || localSLCDetail !== ctx.specialLifeCaseDetail
     );
-  }, [localName, localDOBDay, localDOBMonth, localDOBYear, localHFt, localHIn, localWeight, localSex, localBodyFat, localFitnessLevel, localActivityLevel, goalChanged, localSLC, localSLCDetail, ctx]);
+  }, [localName, localDOBDay, localDOBMonth, localDOBYear, localHFt, localHIn, localWeight, localSex, localBodyFat, localFitnessLevel, localActivityLevel, goalChanged, focusChanged, localSLC, localSLCDetail, ctx]);
 
   const handleCancel = useCallback(async () => {
     if (!hasChanges) { onClose(); return; }
@@ -229,9 +233,12 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
         .finally(ctx.bumpSettingsSaveVersion);
     }
     // The new health or level settings rebuild today's workout anyway, so there is nothing to offer.
-    if (goalChanged && localGoal) {
-      if (safetyChanged) ctx.confirmGoal(localGoal);
-      else void changeGoal(localGoal);
+    if (goalChanged || focusChanged) {
+      void changeGoal({
+        ...(goalChanged && localGoal ? { goal: localGoal } : {}),
+        ...(focusChanged ? { focusAreas: localFocus } : {}),
+        quiet: safetyChanged,
+      });
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     onClose();
@@ -426,6 +433,26 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
               testID={`about-goal-${g}`}
             />
           ))}
+        </GroupedSection>
+
+        <GroupedSection
+          title="Focus areas"
+          footer={localFocus.length >= MOST_FOCUS_AREAS
+            ? 'Two picked. Tap one to take it off.'
+            : 'Optional, up to two. A little more work on the lifting days that train them. Nothing else is skipped.'}
+        >
+          {FOCUS_AREAS.map((area) => {
+            const on = localFocus.includes(area);
+            return (
+              <OptionRow
+                key={area}
+                label={area}
+                selected={on}
+                onPress={() => setLocalFocus((prev) => (on ? prev.filter((a) => a !== area) : prev.length < MOST_FOCUS_AREAS ? [...prev, area] : prev))}
+                testID={`about-focus-${area}`}
+              />
+            );
+          })}
         </GroupedSection>
 
         <GroupedSection title="Health" footer={healthFooter}>

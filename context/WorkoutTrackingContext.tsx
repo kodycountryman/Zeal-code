@@ -611,6 +611,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       addCardio: ctx.addCardio,
       goal: ctx.workoutGoal,
       goalFinish: ctx.goalFinish,
+      focusAreas: ctx.focusAreas,
       specificMuscles: effectiveMuscles,
       seedOffset: 0,
       // Pass plan phase context so generation matches current training phase

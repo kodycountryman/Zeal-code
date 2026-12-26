@@ -35,7 +35,7 @@ export default function GoalCard() {
     haptic.success();
     setPicking(false);
     close();
-    void changeGoal(goal);
+    void changeGoal({ goal });
   };
 
   const show = ctx.loaded && ctx.onboardingComplete && ctx.workoutGoal === null && !asked;

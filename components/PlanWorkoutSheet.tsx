@@ -218,6 +218,7 @@ export default function PlanWorkoutSheet({ visible, targetDate, onClose }: Props
         goal: ctx.workoutGoal,
         // Warm-up and cool-down are left off here too: this is just the lifts.
         goalFinish: false,
+        focusAreas: ctx.focusAreas,
         specificMuscles: topMuscles,
         seedOffset: seedOff,
       }, undefined, hasPro);

@@ -271,6 +271,17 @@ const tlStyles = StyleSheet.create({
 // Goals that map to Pro-only styles. Strength remains the free workout-plan path.
 const PRO_GOALS = new Set(['build_muscle']);
 
+/** The plan goal closest to the goal they train to. */
+const PLAN_GOAL_FOR: Record<string, PlanGoal> = {
+  'Build Muscle': 'build_muscle',
+  'Get Stronger': 'build_strength',
+  'Tone Up': 'build_muscle',
+  'Lose Weight': 'lose_fat',
+  'Better Conditioning': 'improve_endurance',
+  'Improve Flexibility': 'improve_mobility',
+  'Sport Performance': 'build_strength',
+};
+
 export default function WorkoutPlanDrawer({ visible, onClose, editPlan, onPickTriathlon }: Props) {
   const { colors, accent } = useZealTheme();
   const ctx = useAppContext();
@@ -353,7 +364,9 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan, onPickTr
         setStep(1);
       } else {
         // New plan — reset everything
-        setStep(1); setGoal(''); setEvent('');
+        // Starts on their goal, unless that plan needs Pro.
+        const start = PLAN_GOAL_FOR[ctx.workoutGoal ?? ''];
+        setStep(1); setGoal(start && (hasPro || !PRO_GOALS.has(start)) ? start : ''); setEvent('');
         setDaysPerWeek(4); setSessionDuration(60);
         setExperience(''); setPlanLength(8);
         setRaceDate(null); setTimes(NO_TIMES);

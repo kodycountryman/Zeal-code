@@ -115,7 +115,29 @@ check(SEEDS.every((s) => {
   const [f, m] = ['female', 'male'].map((sex) => build('Tone Up', s, { sex }).workout.map((e) => `${e.name}|${e.sets}|${e.reps}|${e.rest}`).join());
   return f === m;
 }), 'the goal decides the workout, not sex: same lifts, sets, reps and rest');
-check(G.goalNote('Tone Up', 'Strength') === 'Tone Up: 8 to 15 reps, short rests' && G.goalNote('Tone Up', 'HIIT') === null && G.goalNote('Old Goal', 'Strength') === null, 'the workout says what the goal did, only when it did something');
+// ── Focus areas ─────────────────────────────────────────
+const F = req('services/focusAreas.ts');
+const LEAD = { Glutes: ['glutes', 'abductors'], Shoulders: ['front_delt', 'side_delt', 'rear_delt'], Arms: ['biceps', 'triceps', 'forearms'], Chest: ['chest', 'upper_chest', 'lower_chest'], Back: ['lats', 'upper_back', 'rhomboids', 'traps'] };
+const setsFor = (w, area) => w.workout.filter((e) => LEAD[area].includes(refOf(e)?.primary_muscles[0])).reduce((n, e) => n + e.sets, 0);
+const muscles = (w) => new Set(w.workout.flatMap((e) => refOf(e)?.primary_muscles ?? []));
+const long = [], skipped = [];
+for (const [area, style, split] of [['Glutes', 'Strength', 'Lower'], ['Glutes', 'Strength', 'Full Body'], ['Shoulders', 'Strength', 'Push Day'], ['Arms', 'Bodybuilding', 'Pull Day'], ['Chest', 'Bodybuilding', 'Push Day'], ['Back', 'Strength', 'Upper']]) {
+  const pairs = SEEDS.flatMap((s) => [undefined, 'Tone Up'].map((goal) => [build(goal, s, { style, split }), build(goal, s, { style, split, focusAreas: [area] })]));
+  const before = mean(pairs.map(([a]) => setsFor(a, area))), after = mean(pairs.map(([, b]) => setsFor(b, area)));
+  check(after >= before + 0.8, `${area} focus on a ${style} ${split} day: ${before.toFixed(1)} sets become ${after.toFixed(1)}`);
+  for (const [a, b] of pairs) {
+    if (setsFor(b, area) < setsFor(a, area)) skipped.push(`${area} ${split} lost sets`);
+    for (const m of muscles(a)) if (!muscles(b).has(m)) skipped.push(`${area} ${split} lost ${m}`);
+    if (b.estimatedDuration > 66) long.push(`${area} ${split} ${b.estimatedDuration} min`);
+  }
+}
+check(skipped.length === 0, `a focus area never drops a muscle from the day ${skipped.slice(0, 5).join(', ')}`);
+check(long.length === 0, `a focus area keeps to the chosen time ${long.slice(0, 5).join(', ')}`);
+check(SEEDS.every((s) => same(build('Tone Up', s, { split: 'Lower', focusAreas: ['Chest'] }), build('Tone Up', s, { split: 'Lower' }))), 'a day that does not train the area is unchanged');
+check(SEEDS.every((s) => same(build(undefined, s, { focusAreas: ['Glutes', 'Arms'] }, day), build(undefined, s, {}, day))), 'plan days ignore focus areas');
+check(SEEDS.every((s) => same(build(undefined, s, { style: 'HIIT', split: 'Auto', focusAreas: ['Glutes'] }), build(undefined, s, { style: 'HIIT', split: 'Auto' }))), 'other styles ignore focus areas');
+check(F.cleanFocus(['Glutes', 'Glutes', 'Nope', 'Arms', 'Chest']).join() === 'Glutes,Arms', 'at most two known areas');
+check(G.goalNote({ goal: 'Tone Up', style: 'Strength' }) === 'Tone Up: 8 to 15 reps, short rests' && G.goalNote({ goal: 'Tone Up', style: 'HIIT' }) === null && G.goalNote({ goal: 'Old Goal', style: 'Strength' }) === null && G.goalNote({ goal: 'Tone Up', focus: ['Glutes'], style: 'Strength' }) === 'Tone Up: 8 to 15 reps, short rests, extra glutes', 'the workout says what the goal did, only when it did something');
 
 console.log(failures === 0 ? '\nall goal checks passed' : `\n${failures} failed`);
 process.exit(failures === 0 ? 0 : 1);
