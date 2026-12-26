@@ -25,7 +25,9 @@ import { isDeletedRun, matchesDeletedRun, mergeDeleted, rememberDeleted } from '
 import { withElevation } from '@/services/runElevation';
 import { detectNewlyEarnedRunBadges, type RunBadge } from '@/services/runBadges';
 import { runAudioService } from '@/services/runAudioService';
-import { runCallout, NEW_RUN_CUE_STATE } from '@/services/voiceWording';
+import { runCallout, cueStateAt, NEW_RUN_CUE_STATE } from '@/services/voiceWording';
+import { losesTheRoute } from '@/services/runRecovery';
+import { notice } from '@/services/confirm';
 import { intervalEngine, type IntervalSnapshot, type IntervalSegment } from '@/services/intervalEngine';
 import { switchCue, DEFAULT_RUN_WALK, INTERVALS_DONE_CUE } from '@/services/runWalk';
 import * as Haptics from 'expo-haptics';
@@ -225,11 +227,17 @@ async function persistPreferences(prefs: RunPreferences) {
   }
 }
 
+/** What the stored copy holds, so a copy with no route can never replace one that has it. */
+let storedCopy: { id: string; points: number } | null = null;
+
 async function persistActiveRun(active: ActiveRunState | null) {
   try {
     if (active) {
+      if (losesTheRoute(storedCopy, active)) return;
+      storedCopy = { id: active.id, points: active.route.length };
       await AsyncStorage.setItem(ACTIVE_RUN_KEY, JSON.stringify(active));
     } else {
+      storedCopy = null;
       await AsyncStorage.removeItem(ACTIVE_RUN_KEY);
     }
   } catch (e) {
@@ -422,6 +430,41 @@ export const [RunProvider, useRun] = createContextHook(() => {
     }
   }, [app.newUserResetToken, resetRunData]);
 
+  /** A run found when the app opened, still waiting for Resume, Finish or Discard. */
+  const [closedRun, setClosedRun] = useState<{ id: string; summary: string; isWalk: boolean } | null>(null);
+
+  /** Bring back a run the app closed on: paused, with everything it had. */
+  const restoreRef = useRef(async (active: ActiveRunState) => {
+    storedCopy = { id: active.id, points: active.route.length };
+    await runTrackingService.restoreRun(active);
+    intervalEngine.importState(active.intervals);
+    const snap = runTrackingService.getSnapshot();
+    const seconds = runTrackingService.getElapsedSeconds();
+    const goals = active.goals;
+    targetDistanceMetersRef.current = goals?.meters ?? null;
+    setGoalMeters(goals?.meters ?? null);
+    targetSecondsRef.current = goals?.seconds ?? null;
+    setGoalSeconds(goals?.seconds ?? null);
+    targetPaceSecPerMeterRef.current = goals?.paceSecondsPerMeter ?? null;
+    setGoalPace(goals?.paceSecondsPerMeter ?? null);
+    // Cues already behind you stay quiet.
+    halfwayAnnouncedRef.current = !!goals?.meters && snap.totalDistanceMeters >= goals.meters / 2;
+    goalAnnouncedRef.current = !!goals?.meters && snap.totalDistanceMeters >= goals.meters;
+    timeGoalAnnouncedRef.current = !!goals?.seconds && seconds >= goals.seconds;
+    lastSpokenSplitRef.current = snap.splits.length;
+    runCueStateRef.current = cueStateAt(snap.totalDistanceMeters, seconds, active.splitUnit);
+    setSnapshot(snap);
+    setActiveRunId(active.id);
+    setActiveRunStartTime(active.startTime);
+    setActiveRunType(active.runType);
+    setActivePlanDayId(active.planDayId);
+    setActivePlanId(active.planId);
+    setStatus('paused');
+    setClosedRun({ id: active.id, summary: `${fmtDistance(snap.totalDistanceMeters, active.splitUnit)} in ${fmtClock(seconds)}`, isWalk: active.runType === 'walk' });
+    // The Lock Screen clock kept counting while the app was closed.
+    void updateActivity('run', { ...runActivityFields(active.runType, 'paused', active.splitUnit), runFrozen: seconds });
+  });
+
   // ─── Initial load ──────────────────────────────────────────────────────
   useEffect(() => {
     let cancelled = false;
@@ -464,13 +507,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
               return;
             }
             __DEV__ && console.log('[RunContext] Found stale active run state:', parsed.id);
-            // We don't auto-restore tracking — instead expose recoverPendingRun()
-            setActiveRunId(parsed.id);
-            setActiveRunStartTime(parsed.startTime);
-            setActiveRunType(parsed.runType);
-            setActivePlanDayId(parsed.planDayId);
-            setActivePlanId(parsed.planId);
-            setStatus('paused');
+            await restoreRef.current(parsed);
           } catch { __DEV__ && console.warn('[RunContext] Failed to parse active run state'); }
         }
       } catch (e) {
@@ -770,36 +807,32 @@ export const [RunProvider, useRun] = createContextHook(() => {
     }
   }, [status]);
 
-  // ─── Periodic active-run persistence (crash recovery) ──────────────────
+  // ─── Keeping a copy of the run, in case the app closes ─────────────────
+  // At the start, on every pause and resume, on leaving the app, and every 30 seconds.
   useEffect(() => {
-    if (status !== 'running' && status !== 'paused') return;
-    persistTimerRef.current = setInterval(() => {
-      if (!activeRunId || !activeRunStartTime) return;
-      const route = runTrackingService.getRoute();
-      const splits = runTrackingService.getSplits();
-      const active: ActiveRunState = {
-        id: activeRunId,
-        startTime: activeRunStartTime,
-        status,
-        route,
-        splits,
-        splitUnit: preferences.units,
-        pausedSeconds: runTrackingService.getPausedSeconds(),
-        pauseStartedAt: status === 'paused' ? Date.now() : null,
-        runType: activeRunType,
-        source: 'gps',
-        planDayId: activePlanDayId,
-        planId: activePlanId,
-      };
-      void persistActiveRun(active);
-    }, 30000);
+    if ((status !== 'running' && status !== 'paused') || !activeRunId || !activeRunStartTime) return;
+    const keep = () => void persistActiveRun({
+      ...runTrackingService.exportState(),
+      id: activeRunId,
+      startTime: activeRunStartTime,
+      status,
+      runType: activeRunType,
+      planDayId: activePlanDayId,
+      planId: activePlanId,
+      goals: { meters: targetDistanceMetersRef.current, seconds: targetSecondsRef.current, paceSecondsPerMeter: targetPaceSecPerMeterRef.current },
+      intervals: intervalEngine.exportState(),
+    });
+    keep();
+    persistTimerRef.current = setInterval(keep, 30000);
+    const sub = AppState.addEventListener('change', (next: AppStateStatus) => { if (next !== 'active') keep(); });
     return () => {
+      sub.remove();
       if (persistTimerRef.current) {
         clearInterval(persistTimerRef.current);
         persistTimerRef.current = null;
       }
     };
-  }, [status, activeRunId, activeRunStartTime, activeRunType, activePlanDayId, activePlanId, preferences.units]);
+  }, [status, activeRunId, activeRunStartTime, activeRunType, activePlanDayId, activePlanId, goalMeters]);
 
   // ─── Actions ───────────────────────────────────────────────────────────
 
@@ -917,13 +950,22 @@ export const [RunProvider, useRun] = createContextHook(() => {
     void runAudioService.speakRunPaused();
   }, [status]);
 
-  const resumeRun = useCallback(() => {
+  const resumeRun = useCallback(async () => {
     if (status !== 'paused') return;
+    // Brought back after the app closed: GPS is off until now.
+    const broughtBack = !runTrackingService.isWatching();
+    if (broughtBack && !(await runTrackingService.restart())) {
+      void notice('Location needed', 'Zeal+ needs location access to carry on with this run. Turn it on in Settings, then tap Resume.');
+      return;
+    }
     runTrackingService.resumeTracking();
+    setClosedRun(null);
     setStatus('running');
     autoPauseTriggeredRef.current = false;
     autoPauseDetectorRef.current.reset();
-    void updateActivity('run', { ...runActivityFields(activeRunTypeRef.current, 'running', runPrefsRef.current.units), runStart: clockStart(), runFrozen: null });
+    const fields = { ...runActivityFields(activeRunTypeRef.current, 'running', runPrefsRef.current.units), runStart: clockStart(), runFrozen: null };
+    if (broughtBack) void startActivity({ type: 'run', title: 'Active Run', subtitle: '', detail: '–', ...fields, runMode: activeRunTypeRef.current === 'walk' ? 'walk' : 'run', accentHex: app.effectiveTheme.accent });
+    else void updateActivity('run', fields);
     void runAudioService.speakRunResumed();
   }, [status]);
 
@@ -934,7 +976,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
     const sub = addRunControlListener(action => {
       __DEV__ && console.log('[RunContext] Live Activity asked to', action);
       if (action === 'pause') runControlRef.current.pauseRun();
-      else runControlRef.current.resumeRun();
+      else void runControlRef.current.resumeRun();
     });
     return () => sub.remove();
   }, []);
@@ -954,14 +996,18 @@ export const [RunProvider, useRun] = createContextHook(() => {
     if (status !== 'running' && status !== 'paused') return null;
     if (!activeRunId || !activeRunStartTime) return null;
 
+    // A run brought back and finished without resuming ended when the app closed, not now.
+    const closedAt = runTrackingService.getClosedAtMs();
     await runTrackingService.stopTracking();
+    setClosedRun(null);
 
     const route = runTrackingService.getRoute();
     const splits = runTrackingService.getSplits();
     const snap = runTrackingService.getSnapshot();
     const elapsedSeconds = runTrackingService.getElapsedSeconds();
-    const pausedSeconds = runTrackingService.getPausedSeconds();
-    const endISO = new Date().toISOString();
+    const endMs = closedAt ?? Date.now();
+    const pausedSeconds = Math.max(0, runTrackingService.getPausedSeconds() - (Date.now() - endMs) / 1000);
+    const endISO = new Date(endMs).toISOString();
 
     const distanceMeters = snap.totalDistanceMeters;
     const avgPace = distanceMeters > 0 ? elapsedSeconds / distanceMeters : 0;
@@ -1258,68 +1304,9 @@ export const [RunProvider, useRun] = createContextHook(() => {
     setActivePlanDayId(undefined);
     setActivePlanId(undefined);
     setSnapshot(null);
+    setClosedRun(null);
     setStatus('idle');
-  }, []);
-
-  /**
-   * Discard a recovered (orphaned) run from a prior crash.
-   */
-  const discardPendingRun = useCallback(async () => {
-    await persistActiveRun(null);
-    await runTrackingService.stopTracking();
-    runTrackingService.reset();
-    setActiveRunId(null);
-    setActiveRunStartTime(null);
-    setActivePlanDayId(undefined);
-    setActivePlanId(undefined);
-    setSnapshot(null);
-    setStatus('idle');
-  }, []);
-
-  /**
-   * Recover an orphaned run from a prior crash.
-   * Rehydrates the tracking service state from AsyncStorage and resumes GPS
-   * capture. Any points captured by the background task while the app was
-   * dead are merged in.
-   */
-  const recoverPendingRun = useCallback(async (): Promise<boolean> => {
-    try {
-      const activeRaw = await AsyncStorage.getItem(ACTIVE_RUN_KEY);
-      if (!activeRaw) return false;
-      const active: ActiveRunState = JSON.parse(activeRaw);
-      const startMs = new Date(active.startTime).getTime();
-
-      // Rebuild the tracking service state from persisted route + splits
-      runTrackingService.restoreState(active, startMs);
-
-      // Resume live GPS — this also re-registers the background task if
-      // permission is still granted
-      const ok = await runTrackingService.startTracking(active.splitUnit, {
-        preserveState: true,
-        preserveBackgroundBuffer: true,
-      });
-      if (!ok) {
-        __DEV__ && console.log('[RunContext] recoverPendingRun: failed to restart tracking');
-        return false;
-      }
-
-      // Drain any points the background task buffered while we were dead
-      await runTrackingService.drainBackgroundBuffer();
-
-      // Restore context state
-      setActiveRunId(active.id);
-      setActiveRunStartTime(active.startTime);
-      setActiveRunType(active.runType);
-      setActivePlanDayId(active.planDayId);
-      setActivePlanId(active.planId);
-      setStatus(active.status === 'paused' ? 'paused' : 'running');
-      autoPauseTriggeredRef.current = false;
-      autoPauseDetectorRef.current.reset();
-      return true;
-    } catch (e) {
-      __DEV__ && console.log('[RunContext] recoverPendingRun error:', e);
-      return false;
-    }
+    void endActivity('run');
   }, []);
 
   // ─── Treadmill controls ─────────────────────────────────────────────
@@ -1478,6 +1465,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
     // Persistent data
     runHistory: savedRuns,
     recoveredRun,
+    closedRun,
     runPRs,
     preferences,
     stats,
@@ -1523,10 +1511,6 @@ export const [RunProvider, useRun] = createContextHook(() => {
     applyHealthRunData,
     discardRun,
 
-    // Actions — recovery
-    discardPendingRun,
-    recoverPendingRun,
-
     // Actions — preferences & history
     updatePreferences,
     deleteRun,
@@ -1540,13 +1524,13 @@ export const [RunProvider, useRun] = createContextHook(() => {
     clearRunReminder,
   }), [
     loaded,
-    savedRuns, recoveredRun, runPRs, preferences, stats,
+    savedRuns, recoveredRun, closedRun, runPRs, preferences, stats,
     status, activeRunId, activeRunStartTime, activeRunType, activePlanDayId, activePlanId,
     liveMetrics, snapshot,
     lastSavedRun, lastNewPRs, lastNewBadges,
     intervalSnapshot, getIntervalSegments, startIntervalsNow, stopIntervalsNow, setRunGoal,
     setTreadmillSpeed, setTreadmillIncline,
-    startRun, pauseRun, resumeRun, stopRun, saveRun, importHealthRuns, applyHealthRunData, discardRun, discardPendingRun, recoverPendingRun,
+    startRun, pauseRun, resumeRun, stopRun, saveRun, importHealthRuns, applyHealthRunData, discardRun,
     updatePreferences, deleteRun, updateRun,
     saveRunTentative,
     scheduleRunReminderForDay, clearRunReminder,

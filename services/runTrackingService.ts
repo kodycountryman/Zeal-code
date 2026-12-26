@@ -5,6 +5,7 @@ import {
   Split,
   RunUnits,
   ActiveRunState,
+  PauseWindow,
   GPS_ACCURACY_THRESHOLD_METERS,
   GPS_MIN_DISTANCE_METERS,
   METERS_PER_MILE,
@@ -17,6 +18,7 @@ import {
   drainBackgroundPoints,
   setBackgroundActive,
   clearBackgroundBuffer,
+  type BufferedPoint,
 } from '@/services/runBackgroundBuffer';
 
 // ─── Math Helpers ──────────────────────────────────────────────────────────
@@ -168,6 +170,16 @@ export function simplifyRoute<T extends { latitude: number; longitude: number }>
   return result;
 }
 
+/** When this launch of the app began. */
+const LAUNCHED_AT = Date.now();
+/** Background points this close together (ms) are one unbroken stretch of running. */
+const UNBROKEN_GAP_MS = 60_000;
+
+/** True when a pause falls between two moments, so the ground between them wasn't run. */
+function pausedBetween(pauses: PauseWindow[], from: number, to: number): boolean {
+  return pauses.some((p) => p.start < to && p.end > from);
+}
+
 // ─── Run Tracking Service ──────────────────────────────────────────────────
 
 interface TrackingState {
@@ -228,6 +240,10 @@ class RunTrackingService {
   private accumulatedPausedMs: number = 0;
   /** Timestamp when current pause started, or 0 if not paused. */
   private pauseStartedMs: number = 0;
+  /** Finished pauses of this run. */
+  private pauses: PauseWindow[] = [];
+  /** Set on a run brought back after the app closed: when recording stopped. Cleared by Resume. */
+  private closedAtMs: number | null = null;
 
   // ─── Treadmill mode (no GPS — distance computed from user-entered speed) ──
   /** Active source for the current session — null when nothing is running. */
@@ -372,6 +388,8 @@ class RunTrackingService {
       this.runStartMs = Date.now();
       this.accumulatedPausedMs = 0;
       this.pauseStartedMs = 0;
+      this.pauses = [];
+      this.closedAtMs = null;
     }
     // Fresh runs abandon orphaned points. Recovery keeps the buffer so it can
     // merge samples captured while the app was suspended or relaunched.
@@ -428,21 +446,25 @@ class RunTrackingService {
     this.runStartMs = Date.now();
     this.accumulatedPausedMs = 0;
     this.pauseStartedMs = 0;
+    this.pauses = [];
+    this.closedAtMs = null;
 
     this.trackingSource = 'treadmill';
     this.treadmillSpeedMps = Math.max(0, initialSpeedMps);
     this.treadmillInclinePct = 0;
-    this.treadmillLastTickMs = Date.now();
-    this.state.isWatching = true;
-
-    // Fire the simulator at 1 Hz — distance accumulates by current speed × dt.
-    // Listeners get a snapshot every tick so the UI updates smoothly.
-    this.treadmillTimer = setInterval(() => this._onTreadmillTick(), 1000);
+    this._startTreadmillTimer();
     __DEV__ && console.log('[RunTracking] Treadmill mode started @', this.treadmillSpeedMps, 'm/s');
 
     // Emit an initial snapshot so the UI shows zeroes immediately
     this._notify();
     return true;
+  }
+
+  /** Fires once a second: distance grows by current speed × time, and listeners get a snapshot each tick. */
+  private _startTreadmillTimer(): void {
+    this.treadmillLastTickMs = Date.now();
+    this.state.isWatching = true;
+    this.treadmillTimer = setInterval(() => this._onTreadmillTick(), 1000);
   }
 
   /** Update the current treadmill speed (m/s). Distance accrual switches on the next tick. */
@@ -538,6 +560,19 @@ class RunTrackingService {
     }
   }
 
+  private async _stopBackgroundTask(): Promise<void> {
+    try {
+      const running = await Location.hasStartedLocationUpdatesAsync(RUN_TRACKING_TASK_NAME);
+      if (running) {
+        await Location.stopLocationUpdatesAsync(RUN_TRACKING_TASK_NAME);
+        __DEV__ && console.log('[RunTracking] Background task stopped');
+      }
+    } catch (e) {
+      __DEV__ && console.log('[RunTracking] Failed to stop background task:', e);
+    }
+    await setBackgroundActive(false);
+  }
+
   /**
    * Stop tracking and tear down the GPS watcher + background task. State is
    * preserved in memory until `reset()` is called.
@@ -560,18 +595,7 @@ class RunTrackingService {
     this.state.isWatching = false;
 
     // Stop the background task only if GPS was the source (no-op for treadmill)
-    if (this.trackingSource === 'gps') {
-      try {
-        const running = await Location.hasStartedLocationUpdatesAsync(RUN_TRACKING_TASK_NAME);
-        if (running) {
-          await Location.stopLocationUpdatesAsync(RUN_TRACKING_TASK_NAME);
-          __DEV__ && console.log('[RunTracking] Background task stopped');
-        }
-      } catch (e) {
-        __DEV__ && console.log('[RunTracking] Failed to stop background task:', e);
-      }
-      await setBackgroundActive(false);
-    }
+    if (this.trackingSource === 'gps') await this._stopBackgroundTask();
 
     // If currently paused, finalize the pause time so totals are accurate
     if (this.pauseStartedMs > 0) {
@@ -590,8 +614,26 @@ class RunTrackingService {
    * points so distances and splits stay consistent.
    */
   async drainBackgroundBuffer(): Promise<number> {
-    const points = await drainBackgroundPoints();
+    const buffered = await drainBackgroundPoints();
+    // The background task keeps listening through a pause. Those points aren't part of the run.
+    const points = buffered.filter((p) => !this._isPausedAt(p.timestamp));
     if (points.length === 0) return 0;
+    // Points are read in while paused too: they are from before the pause.
+    const paused = this.state.isPaused;
+    this.state.isPaused = false;
+    try {
+      return this._mergePoints(points);
+    } finally {
+      this.state.isPaused = paused;
+    }
+  }
+
+  private _isPausedAt(ms: number): boolean {
+    if (this.pauseStartedMs > 0 && ms >= this.pauseStartedMs) return true;
+    return this.pauses.some((p) => ms >= p.start && ms < p.end);
+  }
+
+  private _mergePoints(points: BufferedPoint[]): number {
     // Sort defensively by timestamp — the task may have batched points out
     // of order on some devices.
     points.sort((a, b) => a.timestamp - b.timestamp);
@@ -649,6 +691,7 @@ class RunTrackingService {
       this.state.lastAcceptedPoint = null;
 
       for (const p of accepted) {
+        this._breakAtPause(p.timestamp);
         this._onLocation({
           coords: {
             latitude: p.latitude,
@@ -668,6 +711,7 @@ class RunTrackingService {
     // Newest buffered points (those after the last route point) can flow
     // through _onLocation normally — their reference is correct.
     for (const p of newest) {
+      this._breakAtPause(p.timestamp);
       this._onLocation({
         coords: {
           latitude: p.latitude,
@@ -687,26 +731,105 @@ class RunTrackingService {
     return merged;
   }
 
+  /** Start measuring afresh after a pause, so the ground covered during it isn't counted. */
+  private _breakAtPause(ms: number): void {
+    const last = this.state.lastAcceptedPoint;
+    if (last && pausedBetween(this.pauses, last.timestamp, ms)) this.state.lastAcceptedPoint = null;
+  }
+
+  /** Everything needed to bring this run back if the app closes. */
+  exportState(): Pick<ActiveRunState, 'route' | 'splits' | 'splitUnit' | 'pausedSeconds' | 'pauseStartedAt' | 'source' | 'savedAt' | 'totals' | 'pauses' | 'treadmill'> {
+    const now = Date.now();
+    const s = this.state;
+    return {
+      route: [...s.route],
+      splits: [...s.splits],
+      splitUnit: s.splitUnit,
+      pausedSeconds: this.accumulatedPausedMs / 1000,
+      pauseStartedAt: s.isPaused ? this.pauseStartedMs || now : null,
+      source: this.trackingSource ?? 'gps',
+      savedAt: this.closedAtMs ?? now,
+      totals: {
+        distanceMeters: s.totalDistanceMeters,
+        elevationGainMeters: s.totalElevationGainMeters,
+        elevationLossMeters: s.totalElevationLossMeters,
+        sinceSplitMeters: s.distanceSinceLastSplit,
+        sinceSplitSeconds: s.durationSinceLastSplit,
+        sinceSplitElevation: s.elevationSinceLastSplit,
+      },
+      pauses: [...this.pauses],
+      ...(this.trackingSource === 'treadmill' ? { treadmill: { speedMps: this.treadmillSpeedMps, inclinePct: this.treadmillInclinePct } } : {}),
+    };
+  }
+
   /**
-   * Restore in-memory tracking state from a persisted ActiveRunState (crash
-   * recovery). After calling this, the caller should also call
-   * `startTracking()` to resume live GPS capture.
-   *
-   * Listeners are preserved; route/splits/counters are rebuilt from the
-   * persisted data so accumulated distance is correct.
+   * Bring back a run after the app closed: its route, distance, time and splits, paused from the
+   * moment recording stopped. GPS stays off until `restart()`.
    */
+  async restoreRun(active: ActiveRunState): Promise<void> {
+    this.restoreState(active, new Date(active.startTime).getTime());
+    // The background task may have recorded more than the last saved copy holds. A run that was
+    // paused has nothing to add.
+    if (active.source === 'gps' && active.status === 'running') {
+      const known = this.pauseStartedMs;
+      let last = known;
+      const more: BufferedPoint[] = [];
+      const lastRouteTs = this.state.route[this.state.route.length - 1]?.timestamp ?? 0;
+      const buffered = (await drainBackgroundPoints()).sort((a, b) => a.timestamp - b.timestamp);
+      for (const p of buffered) {
+        if (p.timestamp <= lastRouteTs || this.pauses.some((w) => p.timestamp >= w.start && p.timestamp < w.end)) continue;
+        // iOS starts the task again when the app is reopened: that isn't the run carrying on.
+        if (p.timestamp >= LAUNCHED_AT && p.timestamp - last > UNBROKEN_GAP_MS) break;
+        more.push(p);
+        last = Math.max(last, p.timestamp);
+      }
+      this.pauseStartedMs = 0;
+      this.state.isPaused = false;
+      if (more.length) this._mergePoints(more);
+      this.state.isPaused = true;
+      this.pauseStartedMs = last;
+      this.closedAtMs = last;
+    } else {
+      await clearBackgroundBuffer();
+    }
+    if (active.source === 'gps') await this._stopBackgroundTask();
+  }
+
+  /** Whether distance is being recorded (or would be, once unpaused). */
+  isWatching(): boolean {
+    return this.state.isWatching;
+  }
+
+  /** When recording stopped, for a run brought back and not yet resumed. */
+  getClosedAtMs(): number | null {
+    return this.closedAtMs;
+  }
+
+  /** Turn GPS (or the treadmill clock) back on for a run brought back after the app closed. */
+  async restart(): Promise<boolean> {
+    if (this.state.isWatching) return true;
+    if (this.trackingSource === 'treadmill') {
+      this._startTreadmillTimer();
+      return true;
+    }
+    return this.startTracking(this.state.splitUnit, { preserveState: true });
+  }
+
+  /** Rebuild the counters from a saved copy. The run comes back paused. */
   restoreState(active: ActiveRunState, startTimeMs: number): void {
     const preservedListeners = this.state.listeners;
     this.state = this._freshState(active.splitUnit);
     this.state.listeners = preservedListeners;
     this.state.route = [...active.route];
     this.state.splits = [...active.splits];
-    this.state.isPaused = active.status === 'paused';
+    this.state.isPaused = true;
+    this.pauses = [...(active.pauses ?? [])];
 
     // Recompute cumulative distance/elevation from the route
     for (let i = 1; i < this.state.route.length; i++) {
       const a = this.state.route[i - 1];
       const b = this.state.route[i];
+      if (pausedBetween(this.pauses, a.timestamp, b.timestamp)) continue;
       const d = haversineDistanceMeters(a.latitude, a.longitude, b.latitude, b.longitude);
       this.state.totalDistanceMeters += d;
       const elev = (a.altitude !== null && b.altitude !== null) ? b.altitude - a.altitude : 0;
@@ -718,15 +841,29 @@ class RunTrackingService {
     const completedSplitDistance = this.state.splits.length * splitTarget;
     this.state.distanceSinceLastSplit = Math.max(0, this.state.totalDistanceMeters - completedSplitDistance);
 
-    this.state.lastAcceptedPoint = this.state.route.length > 0
-      ? this.state.route[this.state.route.length - 1]
-      : null;
+    if (active.totals) {
+      const t = active.totals;
+      this.state.totalDistanceMeters = t.distanceMeters;
+      this.state.totalElevationGainMeters = t.elevationGainMeters;
+      this.state.totalElevationLossMeters = t.elevationLossMeters;
+      this.state.distanceSinceLastSplit = t.sinceSplitMeters;
+      this.state.durationSinceLastSplit = t.sinceSplitSeconds;
+      this.state.elevationSinceLastSplit = t.sinceSplitElevation;
+    }
 
+    const lastPoint = this.state.route[this.state.route.length - 1] ?? null;
+    this.state.lastAcceptedPoint = lastPoint;
+    // Points after a resume start afresh, so a pause since the last one means no reference point.
+    if (lastPoint && this.pauses.some((p) => p.end > lastPoint.timestamp)) this.state.lastAcceptedPoint = null;
+
+    this.trackingSource = active.source;
+    this.treadmillSpeedMps = active.treadmill?.speedMps ?? 0;
+    this.treadmillInclinePct = active.treadmill?.inclinePct ?? 0;
     this.runStartMs = startTimeMs;
     this.accumulatedPausedMs = active.pausedSeconds * 1000;
-    this.pauseStartedMs = active.status === 'paused' && active.pauseStartedAt
-      ? active.pauseStartedAt
-      : 0;
+    const stoppedAt = Math.max(active.savedAt ?? 0, lastPoint?.timestamp ?? 0) || startTimeMs;
+    this.pauseStartedMs = active.status === 'paused' && active.pauseStartedAt ? active.pauseStartedAt : stoppedAt;
+    this.closedAtMs = this.pauseStartedMs;
     __DEV__ && console.log('[RunTracking] Restored state:', this.state.route.length, 'points,', this.state.splits.length, 'splits');
   }
 
@@ -746,9 +883,12 @@ class RunTrackingService {
     if (!this.state.isPaused) return;
     this.state.isPaused = false;
     if (this.pauseStartedMs > 0) {
-      this.accumulatedPausedMs += Date.now() - this.pauseStartedMs;
+      const now = Date.now();
+      this.accumulatedPausedMs += now - this.pauseStartedMs;
+      this.pauses.push({ start: this.pauseStartedMs, end: now });
       this.pauseStartedMs = 0;
     }
+    this.closedAtMs = null;
     // Reset lastAcceptedPoint so we don't compute a huge phantom distance from
     // wherever the runner was when they paused to wherever they restart.
     this.state.lastAcceptedPoint = null;
@@ -774,6 +914,8 @@ class RunTrackingService {
     this.runStartMs = 0;
     this.accumulatedPausedMs = 0;
     this.pauseStartedMs = 0;
+    this.pauses = [];
+    this.closedAtMs = null;
     this.trackingSource = null;
     this.treadmillSpeedMps = 0;
     this.treadmillInclinePct = 0;
@@ -937,7 +1079,7 @@ class RunTrackingService {
     if (this.runStartMs === 0) return 0;
     const now = Date.now();
     let pausedMs = this.accumulatedPausedMs;
-    if (this.state.isPaused && this.pauseStartedMs > 0) {
+    if (this.pauseStartedMs > 0) {
       pausedMs += now - this.pauseStartedMs;
     }
     return Math.max(0, (now - this.runStartMs - pausedMs) / 1000);
@@ -948,7 +1090,7 @@ class RunTrackingService {
    */
   getPausedSeconds(): number {
     let pausedMs = this.accumulatedPausedMs;
-    if (this.state.isPaused && this.pauseStartedMs > 0) {
+    if (this.pauseStartedMs > 0) {
       pausedMs += Date.now() - this.pauseStartedMs;
     }
     return pausedMs / 1000;

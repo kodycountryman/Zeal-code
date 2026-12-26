@@ -93,6 +93,17 @@ const EMPTY_SNAPSHOT: IntervalSnapshot = {
 
 export type IntervalListener = (snapshot: IntervalSnapshot, advanced: boolean) => void;
 
+export interface IntervalState {
+  segments: IntervalSegment[];
+  currentIndex: number;
+  segmentStartElapsedSec: number;
+  segmentStartDistanceMeters: number;
+  lastTickElapsedSec: number;
+  lastTickDistanceMeters: number;
+  runWalk: { settings: RunWalkSettings; units: RunUnits } | null;
+  results: IntervalSplit[];
+}
+
 class IntervalEngine {
   private segments: IntervalSegment[] = [];
   private currentIndex = 0;
@@ -312,6 +323,23 @@ class IntervalEngine {
    */
   reset(): void {
     this.clear();
+    this.notify(false);
+  }
+
+  /** Where the intervals have got to, to bring back after the app closes. */
+  exportState(): IntervalState | undefined {
+    if (this.segments.length === 0) return undefined;
+    return {
+      segments: this.segments, currentIndex: this.currentIndex,
+      segmentStartElapsedSec: this.segmentStartElapsedSec, segmentStartDistanceMeters: this.segmentStartDistanceMeters,
+      lastTickElapsedSec: this.lastTickElapsedSec, lastTickDistanceMeters: this.lastTickDistanceMeters,
+      runWalk: this.runWalk, results: this.results,
+    };
+  }
+
+  importState(saved: IntervalState | undefined): void {
+    this.clear();
+    if (saved) Object.assign(this, saved, { segments: [...saved.segments], results: [...saved.results] });
     this.notify(false);
   }
 

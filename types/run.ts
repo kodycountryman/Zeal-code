@@ -6,6 +6,8 @@
  * All times/durations are stored in SECONDS internally.
  */
 
+import type { IntervalState } from '@/services/intervalEngine';
+
 // ─── Run Types ─────────────────────────────────────────────────────────────
 
 export type RunType =
@@ -141,6 +143,27 @@ export interface ActiveRunState {
   source: 'gps' | 'treadmill';
   planDayId?: string;
   planId?: string;
+  /** When this copy was written (ms). A run found after the app closed is paused from here. */
+  savedAt?: number;
+  /** Exact totals, so nothing has to be worked out again from a thinned route. */
+  totals?: RunTotals;
+  /** Finished pauses (ms), so ground covered during one never counts. */
+  pauses?: PauseWindow[];
+  treadmill?: { speedMps: number; inclinePct: number };
+  goals?: { meters: number | null; seconds: number | null; paceSecondsPerMeter: number | null };
+  /** Where the interval engine had got to. */
+  intervals?: IntervalState;
+}
+
+export interface PauseWindow { start: number; end: number }
+
+export interface RunTotals {
+  distanceMeters: number;
+  elevationGainMeters: number;
+  elevationLossMeters: number;
+  sinceSplitMeters: number;
+  sinceSplitSeconds: number;
+  sinceSplitElevation: number;
 }
 
 // ─── Run PRs ───────────────────────────────────────────────────────────────

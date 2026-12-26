@@ -29,7 +29,9 @@ The app is feature-rich; the goal now is that it looks and works the same for ev
 | 2d | **44. Finish the paywall** (planned 2026-12-22) | **ACTIVE** · Wave 1 | Two fixes must ship with the next App Store release: a used-up trial still offers 7 free days, and the price is typed in |
 | 2e | **45. Coach: a plan that changes when life does** (planned 2026-12-22) | PLANNED, 4 waves | The stand-out feature. Wave 1 also makes good on what the plan screen already says about missed days |
 | 2g | **47. Fun Mode** (owner-promoted 2026-12-23, ahead of 46) | ACTIVE, 4 waves | A second look for the whole app behind a switch in Settings; Pro, with a preview |
-| 2f | **46. Change a workout midway** (planned 2026-12-22) | PLANNED | Same idea as 45, inside one session |
+| 2h | **48. Keep a run when the app closes** (owner-promoted 2026-12-26) | BUILT, awaiting a real run | People lose real runs. Must be fixed before App Review |
+| 2i | **49. Goals that shape workouts** (owner-promoted 2026-12-26) | ACTIVE, 4 waves | Sign-up asks for a goal and nothing uses it; first weights assume a 160 lb man |
+| 2f | **46. Change a workout midway** (planned 2026-12-22) | PLANNED, after 49 | Same idea as 45, inside one session |
 | 2b | **42. First-time walkthrough (spotlight tours)** (owner-promoted 2026-12-16) | **SIGNED OFF** | New users need to be taught each tab; owner asked for it as the next phase |
 | 3 | Sign-off pass (no new work): Phase 28 guided runs, Phase 33 Health import, Phase 20B, Phase 23R voice, Phase 35 (tentative) | WAITING | Needs a real phone, outdoors for 28 |
 | 4 | 36. Remodel the finish screens and Insights (was 34) | PLANNED | Restyle once, after glass is settled |
@@ -1052,6 +1054,89 @@ Owner feedback round (2026-12-26, not Fun Mode only):
 
 Done when, per wave: its lines are true, Fun Mode off matches today's screens (before and after screenshots), `tsc`, `audit:theme`, `audit:drawers`, `audit:runs` and `test:community` pass, and the owner signs off.
 
+### Phase 48: Keep a run when the app closes
+Status: **BUILT, awaiting a real run** (2026-12-26). The bug is written up in the Parking lot under "A run is lost if the app closes in the middle of it".
+
+- [x] Reopening the app mid-run brings back the distance, time, splits and map line
+- [x] Resume restarts GPS and carries on; the gap while the app was closed is not counted as distance
+- [x] An empty run can never be saved over one that has data
+- [x] Resume, Save or Discard shows wherever the app opens, not only on one page
+- [x] The run's goal comes back too, and Home offers the run without opening the Run tab first
+
+Done when: a run closed partway comes back whole in the simulator with a simulated route, a test covers the overwrite, `audit:runs` and `tsc` pass, and the owner has tried it on a real run.
+
+Built 2026-12-26:
+- Second cause found and fixed: pausing, switching apps and coming back wiped the route (300 points became 0 in the test). Distance and map now survive it.
+- The question is "Pick up your run?" with Resume, Finish, Discard and Not Now. Finish opens the usual summary and ends the run when the app closed, not when it was reopened.
+- Running that iOS recorded while the app was closed is added. Ground covered before Resume is not.
+- Checked in the simulator on a made-up route: closed at 0.20 mi, came back with 0.31 mi in 1:30, resumed to 0.38 mi, then paused, closed, reopened and finished at 0.40 mi.
+- 13 tests in `scripts/audit/run-recovery-tests.js`, part of `audit:runs`.
+- [ ] Owner: try it on a real run (force-close the app partway, reopen, Resume)
+
+### Phase 49: Goals that shape workouts
+Status: **ACTIVE** (owner, 2026-12-26: "run automatically til all are done").
+
+Goal: two people with different goals get different workouts, on the free tier too.
+
+Checked before planning (2026-12-26):
+- The sign-up goal is saved and synced, but nothing that builds a workout reads it. 100 pairs of workouts with and without "Lose Weight", everything else fixed, were identical.
+- Sex and body weight change the suggested weights only. In the same test, exercises, sets and reps matched 100 of 100.
+- Sign-up never asks sex or weight, so everyone starts as a 160 lb man. One intermediate example: squat 190 lb for 4 reps, against 105 lb for 6 reps for a 140 lb woman.
+- About Me lets people tick several goals, from its own copy of the list.
+- The existing cardio add-on is a 20 minute block, too long for a finish.
+- The plan finder has no weight loss or toning answer, and the library has no plans written for them.
+
+Owner decisions (2026-12-26):
+- The goal shapes every lifting day (Strength, Bodybuilding, Hybrid), free and Pro. HIIT, CrossFit, Hyrox, Mobility, Pilates and set plans keep their own rules.
+- Add Tone Up and keep the six goals there now.
+- Sex and weight go on one sign-up page that can be skipped. Skipping gives lighter first weights.
+- Current users are asked once on Home. Nothing changes until they confirm.
+- Focus areas are optional, in About Me, up to two, built last.
+- Lose Weight and Tone Up get a short cardio finish, taken out of the chosen time, and it can be turned off.
+
+Draft numbers (starting point, owner to approve sample workouts in Wave 2). Rest is main lift / other big lifts / small lifts:
+
+| Goal | Main lifts | Other lifts | Rest | Finish |
+| --- | --- | --- | --- | --- |
+| Get Stronger | 3 to 6 reps | 6 to 10 | 2:30 / 2:00 / 1:00 | None |
+| Build Muscle | 6 to 10 | 8 to 15, more sets | 2:00 / 1:30 / 1:00 | None |
+| Tone Up | 8 to 12 | 10 to 15 | 1:30 / 1:15 / 0:45 | About 5 min cardio |
+| Lose Weight | 8 to 12 | 10 to 15, more supersets | 1:15 / 1:00 / 0:45 | 8 to 10 min cardio |
+| Better Conditioning | 8 to 12 | 12 to 15 | 1:00 / 1:00 / 0:45 | About 10 min cardio |
+| Improve Flexibility | As the style has it | As the style has it | As the style has it | Longer stretch |
+| Sport Performance | 3 to 6, a jump or throw first | 6 to 10 | 2:30 / 2:00 / 1:00 | None |
+
+Rules that win over the goal: health and injury limits, beginner rep floors, each lift's own safe rep range, a plan's own goal, and anything changed by hand for that day.
+
+**Wave 1: right first weights**
+- [ ] Sign-up page for sex and weight, with a line saying they set the starting weights, and Skip
+- [ ] No answer means the lighter starting weights, never the 160 lb man
+- [ ] The Home profile card doesn't ask again for what sign-up already has
+- [ ] People already signed up keep their logged weights
+
+**Wave 2: the goal builds the workout**
+- [ ] One rules file for goals (reps, sets, rest, finish), read by the workout builder everywhere a workout is made
+- [ ] A short cardio finish of 5 to 10 minutes using the equipment they have; the total stays inside the chosen time
+- [ ] Tests: goals give different workouts, the time still fits, and health limits still win
+- [ ] Sample workouts for each goal shown to the owner before moving on
+
+**Wave 3: choosing it**
+- [ ] Tone Up in sign-up and About Me, from one shared list; About Me picks one main goal
+- [ ] The one-time Home card for current users: confirm or change
+- [ ] The workout says what the goal did, in a few words ("Tone Up: 10 to 15 reps, short rests")
+- [ ] Changing the goal offers to rebuild today's workout, never one already started
+
+**Wave 4: plans and focus areas**
+- [ ] The plan finder starts from their goal, with Tone up and Lose weight as answers. Both point to the muscle and lift-and-run plans already in the library; no new plans in this phase
+- [ ] Building your own plan starts from their goal
+- [ ] Focus areas in About Me: a little more work for up to two areas, without skipping the rest of the day
+
+Copy: no promised pounds or dates, and nothing that suggests women and men need different exercises. The goal decides, not sex.
+
+Ask before Wave 1: approve mockups of the sign-up page and the Home card.
+
+Done when: the same person gets a visibly different workout for each lifting goal (side-by-side screenshots), the free tier included; a new sign-up who skips the page gets light first weights; current users see no change until they confirm; `tsc`, `audit:generation`, `audit:load`, `audit:timing`, `audit:plans`, `audit:theme` and `audit:drawers` are no worse than before; and the owner signs off.
+
 ### Apple Watch before Amazfit? (open question, 2026-12-22)
 The owner chose Amazfit first on 2026-12-18 and that stands. Suggestion to weigh before P3-1 starts: Amazfit suits the owner's own watch, but more iPhone customers are likely to wear an Apple Watch, and it talks to the phone directly with no cloud step. Both use the same plan and log contract, so P3-0 work is not wasted either way.
 
@@ -1258,7 +1343,7 @@ Done when:
 ### A fleet of earnable badges (owner asked 2026-12-13)
 - [x] **Screen freeze on Home, fixed 2026-12-23** (owner asked). Two monthly medals earned at once plus the Welcome sheet: the second medal opened while the first was closing over the sheet, iOS dropped it, and an invisible screen blocked every touch. Medals now share one screen, and medals and the Welcome sheet wait for each other
 - [x] **Today's workout changes every time the app opens, when a plan is active** (found and fixed 2026-12-26). The stored plan loading at launch was read as a new plan, which cleared the saved workout
-- [ ] **A run is lost if the app closes in the middle of it** (found 2026-12-24, there since the first run build). On reopening, the Run tab shows it paused at 0.00 mi. Resume says Tracking but never restarts GPS, and 30 seconds later the empty run is saved over the good one (133 points became 0 in the test). The Resume or Discard question that would bring it back properly sits on a page that can't show while a run is paused. The run's goal is not saved either, and Home doesn't offer the run until the Run tab has been opened once
+- [x] **A run is lost if the app closes in the middle of it** (found 2026-12-24, there since the first run build). On reopening, the Run tab shows it paused at 0.00 mi. Resume says Tracking but never restarts GPS, and 30 seconds later the empty run is saved over the good one (133 points became 0 in the test). The Resume or Discard question that would bring it back properly sits on a page that can't show while a run is paused. The run's goal is not saved either, and Home doesn't offer the run until the Run tab has been opened once **Promoted to Phase 48, 2026-12-26.**
 - [x] **Profile button on Run, fixed 2026-12-24** (owner asked). It did nothing until Train had been opened, because the drawer lived on Train. Profile, Insights, Settings and the drawers behind them now sit above the tabs, one shared set
 - [x] **Train hidden during a run, 2026-12-23** (owner asked). A live run shows Home and Run; Home's swipe to Train is off too. Train stays if a workout is also going. Community guard updated in `test:community`
 - [ ] The run summary shows the "Most climbing" record in miles (0.04 mi) instead of feet; found 2026-12-23, there before Phase 39

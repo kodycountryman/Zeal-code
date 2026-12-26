@@ -91,7 +91,7 @@ import { openProfile } from '@/services/profileSheets';
 import { runTrackingService } from '@/services/runTrackingService';
 import { prTypeLabel } from '@/services/runPRService';
 import { FONT } from '@/theme/type';
-import { askChoice, notice } from '@/services/confirm';
+import { notice } from '@/services/confirm';
 import { toast } from '@/services/toast';
 import { BRAND_ORANGE, withAlpha } from '@/theme/color';
 import { swatch } from '@/theme/palette';
@@ -671,19 +671,6 @@ function RunScreen() {
     setPostRunRating(null);
     setPostRunNotes('');
     useAdventRunWrap.getState().clear();
-  }, [run]);
-
-  const handleResumePending = useCallback(async () => {
-    askChoice('Previous Run Found', 'A run was in progress when the app closed. Would you like to resume it or discard?', [
-      { label: 'Discard', destructive: true, onPress: () => run.discardPendingRun() },
-      {
-        label: 'Resume',
-        onPress: async () => {
-          const ok = await run.recoverPendingRun();
-          if (!ok) void notice('Resume Failed', 'Could not resume the previous run. Please discard and start a new run.');
-        },
-      },
-    ]);
   }, [run]);
 
   const handlePreviewRunPlanDay = useCallback((day: DayPrescription) => {
@@ -1323,16 +1310,6 @@ function RunScreen() {
 
         <Reanimated.ScrollView ref={runScrollRef as any} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}
           onScroll={onFunScroll} scrollEventThrottle={16} onLayout={(e) => setPageHeight(e.nativeEvent.layout.height)}>
-          {/* Recovery hint if there's an orphaned run */}
-          {run.status === 'paused' && !run.snapshot && run.activeRunId && (
-            <TouchableOpacity onPress={handleResumePending} activeOpacity={0.7}>
-              <Card style={styles.recoveryCard}>
-                <PlatformIcon name="alert-triangle" size={14} color={SEMANTIC.warning} />
-                <Text style={[styles.recoveryText, { color: colors.text }]}>Previous run found — tap to resolve</Text>
-              </Card>
-            </TouchableOpacity>
-          )}
-
           {/* In Fun Mode this first part fills the screen: the week up top, the next run at the bottom. */}
           <View style={[styles.firstPart, funRoad && pageHeight > 0 && { minHeight: pageHeight - FUN_SIZE.dock + space[6] }]} pointerEvents="box-none">
           {/* The map sits behind the page; this spacer leaves its upper part showing above the plan card. */}
@@ -1702,16 +1679,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 4,
     gap: 12,
-  },
-  recoveryCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  recoveryText: {
-    fontSize: TYPE_SIZE.footnote,
-    ...FONT.medium,
-    flex: 1,
   },
   // Canonical section label (see STYLE.md § 6). Title Case, no dot prefix.
   sectionCard: {

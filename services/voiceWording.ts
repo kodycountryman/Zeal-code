@@ -63,6 +63,11 @@ export interface RunCueState {
 
 export const NEW_RUN_CUE_STATE: RunCueState = { quarters: 0, minute: 0 };
 
+/** Everything passed by this point counts as already said, for a run picked up partway. */
+export function cueStateAt(meters: number, seconds: number, units: RunUnits): RunCueState {
+  return { quarters: Math.floor(meters / (unitMeters(units) / 4)), minute: Math.floor(seconds / 60) };
+}
+
 export interface RunCueInput {
   meters: number;
   seconds: number;
