@@ -93,6 +93,10 @@ const [old] = eqd.LEGACY_COMMERCIAL_PRESETS;
 if (equipment.upgradeEquipment(old).ski_erg !== 1) fail('unedited old Commercial Gym is not upgraded', '');
 if (equipment.upgradeEquipment({ ...old, sauna: 0 }).ski_erg) fail('an edited setup was changed', '');
 if (Object.keys(equipment.normalizeEquipment(equipment.gymSelection({}))).join() !== 'bodyweight') fail('an empty saved gym is not bodyweight only', '');
+for (const key of ['bodyweight', 'custom']) {
+  const gear = Object.keys(equipment.normalizeEquipment(equipment.signUpEquipment(key, {}))).join();
+  if (gear !== 'bodyweight') fail(`sign-up "${key}" with nothing owned is not bodyweight only`, gear);
+}
 
 if (problems.size) {
   console.error(`[equipment-check] ${problems.size} problem(s):`);

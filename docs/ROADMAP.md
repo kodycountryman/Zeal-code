@@ -1176,6 +1176,8 @@ Built:
 - Code: `components/onboarding/MemberCard.tsx` (the card), `DawnArt.tsx` (its picture), `lineShapes.ts` (the shapes), tokens `dawn` and `memberCard` in `theme/brand.ts`. Tests: `npm run audit:onboarding`.
 - Not checked: Android, and a real phone.
 
+Fix (2026-12-27): picking No Equipment, or Custom with nothing ticked, saved an empty list, which reads as a commercial gym (in every build through 94). Sign-up now saves explicit bodyweight only, and so does applying an empty saved gym in Modify Workout. Checked by `npm run audit:equipment`. A profile saved before the fix can't be told apart from a full gym, so those people pick No Equipment again in Modify Workout.
+
 Done when: a new person can finish sign-up with and without a photo on a large and a small phone, everything lands in their profile, the theme and drawer audits pass, and the owner signs off.
 
 ### Apple Watch before Amazfit? (open question, 2026-12-22)

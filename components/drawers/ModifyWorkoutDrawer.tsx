@@ -23,6 +23,7 @@ import {
 import { SPLIT_TO_MUSCLES } from '@/services/engineConstants';
 import CustomSlider from '@/components/CustomSlider';
 import { ALL_EQUIPMENT_IDS } from '@/mocks/equipmentData';
+import { gymSelection } from '@/services/equipment';
 import { Drawer } from '@/components/ui';
 import { GroupedSection, ListRow, OptionRow, MenuRow } from '@/components/drawers/GroupedList';
 import { FONT, IOS_TEXT } from '@/theme/type';
@@ -230,7 +231,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
     } else {
       const gym = c.savedGyms.find(g => g.id === gymPreset);
       if (gym) {
-        c.setSelectedEquipment({ ...gym.equipment });
+        c.setSelectedEquipment(gymSelection(gym.equipment));
       } else {
         const all: Record<string, number> = {};
         ALL_EQUIPMENT_IDS.forEach(id => { all[id] = 1; });

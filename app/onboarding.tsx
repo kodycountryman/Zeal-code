@@ -27,6 +27,7 @@ import type { FitnessLevel, Sex } from '@/context/AppContext';
 import WheelPicker from '@/components/WheelPicker';
 import { UNANSWERED_BODY } from '@/constants/profileDefaults';
 import { EQUIPMENT_CATEGORIES, EQUIPMENT_SETUP_OPTIONS, type EquipmentSetupKey } from '@/mocks/equipmentData';
+import { signUpEquipment } from '@/services/equipment';
 import { TRAINING_GOAL_KEYS, type TrainingGoal as Goal } from '@/constants/fitnessGoals';
 import { goalEffect } from '@/services/goalRules';
 import { saveAvatarPhoto } from '@/services/avatarPhoto';
@@ -168,8 +169,7 @@ export default function OnboardingScreen() {
     if (saving) return;
     setSaving(true);
     try {
-      const option = EQUIPMENT_SETUP_OPTIONS.find((o) => o.key === setup);
-      const equipment = option?.equipment ?? customEquip;
+      const equipment = signUpEquipment(setup, customEquip);
 
       const answered = !bodySkipped && sex !== null;
       const body = answered ? { sex, weight } : UNANSWERED_BODY;
