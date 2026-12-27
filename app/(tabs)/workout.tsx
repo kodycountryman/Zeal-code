@@ -110,6 +110,7 @@ import { toast } from '@/services/toast';
 import { minutesLabel } from '@/utils/duration';
 import { confirm, askChoice } from '@/services/confirm';
 import PrepFocus from '@/components/PrepFocus';
+import { drawerNative } from '@/theme/drawer';
 import { themed, workoutInk, workoutAccent, workoutRadius, restTimer } from '@/theme/workout';
 import { radius } from '@/theme/shape';
 
@@ -749,9 +750,11 @@ export default function LegacyWorkoutRoute() {
 
 export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }) {
   const { colors, accent, isDark, look: themeLook } = useZealTheme();
-  // Section switch labels: the screen's fixed white, or the theme's text colors under a theme pack.
-  const tabOn = themeLook.packId ? colors.text : white(0.95);
-  const tabOff = themeLook.packId ? colors.textMuted : white(0.3);
+  // The section tab bar follows the theme: the same track as the segmented controls, white thumb on light.
+  const tabOn = colors.text;
+  const tabOff = colors.textSecondary;
+  const tabTrack = (isDark ? drawerNative.dark : drawerNative.light).segmentTrack;
+  const tabThumb = isDark ? colors.glass.controlStrong : drawerNative.light.segmentThumb;
   const ctx = useAppContext();
   const currentWorkoutTitleRef = useRef(ctx.currentWorkoutTitle);
   currentWorkoutTitleRef.current = ctx.currentWorkoutTitle;
@@ -4650,7 +4653,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
             <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(activePanel === 0 ? workoutAccent.iosRed : workoutAccent.iosBlue, 0.03) }]} />
           )}
           {/* Tab Bar — three equal segments, glass active pill */}
-          {visibleTabs.length > 1 && <View ref={tourSectionsRef} collapsable={false} style={[styles.tabBarOuter, themeLook.packId ? { backgroundColor: withAlpha(colors.background, 0.55) } : null]}>
+          {visibleTabs.length > 1 && <View ref={tourSectionsRef} collapsable={false} style={[styles.tabBarOuter, { backgroundColor: tabTrack, borderColor: colors.glass.borderSubtle }]}>
             {/* Glass pill — position measured directly from each tab's onLayout */}
             {tabItemWidth > 0 && (() => {
               const pillLeft = pillAnim.interpolate({
@@ -4660,7 +4663,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
               return (
                 <RNAnimated.View
                   pointerEvents="none"
-                  style={[styles.tabIndicator, themeLook.packId ? { backgroundColor: colors.glass.controlStrong, borderColor: colors.glass.cardBorder } : null, {
+                  style={[styles.tabIndicator, { backgroundColor: tabThumb, borderColor: colors.glass.cardBorder,
                     width: tabItemWidth,
                     transform: [{ translateX: pillLeft }],
                   }, activePanel === 0
@@ -6113,10 +6116,8 @@ const styles = StyleSheet.create({
     marginBottom: 5,
     position: 'relative' as const,
     overflow: 'hidden' as const,
-    backgroundColor: workoutInk.tabBar,
     borderRadius: workoutRadius.bar,
     borderWidth: 1,
-    borderColor: white(0.08),
   },
   tabIndicator: {
     position: 'absolute' as const,
@@ -6125,8 +6126,6 @@ const styles = StyleSheet.create({
     left: 0,
     borderRadius: workoutRadius.thumb,
     borderWidth: 1,
-    borderColor: white(0.15),
-    backgroundColor: white(0.1),
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.10,
     shadowRadius: 3,

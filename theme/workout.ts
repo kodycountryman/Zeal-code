@@ -21,8 +21,6 @@ export const workoutInk = {
   menu: { dark: withAlpha('#141414', 0.7), light: white(0.92) },
   /** The "building your workout" cover. */
   generating: { dark: withAlpha('#08080a', 0.93), light: white(0.94) },
-  /** The section tab bar. */
-  tabBar: withAlpha('#141414', 0.98),
   /** Art placeholder behind exercise animations. */
   art: ['#1a1a1a', '#0d0d0d'] as const,
   artBase: '#111111',
