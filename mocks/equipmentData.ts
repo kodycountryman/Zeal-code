@@ -346,7 +346,7 @@ export const HOME_ESSENTIALS_EQUIPMENT_PRESET: Record<string, number> = {
 
 export const EQUIPMENT_SETUP_OPTIONS: EquipmentSetupOption[] = [
   { key: 'commercial', label: 'Commercial Gym', desc: 'Machines, cables, barbells, the works', icon: 'building', equipment: COMMERCIAL_EQUIPMENT_PRESET },
-  { key: 'home_loaded', label: 'The Iron Den', desc: 'A serious home gym: barbell, rack, plates, dumbbells', icon: 'dumbbell', equipment: HOME_EQUIPMENT_PRESET },
+  { key: 'home_loaded', label: 'The Iron Den', desc: 'Home gym: barbell, rack, plates, dumbbells', icon: 'dumbbell', equipment: HOME_EQUIPMENT_PRESET },
   { key: 'home_essentials', label: 'Home Essentials', desc: 'Dumbbells, a bench, bands and a pull-up bar', icon: 'home', equipment: HOME_ESSENTIALS_EQUIPMENT_PRESET },
   { key: 'bodyweight', label: 'No Equipment', desc: 'Bodyweight only, train anywhere', icon: 'person-standing', equipment: {} },
   { key: 'custom', label: 'Custom', desc: 'Pick exactly what you have', icon: 'settings', equipment: null },

@@ -6,17 +6,15 @@ import {
   TouchableOpacity,
   Animated,
   Linking,
-  Dimensions,
-  Image,
   ActivityIndicator,
   Platform,
   ScrollView,
+  StatusBar,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { PlatformIcon } from '@/components/PlatformIcon';
-import type { AppIconName } from '@/constants/iconMap';
 import { useAppContext } from '@/context/AppContext';
 // expo-apple-authentication is a native module — dynamic-imported inside
 // handleAppleSignIn so the app still loads in Expo Go (which doesn't ship
@@ -28,21 +26,15 @@ import { communityStagingConfigured } from '@/services/communityStaging';
 import BrandButton from '@/components/ui/BrandButton';
 import { confirm, notice } from '@/services/confirm';
 import { BRAND_ORANGE, ON_ACCENT, withAlpha } from '@/theme/color';
-import { brandScreen, brandType, onDark } from '@/theme/brand';
+import { BlankCard, SHORT_SCREEN } from '@/components/onboarding/MemberCard';
+import { LOGO } from '@/components/onboarding/lineShapes';
+import { brandType, dawn, onDark } from '@/theme/brand';
 import { radius, space } from '@/theme/shape';
 import { FONT, IOS_TEXT, text } from '@/theme/type';
 
 WebBrowser.maybeCompleteAuthSession();
 
-const { width, height } = Dimensions.get('window');
-const COMPACT = height < 700;
 const OAUTH_REDIRECT_TO = 'zeal-plus://auth/callback';
-
-const BULLETS: { icon: AppIconName; text: string }[] = [
-  { icon: 'zap', text: 'Sessions built from elite coaching science' },
-  { icon: 'calendar', text: 'Streak tracking & style-colored calendar' },
-  { icon: 'trending-up', text: 'Adapts to your feedback over time' },
-];
 
 export default function LoginScreen() {
   return communityStagingConfigured ? <StagingSignIn /> : <StandardLoginScreen />;
@@ -54,7 +46,10 @@ function StandardLoginScreen() {
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
-  const logoScale = useRef(new Animated.Value(0.85)).current;
+  const { width, height } = useWindowDimensions();
+  // iPhone SE and the like: less room, so the buttons sit closer.
+  const short = height < SHORT_SCREEN;
+  const [room, setRoom] = useState(0);
   const btnScale = useRef(new Animated.Value(1)).current;
   const returnBtnScale = useRef(new Animated.Value(1)).current;
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -171,12 +166,6 @@ function StandardLoginScreen() {
         stiffness: 120,
         useNativeDriver: true,
       }),
-      Animated.spring(logoScale, {
-        toValue: 1,
-        damping: 14,
-        stiffness: 100,
-        useNativeDriver: true,
-      }),
     ]).start();
   }, []);
 
@@ -213,14 +202,10 @@ function StandardLoginScreen() {
 
   return (
     <View style={styles.root}>
-      <LinearGradient
-        colors={brandScreen.wash}
-        locations={brandScreen.washStops}
-        style={StyleSheet.absoluteFill}
-      />
-
+      <StatusBar barStyle="light-content" />
       <SafeAreaView style={styles.safe}>
         <ScrollView
+          style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           bounces={false}
@@ -232,46 +217,17 @@ function StandardLoginScreen() {
             { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
           ]}
         >
-          <View style={styles.logoBlock}>
-            <Animated.View style={[styles.logoWrap, { transform: [{ scale: logoScale }] }]}>
-              <Image
-                source={require('@/assets/images/logo-blue.png')}
-                style={styles.logoImage}
-                resizeMode="contain"
-              />
-            </Animated.View>
-
-            <Text
-              style={styles.headline}
-              numberOfLines={3}
-              adjustsFontSizeToFit
-              minimumFontScale={0.75}
-            >
-              What if every workout pushed you closer to your goal?
-            </Text>
+          {/* The card takes whatever room the words and buttons leave. */}
+          <View style={styles.card} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
+            {room > 0 && <BlankCard width={Math.min(width - space[6] * 2, 340)} height={Math.min(room, 440)} shape={LOGO} />}
           </View>
 
-          {!COMPACT && (
-            <View style={styles.bullets}>
-              {BULLETS.map(({ icon, text }, i) => (
-                <View key={i} style={styles.bulletRow}>
-                  <View style={styles.bulletIconWrap}>
-                    <PlatformIcon name={icon} size={16} color={BRAND_ORANGE} strokeWidth={2.5} />
-                  </View>
-                  <Text style={styles.bulletText} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>{text}</Text>
-                </View>
-              ))}
-            </View>
-          )}
-
-          <View style={styles.taglineBlock}>
-            <Text style={styles.taglineWord}>zeal</Text>
-            <Text style={styles.tagline}>
-              great energy or enthusiasm in pursuit of{'\n'}a cause or an objective.
-            </Text>
+          <View style={styles.words}>
+            <Text style={styles.headline} accessibilityRole="header">Training that has your name on it.</Text>
+            {!hasExistingAccount && !isGuest && !short && <Text style={styles.note}>Answer five questions and it's yours.</Text>}
           </View>
 
-          <View style={styles.bottomBlock}>
+          <View style={[styles.bottomBlock, short && styles.bottomShort]}>
             {/* A guest opening this screen is here to link an account: starting a new
                 profile ("Get Started" → onboarding resets local data) or re-entering
                 without linking would lose or skip that, so only Apple/Google show. */}
@@ -384,86 +340,33 @@ function StandardLoginScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: brandScreen.bg,
+    backgroundColor: dawn.ground,
   },
   safe: {
     flex: 1,
   },
+  // The card's glow reaches past the top of the list.
+  scroll: { overflow: 'visible' },
   scrollContent: {
     flexGrow: 1,
   },
   // flexGrow (not flex) so a short screen scrolls instead of squeezing the blocks together.
   container: {
     flexGrow: 1,
-    paddingHorizontal: 28,
+    paddingHorizontal: space[6],
     justifyContent: 'space-between',
-    paddingTop: space[2],
+    paddingTop: space[4],
     paddingBottom: space[4],
     gap: space[4],
   },
-  logoBlock: {
-    alignItems: 'center',
-    gap: space[3],
-  },
-  logoWrap: {
-    width: 140,
-    height: 80,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  logoImage: {
-    width: 140,
-    height: 80,
-  },
-  headline: {
-    ...brandType.headline,
-    color: ON_ACCENT,
-    textAlign: 'center',
-  },
-  bullets: {
-    gap: 14,
-  },
-  bulletRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
-  bulletIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.sub,
-    backgroundColor: withAlpha(BRAND_ORANGE, 0.12),
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  bulletText: {
-    flex: 1,
-    ...text.subhead,
-    color: onDark(0.75),
-    lineHeight: 22,
-  },
-  taglineBlock: {
-    alignItems: 'center',
-    gap: space[1],
-  },
-  taglineWord: {
-    ...IOS_TEXT.footnote,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: BRAND_ORANGE,
-    textTransform: 'lowercase',
-    letterSpacing: -1.2,
-  },
-  tagline: {
-    ...text.footnote,
-    color: onDark(0.35),
-    textAlign: 'center',
-    fontStyle: 'italic',
-    lineHeight: 20,
-  },
+  card: { flex: 1, minHeight: 190, alignItems: 'center', justifyContent: 'center' },
+  words: { gap: space[1] },
+  headline: { ...brandType.cardHeadline, color: dawn.ink },
+  note: { ...IOS_TEXT.callout, ...FONT.regular, color: dawn.sub },
   bottomBlock: {
     gap: space[3],
   },
+  bottomShort: { gap: space[2] },
   returnBtn: {
     borderRadius: radius.button,
     borderWidth: 1.5,
@@ -492,7 +395,7 @@ const styles = StyleSheet.create({
   },
   orText: {
     ...text.caption,
-    color: onDark(0.3),
+    color: dawn.sub,
     letterSpacing: 1,
   },
   socialBtn: {
@@ -528,7 +431,7 @@ const styles = StyleSheet.create({
   skipBtnText: {
     ...text.subhead,
     ...FONT.semibold,
-    color: onDark(0.6),
+    color: dawn.sub,
   },
   legalRow: {
     flexDirection: 'row',
@@ -539,10 +442,10 @@ const styles = StyleSheet.create({
   },
   legalText: {
     ...text.caption,
-    color: onDark(0.3),
+    color: dawn.sub,
   },
   legalDot: {
     ...text.caption,
-    color: onDark(0.2),
+    color: dawn.sub,
   },
 });

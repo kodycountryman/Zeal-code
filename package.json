@@ -18,6 +18,7 @@
     "audit:plans": "node scripts/audit/plan-check.js && node scripts/audit/plan-engine-check.js && node scripts/audit/plan-library-check.js",
     "audit:goals": "node scripts/audit/goal-tests.js",
     "audit:midway": "node scripts/audit/midway-tests.js",
+    "audit:onboarding": "node scripts/audit/onboarding-tests.js",
     "audit:timing": "node scripts/audit/timing-check.js",
     "audit:safety": "node scripts/audit/safety-check.js",
     "audit:splits": "node scripts/audit/split-check.js",

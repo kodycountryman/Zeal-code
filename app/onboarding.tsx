@@ -6,40 +6,53 @@ import {
   TouchableOpacity,
   TextInput,
   Animated,
-  ActivityIndicator,
+  Easing,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  StatusBar,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
 import { PlatformIcon } from '@/components/PlatformIcon';
-import type { AppIconName } from '@/constants/iconMap';
-import Button from '@/components/Button';
-import { useAppContext, useZealTheme } from '@/context/AppContext';
+import BrandButton from '@/components/ui/BrandButton';
+import { Face, SHORT_SCREEN, TallCard, WideCard, type CardField } from '@/components/onboarding/MemberCard';
+import { FIRST_WEIGHTS, FLAT, MOST_BEATS, READY, beats, goalShape, levelShape, setupShape } from '@/components/onboarding/lineShapes';
+import { useAppContext } from '@/context/AppContext';
 import type { FitnessLevel, Sex } from '@/context/AppContext';
 import WheelPicker from '@/components/WheelPicker';
 import { UNANSWERED_BODY } from '@/constants/profileDefaults';
 import { EQUIPMENT_CATEGORIES, EQUIPMENT_SETUP_OPTIONS, type EquipmentSetupKey } from '@/mocks/equipmentData';
-import { GOAL_ICONS, TRAINING_GOAL_KEYS, type TrainingGoal as Goal } from '@/constants/fitnessGoals';
-import { notice } from '@/services/confirm';
-import { BRAND_ORANGE, ON_ACCENT, withAlpha } from '@/theme/color';
-import { brandType } from '@/theme/brand';
+import { TRAINING_GOAL_KEYS, type TrainingGoal as Goal } from '@/constants/fitnessGoals';
+import { goalEffect } from '@/services/goalRules';
+import { saveAvatarPhoto } from '@/services/avatarPhoto';
+import { askChoice, notice } from '@/services/confirm';
+import { brandType, dawn, onDark } from '@/theme/brand';
+import { haptic } from '@/theme/motion';
 import { radius, space, circle, TOUCH_MIN, iconSize } from '@/theme/shape';
 import { FONT, IOS_TEXT, text } from '@/theme/type';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { PROFILE_SETUP_KEY } from '@/components/home/FinishProfileCard';
 
 // ─────────────────────────────────────────────────────────────────
-// Onboarding — five questions, then Home.
+// Onboarding: five questions, then Home. "Your card at sunrise".
 //
-//   1 Name   2 Goal   3 Experience   4 Sex and weight (can be skipped)
-//   5 Where you train (+ Custom equipment)
+//   1 Name (+ a photo, optional)   2 Goal   3 Experience
+//   4 Sex and weight (can be skipped)   5 Where you train (+ Custom equipment)
 //
-// One question per screen on the theme's card color, a thin progress line, and
-// a native glass Continue button on iOS 27+. Everything else (birthday, height,
-// notifications, Health) is asked later, in context, so people reach
-// Home quickly; the sensible defaults below are used until then.
+// A member card (components/onboarding) stays at the top and fills in as you
+// answer. A glowing line runs across it: your name gives it a heartbeat, your
+// goal bends it into a barbell, a flame, a flag, and every answer brings the
+// sunrise closer. On the finished card your photo is the sun. Sex and weight
+// never go on the card.
+//
+// Always dark, like Login. Everything else (birthday, height, notifications,
+// Health) is asked later, in context, so people reach Home quickly; the
+// sensible defaults below are used until then.
 // ─────────────────────────────────────────────────────────────────
 
 const DEFAULT_PROFILE = {
@@ -50,9 +63,9 @@ const DEFAULT_PROFILE = {
 };
 
 const LEVELS: { key: FitnessLevel; label: string; desc: string }[] = [
-  { key: 'beginner', label: 'Beginner', desc: 'Less than 6 months of consistent training' },
-  { key: 'intermediate', label: 'Intermediate', desc: '6 months to 2 years of consistent training' },
-  { key: 'advanced', label: 'Advanced', desc: '2+ years of serious, consistent training' },
+  { key: 'beginner', label: 'Beginner', desc: 'Less than 6 months' },
+  { key: 'intermediate', label: 'Intermediate', desc: '6 months to 2 years' },
+  { key: 'advanced', label: 'Advanced', desc: 'More than 2 years' },
 ];
 
 const SEXES: { key: Sex; label: string }[] = [
@@ -62,15 +75,24 @@ const SEXES: { key: Sex; label: string }[] = [
 ];
 const POUNDS = Array.from({ length: 321 }, (_, i) => i + 80);
 
-type Step = 'name' | 'goal' | 'level' | 'body' | 'setup' | 'custom';
+const STEPS = ['name', 'goal', 'level', 'body', 'setup'] as const;
+type Step = typeof STEPS[number] | 'photo' | 'custom';
+/** The question each extra page belongs to. */
+const PART_OF: Partial<Record<Step, typeof STEPS[number]>> = { photo: 'name', custom: 'setup' };
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "Trains at" on the card, where the answer's own name wouldn't read as a place. */
+const PLACE: Partial<Record<EquipmentSetupKey, string>> = { bodyweight: 'Anywhere', custom: 'My Own Gym' };
+const SETTLE = Easing.bezier(0.16, 1, 0.3, 1);
 
 export default function OnboardingScreen() {
   const router = useRouter();
   const ctx = useAppContext();
-  const { colors } = useZealTheme();
+  const still = useReducedMotion();
 
   const [step, setStep] = useState<Step>('name');
   const [name, setName] = useState(ctx.googlePrefill?.name ?? '');
+  // Kept aside until the end: saving it now would replace the photo of a profile this person may still go back to.
+  const [photo, setPhoto] = useState<string | null>(ctx.googlePrefill?.photoUri ?? null);
   const [goal, setGoal] = useState<Goal | null>(null);
   const [level, setLevel] = useState<FitnessLevel | null>(null);
   const [sex, setSex] = useState<Sex | null>(null);
@@ -78,28 +100,41 @@ export default function OnboardingScreen() {
   const [bodySkipped, setBodySkipped] = useState(false);
   const [setup, setSetup] = useState<EquipmentSetupKey | null>(null);
   const [customEquip, setCustomEquip] = useState<Record<string, number>>({});
-  const [generating, setGenerating] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [ready, setReady] = useState(false);
 
-  const progressAnim = useRef(new Animated.Value(0)).current;
   const contentAnim = useRef(new Animated.Value(0)).current;
+  const readyAnim = useRef(new Animated.Value(0)).current;
   const slideDir = useRef(1);
 
-  // Progress counts the five questions; the Custom picker is part of the last one.
-  const stepNumber = step === 'name' ? 1 : step === 'goal' ? 2 : step === 'level' ? 3 : step === 'body' ? 4 : 5;
+  // Progress counts the five questions; the photo and the Custom picker belong to theirs.
+  const stepNumber = STEPS.indexOf(PART_OF[step] ?? (step as typeof STEPS[number])) + 1;
+  const firstName = name.trim().split(/\s+/)[0] ?? '';
+  const called = firstName.length > 0 && firstName.length <= 14 ? firstName : null;
 
   useEffect(() => {
-    Animated.timing(progressAnim, {
-      toValue: stepNumber / 5,
-      duration: 300,
-      useNativeDriver: false,
-    }).start();
+    if (still) return;
     contentAnim.setValue(slideDir.current * 32);
-    Animated.timing(contentAnim, { toValue: 0, duration: 260, useNativeDriver: true }).start();
-  }, [step, stepNumber, progressAnim, contentAnim]);
+    Animated.timing(contentAnim, { toValue: 0, duration: 320, easing: SETTLE, useNativeDriver: true }).start();
+  }, [step, contentAnim, still]);
+
+  const letters = Math.min(MOST_BEATS, firstName.length);
+  const shape = useMemo(() => {
+    switch (step) {
+      case 'name': return beats(letters);
+      case 'photo': return FLAT;
+      case 'goal': return goal ? goalShape(goal) : FLAT;
+      case 'level': return level ? levelShape(level) : FLAT;
+      case 'body': return FIRST_WEIGHTS;
+      case 'setup': return setup ? setupShape(setup) : FLAT;
+      case 'custom': return setupShape('custom');
+    }
+  }, [step, letters, goal, level, setup]);
 
   const canContinue = useMemo(() => {
     switch (step) {
       case 'name': return name.trim().length > 0;
+      case 'photo': return true;
       case 'goal': return goal !== null;
       case 'level': return level !== null;
       case 'body': return sex !== null;
@@ -108,8 +143,30 @@ export default function OnboardingScreen() {
     }
   }, [step, name, goal, level, sex, setup]);
 
+  const pickPhoto = useCallback(async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
+      if (!result.canceled && result.assets[0]) { setPhoto(result.assets[0].uri); haptic.success(); }
+    } catch (e) {
+      __DEV__ && console.warn('[Onboarding] photo picker failed:', e);
+      void notice('Photos didn\'t open', 'You can add a photo later from your profile.');
+    }
+  }, []);
+
+  const changePhoto = useCallback(() => {
+    askChoice('Profile photo', undefined, [
+      { label: 'Choose another', onPress: () => void pickPhoto() },
+      { label: 'Remove photo', destructive: true, onPress: () => setPhoto(null) },
+    ]);
+  }, [pickPhoto]);
+
+  // Saving the profile changes the context, so `finish` calls whichever version is current by then.
+  const completeRef = useRef(ctx.completeOnboarding);
+  completeRef.current = ctx.completeOnboarding;
+
   const finish = useCallback(async () => {
-    setGenerating(true);
+    if (saving) return;
+    setSaving(true);
     try {
       const option = EQUIPMENT_SETUP_OPTIONS.find((o) => o.key === setup);
       const equipment = option?.equipment ?? customEquip;
@@ -119,10 +176,11 @@ export default function OnboardingScreen() {
 
       // Reset any previous user's data before applying this profile.
       await ctx.resetForNewUser();
+      const photoUri = photo && photo !== ctx.googlePrefill?.photoUri ? await saveAvatarPhoto(photo) : photo;
 
       ctx.saveOnboardingProfile({
         userName: name.trim(),
-        userPhotoUri: ctx.googlePrefill?.photoUri ?? null,
+        userPhotoUri: photoUri,
         dateOfBirth: DEFAULT_PROFILE.dateOfBirth,
         heightFt: DEFAULT_PROFILE.heightFt,
         heightIn: DEFAULT_PROFILE.heightIn,
@@ -142,43 +200,47 @@ export default function OnboardingScreen() {
         healthConnected: ctx.healthConnected,
       });
 
-      ctx.completeOnboarding();
       // The questions skipped here are asked later from a Home card.
       AsyncStorage.setItem(PROFILE_SETUP_KEY, JSON.stringify({ done: answered ? ['sex', 'weight'] : [] })).catch(() => {});
-      setGenerating(false);
 
-      // If RN's navigation stalls, force the replace so the user always lands on Home.
-      const safetyTimer = setTimeout(() => router.replace('/(tabs)'), 4000);
-      requestAnimationFrame(() => {
-        clearTimeout(safetyTimer);
-        router.replace('/(tabs)');
-      });
+      // Marking it complete is what lets the root layout leave this screen.
+      completeRef.current();
+      router.replace('/(tabs)');
     } catch (e) {
       console.error('[Onboarding] Failed to save profile:', e);
-      setGenerating(false);
+      setSaving(false);
       void notice('Something went wrong', "We couldn't save your profile. Please try again.");
     }
-  }, [ctx, name, goal, level, sex, weight, bodySkipped, setup, customEquip, router]);
+  }, [ctx, name, photo, goal, level, sex, weight, bodySkipped, setup, customEquip, router, saving]);
+
+  /** All answered: the sun comes up on the finished card. */
+  const showCard = useCallback(() => {
+    setReady(true);
+    haptic.success();
+    Animated.timing(readyAnim, { toValue: 1, duration: still ? 0 : 700, easing: SETTLE, useNativeDriver: true }).start();
+  }, [readyAnim, still]);
 
   const goNext = useCallback(() => {
     slideDir.current = 1;
     switch (step) {
-      case 'name': setStep('goal'); break;
+      case 'name': Keyboard.dismiss(); setStep('photo'); break;
+      case 'photo': setStep('goal'); break;
       case 'goal': setStep('level'); break;
       case 'level': setStep('body'); break;
       case 'body': setBodySkipped(false); setStep('setup'); break;
       case 'setup':
         if (setup === 'custom') setStep('custom');
-        else void finish();
+        else showCard();
         break;
-      case 'custom': void finish(); break;
+      case 'custom': showCard(); break;
     }
-  }, [step, setup, finish]);
+  }, [step, setup, showCard]);
 
   const goBack = useCallback(() => {
     slideDir.current = -1;
     switch (step) {
-      case 'goal': setStep('name'); break;
+      case 'photo': setStep('name'); break;
+      case 'goal': setStep('photo'); break;
       case 'level': setStep('goal'); break;
       case 'body': setStep('level'); break;
       case 'setup': setStep('body'); break;
@@ -192,49 +254,66 @@ export default function OnboardingScreen() {
     setStep('setup');
   }, []);
 
-  const continueLabel =
-    step === 'custom' || (step === 'setup' && setup !== 'custom') ? 'Start Training' : 'Continue';
+  const levelLabel = LEVELS.find((l) => l.key === level)?.label;
+  const setupLabel = setup && (PLACE[setup] ?? EQUIPMENT_SETUP_OPTIONS.find((o) => o.key === setup)?.label);
+  const fields: CardField[] = [
+    { label: 'Goal', value: goal, active: step === 'goal' },
+    { label: 'Level', value: levelLabel, active: step === 'level' },
+    { label: 'Trains at', value: setupLabel, active: PART_OF[step] === 'setup' || step === 'setup' },
+  ];
+  const light = (stepNumber - 1 + (step === 'photo' ? 0.8 : canContinue ? 0.6 : 0)) / 5.5;
 
-  if (generating) {
+  if (ready) {
+    const today = new Date();
     return (
-      <View style={[styles.generating, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={BRAND_ORANGE} />
-        <Text style={[styles.generatingTitle, { color: colors.text }]}>
-          Building your first workout, {name.trim()}...
-        </Text>
-        <Text style={[styles.generatingSub, { color: colors.textSecondary }]}>
-          Calibrating your personalized training engine
-        </Text>
+      <View style={styles.root}>
+        <StatusBar barStyle="light-content" />
+        <SafeAreaView style={styles.safe}>
+          <FinishedCard
+            enter={readyAnim}
+            card={(room) => (
+              <TallCard
+                height={room} name={firstName} photo={photo} shape={READY} from={light}
+                fields={[...fields.map((f) => ({ ...f, active: false })), { label: 'Member since', value: `${MONTHS[today.getMonth()]} ${today.getFullYear()}` }]}
+              />
+            )}
+          />
+          <Animated.View style={[styles.readyWords, { opacity: readyAnim }]}>
+            <Text style={styles.readyTitle} accessibilityRole="header">{called ? `It's yours, ${called}.` : "It's yours."}</Text>
+            <Text style={styles.readyNote}>Your first workout is ready.</Text>
+          </Animated.View>
+          <View style={styles.bottomBar}>
+            <BrandButton label="Start Training" onPress={() => void finish()} disabled={saving} testID="onboarding-start" />
+            {!photo && <TextButton label="Add a Photo" onPress={() => void pickPhoto()} disabled={saving} testID="onboarding-late-photo" />}
+          </View>
+        </SafeAreaView>
       </View>
     );
   }
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
+    <View style={styles.root}>
+      <StatusBar barStyle="light-content" />
       <SafeAreaView style={styles.safe}>
-        <View style={[styles.progressTrack, { backgroundColor: colors.border }]}>
-          <Animated.View
-            style={[
-              styles.progressFill,
-              { width: progressAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) },
-            ]}
-          />
-        </View>
-
         <View style={styles.navRow}>
           {step !== 'name' ? (
             <TouchableOpacity
               style={styles.backBtn}
               onPress={goBack}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               testID="onboarding-back"
+              accessibilityRole="button"
               accessibilityLabel="Back"
             >
-              <PlatformIcon name="arrow-left" size={22} color={colors.text} strokeWidth={2} />
+              <PlatformIcon name="arrow-left" size={22} color={dawn.ink} strokeWidth={2} />
             </TouchableOpacity>
           ) : (
             <View style={styles.backBtn} />
           )}
+          <Text style={styles.count} accessibilityLabel={`Question ${stepNumber} of ${STEPS.length}`}>{stepNumber} of {STEPS.length}</Text>
+        </View>
+
+        <View style={styles.card}>
+          <WideCard name={firstName} photo={photo} fields={fields} shape={shape} light={light} />
         </View>
 
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -247,7 +326,8 @@ export default function OnboardingScreen() {
               },
             ]}
           >
-            {step === 'name' && <NameStep name={name} onChange={setName} onSubmit={goNext} />}
+            {step === 'name' && <NameStep name={name} onChange={setName} onSubmit={() => { if (canContinue) goNext(); }} />}
+            {step === 'photo' && <PhotoStep who={called} photo={photo} onPress={() => (photo ? changePhoto() : void pickPhoto())} />}
             {step === 'goal' && <GoalStep value={goal} onChange={setGoal} />}
             {step === 'level' && <LevelStep value={level} onChange={setLevel} />}
             {step === 'body' && <BodyStep sex={sex} onSex={setSex} weight={weight} onWeight={setWeight} />}
@@ -256,19 +336,14 @@ export default function OnboardingScreen() {
           </Animated.View>
 
           <View style={styles.bottomBar}>
-            <Button
-              label={continueLabel}
-              onPress={goNext}
-              size="lg"
-              fullWidth
-              disabled={!canContinue}
-              testID="onboarding-continue"
-            />
-            {step === 'body' && (
-              <TouchableOpacity onPress={skipBody} style={styles.skip} activeOpacity={0.7} accessibilityRole="button" testID="onboarding-skip-body">
-                <Text style={[styles.skipText, { color: colors.textSecondary }]}>Skip</Text>
-              </TouchableOpacity>
-            )}
+            {step === 'photo' && !photo ? (<>
+              <BrandButton label="Add a Photo" onPress={() => void pickPhoto()} testID="onboarding-photo" />
+              <TextButton label="Skip for Now" onPress={goNext} testID="onboarding-skip-photo" />
+            </>) : (<>
+              <BrandButton label="Continue" onPress={goNext} disabled={!canContinue} testID="onboarding-continue" />
+              {step === 'photo' && <TextButton label="Change Photo" onPress={changePhoto} testID="onboarding-change-photo" />}
+              {step === 'body' && <TextButton label="Skip" onPress={skipBody} testID="onboarding-skip-body" />}
+            </>)}
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -278,151 +353,183 @@ export default function OnboardingScreen() {
 
 // ─── Shared pieces ───────────────────────────────────────────────
 
+/** iPhone SE and the like: the card, the question and the button share very little room, so everything sits closer. */
+const useShortScreen = () => useWindowDimensions().height < SHORT_SCREEN;
+
+/** The quiet second choice under the big button. */
+function TextButton({ label, onPress, disabled, testID }: { label: string; onPress: () => void; disabled?: boolean; testID: string }) {
+  return (
+    <TouchableOpacity onPress={onPress} disabled={disabled} style={styles.textButton} activeOpacity={0.7} accessibilityRole="button" testID={testID}>
+      <Text style={styles.textButtonLabel}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+/** Gives the finished card whatever room the words and buttons leave, and lifts it into place. */
+function FinishedCard({ enter, card }: { enter: Animated.Value; card: (room: number) => React.ReactNode }) {
+  const [room, setRoom] = useState(0);
+  return (
+    <Animated.View
+      onLayout={(e) => setRoom(e.nativeEvent.layout.height)}
+      style={[styles.finished, {
+        opacity: enter.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: 'clamp' }),
+        transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [28, 0] }) }, { scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }],
+      }]}
+    >
+      {room > 0 && card(room)}
+    </Animated.View>
+  );
+}
+
+function StepPage({ children }: { children: React.ReactNode }) {
+  return <View style={[styles.step, useShortScreen() && styles.stepShort]}>{children}</View>;
+}
+
+/** An answer as a pill, for short words that can share a line. */
+function Pill({ label, selected, onPress, tight }: { label: string; selected: boolean; onPress: () => void; tight?: boolean }) {
+  return (
+    <TouchableOpacity
+      style={[styles.pill, tight && styles.pillTight, selected && styles.pillPicked]}
+      onPress={() => { haptic.select(); onPress(); }}
+      activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+    >
+      <Text style={[styles.pillLabel, selected && styles.pillLabelPicked]}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
 function Heading({ title, subtitle }: { title: string; subtitle?: string }) {
-  const { colors } = useZealTheme();
   return (
     <View style={styles.heading}>
-      <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
-      {subtitle ? <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text> : null}
+      <Text style={styles.title} accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>{title}</Text>
+      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
     </View>
   );
 }
 
-/** A selectable row/card: the theme's card color, an accent ring and a check when chosen. */
-function ChoiceCard({
-  selected, onPress, children, style,
-}: {
-  selected: boolean;
-  onPress: () => void;
-  children: React.ReactNode;
-  style?: object;
-}) {
-  const { colors } = useZealTheme();
+/** One answer: big words on the dark ground, lit when picked. */
+function Answer({ label, note, selected, onPress }: { label: string; note?: string; selected: boolean; onPress: () => void }) {
   return (
     <TouchableOpacity
-      style={[
-        styles.choice,
-        { backgroundColor: colors.card, borderColor: selected ? BRAND_ORANGE : 'transparent' },
-        style,
-      ]}
-      onPress={onPress}
-      activeOpacity={0.8}
+      style={[styles.answer, selected && styles.answerPicked]}
+      onPress={() => { haptic.select(); onPress(); }}
+      activeOpacity={0.7}
       accessibilityRole="button"
       accessibilityState={{ selected }}
     >
-      {children}
+      <View style={styles.flex}>
+        <Text style={styles.answerLabel}>{label}</Text>
+        {note ? <Text style={styles.answerNote}>{note}</Text> : null}
+      </View>
+      {selected && <PlatformIcon name="check" size={iconSize.md} color={dawn.line} strokeWidth={3} />}
     </TouchableOpacity>
   );
+}
+
+function Answers({ children }: { children: React.ReactNode }) {
+  return <ScrollView style={styles.flex} contentContainerStyle={styles.answers} showsVerticalScrollIndicator={false} alwaysBounceVertical={false}>{children}</ScrollView>;
 }
 
 // ─── Steps ───────────────────────────────────────────────────────
 
 function NameStep({ name, onChange, onSubmit }: { name: string; onChange: (v: string) => void; onSubmit: () => void }) {
-  const { colors } = useZealTheme();
+  const short = useShortScreen();
   return (
-    <View style={styles.step}>
-      <Heading title="What should we call you?" subtitle="We'll use this to personalize your experience." />
+    <StepPage>
+      <Heading title="What should we call you?" />
       <TextInput
-        style={[styles.nameInput, { backgroundColor: colors.card, color: colors.text }]}
+        style={[styles.nameInput, short && styles.nameInputShort]}
         placeholder="First name"
-        placeholderTextColor={colors.textSecondary}
+        placeholderTextColor={onDark(0.5)}
+        accessibilityLabel="First name"
         value={name}
         onChangeText={onChange}
         returnKeyType="next"
+        submitBehavior="submit"
         onSubmitEditing={onSubmit}
         autoFocus
         autoCapitalize="words"
         autoCorrect={false}
-        selectionColor={BRAND_ORANGE}
+        keyboardAppearance="dark"
+        maxLength={40}
+        selectionColor={dawn.line}
       />
-    </View>
+    </StepPage>
   );
 }
 
-function GoalStep({ value, onChange }: { value: Goal | null; onChange: (v: Goal) => void }) {
-  const { colors } = useZealTheme();
+function PhotoStep({ who, photo, onPress }: { who: string | null; photo: string | null; onPress: () => void }) {
+  const size = useShortScreen() ? 132 : 168;
   return (
-    <View style={styles.step}>
-      <Heading title="What's your main goal?" subtitle="It shapes your workouts. You can change it any time." />
-      <View style={styles.goalGrid}>
-        {TRAINING_GOAL_KEYS.map((g) => {
-          const selected = value === g;
-          return (
-            <ChoiceCard key={g} selected={selected} onPress={() => onChange(g)} style={styles.goalCard}>
-              <PlatformIcon name={GOAL_ICONS[g]} size={26} color={selected ? BRAND_ORANGE : colors.textSecondary} strokeWidth={2} />
-              <Text style={[styles.goalLabel, { color: colors.text }]}>{g}</Text>
-            </ChoiceCard>
-          );
-        })}
-      </View>
-    </View>
+    <ScrollView style={styles.flex} contentContainerStyle={styles.photoStep} showsVerticalScrollIndicator={false} alwaysBounceVertical={false}>
+      <TouchableOpacity onPress={onPress} activeOpacity={0.8} style={styles.photo} accessibilityRole="button" accessibilityLabel={photo ? 'Change your photo' : 'Add a photo'}>
+        <Face size={size} uri={photo} ring={photo ? dawn.line : onDark(0.35)} ringWidth={photo ? 3 : 2} />
+      </TouchableOpacity>
+      <Heading
+        title={photo ? (who ? `Looking good, ${who}` : 'Looking good') : 'Put a face on your card'}
+        subtitle={photo ? 'You can change it any time.' : 'Optional. You can add or change it any time.'}
+      />
+    </ScrollView>
+  );
+}
+
+const sentence = (words: string) => (words ? `${words[0].toUpperCase()}${words.slice(1)}.` : '');
+
+function GoalStep({ value, onChange }: { value: Goal | null; onChange: (v: Goal) => void }) {
+  const short = useShortScreen();
+  return (
+    <StepPage>
+      <Heading
+        title="What's your main goal?"
+        subtitle={value ? sentence(goalEffect(value)) : 'It shapes every workout you get.'}
+      />
+      <ScrollView style={styles.flex} contentContainerStyle={[styles.pills, short && styles.pillsShort]} showsVerticalScrollIndicator={false} alwaysBounceVertical={false}>
+        {TRAINING_GOAL_KEYS.map((g) => <Pill key={g} label={g} selected={value === g} onPress={() => onChange(g)} />)}
+      </ScrollView>
+    </StepPage>
   );
 }
 
 function LevelStep({ value, onChange }: { value: FitnessLevel | null; onChange: (v: FitnessLevel) => void }) {
-  const { colors } = useZealTheme();
   return (
-    <View style={styles.step}>
-      <Heading title="What's your experience level?" subtitle="This sets how hard your first workouts are." />
-      <View style={styles.list}>
-        {LEVELS.map((l) => (
-          <ChoiceCard key={l.key} selected={value === l.key} onPress={() => onChange(l.key)}>
-            <View style={styles.flex}>
-              <Text style={[styles.choiceTitle, { color: colors.text }]}>{l.label}</Text>
-              <Text style={[styles.choiceDesc, { color: colors.textSecondary }]}>{l.desc}</Text>
-            </View>
-            {value === l.key && <PlatformIcon name="check" size={iconSize.md} color={BRAND_ORANGE} strokeWidth={3} />}
-          </ChoiceCard>
-        ))}
-      </View>
-    </View>
+    <StepPage>
+      <Heading title="What's your experience?" subtitle="It sets how hard you start." />
+      <Answers>
+        {LEVELS.map((l) => <Answer key={l.key} label={l.label} note={l.desc} selected={value === l.key} onPress={() => onChange(l.key)} />)}
+      </Answers>
+    </StepPage>
   );
 }
 
 function BodyStep({ sex, onSex, weight, onWeight }: { sex: Sex | null; onSex: (v: Sex) => void; weight: number; onWeight: (v: number) => void }) {
-  const { colors } = useZealTheme();
+  const short = useShortScreen();
   return (
-    <View style={styles.step}>
-      <Heading title="Set your starting weights" subtitle="Your sex and weight set the first weights we suggest. After that, we go by what you lift." />
-      <View style={styles.list}>
-        {SEXES.map((s) => (
-          <ChoiceCard key={s.key} selected={sex === s.key} onPress={() => onSex(s.key)}>
-            <Text style={[styles.choiceTitle, styles.flex, { color: colors.text }]}>{s.label}</Text>
-            {sex === s.key && <PlatformIcon name="check" size={iconSize.md} color={BRAND_ORANGE} strokeWidth={3} />}
-          </ChoiceCard>
-        ))}
-      </View>
-      <View style={[styles.weightCard, { backgroundColor: colors.card }]}>
-        <Text style={[styles.choiceTitle, styles.flex, { color: colors.text }]}>Weight</Text>
-        <WheelPicker values={POUNDS} selectedValue={weight} onValueChange={onWeight} formatValue={(v) => `${v} lb`} width={130} textColor={colors.text} />
-      </View>
-    </View>
+    <StepPage>
+      <Heading title="Set your starting weights" subtitle="Your sex and weight only set your first weights. They never show on your card." />
+      <Answers>
+        {/* On a small screen the three share one line, so the weight wheel is in sight. */}
+        {short
+          ? <View style={styles.pillRow}>{SEXES.map((s) => <Pill key={s.key} tight label={s.label} selected={sex === s.key} onPress={() => onSex(s.key)} />)}</View>
+          : SEXES.map((s) => <Answer key={s.key} label={s.label} selected={sex === s.key} onPress={() => onSex(s.key)} />)}
+        <View style={styles.weightRow}>
+          <Text style={[styles.answerLabel, styles.flex]}>Weight</Text>
+          <WheelPicker values={POUNDS} selectedValue={weight} onValueChange={onWeight} formatValue={(v) => `${v} lb`} width={130} textColor={dawn.ink} mutedColor={dawn.sub} accentColor={dawn.line} bgColor={dawn.ground} />
+        </View>
+      </Answers>
+    </StepPage>
   );
 }
 
 function SetupStep({ value, onChange }: { value: EquipmentSetupKey | null; onChange: (v: EquipmentSetupKey) => void }) {
-  const { colors } = useZealTheme();
   return (
-    <View style={styles.step}>
-      <Heading title="Where do you train?" subtitle="We'll build workouts around what you actually have." />
-      <View style={styles.list}>
-        {EQUIPMENT_SETUP_OPTIONS.map((o) => {
-          const selected = value === o.key;
-          return (
-            <ChoiceCard key={o.key} selected={selected} onPress={() => onChange(o.key)}>
-              <View style={[styles.iconWrap, { backgroundColor: selected ? withAlpha(BRAND_ORANGE, 0.13) : colors.background }]}>
-                <PlatformIcon name={o.icon} size={20} color={selected ? BRAND_ORANGE : colors.textSecondary} strokeWidth={2} />
-              </View>
-              <View style={styles.flex}>
-                <Text style={[styles.choiceTitle, { color: colors.text }]}>{o.label}</Text>
-                <Text style={[styles.choiceDesc, { color: colors.textSecondary }]} numberOfLines={2}>{o.desc}</Text>
-              </View>
-              {selected && <PlatformIcon name="check" size={iconSize.md} color={BRAND_ORANGE} strokeWidth={3} />}
-            </ChoiceCard>
-          );
-        })}
-      </View>
-    </View>
+    <StepPage>
+      <Heading title="Where do you train?" subtitle="Workouts are built around what you have." />
+      <Answers>
+        {EQUIPMENT_SETUP_OPTIONS.map((o) => <Answer key={o.key} label={o.label} note={o.desc} selected={value === o.key} onPress={() => onChange(o.key)} />)}
+      </Answers>
+    </StepPage>
   );
 }
 
@@ -432,31 +539,32 @@ function CustomEquipmentStep({
   value: Record<string, number>;
   onChange: (v: Record<string, number>) => void;
 }) {
-  const { colors } = useZealTheme();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const total = Object.values(value).filter((v) => v > 0).length;
 
   return (
-    <View style={styles.step}>
+    <StepPage>
       <Heading
         title="What do you have?"
         subtitle={total > 0 ? `${total} item${total !== 1 ? 's' : ''} selected` : 'Tap a category, then tick your equipment.'}
       />
-      <ScrollView style={styles.flex} showsVerticalScrollIndicator={false} contentContainerStyle={styles.customList}>
+      <ScrollView style={styles.flex} showsVerticalScrollIndicator={false} contentContainerStyle={styles.answers}>
         {EQUIPMENT_CATEGORIES.map((cat) => {
           const selectedInCat = cat.items.filter((i) => (value[i.id] ?? 0) > 0).length;
           const open = expanded[cat.id] ?? false;
           return (
-            <View key={cat.id} style={[styles.category, { backgroundColor: colors.card }]}>
+            <View key={cat.id} style={styles.category}>
               <TouchableOpacity
                 style={styles.categoryHeader}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: open }}
                 onPress={() => setExpanded((p) => ({ ...p, [cat.id]: !p[cat.id] }))}
                 activeOpacity={0.7}
               >
-                <Text style={[styles.categoryName, { color: colors.text }]}>{cat.name}</Text>
+                <Text style={styles.categoryName}>{cat.name}</Text>
                 <View style={styles.categoryRight}>
                   {selectedInCat > 0 && <Text style={styles.categoryCount}>{selectedInCat}</Text>}
-                  <PlatformIcon name={open ? 'chevron-up' : 'chevron-down'} size={17} color={colors.textSecondary} />
+                  <PlatformIcon name={open ? 'chevron-up' : 'chevron-down'} size={17} color={dawn.sub} />
                 </View>
               </TouchableOpacity>
               {open && cat.items.map((item) => {
@@ -464,13 +572,15 @@ function CustomEquipmentStep({
                 return (
                   <TouchableOpacity
                     key={item.id}
-                    style={[styles.itemRow, { borderTopColor: colors.border }]}
-                    onPress={() => onChange({ ...value, [item.id]: on ? 0 : 1 })}
+                    style={styles.itemRow}
+                    onPress={() => { haptic.select(); onChange({ ...value, [item.id]: on ? 0 : 1 }); }}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: on }}
                     activeOpacity={0.6}
                   >
-                    <Text style={[styles.itemName, { color: on ? colors.text : colors.textSecondary }]}>{item.name}</Text>
-                    <View style={[styles.checkbox, { borderColor: on ? BRAND_ORANGE : colors.border, backgroundColor: on ? BRAND_ORANGE : 'transparent' }]}>
-                      {on && <PlatformIcon name="check" size={12} color={ON_ACCENT} strokeWidth={3} />}
+                    <Text style={[styles.itemName, { color: on ? dawn.ink : dawn.sub }]}>{item.name}</Text>
+                    <View style={[styles.checkbox, { borderColor: on ? dawn.line : onDark(0.3), backgroundColor: on ? dawn.line : 'transparent' }]}>
+                      {on && <PlatformIcon name="check" size={12} color={dawn.onLine} strokeWidth={3} />}
                     </View>
                   </TouchableOpacity>
                 );
@@ -479,72 +589,66 @@ function CustomEquipmentStep({
           );
         })}
       </ScrollView>
-    </View>
+    </StepPage>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
+  root: { flex: 1, backgroundColor: dawn.ground },
   safe: { flex: 1 },
   flex: { flex: 1 },
-  progressTrack: { height: 2 },
-  progressFill: { height: 2, backgroundColor: BRAND_ORANGE },
-  navRow: { height: TOUCH_MIN, paddingHorizontal: space[4], justifyContent: 'center' },
-  backBtn: { width: 36, height: 36, alignItems: 'flex-start', justifyContent: 'center' },
-  step: { flex: 1, paddingHorizontal: space[5], paddingTop: space[1], gap: space[6] },
-  heading: { gap: space[2] },
-  title: brandType.question,
-  subtitle: { ...IOS_TEXT.callout, lineHeight: 22, ...FONT.regular },
-  nameInput: { height: 58, borderRadius: radius.group, paddingHorizontal: 18, fontSize: IOS_TEXT.title3.fontSize, ...FONT.medium },
-  list: { gap: 10 },
-  choice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    padding: space[4],
-    borderRadius: radius.group,
-    borderWidth: 1.5,
-  },
-  choiceTitle: text.headline,
-  choiceDesc: { ...text.subhead, marginTop: 2 },
-  iconWrap: { ...circle(42), alignItems: 'center', justifyContent: 'center' },
-  goalGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  goalCard: {
-    width: '48%',
-    flexGrow: 1,
-    flexDirection: 'column',
-    alignItems: 'flex-start',
-    gap: 14,
-    paddingVertical: 18,
-  },
-  goalLabel: { ...IOS_TEXT.callout, ...FONT.semibold },
-  customList: { gap: 10, paddingBottom: space[4] },
-  category: { borderRadius: radius.group, overflow: 'hidden' },
+  navRow: { height: TOUCH_MIN, paddingHorizontal: space[3], flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  backBtn: { width: TOUCH_MIN, height: TOUCH_MIN, alignItems: 'center', justifyContent: 'center' },
+  count: { ...text.subhead, ...FONT.medium, color: dawn.ink, paddingRight: space[2], fontVariant: ['tabular-nums'] },
+  card: { alignItems: 'center', paddingTop: space[2] },
+  step: { flex: 1, paddingTop: space[5], gap: space[3] },
+  stepShort: { paddingTop: space[3], gap: space[1] },
+  photoStep: { paddingTop: space[6], gap: space[5], paddingBottom: space[3] },
+  photo: { alignSelf: 'center' },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] + 2, paddingHorizontal: space[6], paddingBottom: space[3] },
+  pill: { minHeight: TOUCH_MIN, justifyContent: 'center', paddingHorizontal: space[4], paddingVertical: space[2], borderRadius: radius.pill, borderWidth: 1.5, borderColor: dawn.outline },
+  pillsShort: { gap: space[2], paddingTop: space[1], paddingBottom: space[1] },
+  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], paddingHorizontal: space[3], paddingVertical: space[1] },
+  pillTight: { paddingHorizontal: space[3] },
+  pillPicked: { backgroundColor: dawn.line, borderColor: dawn.line },
+  pillLabel: { ...IOS_TEXT.callout, ...FONT.semibold, color: dawn.ink },
+  pillLabelPicked: { color: dawn.onLine },
+  heading: { gap: space[2], paddingHorizontal: space[6] },
+  title: { ...brandType.question, color: dawn.ink },
+  subtitle: { ...IOS_TEXT.callout, lineHeight: 22, ...FONT.regular, color: dawn.sub },
+  nameInput: { ...brandType.nameEntry, color: dawn.ink, paddingHorizontal: space[6], paddingVertical: space[2] },
+  nameInputShort: { paddingVertical: space[1] },
+  answers: { paddingHorizontal: space[3], paddingBottom: space[3] },
+  answer: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[3], paddingVertical: space[2], borderRadius: radius.group },
+  answerPicked: { backgroundColor: dawn.picked },
+  answerLabel: { ...brandType.answer, color: dawn.ink },
+  answerNote: { ...text.subhead, color: dawn.sub },
+  weightRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[3], marginTop: space[2], borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: dawn.rule },
+  category: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: dawn.rule },
   categoryHeader: {
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: space[4],
-    paddingVertical: 15,
+    paddingHorizontal: space[3],
   },
-  categoryName: { ...IOS_TEXT.callout, ...FONT.semibold },
+  categoryName: { ...brandType.answer, color: dawn.ink },
   categoryRight: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
-  categoryCount: { ...text.subhead, color: BRAND_ORANGE, ...FONT.semibold },
+  categoryCount: { ...text.subhead, color: dawn.line, ...FONT.semibold },
   itemRow: {
+    minHeight: TOUCH_MIN,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: space[4],
-    paddingVertical: 13,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: space[3],
   },
-  itemName: { ...text.subhead, flex: 1, paddingRight: space[3] },
+  itemName: { ...IOS_TEXT.callout, ...FONT.regular, flex: 1, paddingRight: space[3] },
   checkbox: { ...circle(22), borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  weightCard: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[4], borderRadius: radius.group, overflow: 'hidden' },
-  skip: { height: TOUCH_MIN, alignItems: 'center', justifyContent: 'center' },
-  skipText: { ...text.subhead, ...FONT.semibold },
-  bottomBar: { paddingHorizontal: space[5], paddingTop: space[2], paddingBottom: space[3] },
-  generating: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 32 },
-  generatingTitle: { ...text.title, textAlign: 'center' },
-  generatingSub: { ...text.subhead, textAlign: 'center' },
+  textButton: { height: TOUCH_MIN, alignItems: 'center', justifyContent: 'center' },
+  textButtonLabel: { ...IOS_TEXT.callout, ...FONT.semibold, color: dawn.ink },
+  bottomBar: { paddingHorizontal: space[6], paddingTop: space[2], paddingBottom: space[3] },
+  finished: { flex: 1, alignItems: 'center', justifyContent: 'center', marginTop: space[4], marginBottom: space[5] },
+  readyWords: { paddingHorizontal: space[6], gap: space[1], paddingBottom: space[5] },
+  readyTitle: { ...brandType.cardHeadline, color: dawn.ink },
+  readyNote: { ...IOS_TEXT.body, ...FONT.regular, color: dawn.sub },
 });

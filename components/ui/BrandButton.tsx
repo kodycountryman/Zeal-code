@@ -1,17 +1,18 @@
-// SHARED UI: used by 2 screens (Login, walkthrough). The big orange gradient button of the first-run
+// SHARED UI: used by 3 screens (Login, onboarding, walkthrough). The big orange gradient button of the first-run
 // screens. Edit here to change it everywhere. Tokens live in theme/.
 import React from 'react';
 import { Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ON_ACCENT } from '@/theme/color';
-import { brandScreen } from '@/theme/brand';
+import { brandScreen, dawn } from '@/theme/brand';
 import { radius } from '@/theme/shape';
 import { text, FONT } from '@/theme/type';
 
-export default function BrandButton({ label, onPress, testID }: { label: string; onPress: () => void; testID?: string }) {
+export default function BrandButton({ label, onPress, testID, disabled }: { label: string; onPress: () => void; testID?: string; disabled?: boolean }) {
   return (
     <TouchableOpacity
-      style={styles.button}
+      style={[styles.button, disabled && styles.off]}
+      disabled={disabled}
+      accessibilityState={{ disabled: !!disabled }}
       onPress={onPress}
       activeOpacity={0.88}
       accessibilityRole="button"
@@ -27,5 +28,6 @@ export default function BrandButton({ label, onPress, testID }: { label: string;
 const styles = StyleSheet.create({
   button: { borderRadius: radius.button, overflow: 'hidden' },
   fill: { height: brandScreen.buttonHeight, alignItems: 'center', justifyContent: 'center' },
-  label: { ...text.headline, ...FONT.bold, color: ON_ACCENT, letterSpacing: 0.3 },
+  off: { opacity: 0.35 },
+  label: { ...text.headline, ...FONT.bold, color: dawn.onLine, letterSpacing: 0.3 },
 });

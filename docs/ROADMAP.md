@@ -30,8 +30,9 @@ The app is feature-rich; the goal now is that it looks and works the same for ev
 | 2e | **45. Coach: a plan that changes when life does** (planned 2026-12-22) | PLANNED, 4 waves | The stand-out feature. Wave 1 also makes good on what the plan screen already says about missed days |
 | 2g | **47. Fun Mode** (owner-promoted 2026-12-23, ahead of 46) | ACTIVE, 4 waves | A second look for the whole app behind a switch in Settings; Pro, with a preview |
 | 2h | **48. Keep a run when the app closes** (owner-promoted 2026-12-26) | BUILT, awaiting a real run | People lose real runs. Must be fixed before App Review |
-| 2i | **49. Goals that shape workouts** (owner-promoted 2026-12-26) | ACTIVE, 4 waves | Sign-up asks for a goal and nothing uses it; first weights assume a 160 lb man |
-| 2f | **46. Change a workout midway** (planned 2026-12-22) | PLANNED, after 49 | Same idea as 45, inside one session |
+| 2i | **49. Goals that shape workouts** (owner-promoted 2026-12-26) | BUILT, awaiting sign-off | Sign-up asks for a goal and nothing uses it; first weights assume a 160 lb man |
+| 2j | **50. Sign-up redesign: your card at sunrise** (owner-promoted 2026-12-26) | BUILT, awaiting sign-off | First thing anyone sees; owner asked for something themed and premium |
+| 2f | **46. Change a workout midway** (planned 2026-12-22) | BUILT, awaiting sign-off | Same idea as 45, inside one session |
 | 2b | **42. First-time walkthrough (spotlight tours)** (owner-promoted 2026-12-16) | **SIGNED OFF** | New users need to be taught each tab; owner asked for it as the next phase |
 | 3 | Sign-off pass (no new work): Phase 28 guided runs, Phase 33 Health import, Phase 20B, Phase 23R voice, Phase 35 (tentative) | WAITING | Needs a real phone, outdoors for 28 |
 | 4 | 36. Remodel the finish screens and Insights (was 34) | PLANNED | Restyle once, after glass is settled |
@@ -1081,7 +1082,7 @@ Built 2026-12-26:
 - [ ] Owner: try it on a real run (force-close the app partway, reopen, Resume)
 
 ### Phase 49: Goals that shape workouts
-Status: **ACTIVE** (owner, 2026-12-26: "run automatically til all are done").
+Status: **BUILT 2026-12-26, awaiting sign-off** (owner: "run automatically til all are done").
 
 Goal: two people with different goals get different workouts, on the free tier too.
 
@@ -1151,6 +1152,30 @@ Copy: no promised pounds or dates, and nothing that suggests women and men need 
 Ask before Wave 1: approve mockups of the sign-up page and the Home card.
 
 Done when: the same person gets a visibly different workout for each lifting goal (side-by-side screenshots), the free tier included; a new sign-up who skips the page gets light first weights; current users see no change until they confirm; `tsc`, `audit:generation`, `audit:load`, `audit:timing`, `audit:plans`, `audit:theme` and `audit:drawers` are no worse than before; and the owner signs off.
+
+### Phase 50: Sign-up redesign, your card at sunrise
+Status: **BUILT 2026-12-26, awaiting sign-off**. The owner turned down the first look, saw seven drawn options, and approved a mix of two of them ("I like it! Build it!").
+
+Goal: signing up feels like getting something of your own. A dark metal member card sits at the top of every page and fills in with each answer while the sun comes up on it.
+
+Owner decisions (2026-12-26):
+- The card and the sunrise together, with a glowing line that bends into a shape for each answer
+- A photo can go on the card. It can be skipped, leaving a blank silhouette
+
+Built:
+- [x] Sign-in opens on the blank card. Get Started, Apple, Google, Continue as, and Skip Sign In all stay
+- [x] Same five questions (name, goal, experience, sex and weight, where you train). The photo is part of question 1
+- [x] The photo is the normal profile picture. It is saved only at the end, so backing out leaves an existing profile alone. Change or remove it on the same page
+- [x] The finished card has the photo as the sun between the plates of a barbell, plus goal, level, where they train and the month they joined. Without a photo there is a late "Add a Photo"
+- [x] It waits for Start Training instead of moving on by itself
+- [x] Sex and weight never show on the card, and the page says so
+- [x] On the card, No Equipment reads "Anywhere" and Custom reads "My Own Gym"
+- [x] iPhone SE has a shorter card and tighter pages, so every goal, the weight wheel and Custom are in sight
+- [x] Reduce Motion: shapes and light change at once, and nothing travels
+- Code: `components/onboarding/MemberCard.tsx` (the card), `DawnArt.tsx` (its picture), `lineShapes.ts` (the shapes), tokens `dawn` and `memberCard` in `theme/brand.ts`. Tests: `npm run audit:onboarding`.
+- Not checked: Android, and a real phone.
+
+Done when: a new person can finish sign-up with and without a photo on a large and a small phone, everything lands in their profile, the theme and drawer audits pass, and the owner signs off.
 
 ### Apple Watch before Amazfit? (open question, 2026-12-22)
 The owner chose Amazfit first on 2026-12-18 and that stands. Suggestion to weigh before P3-1 starts: Amazfit suits the owner's own watch, but more iPhone customers are likely to wear an Apple Watch, and it talks to the phone directly with no cloud step. Both use the same plan and log contract, so P3-0 work is not wasted either way.

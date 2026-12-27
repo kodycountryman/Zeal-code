@@ -18,7 +18,8 @@ Why: one edit here restyles the whole app. Spec and roadmap: `docs/design-system
 | **iOS 27 drawer look** (every drawer by default via `DEFAULT_DRAWER_LOOK`; sizes measured from Apple's sheet) | `drawerNative` in `theme/drawer.ts` | Header checkmark: `onDone` / `doneDisabled`. A drawer with its own art paints the sheet with `sheetColor` (Advent only) |
 | **Tab header title** (the name beside the profile button on Home, Workout, Run) | `text.tabTitle` in `theme/type.ts` | `components/NativeHeaderScreen.tsx` |
 | **Toast look and timing** | `theme/toast.ts` | `components/ui/ToastView.tsx` |
-| First-run and sales screens (always-dark Login, walkthrough, Paywall) | `theme/brand.ts` | `app/login.tsx`, `app/walkthrough.tsx`, `PaywallModal`, onboarding headings |
+| First-run and sales screens (always-dark Login, sign-up, walkthrough, Paywall) | `theme/brand.ts` | `app/login.tsx`, `app/onboarding.tsx`, `app/walkthrough.tsx`, `PaywallModal` |
+| **Member card at sign-up** (metal, sizes, glow; night-to-sunrise colors and timings) | `memberCard` and `dawn` in `theme/brand.ts` | `components/onboarding/*` |
 | Workout tab and its parts (set logger, rest timer, section checklists) | `theme/workout.ts` | `app/(tabs)/workout.tsx`, `RestTimerBar`, `WorkoutTimerCard`, `WorkoutOverviewCard` |
 | **Fun Mode** (night colors, big type, where the line crosses the screen, its theme pack) | `theme/fun.ts` | `components/fun/*`, the 3D scenes in `modules/zeal-fun`, `FUN_PACK` while the switch is on |
 | Springs, durations, haptics (`haptic.success()` etc.) | `theme/motion.ts` | animations everywhere |
@@ -40,7 +41,7 @@ Build screens from these (import from `@/components/ui`), not from raw `View`s w
 | `DateRow` (from `components/drawers/GroupedList`) | A date, or a time with `mode="time"`: Apple's compact pill on iOS, system dialog on Android | `theme/drawer.ts` |
 | `Button`, `Chip`, `Pill` | Actions, selectors, small tinted labels | `theme/` tokens |
 | `ProgressRing` (`components/ui/ProgressRing`) | A ring that fills to a share (awards, run badges, weekly goal) | `theme/color.ts` |
-| `BrandButton` (`components/ui/BrandButton`) | The orange gradient button of Login and the walkthrough | `theme/brand.ts` |
+| `BrandButton` (`components/ui/BrandButton`) | The big gradient button of Login, sign-up and the walkthrough | `theme/brand.ts` |
 | `PopupCard` | The one centered pop-up (record, medal, Pro intro): art, title, short line, one big button | `theme/` tokens; anything with a list or a field is a `Drawer` instead |
 | `ChoicePrompt` | A question with a few answers: system alert on iOS, `PopupCard` elsewhere | system |
 | `Stat`, `EmptyState` | Big number + label; "nothing here yet" | `theme/type.ts`, `theme/shape.ts` |
