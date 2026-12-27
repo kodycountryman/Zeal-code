@@ -48,6 +48,8 @@ const ZOOM_SETTLE_MS = 1500;
 /** Before there is a route: almost all the way in, on where you are now. */
 const HERE_ALTITUDE_M = 200;
 const HERE_ZOOM = 19;
+/** Google's zoom level for a height in meters: each level is half as high. */
+const zoomFor = (altitude: number) => HERE_ZOOM - Math.log2(altitude / HERE_ALTITUDE_M);
 
 function bearingDeg(a: RoutePoint, b: RoutePoint): number {
   const toRad = Math.PI / 180;
@@ -107,9 +109,11 @@ interface Props {
   /** Full-screen overlay: fully interactive even without a route (your location only). */
   expanded?: boolean;
   mapType?: 'standard' | 'satellite' | 'hybrid';
+  /** A backdrop: soft colors, no shops or sights, seen from this many meters up. */
+  quiet?: number;
 }
 
-export default function RunMap({ bare = false, controlsTop, onSettings, controls, route, compact = false, followRunner = true, onExpand, style, idle = false, fitRoute = false, expanded = false, mapType = 'standard' }: Props) {
+export default function RunMap({ bare = false, controlsTop, onSettings, controls, route, compact = false, followRunner = true, onExpand, style, idle = false, fitRoute = false, expanded = false, mapType = 'standard', quiet }: Props) {
   const { colors, accent, isDark } = useZealTheme();
   const Maps = useMemo(() => loadMaps(), []);
   const mapRef = useRef<any>(null);
@@ -153,13 +157,13 @@ export default function RunMap({ bare = false, controlsTop, onSettings, controls
     if (!needsHere || !here) return;
     try {
       mapRef.current?.animateCamera(
-        { center: { latitude: here.latitude, longitude: here.longitude }, altitude: HERE_ALTITUDE_M, zoom: HERE_ZOOM },
+        { center: { latitude: here.latitude, longitude: here.longitude }, altitude: quiet ?? HERE_ALTITUDE_M, zoom: quiet ? zoomFor(quiet) : HERE_ZOOM },
         { duration: 0 },
       );
     } catch {
       // not supported on every map provider
     }
-  }, [needsHere, here]);
+  }, [needsHere, here, quiet]);
   useEffect(() => { showHere(); }, [showHere]);
 
   // Phone compass: used for the map's direction while you're standing still.
@@ -301,7 +305,9 @@ export default function RunMap({ bare = false, controlsTop, onSettings, controls
         }}
         showsUserLocation={idle || !firstPoint}
         followsUserLocation={idle && !expanded}
-        mapType={mapType}
+        mapType={quiet && Platform.OS === 'ios' ? 'mutedStandard' : mapType}
+        showsPointsOfInterests={!quiet}
+        userInterfaceStyle={isDark ? 'dark' : 'light'}
         showsCompass={!still && !bare}
         showsScale={false}
         showsMyLocationButton={false}

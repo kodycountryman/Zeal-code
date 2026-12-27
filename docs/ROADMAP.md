@@ -1206,7 +1206,7 @@ Done when:
 - [ ] A new sign-up saves what was left ticked
 
 ### Phase 52: Your pass, and exercise choices (owner-promoted 2026-12-27)
-Status: **BUILT, waiting for owner sign-off** (2026-12-27, owner: "Build it"). Checked in the simulator; not committed, not in a build. Screens are on the design canvas, page "Pass and exercises".
+Status: **BUILT, waiting for owner sign-off** (2026-12-27, owner: "Build it"). Checked in the simulator; committed as ebd7fcf, in the TestFlight build after 94. Screens are on the design canvas, page "Pass and exercises".
 
 Goal: the profile drawer shows the card made at sign-up, and each exercise can be turned off or asked for more often.
 
@@ -1234,6 +1234,28 @@ Left as you wrote them, on purpose: your own saved workouts and the workout log.
 Checks: `npm run audit:prefs` (25 checks).
 
 Found while designing: today's Dislike ("Recommend less often" on the workout menu) only blocks newly built lifting workouts. Swaps, plan days, midway changes, warm-ups and finishers ignore it.
+
+### Phase 53: Run screen in the light of the hour (owner-promoted 2026-12-27)
+Status: **BUILT, waiting for owner sign-off** (2026-12-27). Checked in the simulator. The owner saw the pictures and said "great", and asked for it on TestFlight (the build after 94); phone check still open. Designs are on the design canvas, pages "Home backgrounds" and "Run screen".
+
+Goal: the normal Run screen is laid out like Fun Mode's, calmer, with your real map lit by the time of day.
+
+Owner decisions (2026-12-27):
+- Home keeps its plain background on Dark and Light. Seven backgrounds and five softer ones were drawn and passed over
+- Run: the "Quiet map" design. The week's miles up top, the map in the middle, the next run and Start at the bottom, no card
+- The map's light follows the day: night, first light, sunrise, day, sunset, last light, night
+- Dark and Light only. Color themes keep the card over the map; Fun Mode keeps its city
+
+How it works: the sun's real height is worked out on the phone from the place and date (`services/daylight.ts`), so the light shifts slowly, follows the seasons and glows on the side the sun is on. It never asks for location; without it, the phone's time zone is used. The theme still decides dark or light. A treadmill run shows the light without the map.
+
+Also in this wave: the Warm-Up, Workout, Cool-Down tab bar follows the theme (it stayed dark on Light). The Run screen says Treadmill Ready as soon as you pick Treadmill (it used to say GPS Ready until you pressed Start). The Plan button on the color themes' card has room for its word (it read "Pl…").
+
+Done when:
+- [ ] Run on Dark and on Light shows the new layout, and looks right in the morning, midday, evening and night
+- [ ] The color themes and Fun Mode look as they did
+- [ ] The tab bar on Train is light on Light
+
+Checks: `npm run audit:daylight` (sunrise and sunset within 5 minutes in four cities; the light never jumps).
 
 ### Apple Watch before Amazfit? (open question, 2026-12-22)
 The owner chose Amazfit first on 2026-12-18 and that stands. Suggestion to weigh before P3-1 starts: Amazfit suits the owner's own watch, but more iPhone customers are likely to wear an Apple Watch, and it talks to the phone directly with no cloud step. Both use the same plan and log contract, so P3-0 work is not wasted either way.

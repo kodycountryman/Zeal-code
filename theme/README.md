@@ -22,6 +22,7 @@ Why: one edit here restyles the whole app. Spec and roadmap: `docs/design-system
 | **Member card at sign-up** (metal, sizes, glow; night-to-sunrise colors and timings) | `memberCard` and `dawn` in `theme/brand.ts` | `components/onboarding/*` |
 | Workout tab and its parts (set logger, rest timer, section checklists) | `theme/workout.ts` | `app/(tabs)/workout.tsx`, `RestTimerBar`, `WorkoutTimerCard`, `WorkoutOverviewCard` |
 | **Fun Mode** (night colors, big type, where the line crosses the screen, its theme pack) | `theme/fun.ts` | `components/fun/*`, the 3D scenes in `modules/zeal-fun`, `FUN_PACK` while the switch is on |
+| **Run screen's light** (the colors over the map at night, sunrise, day and sunset, on Dark and Light) | `theme/daylight.ts` | `components/run/DaylightMap.tsx` |
 | Springs, durations, haptics (`haptic.success()` etc.) | `theme/motion.ts` | animations everywhere |
 
 Import from `@/theme` (or the single file, e.g. `@/theme/color`). The old `@/constants/colors|typography|animation` paths are gone.

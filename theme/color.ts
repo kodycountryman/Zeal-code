@@ -211,6 +211,15 @@ export function withAlpha(hex: string, alpha: number): string {
   return `rgba(${r},${g},${b},${alpha})`;
 }
 
+/** A color part of the way between two hex colors (0 is all `a`, 1 is all `b`). */
+export function mixHex(a: string, b: string, t: number): string {
+  const part = (i: number) => {
+    const x = parseInt(a.slice(i, i + 2), 16);
+    return Math.round(x + (parseInt(b.slice(i, i + 2), 16) - x) * t).toString(16).padStart(2, '0');
+  };
+  return `#${part(1)}${part(3)}${part(5)}`;
+}
+
 export const WHITE = '#ffffff';
 /** White behind exercise demos: the demo GIFs are drawn on white, so their frame matches. */
 export const DEMO_BG = '#ffffff';

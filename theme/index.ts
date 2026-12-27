@@ -13,3 +13,4 @@ export * from './workout';
 export * from './palette';
 export * from './packs';
 export * from './fun';
+export * from './daylight';

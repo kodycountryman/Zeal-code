@@ -63,6 +63,7 @@ import { GlassButton } from '@/modules/zeal-native-sheet/src';
 import { FunLiveRoad, FunRunDistance, FunRunNumbers } from '@/components/fun/FunLiveRun';
 import { FunRoundButton } from '@/components/fun/FunRoundButton';
 import { FunWeekRoad } from '@/components/fun/FunSky';
+import DaylightMap from '@/components/run/DaylightMap';
 import { useFunOn } from '@/services/funMode';
 import { weekRoad, type ComingRun } from '@/services/funScenes';
 import { FUN, FUN_SIZE, funText } from '@/theme/fun';
@@ -229,7 +230,7 @@ export default function RunTab() {
 }
 
 function RunScreen() {
-  const { colors, accent, isDark } = useZealTheme();
+  const { colors, accent, isDark, look } = useZealTheme();
   const ctx = useAppContext();
   const run = useRun();
   // Phase 42: the Run tab tour the first time it shows (idle, not mid-run).
@@ -864,23 +865,25 @@ function RunScreen() {
     />
   ) : null;
 
+  // Before a run starts, the choice in Run settings; once it is going, what it was started as.
+  const indoor = run.status === 'idle' ? run.preferences.sourceMode === 'treadmill' : run.isTreadmillMode;
   const gpsStatus = useMemo<{ icon: AppIconName; label: string }>(() => {
-    if (run.isTreadmillMode) return { icon: 'activity', label: 'Treadmill Ready' };
+    if (indoor) return { icon: 'activity', label: 'Treadmill Ready' };
     if (permissionStatus === 'denied') return { icon: 'alert-triangle', label: 'Location Required' };
     if (permissionStatus === 'granted') return { icon: 'check-circle', label: 'GPS Ready' };
     return { icon: 'compass', label: 'GPS Check' };
-  }, [permissionStatus, run.isTreadmillMode]);
+  }, [permissionStatus, indoor]);
   const setGpsHeader = useRunGpsStatus((st) => st.set);
   const barOffset = useNativeBarOffset();
   useEffect(() => {
-    const granted = !run.isTreadmillMode && permissionStatus === 'granted';
-    const denied = !run.isTreadmillMode && permissionStatus === 'denied';
+    const granted = !indoor && permissionStatus === 'granted';
+    const denied = !indoor && permissionStatus === 'denied';
     setGpsHeader({
       label: gpsStatus.label,
-      symbol: run.isTreadmillMode ? 'figure.run.treadmill' : denied ? 'exclamationmark.triangle.fill' : granted ? 'location.fill' : 'location',
+      symbol: indoor ? 'figure.run.treadmill' : denied ? 'exclamationmark.triangle.fill' : granted ? 'location.fill' : 'location',
       tint: granted ? SEMANTIC.success : denied ? SEMANTIC.warning : undefined,
     });
-  }, [gpsStatus.label, permissionStatus, run.isTreadmillMode, setGpsHeader]);
+  }, [gpsStatus.label, permissionStatus, indoor, setGpsHeader]);
 
 
   // Grouped-list rows: week and plan sit under This Week, the last run under Recent Activity.
@@ -941,8 +944,10 @@ function RunScreen() {
     return { weekRows: rows, recentRows: recent, weekM, goalM };
   })();
 
-  // Fun Mode: the week as a road, lit as far as you have run.
-  const funRoad = funOn && run.status === 'idle' ? (() => {
+  // Open layout: the week's distance up top, the next run at the bottom, and the picture in between. Fun Mode draws the
+  // week as a road; Dark and Light show your map in the light of the hour. Color themes keep the card over the map.
+  const quietMap = !funOn && !look.packId;
+  const week = (funOn || quietMap) && run.status === 'idle' ? (() => {
     const coming: ComingRun[] = [];
     const schedules = [ctx.activeRunPlan ? ctx.runPlanSchedule : null, ctx.activePlan?.mode === 'hybrid' ? ctx.planSchedule : null];
     const ranToday = run.runHistory.some((r) => r.date === todayDateStr);
@@ -1266,9 +1271,11 @@ function RunScreen() {
       <AmbientGlow color={RUN_BLUE} opacity={0.008} />
       <ThemeBackground />
       {/* Map behind the page: fades into the background from the top, like the live run. */}
-      {funRoad ? (
-        <FunWeekRoad scroll={funScroll} playing={runPaneFocused} done={funRoad.done} marks={funRoad.marks} clearTop={barOffset + FUN_SIZE.dock} clearBottom={funSetupHeight + FUN_SIZE.dock} />
-      ) : run.isTreadmillMode ? (
+      {week && quietMap ? (
+        <DaylightMap scroll={funScroll} playing={runPaneFocused} map={!indoor} />
+      ) : week ? (
+        <FunWeekRoad scroll={funScroll} playing={runPaneFocused} done={week.done} marks={week.marks} clearTop={barOffset + FUN_SIZE.dock} clearBottom={funSetupHeight + FUN_SIZE.dock} />
+      ) : indoor ? (
         <LinearGradient pointerEvents="none" colors={[withAlpha(accent, 0.22), withAlpha(accent, 0)]} style={[styles.liveMapBg, { top: -barOffset, height: idleMapHeight + barOffset }]} />
       ) : (
         <View style={[styles.liveMapBg, { top: -barOffset, height: idleMapHeight + barOffset }]} pointerEvents="none">
@@ -1295,7 +1302,7 @@ function RunScreen() {
             <View style={styles.headerRightCluster}>
               <GlassView intensity={isDark ? 70 : 55} tint={isDark ? 'dark' : 'light'} style={styles.statusPill}>
                 <TouchableOpacity onPress={() => setRunSettingsVisible(true)} style={styles.idleChip} accessibilityRole="button" accessibilityLabel={`${gpsStatus.label}. Open run settings`}>
-                  <View style={[styles.liveDot, { backgroundColor: run.isTreadmillMode ? colors.textMuted : permissionStatus === 'granted' ? SEMANTIC.success : permissionStatus === 'denied' ? SEMANTIC.warning : colors.textMuted }]} />
+                  <View style={[styles.liveDot, { backgroundColor: indoor ? colors.textMuted : permissionStatus === 'granted' ? SEMANTIC.success : permissionStatus === 'denied' ? SEMANTIC.warning : colors.textMuted }]} />
                   <Text style={[styles.activeStatusLabel, { color: colors.text }]}>{gpsStatus.label}</Text>
                 </TouchableOpacity>
               </GlassView>
@@ -1310,17 +1317,17 @@ function RunScreen() {
 
         <Reanimated.ScrollView ref={runScrollRef as any} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}
           onScroll={onFunScroll} scrollEventThrottle={16} onLayout={(e) => setPageHeight(e.nativeEvent.layout.height)}>
-          {/* In Fun Mode this first part fills the screen: the week up top, the next run at the bottom. */}
-          <View style={[styles.firstPart, funRoad && pageHeight > 0 && { minHeight: pageHeight - FUN_SIZE.dock + space[6] }]} pointerEvents="box-none">
+          {/* In the open layout this first part fills the screen: the week up top, the next run at the bottom. */}
+          <View style={[styles.firstPart, week && pageHeight > 0 && { minHeight: pageHeight - FUN_SIZE.dock + space[6] }]} pointerEvents="box-none">
           {/* The map sits behind the page; this spacer leaves its upper part showing above the plan card. */}
-          <View ref={tourMapRef} collapsable={false} style={[styles.mapSpacer, funRoad ? styles.funTop : { height: idleSpacer }]} pointerEvents="box-none">
-            {funRoad ? (
-              <TouchableOpacity onPress={() => setHistoryDrawerVisible(true)} activeOpacity={0.7} style={styles.funWeek} accessibilityRole="button" accessibilityLabel={`${funRoad.miles} ${funRoad.goal}. Run history`} testID="fun-run-week">
-                <Text style={[funText.title, { color: FUN.ink }]}>{funRoad.miles}</Text>
-                <Text style={[funText.line, { color: FUN.ink }]}>{funRoad.goal}</Text>
+          <View ref={tourMapRef} collapsable={false} style={[styles.mapSpacer, week ? styles.funTop : { height: idleSpacer }]} pointerEvents="box-none">
+            {week ? (
+              <TouchableOpacity onPress={() => setHistoryDrawerVisible(true)} activeOpacity={0.7} style={styles.funWeek} accessibilityRole="button" accessibilityLabel={`${week.miles} ${week.goal}. Run history`} testID="fun-run-week">
+                <Text style={[funText.title, { color: colors.text }]}>{week.miles}</Text>
+                <Text style={[funText.line, { color: colors.text }]}>{week.goal}</Text>
               </TouchableOpacity>
             ) : null}
-            {run.isTreadmillMode ? null : (
+            {indoor ? null : (
               // Pinned above the plan card, in its right-hand column.
               <View style={styles.idleColumn} pointerEvents="box-none">
                 <MapGlassButton symbol="arrow.up.left.and.arrow.down.right" onPress={() => setMapExpanded(true)} testID="run-map-expand" diameter={CONTROL_SIZE}>
@@ -1378,7 +1385,7 @@ function RunScreen() {
           )}
           {challengeCard ? (
             <RunPlanCard
-              bare={!!funRoad}
+              bare={!!week}
               label={challengeCard.label}
               context={challengeCard.context}
               title={challengeCard.title}
@@ -1392,7 +1399,7 @@ function RunScreen() {
             </RunPlanCard>
           ) : planCard ? (
             <RunPlanCard
-              bare={!!funRoad}
+              bare={!!week}
               label={planCard.label}
               context={planCard.context}
               title={planCard.title}
@@ -1405,7 +1412,7 @@ function RunScreen() {
               {startRow}
             </RunPlanCard>
           ) : startRow ? (
-            <RunPlanCard bare={!!funRoad} title={runTypeLabel} units={run.preferences.units} intervals={intervalsText} testID="run-open-card">
+            <RunPlanCard bare={!!week} title={runTypeLabel} units={run.preferences.units} intervals={intervalsText} testID="run-open-card">
               {startRow}
             </RunPlanCard>
           ) : null}

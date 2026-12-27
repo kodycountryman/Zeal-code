@@ -30,7 +30,7 @@ interface Props {
   /** The Plan and Start Run buttons. */
   children?: React.ReactNode;
   testID?: string;
-  /** Fun Mode: straight on the page, no card. */
+  /** The open layout (Fun Mode, Dark, Light): straight on the page, no card. */
   bare?: boolean;
 }
 
