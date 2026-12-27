@@ -110,6 +110,16 @@ export interface GoalLift {
   /** The lift's own safe rep range, which wins over the goal. */
   floor: number;
   ceiling: number;
+  /** A pull-up, dip or the like: it can't be made lighter, so more reps isn't an option. */
+  hardBodyweight?: boolean;
+}
+
+/** What you hang from or push off. None of it can take a lighter weight. */
+const NO_LOAD = new Set(['bodyweight', 'pull_up_bar', 'dip_station', 'gym_rings']);
+
+/** Only your own body to lift, and hard enough that a few reps count. */
+export function isHardBodyweight(lift: { is_compound: boolean; equipment_required: readonly string[]; rep_range_floor?: number }): boolean {
+  return lift.is_compound && (lift.rep_range_floor ?? 6) <= 3 && lift.equipment_required.every((q) => NO_LOAD.has(q));
 }
 
 /** Reps for a lift, or null when the goal leaves them to the style. */
@@ -117,6 +127,10 @@ export function goalReps(rule: GoalRule, lift: GoalLift, fitnessLevel: string): 
   if (!rule.reps) return null;
   const kind = lift.isMain && lift.isCompound ? 'main' : lift.isCompound ? 'big' : 'small';
   let [low, high] = rule.reps[kind];
+  if (lift.hardBodyweight) {
+    low = Math.min(low, 6);
+    high = Math.min(high, 10);
+  }
   // Beginners stay a little higher on the heavy work.
   if (fitnessLevel.toLowerCase() === 'beginner') {
     const floor = kind === 'main' ? 5 : 8;

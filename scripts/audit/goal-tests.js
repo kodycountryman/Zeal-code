@@ -97,6 +97,10 @@ for (const goal of TRAINING_GOAL_KEYS) for (const [style, split] of DAYS) for (c
 }
 check(outOfRange.length === 0, `every lift stays in its own safe rep range ${outOfRange.slice(0, 4).join(', ')}`);
 check(lowBeginner.length === 0, `beginners never go under 5 reps ${lowBeginner.slice(0, 4).join(', ')}`);
+// Improve Flexibility leaves reps to the style, so it is left out.
+const hard = TRAINING_GOAL_KEYS.filter((g) => g !== 'Improve Flexibility').flatMap((g) => S[g].all.flatMap((w) => lifts(w).map((e) => ({ g, style: w.style, e })))).filter((x) => G.isHardBodyweight(refOf(x.e)));
+const many = hard.filter((x) => reps(x.e) > 10);
+check(hard.length > 20 && many.length === 0, `goals never ask for more than 10 pull-ups or dips (${hard.length} seen) ${many.slice(0, 5).map((x) => `${x.g} ${x.style} ${x.e.name} ${x.e.reps}`).join(', ')}`);
 const jumpy = /jump|burpee|high knee|run\b|sprint/i;
 const pregnant = TRAINING_GOAL_KEYS.flatMap((goal) => DAYS.flatMap(([style, split]) => SEEDS.map((s) => build(goal, s, { style, split, specialLifeCase: 'pregnant' }))));
 check(pregnant.every((w) => w.cardio.every((c) => c.format === 'Steady' && !jumpy.test(c.name)) && !w.workout.some((e) => refOf(e)?.movement_pattern === 'plyometric')), 'pregnant: an easy, steady finish and no jumps');

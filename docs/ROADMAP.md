@@ -1130,6 +1130,7 @@ Rules that win over the goal: health and injury limits, beginner rep floors, eac
 - [ ] Sample workouts for each goal shown to the owner (the owner said to run on without stopping, so they come with the final report)
 - Rules: `services/goalRules.ts`. Tests: `npm run audit:goals`.
 - Numbers changed from the draft: small lifts are 8 to 12 reps for Get Stronger and Sport Performance (6 is too heavy for a lateral raise). "More sets" was dropped for Build Muscle: the session is fitted to the chosen time, so longer sets leave no room for extra ones.
+- Pull-ups, dips and other hard bodyweight lifts stay at 6 to 10 reps for every goal, because they can't be made lighter (found in the sample workouts: Tone Up asked for 15 pull-ups).
 - The finish is 5 minutes in a 30 minute session, up to 8 at 45 and up to 10 at an hour. Under 30 minutes there is none. It is switched off in Settings or Modify ("Short cardio finish"), and the 20 minute cardio add-on replaces it.
 - Plan days follow their plan, whether it came from the library or was built. A goal does nothing until it is confirmed: 648 workouts with no goal came out identical to the build before this wave.
 

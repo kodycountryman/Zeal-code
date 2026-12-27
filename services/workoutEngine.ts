@@ -151,7 +151,7 @@ export interface GenerateWorkoutParams {
 // ═══════════════════════════════════════════════════════
 
 import { liftingRest } from '@/services/restRules';
-import { finishMinutesFor, goalReps, goalRuleFor, goalShapesStyle, type GoalRule } from '@/services/goalRules';
+import { finishMinutesFor, goalReps, goalRuleFor, goalShapesStyle, isHardBodyweight, type GoalRule } from '@/services/goalRules';
 import { areaMatch, areasOnDay, cleanFocus, pickFocusLifts } from '@/services/focusAreas';
 import {
   FITTED_STYLES, WARMUP_ITEM_SECONDS, COOLDOWN_ITEM_SECONDS, RECOVERY_ITEM_SECONDS,
@@ -1036,6 +1036,7 @@ function stage5LoadAndReps(
     const lift = {
       isMain: scored.role === 'primary' && (ex.equipment_required as string[]).some((q) => q !== 'bodyweight'),
       isCompound: ex.is_compound,
+      hardBodyweight: isHardBodyweight(ex),
     };
     const wanted = goalRule && !conditioning
       ? goalReps(goalRule, { ...lift, floor: ex.rep_range_floor ?? 6, ceiling: ex.rep_range_ceiling ?? 15 }, fitnessLevel || 'intermediate')
