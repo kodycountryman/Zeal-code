@@ -40,6 +40,9 @@ export const drawerNative = {
     deepGroup: '#1C1C1E',
     divider: 'rgba(255,255,255,0.12)',
     pressed: 'rgba(255,255,255,0.08)',
+    /** Segmented control: the track and the raised segment, as iOS draws them. */
+    segmentTrack: 'rgba(118,118,128,0.24)',
+    segmentThumb: '#636366',
   },
   light: {
     sheet: '#F2F2F7',
@@ -47,6 +50,8 @@ export const drawerNative = {
     group: '#FFFFFF',
     divider: 'rgba(60,60,67,0.18)',
     pressed: 'rgba(60,60,67,0.08)',
+    segmentTrack: 'rgba(118,118,128,0.12)',
+    segmentThumb: '#FFFFFF',
   },
 } as const;
 

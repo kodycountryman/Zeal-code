@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, TouchableOpacity, ActivityIndicator } from 'react-native';
 import * as Haptics from 'expo-haptics';
 
@@ -7,6 +7,7 @@ import Button from '@/components/Button';
 import Chip from '@/components/Chip';
 import Pill from '@/components/ui/Pill';
 import { GroupedSection, ListRow, OptionRow } from '@/components/drawers/GroupedList';
+import MountWhenOpened from '@/components/MountWhenOpened';
 import EquipmentDrawer from '@/components/drawers/EquipmentDrawer';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext, type WorkoutPlan } from '@/context/AppContext';
@@ -43,6 +44,7 @@ import { radius, space } from '@/theme/shape';
 import { text } from '@/theme/type';
 import { swatch } from '@/theme/palette';
 import { gymSelection } from '@/services/equipment';
+import { currentChoice, ownedCount } from '@/services/gyms';
 
 interface Props {
   visible: boolean;
@@ -304,6 +306,7 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan, onPickTr
   const [planEquipment, setPlanEquipment] = useState<Record<string, number>>({});
   const [planEquipPresetId, setPlanEquipPresetId] = useState<string>('');
   const [showEquipmentDrawer, setShowEquipmentDrawer] = useState(false);
+  const [editGymId, setEditGymId] = useState<string | null>(null);
 
   // 75 Hard wizard state
   const [is75Hard, setIs75Hard] = useState(false);
@@ -349,17 +352,7 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan, onPickTr
         setSelectedSplit(editPlan.trainingSplit ?? '');
         const equip = editPlan.equipment ?? ctx.selectedEquipment;
         setPlanEquipment({ ...equip });
-        const count = Object.values(equip).filter(v => v > 0).length;
-        if (count === 0) {
-          setPlanEquipPresetId('no_equipment');
-        } else {
-          const matched = ctx.savedGyms.find(g => {
-            const gKeys = Object.keys(g.equipment).filter(k => (g.equipment[k] ?? 0) > 0).sort().join(',');
-            const eKeys = Object.keys(equip).filter(k => (equip[k] ?? 0) > 0).sort().join(',');
-            return gKeys === eKeys;
-          });
-          setPlanEquipPresetId(matched?.id ?? 'custom');
-        }
+        setPlanEquipPresetId(currentChoice(equip, ctx.savedGyms));
         // Jump to step 1 so user can change any setting, then advance to preview
         setStep(1);
       } else {
@@ -375,20 +368,22 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan, onPickTr
         // Initialize equipment from current settings — detect which preset matches
         const equip = ctx.selectedEquipment;
         setPlanEquipment({ ...equip });
-        const count = Object.values(equip).filter(v => v > 0).length;
-        if (count === 0) {
-          setPlanEquipPresetId('no_equipment');
-        } else {
-          const matched = ctx.savedGyms.find(g => {
-            const gKeys = Object.keys(g.equipment).filter(k => (g.equipment[k] ?? 0) > 0).sort().join(',');
-            const eKeys = Object.keys(equip).filter(k => (equip[k] ?? 0) > 0).sort().join(',');
-            return gKeys === eKeys;
-          });
-          setPlanEquipPresetId(matched?.id ?? 'custom');
-        }
+        setPlanEquipPresetId(currentChoice(equip, ctx.savedGyms));
       }
     }
-  }, [visible, editPlan, ctx.selectedEquipment, ctx.savedGyms]);
+    // Only on opening: an equipment change must not reset what has been picked (below).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, editPlan]);
+
+  // Equipment changed in the Equipment drawer: the plan takes it, the rest of the builder stays.
+  const equipSeen = useRef(ctx.selectedEquipment);
+  useEffect(() => {
+    if (equipSeen.current === ctx.selectedEquipment) return;
+    equipSeen.current = ctx.selectedEquipment;
+    if (!visible) return;
+    setPlanEquipment({ ...ctx.selectedEquipment });
+    setPlanEquipPresetId(currentChoice(ctx.selectedEquipment, ctx.savedGyms));
+  }, [visible, ctx.selectedEquipment, ctx.savedGyms]);
 
   const wantedStart = editPlan?.startDate ?? startDate;
   // A race date sets both the length and the first day.
@@ -813,7 +808,7 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan, onPickTr
         <GroupedSection title="What do you have access to?" footer="Equipment changes in Settings automatically apply to new workouts">
           {ctx.savedGyms.map(gym => {
             const isSelected = planEquipPresetId === gym.id;
-            const itemCount = Object.values(gym.equipment).filter(v => v > 0).length;
+            const itemCount = ownedCount(gym.equipment);
             return (
               <ListRow
                 key={gym.id}
@@ -825,7 +820,7 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan, onPickTr
                 trailing={
                   <View style={styles.gymTrailing}>
                     {isSelected ? check(goalAccent) : null}
-                    <Pressable onPress={() => setShowEquipmentDrawer(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Edit ${gym.name} equipment`}>
+                    <Pressable onPress={() => { setEditGymId(gym.id); setShowEquipmentDrawer(true); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Edit ${gym.name} equipment`}>
                       <PlatformIcon name="settings" size={16} color={colors.textSecondary} />
                     </Pressable>
                   </View>
@@ -834,8 +829,8 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan, onPickTr
             );
           })}
           {([
-            { id: 'commercial', label: 'Commercial Gym', desc: 'Full gym access', icon: 'dumbbell', preset: COMMERCIAL_EQUIPMENT_PRESET },
-            { id: 'no_equipment', label: 'No Equipment', desc: 'Bodyweight only', icon: 'user', preset: Object.fromEntries(ALL_EQUIPMENT_IDS.map((id: string) => [id, 0])) as Record<string, number> }, // explicit zeros = bodyweight only (an empty map means unconfigured)
+            { id: 'commercial', label: 'Commercial gym', desc: 'Full gym access', icon: 'dumbbell', preset: COMMERCIAL_EQUIPMENT_PRESET },
+            { id: 'no_equipment', label: 'No equipment', desc: 'Bodyweight only', icon: 'user', preset: Object.fromEntries(ALL_EQUIPMENT_IDS.map((id: string) => [id, 0])) as Record<string, number> }, // explicit zeros = bodyweight only (an empty map means unconfigured)
           ] as { id: string; label: string; desc: string; icon: any; preset: Record<string, number> }[]).map(opt => {
             const isSelected = planEquipPresetId === opt.id;
             return (
@@ -915,21 +910,13 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan, onPickTr
       ) : null}
     </Drawer>
 
-    <EquipmentDrawer
-      visible={showEquipmentDrawer}
-      onClose={() => {
-        setShowEquipmentDrawer(false);
-        // Re-sync equipment from context after editing
-        const equip = ctx.selectedEquipment;
-        setPlanEquipment({ ...equip });
-        const matched = ctx.savedGyms.find(g => {
-          const gKeys = Object.keys(g.equipment).filter(k => (g.equipment[k] ?? 0) > 0).sort().join(',');
-          const eKeys = Object.keys(equip).filter(k => (equip[k] ?? 0) > 0).sort().join(',');
-          return gKeys === eKeys;
-        });
-        if (matched) setPlanEquipPresetId(matched.id);
-      }}
-    />
+    <MountWhenOpened open={showEquipmentDrawer}>
+      <EquipmentDrawer
+        visible={showEquipmentDrawer}
+        initialGymId={editGymId}
+        onClose={() => setShowEquipmentDrawer(false)}
+      />
+    </MountWhenOpened>
     </>
   );
 }

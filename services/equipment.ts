@@ -1,6 +1,6 @@
 // One reading of the equipment list for every path that suggests a movement or a weight.
 // Pure (no React Native imports) so scripts/audit/equipment-check.js can run it.
-import { ALL_EQUIPMENT_IDS, COMMERCIAL_EQUIPMENT_PRESET, EQUIPMENT_SETUP_OPTIONS, LEGACY_COMMERCIAL_PRESETS, type EquipmentSetupKey } from '../mocks/equipmentData';
+import { ALL_EQUIPMENT_IDS, COMMERCIAL_EQUIPMENT_PRESET, LEGACY_COMMERCIAL_PRESETS, type EquipmentSetupKey } from '../mocks/equipmentData';
 
 /** Counts keyed by the app's picker ids. */
 export type EquipmentSelection = Record<string, number>;
@@ -131,9 +131,9 @@ export function gymSelection(equipment: EquipmentSelection): EquipmentSelection 
   return Object.fromEntries(ALL_EQUIPMENT_IDS.map(id => [id, 0]));
 }
 
-/** What sign-up saves. No Equipment, or Custom with nothing ticked, means bodyweight only. */
-export function signUpEquipment(key: EquipmentSetupKey | null, custom: EquipmentSelection): EquipmentSelection {
-  return gymSelection(EQUIPMENT_SETUP_OPTIONS.find(o => o.key === key)?.equipment ?? custom);
+/** What sign-up saves: what is left ticked. No equipment, or nothing ticked, means bodyweight only. */
+export function signUpEquipment(key: EquipmentSetupKey | null, ticked: EquipmentSelection): EquipmentSelection {
+  return gymSelection(key === 'bodyweight' ? {} : ticked);
 }
 
 /**

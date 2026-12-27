@@ -26,8 +26,9 @@ import { useAppContext } from '@/context/AppContext';
 import type { FitnessLevel, Sex } from '@/context/AppContext';
 import WheelPicker from '@/components/WheelPicker';
 import { UNANSWERED_BODY } from '@/constants/profileDefaults';
-import { EQUIPMENT_CATEGORIES, EQUIPMENT_SETUP_OPTIONS, type EquipmentSetupKey } from '@/mocks/equipmentData';
+import { EQUIPMENT_SETUP_OPTIONS, type EquipmentSetupKey } from '@/mocks/equipmentData';
 import { signUpEquipment } from '@/services/equipment';
+import { TILES, TILE_GROUPS, exerciseCount, tileDetail, tileOn, toggleTile } from '@/services/gyms';
 import { TRAINING_GOAL_KEYS, type TrainingGoal as Goal } from '@/constants/fitnessGoals';
 import { goalEffect } from '@/services/goalRules';
 import { saveAvatarPhoto } from '@/services/avatarPhoto';
@@ -43,7 +44,7 @@ import { PROFILE_SETUP_KEY } from '@/components/home/FinishProfileCard';
 // Onboarding: five questions, then Home. "Your card at sunrise".
 //
 //   1 Name (+ a photo, optional)   2 Goal   3 Experience
-//   4 Sex and weight (can be skipped)   5 Where you train (+ Custom equipment)
+//   4 Sex and weight (can be skipped)   5 Where you train (+ Anything missing?)
 //
 // A member card (components/onboarding) stays at the top and fills in as you
 // answer. A glowing line runs across it: your name gives it a heartbeat, your
@@ -77,12 +78,12 @@ const SEXES: { key: Sex; label: string }[] = [
 const POUNDS = Array.from({ length: 321 }, (_, i) => i + 80);
 
 const STEPS = ['name', 'goal', 'level', 'body', 'setup'] as const;
-type Step = typeof STEPS[number] | 'photo' | 'custom';
+type Step = typeof STEPS[number] | 'photo' | 'gear';
 /** The question each extra page belongs to. */
-const PART_OF: Partial<Record<Step, typeof STEPS[number]>> = { photo: 'name', custom: 'setup' };
+const PART_OF: Partial<Record<Step, typeof STEPS[number]>> = { photo: 'name', gear: 'setup' };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** "Trains at" on the card, where the answer's own name wouldn't read as a place. */
-const PLACE: Partial<Record<EquipmentSetupKey, string>> = { bodyweight: 'Anywhere', custom: 'My Own Gym' };
+const PLACE: Partial<Record<EquipmentSetupKey, string>> = { bodyweight: 'Anywhere' };
 const SETTLE = Easing.bezier(0.16, 1, 0.3, 1);
 
 export default function OnboardingScreen() {
@@ -100,7 +101,9 @@ export default function OnboardingScreen() {
   const [weight, setWeight] = useState(150);
   const [bodySkipped, setBodySkipped] = useState(false);
   const [setup, setSetup] = useState<EquipmentSetupKey | null>(null);
-  const [customEquip, setCustomEquip] = useState<Record<string, number>>({});
+  const [gear, setGear] = useState<Record<string, number>>({});
+  /** The rows the chosen gym type starts with: they stay listed when unticked. */
+  const [gearRows, setGearRows] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [ready, setReady] = useState(false);
 
@@ -108,7 +111,7 @@ export default function OnboardingScreen() {
   const readyAnim = useRef(new Animated.Value(0)).current;
   const slideDir = useRef(1);
 
-  // Progress counts the five questions; the photo and the Custom picker belong to theirs.
+  // Progress counts the five questions; the photo and the equipment list belong to theirs.
   const stepNumber = STEPS.indexOf(PART_OF[step] ?? (step as typeof STEPS[number])) + 1;
   const firstName = name.trim().split(/\s+/)[0] ?? '';
   const called = firstName.length > 0 && firstName.length <= 14 ? firstName : null;
@@ -128,7 +131,7 @@ export default function OnboardingScreen() {
       case 'level': return level ? levelShape(level) : FLAT;
       case 'body': return FIRST_WEIGHTS;
       case 'setup': return setup ? setupShape(setup) : FLAT;
-      case 'custom': return setupShape('custom');
+      case 'gear': return setup ? setupShape(setup) : FLAT;
     }
   }, [step, letters, goal, level, setup]);
 
@@ -140,7 +143,7 @@ export default function OnboardingScreen() {
       case 'level': return level !== null;
       case 'body': return sex !== null;
       case 'setup': return setup !== null;
-      case 'custom': return true;
+      case 'gear': return true;
     }
   }, [step, name, goal, level, sex, setup]);
 
@@ -169,7 +172,7 @@ export default function OnboardingScreen() {
     if (saving) return;
     setSaving(true);
     try {
-      const equipment = signUpEquipment(setup, customEquip);
+      const equipment = signUpEquipment(setup, gear);
 
       const answered = !bodySkipped && sex !== null;
       const body = answered ? { sex, weight } : UNANSWERED_BODY;
@@ -190,7 +193,7 @@ export default function OnboardingScreen() {
         trainingGoals: [goal ?? 'Build Muscle'],
         workoutStyle: DEFAULT_PROFILE.workoutStyle,
         selectedEquipment: equipment,
-        gymType: setup === 'commercial' ? 'commercial' : 'home',
+        gymName: setup && setup !== 'bodyweight' ? EQUIPMENT_SETUP_OPTIONS.find((o) => o.key === setup)!.label : null,
         warmUp: true,
         coolDown: true,
         recovery: false,
@@ -211,7 +214,7 @@ export default function OnboardingScreen() {
       setSaving(false);
       void notice('Something went wrong', "We couldn't save your profile. Please try again.");
     }
-  }, [ctx, name, photo, goal, level, sex, weight, bodySkipped, setup, customEquip, router, saving]);
+  }, [ctx, name, photo, goal, level, sex, weight, bodySkipped, setup, gear, router, saving]);
 
   /** All answered: the sun comes up on the finished card. */
   const showCard = useCallback(() => {
@@ -229,10 +232,10 @@ export default function OnboardingScreen() {
       case 'level': setStep('body'); break;
       case 'body': setBodySkipped(false); setStep('setup'); break;
       case 'setup':
-        if (setup === 'custom') setStep('custom');
-        else showCard();
+        if (setup === 'bodyweight') showCard();
+        else setStep('gear');
         break;
-      case 'custom': showCard(); break;
+      case 'gear': showCard(); break;
     }
   }, [step, setup, showCard]);
 
@@ -244,7 +247,7 @@ export default function OnboardingScreen() {
       case 'level': setStep('goal'); break;
       case 'body': setStep('level'); break;
       case 'setup': setStep('body'); break;
-      case 'custom': setStep('setup'); break;
+      case 'gear': setStep('setup'); break;
     }
   }, [step]);
 
@@ -253,6 +256,15 @@ export default function OnboardingScreen() {
     setBodySkipped(true);
     setStep('setup');
   }, []);
+
+  /** A different gym type starts its list over; the same one keeps any changes. */
+  const pickSetup = useCallback((key: EquipmentSetupKey) => {
+    if (key === setup) return;
+    const start = EQUIPMENT_SETUP_OPTIONS.find((o) => o.key === key)!.equipment;
+    setSetup(key);
+    setGear({ ...start });
+    setGearRows(key === 'bodyweight' ? [] : TILES.filter((t) => tileOn(start, t)).map((t) => t.id));
+  }, [setup]);
 
   const levelLabel = LEVELS.find((l) => l.key === level)?.label;
   const setupLabel = setup && (PLACE[setup] ?? EQUIPMENT_SETUP_OPTIONS.find((o) => o.key === setup)?.label);
@@ -331,8 +343,8 @@ export default function OnboardingScreen() {
             {step === 'goal' && <GoalStep value={goal} onChange={setGoal} />}
             {step === 'level' && <LevelStep value={level} onChange={setLevel} />}
             {step === 'body' && <BodyStep sex={sex} onSex={setSex} weight={weight} onWeight={setWeight} />}
-            {step === 'setup' && <SetupStep value={setup} onChange={setSetup} />}
-            {step === 'custom' && <CustomEquipmentStep value={customEquip} onChange={setCustomEquip} />}
+            {step === 'setup' && <SetupStep value={setup} onChange={pickSetup} />}
+            {step === 'gear' && <GearStep place={setupLabel ?? ''} rows={gearRows} value={gear} onChange={setGear} />}
           </Animated.View>
 
           <View style={styles.bottomBar}>
@@ -533,62 +545,52 @@ function SetupStep({ value, onChange }: { value: EquipmentSetupKey | null; onCha
   );
 }
 
-function CustomEquipmentStep({
-  value, onChange,
-}: {
+/** What that kind of gym usually has, ticked, ready to have things taken off or added. */
+function GearStep({ place, rows, value, onChange }: {
+  place: string;
+  rows: string[];
   value: Record<string, number>;
   onChange: (v: Record<string, number>) => void;
 }) {
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const total = Object.values(value).filter((v) => v > 0).length;
+  const [all, setAll] = useState(false);
+  const { can, total } = exerciseCount(value);
+  const groups = all ? TILE_GROUPS : [{ name: '', tiles: TILES.filter((t) => rows.includes(t.id)) }];
 
   return (
     <StepPage>
-      <Heading
-        title="What do you have?"
-        subtitle={total > 0 ? `${total} item${total !== 1 ? 's' : ''} selected` : 'Tap a category, then tick your equipment.'}
-      />
+      <Heading title="Anything missing?" subtitle={`A ${place.toLowerCase()} usually has these. Tap to remove.`} />
       <ScrollView style={styles.flex} showsVerticalScrollIndicator={false} contentContainerStyle={styles.answers}>
-        {EQUIPMENT_CATEGORIES.map((cat) => {
-          const selectedInCat = cat.items.filter((i) => (value[i.id] ?? 0) > 0).length;
-          const open = expanded[cat.id] ?? false;
-          return (
-            <View key={cat.id} style={styles.category}>
-              <TouchableOpacity
-                style={styles.categoryHeader}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: open }}
-                onPress={() => setExpanded((p) => ({ ...p, [cat.id]: !p[cat.id] }))}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.categoryName}>{cat.name}</Text>
-                <View style={styles.categoryRight}>
-                  {selectedInCat > 0 && <Text style={styles.categoryCount}>{selectedInCat}</Text>}
-                  <PlatformIcon name={open ? 'chevron-up' : 'chevron-down'} size={17} color={dawn.sub} />
-                </View>
-              </TouchableOpacity>
-              {open && cat.items.map((item) => {
-                const on = (value[item.id] ?? 0) > 0;
-                return (
-                  <TouchableOpacity
-                    key={item.id}
-                    style={styles.itemRow}
-                    onPress={() => { haptic.select(); onChange({ ...value, [item.id]: on ? 0 : 1 }); }}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: on }}
-                    activeOpacity={0.6}
-                  >
-                    <Text style={[styles.itemName, { color: on ? dawn.ink : dawn.sub }]}>{item.name}</Text>
-                    <View style={[styles.checkbox, { borderColor: on ? dawn.line : onDark(0.3), backgroundColor: on ? dawn.line : 'transparent' }]}>
-                      {on && <PlatformIcon name="check" size={12} color={dawn.onLine} strokeWidth={3} />}
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          );
-        })}
+        {groups.map((group) => (
+          <View key={group.name}>
+            {group.name ? <Text style={styles.groupName} accessibilityRole="header">{group.name}</Text> : null}
+            {group.tiles.map((t) => {
+              const on = tileOn(value, t);
+              const note = tileDetail(value, t);
+              return (
+                <TouchableOpacity
+                  key={t.id}
+                  style={styles.gearRow}
+                  onPress={() => { haptic.select(); onChange(toggleTile(value, t)); }}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on }}
+                  activeOpacity={0.6}
+                  testID={`onboarding-gear-${t.id}`}
+                >
+                  <View style={styles.flex}>
+                    <Text style={[styles.gearName, { color: on ? dawn.ink : dawn.sub }]}>{t.name}</Text>
+                    {note ? <Text style={styles.answerNote}>{note}</Text> : null}
+                  </View>
+                  <View style={[styles.checkbox, { borderColor: on ? dawn.line : onDark(0.3), backgroundColor: on ? dawn.line : 'transparent' }]}>
+                    {on && <PlatformIcon name="check" size={12} color={dawn.onLine} strokeWidth={3} />}
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        ))}
+        {!all && <TextButton label="Add More Equipment" onPress={() => setAll(true)} testID="onboarding-more-gear" />}
       </ScrollView>
+      <Text style={styles.gearCount}>{can} of {total} exercises</Text>
     </StepPage>
   );
 }
@@ -624,25 +626,19 @@ const styles = StyleSheet.create({
   answerLabel: { ...brandType.answer, color: dawn.ink },
   answerNote: { ...text.subhead, color: dawn.sub },
   weightRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[3], marginTop: space[2], borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: dawn.rule },
-  category: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: dawn.rule },
-  categoryHeader: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space[3],
-  },
-  categoryName: { ...brandType.answer, color: dawn.ink },
-  categoryRight: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
-  categoryCount: { ...text.subhead, color: dawn.line, ...FONT.semibold },
-  itemRow: {
+  groupName: { ...text.subhead, ...FONT.semibold, color: dawn.sub, paddingHorizontal: space[3], paddingTop: space[4], paddingBottom: space[1] },
+  gearRow: {
     minHeight: TOUCH_MIN,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: space[3],
     paddingHorizontal: space[3],
+    paddingVertical: space[1],
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: dawn.rule,
   },
-  itemName: { ...IOS_TEXT.callout, ...FONT.regular, flex: 1, paddingRight: space[3] },
+  gearName: { ...brandType.answer },
+  gearCount: { ...text.subhead, color: dawn.sub, textAlign: 'center', fontVariant: ['tabular-nums'] },
   checkbox: { ...circle(22), borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   textButton: { height: TOUCH_MIN, alignItems: 'center', justifyContent: 'center' },
   textButtonLabel: { ...IOS_TEXT.callout, ...FONT.semibold, color: dawn.ink },

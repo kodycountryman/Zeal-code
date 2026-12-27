@@ -125,7 +125,6 @@ const LEVELS: Record<string, LineShape> = {
 };
 export const levelShape = (level: string): LineShape => LEVELS[level] ?? FLAT;
 
-const ball = (deg: number): P => [100 + 21 * Math.cos((deg * Math.PI) / 180), 20.4 + 21 * Math.sin((deg * Math.PI) / 180)];
 const SETUPS: Record<EquipmentSetupKey, LineShape> = {
   // A big building with its door.
   commercial: line([[48, 0], [48, 34], [76, 34], [76, 50], [124, 50], [124, 34], [152, 34], [152, 0], [113, 0], [113, 20], [87, 20], [87, 0], [152, 0]]),
@@ -139,9 +138,8 @@ const SETUPS: Record<EquipmentSetupKey, LineShape> = {
     const arc = curve(8, (t) => on(from + t * 30, 34));
     return i < 5 ? [...arc, on(from + 30, 50), on(from + 30, 34)] : arc;
   }).flat()]),
-  // A kettlebell: pick exactly what you have.
-  custom: line([[95, 0], ...curve(26, (t) => ball(-104 - t * 122)), [79, 50], [83, 60], [117, 60], [121, 50],
-    ...curve(12, (t) => ball(46 + t * 88)), ...curve(12, (t) => ball(134 - t * 88)), ...curve(26, (t) => ball(46 - t * 122)), [105, 0]]),
+  // A packed case: training away from home.
+  hotel: line([[58, 0], [58, 40], [84, 40], [84, 54], [116, 54], [116, 40], [142, 40], [142, 0], [116, 0], [116, 40], [84, 40], [84, 0], [142, 0]]),
 };
 export const setupShape = (setup: EquipmentSetupKey): LineShape => SETUPS[setup];
 

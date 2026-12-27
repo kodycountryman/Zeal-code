@@ -1,333 +1,365 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  TextInput,
-} from 'react-native';
-import { PlatformIcon } from '@/components/PlatformIcon';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useZealTheme, useAppContext, SavedGym } from '@/context/AppContext';
-import { EQUIPMENT_CATEGORIES, ALL_EQUIPMENT_IDS } from '@/mocks/equipmentData';
-import { gymSelection } from '@/services/equipment';
+import { PlatformIcon } from '@/components/PlatformIcon';
+import { useZealTheme, useAppContext } from '@/context/AppContext';
+import { ALL_EQUIPMENT_IDS, EQUIPMENT_CATEGORIES, EQUIPMENT_SETUP_OPTIONS, type EquipmentSetupOption } from '@/mocks/equipmentData';
+import { gymSelection, heaviestWeight, type EquipmentSelection } from '@/services/equipment';
+import {
+  COMMERCIAL_CHOICE, CURRENT_CHOICE, DUMBBELL_WEIGHTS, NONE_CHOICE, OTHER_ITEMS, TILES, TILE_GROUPS, currentChoice, dumbbellKind, editableSelection,
+  exerciseCount, freeGymName, itemName, ownedCount, setItems, tileDetail, tileOn, toggleTile, withDumbbells,
+  type DumbbellKind, type EquipmentTile,
+} from '@/services/gyms';
+import { ACTIVE_GYM_KEY } from '@/constants/storageKeys';
 import Drawer from '@/components/ui/Drawer';
-import { ExpandRow, GroupedSection, ListRow, OptionRow } from '@/components/drawers/GroupedList';
-import { confirm, notice } from '@/services/confirm';
+import SegmentedControl from '@/components/ui/SegmentedControl';
+import WheelPicker from '@/components/WheelPicker';
+import { CheckRow, ExpandRow, FieldRow, GroupedSection, ListRow, SearchRow, useListLook } from '@/components/drawers/GroupedList';
+import { confirm } from '@/services/confirm';
 import { drawerNative } from '@/theme/drawer';
-import { text } from '@/theme/type';
+import { circle, radius, space, TOUCH_MIN } from '@/theme/shape';
+import { FONT, IOS_TEXT } from '@/theme/type';
 
-const ACTIVE_GYM_KEY = '@zeal_active_gym_id';
+const UNSAVED = 'unsaved';
+type Page = { kind: 'main' } | { kind: 'tile'; tile: EquipmentTile } | { kind: 'other' } | { kind: 'new' };
 
-// Returns the best gym id: exact match first, then highest overlap, then first gym.
-// Always returns a gym id when gyms exist — never leaves the user without a selection.
-function findBestGym(equip: Record<string, number>, gyms: SavedGym[]): string | null {
-  if (gyms.length === 0) return null;
-  const selectedIds = new Set(
-    Object.entries(equip).filter(([, v]) => v > 0).map(([k]) => k)
-  );
-  // 1. Exact match
-  for (const gym of gyms) {
-    const gymIds = new Set(Object.entries(gym.equipment).filter(([, v]) => v > 0).map(([k]) => k));
-    if (selectedIds.size === gymIds.size && [...selectedIds].every(id => gymIds.has(id))) {
-      return gym.id;
-    }
-  }
-  // 2. Best overlap
-  let bestId = gyms[0].id;
-  let bestScore = -1;
-  for (const gym of gyms) {
-    const gymIds = new Set(Object.entries(gym.equipment).filter(([, v]) => v > 0).map(([k]) => k));
-    const overlap = [...selectedIds].filter(id => gymIds.has(id)).length;
-    if (overlap > bestScore) {
-      bestScore = overlap;
-      bestId = gym.id;
-    }
-  }
-  return bestId;
-}
+const CATEGORY_OF: Record<string, string> = Object.fromEntries(EQUIPMENT_CATEGORIES.flatMap(c => c.items.map(i => [i.id, c.name])));
+const DUMBBELL_KINDS: { key: DumbbellKind; label: string }[] = [
+  { key: 'rack', label: 'Full rack' }, { key: 'adjustable', label: 'Adjustable' }, { key: 'pairs', label: 'Pairs' },
+];
 
 interface Props {
   visible: boolean;
   onClose: () => void;
+  /** Open on this saved gym instead of the one in use. */
+  initialGymId?: string | null;
 }
 
-export default function EquipmentDrawer({ visible, onClose }: Props) {
+export default function EquipmentDrawer({ visible, onClose, initialGymId }: Props) {
   const { colors, accent } = useZealTheme();
-  const { selectedEquipment, setSelectedEquipment, savedGyms, setSavedGyms, saveState, bumpSettingsSaveVersion } =
-    useAppContext();
+  const { selectedEquipment, setSelectedEquipment, savedGyms, setSavedGyms, saveState, bumpSettingsSaveVersion } = useAppContext();
 
-  const [localEquip, setLocalEquip] = useState<Record<string, number>>({});
-  const [expandedCats, setExpandedCats] = useState<Record<string, boolean>>({});
-  const [activeGymId, setActiveGymId] = useState<string | null>(null);
-  const [addGymMode, setAddGymMode] = useState(false);
-  const [newGymName, setNewGymName] = useState('');
+  // Either a saved gym is shown (edits go straight into it) or equipment no gym holds (`mine`).
+  const [gymId, setGymId] = useState<string | null>(null);
+  const [mine, setMine] = useState<EquipmentSelection | null>(null);
+  const [page, setPage] = useState<Page>({ kind: 'main' });
+  const [query, setQuery] = useState('');
+  const [newName, setNewName] = useState('');
+  const [exactOpen, setExactOpen] = useState(false);
+  const [saveRequest, setSaveRequest] = useState(0);
+  const before = useRef('');
 
-  // Refs so commitAndClose always reads fresh state without re-creating
-  const localEquipRef = useRef(localEquip);
-  useEffect(() => { localEquipRef.current = localEquip; }, [localEquip]);
-  const activeGymIdRef = useRef(activeGymId);
-  useEffect(() => { activeGymIdRef.current = activeGymId; }, [activeGymId]);
-
-  // Read savedGyms without making it an effect dep (avoids reset mid-session)
-  const savedGymsRef = useRef(savedGyms);
-  useEffect(() => { savedGymsRef.current = savedGyms; }, [savedGyms]);
+  const gym = savedGyms.find(g => g.id === gymId) ?? null;
+  const shown: EquipmentSelection = gym ? gymSelection(gym.equipment) : mine ?? editableSelection(selectedEquipment);
 
   useEffect(() => {
     if (!visible) return;
-
-    const equip = { ...selectedEquipment };
-    setLocalEquip(equip);
-    setExpandedCats({});
-    setAddGymMode(false);
-    setNewGymName('');
-
-    const gyms = savedGymsRef.current;
-
-    // Synchronously pick best match so there's no flash of "nothing selected"
-    const syncBest = findBestGym(equip, gyms);
-    setActiveGymId(syncBest);
-
-    // Then async: prefer the last-used gym if it still exists in the list
-    if (gyms.length > 0) {
-      AsyncStorage.getItem(ACTIVE_GYM_KEY).then(persistedId => {
-        if (persistedId && savedGymsRef.current.find(g => g.id === persistedId)) {
-          setActiveGymId(persistedId);
-        }
-      }).catch(() => {});
-    }
-  }, [visible, selectedEquipment]);
-
-  // Save and close — called on every close path (Done, X, swipe down)
-  const commitAndClose = useCallback(() => {
-    const equip = localEquipRef.current;
-    const gymId = activeGymIdRef.current;
-    setSelectedEquipment(equip);
-    if (gymId) {
-      setSavedGyms(prev =>
-        prev.map(g => g.id === gymId ? { ...g, equipment: { ...equip } } : g)
-      );
-      AsyncStorage.setItem(ACTIVE_GYM_KEY, gymId).catch(() => {});
-    }
-    requestAnimationFrame(() => {
-      saveState();
-      bumpSettingsSaveVersion();
-    });
-    onClose();
-  }, [setSelectedEquipment, setSavedGyms, saveState, bumpSettingsSaveVersion, onClose]);
-
-  const totalSelected = Object.values(localEquip).filter((v) => v > 0).length;
-  const totalItems = ALL_EQUIPMENT_IDS.length;
-  const allSelected = totalSelected === totalItems;
-  const isNoEquipActive = Object.keys(localEquip).length > 0 && totalSelected === 0;
-
-  const handleNoEquipment = () => {
-    const none: Record<string, number> = {};
-    ALL_EQUIPMENT_IDS.forEach((id) => { none[id] = 0; });
-    setLocalEquip(none);
-    setActiveGymId(null);
-  };
-
-  const handleCommercialGym = () => {
-    const all: Record<string, number> = {};
-    ALL_EQUIPMENT_IDS.forEach((id) => { all[id] = 1; });
-    setLocalEquip(all);
-    setActiveGymId(null);
-  };
-
-  const handleToggleItem = (id: string) => {
-    setLocalEquip((prev) => ({
-      ...prev,
-      [id]: prev[id] && prev[id] > 0 ? 0 : 1,
-    }));
-  };
-
-  const handleSelectAllCat = (items: { id: string }[]) => {
-    const allCatSelected = items.every((item) => (localEquip[item.id] ?? 0) > 0);
-    setLocalEquip((prev) => {
-      const next = { ...prev };
-      items.forEach((item) => { next[item.id] = allCatSelected ? 0 : 1; });
-      return next;
-    });
-  };
-
-  const toggleCat = (catId: string) => {
-    setExpandedCats((prev) => ({ ...prev, [catId]: !prev[catId] }));
-  };
-
-  const handleLoadGym = useCallback((gym: SavedGym) => {
-    setLocalEquip(gymSelection(gym.equipment));
-    setActiveGymId(gym.id);
-    setAddGymMode(false);
-  }, []);
-
-  const handleCreateGym = () => {
-    if (!newGymName.trim()) {
-      void notice('Name required', 'Please enter a name for this gym preset.');
+    setPage({ kind: 'main' });
+    setQuery('');
+    before.current = signature(editableSelection(selectedEquipment));
+    if (initialGymId && savedGyms.some(g => g.id === initialGymId)) {
+      setGymId(initialGymId);
+      setMine(null);
       return;
     }
-    // Start with empty selection — user builds this gym from scratch
-    const emptyEquip: Record<string, number> = {};
-    ALL_EQUIPMENT_IDS.forEach((id) => { emptyEquip[id] = 0; });
-    const newGym: SavedGym = {
-      id: Date.now().toString(),
-      name: newGymName.trim(),
-      equipment: emptyEquip,
+    const open = (preferred: string | null) => {
+      const choice = currentChoice(selectedEquipment, savedGyms, preferred);
+      const saved = savedGyms.some(g => g.id === choice);
+      setGymId(saved ? choice : null);
+      setMine(saved ? null : editableSelection(selectedEquipment));
     };
-    setSavedGyms(prev => [...prev, newGym]);
-    setActiveGymId(newGym.id);
-    setLocalEquip(emptyEquip);
-    saveState();
-    setAddGymMode(false);
-    setNewGymName('');
+    open(null);
+    AsyncStorage.getItem(ACTIVE_GYM_KEY).then(id => { if (id) open(id); }).catch(() => {});
+    // Only on opening: edits change the gyms, and must not reset the screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+
+  // Saved once the new values have rendered.
+  const saveRef = useRef(saveState);
+  saveRef.current = saveState;
+  useEffect(() => { if (saveRequest > 0) saveRef.current(); }, [saveRequest]);
+
+  const edit = (next: EquipmentSelection) => {
+    if (gym) setSavedGyms(prev => prev.map(g => (g.id === gym.id ? { ...g, equipment: next } : g)));
+    else setMine(next);
   };
 
-  const handleDeleteGym = async (gymId: string) => {
-    const ok = await confirm({ title: 'Delete Gym', message: 'Remove this saved gym?', confirmLabel: 'Delete', destructive: true });
-    if (!ok) return;
-    setSavedGyms((prev) => prev.filter((g) => g.id !== gymId));
-    if (activeGymId === gymId) setActiveGymId(null);
-    saveState();
+  // Called on every close path (Done, X, swipe down).
+  const commitAndClose = () => {
+    if (gym) AsyncStorage.setItem(ACTIVE_GYM_KEY, gym.id).catch(() => {});
+    // The selection, and today's workout with it, only change when the equipment did.
+    if (signature(shown) !== before.current) {
+      setSelectedEquipment(shown);
+      bumpSettingsSaveVersion();
+    }
+    setSaveRequest(n => n + 1);
+    onClose();
   };
 
-  const handleClearAll = async () => {
-    const ok = await confirm({ title: 'Clear All Equipment', message: 'Remove all items from your selection?', confirmLabel: 'Clear', destructive: true });
-    if (!ok) return;
-    const none: Record<string, number> = {};
-    ALL_EQUIPMENT_IDS.forEach((id) => { none[id] = 0; });
-    setLocalEquip(none);
+  // Counting walks the whole exercise list, so only when the equipment changes.
+  const shownKey = signature(shown);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const count = useMemo(() => exerciseCount(shown), [shownKey]);
+  const owned = ownedCount(shown);
+
+  const segments = [
+    ...(mine ? [{ key: UNSAVED, label: unsavedName(mine) }] : []),
+    ...savedGyms.map(g => ({ key: g.id, label: g.name })),
+  ];
+
+  const createGym = (option: EquipmentSetupOption | null) => {
+    const id = Date.now().toString();
+    const equipment = option ? { ...option.equipment } : gymSelection({});
+    // The gym in use is saved alongside the new one, so there is still a way back to it.
+    const kept = mine && [COMMERCIAL_CHOICE, CURRENT_CHOICE].includes(currentChoice(mine, savedGyms)) && signature(mine) !== signature(equipment)
+      ? [{ id: `${id}-kept`, name: freeGymName(unsavedName(mine), savedGyms), equipment: mine }]
+      : [];
+    const name = freeGymName(newName.trim() || option?.label || 'My gym', [...savedGyms, ...kept]);
+    setSavedGyms(prev => [...prev, ...kept, { id, name, equipment }]);
+    if (kept.length) setMine(null);
+    setGymId(id);
+    setNewName('');
+    setSaveRequest(n => n + 1);
+    setPage({ kind: 'main' });
   };
+
+  const deleteGym = async () => {
+    if (!gym) return;
+    const ok = await confirm({ title: `Delete ${gym.name}?`, message: 'The equipment stays selected until you pick another gym.', confirmLabel: 'Delete', destructive: true });
+    if (!ok) return;
+    setMine(shown);
+    setGymId(null);
+    setSavedGyms(prev => prev.filter(g => g.id !== gym.id));
+    setSaveRequest(n => n + 1);
+  };
+
+  const clearAll = async () => {
+    const ok = await confirm({ title: 'Clear all equipment?', message: 'Workouts will be bodyweight only.', confirmLabel: 'Clear', destructive: true });
+    if (ok) edit(setItems(shown, ALL_EQUIPMENT_IDS, false));
+  };
+
+  const itemRows = (ids: string[], detail?: (id: string) => string) => ids.map(id => (
+    <CheckRow key={id} label={itemName(id)} detail={detail?.(id)} checked={(shown[id] ?? 0) > 0} onPress={() => edit(setItems(shown, [id], !((shown[id] ?? 0) > 0)))} />
+  ));
+
+  const back = () => setPage({ kind: 'main' });
+  const wanted = query.trim().toLowerCase();
+  const found = wanted
+    ? ALL_EQUIPMENT_IDS.filter(id => itemName(id).toLowerCase().includes(wanted) || TILES.some(t => t.items.includes(id) && t.name.toLowerCase().includes(wanted)))
+    : [];
 
   return (
     <Drawer
       visible={visible}
       onClose={commitAndClose}
-      title="Equipment"
-      onDone={commitAndClose}
+      title={page.kind === 'tile' ? page.tile.name : page.kind === 'other' ? 'Recovery and gear' : page.kind === 'new' ? 'New gym' : 'Equipment'}
+      onBack={page.kind === 'main' ? undefined : back}
+      onDone={page.kind === 'new' ? undefined : commitAndClose}
       doneTestID="equipment-done"
+      scrollResetKey={page.kind === 'tile' ? page.tile.id : page.kind}
       hasTextInput
       stackBehavior="push"
       groupedBackground
       expand
     >
-      <GroupedSection title="Presets">
-        <OptionRow label="No Equipment" detail="Bodyweight only" selected={isNoEquipActive} onPress={handleNoEquipment} />
-        <OptionRow label="Commercial Gym" detail="All equipment" selected={allSelected} onPress={handleCommercialGym} />
-      </GroupedSection>
-
-      <GroupedSection
-        title="My gyms"
-        footer={savedGyms.length === 0 ? 'Save your equipment setup to switch quickly between places you train.' : undefined}
-      >
-        {savedGyms.map((gym) => {
-          const isActive = gym.id === activeGymId;
-          // Active gym count updates live with current selection; inactive shows saved count
-          const displayCount = isActive
-            ? totalSelected
-            : Object.values(gym.equipment).filter(v => v > 0).length;
-          return (
-            <ListRow
-              key={gym.id}
-              label={gym.name}
-              subtitle={`${displayCount} item${displayCount !== 1 ? 's' : ''}`}
-              onPress={() => handleLoadGym(gym)}
-              accessibilityLabel={isActive ? `${gym.name}, selected` : gym.name}
-              trailing={
-                <View style={styles.gymActions}>
-                  {isActive ? <PlatformIcon name="check" size={16} color={accent} strokeWidth={3} /> : null}
-                  <TouchableOpacity
-                    onPress={() => void handleDeleteGym(gym.id)}
-                    activeOpacity={0.7}
-                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                    accessibilityLabel={`Delete ${gym.name}`}
-                  >
-                    <PlatformIcon name="trash" size={16} color={colors.textSecondary} />
-                  </TouchableOpacity>
-                </View>
-              }
-            />
-          );
-        })}
-
-        {addGymMode ? (
-          <View style={styles.gymInputRow}>
-            <TextInput
-              style={[styles.gymInput, { color: colors.text }]}
-              value={newGymName}
-              onChangeText={setNewGymName}
-              placeholder="e.g. Home Gym, Gold's..."
-              placeholderTextColor={colors.textMuted}
-              autoFocus
-              returnKeyType="done"
-              onSubmitEditing={handleCreateGym}
-            />
-            <TouchableOpacity onPress={handleCreateGym} activeOpacity={0.7} hitSlop={8}>
-              <Text style={[styles.gymCreate, { color: accent }]}>Create</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => { setAddGymMode(false); setNewGymName(''); }}
-              activeOpacity={0.7}
-              hitSlop={8}
-              accessibilityLabel="Cancel new gym"
-            >
-              <PlatformIcon name="x" size={16} color={colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
-        ) : (
-          <ListRow label="Add gym" icon="plus" onPress={() => setAddGymMode(true)} />
-        )}
-      </GroupedSection>
-
-      <GroupedSection
-        title="Equipment"
-        footer={isNoEquipActive ? 'Bodyweight only.' : `${totalSelected} of ${totalItems} selected.`}
-      >
-        {EQUIPMENT_CATEGORIES.map((cat) => {
-          const selectedInCat = cat.items.filter((i) => (localEquip[i.id] ?? 0) > 0).length;
-          const allCatSelected = selectedInCat === cat.items.length;
-          return (
-            <ExpandRow
-              key={cat.id}
-              label={cat.name}
-              value={selectedInCat > 0 ? String(selectedInCat) : undefined}
-              expanded={expandedCats[cat.id] ?? false}
-              onToggle={() => toggleCat(cat.id)}
-            >
-              {cat.items.map((item) => (
-                <OptionRow
-                  key={item.id}
-                  label={item.name}
-                  selected={(localEquip[item.id] ?? 0) > 0}
-                  onPress={() => handleToggleItem(item.id)}
-                />
-              ))}
-              <ListRow
-                label={allCatSelected ? `Clear all ${cat.name}` : `Select all ${cat.name}`}
-                onPress={() => handleSelectAllCat(cat.items)}
+      {page.kind === 'main' ? (
+        <>
+          <View style={styles.gymBar}>
+            {segments.length ? (
+              <SegmentedControl
+                style={styles.segments}
+                options={segments}
+                value={gymId ?? UNSAVED}
+                onChange={(key) => setGymId(key === UNSAVED ? null : key)}
               />
-            </ExpandRow>
-          );
-        })}
-      </GroupedSection>
+            ) : <View style={styles.segments} />}
+            <AddButton onPress={() => { setNewName(''); setPage({ kind: 'new' }); }} />
+          </View>
 
-      {totalSelected > 0 ? (
-        <GroupedSection>
-          <ListRow label="Clear all equipment" destructive onPress={() => void handleClearAll()} />
-        </GroupedSection>
+          <GroupedSection>
+            <SearchRow value={query} onChangeText={setQuery} placeholder="Search" accessibilityLabel="Search equipment" />
+          </GroupedSection>
+
+          {wanted ? (
+            <GroupedSection footer={found.length ? undefined : 'No results'}>
+              {itemRows(found, id => CATEGORY_OF[id])}
+            </GroupedSection>
+          ) : (
+            <>
+              <Meter can={count.can} total={count.total} />
+
+              {TILE_GROUPS.map(group => {
+                const full = group.tiles.every(t => tileOn(shown, t));
+                return (
+                  <GroupedSection
+                    key={group.name}
+                    title={group.name}
+                    accessory={
+                      <Pressable
+                        hitSlop={12}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${full ? 'Clear' : 'Select all'} ${group.name}`}
+                        onPress={() => edit(group.tiles.reduce(
+                          (next, t) => (full ? setItems(next, t.items, false) : tileOn(next, t) ? next : setItems(next, t.add, true)),
+                          shown,
+                        ))}
+                      >
+                        <Text style={[styles.action, { color: accent }]}>{full ? 'Clear' : 'Select all'}</Text>
+                      </Pressable>
+                    }
+                  >
+                    {group.tiles.map(t => (
+                      <CheckRow
+                        key={t.id}
+                        label={t.name}
+                        detail={tileDetail(shown, t)}
+                        checked={tileOn(shown, t)}
+                        onPress={() => edit(toggleTile(shown, t))}
+                        onInfo={t.items.length > 1 && !t.single ? () => { setExactOpen(false); setPage({ kind: 'tile', tile: t }); } : undefined}
+                        testID={`equipment-${t.id}`}
+                      />
+                    ))}
+                  </GroupedSection>
+                );
+              })}
+
+              <GroupedSection footer="These don't change your workouts.">
+                <ListRow
+                  label="Recovery and lifting gear"
+                  value={String(ownedCount(shown, OTHER_ITEMS) || '')}
+                  chevron
+                  onPress={() => setPage({ kind: 'other' })}
+                />
+              </GroupedSection>
+
+              {gym || owned > 0 ? (
+                <GroupedSection>
+                  {owned > 0 ? <ListRow label="Clear all equipment" destructive onPress={() => void clearAll()} /> : null}
+                  {gym ? <ListRow label={`Delete ${gym.name}`} destructive onPress={() => void deleteGym()} /> : null}
+                </GroupedSection>
+              ) : null}
+            </>
+          )}
+        </>
+      ) : null}
+
+      {page.kind === 'tile' && page.tile.id === 'dumbbells' ? (
+        <DumbbellPage shown={shown} edit={edit}>
+          <GroupedSection>
+            <ExpandRow label="Pick exact items" expanded={exactOpen} onToggle={() => setExactOpen(v => !v)}>
+              {itemRows(page.tile.items)}
+            </ExpandRow>
+          </GroupedSection>
+        </DumbbellPage>
+      ) : null}
+
+      {page.kind === 'tile' && page.tile.id !== 'dumbbells' ? <GroupedSection>{itemRows(page.tile.items)}</GroupedSection> : null}
+
+      {page.kind === 'other' ? <GroupedSection footer="These don't change your workouts.">{itemRows(OTHER_ITEMS)}</GroupedSection> : null}
+
+      {page.kind === 'new' ? (
+        <>
+          <GroupedSection title="Name">
+            <FieldRow label="Name" value={newName} onChangeText={setNewName} placeholder="Gold's, Office…" returnKeyType="done" />
+          </GroupedSection>
+          <GroupedSection title="Start from" footer="You can change anything next.">
+            {EQUIPMENT_SETUP_OPTIONS.filter(o => o.key !== 'bodyweight').map(o => (
+              <ListRow key={o.key} label={o.label} subtitle={o.desc} chevron onPress={() => createGym(o)} />
+            ))}
+            <ListRow label="Nothing yet" subtitle="Tick it all yourself" chevron onPress={() => createGym(null)} />
+          </GroupedSection>
+        </>
       ) : null}
     </Drawer>
   );
 }
 
+const signature = (selection: EquipmentSelection): string => Object.keys(selection).filter(id => selection[id] > 0).sort().join();
+
+/** What to call equipment that no saved gym holds. */
+function unsavedName(selection: EquipmentSelection): string {
+  const choice = currentChoice(selection, []);
+  return choice === COMMERCIAL_CHOICE ? 'Commercial gym' : choice === NONE_CHOICE ? 'No equipment' : 'My equipment';
+}
+
+function AddButton({ onPress }: { onPress: () => void }) {
+  const { colors } = useZealTheme();
+  const look = useListLook();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Add a gym" testID="equipment-add-gym" style={[styles.add, { backgroundColor: look.group }]}>
+      <PlatformIcon name="plus" size={20} color={colors.text} />
+    </Pressable>
+  );
+}
+
+/** How much of the exercise list this equipment opens up, like a storage bar. */
+function Meter({ can, total }: { can: number; total: number }) {
+  const { colors, accent } = useZealTheme();
+  const look = useListLook();
+  return (
+    <View style={[styles.meter, { backgroundColor: look.group, borderRadius: look.groupRadius }]} accessible accessibilityLabel={`${can} of ${total} exercises`}>
+      <View style={styles.meterHead}>
+        <Text style={[styles.meterCount, { color: colors.text }]}>{can} exercises</Text>
+        <Text style={[styles.meterTotal, { color: colors.textSecondary }]}>of {total}</Text>
+      </View>
+      <View style={[styles.track, { backgroundColor: look.divider }]}>
+        <View style={[styles.fill, { backgroundColor: accent, width: `${Math.round((can / total) * 100)}%` }]} />
+      </View>
+    </View>
+  );
+}
+
+function DumbbellPage({ shown, edit, children }: { shown: EquipmentSelection; edit: (next: EquipmentSelection) => void; children: React.ReactNode }) {
+  const { colors, accent, isDark } = useZealTheme();
+  const kind = dumbbellKind(shown);
+  const heaviest = heaviestWeight('dumbbell', shown) ?? 50;
+  return (
+    <>
+      <SegmentedControl
+        style={styles.kinds}
+        options={DUMBBELL_KINDS}
+        value={kind}
+        onChange={(k) => edit(withDumbbells(shown, k as DumbbellKind, heaviest))}
+      />
+      {kind === 'pairs' ? (
+        <GroupedSection title="Heaviest you have" footer="Workouts never suggest a weight above this.">
+          <View style={styles.wheel}>
+            <WheelPicker
+              values={DUMBBELL_WEIGHTS}
+              selectedValue={heaviest}
+              onValueChange={(lb) => { if (lb !== heaviest) edit(withDumbbells(shown, 'pairs', lb)); }}
+              formatValue={(lb) => `${lb} lb`}
+              textColor={colors.text}
+              mutedColor={colors.textSecondary}
+              accentColor={accent}
+              // Solid, or the fades show as a box over the see-through group.
+              bgColor={isDark ? drawerNative.dark.groupSolid : drawerNative.light.groupSolid}
+              visibleItems={3}
+            />
+          </View>
+        </GroupedSection>
+      ) : (
+        <Text style={[styles.note, { color: colors.textSecondary }]}>
+          {kind ? 'No weight limit.' : 'Pick what kind of dumbbells you have.'}
+        </Text>
+      )}
+      {children}
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
-  gymActions: { flexDirection: 'row', alignItems: 'center', gap: 18 },
-  gymInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    minHeight: drawerNative.rowMinHeight,
-    paddingHorizontal: drawerNative.rowPaddingH,
-  },
-  gymInput: { ...text.body, flex: 1, lineHeight: undefined, paddingVertical: 10 },
-  gymCreate: { ...text.headline },
+  gymBar: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginBottom: space[3] },
+  segments: { flex: 1 },
+  add: { ...circle(TOUCH_MIN), alignItems: 'center', justifyContent: 'center' },
+  action: { ...IOS_TEXT.subheadline, ...FONT.regular },
+  meter: { paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: space[4], marginBottom: drawerNative.sectionGap },
+  meterHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  meterCount: { ...IOS_TEXT.headline, ...FONT.semibold, fontVariant: ['tabular-nums'] },
+  meterTotal: { ...IOS_TEXT.subheadline, ...FONT.regular },
+  track: { height: 8, borderRadius: radius.bar, marginTop: space[3], overflow: 'hidden' },
+  fill: { height: 8, borderRadius: radius.bar },
+  kinds: { marginBottom: drawerNative.sectionGap },
+  wheel: { paddingVertical: space[2], paddingHorizontal: space[4] },
+  note: { ...IOS_TEXT.footnote, ...FONT.regular, marginHorizontal: drawerNative.rowPaddingH, marginBottom: drawerNative.sectionGap },
 });

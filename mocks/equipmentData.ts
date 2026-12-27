@@ -321,19 +321,16 @@ export const CROSSFIT_EQUIPMENT_PRESET: Record<string, number> = {
 /**
  * Setup options shown in onboarding ("Where do you train?").
  *
- * One list drives the whole screen, so adding, renaming or re-tuning a setup
- * later is a one-place change. `equipment: null` marks the Custom option, which
- * opens the equipment picker instead of applying a preset.
+ * The gym types people start from, at sign-up and when adding a gym. One list
+ * drives both, so adding, renaming or re-tuning a type is a one-place change.
  */
-export type EquipmentSetupKey = 'commercial' | 'home_essentials' | 'home_loaded' | 'bodyweight' | 'custom';
+export type EquipmentSetupKey = 'commercial' | 'home_essentials' | 'home_loaded' | 'hotel' | 'bodyweight';
 
 export interface EquipmentSetupOption {
   key: EquipmentSetupKey;
   label: string;
   desc: string;
-  /** App icon name (see constants/iconMap). */
-  icon: 'building' | 'home' | 'dumbbell' | 'person-standing' | 'settings';
-  equipment: Record<string, number> | null;
+  equipment: Record<string, number>;
 }
 
 export const HOME_ESSENTIALS_EQUIPMENT_PRESET: Record<string, number> = {
@@ -344,10 +341,18 @@ export const HOME_ESSENTIALS_EQUIPMENT_PRESET: Record<string, number> = {
   yoga_mat: 1, foam_roller: 1,
 };
 
+export const DUMBBELLS_TO_50: Record<string, number> = Object.fromEntries(
+  Array.from({ length: 10 }, (_, i) => [`db_${(i + 1) * 5}`, 1]),
+);
+
+export const HOTEL_EQUIPMENT_PRESET: Record<string, number> = {
+  ...DUMBBELLS_TO_50, adjustable_bench: 1, functional_trainer: 1, treadmill: 1, stationary_bike: 1, yoga_mat: 1,
+};
+
 export const EQUIPMENT_SETUP_OPTIONS: EquipmentSetupOption[] = [
-  { key: 'commercial', label: 'Commercial Gym', desc: 'Machines, cables, barbells, the works', icon: 'building', equipment: COMMERCIAL_EQUIPMENT_PRESET },
-  { key: 'home_loaded', label: 'The Iron Den', desc: 'Home gym: barbell, rack, plates, dumbbells', icon: 'dumbbell', equipment: HOME_EQUIPMENT_PRESET },
-  { key: 'home_essentials', label: 'Home Essentials', desc: 'Dumbbells, a bench, bands and a pull-up bar', icon: 'home', equipment: HOME_ESSENTIALS_EQUIPMENT_PRESET },
-  { key: 'bodyweight', label: 'No Equipment', desc: 'Bodyweight only, train anywhere', icon: 'person-standing', equipment: {} },
-  { key: 'custom', label: 'Custom', desc: 'Pick exactly what you have', icon: 'settings', equipment: null },
+  { key: 'commercial', label: 'Commercial gym', desc: 'Racks, cables, machines, cardio', equipment: COMMERCIAL_EQUIPMENT_PRESET },
+  { key: 'home_loaded', label: 'Garage gym', desc: 'Barbell, rack, plates, dumbbells', equipment: HOME_EQUIPMENT_PRESET },
+  { key: 'home_essentials', label: 'Home basics', desc: 'Dumbbells, bench, bands, pull-up bar', equipment: HOME_ESSENTIALS_EQUIPMENT_PRESET },
+  { key: 'hotel', label: 'Hotel gym', desc: 'Dumbbells, cables, cardio', equipment: HOTEL_EQUIPMENT_PRESET },
+  { key: 'bodyweight', label: 'No equipment', desc: 'Bodyweight only', equipment: {} },
 ];

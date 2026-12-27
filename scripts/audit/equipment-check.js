@@ -93,10 +93,38 @@ const [old] = eqd.LEGACY_COMMERCIAL_PRESETS;
 if (equipment.upgradeEquipment(old).ski_erg !== 1) fail('unedited old Commercial Gym is not upgraded', '');
 if (equipment.upgradeEquipment({ ...old, sauna: 0 }).ski_erg) fail('an edited setup was changed', '');
 if (Object.keys(equipment.normalizeEquipment(equipment.gymSelection({}))).join() !== 'bodyweight') fail('an empty saved gym is not bodyweight only', '');
-for (const key of ['bodyweight', 'custom']) {
+for (const key of ['bodyweight', 'commercial']) {
   const gear = Object.keys(equipment.normalizeEquipment(equipment.signUpEquipment(key, {}))).join();
   if (gear !== 'bodyweight') fail(`sign-up "${key}" with nothing owned is not bodyweight only`, gear);
 }
+if (equipment.signUpEquipment('commercial', { flat_bench: 1 }).flat_bench !== 1
+  || Object.keys(equipment.signUpEquipment('commercial', { flat_bench: 1 })).length !== 1) fail('sign-up dropped what was ticked', '');
+if (equipment.signUpEquipment('bodyweight', { flat_bench: 1 }).flat_bench) fail('No equipment kept a ticked item', '');
+
+// The equipment list: rows, gym choices and the starter gyms that are dropped.
+const gyms = req('services/gyms.ts');
+const data = req('mocks/equipmentData.ts');
+const inRows = gyms.TILES.flatMap((t) => t.items);
+if (new Set(inRows).size !== inRows.length) fail('an item sits in two equipment rows', '');
+for (const t of gyms.TILES) {
+  for (const id of [...t.items, ...t.add]) if (!data.ALL_EQUIPMENT_IDS.includes(id)) fail('a row names an unknown item', id);
+  if (!t.add.every((id) => t.items.includes(id))) fail('a row adds an item it does not list', t.id);
+  const on = gyms.toggleTile(equipment.gymSelection({}), t);
+  if (!gyms.tileOn(on, t) || gyms.tileOn(gyms.toggleTile(on, t), t)) fail('a row does not tick and untick', t.id);
+}
+const own = [{ id: 'g1', name: 'Garage gym', equipment: data.HOME_EQUIPMENT_PRESET }];
+const same = (a, b) => { if (a !== b) fail(`gym choice should be ${b}`, a); };
+same(gyms.currentChoice({}, own), 'commercial');
+same(gyms.currentChoice(data.HOME_EQUIPMENT_PRESET, own), 'g1');
+same(gyms.currentChoice(equipment.gymSelection({}), own), 'no_equipment');
+same(gyms.currentChoice({ flat_bench: 1 }, own), 'current');
+same(gyms.gymChoices({}, own).map((c) => c.id).join(), 'g1,commercial,no_equipment');
+const starters = [
+  { id: 'default_home', name: 'Home Gym', equipment: {} },
+  { id: 'default_crossfit', name: 'CrossFit Gym', equipment: data.CROSSFIT_EQUIPMENT_PRESET },
+];
+if (gyms.ownGyms(starters).length !== 0) fail('an untouched starter gym is kept', '');
+if (gyms.ownGyms([{ ...starters[0], equipment: { flat_bench: 1 } }, { ...starters[1], name: 'My box' }]).length !== 2) fail('an edited starter gym is dropped', '');
 
 if (problems.size) {
   console.error(`[equipment-check] ${problems.size} problem(s):`);

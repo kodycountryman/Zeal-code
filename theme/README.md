@@ -38,6 +38,8 @@ Build screens from these (import from `@/components/ui`), not from raw `View`s w
 | `Section`, `Row`, `OptionRow`, `FieldRow`, `ExpandRow` | Grouped lists in drawers | `theme/drawer.ts` |
 | `MenuRow` (from `components/drawers/GroupedList`) | A choice from a short list (`placeholder` shows until something is picked). In a drawer the options slide in as a page, like iOS Settings | `DEFAULT_PICKER_STYLE` in `theme/drawer.ts`: `'page'` or `'menu'` (system pop-up) changes every picker row |
 | `SwitchRow`, `SliderRow` (from `components/drawers/GroupedList`; `ListRow` also takes `subtitle` and `iconColor`) | An on/off setting, or a value on a slider, inside a grouped list | `theme/drawer.ts` |
+| `CheckRow` (from `components/drawers/GroupedList`) | A tick list: checkmark in front, an optional (i) behind | `theme/drawer.ts` |
+| `SegmentedControl` (`components/ui/SegmentedControl`) | A few choices side by side, as in iOS | `theme/drawer.ts` |
 | `DateRow` (from `components/drawers/GroupedList`) | A date, or a time with `mode="time"`: Apple's compact pill on iOS, system dialog on Android | `theme/drawer.ts` |
 | `Button`, `Chip`, `Pill` | Actions, selectors, small tinted labels | `theme/` tokens |
 | `ProgressRing` (`components/ui/ProgressRing`) | A ring that fills to a share (awards, run badges, weekly goal) | `theme/color.ts` |

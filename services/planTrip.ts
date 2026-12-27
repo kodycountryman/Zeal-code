@@ -6,6 +6,7 @@ import {
   sessionName, type CoachChange,
 } from '@/services/planCoach';
 import { gymSelection, withOwnedWeights, type EquipmentSelection } from '@/services/equipment';
+import { DUMBBELLS_TO_50, HOTEL_EQUIPMENT_PRESET } from '@/mocks/equipmentData';
 import type { DayPrescription, GeneratedPlanSchedule } from '@/services/planEngine';
 
 /** Days a trip changed, as they were and as they became, so ending early can put them back. */
@@ -25,13 +26,11 @@ export interface PlanTrip {
 
 export const MAX_TRIP_DAYS = 60;
 
-const DUMBBELLS_TO_50 = Object.fromEntries([5, 10, 15, 20, 25, 30, 35, 40, 45, 50].map((lb) => [`db_${lb}`, 1]));
-
 /** What a place away from home usually has. Saved gyms are offered after these. */
 export const TRIP_GEAR: { id: string; name: string; detail: string; equipment: EquipmentSelection }[] = [
   {
     id: 'hotel', name: 'Hotel gym', detail: 'Dumbbells to 50 lb, bench, cables, cardio',
-    equipment: { ...DUMBBELLS_TO_50, adjustable_bench: 1, functional_trainer: 1, treadmill: 1, stationary_bike: 1, yoga_mat: 1 },
+    equipment: HOTEL_EQUIPMENT_PRESET,
   },
   { id: 'dumbbells', name: 'Dumbbells only', detail: 'Up to 50 lb', equipment: DUMBBELLS_TO_50 },
   { id: 'none', name: 'No equipment', detail: 'Bodyweight only', equipment: gymSelection({}) },

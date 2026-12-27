@@ -16,8 +16,9 @@ import type { GeneratedPlanSchedule, DayPrescription, WeekSchedule } from '@/ser
 import { generateWorkoutAsync } from '@/services/aiWorkoutGenerator';
 import { generateCoreFinisherFromEngine } from '@/services/workoutEngine';
 import type { PlanGoal } from '@/services/planConstants';
-import { ALL_EQUIPMENT_IDS, CROSSFIT_EQUIPMENT_PRESET } from '@/mocks/equipmentData';
+import { ALL_EQUIPMENT_IDS } from '@/mocks/equipmentData';
 import { upgradeEquipment } from '@/services/equipment';
+import { ownGyms } from '@/services/gyms';
 import { type FitnessLevel } from '@/constants/fitnessLevel';
 import { supabase, updateProfile } from '@/services/supabase';
 import * as CloudSync from '@/services/cloudSync';
@@ -301,11 +302,6 @@ const DEFAULT_MUSCLE_READINESS: MuscleReadinessItem[] = [
   { name: 'Calves', status: 'ready', value: 100, lastWorked: 'Never' },
 ];
 
-const DEFAULT_SAVED_GYMS: SavedGym[] = [
-  { id: 'default_home', name: 'Home Gym', equipment: {} },
-  { id: 'default_crossfit', name: 'CrossFit Gym', equipment: CROSSFIT_EQUIPMENT_PRESET },
-];
-
 export const [AppProvider, useAppContext] = createContextHook(() => {
   const systemScheme = useColorScheme();
 
@@ -346,7 +342,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
   const [reflectWorkoutColor, setReflectWorkoutColor] = useState<boolean>(false);
 
   const [selectedEquipment, setSelectedEquipment] = useState<Record<string, number>>({});
-  const [savedGyms, setSavedGyms] = useState<SavedGym[]>(DEFAULT_SAVED_GYMS);
+  const [savedGyms, setSavedGyms] = useState<SavedGym[]>([]);
 
   const [workoutOverride, setWorkoutOverride] = useState<WorkoutOverride | null>(null);
   const [settingsSaveVersion, setSettingsSaveVersion] = useState<number>(0);
@@ -493,13 +489,9 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
                 __DEV__ && console.log('[AppContext] No equipment found in storage, defaulting to commercial');
               }
             }
+            // Only gyms this person set up: untouched starter gyms from older builds are dropped.
             if (d.savedGyms) {
-              const storedIds = new Set((d.savedGyms as SavedGym[]).map((g) => g.id));
-              const merged = [
-                ...(d.savedGyms as SavedGym[]).map((g) => ({ ...g, equipment: upgradeEquipment(g.equipment) })),
-                ...DEFAULT_SAVED_GYMS.filter((g) => !storedIds.has(g.id)),
-              ];
-              setSavedGyms(merged);
+              setSavedGyms(ownGyms((d.savedGyms as SavedGym[]).map((g) => ({ ...g, equipment: upgradeEquipment(g.equipment) }))));
             }
             {
               const rolled = rollLoginStreak(d.streak ?? 1, d.lastStreakDate ?? '');
@@ -668,6 +660,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
   // context + push any local-only data on first sync.
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const hydratedForUserRef = useRef<string | null>(null);
+  const gymsPulledForRef = useRef<string | null>(null);
   // Refs into current state so the orchestrator can read fresh values
   // at the moment of first-sync without becoming a useEffect dep.
   const stateRefs = useRef({
@@ -728,13 +721,14 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       getPlannedWorkouts: () => stateRefs.current.plannedWorkouts,
     })
       .then((snapshot) => {
+        if (snapshot.savedGyms) gymsPulledForRef.current = currentUserId;
         // Merge, never replace: gyms and saved workouts created on this device
         // before signing in (e.g. as a guest) are kept and pushed up.
         if (snapshot.savedGyms && snapshot.savedGyms.length > 0) {
           const localGyms = stateRefs.current.savedGyms;
           const cloudIds = new Set(snapshot.savedGyms.map(g => g.id));
           const localOnly = localGyms.filter(g => !cloudIds.has(g.id));
-          const mergedGyms = [...snapshot.savedGyms, ...localOnly].map(g => ({ ...g, equipment: upgradeEquipment(g.equipment) }));
+          const mergedGyms = ownGyms([...snapshot.savedGyms, ...localOnly].map(g => ({ ...g, equipment: upgradeEquipment(g.equipment) })));
           setSavedGyms(mergedGyms);
           if (localOnly.length > 0) void CloudSync.pushSavedGyms(currentUserId, mergedGyms);
           // Mirror to the local cache so a cold start offline still sees them.
@@ -828,6 +822,8 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
 
   useEffect(() => {
     if (!pushReady()) return;
+    // An empty list removes every gym in the cloud, so it only counts once those have been read.
+    if (savedGyms.length === 0 && gymsPulledForRef.current !== currentUserId) return;
     const t = setTimeout(() => void CloudSync.pushSavedGyms(currentUserId!, savedGyms), 800);
     return () => clearTimeout(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1266,6 +1262,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     // device shouldn't reuse the previous user's marker).
     if (currentUserId) void clearFirstSyncFlag(currentUserId);
     hydratedForUserRef.current = null;
+    gymsPulledForRef.current = null;
     // The next account on this phone must not train to this one's goal. Theirs comes back from the cloud.
     setWorkoutGoal(null);
     setFocusAreas([]);
@@ -1327,7 +1324,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     setAppTheme('dark');
     setReflectWorkoutColor(false);
     setSelectedEquipment({});
-    setSavedGyms(DEFAULT_SAVED_GYMS);
+    setSavedGyms([]);
     setWorkoutOverride(null);
     setSettingsSaveVersion(0);
     setLastModifyState(null);
@@ -1366,6 +1363,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     __DEV__ && console.log('[AppContext] Deleting account — clearing all storage and resetting state');
     if (currentUserId) await clearFirstSyncFlag(currentUserId);
     hydratedForUserRef.current = null;
+    gymsPulledForRef.current = null;
     await supabase.auth.signOut().catch((e) =>
       __DEV__ && console.log('[AppContext] Supabase signOut error during delete:', e)
     );
@@ -1389,7 +1387,8 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     trainingGoals: string[];
     workoutStyle: string;
     selectedEquipment: Record<string, number>;
-    gymType: 'commercial' | 'home' | 'crossfit';
+    /** The gym sign-up set up, saved under this name. Null for No Equipment. */
+    gymName: string | null;
     warmUp: boolean;
     coolDown: boolean;
     recovery: boolean;
@@ -1419,12 +1418,9 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     setCoreFinisher(profile.coreFinisher);
     setHealthSyncEnabled(profile.healthSyncEnabled ?? false);
     setHealthConnected(profile.healthConnected ?? false);
-    const savedGymsForStorage: SavedGym[] = profile.gymType === 'home'
-      ? [
-          { id: 'default_home', name: 'Home Gym', equipment: { ...profile.selectedEquipment } },
-          { id: 'default_crossfit', name: 'CrossFit Gym', equipment: CROSSFIT_EQUIPMENT_PRESET },
-        ]
-      : DEFAULT_SAVED_GYMS;
+    const savedGymsForStorage: SavedGym[] = profile.gymName
+      ? [{ id: Date.now().toString(), name: profile.gymName, equipment: { ...profile.selectedEquipment } }]
+      : [];
     setSavedGyms(savedGymsForStorage);
     const data = {
       userName: profile.userName,

@@ -39,6 +39,9 @@ import { generateCoreFinisherFromEngine } from '@/services/workoutEngine';
 import { buildCreativeWorkoutTitle } from '@/services/workoutTitle';
 import { buildTrainingLog, buildFeedbackData } from '@/services/feedbackProjection';
 import ModifyWorkoutDrawer from '@/components/drawers/ModifyWorkoutDrawer';
+import EquipmentDrawer from '@/components/drawers/EquipmentDrawer';
+import GymMenu from '@/components/GymMenu';
+import MountWhenOpened from '@/components/MountWhenOpened';
 import AddToWorkoutSheet, { type AddMode } from '@/components/AddToWorkoutSheet';
 import SwipeableExerciseRow from '@/components/SwipeableExerciseRow';
 import { GlassView } from '@/modules/zeal-glass-view/src';
@@ -764,6 +767,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   const [recoveryChecked, setRecoveryChecked] = useState<Set<number>>(new Set());
 
   const [modifyVisible, setModifyVisible] = useState(false);
+  const [gearVisible, setGearVisible] = useState(false);
   const partnerOn = usePartnerStore((s) => s.on);
   const [detailExercise, setDetailExercise] = useState<WorkoutExercise | null>(null);
   const [detailVisible, setDetailVisible] = useState(false);
@@ -4575,6 +4579,8 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
                     </Text>
                   </View>
                   {goalLine ? <Text style={[styles.workoutGoalLine, { color: colors.textSecondary }]} numberOfLines={2} testID="workout-goal-line">{goalLine}</Text> : null}
+                  {/* A plan brings its own equipment, so the gym is picked here only without one. */}
+                  {!ctx.activePlan && !tracking.isWorkoutActive ? <GymMenu onEdit={() => setGearVisible(true)} /> : null}
 
                 </View>
 
@@ -5366,6 +5372,9 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
         }}
       />
 
+      <MountWhenOpened open={gearVisible}>
+        <EquipmentDrawer visible={gearVisible} onClose={() => setGearVisible(false)} />
+      </MountWhenOpened>
       <ModifyWorkoutDrawer
         visible={modifyVisible}
         onClose={() => setModifyVisible(false)}

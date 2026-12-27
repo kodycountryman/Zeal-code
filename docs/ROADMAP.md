@@ -1180,6 +1180,31 @@ Fix (2026-12-27): picking No Equipment, or Custom with nothing ticked, saved an 
 
 Done when: a new person can finish sign-up with and without a photo on a large and a small phone, everything lands in their profile, the theme and drawer audits pass, and the owner signs off.
 
+### Phase 51: Equipment selector redesign (owner-approved 2026-12-27)
+Status: **BUILT, waiting for owner sign-off** (2026-12-27). The owner saw seven drawn options, asked for an iOS-clean version with no icons, and approved the list version ("Yes build").
+
+Goal: setting up a gym and switching gyms take a few taps, and the screens look like Apple's own lists.
+
+Owner decisions (2026-12-27):
+- List rows with a tick in front and a detail button behind. No equipment icons
+- Gyms switch from a segmented control in the drawer and from a menu on the workout screen
+- Sign-up keeps the sunrise look: "Where do you train?" then "Anything missing?"
+- Gym names are Commercial gym, Garage gym, Home basics, Hotel gym and No equipment
+- Only gyms the person set up are listed. Untouched starter gyms are removed, edited ones stay
+
+Built:
+- Equipment drawer: gym switcher and add button, search, exercise count bar, grouped tick lists with Select all / Clear, a detail page per row (dumbbells: Full rack, Adjustable, or Pairs with the heaviest weight), Delete gym
+- Gym menu on the workout card when there is no plan. A plan day keeps the plan's own equipment
+- Sign-up: the new gym types and an "Anything missing?" page
+- Starter gyms nobody changed are removed, and an empty gym list can't wipe cloud gyms before they have loaded
+- Fixed: opening the Equipment drawer could overwrite a saved gym (Parking lot, 2026-12-03)
+- Fixed: Change Workout replaced a custom equipment list on Apply
+
+Done when:
+- [ ] The owner has set up and switched gyms on a phone
+- [ ] A workout on a day without a plan follows the gym picked in the menu
+- [ ] A new sign-up saves what was left ticked
+
 ### Apple Watch before Amazfit? (open question, 2026-12-22)
 The owner chose Amazfit first on 2026-12-18 and that stands. Suggestion to weigh before P3-1 starts: Amazfit suits the owner's own watch, but more iPhone customers are likely to wear an Apple Watch, and it talks to the phone directly with no cloud step. Both use the same plan and log contract, so P3-0 work is not wasted either way.
 
@@ -1422,7 +1447,7 @@ Rule: nothing leaves this list unless it was built (move it to a phase) or the o
 - Type or dictate e.g. "5 sets bench press, 3 sets incline bench, 4 sets shoulder fly"; the app reads set counts and exercise names with plain rules (no AI), shows them in a pop-up to check and fix, then "Load into Workout tab". Not to be built until promoted.
 - Also wanted (same day): say supersets, circuits, rounds and blocks, e.g. "strength block: bench press and shoulder press, then a 20-minute EMOM:" followed by 5 exercises. Today the app has one timed block per workout, shown with a strength block only in the CrossFit layout.
 
-### Equipment screen can overwrite a saved gym (found 2026-12-03, during 23C)
+### Equipment screen can overwrite a saved gym (found 2026-12-03, during 23C) (FIXED in Phase 51)
 - `EquipmentDrawer` always marks some saved gym as active, even when the selection matches none, and saves the selection into it on close. Picking No Equipment or Commercial Gym, then reopening and closing, replaces that gym's list.
 
 ### Radar score ideas left out of Phase 20B (audit 2026-12-02)

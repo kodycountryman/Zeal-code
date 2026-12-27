@@ -22,8 +22,7 @@ import {
 } from '@/services/workoutConfig';
 import { SPLIT_TO_MUSCLES } from '@/services/engineConstants';
 import CustomSlider from '@/components/CustomSlider';
-import { ALL_EQUIPMENT_IDS } from '@/mocks/equipmentData';
-import { gymSelection } from '@/services/equipment';
+import { choiceEquipment, currentChoice, gymChoices, ownedCount } from '@/services/gyms';
 import { Drawer } from '@/components/ui';
 import { GroupedSection, ListRow, OptionRow, MenuRow } from '@/components/drawers/GroupedList';
 import { FONT, IOS_TEXT } from '@/theme/type';
@@ -60,7 +59,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
   const [localRest, setLocalRest] = useState(ctx.restBetweenSets);
   const [selectedMuscles, setSelectedMuscles] = useState<string[]>([]);
   const [musclesAutoFrom, setMusclesAutoFrom] = useState('');
-  const [gymPreset, setGymPreset] = useState<'commercial' | 'no_equipment' | string>('commercial');
+  const [gymPreset, setGymPreset] = useState('');
 
   // ── Added components ─────────────────────────────────────────────
   const [localWarmUp, setLocalWarmUp] = useState(ctx.warmUp);
@@ -88,18 +87,12 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
     if (saveRequest > 0) ctxRef.current.saveState();
   }, [saveRequest]);
 
-  const detectGymPreset = useCallback((c: typeof ctx): 'commercial' | 'no_equipment' | string => {
-    const equip = c.selectedEquipment;
-    const selectedCount = Object.values(equip).filter(v => v > 0).length;
-    const totalCount = ALL_EQUIPMENT_IDS.length;
-    if (selectedCount === 0) return 'no_equipment';
-    if (selectedCount === totalCount) return 'commercial';
-    for (const gym of c.savedGyms) {
-      const gymKeys = Object.keys(gym.equipment).filter(k => gym.equipment[k] > 0);
-      const equipKeys = Object.keys(equip).filter(k => equip[k] > 0);
-      if (gymKeys.length === equipKeys.length && gymKeys.every(k => equip[k] > 0)) return gym.id;
-    }
-    return 'commercial';
+  /** The gym choice on opening. Equipment is only changed if another one is picked. */
+  const openedGym = useRef('');
+  const detectGymPreset = useCallback((c: typeof ctx): string => {
+    const choice = currentChoice(c.selectedEquipment, c.savedGyms);
+    openedGym.current = choice;
+    return choice;
   }, []);
 
   const config = useMemo(() => getStyleConfig(localStyle), [localStyle]);
@@ -122,7 +115,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
         setLocalRest(lm.rest);
         setSelectedMuscles(lm.muscles);
         setMusclesAutoFrom('');
-        setGymPreset(lm.gymPreset ?? detectGymPreset(c));
+        setGymPreset(detectGymPreset(c));
       } else {
         const style = now?.style ?? c.workoutStyle;
         setLocalStyle(style);
@@ -146,7 +139,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
           setSelectedMuscles([]);
           setMusclesAutoFrom('');
         }
-        setGymPreset(lm?.gymPreset ?? detectGymPreset(c));
+        setGymPreset(detectGymPreset(c));
       }
       // Always restore component toggles from live ctx
       setLocalWarmUp(c.warmUp);
@@ -220,23 +213,8 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
     const effectiveSplit = localSplit === '' ? (config.slot_options[0] ?? 'Full Body') : localSplit;
     const c = ctxRef.current;
 
-    if (gymPreset === 'no_equipment') {
-      const none: Record<string, number> = {};
-      ALL_EQUIPMENT_IDS.forEach(id => { none[id] = 0; });
-      c.setSelectedEquipment(none);
-    } else if (gymPreset === 'commercial') {
-      const all: Record<string, number> = {};
-      ALL_EQUIPMENT_IDS.forEach(id => { all[id] = 1; });
-      c.setSelectedEquipment(all);
-    } else {
-      const gym = c.savedGyms.find(g => g.id === gymPreset);
-      if (gym) {
-        c.setSelectedEquipment(gymSelection(gym.equipment));
-      } else {
-        const all: Record<string, number> = {};
-        ALL_EQUIPMENT_IDS.forEach(id => { all[id] = 1; });
-        c.setSelectedEquipment(all);
-      }
+    if (gymPreset !== openedGym.current) {
+      c.setSelectedEquipment(choiceEquipment(gymPreset, c.savedGyms, c.selectedEquipment));
     }
 
     // Apply component toggles
@@ -291,15 +269,11 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
     { label: 'Core finisher', detail: 'Short core block', val: localCoreFinisher, set: setLocalCoreFinisher },
   ];
 
-  const equipmentOptions = [
-    { id: 'no_equipment', title: 'No Equipment' },
-    { id: 'commercial', title: 'Commercial Gym' },
-    ...ctx.savedGyms.map((gym) => {
-      const count = Object.values(gym.equipment).filter(v => v > 0).length;
-      return { id: gym.id, title: gym.name, subtitle: `${count} item${count !== 1 ? 's' : ''}` };
-    }),
-  ];
-  // An unknown (deleted) gym falls back to Commercial Gym.
+  const equipmentOptions = gymChoices(ctx.selectedEquipment, ctx.savedGyms).map((choice) => {
+    const gym = ctx.savedGyms.find(g => g.id === choice.id);
+    const count = gym ? ownedCount(gym.equipment) : 0;
+    return { id: choice.id, title: choice.name, ...(gym ? { subtitle: `${count} item${count !== 1 ? 's' : ''}` } : {}) };
+  });
   const equipmentIndex = equipmentOptions.findIndex(o => o.id === gymPreset);
 
   return (
@@ -409,7 +383,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
 
           <MenuRow
             label="Equipment"
-            placeholder="Commercial Gym"
+            placeholder="Commercial gym"
             options={equipmentOptions}
             selectedIndex={equipmentIndex}
             onSelect={(i) => setGymPreset(equipmentOptions[i].id)}

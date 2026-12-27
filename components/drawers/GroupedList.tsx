@@ -295,6 +295,48 @@ export function OptionRow({ leading, label, selected, onPress, detail, testID }:
   );
 }
 
+interface CheckRowProps {
+  label: string;
+  checked: boolean;
+  onPress: () => void;
+  /** Smaller second line under the label. */
+  detail?: string;
+  /** Adds an (i) at the end of the row for the finer choices. */
+  onInfo?: () => void;
+  testID?: string;
+}
+
+/** A tick-list row, like the Wi-Fi list: the checkmark in front, an optional (i) behind. */
+export function CheckRow({ label, checked, onPress, detail, onInfo, testID }: CheckRowProps) {
+  const { colors, accent } = useZealTheme();
+  const look = useListLook();
+  return (
+    <View style={styles.checkRow}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked }}
+        accessibilityLabel={detail ? `${label}, ${detail}` : label}
+        testID={testID}
+        style={({ pressed }) => [styles.checkMain, look.rowStyle, pressed && { backgroundColor: look.pressed }]}
+      >
+        <View style={styles.checkMark}>
+          {checked ? <PlatformIcon name="check" size={17} color={accent} strokeWidth={3} /> : null}
+        </View>
+        <View style={styles.checkWords}>
+          <Text style={[styles.rowLabel, { color: colors.text }]}>{label}</Text>
+          {detail ? <Text style={[styles.optionDetail, { color: look.note }]}>{detail}</Text> : null}
+        </View>
+      </Pressable>
+      {onInfo ? (
+        <Pressable onPress={onInfo} style={styles.checkInfo} accessibilityRole="button" accessibilityLabel={`Details for ${label}`}>
+          <PlatformIcon name="info" size={21} color={accent} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 interface SwitchRowProps {
   label: string;
   subtitle?: string;
@@ -672,6 +714,18 @@ export function NotesRow({ ...inputProps }: Omit<TextInputProps, 'style' | 'mult
 
 const styles = StyleSheet.create({
   datePickerWrap: { alignItems: 'center', paddingHorizontal: space[2] },
+  checkRow: { flexDirection: 'row', alignItems: 'center' },
+  checkMain: {
+    flex: 1,
+    minHeight: ROW_MIN_HEIGHT,
+    paddingHorizontal: ROW_PADDING_H,
+    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  checkMark: { width: 20, marginRight: space[3] },
+  checkWords: { flex: 1 },
+  checkInfo: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: space[2] },
   section: { marginBottom: 22 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   titleInRow: { marginBottom: 0 },
