@@ -6,10 +6,11 @@ import EmptyState from '@/components/ui/EmptyState';
 import { GroupedSection, ListRow, SearchRow } from '@/components/drawers/GroupedList';
 import InsightsSegments from '@/components/insights/InsightsSegments';
 import { PlatformIcon } from '@/components/PlatformIcon';
-import { useZealTheme } from '@/context/AppContext';
+import { useAppContext, useZealTheme } from '@/context/AppContext';
 import { useSafetyFilter } from '@/hooks/useSafetyFilter';
 import { useGearFilter } from '@/hooks/useGearFilter';
 import { getZealExerciseDatabase, type ZealExercise } from '@/mocks/exerciseDatabase';
+import { isNever, isNeverCardio, type ExercisePrefs } from '@/services/exercisePrefs';
 import type { WorkoutExercise } from '@/services/workoutEngine';
 import { drawerNative } from '@/theme/drawer';
 import { space } from '@/theme/shape';
@@ -133,11 +134,12 @@ function getRecommendations(
   source: WorkoutExercise,
   safety: ReturnType<typeof useSafetyFilter>,
   gear: ReturnType<typeof useGearFilter>,
+  prefs: ExercisePrefs,
 ): ZealExercise[] {
   const sourceRef = source.exerciseRef as ZealExercise | null;
   const all = getZealExerciseDatabase();
   // Suggestions only offer what suits the profile and the equipment owned. Search shows everything.
-  const db = all.filter(ex => safety.isSafe(ex) && gear.canDo(ex));
+  const db = all.filter(ex => !isNever(ex.id, prefs) && safety.isSafe(ex) && gear.canDo(ex));
 
   // Cardio-specific swap: find cardio exercises by movement pattern + hardcoded pool
   if (source.type === 'cardio' || source.muscleGroup === 'Cardio') {
@@ -152,7 +154,7 @@ function getRecommendations(
     return CARDIO_SWAP_POOL
       .filter(name => {
         const known = all.find(ex => ex.name === name);
-        return !sourceName.includes(name.toLowerCase()) && safety.isNameSafe(name, all) && (!known || gear.canDo(known));
+        return !sourceName.includes(name.toLowerCase()) && !isNeverCardio(name, prefs) && safety.isNameSafe(name, all) && (!known || gear.canDo(known));
       })
       .slice(0, 10)
       .map((name, i) => ({
@@ -269,6 +271,7 @@ export default function AddToWorkoutSheet({ visible, mode, workoutStyle, muscleG
   const isSwapMode = swapSourceExercise != null;
   const safety = useSafetyFilter();
   const gear = useGearFilter();
+  const { exercisePreferences } = useAppContext();
 
   const [activeMode, setActiveMode] = useState<AddMode>(mode);
   const [search, setSearch] = useState('');
@@ -284,19 +287,20 @@ export default function AddToWorkoutSheet({ visible, mode, workoutStyle, muscleG
 
   const recommendations = useMemo<ZealExercise[]>(() => {
     if (!swapSourceExercise) return [];
-    return getRecommendations(swapSourceExercise, safety, gear);
-  }, [swapSourceExercise, safety, gear]);
+    return getRecommendations(swapSourceExercise, safety, gear, exercisePreferences);
+  }, [swapSourceExercise, safety, gear, exercisePreferences]);
 
   const searchResults = useMemo(() => {
     if (!search.trim()) return [];
     const db = getZealExerciseDatabase();
     return db
+      .filter(ex => !isNever(ex.id, exercisePreferences))
       .map(ex => ({ ex, score: fuzzyScore(search, ex) }))
       .filter(({ score }) => score > 0)
       .sort((a, b) => b.score - a.score)
       .slice(0, 15)
       .map(({ ex }) => ex);
-  }, [search]);
+  }, [search, exercisePreferences]);
 
   const defaults = useMemo(() => getStyleDefaults(workoutStyle), [workoutStyle]);
 

@@ -686,7 +686,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
             testID="settings-workout-voice"
           />
           <ListRow
-            label="Exercise catalog"
+            label="Exercises"
             icon="book-open"
             iconColor={colors.textSecondary}
             chevron

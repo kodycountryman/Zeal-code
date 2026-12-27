@@ -17,7 +17,7 @@ import {
   Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useZealTheme } from '@/context/AppContext';
+import { useAppContext, useZealTheme } from '@/context/AppContext';
 import { useSafetyFilter } from '@/hooks/useSafetyFilter';
 import { useGearFilter } from '@/hooks/useGearFilter';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
@@ -30,6 +30,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { drawerNative } from '@/theme/drawer';
 import { space } from '@/theme/shape';
 import type { WorkoutExercise } from '@/services/workoutEngine';
+import { isNever } from '@/services/exercisePrefs';
 import { getZealExerciseDatabase, type ZealExercise } from '@/mocks/exerciseDatabase';
 import {
   getTemplates,
@@ -146,7 +147,8 @@ export default function ExercisePicker({ visible, onClose, onSelect, onLoadTempl
   }, [workoutHistory]);
 
   // ── DB search ─────────────────────────────────────────────────────────────
-  const allExercises = useMemo(() => getZealExerciseDatabase(), []);
+  const { exercisePreferences } = useAppContext();
+  const allExercises = useMemo(() => getZealExerciseDatabase().filter((e) => !isNever(e.id, exercisePreferences)), [exercisePreferences]);
 
   const searchResults = useMemo(() => {
     const q = query.trim().toLowerCase();

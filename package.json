@@ -16,6 +16,7 @@
     "postinstall": "node scripts/patch-native-event-emitter.js && node scripts/patch-modal-presenter.js && bash scripts/patch-expo-constants-ios.sh",
     "audit:generation": "node scripts/audit/db-check.js && node scripts/audit/load-tests.js && node scripts/audit/sweep.js",
     "audit:plans": "node scripts/audit/plan-check.js && node scripts/audit/plan-engine-check.js && node scripts/audit/plan-library-check.js",
+    "audit:prefs": "node scripts/audit/exercise-prefs-tests.js",
     "audit:goals": "node scripts/audit/goal-tests.js",
     "audit:midway": "node scripts/audit/midway-tests.js",
     "audit:onboarding": "node scripts/audit/onboarding-tests.js",

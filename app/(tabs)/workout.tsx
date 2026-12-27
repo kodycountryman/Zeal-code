@@ -2,7 +2,8 @@ import { useSafetyFilter } from '@/hooks/useSafetyFilter';
 import { useNativeUI } from '@/services/breakers';
 import { tripOn } from '@/services/planTrip';
 import AdjustWorkoutDrawer from '@/components/workout/AdjustWorkoutDrawer';
-import { undoMidway, type MidwayPlan, type MidwayState } from '@/services/midway';
+import { dropNever, undoMidway, type MidwayPlan, type MidwayState } from '@/services/midway';
+import { prefLabel } from '@/services/exercisePrefs';
 import { useMidwayUndo, type SessionCopy } from '@/services/midwayUndo';
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { styleTint } from '@/theme/packs';
@@ -25,7 +26,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Blur from '@/components/ui/Blur';
 import { Redirect, useFocusEffect, useLocalSearchParams, router } from 'expo-router';
-import { useZealTheme, useAppContext, type ExercisePreference } from '@/context/AppContext';
+import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { resolvePushPullLegs, isAutoPPL } from '@/utils/training';
 import { useAffinityStore } from '@/services/exerciseAffinity';
 import { useTodayDuration } from '@/hooks/useTodayDuration';
@@ -1489,7 +1490,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   // ── Phase 46: adjust the workout that is going ──
   const midwaySafety = useSafetyFilter().profile;
   const midwayGear = tripOn(ctx.activePlan, todayDateStr)?.equipment ?? ctx.selectedEquipment;
-  const midwayState = useMemo<MidwayState | null>(() => (adjustVisible && workout ? {
+  const readSession = useCallback((): MidwayState | null => (workout ? {
     workout,
     logs: tracking.exerciseLogs,
     // Moves ticked off without sets (mobility) count as done.
@@ -1500,7 +1501,8 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     cardio: showsCardio(workout, ctx.addCardio),
     safety: midwaySafety,
     equipment: midwayGear,
-  } : null), [adjustVisible, workout, tracking.exerciseLogs, tracking.previewSets, tracking.previewWarmups, doneExercises, ctx.restBetweenSets, ctx.coolDown, ctx.addCardio, cooldownChecked, midwaySafety, midwayGear]);
+  } : null), [workout, tracking.exerciseLogs, tracking.previewSets, tracking.previewWarmups, doneExercises, ctx.restBetweenSets, ctx.coolDown, ctx.addCardio, cooldownChecked, midwaySafety, midwayGear]);
+  const midwayState = useMemo<MidwayState | null>(() => (adjustVisible ? readSession() : null), [adjustVisible, readSession]);
 
   const showSession = useCallback((copy: SessionCopy) => {
     if (Platform.OS !== 'web') LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -1521,20 +1523,47 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     showSession(undoMidway(before, { workout: now, logs: exerciseLogsRef.current }));
   }, [showSession]);
 
-  const applyAdjust = useCallback((plan: MidwayPlan) => {
-    if (!workout) return;
-    useMidwayUndo.getState().remember({ workout, logs: tracking.exerciseLogs });
-    setAdjustVisible(false);
-    // A stand-in's row shows the weight its sets start from, like every other row.
+  // A stand-in's row shows the weight its sets start from, like every other row.
+  const withStartWeights = useCallback((w: GeneratedWorkout): GeneratedWorkout => {
     const withWeight = (ex: WorkoutExercise) => {
       const weight = ex.suggestedWeight ? 0 : tracking.previewSets(ex)[0]?.weight ?? 0;
       return weight > 0 ? { ...ex, suggestedWeight: `${weight} lb` } : ex;
     };
-    const next = { ...plan.workout, workout: plan.workout.workout.map(withWeight), ...(plan.workout.coreFinisher ? { coreFinisher: plan.workout.coreFinisher.map(withWeight) } : {}) };
-    showSession({ workout: next, logs: plan.logs });
+    return { ...w, workout: w.workout.map(withWeight), ...(w.coreFinisher ? { coreFinisher: w.coreFinisher.map(withWeight) } : {}) };
+  }, [tracking.previewSets]);
+
+  const applyAdjust = useCallback((plan: MidwayPlan) => {
+    if (!workout) return;
+    useMidwayUndo.getState().remember({ workout, logs: tracking.exerciseLogs });
+    setAdjustVisible(false);
+    showSession({ workout: withStartWeights(plan.workout), logs: plan.logs });
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     toast.show({ kind: 'success', title: 'Workout adjusted', message: `About ${plan.minutesAfter} min left`, actionLabel: 'Undo', onAction: undoAdjust });
-  }, [workout, tracking.exerciseLogs, tracking.previewSets, showSession, undoAdjust]);
+  }, [workout, tracking.exerciseLogs, withStartWeights, showSession, undoAdjust]);
+
+  // A move just set to Never leaves today's workout too, wherever it was switched off.
+  const neverIds = useMemo(() => Object.keys(ctx.exercisePreferences).filter((id) => ctx.exercisePreferences[id] === 'disliked').sort().join(), [ctx.exercisePreferences]);
+  const neverSeenRef = useRef(neverIds);
+  useEffect(() => {
+    const had = new Set(neverSeenRef.current.split(','));
+    neverSeenRef.current = neverIds;
+    const added = new Set(neverIds.split(',').filter((id) => id && !had.has(id)));
+    const state = added.size > 0 ? readSession() : null;
+    if (!state) return;
+    const result = dropNever(state, added);
+    if (!result.ok) return;
+    const { logs, changes } = result.plan;
+    const next = withStartWeights(result.plan.workout);
+    if (tracking.isWorkoutActive) showSession({ workout: next, logs });
+    else {
+      setWorkout(next);
+      tracking.setCurrentGeneratedWorkout(next);
+    }
+    // Toasts are one line each, so the set count stays off.
+    toast.show({ kind: 'success', title: `${changes[0].name} is out`, message: changes[0].detail.replace(/, \d+ sets?$/, '') });
+  // Only a change to the Never list runs this; the session is read as it stands then.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [neverIds]);
 
   /** Thrown away: tomorrow's look at today shows the workout as it was planned, not the shortened one. */
   const discardWorkout = useCallback(() => {
@@ -2100,60 +2129,34 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     performDeleteExercise(exId);
   }, [performDeleteExercise, handleSwapExercise]);
 
-  // Overflow ("…") menu on each log panel. Exposes Delete / Swap / Recommend
-  // more / Recommend less. The "recommend" options write to the existing
-  // `exercisePreferences` map in AppContext (same system ExerciseDetailDrawer
-  // uses) — the engine reads those at generation time via
-  // workoutEngine.ts scoring stage, so selections persist and bias future
-  // generations. We key on the stable engine ID (exerciseRef.id) because the
-  // engine scoring looks up by ZealExercise.id, not the per-session
-  // WorkoutExercise id.
+  // Overflow ("…") menu on each log panel. How often a move shows up is set on its own screen,
+  // where the same four-way control lives, so the menu just says where it stands and opens it.
   const handleExerciseMenu = useCallback((ex: WorkoutExercise) => {
     const stableId = (ex.exerciseRef as any)?.id ?? ex.id;
-    const currentPref: ExercisePreference = (ctx.exercisePreferences[stableId] ?? 'neutral') as ExercisePreference;
-    const isLiked = currentPref === 'liked';
-    const isDisliked = currentPref === 'disliked';
-
-    const applyPref = (next: 'liked' | 'disliked') => {
-      // Pro gate — matches the ExerciseDetailDrawer behavior.
-      if (!hasPro) {
-        showProGate('exercisePrefs', openPaywall);
-        return;
-      }
-      const final: ExercisePreference = currentPref === next ? 'neutral' : next;
-      ctx.saveExercisePreferences({ ...ctx.exercisePreferences, [stableId]: final });
-      if (Platform.OS !== 'web') {
-        Haptics.selectionAsync().catch(() => {});
-      }
-    };
-
-    const moreLabel = isLiked ? 'Recommend more often ✓' : 'Recommend more often';
-    const lessLabel = isDisliked ? 'Recommend less often ✓' : 'Recommend less often';
+    const oftenLabel = `How often: ${prefLabel(ctx.exercisePreferences[stableId] ?? 'neutral')}`;
 
     if (Platform.OS === 'ios') {
       ActionSheetIOS.showActionSheetWithOptions(
         {
           title: ex.name,
-          options: ['Cancel', 'Swap', 'Delete', moreLabel, lessLabel],
+          options: ['Cancel', 'Swap', 'Delete', oftenLabel],
           cancelButtonIndex: 0,
           destructiveButtonIndex: 2,
         },
         (buttonIndex) => {
           if (buttonIndex === 1) handleSwapExercise(ex);
           else if (buttonIndex === 2) handleDeleteExercise(ex.id);
-          else if (buttonIndex === 3) applyPref('liked');
-          else if (buttonIndex === 4) applyPref('disliked');
+          else if (buttonIndex === 3) { setDetailExercise(ex); setDetailVisible(true); }
         },
       );
     } else {
       askChoice(ex.name, undefined, [
         { label: 'Swap', onPress: () => handleSwapExercise(ex) },
         { label: 'Delete', destructive: true, onPress: () => handleDeleteExercise(ex.id) },
-        { label: moreLabel, onPress: () => applyPref('liked') },
-        { label: lessLabel, onPress: () => applyPref('disliked') },
+        { label: oftenLabel, onPress: () => { setDetailExercise(ex); setDetailVisible(true); } },
       ]);
     }
-  }, [ctx, hasPro, openPaywall, handleSwapExercise, handleDeleteExercise]);
+  }, [ctx.exercisePreferences, handleSwapExercise, handleDeleteExercise]);
 
   const commitWorkoutList = useCallback((list: WorkoutExercise[]) => {
     const cur = workoutRef.current;

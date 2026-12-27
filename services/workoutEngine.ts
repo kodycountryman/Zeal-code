@@ -132,7 +132,7 @@ export interface GenerateWorkoutParams {
   travel?: boolean;
   // ── Closed-loop feedback signals (forwarded into EngineParams) ──
   /** Per-exercise like/dislike. Stage 4 scoring uses this to bias selection. */
-  exercisePreferences?: Record<string, 'liked' | 'disliked' | 'neutral'>;
+  exercisePreferences?: ExercisePrefs;
   /** Per-exercise last-completed-set summary. Stage 4 (recency penalty) and
    *  Stage 5 (progressive overload) read this. Built from workoutHistory by
    *  services/feedbackProjection.ts buildTrainingLog(). */
@@ -164,6 +164,7 @@ import { MUSCLE_CHIPS } from '@/services/workoutConfig';
 import { getZealExerciseDatabase, getExerciseDatabase, WARMUP_EXERCISES, COOLDOWN_EXERCISES, RECOVERY_ITEMS, type Exercise, type MovementType, type ZealExercise, type DefaultLoadTable, type LoadEntry } from '@/mocks/exerciseDatabase';
 import { areasToWatch, healthMode, lighterTip, isExerciseSafe, isMoveNameSafe, hasSafetyRules, parseHealthDetail, type SafetyProfile } from './safety';
 import { arrangeForSplit, usesSplitStructure } from './splitStructure';
+import { bringForward, favoriteSlots, favoritesInTurn, isNever, isNeverCardio, isNeverName, type ExercisePrefs } from './exercisePrefs';
 import { normalizeEquipment, canDoWith, weightCapFor, capLoad, type EquipmentSelection } from './equipment';
 
 import type { DayPrescription } from '@/services/planEngine';
@@ -281,7 +282,7 @@ export interface EngineParams {
   addCardio: boolean;
   specificMuscles: string[];
   seedOffset?: number;
-  exercisePreferences?: Record<string, 'liked' | 'disliked' | 'neutral'>;
+  exercisePreferences?: ExercisePrefs;
   trainingLog?: TrainingLogEntry[];
   feedbackData?: FeedbackData;
   planPrescription?: PlanPrescription | null;
@@ -826,7 +827,7 @@ function stage4Scoring(
   split: string,
   fitnessLevel: string,
   availableEquipment: Record<string, number>,
-  exercisePreferences: Record<string, 'liked' | 'disliked' | 'neutral'>,
+  exercisePreferences: ExercisePrefs,
   trainingLog: TrainingLogEntry[],
   rng: () => number,
   muscleReadiness?: Record<string, number>,
@@ -856,6 +857,7 @@ function stage4Scoring(
     const pref = exercisePreferences[ex.id];
     if (pref === 'liked') score += SCORING_WEIGHTS.preference_liked;
     else if (pref === 'disliked') score += SCORING_WEIGHTS.preference_disliked;
+    else if (pref === 'favorite') score += SCORING_WEIGHTS.preference_favorite;
 
     const recentLogs = trainingLog.filter(l => l.exerciseId === ex.id);
     if (recentLogs.length > 0) {
@@ -1417,14 +1419,14 @@ function buildPrep(
   gear: Record<string, number>,
   extraStretches = 0,
 ): { warmup: EngineWarmupItem[]; cooldown: EngineCooldownItem[] } {
-  const pool = getZealExerciseDatabase().filter((ex) => isExerciseSafe(ex, safety) && canDoWith(ex, gear));
+  const pool = getZealExerciseDatabase().filter((ex) => !isNever(ex.id) && isExerciseSafe(ex, safety) && canDoWith(ex, gear));
 
   const warmup: EngineWarmupItem[] = [];
   if (include.warmUp) {
     const count = short ? SHORT_WARMUP_ITEMS : WARMUP_ITEMS;
     warmup.push(...pickWarmup(pool, session, count, rng).map((w) => ({ ...w, swappable: true })));
     // Health settings or a session with nothing to read can leave too little: general moves fill in.
-    for (const w of shuffleArray(ownedByName(safeByName(WARMUP_EXERCISES, safety), gear), rng)) {
+    for (const w of shuffleArray(ownedByName(safeByName(WARMUP_EXERCISES, safety), gear), rng).filter((x) => !isNeverName(x.name))) {
       if (warmup.length >= SHORT_WARMUP_ITEMS) break;
       if (!warmup.some((x) => x.name === w.name)) {
         warmup.push({ name: w.name, description: w.description, swappable: w.swappable, targetMuscles: [] });
@@ -1436,7 +1438,7 @@ function buildPrep(
   if (include.coolDown) {
     const count = (short ? SHORT_COOLDOWN_ITEMS : COOLDOWN_ITEMS) + extraStretches;
     cooldown.push(...pickCooldown(pool, session, count, short ? count : Math.max(count, COOLDOWN_EXERCISE_COUNT.max), rng));
-    for (const c of shuffleArray(ownedByName(safeByName(COOLDOWN_EXERCISES, safety), gear), rng)) {
+    for (const c of shuffleArray(ownedByName(safeByName(COOLDOWN_EXERCISES, safety), gear), rng).filter((x) => !isNeverName(x.name))) {
       if (cooldown.length >= COOLDOWN_EXERCISE_COUNT.min) break;
       if (!cooldown.some((x) => x.name === c.name)) {
         cooldown.push({ name: c.name, description: c.description, targetMuscles: [] });
@@ -2219,6 +2221,19 @@ export function runEngine(params: EngineParams): EngineResult {
   const onPart = isBodyPartDay ? hardFilteredPool.filter(ex => targetMuscles.includes(ex.primary_muscles[0])) : [];
   const dayPool = onPart.length >= 6 ? onPart : hardFilteredPool;
 
+  // Favorites take turns: the ones up today lead the ranking, the rest wait for next time.
+  const sessionSize = getExerciseCountForDuration(s1.effectiveStyle, s1.effectiveDuration)?.min ?? (MIN_EXERCISES_PER_STYLE[s1.effectiveStyle] ?? 4);
+  const lastDone = new Map<string, string>();
+  for (const entry of params.trainingLog ?? []) {
+    if (entry.date > (lastDone.get(entry.exerciseId) ?? '')) lastDone.set(entry.exerciseId, entry.date);
+  }
+  const favorites = dayPool.filter(ex => prefs[ex.id] === 'favorite' && ex.primary_muscles.some(m => targetMuscles.includes(m)));
+  const inTurn = new Set(favoritesInTurn(favorites.map(ex => ex.id), lastDone, favoriteSlots(sessionSize), rng));
+  const scoringPrefs: ExercisePrefs = { ...prefs };
+  for (const [id, pref] of Object.entries(prefs)) {
+    if (pref === 'favorite' && !inTurn.has(id)) scoringPrefs[id] = 'neutral';
+  }
+
   const rawScored = stage4Scoring(
     dayPool,
     targetMuscles,
@@ -2226,7 +2241,7 @@ export function runEngine(params: EngineParams): EngineResult {
     s1.effectiveSplit,
     params.fitnessLevel,
     params.availableEquipment,
-    prefs,
+    scoringPrefs,
     params.trainingLog ?? [],
     rng,
     params.muscleReadiness,
@@ -2272,7 +2287,7 @@ export function runEngine(params: EngineParams): EngineResult {
         .filter(ex => !have.has(ex.id) && !dislikedSet.has(ex.id));
       const extras = stage4Scoring(
         widePool, targetMuscles, s1.effectiveStyle, s1.effectiveSplit, params.fitnessLevel, params.availableEquipment,
-        prefs, params.trainingLog ?? [], rng, params.muscleReadiness, safety,
+        scoringPrefs, params.trainingLog ?? [], rng, params.muscleReadiness, safety,
       ).filter(s => !(isStrengthOrBB && s.exercise.primary_muscles.every(m => CORE_MUSCLES_SET.has(m as string))));
       scored = [...scored, ...extras.slice(0, wanted - scored.length)];
       __DEV__ && console.log('[EngineV2] Padded thin day to', scored.length, 'exercises from the wider safe pool');
@@ -2290,6 +2305,11 @@ export function runEngine(params: EngineParams): EngineResult {
         : item.exercise.is_compound ? 'secondary' : 'accessory';
       return { ...item, role, restTier: determineRestTier(item.exercise, role) };
     });
+  }
+
+  // A favorite whose turn it is goes in even if another move would have had its place.
+  if (inTurn.size > 0) {
+    scored = bringForward(scored, s => inTurn.has(s.exercise.id), requiredCount, sessionSize, s => String(s.exercise.primary_muscles[0] ?? ''));
   }
 
   const sliderMultiplier = resolveSliderMultiplier(params.restSlider);
@@ -2904,7 +2924,7 @@ function pickPowerOpener(
   if (['pregnant', 'postpartum', 'chronic_pain'].includes(safety.specialLifeCase ?? '')) return null;
   const tired = (m: string) => (params.muscleReadiness?.[normalizeMuscleGroup(m)] ?? 100) < 50;
   const options = getZealExerciseDatabase().filter((ex) =>
-    ids.includes(ex.id) && isExerciseSafe(ex, safety) && areasToWatch(ex, safety).length === 0 && canDoWith(ex, gear)
+    ids.includes(ex.id) && !isNever(ex.id) && isExerciseSafe(ex, safety) && areasToWatch(ex, safety).length === 0 && canDoWith(ex, gear)
     && !session.some((s) => s.exerciseRef.id === ex.id) && !ex.primary_muscles.some(tired));
   if (options.length === 0) return null;
   const ex = options[Math.floor(rng() * options.length)];
@@ -2949,14 +2969,14 @@ function goalFinishItems(minutes: number, goal: string, fitnessLevel: string, rn
 /** Cardio that suits their gear and health. */
 function cardioChoices(safety: SafetyProfile, gear: Record<string, number>): { choices: string[]; noGear: boolean } {
   const usable = (list: [string, string][]) =>
-    safeNames(list.filter(([, id]) => gear[id] > 0).map(([name]) => name), safety);
+    safeNames(list.filter(([, id]) => gear[id] > 0).map(([name]) => name), safety).filter((name) => !isNeverCardio(name));
   let choices = usable(MACHINE_CARDIO);
   // Low-impact machines only join when something had to be taken out.
   if (choices.length < MACHINE_CARDIO.length) choices = [...choices, ...usable(LOW_IMPACT_CARDIO)];
   // No cardio gear: bodyweight moves, or a walk when none of those suit.
   const noGear = choices.length === 0;
   if (noGear) {
-    choices = safeNames(BODYWEIGHT_CARDIO, safety);
+    choices = safeNames(BODYWEIGHT_CARDIO, safety).filter((name) => !isNeverCardio(name));
     const seated = safety.specialLifeCase === 'disability' && parseHealthDetail(safety.specialLifeCaseDetail).seatedOnly;
     if (choices.length === 0 && !seated) choices = ['Brisk Walk'];
   }
@@ -3201,7 +3221,7 @@ export function safeStandIn(
     - 3 * areasToWatch(c, safety).length;
   let best: ZealExercise | null = null;
   for (const c of getZealExerciseDatabase()) {
-    if (used.has(c.id) || !isLifting(c) || c.difficulty_tier === 'advanced') continue;
+    if (used.has(c.id) || isNever(c.id) || !isLifting(c) || c.difficulty_tier === 'advanced') continue;
     if (c.tracking_metric?.primary !== ex.tracking_metric?.primary) continue;
     if (!c.primary_muscles.some((m) => ex.primary_muscles.includes(m))) continue;
     if (!isExerciseSafe(c, safety) || !canDoWith(c, gear) || !also(c)) continue;
@@ -3214,11 +3234,11 @@ type PlannedLift = NonNullable<DayPrescription['curated_exercises']>[number];
 type SafeLift = PlannedLift & { careful?: string };
 const TRAVEL_MIN_REPS = 8;
 
-/** A library day held to your health settings, and to the equipment you have when you travel: lifts that don't fit are swapped, or left out when nothing does. */
+/** A library day held to your health settings, your Never list, and the equipment you have when you travel: lifts that don't fit are swapped, or left out when nothing does. */
 function safePlannedLifts(lifts: PlannedLift[], params: GenerateWorkoutParams): SafeLift[] {
   // Your level doesn't rule out a lift here: you chose the plan. Health settings do.
   const safety: SafetyProfile = { ...safetyOf(params), fitnessLevel: 'intermediate' };
-  if (!hasSafetyRules(safety) && !params.travel) return lifts;
+  if (!hasSafetyRules(safety) && !params.travel && !lifts.some((l) => isNever(l.exerciseId))) return lifts;
   const db = getZealExerciseDatabase();
   const gear = normalizeEquipment(params.availableEquipment);
   const used = new Set(lifts.map((l) => l.exerciseId));
@@ -3227,7 +3247,8 @@ function safePlannedLifts(lifts: PlannedLift[], params: GenerateWorkoutParams): 
     const ex = db.find((z) => z.id === lift.exerciseId);
     const watched = ex ? areasToWatch(ex, safety) : [];
     const safe = !ex || isExerciseSafe(ex, safety);
-    if (ex && params.travel && !canDoWith(ex, gear)) {
+    const off = !!ex && isNever(ex.id);
+    if (ex && (off || (params.travel && !canDoWith(ex, gear)))) {
       const away = safeStandIn(ex, used, safety, gear);
       if (!away) continue;
       used.add(away.id);
@@ -3236,7 +3257,7 @@ function safePlannedLifts(lifts: PlannedLift[], params: GenerateWorkoutParams): 
       const { percent, ...kept } = lift;
       const low = parseInt(lift.reps, 10) < TRAVEL_MIN_REPS && away.tracking_metric?.primary === 'reps';
       out.push({
-        ...kept, exerciseId: away.id, name: away.name, note: `In place of ${lift.name} while you travel`,
+        ...kept, exerciseId: away.id, name: away.name, note: off ? `In place of ${lift.name}, which you set to Never` : `In place of ${lift.name} while you travel`,
         ...(percent !== undefined && !low ? { load: 1 } : {}),
         ...(low ? { reps: '8-12' } : {}),
         ...(watch.length ? { careful: lighterTip(watch) } : {}),
@@ -3540,6 +3561,7 @@ export function generateCoreFinisherFromEngine(params: {
 
   // Filter to core-primary exercises, excluding mobility/stretch patterns
   const corePool = db.filter(ex =>
+    !isNever(ex.id) &&
     isExerciseSafe(ex, params) &&
     ex.primary_muscles.some(m => CORE_FINISHER_MUSCLES.has(m as string)) &&
     !EXCLUDED_CORE_PATTERNS.has(ex.movement_pattern as string)

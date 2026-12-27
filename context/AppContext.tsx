@@ -19,6 +19,7 @@ import type { PlanGoal } from '@/services/planConstants';
 import { ALL_EQUIPMENT_IDS } from '@/mocks/equipmentData';
 import { upgradeEquipment } from '@/services/equipment';
 import { ownGyms } from '@/services/gyms';
+import { registerExercisePrefs, withoutOldDefaultDislikes, type ExercisePreference, type ExercisePrefs } from '@/services/exercisePrefs';
 import { type FitnessLevel } from '@/constants/fitnessLevel';
 import { supabase, updateProfile } from '@/services/supabase';
 import * as CloudSync from '@/services/cloudSync';
@@ -148,7 +149,7 @@ export interface PlanGenerationProgress {
   phase: 'week1' | 'background' | 'done' | 'error';
 }
 
-export type ExercisePreference = 'liked' | 'disliked' | 'neutral';
+export type { ExercisePreference };
 
 export interface LastModifyState {
   style: string;
@@ -166,6 +167,8 @@ export const GOAL_ASKED_KEY = '@zeal_goal_asked_v1';
 const OVERRIDE_STORAGE_KEY = '@zeal_workout_override';
 const SAVED_WORKOUTS_KEY = '@zeal_saved_workouts_v1';
 const EXERCISE_PREFS_KEY = '@zeal_exercise_prefs_v3';
+/** Set once the old switched-off-by-default moves have gone back to Normal: on this phone, and per cloud account. */
+const PREFS_CLEANED_KEY = '@zeal_exercise_prefs_defaults_cleared';
 const WORKOUT_PLAN_KEY = '@zeal_workout_plan_v2';
 const PLAN_SCHEDULE_KEY = '@zeal_plan_schedule_v1';
 // Phase 5b: dedicated slots for the running plan so it can coexist with a workout plan.
@@ -226,29 +229,9 @@ const DEFAULT_LIKED_EXERCISE_IDS: string[] = [
   'push_up', 'bodyweight_squat',
 ];
 
-const DEFAULT_DISLIKED_EXERCISE_IDS: string[] = [
-  'copenhagen_plank',
-  'bird_dog',
-  'dead_bug',
-  'hollow_body_hold',
-  'side_plank',
-  'pallof_press',
-  'cable_woodchop',
-  'curtsy_lunge',
-  'wall_sit',
-  'landmine_press',
-  'cable_pull_through',
-  'resistance_band_pull_apart',
-  'cable_kickback',
-  'tricep_kickback',
-  'diamond_push_up',
-  'mountain_climber',
-];
-
-function buildDefaultExercisePreferences(): Record<string, 'liked' | 'disliked' | 'neutral'> {
-  const prefs: Record<string, 'liked' | 'disliked' | 'neutral'> = {};
+function buildDefaultExercisePreferences(): ExercisePrefs {
+  const prefs: ExercisePrefs = {};
   for (const id of DEFAULT_LIKED_EXERCISE_IDS) prefs[id] = 'liked';
-  for (const id of DEFAULT_DISLIKED_EXERCISE_IDS) prefs[id] = 'disliked';
   return prefs;
 }
 
@@ -546,8 +529,18 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
           try { setSavedWorkouts(JSON.parse(savedWRaw)); } catch (e) { __DEV__ && console.log('[AppContext] saved workouts parse error:', e); }
         }
         if (prefRaw) {
-          try { setExercisePreferences(JSON.parse(prefRaw)); } catch (e) { __DEV__ && console.log('[AppContext] exercise prefs parse error:', e); }
+          try {
+            const saved: ExercisePrefs = JSON.parse(prefRaw);
+            setExercisePreferences(saved);
+            void AsyncStorage.getItem(PREFS_CLEANED_KEY).then((cleaned) => {
+              if (cleaned) return;
+              const next = withoutOldDefaultDislikes(saved);
+              setExercisePreferences(next);
+              return AsyncStorage.multiSet([[EXERCISE_PREFS_KEY, JSON.stringify(next)], [PREFS_CLEANED_KEY, '1']]);
+            }).catch(() => {});
+          } catch (e) { __DEV__ && console.log('[AppContext] exercise prefs parse error:', e); }
         } else {
+          AsyncStorage.setItem(PREFS_CLEANED_KEY, '1').catch(() => {});
           const defaults = buildDefaultExercisePreferences();
           setExercisePreferences(defaults);
           AsyncStorage.setItem(EXERCISE_PREFS_KEY, JSON.stringify(defaults)).catch((e) => __DEV__ && console.warn('[AppContext] Failed to save default exercise prefs:', e));
@@ -700,6 +693,12 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     };
   }, []);
 
+  // Anything that picks an exercise can ask what is switched off, even without the context.
+  useEffect(() => {
+    registerExercisePrefs(() => stateRefs.current.exercisePreferences);
+    return () => registerExercisePrefs(null);
+  }, []);
+
   useEffect(() => {
     if (!loaded) return;
     if (!currentUserId) return;
@@ -751,12 +750,16 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
         if (snapshot.exercisePreferences && Object.keys(snapshot.exercisePreferences).length > 0) {
           // Cloud wins per exercise; likes/dislikes only set on this device are kept.
           const localPrefs = stateRefs.current.exercisePreferences;
-          const mergedPrefs = { ...localPrefs, ...snapshot.exercisePreferences };
-          setExercisePreferences(mergedPrefs);
-          AsyncStorage.setItem(EXERCISE_PREFS_KEY, JSON.stringify(mergedPrefs)).catch(() => {});
-          if (Object.keys(localPrefs).some(k => !(k in snapshot.exercisePreferences!))) {
-            void CloudSync.pushExercisePreferences(currentUserId, mergedPrefs);
-          }
+          const cloudPrefs = snapshot.exercisePreferences;
+          const cleanedKey = `${PREFS_CLEANED_KEY}_${currentUserId}`;
+          void AsyncStorage.getItem(cleanedKey).catch(() => null).then((cleaned) => {
+            const merged = { ...localPrefs, ...(cleaned ? cloudPrefs : withoutOldDefaultDislikes(cloudPrefs)) };
+            setExercisePreferences(merged);
+            AsyncStorage.multiSet([[EXERCISE_PREFS_KEY, JSON.stringify(merged)], [cleanedKey, '1']]).catch(() => {});
+            if (!cleaned || Object.keys(localPrefs).some(k => !(k in cloudPrefs))) {
+              void CloudSync.pushExercisePreferences(currentUserId, merged);
+            }
+          });
         }
         if (snapshot.plans && snapshot.plans.length > 0) {
           const sp = snapshot.plans.find((p) => (p.plan.mode ?? 'strength') !== 'run');

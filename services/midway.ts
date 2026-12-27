@@ -455,6 +455,21 @@ function goAround(state: MidwayState, equipment: string): MidwayResult {
   return finish(state, next, changes, minutesLeft(state));
 }
 
+/** Moves just set to Never leave what's left of the workout, with a stand-in where one fits. Sets already done stay. */
+export function dropNever(state: MidwayState, ids: ReadonlySet<string>): MidwayResult {
+  const { next, changes } = swapOut(state, (_, ref) => ids.has(ref.id), { gear: normalizeEquipment(state.equipment), sore: soreOf(state.workout) });
+  const off = new Set(getZealExerciseDatabase().filter((e) => ids.has(e.id)).map((e) => e.name.toLowerCase()));
+  const drop = <T extends { name: string }>(list: T[]): T[] => list.filter((item) => {
+    const gone = off.has(item.name.toLowerCase());
+    if (gone) changes.push({ name: item.name, detail: 'Left out' });
+    return !gone;
+  });
+  next.workout.warmup = drop(state.workout.warmup);
+  next.workout.cooldown = drop(state.workout.cooldown);
+  if (changes.length === 0) return { ok: false, reason: 'Not in this workout.' };
+  return finish(state, next, changes, minutesLeft(state));
+}
+
 function finish(state: MidwayState, next: { workout: GeneratedWorkout; logs: Logs }, changes: MidwayChange[], minutesBefore: number): MidwayResult {
   const setsFor = (e: WorkoutExercise) => next.logs[e.id]?.sets ?? (allOf(state.workout).some((o) => o.id === e.id) ? state.setsFor(e).slice(0, e.sets) : freshSets(e));
   const warmupsFor = (e: WorkoutExercise) => {

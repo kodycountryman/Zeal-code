@@ -1,14 +1,12 @@
 import AthleteProfile from '@/components/community/AthleteProfile';
 import { useCommunityPreview } from '@/services/communityPreview';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, TextInput, Image, Platform, DeviceEventEmitter, TouchableOpacity, useWindowDimensions, ActivityIndicator } from 'react-native';
+import { Image, View, Text, StyleSheet, Pressable, TextInput, Platform, DeviceEventEmitter, TouchableOpacity, ActivityIndicator } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { LinearGradient } from 'expo-linear-gradient';
 import { CLOSE_DRAWERS_EVENT } from '@/components/drawers/BaseDrawer';
 import Drawer from '@/components/ui/Drawer';
 import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
-import Blur from '@/components/ui/Blur';
-import { askChoice, notice } from '@/services/confirm';
+import { notice } from '@/services/confirm';
 import { drawerNative } from '@/theme/drawer';
 import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import BadgesDrawer from '@/components/drawers/BadgesDrawer';
@@ -17,6 +15,7 @@ import InsightsLinkRow from '@/components/insights/InsightsLinkRow';
 import AchievementModal, { type Achievement } from '@/components/drawers/AchievementModal';
 import AwardRow, { toAchievement } from '@/components/insights/AwardRow';
 import { PlatformIcon } from '@/components/PlatformIcon';
+import ProfilePass from '@/components/profile/ProfilePass';
 import ShareViewer from '@/components/share/ShareViewer';
 import { medalShareText, medalSharePages, type ShareMedal } from '@/components/share/medalSharePages';
 import ShowcaseRow, { useEarnedMedals } from '@/components/medals/ShowcaseRow';
@@ -32,9 +31,9 @@ import { useSubscription } from '@/context/SubscriptionContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useSyncHealthNow } from '@/components/HealthAutoSync';
 import { useHealthSyncStatus } from '@/services/healthSync';
-import { withAlpha, WHITE } from '@/theme/color';
+import { dawn, memberCard } from '@/theme/brand';
 import { iconSize, radius, space } from '@/theme/shape';
-import { FONT, TYPE_SIZE, text } from '@/theme/type';
+import { FONT, text } from '@/theme/type';
 
 interface Props {
   visible: boolean;
@@ -43,10 +42,6 @@ interface Props {
   onOpenInsights: () => void;
   onOpenSettings: () => void;
 }
-
-/** The page overlaps the photo's bottom by this much; LIP_BAND of it shows as the glass band (same as the exercise drawer). */
-const LIP_OVERLAP = 44;
-const LIP_BAND = 7;
 
 const ACH_FILTERS: { key: 'all' | 'earned' | 'progress'; label: string }[] = [
   { key: 'all', label: 'All' },
@@ -69,10 +64,8 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
       setFriendView(false);
     }
   }, [visible, preview]);
-  const { colors, accent, isDark, look } = useZealTheme();
-  // Glass drawers: the page is the sheet itself, so it starts under the picture instead of sliding over it.
-  const { allGlass } = look.drawer;
-  const { width } = useWindowDimensions();
+  const { colors, accent } = useZealTheme();
+  const [flipped, setFlipped] = useState(false);
   const { userName, setUserName, userPhotoUri, setUserPhotoUri, saveState, weight } = useAppContext();
   const { hasPro, openPaywall } = useSubscription();
   const { workoutHistory, prHistory } = useWorkoutTracking();
@@ -91,6 +84,7 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
   const [selectedAchievement, setSelectedAchievement] = useState<Achievement | null>(null);
   const [achievementModalVisible, setAchievementModalVisible] = useState(false);
   const [sharePick, setSharePick] = useState<SharePick | null>(null);
+  const [photoOpen, setPhotoOpen] = useState(false);
 
   useEffect(() => {
     if (visible) {
@@ -98,6 +92,8 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
       setAchOpen(false);
       setBadgesOpen(false);
       setEditingName(false);
+      setFlipped(false);
+      setPhotoOpen(false);
     }
   }, [visible, userName]);
 
@@ -159,18 +155,10 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
     removeAvatarPhoto();
   };
 
-  // With a photo already set, ask whether to change it or take it off.
+  // No photo yet: add one. Otherwise look at it, with change and remove underneath.
   const handlePhotoPress = () => {
     if (!userPhotoUri) { void pickPhoto(); return; }
-    askChoice(
-      'Profile photo',
-      undefined,
-      [
-        { label: 'Choose new photo', onPress: () => void pickPhoto() },
-        { label: 'Remove photo', destructive: true, onPress: removePhoto },
-      ],
-      () => {},
-    );
+    setPhotoOpen(true);
   };
 
   const openAchievement = (a: Award) => {
@@ -234,18 +222,9 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
               <PlatformIcon name="settings" size={18} color={colors.text} />
             </TouchableOpacity>
           </DrawerHeaderButton>
-        ) :
-          <DrawerHeaderButton symbol="camera" onPress={handlePhotoPress} testID="profile-photo-button">
-            <TouchableOpacity onPress={handlePhotoPress} hitSlop={8} style={styles.fallbackBtn} accessibilityLabel={userPhotoUri ? 'Change profile photo' : 'Add profile photo'}>
-              <PlatformIcon name="camera" size={16} color={colors.textSecondary} />
-            </TouchableOpacity>
-          </DrawerHeaderButton>
-        }
+        ) : null}
         groupedBackground
         hasTextInput
-        bleed={!social}
-        overlayHeader={!social}
-        overlayFadeAfter={width - (allGlass ? 0 : LIP_OVERLAP)}
         expand={social}
         resizable={!social}
         openFraction={social ? undefined : 0.85}
@@ -257,57 +236,35 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
           onMore={() => setAccount(true)} name={nameInput} onName={setNameInput} onSave={handleSaveName}
           onAwards={() => hasPro ? setAchOpen(true) : showProGate('achievements', openPaywall)}
         />) : <>
-            {/* ── Photo: edge to edge from the sheet's top, square; the initial on an accent wash until one is set ── */}
-            <Pressable
-              onPress={handlePhotoPress}
-              accessibilityRole="button"
-              accessibilityLabel={userPhotoUri ? 'Change profile photo' : 'Add profile photo'}
-              testID="profile-avatar-picker"
-              style={{ width, height: width, backgroundColor: colors.card }}
-            >
-              {userPhotoUri ? (
-                <Image source={{ uri: userPhotoUri }} style={styles.heroImage} />
-              ) : (
-                <LinearGradient colors={[withAlpha(accent, 0.55), withAlpha(accent, 0.12)]} style={styles.heroImage}>
-                  <Text style={styles.heroInitial}>{(userName || '?').trim().charAt(0).toUpperCase()}</Text>
-                </LinearGradient>
-              )}
-            </Pressable>
-
-            {/* ── The page slides up over the photo's bottom, its rounded top finished by a thin glass band ── */}
-            <View style={allGlass ? undefined : styles.lipWrap}>
-            {allGlass ? null : <Blur intensity={40} tint={isDark ? 'dark' : 'light'} style={[styles.lip, { backgroundColor: withAlpha(WHITE, 0.16), borderTopColor: withAlpha(WHITE, 0.7) }]} />}
-            <View style={[styles.panel, { backgroundColor: allGlass ? 'transparent' : colors.background }]}>
-
-            {/* ── Name (tap to edit) and plan ── */}
-            <View style={styles.titleBlock}>
-              {editingName ? (
-                <View style={styles.nameEdit}>
-                  <TextInput
-                    value={nameInput}
-                    onChangeText={setNameInput}
-                    autoFocus
-                    onSubmitEditing={handleSaveName}
-                    returnKeyType="done"
-                    style={[styles.nameInput, { color: colors.text, borderBottomColor: colors.textMuted }]}
-                    selectionColor={accent}
-                    testID="profile-name-input"
-                  />
-                  <Pressable onPress={handleSaveName} hitSlop={10} accessibilityRole="button">
-                    <Text style={[styles.nameDone, { color: accent }]}>Done</Text>
-                  </Pressable>
-                </View>
-              ) : (
-                <Pressable onPress={() => setEditingName(true)} accessibilityRole="button" accessibilityLabel="Edit name" testID="profile-name-edit">
-                  <Text style={[styles.heroName, { color: colors.text }]} numberOfLines={2}>{userName}</Text>
-                </Pressable>
-              )}
+            {/* ── The card from sign-up: tap to flip, tap the photo to add or see it, tap the name to change it ── */}
+            <ProfilePass
+              flipped={flipped}
+              onFlip={() => { if (!editingName) setFlipped((f) => !f); }}
+              onPhoto={handlePhotoPress}
+              onName={() => setEditingName(true)}
+              nameEditor={editingName ? (
+                <TextInput
+                  value={nameInput}
+                  onChangeText={setNameInput}
+                  autoFocus
+                  onSubmitEditing={handleSaveName}
+                  onBlur={handleSaveName}
+                  returnKeyType="done"
+                  style={styles.nameInput}
+                  selectionColor={accent}
+                  testID="profile-name-input"
+                />
+              ) : undefined}
+            />
+            <View style={styles.underCard}>
               <Pressable onPress={() => showProGate('subscription', openPaywall)} hitSlop={8} accessibilityRole="button" testID="profile-member-badge" style={styles.plan}>
                 <PlatformIcon name={hasPro ? 'sparkles' : 'crown'} size={13} color={hasPro ? accent : PRO_GOLD} />
                 <Text style={[styles.heroPlan, { color: colors.textSecondary }]}>
-                  {hasPro ? 'Zeal Pro' : 'Zeal Core'}
-                  {!hasPro ? '  ·  Upgrade' : ''}
+                  {hasPro ? 'Zeal Pro' : 'Zeal Core  ·  Upgrade'}
                 </Text>
+              </Pressable>
+              <Pressable onPress={() => setFlipped((f) => !f)} hitSlop={8} accessibilityRole="button" testID="profile-pass-flip">
+                <Text style={[styles.heroPlan, { color: colors.textSecondary }]}>{flipped ? 'Show the front' : 'Flip for totals'}</Text>
               </Pressable>
             </View>
 
@@ -357,10 +314,18 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
             </GroupedSection>
 
             </View>
-            </View>
-            </View>
         </>}
       </Drawer>
+
+      <MountWhenOpened open={photoOpen && visible}>
+        <Drawer visible={photoOpen && visible} onClose={() => setPhotoOpen(false)} title="Profile photo" groupedBackground>
+          {userPhotoUri ? <Image source={{ uri: userPhotoUri }} style={styles.photo} resizeMode="cover" accessibilityLabel="Your profile photo" /> : null}
+          <GroupedSection>
+            <ListRow label="Choose new photo" icon="image" onPress={() => void pickPhoto()} testID="profile-photo-change" />
+            <ListRow label="Remove photo" icon="trash" destructive onPress={() => { setPhotoOpen(false); removePhoto(); }} testID="profile-photo-remove" />
+          </GroupedSection>
+        </Drawer>
+      </MountWhenOpened>
 
       <MountWhenOpened open={badgesOpen && visible}>
         <BadgesDrawer
@@ -403,31 +368,12 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
 }
 
 const styles = StyleSheet.create({
-  heroImage: { width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center' },
-  heroInitial: { fontSize: TYPE_SIZE.display, ...FONT.bold, color: WHITE, opacity: 0.85 },
   fallbackBtn: { width: 34, height: 34, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
-  // How far the page rises over the photo, and the glass band showing above it.
-  lipWrap: { marginTop: -LIP_OVERLAP },
-  lip: {
-    position: 'absolute', top: 0, left: 0, right: 0, height: LIP_OVERLAP,
-    borderTopLeftRadius: radius.card + LIP_BAND, borderTopRightRadius: radius.card + LIP_BAND,
-    borderTopWidth: StyleSheet.hairlineWidth, overflow: 'hidden',
-  },
-  panel: {
-    marginTop: LIP_BAND,
-    borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card,
-    paddingHorizontal: drawerNative.gutter, paddingTop: space[5], paddingBottom: drawerNative.contentBottom,
-  },
-  titleBlock: { marginBottom: drawerNative.sectionGap, paddingHorizontal: space[1], gap: space[1] },
-  heroName: { ...text.largeTitle },
+  photo: { width: '100%', aspectRatio: 1, borderRadius: radius.card, marginBottom: drawerNative.sectionGap },
+  underCard: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space[4], paddingTop: space[5], marginBottom: drawerNative.sectionGap },
   heroPlan: { ...text.subhead, ...FONT.medium },
-  photoAction: { ...text.subhead, ...FONT.medium, marginTop: space[2] },
-  name: { ...text.title, marginTop: space[3], textAlign: 'center', maxWidth: 320 },
-  nameEdit: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  nameInput: { ...text.largeTitle, flex: 1, paddingVertical: 2, borderBottomWidth: StyleSheet.hairlineWidth },
-  nameDone: { ...text.subhead, ...FONT.semibold },
+  nameInput: { ...memberCard.name, color: dawn.ink, padding: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: dawn.sub },
   plan: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
-  planText: { ...text.subhead, ...FONT.medium },
   rowLabel: { ...text.body },
   achSummary: { paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: space[4], gap: space[3] },
   badgesBlock: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: space[4], gap: space[3] },

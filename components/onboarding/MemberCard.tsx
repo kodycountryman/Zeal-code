@@ -1,7 +1,7 @@
-// SHARED UI: Login and sign-up. The member card: dark metal with a night sky on it. It starts blank on Login, stays at
+// SHARED UI: Login, sign-up and the profile drawer. The member card: dark metal with a night sky on it. It starts blank on Login, stays at
 // the top of every question and fills in with each answer, and on the last screen your photo is the sun coming up.
 import React, { useEffect, useMemo } from 'react';
-import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -73,8 +73,10 @@ function Metal({ width, height, glintKey }: { width: number; height: number; gli
   );
 }
 
-function Shell({ space: at, shape, light, from, glintKey, children, spoken }: {
+function Shell({ space: at, shape, light, from, glintKey, children, spoken, parts }: {
   space: ArtSpace; shape: LineShape; light: number; from?: number; glintKey: string; children: React.ReactNode; spoken: string;
+  /** The card has buttons on it, so VoiceOver reads its parts instead of the card as one. */
+  parts?: boolean;
 }) {
   const still = useReducedMotion();
   const up = useSharedValue(from ?? light);
@@ -83,7 +85,7 @@ function Shell({ space: at, shape, light, from, glintKey, children, spoken }: {
   const day = useAnimatedStyle(() => ({ opacity: up.value }));
   const box = { width: at.width, height: at.height, borderRadius: memberCard.radius };
   return (
-    <View style={[box, { boxShadow: memberCard.lift }]} accessible accessibilityLabel={spoken}>
+    <View style={[box, { boxShadow: memberCard.lift }]} accessible={!parts} accessibilityLabel={parts ? undefined : spoken}>
       <Animated.View style={[StyleSheet.absoluteFill, box, { boxShadow: memberCard.glowNight }, night]} />
       <Animated.View style={[StyleSheet.absoluteFill, box, { boxShadow: memberCard.glowDay }, day]} />
       <View style={[box, styles.clip]}>
@@ -138,27 +140,78 @@ export function BlankCard({ width, height, shape }: { width: number; height: num
   );
 }
 
-/** The finished card. Your photo sits on the horizon as the sun, between the plates of a loaded bar. */
-export function TallCard({ height, name, photo, fields, shape, from }: { /** The room it has; it shrinks to fit. */ height: number; name: string; photo: string | null; fields: CardField[]; shape: LineShape; from: number }) {
+/** How much the tall card shrinks to fit the room it has. */
+const useTallScale = (height: number) => {
   const { width: screen } = useWindowDimensions();
-  const k = Math.min(1, height / memberCard.tall.height, (screen - space[6] * 2) / memberCard.tall.width);
+  return Math.min(1, height / memberCard.tall.height, (screen - space[6] * 2) / memberCard.tall.width);
+};
+
+/** The finished card. Your photo sits on the horizon as the sun, between the plates of a loaded bar. */
+export function TallCard({ height, name, photo, fields, shape, from, onPhoto, onName, nameEditor }: {
+  /** The room it has; it shrinks to fit. */ height: number; name: string; photo: string | null; fields: CardField[]; shape: LineShape; from: number;
+  /** In the profile: the photo and the name are buttons, and the name can be swapped for a field. */
+  onPhoto?: () => void; onName?: () => void; nameEditor?: React.ReactNode;
+}) {
+  const k = useTallScale(height);
   const w = memberCard.tall.width * k;
   const h = memberCard.tall.height * k;
   const horizon = 186 * k;
   const face = 128 * k;
   return (
-    <Shell space={{ width: w, height: h, horizon, center: w / 2, unit: 1.45 * k }} shape={shape} light={1} from={from} spoken={speak(name, fields)} glintKey={photo ?? ''}>
+    <Shell space={{ width: w, height: h, horizon, center: w / 2, unit: 1.45 * k }} shape={shape} light={1} from={from} spoken={speak(name, fields)} glintKey={photo ?? ''} parts={!!(onPhoto || onName)}>
       <Text style={styles.mark} maxFontSizeMultiplier={GROW}>zeal+</Text>
-      <View style={{ position: 'absolute', left: (w - face) / 2, top: horizon - face / 2 }}><Face size={face} uri={photo} ring={dawn.lineDay} ringWidth={3} /></View>
+      <Pressable
+        onPress={onPhoto} disabled={!onPhoto} accessible={!!onPhoto} accessibilityRole="button" testID="profile-avatar-picker"
+        accessibilityLabel={photo ? 'View profile photo' : 'Add profile photo'}
+        style={{ position: 'absolute', left: (w - face) / 2, top: horizon - face / 2 }}
+      >
+        <Face size={face} uri={photo} ring={dawn.lineDay} ringWidth={3} />
+      </Pressable>
       <View style={[styles.tallWords, { top: 262 * k, bottom: 18 * k }]}>
-        <Text style={[memberCard.name, { fontSize: memberCard.name.fontSize * k, color: dawn.ink }]} maxFontSizeMultiplier={GROW} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>{name}</Text>
+        {nameEditor ?? (
+          <Pressable onPress={onName} disabled={!onName} accessible={!!onName} accessibilityRole="button" accessibilityLabel={`${name}. Edit name`} testID="profile-name-edit" style={styles.nameHit}>
+            <Text style={[memberCard.name, { fontSize: memberCard.name.fontSize * k, color: dawn.ink }]} maxFontSizeMultiplier={GROW} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>{name}</Text>
+          </Pressable>
+        )}
         {[0, 2].map((i) => <View key={i} style={styles.row}>{fields.slice(i, i + 2).map((f) => <Field key={f.label} field={f} />)}</View>)}
       </View>
     </Shell>
   );
 }
 
+export type CardTotal = { label: string; value: string };
+
+/** The back of the tall card: four totals in the sky over the same loaded bar. */
+export function TallCardBack({ height, name, since, totals, shape }: { height: number; name: string; since: string; totals: CardTotal[]; shape: LineShape }) {
+  const k = useTallScale(height);
+  const w = memberCard.tall.width * k;
+  const h = memberCard.tall.height * k;
+  return (
+    <Shell
+      space={{ width: w, height: h, horizon: memberCard.back.horizon * k, center: w / 2, unit: 1.45 * k }}
+      shape={shape} light={1} from={1} glintKey="" spoken={[`${name}, member since ${since}`, ...totals.map((t) => `${t.value} ${t.label}`)].join('. ')}
+    >
+      <Text style={styles.mark} maxFontSizeMultiplier={GROW}>zeal+</Text>
+      <View style={[styles.backWords, { top: 70 * k }]}>
+        <Text style={[memberCard.value, { color: dawn.ink }]} maxFontSizeMultiplier={GROW} numberOfLines={1}>{`${name} · since ${since}`}</Text>
+        {[0, 2].map((i) => (
+          <View key={i} style={styles.row}>
+            {totals.slice(i, i + 2).map((t) => (
+              <View key={t.label} style={styles.flex}>
+                <Text style={[memberCard.stat, { color: dawn.ink }]} maxFontSizeMultiplier={1} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{t.value}</Text>
+                <Text style={styles.label} maxFontSizeMultiplier={GROW} numberOfLines={1}>{t.label}</Text>
+              </View>
+            ))}
+          </View>
+        ))}
+      </View>
+    </Shell>
+  );
+}
+
 const styles = StyleSheet.create({
+  nameHit: { alignSelf: 'flex-start' },
+  backWords: { position: 'absolute', left: space[5], right: space[4], gap: space[6] },
   flex: { flex: 1 },
   clip: { overflow: 'hidden' },
   edge: { borderRadius: memberCard.radius, borderWidth: 1, borderColor: memberCard.edge },

@@ -13,6 +13,7 @@ import { useSubscription } from '@/context/SubscriptionContext';
 import { WORKOUT_STYLE_COLORS, TRAINING_SPLITS, withAlpha } from '@/theme/color';
 import { type WorkoutExercise } from '@/services/workoutEngine';
 import { generateWorkoutAsync } from '@/services/aiWorkoutGenerator';
+import { isNever } from '@/services/exercisePrefs';
 import { getZealExerciseDatabase, type ZealExercise } from '@/mocks/exerciseDatabase';
 import type { AppIconName } from '@/constants/iconMap';
 import { drawerNative } from '@/theme/drawer';
@@ -145,10 +146,11 @@ export default function PlanWorkoutSheet({ visible, targetDate, onClose }: Props
     const q = addQuery.toLowerCase().trim();
     const db = getZealExerciseDatabase();
     return db.filter(z =>
-      z.name.toLowerCase().includes(q) ||
-      z.primary_muscles.some(m => m.replace(/_/g, ' ').includes(q))
+      !isNever(z.id, ctx.exercisePreferences) &&
+      (z.name.toLowerCase().includes(q) ||
+      z.primary_muscles.some(m => m.replace(/_/g, ' ').includes(q)))
     ).slice(0, 25);
-  }, [addQuery]);
+  }, [addQuery, ctx.exercisePreferences]);
 
   useEffect(() => {
     if (visible && targetDate) {
@@ -299,7 +301,7 @@ export default function PlanWorkoutSheet({ visible, targetDate, onClose }: Props
     const zealRef = ex.exerciseRef as ZealExercise | null;
     const subIds: string[] = (zealRef as any)?.substitutes ?? [];
     const db = getZealExerciseDatabase();
-    const alts = db.filter(z => subIds.includes(z.id) && safety.isSafe(z) && gear.canDo(z)).slice(0, 6);
+    const alts = db.filter(z => subIds.includes(z.id) && !isNever(z.id) && safety.isSafe(z) && gear.canDo(z)).slice(0, 6);
     setSwapAlts(alts);
     setSwapTargetId(ex.id);
     setEditTargetId(null);

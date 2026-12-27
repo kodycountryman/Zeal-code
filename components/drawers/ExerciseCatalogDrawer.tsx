@@ -11,16 +11,17 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useSafetyFilter } from '@/hooks/useSafetyFilter';
 import { useGearFilter } from '@/hooks/useGearFilter';
-import { useSubscription } from '@/context/SubscriptionContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { zealExToWorkoutExercise } from '@/components/AddToWorkoutSheet';
-import { showProGate } from '@/services/proGate';
-import { askChoice } from '@/services/confirm';
+import Pill from '@/components/ui/Pill';
+import { useExercisePreference } from '@/hooks/useExercisePreference';
+import { askChoice, confirm } from '@/services/confirm';
+import { allNormal, prefLabel, type ExercisePreference } from '@/services/exercisePrefs';
 import { MenuButton, isMenuButtonAvailable } from '@/modules/zeal-native-sheet/src';
 import { getZealExerciseDatabase, type ZealExercise, type MuscleGroup, type EquipmentId } from '@/mocks/exerciseDatabase';
 import ExerciseDetailDrawer from '@/components/drawers/ExerciseDetailDrawer';
 import type { WorkoutExercise } from '@/services/workoutEngine';
-import { DISLIKE, ON_ACCENT, SEMANTIC, withAlpha } from '@/theme/color';
+import { EXERCISE_CHOICE, SEMANTIC, withAlpha } from '@/theme/color';
 import { drawerNative } from '@/theme/drawer';
 import { space } from '@/theme/shape';
 import { FONT, text } from '@/theme/type';
@@ -146,8 +147,8 @@ function zealExToWorkoutEx(ex: ZealExercise): WorkoutExercise {
 
 // ─── Navigation and filters ─────────────────────────────────────────────────
 
-type Route = { kind: 'home' } | { kind: 'group'; id: string } | { kind: 'liked' } | { kind: 'disliked' };
-type Pref = 'liked' | 'disliked' | 'neutral';
+type Route = { kind: 'home' } | { kind: 'group'; id: string };
+type Tab = 'all' | 'favorite' | 'disliked';
 type MoveFilter = 'all' | 'compound' | 'isolation';
 type EquipFilter = 'all' | 'mine' | BucketId;
 
@@ -157,56 +158,68 @@ const EQUIP_FILTERS: { key: EquipFilter; title: string }[] = [
   ...EQUIP_BUCKETS.map(b => ({ key: b.id as EquipFilter, title: `Only ${b.label.toLowerCase()}` })),
 ];
 
-// ─── One exercise row: tap to open, swipe right to like, left to dislike ───
+// ─── One exercise row: tap to open, swipe left for More, Favorite or Never ───
 
-const ACTION_W = 88;
+const ACTION_W = 80;
+const SWIPE_CHOICES = [
+  { pref: 'liked', icon: 'heart' },
+  { pref: 'favorite', icon: 'star' },
+  { pref: 'disliked', icon: 'ban' },
+] as const;
 
 interface CatalogRowProps {
   ex: ZealExercise;
-  pref: Pref;
+  pref: ExercisePreference;
   subtitle: string;
   caution: string;
   onOpen: (ex: ZealExercise) => void;
-  onSetPref: (ex: ZealExercise, pref: Pref) => void;
+  onSetPref: (ex: ZealExercise, pref: ExercisePreference) => void;
   /** Pick mode: no swipe actions, a tick or plus on the right. */
   pickMode?: boolean;
   picked?: boolean;
 }
 
 const CatalogRow = React.memo(function CatalogRow({ ex, pref, subtitle, caution, onOpen, onSetPref, pickMode, picked }: CatalogRowProps) {
-  const { colors, accent } = useZealTheme();
+  const { colors, accent, isDark } = useZealTheme();
   const look = useListLook();
   const ref = useRef<SwipeableMethods>(null);
-  const liked = pref === 'liked';
-  const disliked = pref === 'disliked';
+  const never = pref === 'disliked';
+  const mode = isDark ? 'dark' : 'light';
+  // The choice a move already has turns into the way back to Normal.
+  const nextFor = (choice: ExercisePreference): ExercisePreference => (pref === choice ? 'neutral' : choice);
 
-  const action = (kind: 'like' | 'dislike' | 'clear') => {
-    const bg = kind === 'like' ? accent : kind === 'dislike' ? DISLIKE : colors.textMuted;
-    const label = kind === 'like' ? 'Like' : kind === 'dislike' ? 'Dislike' : 'Clear';
-    const icon = kind === 'like' ? 'heart' : kind === 'dislike' ? 'minus-circle' : 'x';
-    return (
-      <View style={[styles.action, { backgroundColor: bg }]}>
-        <PlatformIcon name={icon} size={20} color={ON_ACCENT} strokeWidth={2.2} fill={kind === 'like' ? ON_ACCENT : undefined} />
-        <Text style={[styles.actionText, { color: ON_ACCENT }]}>{label}</Text>
-      </View>
-    );
-  };
-
-  // Swiping right shows the left action (Like, or Clear on a liked one); left shows Dislike or Clear.
-  const onOpenSide = (direction: 'left' | 'right') => {
-    ref.current?.close();
-    if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (direction === 'right') onSetPref(ex, liked ? 'neutral' : 'liked');
-    else onSetPref(ex, disliked ? 'neutral' : 'disliked');
-  };
+  const actions = () => (
+    <View style={styles.actions}>
+      {SWIPE_CHOICES.map(({ pref: choice, icon }) => {
+        const tone = EXERCISE_CHOICE[nextFor(choice)];
+        const label = prefLabel(nextFor(choice));
+        return (
+          <Pressable
+            key={choice}
+            onPress={() => {
+              ref.current?.close();
+              if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              onSetPref(ex, nextFor(choice));
+            }}
+            style={[styles.action, { backgroundColor: tone.fill }]}
+            accessibilityRole="button"
+            accessibilityLabel={`${label}: ${ex.name}`}
+            testID={`catalog-swipe-${choice}-${ex.id}`}
+          >
+            <PlatformIcon name={pref === choice ? 'x' : icon} size={20} color={tone.ink} strokeWidth={2.2} />
+            <Text style={[styles.actionText, { color: tone.ink }]}>{label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
 
   const onLongPress = () => {
     if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    askChoice(ex.name, undefined, [
-      { label: liked ? 'Remove like' : 'Like', onPress: () => onSetPref(ex, liked ? 'neutral' : 'liked') },
-      { label: disliked ? 'Remove dislike' : 'Dislike', onPress: () => onSetPref(ex, disliked ? 'neutral' : 'disliked') },
-      { label: 'View exercise', onPress: () => onOpen(ex) },
-    ]);
+    askChoice(ex.name, undefined, SWIPE_CHOICES.map(({ pref: choice }) => ({
+      label: pref === choice ? `Back to Normal (now ${prefLabel(choice)})` : prefLabel(choice),
+      onPress: () => onSetPref(ex, nextFor(choice)),
+    })));
   };
 
   const rowView = (
@@ -215,19 +228,20 @@ const CatalogRow = React.memo(function CatalogRow({ ex, pref, subtitle, caution,
         onLongPress={pickMode ? undefined : onLongPress}
         style={({ pressed }) => [styles.row, look.rowStyle, { backgroundColor: pressed ? look.pressed : look.group }]}
         accessibilityRole="button"
-        accessibilityLabel={`${ex.name}${picked ? ', added' : ''}${liked ? ', liked' : disliked ? ', disliked' : ''}`}
-        accessibilityHint={pickMode ? 'Adds or removes this exercise.' : 'Opens the exercise. Swipe right to like, left to dislike.'}
+        accessibilityLabel={`${ex.name}${picked ? ', added' : ''}${pref === 'neutral' ? '' : `, ${prefLabel(pref)}`}`}
+        accessibilityHint={pickMode ? 'Adds or removes this exercise.' : 'Opens the exercise. Swipe left for More, Favorite or Never.'}
         testID={`catalog-ex-${ex.id}`}
       >
         <View style={styles.rowText}>
-          <Text style={[styles.rowName, { color: disliked ? colors.textMuted : colors.text }]} numberOfLines={1}>{ex.name}</Text>
+          <Text style={[styles.rowName, { color: never ? colors.textMuted : colors.text }]} numberOfLines={1}>{ex.name}</Text>
           <Text style={[styles.rowSub, { color: colors.textSecondary }]} numberOfLines={1}>
             {subtitle}
             {caution ? <Text style={{ color: SEMANTIC.warning }}> · {caution}</Text> : null}
           </Text>
         </View>
-        {liked ? <PlatformIcon name="heart" size={17} color={accent} fill={accent} /> : null}
-        {disliked ? <PlatformIcon name="minus-circle" size={17} color={DISLIKE} strokeWidth={2.2} /> : null}
+        {pref === 'favorite' ? <PlatformIcon name="star" size={17} color={EXERCISE_CHOICE.favorite.text[mode]} fill={EXERCISE_CHOICE.favorite.text[mode]} /> : null}
+        {pref === 'liked' ? <PlatformIcon name="heart" size={17} color={EXERCISE_CHOICE.liked.text[mode]} fill={EXERCISE_CHOICE.liked.text[mode]} /> : null}
+        {never ? <Pill text="Never" color={EXERCISE_CHOICE.disliked.text[mode]} /> : null}
         {pickMode
           ? <PlatformIcon name={picked ? 'check-circle' : 'plus'} size={picked ? 22 : 18} color={picked ? accent : colors.textMuted} strokeWidth={picked ? 2.4 : 2.6} />
           : <PlatformIcon name="chevron-right" size={13} color={colors.textMuted} strokeWidth={2.6} />}
@@ -240,14 +254,9 @@ const CatalogRow = React.memo(function CatalogRow({ ex, pref, subtitle, caution,
     <ReanimatedSwipeable
       ref={ref}
       friction={1}
-      overshootLeft={false}
       overshootRight={false}
-      leftThreshold={ACTION_W * 0.6}
-      rightThreshold={ACTION_W * 0.6}
-      renderLeftActions={() => action(liked ? 'clear' : 'like')}
-      renderRightActions={() => action(disliked ? 'clear' : 'dislike')}
-      onSwipeableOpen={(direction) => onOpenSide(direction as 'left' | 'right')}
-      dragOffsetFromLeftEdge={12}
+      rightThreshold={ACTION_W}
+      renderRightActions={actions}
       dragOffsetFromRightEdge={12}
     >
       {rowView}
@@ -260,12 +269,13 @@ const CatalogRow = React.memo(function CatalogRow({ ex, pref, subtitle, caution,
 export default function ExerciseCatalogDrawer({ visible, onClose, pick }: Props) {
   const { colors, accent } = useZealTheme();
   const ctx = useAppContext();
-  const { hasPro, openPaywall } = useSubscription();
+  const setPreference = useExercisePreference();
   const safety = useSafetyFilter();
   const gear = useGearFilter();
   const tracking = useWorkoutTracking();
 
   const [route, setRoute] = useState<Route>({ kind: 'home' });
+  const [tab, setTab] = useState<Tab>('all');
   const [search, setSearch] = useState('');
   const [equipFilter, setEquipFilter] = useState<EquipFilter>('all');
   const [moveFilter, setMoveFilter] = useState<MoveFilter>('all');
@@ -277,6 +287,7 @@ export default function ExerciseCatalogDrawer({ visible, onClose, pick }: Props)
   useEffect(() => {
     if (visible) {
       setRoute({ kind: 'home' });
+      setTab('all');
       setSearch('');
       setMoveFilter('all');
     }
@@ -290,14 +301,16 @@ export default function ExerciseCatalogDrawer({ visible, onClose, pick }: Props)
 
   const allExercises = useMemo(() => getZealExerciseDatabase(), []);
   const prefs = ctx.exercisePreferences;
-  const prefOf = useCallback((ex: ZealExercise): Pref => (prefs[ex.id] as Pref | undefined) ?? 'neutral', [prefs]);
+  const prefOf = useCallback((ex: ZealExercise): ExercisePreference => prefs[ex.id] ?? 'neutral', [prefs]);
 
   // The equipment filter applies everywhere.
+  // When picking moves for a workout, the ones set to Never aren't offered.
   const visibleExercises = useMemo(() => allExercises.filter(ex => {
+    if (pick && prefOf(ex) === 'disliked') return false;
     if (equipFilter === 'all') return true;
     if (equipFilter === 'mine') return gear.canDo(ex);
     return getEquipmentBucket(ex) === equipFilter;
-  }), [allExercises, equipFilter, gear]);
+  }), [allExercises, equipFilter, gear, pick, prefOf]);
 
   const byCategory = useMemo(() => {
     const map: Record<string, ZealExercise[]> = {};
@@ -306,8 +319,12 @@ export default function ExerciseCatalogDrawer({ visible, onClose, pick }: Props)
     return map;
   }, [visibleExercises]);
 
-  const likedCount = useMemo(() => allExercises.filter(ex => prefOf(ex) === 'liked').length, [allExercises, prefOf]);
-  const dislikedCount = useMemo(() => allExercises.filter(ex => prefOf(ex) === 'disliked').length, [allExercises, prefOf]);
+  const counts = useMemo(() => {
+    const out: Record<ExercisePreference, number> = { favorite: 0, liked: 0, neutral: 0, disliked: 0 };
+    for (const ex of allExercises) out[prefOf(ex)] += 1;
+    return out;
+  }, [allExercises, prefOf]);
+  const chosenCount = counts.favorite + counts.liked + counts.disliked;
 
   // ── Handlers ─────────────────────────────────────────────────────────────
   const handleOpenDetail = useCallback((ex: ZealExercise) => {
@@ -338,12 +355,19 @@ export default function ExerciseCatalogDrawer({ visible, onClose, pick }: Props)
     }, 900);
   }, [tracking, detailExercise, justAdded]);
 
-  const prefsRef = useRef(prefs);
-  prefsRef.current = prefs;
-  const handleSetPref = useCallback((ex: ZealExercise, next: Pref) => {
-    if (!hasPro) { showProGate('exercisePrefs', openPaywall); return; }
-    ctx.saveExercisePreferences({ ...prefsRef.current, [ex.id]: next });
-  }, [ctx, hasPro, openPaywall]);
+  const handleSetPref = useCallback((ex: ZealExercise, next: ExercisePreference) => {
+    void setPreference(ex.id, ex.name, next);
+  }, [setPreference]);
+
+  const handleResetAll = useCallback(async () => {
+    const ok = await confirm({
+      title: 'Reset all to Normal?',
+      message: "Every More, Favorite and Never is cleared. This can't be undone.",
+      confirmLabel: 'Reset All',
+      destructive: true,
+    });
+    if (ok) ctx.saveExercisePreferences(allNormal(ctx.exercisePreferences));
+  }, [ctx]);
 
   // ── Rows and sections ────────────────────────────────────────────────────
   const row = (ex: ZealExercise, showEquipment = false) => (
@@ -363,7 +387,7 @@ export default function ExerciseCatalogDrawer({ visible, onClose, pick }: Props)
   const q = search.trim().toLowerCase();
   const noResults = <EmptyState icon="search" title="No exercises found" message="Try another name or muscle." />;
 
-  /** Sections by muscle group, for search results and the Liked / Disliked lists. */
+  /** Sections by muscle group, for search results and the Favorites / Never lists. */
   const byMuscleSections = (list: ZealExercise[]) => MUSCLE_CATEGORIES.map(cat => {
     const items = list.filter(ex => getMuscleCategory(ex) === cat.id);
     if (items.length === 0) return null;
@@ -378,7 +402,7 @@ export default function ExerciseCatalogDrawer({ visible, onClose, pick }: Props)
   const filterOn = equipFilter !== 'all';
   const filterIndex = EQUIP_FILTERS.findIndex(f => f.key === equipFilter);
   const pickFilter = (i: number) => { const f = EQUIP_FILTERS[i]; if (f) setEquipFilter(f.key); };
-  const filterButton = route.kind === 'liked' || route.kind === 'disliked' ? undefined : (
+  const filterButton = route.kind === 'home' && tab !== 'all' ? undefined : (
     <View>
       <DrawerHeaderButton
         symbol={filterOn ? 'line.3.horizontal.decrease.circle.fill' : 'line.3.horizontal.decrease.circle'}
@@ -416,14 +440,11 @@ export default function ExerciseCatalogDrawer({ visible, onClose, pick }: Props)
   const group = route.kind === 'group' ? MUSCLE_CATEGORIES.find(c => c.id === route.id) : undefined;
   const groupAll = group ? byCategory[group.id] ?? [] : [];
   const groupCompound = groupAll.filter(ex => ex.is_compound).length;
-  const title = route.kind === 'home' ? (pick ? 'Add exercises' : 'Exercise Catalog')
-    : route.kind === 'liked' ? 'Liked'
-    : route.kind === 'disliked' ? 'Disliked'
-    : group?.label ?? 'Exercises';
+  const title = route.kind === 'home' ? (pick ? 'Add exercises' : 'Exercises') : group?.label ?? 'Exercises';
 
   // ── Pages ────────────────────────────────────────────────────────────────
   let body: React.ReactNode;
-  if (route.kind === 'home') {
+  if (route.kind === 'home' && (pick || tab === 'all')) {
     const results = q ? visibleExercises.filter(ex => matchesSearch(ex, q)) : [];
     body = (
       <>
@@ -432,11 +453,10 @@ export default function ExerciseCatalogDrawer({ visible, onClose, pick }: Props)
         </GroupedSection>
         {q ? (results.length === 0 ? noResults : byMuscleSections(results)) : (
           <>
-            <GroupedSection footer="Liked exercises are always included in your workouts. Disliked ones never are.">
-              <ListRow label="Liked" icon="heart" iconColor={accent} value={String(likedCount)} chevron onPress={() => go({ kind: 'liked' })} testID="catalog-liked" />
-              <ListRow label="Disliked" icon="minus-circle" iconColor={DISLIKE} value={String(dislikedCount)} chevron onPress={() => go({ kind: 'disliked' })} testID="catalog-disliked" />
-            </GroupedSection>
-            <GroupedSection title="Muscle groups" footer={filterOn ? `Showing ${EQUIP_FILTERS[filterIndex]?.title.toLowerCase()}.` : undefined}>
+            <GroupedSection
+              title="Muscle groups"
+              footer={filterOn ? `Showing ${EQUIP_FILTERS[filterIndex]?.title.toLowerCase()}.` : pick ? undefined : 'Swipe left on a move to set it to More, Favorite or Never.'}
+            >
               {MUSCLE_CATEGORIES.map(cat => (
                 <ListRow
                   key={cat.id}
@@ -448,6 +468,11 @@ export default function ExerciseCatalogDrawer({ visible, onClose, pick }: Props)
                 />
               ))}
             </GroupedSection>
+            {!pick && chosenCount > 0 ? (
+              <GroupedSection footer={`${counts.favorite} Favorite · ${counts.liked} More · ${counts.disliked} Never`}>
+                <ListRow label="Reset all to Normal" icon="rotate-ccw" destructive onPress={() => { void handleResetAll(); }} testID="catalog-reset-all" />
+              </GroupedSection>
+            ) : null}
           </>
         )}
       </>
@@ -468,18 +493,16 @@ export default function ExerciseCatalogDrawer({ visible, onClose, pick }: Props)
       </>
     );
   } else {
-    const want: Pref = route.kind;
-    const list = allExercises.filter(ex => prefOf(ex) === want && (!q || matchesSearch(ex, q)));
-    const total = route.kind === 'liked' ? likedCount : dislikedCount;
+    const list = allExercises.filter(ex => prefOf(ex) === tab && (!q || matchesSearch(ex, q)));
+    const never = tab === 'disliked';
     body = (
       <>
         <GroupedSection>
-          <SearchRow value={search} onChangeText={setSearch} placeholder={`Search ${total} ${route.kind}`} />
+          <SearchRow value={search} onChangeText={setSearch} placeholder={never ? `Search ${counts.disliked} set to Never` : `Search ${counts.favorite} favorites`} />
         </GroupedSection>
         {list.length === 0
-          ? (q ? noResults : <EmptyState icon={route.kind === 'liked' ? 'heart' : 'minus-circle'} title={route.kind === 'liked' ? 'No liked exercises yet' : 'No disliked exercises'} message="Swipe right on an exercise to like it, left to dislike it." />)
+          ? (q ? noResults : <EmptyState icon={never ? 'ban' : 'star'} title={never ? 'Nothing set to Never' : 'No favorites yet'} message={`Swipe left on a move and tap ${never ? 'Never' : 'Favorite'}.`} />)
           : byMuscleSections(list)}
-        {list.length > 0 ? <Text style={[styles.note, { color: colors.textSecondary }]}>Swipe left to clear.</Text> : null}
       </>
     );
   }
@@ -494,7 +517,18 @@ export default function ExerciseCatalogDrawer({ visible, onClose, pick }: Props)
         onDone={pick ? onClose : undefined}
         doneTestID="catalog-pick-done"
         rightContent={filterButton}
-        headerExtra={group ? (
+        headerExtra={route.kind === 'home' ? (pick ? undefined : (
+          <InsightsSegments
+            items={[
+              { key: 'all', label: 'All' },
+              { key: 'favorite', label: `Favorites ${counts.favorite}` },
+              { key: 'disliked', label: `Never ${counts.disliked}` },
+            ]}
+            value={tab}
+            onChange={(next: Tab) => { setTab(next); setSearch(''); }}
+            testIDPrefix="catalog-tab"
+          />
+        )) : group ? (
           <InsightsSegments
             items={[
               { key: 'all', label: `All ${groupAll.length}` },
@@ -506,7 +540,7 @@ export default function ExerciseCatalogDrawer({ visible, onClose, pick }: Props)
             testIDPrefix="catalog-move"
           />
         ) : undefined}
-        scrollResetKey={`${route.kind}-${route.kind === 'group' ? route.id : ''}`}
+        scrollResetKey={`${route.kind}-${route.kind === 'group' ? route.id : tab}`}
         hasTextInput
         groupedBackground
         expand
@@ -519,7 +553,7 @@ export default function ExerciseCatalogDrawer({ visible, onClose, pick }: Props)
         exercise={detailExercise}
         workoutStyle="strength"
         onClose={handleCloseDetail}
-        primaryAction={canAddToWorkout ? {
+        primaryAction={canAddToWorkout && !(detailExercise && prefs[detailExercise.id] === 'disliked') ? {
           label: justAdded ? 'Added to workout' : "Add to today's workout",
           onPress: handleAddToWorkout,
         } : undefined}
@@ -540,8 +574,8 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, gap: 2 },
   rowName: { ...text.body },
   rowSub: { ...text.footnote },
+  actions: { flexDirection: 'row' },
   action: { width: ACTION_W, alignItems: 'center', justifyContent: 'center', gap: space[1] },
   actionText: { ...text.footnote, ...FONT.semibold },
   fallbackBtn: { width: 34, height: 34, borderRadius: drawerNative.headerButton / 2, alignItems: 'center', justifyContent: 'center' },
-  note: { ...text.footnote, textAlign: 'center', marginTop: space[2] },
 });

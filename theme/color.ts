@@ -212,11 +212,16 @@ export function withAlpha(hex: string, alpha: number): string {
 }
 
 export const WHITE = '#ffffff';
-/** Marks a disliked exercise (iOS system orange): told apart from the blue like by lightness as well as hue. */
-export const DISLIKE = '#FF9F0A';
 /** White behind exercise demos: the demo GIFs are drawn on white, so their frame matches. */
 export const DEMO_BG = '#ffffff';
 export const BLACK = '#000000';
+/** How often an exercise shows up: each choice's filled segment, the words on it, and the same colour as small text. */
+export const EXERCISE_CHOICE = {
+  disliked: { fill: '#FF8A80', ink: '#2B0B08', text: { dark: '#FF8A80', light: '#C0352B' } },
+  neutral: { fill: '#636366', ink: WHITE, text: null },
+  liked: { fill: '#7BD88F', ink: '#06240F', text: { dark: '#7BD88F', light: '#1E7A38' } },
+  favorite: { fill: '#FFD27A', ink: '#2B1D00', text: { dark: '#FFD27A', light: '#8A5A00' } },
+} as const;
 /** Near-black text on light surfaces. */
 export const INK_DARK = '#111111';
 /** White, black or mid-grey at a given strength: veils, hairlines and quiet text. */

@@ -62,7 +62,7 @@ const FAQ_DATA: FaqItem[] = [
   },
   {
     question: 'Can I swap exercises I don\'t like or don\'t have equipment for?',
-    answer: 'Yes. Every exercise has a swap icon that lets you replace it with an alternative targeting the same muscle group. You can also dislike exercises in the Exercise Catalog to permanently exclude them from future workouts. The equipment filter automatically removes exercises requiring gear you don\'t have.',
+    answer: 'Yes. Every exercise has a swap icon that lets you replace it with an alternative targeting the same muscle group. You can also set any exercise to Never, from its own screen or by swiping it in Exercises, and it won\'t show up again. The equipment filter automatically removes exercises requiring gear you don\'t have.',
   },
 ];
 

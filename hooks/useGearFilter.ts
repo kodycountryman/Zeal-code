@@ -15,6 +15,7 @@ export function useGearFilter(override?: EquipmentSelection) {
   return useMemo(() => {
     const gear = normalizeEquipment(selection);
     return {
+      gear,
       canDo: (ex: Equipped) => canDoWith(ex, gear),
       /** "Needs barbell", or null when the gear is there. */
       caution: (ex: Equipped) => equipmentCaution(ex, gear),

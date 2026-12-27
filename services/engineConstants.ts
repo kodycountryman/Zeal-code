@@ -34,6 +34,8 @@ export const SCORING_WEIGHTS = {
   muscle_match: 30,
   equipment_match: 15,
   preference_liked: 100,
+  /** A favorite whose turn it is: ahead of everything else that fits the day. */
+  preference_favorite: 400,
   preference_disliked: -25,
   recency_penalty_per_day: -2,
   recency_window_days: 5,

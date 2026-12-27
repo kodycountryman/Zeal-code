@@ -1205,6 +1205,36 @@ Done when:
 - [ ] A workout on a day without a plan follows the gym picked in the menu
 - [ ] A new sign-up saves what was left ticked
 
+### Phase 52: Your pass, and exercise choices (owner-promoted 2026-12-27)
+Status: **BUILT, waiting for owner sign-off** (2026-12-27, owner: "Build it"). Checked in the simulator; not committed, not in a build. Screens are on the design canvas, page "Pass and exercises".
+
+Goal: the profile drawer shows the card made at sign-up, and each exercise can be turned off or asked for more often.
+
+Owner decisions (2026-12-27):
+- The full sign-up card replaces the big photo in the profile drawer. Tapping flips it to workouts, miles run, week streak and training score. Sex and weight never show
+- No camera button in the drawer header. Tapping the picture on the card adds a photo, or shows the one there with Choose new photo and Remove photo
+- Exercise screen: one control under the name, with four choices and a color for each: Never (red), Normal (grey), More (green), Favorite (gold)
+- Never means everywhere: workouts, plans, swaps, warm-ups and finishers. More is picked more often. Favorite goes in whenever the day and style fit it
+- Current likes become More. Your own dislikes become Never; the 16 moves every profile started with switched off go back to Normal
+- A "Reset all to Normal" button in the library clears every choice
+- Library: swipe a row for More, Favorite or Never, with All, Favorites and Never tabs
+- Never is free. More and Favorite are Pro
+- More favorites than fit: they fill up to about half the workout and take turns
+- A plan day with a Never move swaps in a similar one for the same muscle and gear
+
+Done when:
+- [ ] The profile drawer shows the sign-up card, and it flips to the four totals
+- [ ] A move set to Never does not appear in a new workout, a plan day, a swap, a warm-up or a finisher
+- [ ] Favorites show up more, take turns, and stay within about half the workout
+- [ ] Old likes read as More, your own dislikes as Never, and the old switched-off defaults as Normal
+- [ ] Reset all sets every move to Normal
+
+Left as you wrote them, on purpose: your own saved workouts and the workout log. The Hyrox race simulation keeps its official stations.
+
+Checks: `npm run audit:prefs` (25 checks).
+
+Found while designing: today's Dislike ("Recommend less often" on the workout menu) only blocks newly built lifting workouts. Swaps, plan days, midway changes, warm-ups and finishers ignore it.
+
 ### Apple Watch before Amazfit? (open question, 2026-12-22)
 The owner chose Amazfit first on 2026-12-18 and that stands. Suggestion to weigh before P3-1 starts: Amazfit suits the owner's own watch, but more iPhone customers are likely to wear an Apple Watch, and it talks to the phone directly with no cloud step. Both use the same plan and log contract, so P3-0 work is not wasted either way.
 

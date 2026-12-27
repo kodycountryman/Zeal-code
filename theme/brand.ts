@@ -65,6 +65,11 @@ export const memberCard = {
   faceEdge: withAlpha(FUN.ink, 0.85),
   /** The tall card's own size; it shrinks as one piece on smaller phones. */
   tall: { width: 322, height: 460 },
+  /** The back of the tall card: the line sits low so the totals have the sky. ms for one flip. */
+  back: { horizon: 368 },
+  flip: 520,
+  perspective: 1200,
+  stat: { fontSize: 40, lineHeight: 44, letterSpacing: -1.2, ...FONT.semibold },
   wide: { height: 218, horizon: 114, photo: 48, unit: 0.8 },
   wideShort: { height: 154, horizon: 82, photo: 38, unit: 0.56 },
   mark: { fontSize: 22, letterSpacing: -0.5, fontFamily: 'Outfit_800ExtraBold' },

@@ -17,11 +17,11 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import ExerciseAnimationView from '@/components/ExerciseAnimationView';
 import Svg, { Polyline, Circle as SvgCircle } from 'react-native-svg';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
-import { useSubscription } from '@/context/SubscriptionContext';
-import { showProGate } from '@/services/proGate';
+import PreferenceControl from '@/components/exercise/PreferenceControl';
+import { useExercisePreference } from '@/hooks/useExercisePreference';
 import { lbUnit } from '@/services/dumbbells';
 import { useWorkoutTracking, type WorkoutLog } from '@/context/WorkoutTrackingContext';
-import { WORKOUT_STYLE_COLORS, withAlpha, ON_ACCENT, MUSCLE_MAP, DISLIKE, DEMO_BG, WHITE } from '@/theme/color';
+import { WORKOUT_STYLE_COLORS, withAlpha, ON_ACCENT, MUSCLE_MAP, DEMO_BG, WHITE } from '@/theme/color';
 import Blur from '@/components/ui/Blur';
 import type { WorkoutExercise } from '@/services/workoutEngine';
 import { getZealExerciseDatabase } from '@/mocks/exerciseDatabase';
@@ -376,7 +376,7 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
   // Glass drawers: the page is the sheet itself, so it starts under the picture instead of sliding over it.
   const { allGlass } = look.drawer;
   const ctx = useAppContext();
-  const { hasPro, openPaywall } = useSubscription();
+  const setPreference = useExercisePreference();
   const { workoutHistory } = useWorkoutTracking();
   const { width } = useWindowDimensions();
   const styleAccent = WORKOUT_STYLE_COLORS[workoutStyle] ?? accent;
@@ -385,19 +385,9 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
 
   const ref = exercise.exerciseRef as any;
   const dbEx = findDbExercise(exercise);
-  const pref = ctx.exercisePreferences[exercise.id] ?? 'neutral';
-  const isLiked = pref === 'liked';
-  const isDisliked = pref === 'disliked';
-
-  function handlePrefToggle(p: 'liked' | 'disliked') {
-    if (!hasPro) {
-      showProGate('exercisePrefs', openPaywall);
-      return;
-    }
-    const current = ctx.exercisePreferences[exercise!.id] ?? 'neutral';
-    const next: 'liked' | 'disliked' | 'neutral' = current === p ? 'neutral' : p;
-    ctx.saveExercisePreferences({ ...ctx.exercisePreferences, [exercise!.id]: next });
-  }
+  // Choices are kept under the move's own id, not the id it has in one workout.
+  const moveId: string = dbEx?.id ?? ref?.id ?? exercise.id;
+  const pref = ctx.exercisePreferences[moveId] ?? 'neutral';
 
   const primaryMuscles: string[] = (ref?.primary_muscles ?? ref?.primaryMuscles ?? dbEx?.primary_muscles ?? []);
   const primarySet = new Set(primaryMuscles.map((m: string) => m.toLowerCase()));
@@ -459,30 +449,6 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
           <Text style={[text.footnote, { color: colors.textSecondary, fontWeight: '600' }]}>Share</Text>
         </TouchableOpacity>
       </DrawerHeaderButton>
-      <DrawerHeaderButton
-        symbol={isLiked ? 'heart.fill' : 'heart'}
-        kind={isLiked ? 'primary' : 'secondary'}
-        prominent={isLiked}
-        tint={isLiked ? accent : undefined}
-        onPress={() => handlePrefToggle('liked')}
-        testID="exercise-like"
-      >
-        <TouchableOpacity onPress={() => handlePrefToggle('liked')} hitSlop={8} style={[styles.fallbackBtn, isLiked && { backgroundColor: withAlpha(accent, 0.18) }]} accessibilityLabel="Like">
-          <PlatformIcon name="heart" size={16} color={isLiked ? accent : colors.textMuted} strokeWidth={2} fill={isLiked ? accent : undefined} />
-        </TouchableOpacity>
-      </DrawerHeaderButton>
-      <DrawerHeaderButton
-        symbol={isDisliked ? 'minus.circle.fill' : 'minus.circle'}
-        kind={isDisliked ? 'primary' : 'secondary'}
-        prominent={isDisliked}
-        tint={isDisliked ? DISLIKE : undefined}
-        onPress={() => handlePrefToggle('disliked')}
-        testID="exercise-dislike"
-      >
-        <TouchableOpacity onPress={() => handlePrefToggle('disliked')} hitSlop={8} style={[styles.fallbackBtn, isDisliked && { backgroundColor: withAlpha(DISLIKE, 0.18) }]} accessibilityLabel="Dislike">
-          <PlatformIcon name="minus-circle" size={16} color={isDisliked ? DISLIKE : colors.textMuted} strokeWidth={2} />
-        </TouchableOpacity>
-      </DrawerHeaderButton>
     </View>
   );
 
@@ -523,6 +489,11 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
         <View style={styles.titleBlock}>
           <Text style={[styles.exerciseName, { color: colors.text }]} numberOfLines={2}>{exercise.name}</Text>
           {subtitle ? <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={1}>{subtitle}</Text> : null}
+        </View>
+
+        {/* ── How often it shows up ── */}
+        <View style={styles.choice}>
+          <PreferenceControl value={pref} onChange={(next) => { void setPreference(moveId, exercise.name, next); }} />
         </View>
 
         {/* ── How to ── */}
@@ -592,7 +563,6 @@ function LegendRow({ dot, label, value, dim }: { dot: string; label: string; val
 
 const styles = StyleSheet.create({
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
-  fallbackBtn: { width: 34, height: 34, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
   fallbackShare: { height: 34, paddingHorizontal: space[2], alignItems: 'center', justifyContent: 'center' },
   heroFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   // How far the page rises over the demo, and the glass band showing above it.
@@ -607,7 +577,8 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card,
     paddingHorizontal: drawerNative.gutter, paddingTop: space[5], paddingBottom: drawerNative.contentBottom,
   },
-  titleBlock: { marginBottom: drawerNative.sectionGap, paddingHorizontal: space[1] },
+  titleBlock: { marginBottom: space[3], paddingHorizontal: space[1] },
+  choice: { marginBottom: drawerNative.sectionGap },
   exerciseName: { ...text.largeTitle },
   subtitle: { ...text.subhead, marginTop: space[1] },
   stepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space[3], paddingHorizontal: drawerNative.rowPaddingH, paddingVertical: space[3] },
