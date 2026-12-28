@@ -1254,7 +1254,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
   const previewSets = useCallback((exercise: WorkoutExercise): SetLog[] => {
     const existing = exerciseLogs[exercise.id];
     if (!reusableLog(existing, exercise)) return buildDefaultSets(exercise);
-    if (existing.sets.length >= exercise.sets) return existing.sets;
+    // A set you removed stays removed: only a raised prescription pads the log (as in initExerciseLog).
+    if (existing.sets.length >= exercise.sets || exercise.sets <= (existing.plannedSets ?? 0)) return existing.sets;
     return [...existing.sets, ...buildDefaultSets(exercise, existing.sets.length)];
   }, [exerciseLogs, buildDefaultSets]);
 

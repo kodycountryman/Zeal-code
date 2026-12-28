@@ -23,6 +23,7 @@
     "audit:timing": "node scripts/audit/timing-check.js",
     "audit:safety": "node scripts/audit/safety-check.js",
     "audit:undo": "node scripts/audit/undo-superset-tests.js",
+    "audit:dial": "node scripts/audit/dial-tests.js",
     "audit:splits": "node scripts/audit/split-cycle-tests.js && node scripts/audit/split-check.js",
     "audit:warmup": "node scripts/audit/warmup-check.js",
     "audit:equipment": "node scripts/audit/equipment-check.js",

@@ -5605,6 +5605,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
           workout={workout}
           accent={currentAccent}
           onClose={() => setWalkthroughVisible(false)}
+          onHome={() => { setWalkthroughVisible(false); router.navigate('/(tabs)' as any); }}
           onToggleSet={handleToggleSet}
           suspended={swapFromFocus || (adjustVisible && !nativeSheets)}
           onAdjust={tracking.isWorkoutActive ? () => setAdjustVisible(true) : undefined}

@@ -54,7 +54,7 @@ export const TOURS: Record<TourId, TourStep[]> = {
   ],
   focus: [
     { target: 'focus-howto', title: 'One exercise at a time', body: 'Tap the name to see how to do it.' },
-    { target: 'focus-log', title: 'Log the set', body: 'Roll the weight and reps, then log it. The rest timer starts by itself.', optional: true },
+    { target: 'focus-log', title: 'Log the set', body: 'Drag the dial to set the weight, then log it. The rest timer starts by itself.', optional: true },
     { target: 'focus-swap', title: 'Swap', body: "Machine taken? Swap trades this exercise for one that works the same muscles.", optional: true },
     { target: 'focus-close', title: 'Back to the list', body: 'Your sets stay logged. Switch between List and Focus whenever you like.' },
   ],

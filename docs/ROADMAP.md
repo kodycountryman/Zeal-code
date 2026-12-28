@@ -1340,6 +1340,22 @@ Done when:
 - [x] Checked across styles (2026-12-28): a Hyrox run is skipped when opening the first row, Edit no longer covers the HIIT time or a Hyrox arrow, and changing style in Change Workout stays on your split
 - [ ] Seen on the owner's phone (the grouped menu needs a new build)
 
+### Phase 58: Focus mode dial (owner-promoted 2026-12-28)
+
+Built, waiting for sign-off. Fun Mode and EMOM keep their own screens.
+
+Done when:
+- [x] One dial for the weight (or reps, hold, distance): drag it, with a ring that has a piece per set
+- [x] Reps have quiet minus and plus; a weight change carries to later sets that had the same weight
+- [x] No set, warm-up or round line: the ring shows the sets. Sets are added and removed in List, and a removed set stays removed
+- [x] Rest shows on the dial with minus and plus 15 seconds, Undo and Skip rest; tapping it edits the next set
+- [x] Supersets list both names; tap one to do it first; rest comes after the round
+- [x] Dots above Log set, scrubbable; no up-next line
+- [x] Back top left goes to Home with the workout still going (Resume Workout there); List top right. No Adjust, End or Swap in Focus: they stay in List (owner, 2026-12-28)
+- [x] Tapping a finished piece of the ring unlogs that set
+- [ ] Seen on the owner's phone (dial drag and haptics)
+- [ ] Not yet seen running: circuits of four or more, holds and distance, the Finish screen with cardio, EMOM
+
 ### Apple Watch before Amazfit? (open question, 2026-12-22)
 The owner chose Amazfit first on 2026-12-18 and that stands. Suggestion to weigh before P3-1 starts: Amazfit suits the owner's own watch, but more iPhone customers are likely to wear an Apple Watch, and it talks to the phone directly with no cloud step. Both use the same plan and log contract, so P3-0 work is not wasted either way.
 
