@@ -20,7 +20,8 @@ import { useCommunityEnabled } from '@/services/breakers';
 import Button from '@/components/Button';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { usePlanViewTab } from '@/components/plan/PlanSheets';
-import { resolvePushPullLegs, isAutoPPL } from '@/utils/training';
+import { todaysSplit } from '@/utils/training';
+import { toSplitChoice } from '@/services/splitCycle';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import CalendarCard from '@/components/CalendarCard';
@@ -223,11 +224,9 @@ export default function HomeScreen() {
     const rawSplit = ov?.split ?? (
       hasPlan && todayPrescription?.session_type
         ? todayPrescription.session_type
-        : (lm?.split ?? ctx.trainingSplit)
+        : (lm?.split ?? toSplitChoice(effectiveStyle, ctx.trainingSplit))
     );
-    const effectiveSplit = isAutoPPL(rawSplit, effectiveStyle)
-      ? resolvePushPullLegs(ctx.muscleReadiness)
-      : rawSplit;
+    const effectiveSplit = todaysSplit(rawSplit, effectiveStyle, ctx.muscleReadiness, tracking.workoutHistory);
 
     const effectiveDuration = ov?.duration ?? (
       hasPlan && todayPrescription?.target_duration
@@ -244,6 +243,7 @@ export default function HomeScreen() {
     ctx.trainingSplit,
     ctx.targetDuration,
     ctx.muscleReadiness,
+    tracking.workoutHistory,
     todayPrescription?.style,
     todayPrescription?.session_type,
     todayPrescription?.target_duration,
@@ -263,7 +263,7 @@ export default function HomeScreen() {
   const numericDuration = parseInt(workoutDuration) || effectiveWorkout.duration || 60;
   // The real count once today's workout is built; until then an estimate from the length.
   const exerciseCount = tracking.currentGeneratedWorkout?.workout.length || Math.round(numericDuration / 8);
-  const titleSourceSplit = todayPlannedWorkout?.split ?? todayPrescription?.session_type ?? effectiveWorkout.split;
+  const titleSourceSplit = todayPlannedWorkout?.split ?? todayPrescription?.session_type ?? tracking.currentGeneratedWorkout?.split ?? effectiveWorkout.split;
   const muscleGroups = !todayPrescription?.is_rest && workoutTitle !== 'Rest Day'
     ? getMuscleGroupsFromSplit(titleSourceSplit, effectiveWorkout.style)
     : undefined;

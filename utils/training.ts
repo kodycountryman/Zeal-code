@@ -1,5 +1,6 @@
 import type { MuscleReadinessItem } from '@/context/AppContext';
 import { recommendSplit, type SplitRecommendation } from '@/services/splitRecommender';
+import { SPLIT_CYCLES, nextInCycle, type CycleLog } from '@/services/splitCycle';
 
 function toMap(muscleReadiness: MuscleReadinessItem[]): Record<string, number> {
   const map: Record<string, number> = {};
@@ -27,4 +28,14 @@ export function recommendTodaysSplit(muscleReadiness: MuscleReadinessItem[]): Sp
 export function isAutoPPL(split: string | undefined | null, style: string | undefined | null): boolean {
   if (split === 'Push, Pull, Legs') return true;
   return split === 'Auto' && /^(strength|bodybuilding)$/i.test((style ?? '').trim());
+}
+
+/**
+ * The day to train for a chosen split: the next one in "Push / Pull / Legs" or "Upper / Lower",
+ * the most recovered one on Auto, and a day picked by name as it is.
+ */
+export function todaysSplit(split: string, style: string, muscleReadiness: MuscleReadinessItem[], history: CycleLog[]): string {
+  const cycle = SPLIT_CYCLES[split];
+  if (cycle) return nextInCycle(cycle, history);
+  return isAutoPPL(split, style) ? resolvePushPullLegs(muscleReadiness) : split;
 }

@@ -2,7 +2,7 @@
 // The rules are in services/planCoach.ts; this reads both active plans and saves the answer.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState } from 'react-native';
+import { localToday, useToday } from '@/hooks/useToday';
 import { useAppContext, type WorkoutPlan } from '@/context/AppContext';
 import { useRun } from '@/context/RunContext';
 import { useSubscription } from '@/context/SubscriptionContext';
@@ -32,21 +32,6 @@ const tripKey = (plan: WorkoutPlan) => JSON.stringify(plan.trip ?? null);
 /** Enough for a week's recap. */
 const LOG_LENGTH = 12;
 export const logChange = (plan: WorkoutPlan, date: string, title: string) => [...(plan.coachLog ?? []), { date, title }].slice(-LOG_LENGTH);
-
-export function localToday(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-/** Today's date, kept right when the app is left open overnight. */
-export function useToday(): string {
-  const [today, setToday] = useState(localToday);
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') setToday(localToday()); });
-    return () => sub.remove();
-  }, []);
-  return today;
-}
 
 export const dayOf = (schedule: GeneratedPlanSchedule, date: string) => JSON.stringify(schedule.weeks.flatMap((w) => w.days).find((d) => d.date === date));
 

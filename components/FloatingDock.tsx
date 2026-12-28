@@ -43,6 +43,7 @@ import { useRouter, usePathname } from 'expo-router';
 import RunDockControls from '@/components/run/RunDockControls';
 import { useRunDock } from '@/services/runDock';
 import { useCommunityEnabled } from '@/services/breakers';
+import { useTabTitles } from '@/services/tabTitles';
 import { dockDestinations, destinationKey } from '@/components/dock/destinations';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import TwoPlateDumbbell from '@/components/icons/TwoPlateDumbbell';
@@ -391,6 +392,8 @@ function DockContents({ tabs: TABS }: { tabs: TabDef[] }) {
                       index={index}
                       bubbleX={bubbleX}
                       accent={accent}
+                      // The accent is too pale for small text on light glass, so there only the icon takes it.
+                      activeTitleColor={isDark ? accent : colors.text}
                       inactiveIconColor={inactiveIconColor}
                       onPress={() => handleTabTap(index)}
                       onTabLayout={handleTabLayout}
@@ -508,6 +511,7 @@ type DockTabProps = {
   index: number;
   bubbleX: ReturnType<typeof useSharedValue<number>>;
   accent: string;
+  activeTitleColor: string;
   inactiveIconColor: string;
   onPress: () => void;
   onTabLayout: (index: number, x: number, width: number) => void;
@@ -516,9 +520,10 @@ type DockTabProps = {
 };
 
 const DockTab = React.forwardRef<any, DockTabProps>(function DockTab(
-  { tab, index, bubbleX, accent, inactiveIconColor, onPress, onTabLayout, selected, contentShiftX = 0 },
+  { tab, index, bubbleX, accent, activeTitleColor, inactiveIconColor, onPress, onTabLayout, selected, contentShiftX = 0 },
   ref,
 ) {
+  const showTitle = useTabTitles((s) => s.on);
   // closeness: 1 when bubble sits directly on this tab, 0 when one-or-more slots away
   const closeness = useDerivedValue(() => {
     const dist = Math.abs(bubbleX.value - index);
@@ -568,6 +573,12 @@ const DockTab = React.forwardRef<any, DockTabProps>(function DockTab(
               : <PlatformIcon name={tab.iconName} size={22} color={accent} strokeWidth={2} fill={tab.key === 'run' ? undefined : accent} />}
           </Animated.View>
         </Animated.View>
+        {showTitle ? (
+          <View>
+            <Animated.Text style={[styles.tabTitle, { color: inactiveIconColor }, inactiveIconStyle]} numberOfLines={1} maxFontSizeMultiplier={1.2}>{tab.label}</Animated.Text>
+            <Animated.Text style={[styles.tabTitle, styles.tabTitleActive, { color: activeTitleColor }, activeIconStyle]} numberOfLines={1} maxFontSizeMultiplier={1.2}>{tab.label}</Animated.Text>
+          </View>
+        ) : null}
       </View>
     </AnimatedTouchable>
   );
@@ -626,6 +637,16 @@ const styles = StyleSheet.create({
   tabContent: {
     alignItems: 'center',
     gap: 2,
+  },
+  tabTitle: {
+    fontSize: TYPE_SIZE.micro,
+    ...FONT.semibold,
+    textAlign: 'center',
+  },
+  tabTitleActive: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
   },
   iconStack: {
     width: 24,

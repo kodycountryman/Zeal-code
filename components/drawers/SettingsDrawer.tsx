@@ -40,6 +40,7 @@ import { useRun } from '@/context/RunContext';
 import { useSyncHealthNow } from '@/components/HealthAutoSync';
 import { WORKOUT_STYLE_COLORS, WORKOUT_STYLE_DESCRIPTIONS, SEMANTIC } from '@/theme/color';
 import { getStyleConfig, getDurationSteps, slotTitle } from '@/services/workoutConfig';
+import { SPLIT_CYCLES, nextInCycle, splitChoices, toSplitChoice } from '@/services/splitCycle';
 import {
   requestNotificationPermissions,
   getNotificationPermissionStatus,
@@ -82,26 +83,6 @@ function healthSyncedLabel(lastSyncAt: number | null): string {
   const hrs = Math.round(mins / 60);
   if (hrs < 24) return `Last synced ${hrs} h ago`;
   return `Last synced ${Math.round(hrs / 24)} d ago`;
-}
-
-function buildDisplaySplitOptions(raw: string[]): string[] {
-  const PPL = ['Push', 'Pull', 'Legs'];
-  // "Auto" already picks Push / Pull / Legs from recovery, so the combined option would duplicate it.
-  if (raw.includes('Auto')) return raw.filter(o => !PPL.includes(o));
-  const hasPPL = PPL.some(p => raw.includes(p));
-  const result: string[] = [];
-  let pplInserted = false;
-  for (const opt of raw) {
-    if (PPL.includes(opt)) {
-      if (!pplInserted) {
-        result.push('Push, Pull, Legs');
-        pplInserted = true;
-      }
-    } else {
-      result.push(opt);
-    }
-  }
-  return hasPPL ? result : raw;
 }
 
 interface Props {
@@ -439,18 +420,8 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
   useEffect(() => {
     if (visible) {
       const c = ctxRef.current;
-      const cfg = getStyleConfig(c.workoutStyle);
       setLocalStyle(c.workoutStyle);
-      const SPLIT_MIGRATION: Record<string, string> = {
-        'Push Day': 'Push, Pull, Legs', 'Pull Day': 'Push, Pull, Legs', 'Leg Day': 'Push, Pull, Legs',
-        'Push': 'Push, Pull, Legs', 'Pull': 'Push, Pull, Legs', 'Legs': 'Push, Pull, Legs',
-        'Core + Cardio': 'Full Body',
-        'Full Body HIIT': 'Full Body', 'Upper HIIT': 'Upper', 'Lower HIIT': 'Lower',
-      };
-      const rawSplit = c.trainingSplit;
-      const migratedSplit = SPLIT_MIGRATION[rawSplit] ?? rawSplit;
-      const displayOpts = buildDisplaySplitOptions(cfg.slot_options);
-      setLocalSplit(displayOpts.includes(migratedSplit) ? migratedSplit : (displayOpts[0] ?? ''));
+      setLocalSplit(toSplitChoice(c.workoutStyle, c.trainingSplit));
       setLocalDuration(c.targetDuration);
       setLocalRest(c.restBetweenSets);
       setLocalWarmUp(c.warmUp);
@@ -501,14 +472,17 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
       showProGate('workoutStyle', openPaywall, s);
       return;
     }
-    const cfg = getStyleConfig(s);
     setLocalStyle(s);
-    setLocalSplit(buildDisplaySplitOptions(cfg.slot_options)[0] ?? '');
+    setLocalSplit((split) => toSplitChoice(s, split));
   }, [hasPro, openPaywall]);
 
   const styleAccent = WORKOUT_STYLE_COLORS[localStyle] ?? accent;
   const config = useMemo(() => getStyleConfig(localStyle), [localStyle]);
-  const displaySplitOptions = useMemo(() => buildDisplaySplitOptions(config.slot_options), [config.slot_options]);
+  const splitOptions = useMemo(() => splitChoices(localStyle).map((title) => ({
+    title,
+    subtitle: SPLIT_CYCLES[title] ? `Next: ${nextInCycle(SPLIT_CYCLES[title], trackingForReview.workoutHistory)}`
+      : title === 'Auto' && !config.slot_is_format ? 'Whatever is most recovered' : undefined,
+  })), [localStyle, config, trackingForReview.workoutHistory]);
   const durationSteps = useMemo(() => getDurationSteps(localStyle), [localStyle]);
   const styleDesc = WORKOUT_STYLE_DESCRIPTIONS[localStyle] ?? '';
 
@@ -633,15 +607,13 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
             onSelect={(i) => handleStyleSelect(WORKOUT_STYLES[i])}
             testID="settings-style"
           />
-          {displaySplitOptions.length > 0 ? (
-            <MenuRow
-              label={slotTitle(config.slot_label)}
-              options={displaySplitOptions.map(title => ({ title }))}
-              selectedIndex={displaySplitOptions.indexOf(localSplit)}
-              onSelect={(i) => setLocalSplit(displaySplitOptions[i])}
-              testID="settings-split"
-            />
-          ) : null}
+          <MenuRow
+            label={slotTitle(config.slot_label)}
+            options={splitOptions}
+            selectedIndex={splitOptions.findIndex((o) => o.title === localSplit)}
+            onSelect={(i) => setLocalSplit(splitOptions[i].title)}
+            testID="settings-split"
+          />
           <SliderRow
             label="Duration"
             valueText={`${localDuration} min`}

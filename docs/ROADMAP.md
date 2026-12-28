@@ -1257,6 +1257,30 @@ Done when:
 
 Checks: `npm run audit:daylight` (sunrise and sunset within 5 minutes in four cities; the light never jumps).
 
+### Phase 54: Splits that move on, and tab titles (owner-promoted 2026-12-28)
+Status: **BUILT, waiting for owner sign-off** (2026-12-28). Checked in the simulator. Needs a new app build (the tab bar is native).
+
+Goal: nobody opens the app to the same split two days running, and the tabs say what they are.
+
+Cause: the split setting held one day ("Pull"), so it was Pull every day. A one-day pick in Change Workout was also kept for good when there was no plan. New accounts started on Push every day.
+
+Owner decisions (2026-12-28):
+- The setting offers Auto, Push / Pull / Legs, Upper / Lower and Full Body. Single days stay in Change Workout
+- The next day is the next in order, from the last lifting workout done. A missed day does not skip one
+- A split or muscles picked in Change Workout are for that day only. Style, time and rest are still remembered
+- Tab titles show by default. Color Theme has a switch that brings back icons only
+
+How it works: `services/splitCycle.ts` works out the next day from workout history. Old settings move over by themselves (Push, Pull or Legs becomes Push / Pull / Legs; Upper or Lower becomes Upper / Lower). A plan still decides the split when there is one.
+
+Also in this wave: an app left open overnight builds the new day's workout and moves the date strip on. The Change Workout row is called Today's split.
+
+Done when:
+- [ ] The day after Pull opens on Legs, with the same time and style
+- [ ] A split picked in Change Workout is gone the next day
+- [ ] Home, Train and Run show their names on Dark, Light and Fun Mode, and the switch turns them off
+
+Checks: `npm run audit:splits` (includes `scripts/audit/split-cycle-tests.js`).
+
 ### Apple Watch before Amazfit? (open question, 2026-12-22)
 The owner chose Amazfit first on 2026-12-18 and that stands. Suggestion to weigh before P3-1 starts: Amazfit suits the owner's own watch, but more iPhone customers are likely to wear an Apple Watch, and it talks to the phone directly with no cloud step. Both use the same plan and log contract, so P3-0 work is not wasted either way.
 

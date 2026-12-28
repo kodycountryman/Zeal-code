@@ -14,6 +14,7 @@ import RunDockControls from '@/components/run/RunDockControls';
 import { useCommunityEnabled } from '@/services/breakers';
 import { dockDestinations, destinationKey } from '@/components/dock/destinations';
 import { useRunDock } from '@/services/runDock';
+import { useTabTitles } from '@/services/tabTitles';
 import { BRAND_ORANGE } from '@/theme/color';
 import { radiusStep } from '@/theme/shape';
 
@@ -44,6 +45,7 @@ export default function ZealTabBar() {
   const activeKey = destinations.some((tab) => tab.key === routeKey) ? routeKey : 'home';
   const runMode = activeKey === 'run' && runLive;
   const resumeRun = runLive && pathname !== '/run' && !tracking.isWorkoutActive;
+  const showTitles = useTabTitles((s) => s.on);
   const tourPlusRef = useTourTarget('dock-plus');
 
   return (
@@ -59,6 +61,7 @@ export default function ZealTabBar() {
       <TabBar
         height={BAR_HEIGHT}
         tabs={tabs}
+        showTitles={showTitles}
         selectedKey={activeKey}
         tint={accent}
         plusTint={look.plusTint ?? BRAND_ORANGE}

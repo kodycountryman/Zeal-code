@@ -9,6 +9,7 @@ import ZealSwitch from '@/components/ZealSwitch';
 import { showProGate, PRO_STYLES_SET } from '@/services/proGate';
 import { goalHasFinish, goalShapesStyle } from '@/services/goalRules';
 import { recommendTodaysSplit } from '@/utils/training';
+import { toSplitChoice } from '@/services/splitCycle';
 import { useZealTheme, useAppContext, type WorkoutOverride, type LastModifyState } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { WORKOUT_STYLE_COLORS, WHITE, BRAND_ORANGE } from '@/theme/color';
@@ -106,11 +107,12 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
       const now = todayRef.current;
       // Saved choices apply only while they still describe the workout on screen
       // ("Auto" does: the engine picks the day).
-      const savedFits = !!lm && (!now || (lm.style === now.style
-        && (lm.split.toLowerCase() === 'auto' || matchSlot(now.style, now.split) === matchSlot(now.style, lm.split))));
+      const saved = lm?.split;
+      const savedFits = saved !== undefined && (!now || (lm?.style === now.style
+        && (saved.toLowerCase() === 'auto' || matchSlot(now.style, now.split) === matchSlot(now.style, saved))));
       if (lm && savedFits) {
         setLocalStyle(lm.style);
-        setLocalSplit(lm.split);
+        setLocalSplit(saved);
         setLocalDuration(lm.duration);
         setLocalRest(lm.rest);
         setSelectedMuscles(lm.muscles);
@@ -123,7 +125,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
         setLocalRest(lm?.rest ?? c.restBetweenSets);
         const cfg = getStyleConfig(style);
         const validSplit = matchSlot(style, now?.split)
-          ?? matchSlot(style, c.trainingSplit)
+          ?? matchSlot(style, toSplitChoice(style, c.trainingSplit))
           ?? matchSlot(style, 'Auto')
           ?? cfg.slot_options[0]
           ?? 'Auto';
@@ -252,11 +254,16 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
     ? selectedMuscles.slice(0, 2).join(', ') + (selectedMuscles.length > 2 ? ` +${selectedMuscles.length - 2}` : '')
     : 'None';
 
-  const splitLabel = slotTitle(config.slot_label);
+  const splitLabel = config.slot_is_format ? slotTitle(config.slot_label) : "Today's split";
   const restWord = localRest <= 0.3 ? 'Shorter' : localRest <= 0.55 ? 'Standard' : localRest <= 0.8 ? 'Longer' : 'Max';
   const autoRec = localSplit === 'Auto' && /^(Strength|Bodybuilding)$/.test(localStyle) && !musclesOverrideSplit
     ? recommendTodaysSplit(ctx.muscleReadiness)
     : null;
+
+  // A day picked here is for today; say what tomorrow goes back to.
+  const splitNote = config.slot_is_format || localSplit === 'Seated Circuit' ? undefined
+    : ctx.activePlan ? 'The split and muscles you pick are for today. Your plan carries on tomorrow.'
+      : `The split and muscles you pick are for today. After that, your ${toSplitChoice(localStyle, ctx.trainingSplit)} split carries on.`;
 
   const addOns = [
     { label: 'Warm-up', detail: '+5 min', val: localWarmUp, set: setLocalWarmUp },
@@ -317,7 +324,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
               ? "Simulations follow the real race format, so the time slider doesn't change them."
               : autoRec
                 ? `Recommended today: ${autoRec.split}. ${autoRec.reason}.`
-                : undefined
+                : splitNote
           }
         >
           <View style={styles.sliderRow}>

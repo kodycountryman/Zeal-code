@@ -1,7 +1,8 @@
 // "I'm traveling" (services/planTrip): previews, starts and ends one trip over both active plans.
 import { useCallback, useMemo } from 'react';
 import { useAppContext, type WorkoutPlan } from '@/context/AppContext';
-import { clearBuiltWorkouts, dayOf, logChange, useCoachInputs, useToday } from '@/hooks/useCoach';
+import { clearBuiltWorkouts, dayOf, logChange, useCoachInputs } from '@/hooks/useCoach';
+import { useToday } from '@/hooks/useToday';
 import { daysOf, isEventDay, type CoachChange } from '@/services/planCoach';
 import { movePlanDayRoutes } from '@/services/planDayRoutes';
 import { clearDaysOff, tripSessions, undoTripMoves, usesGear, type PlanTrip } from '@/services/planTrip';

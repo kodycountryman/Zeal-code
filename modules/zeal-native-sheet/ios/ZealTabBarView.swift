@@ -32,6 +32,8 @@ final class ZealTabBarView: ExpoView {
     var plusHidden: Bool = false { didSet { plusButton.isHidden = plusHidden; setNeedsLayout() } }
     /// "plus" or "menu" (two lines: a long one over a shorter one).
     var plusIcon: String = "plus" { didSet { if oldValue != plusIcon { applyColors() } } }
+    /// Draws each tab's title under its icon.
+    var showTitles: Bool = false { didSet { if oldValue != showTitles { applyColors() } } }
 
     private let horizontalInset: CGFloat = 20
     private let itemWidth: CGFloat = 82
@@ -132,21 +134,35 @@ final class ZealTabBarView: ExpoView {
 
     // MARK: Colors
 
+    // The titled images are drawn once in a fixed color, so light and dark each need their own.
+    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+        super.traitCollectionDidChange(previous)
+        if previous?.userInterfaceStyle != traitCollection.userInterfaceStyle { applyColors() }
+    }
+
     private func applyColors() {
         let tint = UIColor(zealHex: tintHex)
+        let label = UIColor.label.withAlphaComponent(0.92).resolvedColor(with: traitCollection)
+        // The tint is too pale for small text on light glass, so there only the icon takes it.
+        let isDark = traitCollection.userInterfaceStyle == .dark
 
         for index in tabs.indices where index < control.numberOfSegments {
             let isSelected = index == control.selectedSegmentIndex
             let tab = tabs[index]
             let symbolName = isSelected ? (tab["selectedSymbol"] ?? tab["symbol"]) : tab["symbol"]
-            let color = isSelected ? tint : UIColor.label.withAlphaComponent(0.92)
+            let color = isSelected ? tint : label
             let base = symbolName.flatMap {
                 $0 == "zeal.dumbbell"
                     ? ZealTabBarView.dumbbellGlyph()
                     : UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(pointSize: 21, weight: .bold))
             } ?? UIImage()
+            let title = tab["accessibilityTitle"] ?? tab["title"] ?? ""
             // alwaysOriginal so the system keeps our color instead of re-tinting the segment.
-            control.setImage(base.withTintColor(color, renderingMode: .alwaysOriginal), forSegmentAt: index)
+            let image = showTitles && !title.isEmpty
+                ? ZealTabBarView.titled(base, title: title, color: color, titleColor: isDark ? color : label)
+                : base.withTintColor(color, renderingMode: .alwaysOriginal)
+            image.accessibilityLabel = title
+            control.setImage(image, forSegmentAt: index)
         }
 
         var plus: UIButton.Configuration
@@ -166,6 +182,27 @@ final class ZealTabBarView: ExpoView {
         plus.baseForegroundColor = .white
         plus.contentInsets = .zero
         plusButton.configuration = plus
+    }
+
+    /// The icon over its title, as one image: a segment shows an image or a text, never both.
+    /// Every icon gets the same box, so the titles line up.
+    private static func titled(_ icon: UIImage, title: String, color: UIColor, titleColor: UIColor) -> UIImage {
+        let text = NSAttributedString(string: title, attributes: [
+            .font: UIFont.systemFont(ofSize: 10, weight: .semibold),
+            .foregroundColor: titleColor,
+        ])
+        let textSize = text.size()
+        let iconBox: CGFloat = 25
+        let gap: CGFloat = 3
+        let size = CGSize(width: ceil(max(icon.size.width, textSize.width)), height: iconBox + gap + ceil(textSize.height))
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            let scale = min(1, iconBox / icon.size.height)
+            let drawn = CGSize(width: icon.size.width * scale, height: icon.size.height * scale)
+            icon.withTintColor(color, renderingMode: .alwaysOriginal).draw(in: CGRect(
+                x: (size.width - drawn.width) / 2, y: (iconBox - drawn.height) / 2, width: drawn.width, height: drawn.height
+            ))
+            text.draw(at: CGPoint(x: (size.width - textSize.width) / 2, y: iconBox + gap))
+        }.withRenderingMode(.alwaysOriginal)
     }
 
     /// Two rounded lines, long over short, right aligned. Template image so the button tints it.

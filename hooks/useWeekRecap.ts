@@ -7,7 +7,7 @@ import { useAppContext } from '@/context/AppContext';
 import { useRun } from '@/context/RunContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
-import { localToday } from '@/hooks/useCoach';
+import { localToday } from '@/hooks/useToday';
 import { scheduleWeeklySummary } from '@/services/notificationService';
 import { addDays } from '@/services/planCoach';
 import { paceRuns } from '@/services/runWalk';

@@ -97,6 +97,8 @@ interface TabBarProps {
   plusHidden?: boolean;
   /** What the round menu button shows: "plus" (default) or "menu" (two lines). */
   plusIcon?: 'plus' | 'menu';
+  /** Each tab's title under its icon. */
+  showTitles?: boolean;
   onSelectTab: (key: string) => void;
   onSelectAction: (key: string) => void;
   /** Row height in points; the pill and the "+" circle are this tall. */
@@ -111,6 +113,7 @@ interface NativeTabBarProps {
   plusTint: string;
   plusHidden: boolean;
   plusIcon: string;
+  showTitles: boolean;
   onSelectTab: (event: { nativeEvent: { key: string } }) => void;
   onSelectAction: (event: { nativeEvent: { key: string } }) => void;
   style: object;
@@ -128,6 +131,7 @@ export function TabBar({
   plusTint = '#f87116',
   plusHidden = false,
   plusIcon = 'plus',
+  showTitles = false,
   onSelectTab,
   onSelectAction,
   height = 62,
@@ -142,6 +146,7 @@ export function TabBar({
       plusTint={plusTint}
       plusHidden={plusHidden}
       plusIcon={plusIcon}
+      showTitles={showTitles}
       onSelectTab={(event) => onSelectTab(event.nativeEvent.key)}
       onSelectAction={(event) => onSelectAction(event.nativeEvent.key)}
       style={{ height, alignSelf: 'stretch' }}

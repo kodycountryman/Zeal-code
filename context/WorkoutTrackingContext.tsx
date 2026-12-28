@@ -26,7 +26,9 @@ import {
   normalizeSetCounts,
   broadMuscleNamesFromRawCounts,
 } from '@/utils/muscleReadiness';
-import { resolvePushPullLegs, isAutoPPL } from '@/utils/training';
+import { todaysSplit } from '@/utils/training';
+import { toSplitChoice } from '@/services/splitCycle';
+import { useToday } from '@/hooks/useToday';
 import { useAffinityStore } from '@/services/exerciseAffinity';
 import { toast } from '@/services/toast';
 import { sayWorkout, stopWorkoutVoice } from '@/services/workoutVoice';
@@ -575,14 +577,15 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
         ? todayPrescription.style
         : (lm?.style ?? ctx.workoutStyle)
     );
+    if (!hasPro && PRO_STYLES_SET.has(effectiveStyle)) {
+      effectiveStyle = 'Strength';
+    }
     const rawSplit = ov?.split ?? (
       hasPlan && todayPrescription?.session_type
         ? todayPrescription.session_type
-        : (lm?.split ?? ctx.trainingSplit)
+        : (lm?.split ?? toSplitChoice(effectiveStyle, ctx.trainingSplit))
     );
-    const effectiveSplit = isAutoPPL(rawSplit, effectiveStyle)
-      ? resolvePushPullLegs(ctx.muscleReadiness)
-      : rawSplit;
+    const effectiveSplit = todaysSplit(rawSplit, effectiveStyle, ctx.muscleReadiness, workoutHistory);
     const effectiveDuration = ov?.duration ?? (
       hasPlan && todayPrescription?.target_duration
         ? todayPrescription.target_duration
@@ -590,10 +593,6 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     );
     const effectiveRest = ov?.rest ?? (lm?.rest ?? ctx.restBetweenSets);
     const effectiveMuscles = hasPlan ? [] : (lm?.muscles ?? []);
-
-    if (!hasPro && PRO_STYLES_SET.has(effectiveStyle)) {
-      effectiveStyle = 'Strength';
-    }
 
     const prescription = (!ov && hasPlan) ? todayPrescription : null;
 
@@ -937,6 +936,20 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     void AsyncStorage.removeItem(DAILY_GENERATED_SNAPSHOT_KEY).catch(() => {});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planIdForToday, ctx.loaded]);
+  // A new day while the app stayed open: yesterday's workout goes, and today's is built.
+  const today = useToday();
+  const workoutDayRef = useRef(today);
+  useEffect(() => {
+    if (workoutDayRef.current === today) return;
+    workoutDayRef.current = today;
+    if (isWorkoutActive || !currentGeneratedWorkout) return;
+    ctx.setCurrentWorkoutTitle('');
+    setCurrentGeneratedWorkout(null);
+    generatedForDateRef.current = null;
+    rebuildAfterPlanChangeRef.current = true;
+    void AsyncStorage.removeItem(DAILY_GENERATED_SNAPSHOT_KEY).catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [today]);
   // Build the new day once the old workout is gone (this runs after the render
   // that cleared it, so the generator sees the cleared state).
   const rebuildAfterPlanChangeRef = useRef(false);

@@ -27,7 +27,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Blur from '@/components/ui/Blur';
 import { Redirect, useFocusEffect, useLocalSearchParams, router } from 'expo-router';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
-import { resolvePushPullLegs, isAutoPPL } from '@/utils/training';
+import { todaysSplit } from '@/utils/training';
+import { toSplitChoice } from '@/services/splitCycle';
 import { useAffinityStore } from '@/services/exerciseAffinity';
 import { useTodayDuration } from '@/hooks/useTodayDuration';
 import { feelFactor, roundLoad } from '@/services/loadSuggestion';
@@ -144,7 +145,6 @@ function TabContentSpring({ children }: { children: React.ReactNode }) {
     </RNAnimated.View>
   );
 }
-// resolvePushPullLegs lives in utils/training.ts — imported below.
 
 /** Convert rest strings like "1m 30s", "2m", "60s" → plain seconds "90s", "120s", "60s" */
 function formatRestPlain(rest: string | undefined): string {
@@ -1236,14 +1236,16 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
         ? todayPrescription.style
         : ctx.workoutStyle
     );
+    if (!hasPro && PRO_STYLES_SET.has(effectiveStyle)) {
+      __DEV__ && console.log(`[WorkoutScreen] Core user has Pro style "${effectiveStyle}", falling back to Strength`);
+      effectiveStyle = 'Strength';
+    }
     const rawSplit = split ?? ov?.split ?? lm?.split ?? (
       hasPlan && todayPrescription?.session_type
         ? todayPrescription.session_type
-        : ctx.trainingSplit
+        : toSplitChoice(effectiveStyle, ctx.trainingSplit)
     );
-    const effectiveSplit = isAutoPPL(rawSplit, effectiveStyle)
-      ? resolvePushPullLegs(ctx.muscleReadiness)
-      : rawSplit;
+    const effectiveSplit = todaysSplit(rawSplit, effectiveStyle, ctx.muscleReadiness, tracking.workoutHistory);
     const effectiveDuration = duration ?? ov?.duration ?? lm?.duration ?? (
       hasPlan && todayPrescription?.target_duration
         ? todayPrescription.target_duration
@@ -1251,11 +1253,6 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     );
     const effectiveRest = rest ?? ov?.rest ?? (lm?.rest ?? ctx.restBetweenSets);
     const effectiveMuscles = muscles ?? ov?.muscles ?? lm?.muscles ?? (hasPlan ? [] : []);
-
-    if (!hasPro && PRO_STYLES_SET.has(effectiveStyle)) {
-      __DEV__ && console.log(`[WorkoutScreen] Core user has Pro style "${effectiveStyle}", falling back to Strength`);
-      effectiveStyle = 'Strength';
-    }
 
     if (hasPlan && todayPrescription && !ov && !style && !lm) {
       __DEV__ && console.log(`[WorkoutScreen] Plan prescription active: phase=${todayPrescription.phase} style=${todayPrescription.style} session=${todayPrescription.session_type} vol=${todayPrescription.volume_modifier} int=${todayPrescription.intensity_modifier}`);
@@ -1344,7 +1341,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     setCompletedSets({});
     setIsGenerating(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ctx, hasPro]);
+  }, [ctx, hasPro, tracking.workoutHistory]);
 
   // When a plan is activated or deactivated, clear the local workout so the tab
   // picks up the plan workout (or reverts to modify flow) via doGenerate()
@@ -1397,8 +1394,9 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
           setDoneExercises(new Set());
           setExpandedTrack(null);
           setCompletedSets({});
-        } else if (tracking.isGeneratingWorkout) {
-          // Background generation is already running; show the animation while we wait.
+        } else if (tracking.isGeneratingWorkout || !tracking.historyLoaded) {
+          // Background generation is running, or your history is still loading (it decides the day of your split):
+          // show the animation while we wait.
           setGeneratingIsAI(false);
           setGeneratingElapsed(0);
           setIsGenerating(true);
@@ -1419,7 +1417,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
         }
         // Paused plans: skip generation entirely
       }
-    }, [workout, tracking.isWorkoutActive, tracking.activeWorkout, tracking.currentGeneratedWorkout, tracking.isGeneratingWorkout, doGenerate, ctx, isPlanRestDay, isPlanPaused, nextPlannedSession])
+    }, [workout, tracking.isWorkoutActive, tracking.activeWorkout, tracking.currentGeneratedWorkout, tracking.isGeneratingWorkout, tracking.historyLoaded, doGenerate, ctx, isPlanRestDay, isPlanPaused, nextPlannedSession])
   );
 
   // Sync local workout state when context workout changes (e.g. PlanDayPreviewDrawer

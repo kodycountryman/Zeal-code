@@ -21,6 +21,8 @@ import { upgradeEquipment } from '@/services/equipment';
 import { ownGyms } from '@/services/gyms';
 import { registerExercisePrefs, withoutOldDefaultDislikes, type ExercisePreference, type ExercisePrefs } from '@/services/exercisePrefs';
 import { type FitnessLevel } from '@/constants/fitnessLevel';
+import { DEFAULT_SPLIT, isOneDayPick } from '@/services/splitCycle';
+import { useToday } from '@/hooks/useToday';
 import { supabase, updateProfile } from '@/services/supabase';
 import * as CloudSync from '@/services/cloudSync';
 import { hydrateFromCloud, clearFirstSyncFlag } from '@/services/cloudSyncOrchestrator';
@@ -153,7 +155,8 @@ export type { ExercisePreference };
 
 export interface LastModifyState {
   style: string;
-  split: string;
+  /** Missing once its day has passed: a day of the split is only picked for today. */
+  split?: string;
   duration: number;
   rest: number;
   muscles: string[];
@@ -312,7 +315,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     useState<MuscleReadinessItem[]>(DEFAULT_MUSCLE_READINESS);
 
   const [workoutStyle, setWorkoutStyle] = useState<string>('Strength');
-  const [trainingSplit, setTrainingSplit] = useState<string>('Push Day');
+  const [trainingSplit, setTrainingSplit] = useState<string>(DEFAULT_SPLIT);
   const [targetDuration, setTargetDuration] = useState<number>(60);
   const [restBetweenSets, setRestBetweenSets] = useState<number>(0.5);
   const [warmUp, setWarmUp] = useState<boolean>(true);
@@ -632,8 +635,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
           try {
             const lm = JSON.parse(lastModifyRaw) as LastModifyState;
             const today = getTodayDateStr();
-            // Kept across days: the Change Workout choices are the user's standing
-            // settings until they change them (a plan still wins on later days; see below).
+            // Kept across days, all but the day and muscles picked (see effectiveLastModify).
             __DEV__ && console.log('[AppContext] Restoring lastModifyState (set', lm.setDate, ', today', today, '):', lm);
             setLastModifyState(lm);
           } catch (e) {
@@ -1316,7 +1318,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     setSpecialLifeCaseDetail('');
     setMuscleReadiness(DEFAULT_MUSCLE_READINESS);
     setWorkoutStyle('Strength');
-    setTrainingSplit('Push Day');
+    setTrainingSplit(DEFAULT_SPLIT);
     setTargetDuration(60);
     setRestBetweenSets(0.5);
     setWarmUp(true);
@@ -1443,7 +1445,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       specialLifeCaseDetail: '',
       muscleReadiness: DEFAULT_MUSCLE_READINESS,
       workoutStyle: profile.workoutStyle,
-      trainingSplit: 'Push',
+      trainingSplit: DEFAULT_SPLIT,
       targetDuration: 60,
       restBetweenSets: 0.5,
       warmUp: profile.warmUp,
@@ -1707,12 +1709,16 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     return { colors: resolveColors(isDark, activePack), accent, isDark, look: resolveLook(isDark, activePack, glassDrawers) };
   }, [appTheme, activePack, systemScheme, workoutStyle, reflectWorkoutColor, glassDrawers]);
 
-  // The saved Change Workout choices apply every day when there is no plan. With a plan,
-  // they only win on the day they were set (a later day follows the plan's prescription).
-  const effectiveLastModify = useMemo(
-    () => (lastModifyState && (!activePlan || lastModifyState.setDate === getTodayDateStr()) ? lastModifyState : null),
-    [lastModifyState, activePlan],
-  );
+  // The saved Change Workout choices win on the day they were set. Later, with a plan, the plan takes over.
+  // Without one, style, time and rest are kept, but the day ("Pull") and muscles were for that day only:
+  // the split carries on by itself.
+  const today = useToday();
+  const effectiveLastModify = useMemo<LastModifyState | null>(() => {
+    if (!lastModifyState || (lastModifyState.setDate ?? '') >= today) return lastModifyState;
+    if (activePlan) return null;
+    const { style, split } = lastModifyState;
+    return { ...lastModifyState, split: split && !isOneDayPick(style, split) ? split : undefined, muscles: [] };
+  }, [lastModifyState, activePlan, today]);
 
   return useMemo(
     () => ({

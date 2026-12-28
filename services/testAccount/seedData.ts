@@ -559,7 +559,7 @@ export function buildSeedEntries(
       specialLifeCaseDetail: '',
       activityLevel: 'very_active',
       workoutStyle: 'Strength',
-      trainingSplit: 'Push',
+      trainingSplit: 'Push / Pull / Legs',
       targetDuration: 60,
       selectedEquipment: equipment,
       streak: variant === 'full' ? 23 : variant === 'light' ? 3 : 0,

@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
+import { useToday } from '@/hooks/useToday';
 import { getContrastTextColor, WORKOUT_STYLE_COLORS, SEMANTIC, white, black } from '@/theme/color';
 import type { PlannedWorkout } from '@/context/AppContext';
 import { Card } from '@/components/ui';
@@ -87,7 +88,9 @@ export default function CalendarCard({
 }: Props) {
   const { colors, accent, isDark } = useZealTheme();
   const scrollRef = useRef<ScrollView>(null);
-  const days = useMemo(() => buildDays(), []);
+  const today = useToday();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a new day moves the strip on
+  const days = useMemo(() => buildDays(), [today]);
 
   const plannedMap = useMemo(() => {
     const map: Record<string, PlannedWorkout> = {};
