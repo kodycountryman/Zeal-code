@@ -1316,6 +1316,19 @@ Done when:
 
 Checks: `npm run audit:undo`.
 
+### Phase 56: Insights stays free (owner-promoted 2026-12-28)
+Status: **BUILT, waiting for owner sign-off** (2026-12-28). Checked in the simulator as a free account.
+
+Goal: free accounts keep Insights and muscle readiness, as in 1.3.0.
+
+Cause: in 1.3.0 the Training Score card on Home opened Insights for everyone. The Home redesign (2528b15) left only the profile row and the "See ... insights" rows, which sent free accounts to the upgrade screen.
+
+Owner decision (2026-12-28): Insights and muscle readiness stay free. The limits inside are unchanged: free sees the last 7 days of Overview and Strength, muscle readiness in full, all Running insights and all awards. Older history, the fitness profile detail and the 8 week training load trend are Pro.
+
+Done when:
+- [ ] A free account opens Insights from the profile and from every "See ... insights" row
+- [ ] The Pro limits inside still show their upgrade lines
+
 ### Apple Watch before Amazfit? (open question, 2026-12-22)
 The owner chose Amazfit first on 2026-12-18 and that stands. Suggestion to weigh before P3-1 starts: Amazfit suits the owner's own watch, but more iPhone customers are likely to wear an Apple Watch, and it talks to the phone directly with no cloud step. Both use the same plan and log contract, so P3-0 work is not wasted either way.
 

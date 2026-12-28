@@ -200,7 +200,6 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
     }
   }, [hasPro, openPaywall, healthConnected, onOpenSettings, syncBusy, syncHealthNow, healthName]);
 
-  const lockedRow = (gate: 'aboutMe' | 'insights') => (hasPro ? undefined : () => showProGate(gate, openPaywall));
   const crown = <PlatformIcon name="crown" size={iconSize.sm} color={PRO_GOLD} strokeWidth={2} />;
 
   // Tapping a medal opens its share viewer.
@@ -271,8 +270,8 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
             <View>
             {/* Menu */}
             <GroupedSection>
-              <ListRow label="About Me" icon="person-standing" chevron={hasPro} trailing={hasPro ? undefined : crown} onPress={hasPro ? onOpenAboutMe : lockedRow('aboutMe')} testID="profile-about-me" />
-              <ListRow label="My Fitness Insights" icon="bar-chart-3" chevron={hasPro} trailing={hasPro ? undefined : crown} onPress={hasPro ? onOpenInsights : lockedRow('insights')} testID="profile-insights" />
+              <ListRow label="About Me" icon="person-standing" chevron={hasPro} trailing={hasPro ? undefined : crown} onPress={hasPro ? onOpenAboutMe : () => showProGate('aboutMe', openPaywall)} testID="profile-about-me" />
+              <ListRow label="My Fitness Insights" icon="bar-chart-3" chevron onPress={onOpenInsights} testID="profile-insights" />
               <ListRow label="Settings" icon="settings" chevron onPress={onOpenSettings} testID="profile-settings-btn" />
             </GroupedSection>
 
