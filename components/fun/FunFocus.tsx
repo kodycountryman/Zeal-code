@@ -20,7 +20,9 @@ const FADE_AT = [0, 0.3, 0.8, 1] as const;
 /** Points per metre for the lifter on the board: wide enough for the plates to reach the sides. */
 const BODY = 172;
 
-export interface FocusMember { key: string; name: string; target: string; done: boolean; active: boolean }
+export interface FocusMember {
+  /** A, B, C, or 1, 2 for warm-up sets. */
+  mark: string; key: string; name: string; target: string; done: boolean; active: boolean }
 
 interface Props {
   exercise: WorkoutExercise;
@@ -35,6 +37,12 @@ interface Props {
   lastTime?: string | null;
   beats: Beat[];
   beatsLabel: string;
+  /** Unlogs a finished beat. */
+  onUndoBeat?: (index: number) => void;
+  /** Unlogs a finished superset partner. */
+  onUndoMember?: (key: string) => void;
+  /** Simple mode's tip under the beats. */
+  tip?: string | null;
   onAddSet?: () => void;
   onTitle: () => void;
   titleRef?: React.Ref<View>;
@@ -42,7 +50,7 @@ interface Props {
   children: React.ReactNode;
 }
 
-export function FunFocus({ exercise, weight, progress, playing, group, members, lastTime, beats, beatsLabel, onAddSet, onTitle, titleRef, children }: Props) {
+export function FunFocus({ exercise, weight, progress, playing, group, members, lastTime, beats, beatsLabel, onUndoBeat, onUndoMember, tip, onAddSet, onTitle, titleRef, children }: Props) {
   const { width, height: screen } = useWindowDimensions();
   const root = useRef<View>(null);
   const [box, setBox] = useState<{ top: number; height: number } | null>(null);
@@ -73,11 +81,12 @@ export function FunFocus({ exercise, weight, progress, playing, group, members, 
         {load || lastTime ? <Text style={[funText.line, styles.sub]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{load ?? `Last time ${lastTime}`}</Text> : null}
         {members && members.length > 1 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.members} contentContainerStyle={styles.membersIn}>
-            {members.map((m, i) => (
-              <View key={m.key} style={[styles.member, m.active && styles.memberOn]} accessibilityLabel={`${m.name}, ${m.target}${m.done ? ', done' : m.active ? ', now' : ''}`}>
-                {m.done ? <PlatformIcon name="check" size={iconSize.sm} color={FUN.ready} strokeWidth={3} /> : <Text style={[funText.small, { color: m.active ? FUN.light : FUN.sub }]}>{String.fromCharCode(65 + (i % 26))}</Text>}
+            {members.map((m) => (
+              <TouchableOpacity key={m.key} disabled={!m.done || !onUndoMember} onPress={() => onUndoMember?.(m.key)} activeOpacity={0.6} style={[styles.member, m.active && styles.memberOn]}
+                accessibilityLabel={`${m.name}, ${m.target}${m.done ? ', done. Tap to undo' : m.active ? ', now' : ''}`}>
+                {m.done ? <PlatformIcon name="check" size={iconSize.sm} color={FUN.ready} strokeWidth={3} /> : <Text style={[funText.small, { color: m.active ? FUN.light : FUN.sub }]}>{m.mark}</Text>}
                 <Text style={[funText.small, { color: m.active ? FUN.ink : FUN.sub }]} numberOfLines={1}>{m.name}</Text>
-              </View>
+              </TouchableOpacity>
             ))}
           </ScrollView>
         ) : null}
@@ -87,9 +96,9 @@ export function FunFocus({ exercise, weight, progress, playing, group, members, 
 
       <View onLayout={(e) => setLow(e.nativeEvent.layout.y)}>
         {beats.length ? (
-          <View style={styles.beats} accessibilityLabel={beatsLabel}>
+          <View style={styles.beats}>
             <Text style={[funText.small, styles.ink]}>{beatsLabel}</Text>
-            <FunBeats beats={beats} />
+            <FunBeats beats={beats} onUndo={onUndoBeat} />
             {onAddSet ? (
               <TouchableOpacity onPress={onAddSet} hitSlop={space[2]} style={styles.add} accessibilityRole="button" accessibilityLabel="Add a set" testID="fun-add-set">
                 <PlatformIcon name="plus" size={iconSize.sm} color={FUN.sub} />
@@ -97,6 +106,7 @@ export function FunFocus({ exercise, weight, progress, playing, group, members, 
             ) : null}
           </View>
         ) : null}
+        {tip ? <Text style={[funText.small, styles.sub, styles.tip]} numberOfLines={1}>{tip}</Text> : null}
         <View style={styles.numbers}>{children}</View>
       </View>
     </View>
@@ -152,6 +162,7 @@ const styles = StyleSheet.create({
   member: { flexDirection: 'row', alignItems: 'center', gap: space[1], paddingHorizontal: space[3], paddingVertical: space[2], borderRadius: radius.pill, backgroundColor: withAlpha(FUN.night, 0.6), borderWidth: 1, borderColor: withAlpha(FUN.sub, 0.25) },
   memberOn: { borderColor: FUN.light, backgroundColor: withAlpha(FUN.road[1], 0.25) },
   beats: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: GUTTER + space[1] },
+  tip: { paddingHorizontal: GUTTER + space[1] },
   add: { ...circle(space[6] + space[1]), alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: withAlpha(FUN.sub, 0.5) },
   numbers: { flexDirection: 'row', justifyContent: 'center', minHeight: FUN_SIZE.wheel * 3 + space[6], paddingBottom: space[2] },
   wheel: { flex: 1, alignItems: 'stretch' },

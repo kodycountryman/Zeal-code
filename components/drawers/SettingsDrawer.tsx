@@ -24,6 +24,7 @@ import { useRouter } from 'expo-router';
 import Drawer from '@/components/ui/Drawer';
 import { useFunMode } from '@/services/funMode';
 import { isFunAvailable } from '@/modules/zeal-fun/src';
+import { useSimpleMode } from '@/services/simpleMode';
 import { DateRow, GroupedSection, ListRow, MenuRow, SliderRow, SwitchRow } from '@/components/drawers/GroupedList';
 import { confirm, notice, askChoice } from '@/services/confirm';
 import RunSettingsDrawer from '@/components/drawers/RunSettingsDrawer';
@@ -119,6 +120,8 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
     toast.show({ kind: 'info', title: 'Fun Mode preview', message: 'On until you close the app.', actionLabel: 'Get Pro', onAction: () => showProGate('fun_mode', openPaywall) });
   };
 
+  const simple = useSimpleMode((s) => s.simple);
+  const setSimple = useSimpleMode((s) => s.setSimple);
   const [localStyle, setLocalStyle] = useState(ctx.workoutStyle);
   const [localSplit, setLocalSplit] = useState(ctx.trainingSplit);
   const [localDuration, setLocalDuration] = useState(ctx.targetDuration);
@@ -436,6 +439,19 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
 
   const handleSave = useCallback(() => {
     const c = ctxRef.current;
+    // Nothing about workouts changed (say, only the app style or color theme did): keep today's
+    // workout, with any swaps and edits in it.
+    const same = localStyle === c.workoutStyle
+      && localSplit === toSplitChoice(c.workoutStyle, c.trainingSplit)
+      && localDuration === c.targetDuration
+      && localRest === c.restBetweenSets
+      && localWarmUp === c.warmUp
+      && localCoolDown === c.coolDown
+      && localRecovery === c.recovery
+      && localCardio === c.addCardio
+      && localFinish === c.goalFinish
+      && localCoreFinisher === c.coreFinisher;
+    if (same) { onClose(); return; }
     c.setWorkoutStyle(localStyle);
     c.setTrainingSplit(localSplit);
     c.setTargetDuration(localDuration);
@@ -576,6 +592,15 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
             onPress={onOpenColorTheme}
             testID="settings-color-theme"
           />
+            <MenuRow
+              label="App style"
+              icon="mouse-pointer-click"
+              iconColor={colors.textSecondary}
+              options={[{ title: 'Simple', subtitle: 'Names on buttons and short tips' }, { title: 'Advanced', subtitle: 'Icons only, no tips' }]}
+              selectedIndex={simple ? 0 : 1}
+              onSelect={(i) => setSimple(i === 0)}
+              testID="settings-app-style"
+            />
             {!isFunAvailable ? null : hasPro || fun.preview ? (
               <SwitchRow label="Fun Mode" subtitle={fun.preview ? 'Preview, until you close the app' : 'One glowing line through the whole app'} icon="sparkles" iconColor={colors.textSecondary}
                 value={hasPro ? fun.on : fun.preview} onValueChange={hasPro ? fun.setOn : fun.setPreview} testID="settings-fun-mode" />

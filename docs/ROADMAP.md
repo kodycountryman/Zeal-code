@@ -1281,6 +1281,41 @@ Done when:
 
 Checks: `npm run audit:splits` (includes `scripts/audit/split-cycle-tests.js`).
 
+### Phase 55: Easier to figure out (owner-promoted 2026-12-28)
+Status: **BUILT, waiting for owner sign-off** (2026-12-28). Checked in the simulator on a small phone.
+
+Goal: someone new can change the day, swap an exercise, and take back a set without being shown how.
+
+Cause: a first-time user could not find Swap in Edit, logged a set by accident in Focus with no way back, and unlogging it in the list left the rest timer running.
+
+Owner decisions (2026-12-28):
+- Everyone starts on Simple: names on buttons and short tips. Settings > App style > Advanced is icons only with no tips, and it stays
+- The split is changed from its title on the Train tab, for today only
+- Edit has a swap button on every exercise in both styles. In Simple an open exercise has one too
+- Focus has Undo set after logging, and any finished set can be tapped to undo it. Either way the rest stops
+
+How it works:
+- `services/simpleMode.ts` holds the choice. Picking a style also turns the tab titles on or off; the Tab titles switch still changes just those
+- `components/SplitMenu.tsx` is the title menu. Whole programs (Auto, Arnold Split, Bro Split) stay in Change Workout
+- Drag an exercise onto the middle of another and hold a moment to make a superset, or into a superset to join it. The toast has Undo. Rules are in `services/supersets.ts`. Off for CrossFit, Hyrox, HIIT, Cardio, Mobility and Pilates
+- Unlogging a set also takes back a record it set (`services/setRecords.ts`)
+
+Also fixed in this wave:
+- Unticking the last set of an exercise marked it finished again
+- The rest bar said "Rest over" when a rest was stopped early
+- Done in Settings rebuilt today's workout even when no workout setting had changed, losing swaps and edits
+- Edit showed the wrong rest for a superset whose exercises rest for different times
+- The "How to log sets" guide described buttons that no longer exist, and now covers undo
+
+Done when:
+- [ ] Legs to Pull in two taps, same time and gym
+- [ ] Dragging one exercise onto another makes a superset, and Undo puts it back
+- [ ] Swap is easy to find in Edit
+- [ ] An accidental set can be undone in Focus and in the list, and the timer stops both times
+- [ ] Advanced looks the way the app did before, plus the swap icon in Edit
+
+Checks: `npm run audit:undo`.
+
 ### Apple Watch before Amazfit? (open question, 2026-12-22)
 The owner chose Amazfit first on 2026-12-18 and that stands. Suggestion to weigh before P3-1 starts: Amazfit suits the owner's own watch, but more iPhone customers are likely to wear an Apple Watch, and it talks to the phone directly with no cloud step. Both use the same plan and log contract, so P3-0 work is not wasted either way.
 

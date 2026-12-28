@@ -11,6 +11,7 @@ import * as CloudSync from '@/services/cloudSync';
 import type { GeneratedWorkout, WorkoutExercise } from '@/services/workoutEngine';
 import { saveSessionToHealth } from '@/services/healthSync';
 import type { HealthPatch } from '@/services/healthMerge';
+import { recordsBeaten, withoutRecords } from '@/services/setRecords';
 import { generateWorkoutAsync } from '@/services/aiWorkoutGenerator';
 import { firstWeight, generateWorkout, generateCoreFinisherFromEngine } from '@/services/workoutEngine';
 import { weightCapFor, type EquipmentSelection } from '@/services/equipment';
@@ -1449,7 +1450,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
         if (!log?.warmups) return prev;
         return { ...prev, [exerciseId]: { ...log, warmups: log.warmups.map((w, i) => (i === slot ? { ...w, done: !w.done } : w)) } };
       });
-      if (!row.done && restSeconds > 0 && autoRestTimerRef.current) startRestTimer(restSeconds);
+      if (row.done) cancelRestTimer();
+      else if (restSeconds > 0 && autoRestTimerRef.current) startRestTimer(restSeconds);
       return;
     }
     const willBeMarkedDone = !currentLog.sets[setIndex]?.done;
@@ -1459,45 +1461,21 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       if (!log) return prev;
       const newSets = [...log.sets];
       newSets[setIndex] = { ...newSets[setIndex], done: !newSets[setIndex].done };
-      // True only when this set beats a stored record.
-      let prHit = false;
-
+      // Records this set beats: added when it is logged, taken back when it is unlogged.
+      const beaten = recordsBeaten(log.exerciseName, newSets[setIndex], prHistory, getTodayStr());
       if (newSets[setIndex].done) {
-        const set = newSets[setIndex];
-        const currentVolume = set.weight * set.reps;
-        const exercisePRs = prHistory.filter(pr => pr.exerciseName === log.exerciseName);
-        const hasExistingWeight = exercisePRs.some(pr => pr.type === 'weight');
-        const hasExistingReps = exercisePRs.some(pr => pr.type === 'reps');
-        const hasExistingVolume = exercisePRs.some(pr => pr.type === 'volume');
-        const maxWeight = exercisePRs.find(pr => pr.type === 'weight')?.value ?? 0;
-        const maxReps = exercisePRs.find(pr => pr.type === 'reps')?.value ?? 0;
-        const maxVolume = exercisePRs.find(pr => pr.type === 'volume')?.value ?? 0;
-
-        const newPRs: PersonalRecord[] = [];
-
-        if (hasExistingWeight && set.weight > maxWeight && set.weight > 0) {
-          newPRs.push({ exerciseName: log.exerciseName, type: 'weight', value: set.weight, date: getTodayStr(), sessionId: '' });
-          prHit = true;
-        }
-        if (hasExistingReps && set.reps > maxReps && set.reps > 0) {
-          newPRs.push({ exerciseName: log.exerciseName, type: 'reps', value: set.reps, date: getTodayStr(), sessionId: '' });
-          prHit = true;
-        }
-        if (hasExistingVolume && currentVolume > maxVolume && currentVolume > 0) {
-          newPRs.push({ exerciseName: log.exerciseName, type: 'volume', value: currentVolume, date: getTodayStr(), sessionId: '' });
-          prHit = true;
-        }
-
-        if (prHit) {
-          setSessionPRs(prev => [...prev, ...newPRs]);
+        if (beaten.length > 0) {
+          setSessionPRs(prev => [...prev, ...beaten]);
           if (Platform.OS !== 'web') {
             void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           }
-          __DEV__ && console.log('[Tracking] PR detected (beaten existing record)!', newPRs);
+          __DEV__ && console.log('[Tracking] PR detected (beaten existing record)!', beaten);
         }
+        return { ...prev, [exerciseId]: { ...log, sets: newSets, prHit: log.prHit || beaten.length > 0 } };
       }
-
-      return { ...prev, [exerciseId]: { ...log, sets: newSets, prHit: log.prHit || prHit } };
+      if (beaten.length > 0) setSessionPRs(prev => withoutRecords(prev, beaten));
+      const prHit = newSets.some(st => st.done && recordsBeaten(log.exerciseName, st, prHistory, getTodayStr()).length > 0);
+      return { ...prev, [exerciseId]: { ...log, sets: newSets, prHit } };
     });
 
     // The last set of the whole workout has nothing to rest for: the finish button takes over.
@@ -1512,9 +1490,9 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     if (willBeMarkedDone && restSeconds > 0 && autoRestTimerRef.current && !lastOfWorkout) {
       __DEV__ && console.log('[Tracking] Auto-starting rest timer after set done:', restSeconds, 's');
       startRestTimer(restSeconds);
-    } else if (willBeMarkedDone && (lastOfWorkout || restSeconds <= 0)) {
-      // Nothing to rest for: the workout is done, or it's straight on to the superset partner,
-      // so a rest still running from the round before ends here.
+    } else if (!willBeMarkedDone || lastOfWorkout || restSeconds <= 0) {
+      // Nothing to rest for: the set was unlogged, the workout is done, or it's straight on to
+      // the superset partner, so a rest still running ends here.
       cancelRestTimer();
     }
   }, [exerciseLogs, prHistory, startRestTimer, cancelRestTimer, activeWorkout]);

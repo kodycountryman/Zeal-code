@@ -9,7 +9,7 @@ import ZealSwitch from '@/components/ZealSwitch';
 import { showProGate, PRO_STYLES_SET } from '@/services/proGate';
 import { goalHasFinish, goalShapesStyle } from '@/services/goalRules';
 import { recommendTodaysSplit } from '@/utils/training';
-import { toSplitChoice } from '@/services/splitCycle';
+import { matchSlot, splitMuscles, toSplitChoice } from '@/services/splitCycle';
 import { useZealTheme, useAppContext, type WorkoutOverride, type LastModifyState } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { WORKOUT_STYLE_COLORS, WHITE, BRAND_ORANGE } from '@/theme/color';
@@ -21,7 +21,6 @@ import {
   MUSCLE_CHIPS,
   slotTitle,
 } from '@/services/workoutConfig';
-import { SPLIT_TO_MUSCLES } from '@/services/engineConstants';
 import CustomSlider from '@/components/CustomSlider';
 import { choiceEquipment, currentChoice, gymChoices, ownedCount } from '@/services/gyms';
 import { Drawer } from '@/components/ui';
@@ -40,12 +39,6 @@ interface Props {
   onWorkoutChanged: (style: string, split: string, duration: number, muscles: string[], rest: number) => void;
   /** The workout on screen: the drawer opens on its style and split. */
   today?: { style: string; split: string };
-}
-
-/** The style's own option for a saved or generated split name ("Push Day" is "Push"). */
-function matchSlot(style: string, split: string | undefined): string | undefined {
-  const plain = (v: string) => v.trim().toLowerCase().replace(/ day$/, '');
-  return split ? getStyleConfig(style).slot_options.find(o => plain(o) === plain(split)) : undefined;
 }
 
 export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged, today }: Props) {
@@ -130,17 +123,9 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
           ?? cfg.slot_options[0]
           ?? 'Auto';
         setLocalSplit(validSplit);
-        const autoMuscles = cfg.slot_is_format ? [] : (SPLIT_TO_MUSCLES[validSplit] ?? []);
-        if (autoMuscles.length > 0) {
-          const names = MUSCLE_CHIPS
-            .filter(chip => chip.enums.some(e => autoMuscles.includes(e)))
-            .map(chip => chip.display);
-          setSelectedMuscles(names);
-          setMusclesAutoFrom(validSplit);
-        } else {
-          setSelectedMuscles([]);
-          setMusclesAutoFrom('');
-        }
+        const names = splitMuscles(style, validSplit);
+        setSelectedMuscles(names);
+        setMusclesAutoFrom(names.length > 0 ? validSplit : '');
         setGymPreset(detectGymPreset(c));
       }
       // Always restore component toggles from live ctx
@@ -173,17 +158,9 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
     // Format slots (WOD style, session type) are orthogonal to muscle
     // targeting — changing the format must not clear the user's chips.
     if (getStyleConfig(localStyle).slot_is_format) return;
-    const muscles = SPLIT_TO_MUSCLES[sp] ?? [];
-    if (muscles.length > 0) {
-      const names = MUSCLE_CHIPS
-        .filter(chip => chip.enums.some(e => muscles.includes(e)))
-        .map(chip => chip.display);
-      setSelectedMuscles(names);
-      setMusclesAutoFrom(sp);
-    } else {
-      setSelectedMuscles([]);
-      setMusclesAutoFrom('');
-    }
+    const names = splitMuscles(localStyle, sp);
+    setSelectedMuscles(names);
+    setMusclesAutoFrom(names.length > 0 ? sp : '');
   }, [localStyle]);
 
   const handleMuscleToggle = useCallback((muscle: string) => {

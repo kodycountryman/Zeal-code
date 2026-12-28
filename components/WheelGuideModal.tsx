@@ -22,9 +22,10 @@ interface Props {
 
 const STEPS: { icon: AppIconName; label: string; text: string }[] = [
   { icon: 'chevron-up-down', label: 'Tap, then dial', text: 'Tap a weight or reps box, then flick its wheel to your target value' },
-  { icon: 'check', label: 'Mark the set', text: 'Tap the small ✓ Done on a row once you finish that set' },
+  { icon: 'check', label: 'Mark the set', text: 'Tap the circle beside a set when you finish it' },
+  { icon: 'undo', label: 'Undo a set', text: 'Logged one by mistake? Tap the check again. The rest timer stops too' },
   { icon: 'plus', label: 'Add more sets', text: 'Use + Add Set if you want to do extra sets' },
-  { icon: 'trophy', label: 'Finish the exercise', text: 'Hit the orange Done button when all sets are complete' },
+  { icon: 'trophy', label: 'Finish the exercise', text: 'Log the last set and the next exercise opens' },
 ];
 
 export default function WheelGuideModal({ visible, onDismiss, accentColor }: Props) {

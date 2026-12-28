@@ -479,6 +479,9 @@ interface MenuRowProps {
   placeholder?: string;
   /** Always pop the menu out of the row, even where drawers slide options in as a page. */
   popup?: boolean;
+  /** Beside the label, in lists whose other rows have one. Drawers only. */
+  icon?: AppIconName;
+  iconColor?: string;
   testID?: string;
 }
 
@@ -494,7 +497,7 @@ export function MenuRow(props: MenuRowProps) {
 }
 
 /** Chevron row; the drawer around it shows the options. */
-function PageMenuRow({ label, options, selectedIndex, onSelect, placeholder, testID }: MenuRowProps) {
+function PageMenuRow({ label, options, selectedIndex, onSelect, placeholder, icon, iconColor, testID }: MenuRowProps) {
   const host = useDrawerPickerHost()!;
   const id = useId();
   const value = options[selectedIndex]?.title ?? placeholder;
@@ -517,7 +520,7 @@ function PageMenuRow({ label, options, selectedIndex, onSelect, placeholder, tes
   closeRef.current = host.close;
   useEffect(() => () => { if (shownRef.current) closeRef.current(); }, []);
 
-  return <ListRow label={label} value={value} chevron onPress={() => host.open(spec())} testID={testID} />;
+  return <ListRow label={label} icon={icon} iconColor={iconColor} value={value} chevron onPress={() => host.open(spec())} testID={testID} />;
 }
 
 function PopupMenuRow({ label, options, selectedIndex, onSelect, placeholder, testID }: MenuRowProps) {

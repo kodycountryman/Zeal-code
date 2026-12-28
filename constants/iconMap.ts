@@ -8,7 +8,7 @@ import {
   GripVertical, Hammer, Heart, HeartPulse, HelpCircle, Home, Plane, Hourglass, Info, Layers,
   Leaf, Lightbulb, Link2, ListChecks, Lock, LogIn, LogOut, Medal, MessageCircle, Minus, CircleMinus, MoreHorizontal,
   Moon, Mountain, MousePointerClick, Move, Palette, Pause, Pencil, PersonStanding, Pin,
-  PartyPopper, Play, PlayCircle, Plus, RefreshCw, Repeat2, RotateCcw, Save, Scale, Search,
+  PartyPopper, Play, PlayCircle, Plus, RefreshCw, Repeat2, RotateCcw, Undo2, Save, Scale, Search,
   Settings, Settings2, Share as ShareIcon, Square, Shield, Shuffle, Skull, SlidersHorizontal, Snowflake, Sparkles,
   Star, Stethoscope, Target, ThumbsDown, ThumbsUp, Timer, Trash2, TrendingDown,
   TrendingUp, Trophy, TreePine, Sun, ImageIcon, Utensils, User, CircleUser, Users, Volume2, VolumeX, Watch, Waves, Wind, X, Zap, Maximize2,
@@ -30,7 +30,7 @@ export type AppIconName =
   | 'home' | 'hourglass' | 'info' | 'layers' | 'leaf' | 'lightbulb' | 'link' | 'list-checks' | 'lock'
   | 'log-in' | 'log-out' | 'medal' | 'message-circle' | 'minus' | 'minus-circle' | 'more-horizontal' | 'moon' | 'mountain' | 'mouse-pointer-click'
   | 'move' | 'palette' | 'pause' | 'pencil' | 'person-standing' | 'pin' | 'plane' | 'play' | 'play-circle'
-  | 'plus' | 'refresh' | 'repeat' | 'swap' | 'rotate-ccw' | 'save' | 'share' | 'stop' | 'scale' | 'search' | 'settings'
+  | 'plus' | 'refresh' | 'repeat' | 'swap' | 'rotate-ccw' | 'undo' | 'save' | 'share' | 'stop' | 'scale' | 'search' | 'settings'
   | 'settings-2' | 'shield' | 'skull' | 'sliders-horizontal' | 'snowflake' | 'sparkles'
   | 'star' | 'stethoscope' | 'target' | 'thumbs-down' | 'thumbs-up' | 'timer' | 'trash'
   | 'droplets' | 'image' | 'sun' | 'tree-pine' | 'trending-down' | 'trending-up' | 'trophy'
@@ -131,6 +131,7 @@ export const SF_SYMBOL_MAP: Record<AppIconName, string> = {
   'repeat':                 'repeat',
   'swap':                   'arrow.triangle.2.circlepath',
   'rotate-ccw':             'arrow.counterclockwise',
+  'undo':                   'arrow.uturn.backward',
   'save':                   'square.and.arrow.down',
   'share':                  'square.and.arrow.up',
   'stop':                   'stop',
@@ -259,6 +260,7 @@ export const LUCIDE_MAP: Record<AppIconName, LucideIcon> = {
   'repeat':             Repeat2,
   'swap':               RefreshCw,
   'rotate-ccw':         RotateCcw,
+  'undo':               Undo2,
   'save':               Save,
   'share':              ShareIcon,
   'stop':               Square,

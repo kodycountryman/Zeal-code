@@ -140,6 +140,8 @@ function RestTimerPill({ accent, onRestOver }: { accent: string; onRestOver?: ()
     lastTick.current = 0;
     setSheetOpen(false);
     if (skipped.current) return;
+    // Ended early from somewhere else (a set was unlogged, the last set was logged): no rest ran out.
+    if (Date.now() < tracking.restEndsAtRef.current - 500) return;
     setGoLine(nextLine ? `Rest over · ${nextLine}` : 'Rest over');
     onRestOver?.();
     const t = setTimeout(() => setGoLine(null), restTimer.goMs);

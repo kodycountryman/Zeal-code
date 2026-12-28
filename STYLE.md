@@ -443,6 +443,7 @@ failOffsetY={[-5, 5]}
 - FAB `shadowOpacity: 0.25`, `shadowRadius: 8` (no neon bloom)
 - Dock `paddingVertical: 6` (compact — do not increase)
 - Names sit under the icons by default. Color Theme > Tab titles turns them off and the icons center. On Light the active name stays black and only its icon takes the accent (the accent is too pale for small text). Change both `ZealTabBarView.swift` and `FloatingDock.tsx`
+- App style (Settings) is Simple by default: icon-only actions get a short name and a screen may show one short tip in `textSecondary`. Advanced hides both. Read it with `useSimpleMode`. Never hide an action itself in either style
 
 ### Pre/Workout/Post Tab Bar
 - Active pill: `rgba(255,255,255,0.1)` bg, `rgba(255,255,255,0.15)` border, `borderRadius: 22`

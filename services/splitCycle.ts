@@ -1,4 +1,5 @@
-import { getStyleConfig } from '@/services/workoutConfig';
+import { getStyleConfig, MUSCLE_CHIPS } from '@/services/workoutConfig';
+import { SPLIT_TO_MUSCLES } from '@/services/engineConstants';
 
 /**
  * The split setting is a whole split that moves on by itself ("Push / Pull / Legs"), never one day.
@@ -33,6 +34,22 @@ export function toSplitChoice(style: string, saved: string | undefined | null): 
   if (same) return same;
   const cycle = /^(upper|lower)$/.test(plain(saved ?? '')) ? 'Upper / Lower' : DEFAULT_SPLIT;
   return choices.includes(cycle) ? cycle : choices[0];
+}
+
+/** The style's own option for a saved or generated split name ("Push Day" is "Push"). */
+export function matchSlot(style: string, split: string | undefined): string | undefined {
+  return split ? getStyleConfig(style).slot_options.find((o) => plain(o) === plain(split)) : undefined;
+}
+
+/** What today's workout can be changed to from its title: the style's own days or formats. Whole splits stay in Change Workout. */
+export function todayChoices(style: string): string[] {
+  return getStyleConfig(style).slot_options.filter((o) => o !== 'Auto' && !/ Split$/.test(o));
+}
+
+/** The muscles a day of the split trains, by the names Change Workout uses. A format trains whatever is picked. */
+export function splitMuscles(style: string, split: string): string[] {
+  const muscles = getStyleConfig(style).slot_is_format ? [] : (SPLIT_TO_MUSCLES[split] ?? []);
+  return MUSCLE_CHIPS.filter((chip) => chip.enums.some((e) => muscles.includes(e))).map((chip) => chip.display);
 }
 
 /** True for a pick that is only about today: one day of a split. A format, or a seated session, is kept. */

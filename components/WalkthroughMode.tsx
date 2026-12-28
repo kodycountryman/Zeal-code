@@ -1,5 +1,6 @@
 import { FunFocus, FunRest, FunWheel, type FocusMember } from '@/components/fun/FunFocus';
 import { useFunOn } from '@/services/funMode';
+import { useSimpleMode } from '@/services/simpleMode';
 import { lbUnit } from '@/services/dumbbells';
 import { showsCardio } from '@/services/goalRules';
 import { FUN } from '@/theme/fun';
@@ -152,6 +153,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
   const ctx = useAppContext();
   const insets = useSafeAreaInsets();
   const funOn = useFunOn();
+  const simple = useSimpleMode((s) => s.simple);
   const tracking = useWorkoutTracking();
   const restRemaining = useRestTimeRemaining();
   const restActive = tracking.isRestActive && restRemaining > 0;
@@ -273,8 +275,32 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingApply, tracking.applyValueToRemainingSets]);
 
+  // The set just logged can be taken back until its rest is over, or the next one is logged.
+  const [lastLogged, setLastLogged] = useState<string | null>(null);
+  const undoStep = plan.allSteps.find(s => s.key === lastLogged && s.done) ?? null;
+  const wasResting = useRef(false);
+  useEffect(() => {
+    if (wasResting.current && !restActive) setLastLogged(null);
+    wasResting.current = restActive;
+  }, [restActive]);
+  useEffect(() => { if (!visible) setLastLogged(null); }, [visible]);
+
+  /** Unlogs finished sets, stops the rest (the list's handler does that) and goes back to them. */
+  const undoSteps = useCallback((steps: typeof plan.allSteps) => {
+    const done = steps.filter(s => s.done);
+    if (done.length === 0) return;
+    clearAdvance();
+    setLastLogged(null);
+    setActiveField(null);
+    tap(Haptics.ImpactFeedbackStyle.Medium);
+    done.forEach(s => onToggleSet(s.exercise.id, s.setIndex, s.exercise));
+    const at = groups.findIndex(g => g.key === done[0].group.key);
+    if (at !== -1) setGroupIndex(at);
+  }, [clearAdvance, onToggleSet, groups]);
+
   const handleLog = useCallback(() => {
     if (!target) return;
+    setLastLogged(target.key);
     setActiveField(null);
     tap(Haptics.ImpactFeedbackStyle.Medium);
     onToggleSet(target.exercise.id, target.setIndex, target.exercise);
@@ -339,6 +365,24 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
         current: !!target && target.round === r,
       }))
     : groupSteps.map(s => ({ done: s.done, current: !!target && target.key === s.key, warm: !!s.warmup }));
+
+  // Tapping a finished dot unlogs that set, or that whole round.
+  const undoDot = (i: number) => undoSteps(isGroup ? groupSteps.filter(s => s.round === i && !s.warmup) : groupSteps.slice(i, i + 1));
+  const undoMember = (key: string) => undoSteps(groupSteps.filter(s => s.key === key));
+  const undoTip = simple && !undoStep && dots.some(d => d.done) ? `Tap a finished ${isGroup ? 'round' : 'set'} to undo it` : null;
+  const undoButton = undoStep && !emom ? (
+    <TouchableOpacity
+      onPress={() => undoSteps([undoStep])}
+      style={[styles.undoBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+      activeOpacity={0.7}
+      testID="walkthrough-undo-set"
+      accessibilityRole="button"
+      accessibilityLabel={`Undo set: ${undoStep.exercise.name}, ${formatStepTarget(undoStep)}`}
+    >
+      <PlatformIcon name="undo" size={14} color={colors.text} strokeWidth={2.4} />
+      <Text style={[styles.undoText, { color: colors.text }]}>Undo set</Text>
+    </TouchableOpacity>
+  ) : null;
 
   // Up next: always shown, whether or not this set is logged. The superset partner / next
   // station when there is one, else the next movement with its sets and target.
@@ -464,8 +508,8 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
           const ex = focusStep.exercise;
           const own = groupSteps.filter(st => st.exercise.id === ex.id && !st.warmup);
           const round = target?.round ?? rounds - 1;
-          const members: FocusMember[] | undefined = isGroup ? groupSteps.filter(st => st.round === round).map(st => ({
-            key: st.key, name: st.exercise.name, target: formatStepTarget(st), done: st.done, active: st.key === target?.key,
+          const members: FocusMember[] | undefined = isGroup ? groupSteps.filter(st => st.round === round).map((st, n) => ({
+            key: st.key, mark: railMark(st, n), name: st.warmup ? formatStepTarget(st) : st.exercise.name, target: formatStepTarget(st), done: st.done, active: st.key === target?.key,
           })) : undefined;
           const at = Math.max(1, dots.findIndex(d => d.current) + 1);
           return (
@@ -479,6 +523,9 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
               lastTime={lastTime}
               beats={dots}
               beatsLabel={allDone ? `${dots.length} of ${dots.length} done` : target?.warmup ? 'Warm-up set' : `${isGroup ? 'Round' : 'Set'} ${at} of ${dots.length}`}
+              onUndoBeat={undoDot}
+              onUndoMember={undoMember}
+              tip={undoTip}
               onAddSet={target && !isGroup ? () => tracking.addSet(target.exercise.id) : undefined}
               onTitle={() => { tap(); setHowToVisible(true); }}
               titleRef={howtoRef}
@@ -544,7 +591,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
               onAdjust={(d) => { tracking.adjustRestTimer(d); tap(); }}
             />
           ) : isGroup && !target?.warmup ? (
-            <GroupRail group={group} steps={groupSteps} target={target} accent={accent} />
+            <GroupRail group={group} steps={groupSteps} target={target} accent={accent} onUndo={undoMember} />
           ) : null;
 
           const block = (
@@ -583,8 +630,10 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
                     dots={dots}
                     accent={accent}
                     muted={muted}
+                    onUndo={undoDot}
                     onAdd={target && !isGroup ? () => tracking.addSet(target.exercise.id) : undefined}
                   />
+                  {undoTip ? <Text style={[styles.undoTip, { color: colors.textSecondary }]}>{undoTip}</Text> : null}
                 </View>
               )}
 
@@ -701,10 +750,13 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
               </Text>
             )}
 
+            {/* Undo sits beside Log Set, so the rest ring keeps its room. */}
+            <View style={styles.logRow}>
+            {undoButton}
             <TouchableOpacity
               ref={logRef}
               onPress={handleLog}
-              style={[styles.logBtn, { backgroundColor: accent }]}
+              style={[styles.logBtn, styles.flex, { backgroundColor: accent }]}
               activeOpacity={0.85}
               testID="walkthrough-log-set"
               accessibilityLabel={`Log set: ${formatStepTarget(target)}`}
@@ -712,11 +764,15 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
               <PlatformIcon name="check" size={22} color={funOn ? FUN.onLight : WHITE} strokeWidth={3} />
               <Text style={[styles.logBtnText, funOn && { color: FUN.onLight }]}>Log Set</Text>
             </TouchableOpacity>
+            </View>
           </View>
         )}
 
+        {!emom && !target && !workoutDone && undoButton ? <View style={styles.bottom}>{undoButton}</View> : null}
+
         {!emom && !target && workoutDone && onFinishWorkout && (
           <View style={styles.bottom}>
+            {undoButton}
             {cardioLeft.length > 0 ? (
               <View style={styles.cardioLeft} testID="walkthrough-cardio">
                 <Text style={[text.footnote, { color: colors.textSecondary }]}>Finish with</Text>
@@ -734,6 +790,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
           {canEnd ? (
             <TouchableOpacity onPress={endWorkout} style={styles.navSlot} activeOpacity={0.5} testID="walkthrough-stop" accessibilityRole="button" accessibilityLabel="End workout">
               <PlatformIcon name="stop" size={17} color={colors.text} fill={colors.text} strokeWidth={2.4} />
+              {simple ? <Text style={[styles.navLabel, { color: colors.textSecondary }]}>End</Text> : null}
             </TouchableOpacity>
           ) : <View style={styles.navSlot} />}
           <View style={[styles.navDivider, { backgroundColor: colors.border }]} />
@@ -749,7 +806,8 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onT
           <View style={[styles.navDivider, { backgroundColor: colors.border }]} />
           {canSwap ? (
             <TouchableOpacity ref={swapRef} onPress={swap} style={styles.navSlot} activeOpacity={0.5} testID="walkthrough-swap" accessibilityRole="button" accessibilityLabel={`Swap ${title}`}>
-              <PlatformIcon name="swap" size={20} color={colors.text} />
+              <PlatformIcon name="swap" size={simple ? 18 : 20} color={colors.text} />
+              {simple ? <Text style={[styles.navLabel, { color: colors.textSecondary }]}>Swap</Text> : null}
             </TouchableOpacity>
           ) : <View style={styles.navSlot} />}
         </View>
@@ -1034,30 +1092,45 @@ function CompleteCheck({ accent, label }: { accent: string; label: string }) {
   );
 }
 
-/** One quiet row: the word Set (or Round), a dash per set, and a + to add one. */
-function SetBar({ label, dots, accent, muted, onAdd }: {
+/** With the row's own 24 points, a finger-sized target. */
+const DASH_SLOP = { top: 8, bottom: 12, left: 2, right: 2 };
+
+/** One quiet row: the word Set (or Round), a dash per set, and a + to add one. A finished dash unlogs it. */
+function SetBar({ label, dots, accent, muted, onAdd, onUndo }: {
   label: string;
   dots: { done: boolean; current: boolean; warm?: boolean }[];
   accent: string;
   muted: string;
   onAdd?: () => void;
+  onUndo: (index: number) => void;
 }) {
   const { colors } = useZealTheme();
   const lit = withAlpha(accent, 0.7);
   return (
-    <View style={styles.setBar} accessibilityLabel={`${label} ${Math.max(1, dots.findIndex(d => d.current) + 1)} of ${dots.length}`}>
-      <Text style={[styles.setBarLabel, { color: colors.textMuted }]}>{label.toUpperCase()}</Text>
+    <View style={styles.setBar}>
+      <Text style={[styles.setBarLabel, { color: colors.textMuted }]} accessibilityLabel={`${label} ${Math.max(1, dots.findIndex(d => d.current) + 1)} of ${dots.length}`}>{label.toUpperCase()}</Text>
       <View style={styles.setBarDashes}>
         {dots.map((d, i) => (
-          <View
+          <TouchableOpacity
             key={i}
-            style={[
-              styles.dash,
-              { backgroundColor: d.current ? accent : d.done ? lit : muted },
-              d.current ? styles.dashCurrent : null,
-              d.warm ? styles.dotWarm : null,
-            ]}
-          />
+            disabled={!d.done}
+            onPress={() => onUndo(i)}
+            activeOpacity={0.4}
+            hitSlop={DASH_SLOP}
+            style={styles.dashTap}
+            accessibilityRole="button"
+            accessibilityLabel={d.done ? `Undo ${label.toLowerCase()} ${i + 1}` : `${label} ${i + 1}, not done`}
+            testID={`undo-dot-${i}`}
+          >
+            <View
+              style={[
+                styles.dash,
+                { backgroundColor: d.current ? accent : d.done ? lit : muted },
+                d.current ? styles.dashCurrent : null,
+                d.warm ? styles.dotWarm : null,
+              ]}
+            />
+          </TouchableOpacity>
         ))}
       </View>
       {onAdd ? (
@@ -1094,13 +1167,18 @@ function FinishButton({ onPress }: { onPress: () => void }) {
   );
 }
 
+/** A, B, C for the exercises of a superset; 1, 2 for warm-up sets, which are all one exercise. */
+const railMark = (step: SessionStep, at: number): string => (step.warmup ? `${at + 1}` : String.fromCharCode(65 + (at % 26)));
+
 function GroupRail({
-  group, steps, target, accent,
+  group, steps, target, accent, onUndo,
 }: {
   group: SessionGroup;
   steps: SessionStep[] & { done?: boolean }[];
   target: SessionStep | null;
   accent: string;
+  /** Unlogs a finished member of this round. */
+  onUndo: (key: string) => void;
 }) {
   const { colors } = useZealTheme();
   const { isDark } = useZealTheme();
@@ -1120,9 +1198,10 @@ function GroupRail({
       )}
       {shown.map((s, n) => {
         const active = s.key === target?.key;
-        const letter = String.fromCharCode(65 + (long ? activeIdx + n : n));
+        const letter = railMark(s, long ? activeIdx + n : n);
         return (
-          <View key={s.key} style={[styles.railRow, { borderTopColor: colors.border }]}>
+          <TouchableOpacity key={s.key} disabled={!s.done} onPress={() => onUndo(s.key)} activeOpacity={0.6} style={[styles.railRow, { borderTopColor: colors.border }]}
+            accessibilityLabel={`${s.exercise.name}, ${formatStepTarget(s)}${s.done ? ', done. Tap to undo' : ''}`}>
             <View style={[styles.railMark, { backgroundColor: s.done || active ? accent : muted }]}>
               {s.done
                 ? <PlatformIcon name="check" size={12} color={WHITE} strokeWidth={3} />
@@ -1132,7 +1211,7 @@ function GroupRail({
               {s.exercise.name}
             </Text>
             <Text style={[styles.railTarget, { color: active ? accent : colors.textMuted }]}>{formatStepTarget(s)}</Text>
-          </View>
+          </TouchableOpacity>
         );
       })}
       {moreAfter > 0 && (
@@ -1295,7 +1374,12 @@ const styles = StyleSheet.create({
   setBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 },
   setBarLabel: { fontSize: TYPE_SIZE.micro, ...FONT.semibold, letterSpacing: 1.2 },
   setBarDashes: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  dash: { flex: 1, height: 4, borderRadius: radius.pill },
+  dashTap: { flex: 1, height: space[6], justifyContent: 'center' },
+  dash: { height: 4, borderRadius: radius.pill },
+  undoTip: { ...text.caption, textAlign: 'center' },
+  undoBtn: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: space[2], height: 62, paddingHorizontal: space[5], borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
+  undoText: { fontSize: TYPE_SIZE.callout, ...FONT.semibold },
+  navLabel: { fontSize: TYPE_SIZE.micro, ...FONT.medium },
   dashCurrent: { height: 6 },
   setBarAdd: { width: 22, height: 22, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   finishBtn: { height: 62, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
@@ -1343,6 +1427,7 @@ const styles = StyleSheet.create({
   applyPillText: { fontSize: TYPE_SIZE.footnote, ...FONT.semibold },
   upNext: { fontSize: TYPE_SIZE.footnote, ...FONT.medium, textAlign: 'center', paddingHorizontal: 8 },
   upNextLabel: { fontSize: TYPE_SIZE.micro, ...FONT.semibold, letterSpacing: 1.2 },
+  logRow: { flexDirection: 'row', gap: 10 },
   logBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 62, borderRadius: radius.pill },
   logBtnText: { color: WHITE, fontSize: TYPE_SIZE.heading, ...FONT.bold, letterSpacing: -0.3 },
   navBar: { flexDirection: 'row', alignItems: 'center', height: NAV_H, paddingHorizontal: space[1], marginHorizontal: 16, marginTop: 14, borderRadius: radius.pill, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth },

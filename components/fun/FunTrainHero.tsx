@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Button from '@/components/Button';
+import SplitMenu from '@/components/SplitMenu';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import type { AppIconName } from '@/constants/iconMap';
 import { FunLifter } from '@/components/fun/FunLifter';
@@ -41,6 +42,9 @@ function plateText(ex: WorkoutExercise): string {
 interface Props {
   exercises: WorkoutExercise[];
   title: string;
+  /** The workout's style, for the title's menu of splits. */
+  workoutStyle: string;
+  onPickSplit: (split: string) => void;
   subtitle: string;
   /** What their goal did to this workout. */
   note?: string | null;
@@ -72,7 +76,7 @@ function Plate({ text, icon, label, on, onPress, testID }: { text?: string; icon
   );
 }
 
-export function FunTrainHero({ exercises, title, subtitle, note, metaLine, height, playing, secondary, onStart, onShuffle, onEdit, onOpenExercise, onWarmup, onCooldown, refs }: Props) {
+export function FunTrainHero({ exercises, title, workoutStyle, onPickSplit, subtitle, note, metaLine, height, playing, secondary, onStart, onShuffle, onEdit, onOpenExercise, onWarmup, onCooldown, refs }: Props) {
   const { width, height: screen } = useWindowDimensions();
   const [picked, setPicked] = useState(0);
   const [platesY, setPlatesY] = useState(0);
@@ -112,7 +116,9 @@ export function FunTrainHero({ exercises, title, subtitle, note, metaLine, heigh
 
       <View style={styles.head}>
         <View style={styles.headText}>
-          <Text style={[funText.title, styles.ink]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} accessibilityRole="header">{title}</Text>
+          <SplitMenu style={workoutStyle} split={title} onPick={onPickSplit} color={FUN.sub}>
+            <Text style={[funText.title, styles.ink]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} accessibilityRole="header">{title}</Text>
+          </SplitMenu>
           <Text style={[funText.line, styles.sub]} numberOfLines={1}>{subtitle}</Text>
           {note ? <Text style={[funText.line, styles.sub]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{note}</Text> : null}
         </View>

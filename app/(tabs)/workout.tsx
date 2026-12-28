@@ -28,7 +28,9 @@ import Blur from '@/components/ui/Blur';
 import { Redirect, useFocusEffect, useLocalSearchParams, router } from 'expo-router';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { todaysSplit } from '@/utils/training';
-import { toSplitChoice } from '@/services/splitCycle';
+import { splitMuscles, toSplitChoice } from '@/services/splitCycle';
+import { useSimpleMode } from '@/services/simpleMode';
+import { dissolveLone, overMiddle, pairUp, sameLayout } from '@/services/supersets';
 import { useAffinityStore } from '@/services/exerciseAffinity';
 import { useTodayDuration } from '@/hooks/useTodayDuration';
 import { feelFactor, roundLoad } from '@/services/loadSuggestion';
@@ -43,6 +45,7 @@ import { buildTrainingLog, buildFeedbackData } from '@/services/feedbackProjecti
 import ModifyWorkoutDrawer from '@/components/drawers/ModifyWorkoutDrawer';
 import EquipmentDrawer from '@/components/drawers/EquipmentDrawer';
 import GymMenu from '@/components/GymMenu';
+import SplitMenu from '@/components/SplitMenu';
 import MountWhenOpened from '@/components/MountWhenOpened';
 import AddToWorkoutSheet, { type AddMode } from '@/components/AddToWorkoutSheet';
 import SwipeableExerciseRow from '@/components/SwipeableExerciseRow';
@@ -408,6 +411,11 @@ function getFirstRemainingGroupExercise(
   return group.find(ex => !exerciseLogs[ex.id]?.completed) ?? null;
 }
 // --- end superset helpers ---
+
+/** Formats with their own order of moves: nothing to pair up. */
+const NO_SUPERSETS = new Set(['CrossFit', 'Hyrox', 'HIIT', 'Cardio', 'Mobility', 'Pilates']);
+/** How long the finger rests on an exercise before letting go would pair the two. */
+const PAIR_REST_MS = 220;
 
 function getRowTranslateAnim(exId: string, map: Map<string, RNAnimated.Value>): RNAnimated.Value {
   if (!map.has(exId)) map.set(exId, new RNAnimated.Value(0));
@@ -960,6 +968,10 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   const dragRootRef = useRef<View>(null);
   const dragRootOffsetRef = useRef(0);
   const prevJoinRef = useRef<string | null | undefined>(undefined);
+  // The solo exercise under the finger. Resting on it for a moment (`on`) offers a new superset;
+  // passing over it on the way somewhere else does not.
+  const [dragPairId, setDragPairId] = useState<string | null>(null);
+  const pairRef = useRef<{ id: string | null; on: boolean; timer: ReturnType<typeof setTimeout> | null }>({ id: null, on: false, timer: null });
   const [dragJoinGroupId, setDragJoinGroupId] = useState<string | null>(null);
   const [itemDetail, setItemDetail] = useState<{ name: string; description: string; color: string; benefit?: string; type?: 'warmup' | 'cooldown' | 'recovery' } | null>(null);
   const [showWheelGuide, setShowWheelGuide] = useState(false);
@@ -988,7 +1000,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   const gripPanResponderMap = useRef<Map<string, ReturnType<typeof PanResponder.create>>>(new Map());
   const groupGripPanResponderMap = useRef<Map<string, ReturnType<typeof PanResponder.create>>>(new Map());
   const dragStartPageY = useRef(0);
-  const handleDropToIndexRef = useRef<(ids: string[], insertIdx: number, joinGroupId?: string | null) => void>(() => {});
+  const handleDropToIndexRef = useRef<(ids: string[], insertIdx: number, joinGroupId?: string | null, pairWith?: string | null) => void>(() => {});
 
   const lastResetToken = useRef(ctx.newUserResetToken);
   const preTabRef = useRef<View | null>(null);
@@ -1637,6 +1649,16 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     doGenerate(style, split, duration, muscles, rest);
   }, [doGenerate]);
 
+  /** A split picked from the workout's title: for today, with the same style, time and rest. */
+  const handlePickSplit = (split: string) => {
+    const rest = ctx.lastModifyState?.rest ?? ctx.restBetweenSets;
+    const muscles = splitMuscles(currentStyle, split);
+    const today = { style: currentStyle, split, duration: displayDuration, rest, muscles };
+    ctx.saveLastModifyState({ ...today, gymPreset: ctx.lastModifyState?.gymPreset ?? null });
+    ctx.applyWorkoutOverride({ ...today, setDate: '' });
+    handleModifyChanged(currentStyle, split, displayDuration, muscles, rest);
+  };
+
   const handleRegenerate = useCallback(() => {
     void confirm({ title: 'Generate New Workout?', message: 'This will replace your current workout plan.', confirmLabel: 'Generate', destructive: true }).then((yes) => {
       if (!yes) return;
@@ -1793,6 +1815,17 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   }, [chipExpandHeight]);
 
   const handleMarkExerciseDoneRef = useRef<(exId: string, exercise?: WorkoutExercise, restHandled?: boolean) => void>(() => {});
+  // What the last set of an exercise sets off a moment later: marking it complete, then opening the next one.
+  const finishTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+
+  /** A set was unlogged: nothing its tick set off may still run, and nobody is resting. */
+  const stopAfterUnlog = useCallback((exId: string) => {
+    const finishing = finishTimersRef.current.get(exId);
+    if (finishing) { clearTimeout(finishing); finishTimersRef.current.delete(exId); }
+    if (autoAdvanceTimeoutRef.current) { clearTimeout(autoAdvanceTimeoutRef.current); autoAdvanceTimeoutRef.current = null; }
+    pendingGroupRestRef.current = null;
+    usePartnerSession.getState().clearRest();
+  }, []);
 
   const handleToggleSet = useCallback((exId: string, setIdx: number, exercise?: WorkoutExercise) => {
     closeChip();
@@ -1805,7 +1838,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
       const ticking = !tracking.previewWarmups(exercise!)[warmupSlot(setIdx)]?.done;
       requestAnimationFrame(() => {
         tracking.markSetDone(exId, setIdx, rest);
-        if (ticking) startPartnerRest(rest);
+        if (ticking) startPartnerRest(rest); else stopAfterUnlog(exId);
       });
       return;
     }
@@ -1841,15 +1874,17 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
         isLastInGroup = groupExercises[groupExercises.length - 1]?.id === exId;
       }
       requestAnimationFrame(() => {
+        // Before the rest is stopped: a superset opens its first movement when a rest ends.
+        if (!isMarkingDone) stopAfterUnlog(exId);
         tracking.markSetDone(exId, setIdx, effectiveRestSec);
         if (isMarkingDone) startPartnerRest(effectiveRestSec);
 
         // Auto-complete: if this was the last undone set, collapse the card
         // Guard updatedSets.length > 0 to avoid vacuous allDone=true on uninitialized logs
         const updatedSets = tracking.exerciseLogs[exId]?.sets ?? [];
-        const allDone = updatedSets.length > 0 && updatedSets.every((s, i) => i === setIdx ? true : s.done);
+        const allDone = isMarkingDone && updatedSets.length > 0 && updatedSets.every((s, i) => i === setIdx ? true : s.done);
         if (allDone) {
-          setTimeout(() => handleMarkExerciseDoneRef.current(exId, exercise, true), 400);
+          finishTimersRef.current.set(exId, setTimeout(() => handleMarkExerciseDoneRef.current(exId, exercise, true), 400));
         }
         // Un-complete: if a set was unchecked on a completed exercise, revert completion
         if (!isMarkingDone && tracking.exerciseLogs[exId]?.completed) {
@@ -1902,7 +1937,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
         }
       });
     }
-  }, [tracking, ctx.restBetweenSets, workout, closeChip, advanceToExercise]);
+  }, [tracking, ctx.restBetweenSets, workout, closeChip, advanceToExercise, stopAfterUnlog]);
 
   /** `restHandled`: its last set was just logged, which already started the rest (or rightly didn't, mid-superset). */
   const handleMarkExerciseDone = useCallback((exId: string, exercise?: WorkoutExercise, restHandled = false) => {
@@ -1924,7 +1959,8 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     });
 
     // Auto-collapse after 1s, then auto-expand next exercise
-    setTimeout(() => {
+    finishTimersRef.current.set(exId, setTimeout(() => {
+      finishTimersRef.current.delete(exId);
       if (Platform.OS !== 'web') {
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       }
@@ -1956,7 +1992,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
       } else {
         setExpandedTrack(null);
       }
-    }, 1000);
+    }, 1000));
   }, [tracking, ctx.restBetweenSets, workout, trackedExercises, scrollToExercise]);
 
   useEffect(() => {
@@ -2201,10 +2237,23 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     setSupersetPrompt(null);
   }, [commitWorkoutList]);
 
-  const handleDropToIndex = useCallback((movingIds: string[], insertIdx: number, joinGroupId?: string | null) => {
+  const handleDropToIndex = useCallback((movingIds: string[], insertIdx: number, joinGroupId?: string | null, pairWith?: string | null) => {
     const w = workoutRef.current;
     if (!w) return;
+    if (pairWith && movingIds.length === 1) {
+      const before = w.workout;
+      const after = pairUp(before, movingIds[0], pairWith, `superset-${Date.now()}`);
+      commitWorkoutList(after);
+      const [a, b] = after.filter(e => e.id === pairWith || e.id === movingIds[0]);
+      toast.show({
+        kind: 'success', title: 'Superset made', message: `${a.name} and ${b.name}`,
+        // Only while the list is still the one this made.
+        actionLabel: 'Undo', onAction: () => { if (sameLayout(workoutRef.current?.workout ?? [], after)) commitWorkoutList(before); },
+      });
+      return;
+    }
     const exercises = [...w.workout];
+    let settled = null as WorkoutExercise[] | null;
     const movingExercises = exercises.filter(e => movingIds.includes(e.id));
     const remaining = exercises.filter(e => !movingIds.includes(e.id));
     let targetId: string | null = null;
@@ -2251,14 +2300,10 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
         }
       }
       // Dissolve any group that now has a lone member.
-      const counts = new Map<string, number>();
-      remaining.forEach(e => { if (e.groupId) counts.set(e.groupId, (counts.get(e.groupId) ?? 0) + 1); });
-      remaining.forEach((e, i) => {
-        if (e.groupId && (counts.get(e.groupId) ?? 0) < 2) remaining[i] = { ...e, groupId: null, groupType: null };
-      });
+      settled = dissolveLone(remaining);
     }
 
-    const updated = { ...w, workout: remaining };
+    const updated = { ...w, workout: settled ?? remaining };
     if (Platform.OS !== 'web') {
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     }
@@ -2267,7 +2312,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     if (Platform.OS !== 'web') {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
-  }, [tracking]);
+  }, [tracking, commitWorkoutList]);
   handleDropToIndexRef.current = handleDropToIndex;
 
   const handleMoveExercise = useCallback((exId: string, direction: 'up' | 'down') => {
@@ -2405,6 +2450,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   const trackedCount = trackedExercises.size;
   const totalExercises = workout?.workout.length ?? 0;
   const currentStyle = workout?.style ?? ctx.workoutStyle;
+  const simple = useSimpleMode((s) => s.simple);
   const currentAccent = styleTint(themeLook, accent, WORKOUT_STYLE_COLORS[currentStyle]);
   const hasNativeHeader = useHasNativeHeader();
   const setBackdropColor = useBackdropColor((st) => st.set);
@@ -2436,8 +2482,10 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
    *    gap under the finger;
    *  - on the block's top edge, or past its bottom edge → stands alone, just outside it.
    * A whole group being moved never joins another.
+   * `pair` = the exercise standing alone whose middle is under the finger: resting there makes
+   * a new superset of the two. `insertIdx` is still the plain move.
    */
-  const resolveDragTarget = (pageY: number): { insertIdx: number; join: string | null } => {
+  const resolveDragTarget = (pageY: number): { insertIdx: number; join: string | null; pair: string | null } => {
     const all = workoutRef.current?.workout ?? [];
     const rects = dragRectsRef.current;
     const moving = dragMovingIds.current;
@@ -2474,7 +2522,11 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
         }
       });
     }
-    return { insertIdx: moving.length > 1 ? constrainInsertIdx(insertIdx, all, moving) : insertIdx, join };
+    const canPair = moving.length === 1 && !join && !NO_SUPERSETS.has(workoutRef.current?.style ?? '');
+    const pair = canPair
+      ? rest.find(e => { const r = rects?.get(e.id); return !e.groupId && !!r && overMiddle(pageY, r); })?.id ?? null
+      : null;
+    return { insertIdx: moving.length > 1 ? constrainInsertIdx(insertIdx, all, moving) : insertIdx, join, pair };
   };
 
   const createDragPanResponder = useCallback((exId: string, moveGroup: boolean, lift = false) => {
@@ -2491,11 +2543,27 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
       if (lockedScroll) { lockedScroll = false; if (activeDragIdRef.current === null) setScrollEnabled(true); }
     };
 
+    const setPair = (id: string | null, onRest: () => void) => {
+      const p = pairRef.current;
+      if (p.id === id) return;
+      if (p.timer) clearTimeout(p.timer);
+      if (p.on) setDragPairId(null);
+      pairRef.current = {
+        id, on: false,
+        timer: id === null ? null : setTimeout(() => {
+          pairRef.current = { id, on: true, timer: null };
+          if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+          setDragPairId(id);
+          onRest();
+        }, PAIR_REST_MS),
+      };
+    };
     const moveGhost = (pageY: number) => {
       dragGhostAnim.setValue(pageY - dragRootOffsetRef.current - 30);
     };
     const resetDrag = () => {
       workoutRef.current?.workout?.forEach(ex => { rowTranslateAnims.current.get(ex.id)?.setValue(0); });
+      setPair(null, () => {});
       prevInsertIdxRef.current = null;
       prevJoinRef.current = undefined;
       dragRectsRef.current = null;
@@ -2508,6 +2576,38 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
       setDragGhostItems([]);
       setDropSettling(true);
       setTimeout(() => setDropSettling(false), 120);
+    };
+
+    /** Marks where letting go would land, and opens a gap there. */
+    const showTarget = (pageY: number) => {
+      const allExNow = workoutRef.current?.workout ?? [];
+      const at = resolveDragTarget(pageY);
+      const { join } = at;
+      let { insertIdx } = at;
+      if (pairRef.current.on) {
+        // Over an exercise it would pair with: that row stays under the finger.
+        const target = allExNow.findIndex(e => e.id === pairRef.current.id);
+        insertIdx = dragOriginIdxRef.current < target ? target : target + 1;
+      }
+      if (insertIdx === prevInsertIdxRef.current && join === prevJoinRef.current) return;
+      if (join !== prevJoinRef.current && Platform.OS !== 'web') Haptics.selectionAsync();
+      prevInsertIdxRef.current = insertIdx;
+      prevJoinRef.current = join;
+      setDragInsertIdx(insertIdx);
+      setDragJoinGroupId(join);
+      // Open a gap where it will land: rows between the origin and the target slide aside.
+      const rects = dragRectsRef.current ?? new Map<string, { top: number; height: number }>();
+      const originIdx = dragOriginIdxRef.current;
+      const draggedHeight = dragMovingIds.current.reduce((sum, id) => sum + (rects.get(id)?.height ?? 0), 0) || 60;
+      allExNow.forEach((ex, i) => {
+        if (dragMovingIds.current.includes(ex.id)) return;
+        let shift = 0;
+        if (originIdx < insertIdx && i > originIdx && i < insertIdx) shift = -draggedHeight;
+        else if (originIdx >= insertIdx && i >= insertIdx && i < originIdx) shift = draggedHeight;
+        RNAnimated.spring(getRowTranslateAnim(ex.id, rowTranslateAnims.current), {
+          toValue: shift, tension: 260, friction: 24, useNativeDriver: true,
+        }).start();
+      });
     };
 
     const responder = PanResponder.create({
@@ -2578,35 +2678,17 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
         const pageY = evt.nativeEvent.pageY;
         moveGhost(pageY);
         if (!dragRectsRef.current) return;
-        const allExNow = workoutRef.current?.workout ?? [];
-        const { insertIdx, join } = resolveDragTarget(pageY);
-        if (insertIdx === prevInsertIdxRef.current && join === prevJoinRef.current) return;
-        if (join !== prevJoinRef.current && Platform.OS !== 'web') Haptics.selectionAsync();
-        prevInsertIdxRef.current = insertIdx;
-        prevJoinRef.current = join;
-        setDragInsertIdx(insertIdx);
-        setDragJoinGroupId(join);
-        // Open a gap where it will land: rows between the origin and the target slide aside.
-        const rects = dragRectsRef.current;
-        const originIdx = dragOriginIdxRef.current;
-        const draggedHeight = dragMovingIds.current.reduce((sum, id) => sum + (rects.get(id)?.height ?? 0), 0) || 60;
-        allExNow.forEach((ex, i) => {
-          if (dragMovingIds.current.includes(ex.id)) return;
-          let shift = 0;
-          if (originIdx < insertIdx && i > originIdx && i < insertIdx) shift = -draggedHeight;
-          else if (originIdx >= insertIdx && i >= insertIdx && i < originIdx) shift = draggedHeight;
-          RNAnimated.spring(getRowTranslateAnim(ex.id, rowTranslateAnims.current), {
-            toValue: shift, tension: 260, friction: 24, useNativeDriver: true,
-          }).start();
-        });
+        setPair(resolveDragTarget(pageY).pair, () => showTarget(pageY));
+        showTarget(pageY);
       },
       onPanResponderRelease: (evt) => {
         disarm();
         const moving = dragMovingIds.current;
         if (moving.length > 0 && dragRectsRef.current) {
-          const { insertIdx, join } = resolveDragTarget(evt.nativeEvent.pageY);
+          const { insertIdx, join, pair } = resolveDragTarget(evt.nativeEvent.pageY);
+          const pairWith = pairRef.current.on && pairRef.current.id === pair ? pair : null;
           (workoutRef.current?.workout ?? []).forEach(ex => { rowTranslateAnims.current.get(ex.id)?.setValue(0); });
-          handleDropToIndexRef.current(moving, insertIdx, moving.length === 1 ? join : undefined);
+          handleDropToIndexRef.current(moving, insertIdx, moving.length === 1 ? join : undefined, pairWith);
         }
         resetDrag();
       },
@@ -2660,18 +2742,32 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     const pr = gripPanResponderMap.current.get(ex.id)!;
     const isMoving = activeDragIdRef.current !== null && dragMovingIds.current.includes(ex.id);
     return (
-      <View
-        {...pr.panHandlers}
-        style={[styles.gripDots, isMoving && { opacity: 0.25 }]}
-      >
-        <View style={styles.menuIconContainer}>
-          <View style={[styles.hamburgerLine, { backgroundColor: colors.textMuted }]} />
-          <View style={[styles.hamburgerLine, { backgroundColor: colors.textMuted }]} />
-          <View style={[styles.hamburgerLine, { backgroundColor: colors.textMuted }]} />
+      <>
+        <TouchableOpacity
+          onPress={() => handleSwapExercise(ex)}
+          activeOpacity={0.6}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 4 }}
+          style={[styles.editSwap, { backgroundColor: colors.cardSecondary }, !simple && styles.editSwapIcon]}
+          testID={`edit-swap-${ex.id}`}
+          accessibilityRole="button"
+          accessibilityLabel={`Swap ${ex.name}`}
+        >
+          <PlatformIcon name="swap" size={14} color={colors.text} strokeWidth={2.4} />
+          {simple ? <Text style={[styles.editSwapText, { color: colors.text }]}>Swap</Text> : null}
+        </TouchableOpacity>
+        <View
+          {...pr.panHandlers}
+          style={[styles.gripDots, isMoving && { opacity: 0.25 }]}
+        >
+          <View style={styles.menuIconContainer}>
+            <View style={[styles.hamburgerLine, { backgroundColor: colors.textMuted }]} />
+            <View style={[styles.hamburgerLine, { backgroundColor: colors.textMuted }]} />
+            <View style={[styles.hamburgerLine, { backgroundColor: colors.textMuted }]} />
+          </View>
         </View>
-      </View>
+      </>
     );
-  }, [colors.textMuted, createDragPanResponder, editMode]);
+  }, [colors, simple, createDragPanResponder, editMode, handleSwapExercise]);
 
   const renderGroupGripDots = useCallback((ex: WorkoutExercise) => {
     if (!editMode) return null;
@@ -3059,7 +3155,12 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
               </View>
             )}
 
-            <View style={[styles.trackActions, { justifyContent: 'center' }]}>
+            {simple && !logEditMode ? (
+              <Text style={[styles.setTip, { color: colors.textSecondary }]}>
+                {rows.some(r => r.set.done) ? 'Logged by mistake? Tap the check to undo it.' : 'Tap the circle when a set is done.'}
+              </Text>
+            ) : null}
+            <View style={[styles.trackActions, styles.trackActionsMiddle]}>
               <TouchableOpacity
                 onPress={() => {
                   closeChip();
@@ -3077,6 +3178,19 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
                 <PlatformIcon name="plus" size={11} color={colors.textSecondary} />
                 <Text style={[styles.trackBtnText, { color: colors.textSecondary }]}>Add Set</Text>
               </TouchableOpacity>
+              {simple ? (
+                <TouchableOpacity
+                  onPress={() => { closeChip(); handleSwapExercise(ex); }}
+                  activeOpacity={0.7}
+                  style={[styles.trackBtn, { borderColor: colors.border }]}
+                  testID="panel-swap"
+                  accessibilityRole="button"
+                  accessibilityLabel={`Swap ${ex.name}`}
+                >
+                  <PlatformIcon name="swap" size={11} color={colors.textSecondary} />
+                  <Text style={[styles.trackBtnText, { color: colors.textSecondary }]}>Swap</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           </Pressable>
         </View>
@@ -3261,7 +3375,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
       </View>
       </View>
     );
-  }, [expandedTrack, completedSets, currentAccent, colors, isDark, currentStyle, cfData, tracking, handleToggleSet, handleMarkExerciseDone, wheelRepsW, wheelWeightW, logWheelItemH, logWheelSingleColW, accent, handleExerciseTap, activeEditCell, setActiveEditCell, openChip, closeChip, chipExpandStyle, logEditMode, swipeOpenSetKey, scrollGesture]);
+  }, [expandedTrack, completedSets, currentAccent, colors, isDark, currentStyle, cfData, tracking, handleToggleSet, handleMarkExerciseDone, wheelRepsW, wheelWeightW, logWheelItemH, logWheelSingleColW, accent, handleExerciseTap, activeEditCell, setActiveEditCell, openChip, closeChip, chipExpandStyle, logEditMode, swipeOpenSetKey, scrollGesture, simple, handleSwapExercise]);
 
   // The one accent bar down a superset: header, link, rows and the open set logger all share it.
   const supersetBar = useMemo(() => ({ borderLeftWidth: 2, borderLeftColor: `${currentAccent}66` }), [currentAccent]);
@@ -3283,6 +3397,8 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
         icon = <PlatformIcon name="circle" size={13} color={colors.textSecondary} />;
         label = 'Rounds';
       }
+      // A superset rests once a round, after its last exercise: Edit, the list and the timer all say that one.
+      const restsOn = (ex.groupType === 'superset' && workout?.workout.filter(e => e.groupId === ex.groupId).pop()) || ex;
       return (
         // Whole header is tappable so users discover the explainer without
         // having to hit the tiny label text. A help-circle icon sits next to
@@ -3304,18 +3420,18 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
             <TouchableOpacity
               onPress={() => {
                 const ids = (workoutRef.current?.workout ?? []).filter(e => e.groupId === ex.groupId).map(e => e.id);
-                setRestEditor({ title: `${label} rest`, ids, seconds: restFor(ex) });
+                setRestEditor({ title: `${label} rest`, ids, seconds: restFor(restsOn) });
               }}
               activeOpacity={0.75}
               hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 28, borderRadius: radius.pill, backgroundColor: `${currentAccent}1f` }}
             >
               <PlatformIcon name="clock" size={12} color={currentAccent} strokeWidth={2.4} />
-              <Text style={{ fontSize: TYPE_SIZE.footnote, ...FONT.semibold, color: currentAccent }}>{formatRest(restFor(ex))}</Text>
+              <Text style={{ fontSize: TYPE_SIZE.footnote, ...FONT.semibold, color: currentAccent }}>{formatRest(restFor(restsOn))}</Text>
             </TouchableOpacity>
           ) : (
             <Text style={[styles.groupRest, { color: colors.textSecondary }, !prevEx && !tracking.isWorkoutActive && styles.groupRestBesideEdit]}>
-              {(ex.groupType === 'superset' && workout?.workout.filter(e => e.groupId === ex.groupId).pop()?.rest) || ex.rest}
+              {ex.groupType === 'superset' ? formatRest(restFor(restsOn)) : ex.rest}
             </Text>
           )}
         </TouchableOpacity>
@@ -3474,7 +3590,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     const inJoinedBlock = joining && ex.groupId === dragJoinGroupId;
     const isDropTarget = dragInsertIdx === idx && dragging && (!joining || inJoinedBlock);
     const isDropAfterJoined = inJoinedBlock && dragInsertIdx === idx + 1 && allExercises[idx + 1]?.groupId !== dragJoinGroupId;
-    const isDropTargetAfterLast = !joining && dragInsertIdx === allExercises.length && idx === allExercises.length - 1 && dragging;
+    const isDropTargetAfterLast = !joining && !dragPairId && dragInsertIdx === allExercises.length && idx === allExercises.length - 1 && dragging;
     const joinLine = joining ? { marginLeft: 34, marginRight: 14 } : null;
     const isRowBeingDragged = activeDragId !== null && dragMovingIds.current.includes(ex.id);
     const isFirstExercise = idx === 0;
@@ -3504,7 +3620,8 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
         style={{ transform: [{ translateY: getRowTranslateAnim(ex.id, rowTranslateAnims.current) }] }}
       >
         {inJoinedBlock && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `${currentAccent}2e`, borderLeftWidth: 3, borderLeftColor: currentAccent }]} />}
-        {isDropTarget && <View style={[styles.dropIndicator, joinLine, { backgroundColor: currentAccent }]} />}
+        {dragPairId === ex.id && <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.pairTarget, { backgroundColor: withAlpha(currentAccent, 0.18), borderColor: currentAccent }]} />}
+        {isDropTarget && !dragPairId && <View style={[styles.dropIndicator, joinLine, { backgroundColor: currentAccent }]} />}
         {groupSep}
         <SwipeableExerciseRow
           id={ex.id}
@@ -3552,7 +3669,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
       </RNAnimated.View>
       </Animated.View>
     );
-  }, [currentStyle, colors, currentAccent, supersetBar, renderGroupSeparator, renderStrengthRow, renderBodybuildingRow, renderDefaultRow, renderTrackButton, renderTrackingPanel, renderGripDots, handleToggleTrackPanel, dragInsertIdx, dragJoinGroupId, activeDragId, swipeOpenId, handleDeleteExercise, handleSwapExercise, handleExerciseTap, handleExerciseLongPress, expandedTrack, dropSettling]);
+  }, [currentStyle, colors, currentAccent, supersetBar, renderGroupSeparator, renderStrengthRow, renderBodybuildingRow, renderDefaultRow, renderTrackButton, renderTrackingPanel, renderGripDots, handleToggleTrackPanel, dragInsertIdx, dragJoinGroupId, dragPairId, editMode, activeDragId, swipeOpenId, handleDeleteExercise, handleSwapExercise, handleExerciseTap, handleExerciseLongPress, expandedTrack, dropSettling]);
 
   const renderCrossFitContent = useCallback(() => {
     if (!cfData || !workout) return null;
@@ -4112,13 +4229,13 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
           const open = expandedTrack === ex.id;
           const sig = [
             ex, all[idx - 1], all[idx + 1], idx, workout, tracking.exerciseLogs[ex.id], tracking.isWorkoutActive,
-            open ? {} : null, swipeOpenId === ex.id, activeDragId, dragInsertIdx, dragJoinGroupId, editMode,
+            open ? {} : null, swipeOpenId === ex.id, activeDragId, dragInsertIdx, dragJoinGroupId, dragPairId, editMode, simple,
             colors, currentAccent, currentStyle, ctx.restBetweenSets, completedSets[ex.id], dropSettling,
           ];
           return <MemoRow key={ex.id} sig={sig} render={() => renderExerciseRow(ex, idx, all)} />;
         });
     }
-  }, [workout, currentStyle, renderCrossFitContent, renderHyroxContent, renderHIITContent, renderCardioContent, renderMobilityContent, renderPilatesContent, renderExerciseRow, expandedTrack, tracking.exerciseLogs, tracking.isWorkoutActive, swipeOpenId, activeDragId, dragInsertIdx, dragJoinGroupId, editMode, colors, currentAccent, ctx.restBetweenSets, completedSets, dropSettling]);
+  }, [workout, currentStyle, renderCrossFitContent, renderHyroxContent, renderHIITContent, renderCardioContent, renderMobilityContent, renderPilatesContent, renderExerciseRow, expandedTrack, tracking.exerciseLogs, tracking.isWorkoutActive, swipeOpenId, activeDragId, dragInsertIdx, dragJoinGroupId, dragPairId, editMode, simple, colors, currentAccent, ctx.restBetweenSets, completedSets, dropSettling]);
 
   const displayDuration = useTodayDuration();
   const displaySplit = workout?.split ?? ctx.workoutOverride?.split ?? ctx.trainingSplit;
@@ -4500,6 +4617,8 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
                 <FunTrainHero
                   exercises={workout?.workout ?? []}
                   title={displaySplit || 'Auto'}
+                  workoutStyle={currentStyle}
+                  onPickSplit={handlePickSplit}
                   subtitle={[currentStyle, `${displayDuration} min`, totalExercises > 0 ? `${totalExercises} exercises` : ''].filter(Boolean).join(' · ')}
                   note={goalLine}
                   metaLine={(ex) => exerciseMetaLine(ex, tracking.exerciseLogs[ex.id])}
@@ -4567,9 +4686,11 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
                   </View>
 
                   <View style={styles.workoutInfoTitleRow}>
-                    <Text style={[styles.workoutInfoTitle, { color: colors.text }]} numberOfLines={1}>
-                      {displaySplit || 'Auto'}
-                    </Text>
+                    <SplitMenu style={currentStyle} split={displaySplit || 'Auto'} onPick={handlePickSplit} color={colors.textSecondary}>
+                      <Text style={[styles.workoutInfoTitle, { color: colors.text }]} numberOfLines={1}>
+                        {displaySplit || 'Auto'}
+                      </Text>
+                    </SplitMenu>
                   </View>
 
                   <View style={styles.workoutInfoMetaRow}>
@@ -4747,9 +4868,9 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
                     ))}
                   </View>
                 )}
-                <Text style={[styles.progressHint, { color: colors.textMuted }]} numberOfLines={1}>
+                <Text style={[styles.progressHint, { color: editMode && simple ? colors.textSecondary : colors.textMuted }]} numberOfLines={1}>
                   {editMode
-                    ? 'Drag to reorder · tap a rest to change it'
+                    ? simple && !NO_SUPERSETS.has(currentStyle) ? 'Drag to move, or onto another to superset' : 'Drag to reorder · tap a rest to change it'
                     : tracking.isWorkoutActive && exerciseProgress.total > 0
                       ? `${exerciseProgress.done} of ${exerciseProgress.total} exercises`
                       : !floatEdit
@@ -5526,9 +5647,19 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
             {dragGhostItems.map((item) => (
               <View key={item.id} style={styles.dragGhostRow}>
                 <Text style={[styles.dragGhostName, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
-                <View style={{ width: 8, height: 8, borderRadius: radius.bar, backgroundColor: currentAccent }} />
+                {dragPairId || dragJoinGroupId ? null : <View style={{ width: 8, height: 8, borderRadius: radius.bar, backgroundColor: currentAccent }} />}
               </View>
             ))}
+            {dragPairId || (dragJoinGroupId && dragJoinGroupId !== dragGhostItems[0]?.groupId) ? (
+              <View style={styles.dragGhostRow}>
+                <PlatformIcon name="link" size={12} color={currentAccent} strokeWidth={2.4} />
+                <Text style={[styles.dragGhostCue, { color: currentAccent }]} numberOfLines={1}>
+                  {dragPairId
+                    ? `Superset with ${workout?.workout.find(e => e.id === dragPairId)?.name ?? ''}`
+                    : `Add to ${workout?.workout.find(e => e.groupId === dragJoinGroupId)?.groupType ?? 'superset'}`}
+                </Text>
+              </View>
+            ) : null}
           </GlassView>
         </RNAnimated.View>
       )}
@@ -5701,7 +5832,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   workoutInfoTitle: {
-    flex: 1,
+    flexShrink: 1,
     fontSize: TYPE_SIZE.display,
     fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -0.2,
@@ -5870,6 +6001,13 @@ const styles = StyleSheet.create({
     ...FONT.semibold,
     flex: 1,
   },
+  dragGhostCue: { fontSize: TYPE_SIZE.footnote, ...FONT.semibold, flex: 1 },
+  pairTarget: { borderWidth: 2, borderRadius: radius.group, borderCurve: 'continuous' as const },
+  editSwap: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: space[1], height: 32, paddingHorizontal: space[3], marginRight: space[1], borderRadius: radius.pill },
+  editSwapIcon: { width: 32, paddingHorizontal: 0 },
+  editSwapText: { fontSize: TYPE_SIZE.footnote, ...FONT.semibold },
+  setTip: { fontSize: TYPE_SIZE.caption, ...FONT.regular, textAlign: 'center' as const, marginTop: space[1] },
+  trackActionsMiddle: { justifyContent: 'center' as const, gap: space[4] },
   dropIndicator: {
     height: 2,
     borderRadius: workoutRadius.hairline,
