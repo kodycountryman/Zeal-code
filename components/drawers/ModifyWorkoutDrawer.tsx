@@ -8,8 +8,9 @@ import { drawerNative } from '@/theme/drawer';
 import ZealSwitch from '@/components/ZealSwitch';
 import { showProGate, PRO_STYLES_SET } from '@/services/proGate';
 import { goalHasFinish, goalShapesStyle } from '@/services/goalRules';
-import { recommendTodaysSplit } from '@/utils/training';
-import { matchSlot, splitMuscles, toSplitChoice } from '@/services/splitCycle';
+import { recommendTodaysSplit, todaysSplit } from '@/utils/training';
+import { matchSlot, mySplitChoices, splitMuscles, toSplitChoice } from '@/services/splitCycle';
+import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useZealTheme, useAppContext, type WorkoutOverride, type LastModifyState } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { WORKOUT_STYLE_COLORS, WHITE, BRAND_ORANGE } from '@/theme/color';
@@ -45,6 +46,10 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
   const { colors } = useZealTheme();
   const ctx = useAppContext();
   const { hasPro, openPaywall } = useSubscription();
+  const { workoutHistory } = useWorkoutTracking();
+  // The split you follow, when changed here. Saved with Done, like the rest.
+  const [newMySplit, setNewMySplit] = useState<string | null>(null);
+  useEffect(() => { if (visible) setNewMySplit(null); }, [visible]);
 
   // ── Core workout settings ────────────────────────────────────────
   const [localStyle, setLocalStyle] = useState(ctx.workoutStyle);
@@ -145,13 +150,18 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
     if (!hasPro && PRO_STYLES_SET.has(s)) { showProGate('workoutStyle', openPaywall, s); return; }
     const cfg = getStyleConfig(s);
     setLocalStyle(s);
-    setLocalSplit(cfg.slot_options[0] ?? 'Auto');
-    setSelectedMuscles([]);
-    setMusclesAutoFrom('');
+    // Today stays on the split you follow, at its next day. A plan sets its own days.
+    const mine = ctx.activePlan ? 'Auto' : toSplitChoice(s, newMySplit ?? ctx.trainingSplit);
+    const next = mine === 'Auto' ? mine : todaysSplit(mine, s, ctx.muscleReadiness, workoutHistory);
+    const day = matchSlot(s, next) ?? cfg.slot_options[0] ?? 'Auto';
+    setLocalSplit(day);
+    const names = splitMuscles(s, day);
+    setSelectedMuscles(names);
+    setMusclesAutoFrom(names.length > 0 ? day : '');
     // Keep the user's chosen duration (today's modify state), only clamped
     // to the new style's valid range — don't reset to the settings default.
     setLocalDuration(prev => clampDurationToStyle(prev, s));
-  }, [hasPro, openPaywall]);
+  }, [hasPro, openPaywall, newMySplit, ctx.activePlan, ctx.trainingSplit, ctx.muscleReadiness, workoutHistory]);
 
   const handleSlotSelect = useCallback((sp: string) => {
     setLocalSplit(sp);
@@ -203,6 +213,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
     c.setAddCardio(localCardio);
     c.setGoalFinish(localFinish);
     c.setCoreFinisher(localCoreFinisher);
+    if (newMySplit) c.setTrainingSplit(newMySplit);
     setSaveRequest(n => n + 1);
 
     const lmState: LastModifyState = {
@@ -220,7 +231,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
     onClose();
   }, [localStyle, localSplit, localDuration, localRest, selectedMuscles, gymPreset,
       localWarmUp, localCoolDown, localRecovery, localCardio, localFinish, localCoreFinisher,
-      config, onWorkoutChanged, onClose]);
+      config, newMySplit, onWorkoutChanged, onClose]);
 
   const durationMin = config.duration_min;
   const durationMax = config.duration_max;
@@ -231,6 +242,8 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
     ? selectedMuscles.slice(0, 2).join(', ') + (selectedMuscles.length > 2 ? ` +${selectedMuscles.length - 2}` : '')
     : 'None';
 
+  const mySplit = newMySplit ?? toSplitChoice(localStyle, ctx.trainingSplit);
+  const mySplits = ctx.activePlan ? [] : mySplitChoices(localStyle);
   const splitLabel = config.slot_is_format ? slotTitle(config.slot_label) : "Today's split";
   const restWord = localRest <= 0.3 ? 'Shorter' : localRest <= 0.55 ? 'Standard' : localRest <= 0.8 ? 'Longer' : 'Max';
   const autoRec = localSplit === 'Auto' && /^(Strength|Bodybuilding)$/.test(localStyle) && !musclesOverrideSplit
@@ -240,7 +253,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
   // A day picked here is for today; say what tomorrow goes back to.
   const splitNote = config.slot_is_format || localSplit === 'Seated Circuit' ? undefined
     : ctx.activePlan ? 'The split and muscles you pick are for today. Your plan carries on tomorrow.'
-      : `The split and muscles you pick are for today. After that, your ${toSplitChoice(localStyle, ctx.trainingSplit)} split carries on.`;
+      : `The split and muscles you pick are for today. After that, your ${mySplit} split carries on.`;
 
   const addOns = [
     { label: 'Warm-up', detail: '+5 min', val: localWarmUp, set: setLocalWarmUp },
@@ -338,6 +351,20 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
             onSelect={(i) => handleSlotSelect(config.slot_options[i])}
             testID="modify-split"
           />
+
+          {mySplits.length > 0 ? (
+            <MenuRow
+              label="My split"
+              options={mySplits.map(title => ({ title }))}
+              selectedIndex={mySplits.indexOf(mySplit)}
+              onSelect={(i) => {
+                setNewMySplit(mySplits[i]);
+                // Today follows to that split's next day.
+                handleSlotSelect(todaysSplit(mySplits[i], localStyle, ctx.muscleReadiness, workoutHistory));
+              }}
+              testID="modify-my-split"
+            />
+          ) : null}
 
           {showRestSlider(localStyle, localSplit) ? (
             <View style={styles.sliderRow}>

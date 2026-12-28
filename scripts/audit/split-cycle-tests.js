@@ -53,6 +53,14 @@ eq('CrossFit keeps its format', [S.toSplitChoice('CrossFit', 'AMRAP'), S.toSplit
 eq('one-day picks', ['Pull', 'Full Body', 'Auto'].map((d) => S.isOneDayPick('Strength', d)), [true, true, true]);
 eq('kept picks', [S.isOneDayPick('CrossFit', 'AMRAP'), S.isOneDayPick('Low-Impact', 'Seated Circuit')], [false, false]);
 
+// ── The title menu: whole splits as one pick each, then today's days of the split you follow
+eq('Strength follows one of four', S.mySplitChoices('Strength'), ['Auto', PPL, UL, 'Full Body']);
+eq('CrossFit picks a format, not a split', S.mySplitChoices('CrossFit'), []);
+eq('days under Push / Pull / Legs', S.daysOf('Strength', PPL, 'Legs'), ['Push', 'Pull', 'Legs']);
+eq('days under Upper / Lower', S.daysOf('Bodybuilding', UL, 'Upper'), ['Upper', 'Lower']);
+eq('a one-off day stays listed', S.daysOf('Strength', PPL, 'Full Body'), ['Push', 'Pull', 'Legs', 'Full Body']);
+eq('Full Body offers every day', S.daysOf('Strength', 'Full Body', 'Full Body'), S.todayChoices('Strength'));
+
 // ── Every choice ends in a day the engine knows
 for (const style of Object.keys(WORKOUT_SESSION_CONFIG)) {
   if (WORKOUT_SESSION_CONFIG[style].slot_is_format) continue;

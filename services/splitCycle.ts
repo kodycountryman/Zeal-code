@@ -46,6 +46,20 @@ export function todayChoices(style: string): string[] {
   return getStyleConfig(style).slot_options.filter((o) => o !== 'Auto' && !/ Split$/.test(o));
 }
 
+/** The whole splits a style can follow: "Push / Pull / Legs" is one pick, so is "Upper / Lower". */
+export function mySplitChoices(style: string): string[] {
+  const choices = splitChoices(style);
+  return choices.includes('Upper / Lower') ? choices : [];
+}
+
+/** Today's single days under a whole split: its own days, and the one on screen. Auto and Full Body offer all. */
+export function daysOf(style: string, mySplit: string, current: string | undefined): string[] {
+  const all = todayChoices(style);
+  const days = SPLIT_CYCLES[mySplit]?.map((d) => matchSlot(style, d)).filter((d): d is string => !!d);
+  if (!days) return all;
+  return all.filter((o) => days.includes(o) || o === current);
+}
+
 /** The muscles a day of the split trains, by the names Change Workout uses. A format trains whatever is picked. */
 export function splitMuscles(style: string, split: string): string[] {
   const muscles = getStyleConfig(style).slot_is_format ? [] : (SPLIT_TO_MUSCLES[split] ?? []);

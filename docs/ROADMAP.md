@@ -1329,6 +1329,17 @@ Done when:
 - [ ] A free account opens Insights from the profile and from every "See ... insights" row
 - [ ] The Pro limits inside still show their upgrade lines
 
+### Phase 57: First exercise open, whole splits (owner-promoted 2026-12-28)
+
+Built, waiting for sign-off.
+
+Done when:
+- [x] Train opens the first exercise still to do; closing it sticks, and Edit shows closed rows
+- [x] The title menu has "My split" (Push / Pull / Legs and Upper / Lower as one pick each) above today's days
+- [x] Change Workout has a "My split" row, and today's split follows it
+- [x] Checked across styles (2026-12-28): a Hyrox run is skipped when opening the first row, Edit no longer covers the HIIT time or a Hyrox arrow, and changing style in Change Workout stays on your split
+- [ ] Seen on the owner's phone (the grouped menu needs a new build)
+
 ### Apple Watch before Amazfit? (open question, 2026-12-22)
 The owner chose Amazfit first on 2026-12-18 and that stands. Suggestion to weigh before P3-1 starts: Amazfit suits the owner's own watch, but more iPhone customers are likely to wear an Apple Watch, and it talks to the phone directly with no cloud step. Both use the same plan and log contract, so P3-0 work is not wasted either way.
 

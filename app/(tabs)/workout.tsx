@@ -180,14 +180,16 @@ function getExecutionSuffix(ex: WorkoutExercise): string {
  * The line under an exercise title: weight · sets×reps. Once sets are logged or edited it follows
  * them (3×10 at 135 lb; mixed sets read 10/8/6), otherwise it shows the plan.
  */
-function exerciseMetaLine(ex: WorkoutExercise, log?: ExerciseLog): string {
+function exerciseMetaLine(ex: WorkoutExercise, log?: ExerciseLog, planReps: string = ex.reps): string {
   const plannedWeight = ex.suggestedWeight && !ex.suggestedWeight.includes('NaN') && ex.suggestedWeight !== 'BW' && ex.suggestedWeight !== '0 lb' ? ex.suggestedWeight.replace(/lb$/, lbUnit(ex)) : '';
-  const planned = `${plannedWeight ? `${plannedWeight} · ` : ''}${ex.sets}×${ex.reps && ex.reps !== 'NaN' ? ex.reps : '—'}${getExecutionSuffix(ex)}${ex.safetyTip ? ' · Light and slow' : ''}`;
+  const planned = `${plannedWeight ? `${plannedWeight} · ` : ''}${ex.sets}×${planReps && planReps !== 'NaN' ? planReps : '—'}${getExecutionSuffix(ex)}${ex.safetyTip ? ' · Light and slow' : ''}`;
   const sets = log?.sets;
   if (!sets || sets.length === 0) return planned;
   const reps = sets.map((x) => x.reps);
   const weights = sets.map((x) => x.weight);
-  const repText = reps.every((r) => r === reps[0]) ? `${sets.length}×${reps[0]}` : reps.join('/');
+  // Sets made ready by an open row, with nothing logged or changed, still read as the plan's reps.
+  const untouched = !sets.some((x) => x.done) && reps.every((r) => r === parseInt(ex.reps, 10));
+  const repText = untouched ? `${sets.length}×${planReps}` : reps.every((r) => r === reps[0]) ? `${sets.length}×${reps[0]}` : reps.join('/');
   const maxW = Math.max(...weights);
   const weightText = maxW > 0
     ? (weights.every((w) => w === weights[0]) ? `${weights[0]} ${lbUnit(ex)}` : `${Math.min(...weights)}–${maxW} ${lbUnit(ex)}`)
@@ -384,6 +386,8 @@ function SetProgressDots({ setsData, accent, borderColor }: { setsData: Array<{ 
 }
 
 const allExercises = (w: import('@/services/workoutEngine').GeneratedWorkout) => [...w.workout, ...(w.coreFinisher ?? [])];
+/** HIIT and Mobility rows have no set panel, and neither does a Hyrox run. */
+const hasSetPanel = (style: string, ex: WorkoutExercise) => style !== 'HIIT' && style !== 'Mobility' && ex.type !== 'hyroxRun';
 
 // --- Superset auto-advance helpers ---
 const ADVANCE_GROUP_TYPES = new Set<string>(['superset']);
@@ -788,7 +792,9 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   const [addSheetMode, setAddSheetMode] = useState<AddMode>('exercise');
   const [trackedExercises, setTrackedExercises] = useState<Set<string>>(new Set());
   const [doneExercises, setDoneExercises] = useState<Set<string>>(new Set());
-  const [expandedTrack, setExpandedTrack] = useState<string | null>(null);
+  // The exercise you opened. undefined: you haven't picked one, so the first still to do is open
+  // (it shows that rows open). null: you closed it.
+  const [pickedTrack, setExpandedTrack] = useState<string | null | undefined>(undefined);
   // True for a moment after a drag-reorder drop, so the reordered rows land in place
   // instead of gliding from where they were (the drag already showed the move).
   const [dropSettling, setDropSettling] = useState(false);
@@ -817,6 +823,21 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   const nativeSheets = useNativeUI('sheets');
   // Edit mode: drag handles, delete minus and rest chips are only shown while editing.
   const [editMode, setEditMode] = useState(false);
+  const firstToDo = workout ? allExercises(workout).find((e) => hasSetPanel(workout.style, e) && !tracking.exerciseLogs[e.id]?.completed) : undefined;
+  // Edit mode shows closed rows, ready to drag and swap.
+  const expandedTrack = editMode ? null : pickedTrack ?? null;
+  // Picked once for each new workout, so finishing that exercise still hands over as usual.
+  // Checked after every render: a new workout can be reset twice in one pass, which a
+  // dependency list would miss.
+  useEffect(() => {
+    if (pickedTrack === undefined && firstToDo && !editMode) setExpandedTrack(firstToDo.id);
+  });
+  // The open row's sets have to match it before one can be ticked, as tapping it would make them.
+  const openExercise = workout && expandedTrack ? allExercises(workout).find((e) => e.id === expandedTrack) : undefined;
+  const openHasLog = !!openExercise && !!tracking.exerciseLogs[openExercise.id];
+  useEffect(() => {
+    if (openExercise) tracking.initExerciseLog(openExercise);
+  }, [openExercise?.id, openExercise?.name, openExercise?.sets, openExercise?.reps, openExercise?.suggestedWeight, openHasLog]); // eslint-disable-line react-hooks/exhaustive-deps
   const [restEditor, setRestEditor] = useState<{ title: string; ids: string[]; seconds: number } | null>(null);
   useEffect(() => {
     const handler = () => setWalkthroughVisible(true);
@@ -1349,7 +1370,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     setWarmupHidden(false);
     setTrackedExercises(new Set());
     setDoneExercises(new Set());
-    setExpandedTrack(null);
+    setExpandedTrack(undefined);
     setCompletedSets({});
     setIsGenerating(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1404,7 +1425,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
           setWarmupHidden(false);
           setTrackedExercises(new Set());
           setDoneExercises(new Set());
-          setExpandedTrack(null);
+          setExpandedTrack(undefined);
           setCompletedSets({});
         } else if (tracking.isGeneratingWorkout || !tracking.historyLoaded) {
           // Background generation is running, or your history is still loading (it decides the day of your split):
@@ -1455,7 +1476,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
       setWarmupHidden(false);
       setTrackedExercises(new Set());
       setDoneExercises(new Set());
-      setExpandedTrack(null);
+      setExpandedTrack(undefined);
       setCompletedSets({});
     }
   }, [tracking.currentGeneratedWorkout]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1471,7 +1492,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
         setWarmupHidden(false);
         setTrackedExercises(new Set());
         setDoneExercises(new Set());
-        setExpandedTrack(null);
+        setExpandedTrack(undefined);
         setCompletedSets({});
       }
     }
@@ -1523,7 +1544,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     tracking.replaceSession(copy.workout, copy.logs);
     const finished = Object.values(copy.logs).filter((l) => l.completed).map((l) => l.exerciseId);
     setTrackedExercises((prev) => new Set([...[...prev].filter((id) => copy.logs[id]?.completed !== false), ...finished]));
-    setExpandedTrack(null);
+    setExpandedTrack(undefined);
     setAdjustedKey((k) => k + 1);
   }, [tracking]);
 
@@ -1637,7 +1658,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
         setWarmupHidden(false);
         setTrackedExercises(new Set());
         setDoneExercises(new Set());
-        setExpandedTrack(null);
+        setExpandedTrack(undefined);
         setCompletedSets({});
         setIsGenerating(false);
       }, remaining);
@@ -1657,6 +1678,17 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     ctx.saveLastModifyState({ ...today, gymPreset: ctx.lastModifyState?.gymPreset ?? null });
     ctx.applyWorkoutOverride({ ...today, setDate: '' });
     handleModifyChanged(currentStyle, split, displayDuration, muscles, rest);
+  };
+
+  // Changing the split you follow: saved for good, and today moves to its next day.
+  const handlePickMySplit = (mySplit: string) => {
+    ctx.setTrainingSplit(mySplit);
+    ctx.saveSettingsToStorage({
+      workoutStyle: ctx.workoutStyle, trainingSplit: mySplit, targetDuration: ctx.targetDuration,
+      restBetweenSets: ctx.restBetweenSets, warmUp: ctx.warmUp, coolDown: ctx.coolDown, recovery: ctx.recovery,
+      addCardio: ctx.addCardio, goalFinish: ctx.goalFinish, coreFinisher: ctx.coreFinisher,
+    });
+    handlePickSplit(todaysSplit(mySplit, currentStyle, ctx.muscleReadiness, tracking.workoutHistory));
   };
 
   const handleRegenerate = useCallback(() => {
@@ -1735,21 +1767,18 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
       setActiveEditCell(null);
       chipExpandHeight.value = CHIP_H;
     }
-    setExpandedTrack((prev) => {
-      const willOpen = prev !== exId;
-      // Show weight-chip tip on first-ever expand
-      if (willOpen && !weightTipCheckedRef.current) {
-        weightTipCheckedRef.current = true;
-        AsyncStorage.getItem(WEIGHT_TIP_KEY).then(val => {
-          if (!val) {
-            setShowWeightTip(true);
-            AsyncStorage.setItem(WEIGHT_TIP_KEY, 'true').catch(() => {});
-            setTimeout(() => setShowWeightTip(false), 4000);
-          }
-        }).catch(() => {});
-      }
-      return prev === exId ? null : exId;
-    });
+    // Show weight-chip tip on first-ever expand
+    if (isOpening && !weightTipCheckedRef.current) {
+      weightTipCheckedRef.current = true;
+      AsyncStorage.getItem(WEIGHT_TIP_KEY).then(val => {
+        if (!val) {
+          setShowWeightTip(true);
+          AsyncStorage.setItem(WEIGHT_TIP_KEY, 'true').catch(() => {});
+          setTimeout(() => setShowWeightTip(false), 4000);
+        }
+      }).catch(() => {});
+    }
+    setExpandedTrack(isOpening ? exId : null);
     setLogEditMode(false);
     setSwipeOpenSetKey(null);
   }, [tracking]);
@@ -3505,7 +3534,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
           </TouchableOpacity>
           {!isCompleted && (
             <Text style={[styles.exerciseMeta, { color: colors.textSecondary }]}>
-              {tracking.exerciseLogs[ex.id]?.sets?.length ? exerciseMetaLine(ex, tracking.exerciseLogs[ex.id]) : `${weight ? `${weight.replace(/lb$/, lbUnit(ex))} · ` : ''}${ex.sets}×${repRange}${exSuffix}`}
+              {tracking.exerciseLogs[ex.id]?.sets?.length ? exerciseMetaLine(ex, tracking.exerciseLogs[ex.id], repRange) : `${weight ? `${weight.replace(/lb$/, lbUnit(ex))} · ` : ''}${ex.sets}×${repRange}${exSuffix}`}
             </Text>
           )}
           {/* Edit mode: this exercise's rest, as a quiet tappable line. Group members have none (the group has one). */}
@@ -4326,7 +4355,8 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   // Fun Mode's list: one winding line, a beat for every set. Editing, and the timed formats, keep their own rows.
   const funLine = funOn && tracking.isWorkoutActive && !editMode && activePanel === 1 && !['CrossFit', 'Hyrox', 'HIIT', 'Cardio', 'Mobility', 'Pilates'].includes(currentStyle);
   const PanelCard = funLine ? FunPanel : Card;
-  const floatEdit = !editMode && !tracking.isWorkoutActive && !!workout?.workout?.[0]?.groupType;
+  // HIIT and Hyrox have no section header to float over: Edit would cover the time or the row's arrow.
+  const floatEdit = !editMode && !tracking.isWorkoutActive && !!workout?.workout?.[0]?.groupType && workout.style !== 'HIIT' && workout.style !== 'Hyrox';
 
   // Last set logged: offer the cool-down (only when the cool-down option is on).
   const coolOfferedRef = useRef(false);
@@ -4686,7 +4716,8 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
                   </View>
 
                   <View style={styles.workoutInfoTitleRow}>
-                    <SplitMenu style={currentStyle} split={displaySplit || 'Auto'} onPick={handlePickSplit} color={colors.textSecondary}>
+                    <SplitMenu style={currentStyle} split={displaySplit || 'Auto'} onPick={handlePickSplit}
+                      mySplit={ctx.activePlan ? undefined : toSplitChoice(currentStyle, ctx.trainingSplit)} onPickMySplit={handlePickMySplit} color={colors.textSecondary}>
                       <Text style={[styles.workoutInfoTitle, { color: colors.text }]} numberOfLines={1}>
                         {displaySplit || 'Auto'}
                       </Text>

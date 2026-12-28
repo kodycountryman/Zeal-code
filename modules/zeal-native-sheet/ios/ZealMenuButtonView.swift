@@ -12,7 +12,8 @@ final class ZealMenuButtonView: ExpoView {
 
     let onMenuSelect = EventDispatcher()
 
-    /// Each option: ["title": ..., "subtitle": ... (optional)].
+    /// Each option: ["title": ..., "subtitle": ... (optional)]. With "section", options under the
+    /// same heading are grouped, and each group ticks its own one ("on": "1").
     var options: [[String: String]] = [] {
         didSet { if oldValue != options { rebuild() } }
     }
@@ -38,14 +39,27 @@ final class ZealMenuButtonView: ExpoView {
     }
 
     private func rebuild() {
-        let actions = options.enumerated().map { index, option -> UIAction in
+        var groups: [(title: String, actions: [UIMenuElement])] = []
+        for (index, option) in options.enumerated() {
             let action = UIAction(title: option["title"] ?? "") { [weak self] _ in
                 self?.onMenuSelect(["index": index])
             }
             if let subtitle = option["subtitle"], !subtitle.isEmpty { action.subtitle = subtitle }
-            action.state = index == selectedIndex ? .on : .off
-            return action
+            let ticked = option["on"].map { $0 == "1" } ?? (index == selectedIndex)
+            action.state = ticked ? .on : .off
+            let section = option["section"] ?? ""
+            if let last = groups.indices.last, groups[last].title == section {
+                groups[last].actions.append(action)
+            } else {
+                groups.append((section, [action]))
+            }
         }
-        button.menu = UIMenu(options: .singleSelection, children: actions)
+        if groups.count == 1 && groups[0].title.isEmpty {
+            button.menu = UIMenu(options: .singleSelection, children: groups[0].actions)
+        } else {
+            button.menu = UIMenu(children: groups.map {
+                UIMenu(title: $0.title, options: [.displayInline, .singleSelection], children: $0.actions)
+            })
+        }
     }
 }

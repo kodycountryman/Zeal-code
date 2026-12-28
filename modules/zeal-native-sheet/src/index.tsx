@@ -375,7 +375,8 @@ export function SegmentedControl({ items, selectedIndex, tint = '#f87116', onCha
 // shows the current value.
 
 interface MenuButtonProps {
-  options: { title: string; subtitle?: string }[];
+  /** With `section`, options are grouped under that heading and `selected` ticks one in each. */
+  options: { title: string; subtitle?: string; section?: string; selected?: boolean }[];
   selectedIndex: number;
   onSelect: (index: number) => void;
   accessibilityLabel?: string;
@@ -400,8 +401,11 @@ export function MenuButton({ options, selectedIndex, onSelect, accessibilityLabe
   if (!NativeMenuButton) return null;
   return (
     <NativeMenuButton
-      options={options.map((o): Record<string, string> =>
-        o.subtitle ? { title: o.title, subtitle: o.subtitle } : { title: o.title })}
+      options={options.map((o): Record<string, string> => ({
+        title: o.title,
+        ...(o.subtitle ? { subtitle: o.subtitle } : null),
+        ...(o.section ? { section: o.section, on: o.selected ? '1' : '0' } : null),
+      }))}
       selectedIndex={selectedIndex}
       label={accessibilityLabel}
       onMenuSelect={(event) => onSelect(event.nativeEvent.index)}
