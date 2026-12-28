@@ -1348,10 +1348,11 @@ Done when:
 - [x] One dial for the weight (or reps, hold, distance): drag it, with a ring that has a piece per set
 - [x] Reps have quiet minus and plus; a weight change carries to later sets that had the same weight
 - [x] No set, warm-up or round line: the ring shows the sets. Sets are added and removed in List, and a removed set stays removed
-- [x] Rest shows on the dial with minus and plus 15 seconds, Undo and Skip rest; tapping it edits the next set
+- [x] During rest the ring drains with the clock, with minus and plus 15 seconds, Undo and Skip rest; a Next line above the buttons edits the next weight and reps (owner, 2026-12-28)
+- [x] Tap the number on the dial to type it; dragging still works
 - [x] Supersets list both names; tap one to do it first; rest comes after the round
 - [x] Dots above Log set, scrubbable; no up-next line
-- [x] Back top left goes to Home with the workout still going (Resume Workout there); List top right. No Adjust, End or Swap in Focus: they stay in List (owner, 2026-12-28)
+- [x] Back top left goes to Home with the workout still going (Resume Workout there); List top right. Stop and Swap are icons at either end of the bottom row; Adjust stays in List (owner, 2026-12-28)
 - [x] Tapping a finished piece of the ring unlogs that set
 - [ ] Seen on the owner's phone (dial drag and haptics)
 - [ ] Not yet seen running: circuits of four or more, holds and distance, the Finish screen with cardio, EMOM

@@ -472,7 +472,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
     const face: DialFace = allDone
       ? { kind: 'done', label: workoutDone ? 'Workout complete' : isGroup ? 'All rounds done' : 'Exercise complete' }
       : resting
-        ? { kind: 'rest', clock: formatClock(restRemaining), then: target ? formatStepTarget(target) : null, onChangeNext: () => { tap(); setRestEdit(true); } }
+        ? { kind: 'rest', clock: formatClock(restRemaining) }
         : focusStep.showWeight
           ? { kind: 'value', text: String(focusStep.weight), unit: weightIsEach(ex) ? 'lb each' : 'lb' }
           : { kind: 'value', text: amount, unit: amountUnit };
@@ -544,13 +544,30 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
             ? { label: 'Log set', spoken: `Log set: ${formatStepTarget(target)}`, check: true, testID: 'walkthrough-log-set', onPress: handleLog }
             : null;
 
+    // A rest drains the ring; what follows it sits above the buttons.
+    const timing = restActive && !restEdit;
+    const after = allDone
+      ? groups.find((g, i) => i > index && !isGroupDone(g)) ?? groups.find(g => !isGroupDone(g))
+      : null;
+    const upNext = after ? stepsOf(after).find(st => !st.done) : target;
+    const next = timing && upNext
+      ? {
+        text: upNext.exercise.id === ex.id ? formatStepTarget(upNext) : `${upNext.exercise.name} \u00B7 ${formatStepTarget(upNext)}`,
+        onPress: resting ? () => { tap(); setRestEdit(true); } : undefined,
+      }
+      : null;
+
     return {
       accent,
       title,
       stack: stack ? stack.slice(from, to) : null,
       onTitle: () => { tap(); setHowToVisible(true); },
       titleRef: howtoRef,
-      dial: { units, face, stepper, onUndoPiece: undoMember },
+      dial: { units, face, stepper, onUndoPiece: undoMember, timer: timing ? { endsAt: tracking.restEndsAtRef.current, total: tracking.restTimeTotal } : null },
+      next,
+      onStop: canEnd && !workoutDone ? endWorkout : undefined,
+      onSwap: canSwap && !allDone ? swap : undefined,
+      swapRef,
       note,
       reps: amountStepper && editing?.showWeight
         ? { ...amountStepper, text: metric === 'hold' ? `${amount} hold` : `${amount} ${amountUnit}` }
@@ -815,13 +832,13 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
 
         {/* ── Bottom: stop · a dot per movement you can drag along · swap ── */}
         <View style={[styles.navBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          {plain ? null : canEnd ? (
+          {canEnd ? (
             <TouchableOpacity onPress={endWorkout} style={styles.navSlot} activeOpacity={0.5} testID="walkthrough-stop" accessibilityRole="button" accessibilityLabel="End workout">
               <PlatformIcon name="stop" size={17} color={colors.text} fill={colors.text} strokeWidth={2.4} />
-              {simple ? <Text style={[styles.navLabel, { color: colors.textSecondary }]}>End</Text> : null}
+              {simple && !plain ? <Text style={[styles.navLabel, { color: colors.textSecondary }]}>End</Text> : null}
             </TouchableOpacity>
           ) : <View style={styles.navSlot} />}
-          {plain ? null : <View style={[styles.navDivider, { backgroundColor: colors.border }]} />}
+          <View style={[styles.navDivider, { backgroundColor: colors.border }]} />
           <MovementScrubber
             count={groups.length}
             index={index}
@@ -831,11 +848,11 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
             idleColor={muted}
             onChange={scrubTo}
           />
-          {plain ? null : <View style={[styles.navDivider, { backgroundColor: colors.border }]} />}
-          {plain ? null : canSwap ? (
+          <View style={[styles.navDivider, { backgroundColor: colors.border }]} />
+          {canSwap ? (
             <TouchableOpacity ref={swapRef} onPress={swap} style={styles.navSlot} activeOpacity={0.5} testID="walkthrough-swap" accessibilityRole="button" accessibilityLabel={`Swap ${title}`}>
               <PlatformIcon name="swap" size={simple ? 18 : 20} color={colors.text} />
-              {simple ? <Text style={[styles.navLabel, { color: colors.textSecondary }]}>Swap</Text> : null}
+              {simple && !plain ? <Text style={[styles.navLabel, { color: colors.textSecondary }]}>Swap</Text> : null}
             </TouchableOpacity>
           ) : <View style={styles.navSlot} />}
         </View>

@@ -1,6 +1,6 @@
 // The Focus screen under its header (Phase 58): name (or the superset's names), the dial,
-// reps, the exercise dots and the bottom row. Adding sets, swapping and finishing early
-// stay in the list.
+// reps, the exercise dots, what's next during rest, and the bottom row. Adding sets stays
+// in the list.
 // It only draws; WalkthroughMode owns what the sets are and what the buttons do.
 import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
@@ -21,6 +21,9 @@ const DIAL_MIN = 168;
 const UNDER_H = 24;
 const REPS_H = 62;
 const BUTTON_H = 64;
+const ROUND = 56;
+/** Kept free above the buttons for "Next", so nothing moves when a rest starts. */
+const NEXT_H = 32;
 
 export interface StackRow {
   key: string;
@@ -40,7 +43,12 @@ export interface DialFocusProps {
   stack: StackRow[] | null;
   onTitle: () => void;
   titleRef?: React.Ref<View>;
-  dial: { units: DialPiece[][]; face: DialFace; stepper: Stepper | null; onUndoPiece: (key: string) => void };
+  dial: { units: DialPiece[][]; face: DialFace; stepper: Stepper | null; onUndoPiece: (key: string) => void; timer: { endsAt: number; total: number } | null };
+  /** What comes after this rest; tapping it (when it can be) changes its weight and reps. */
+  next: { text: string; onPress?: () => void } | null;
+  onStop?: () => void;
+  onSwap?: () => void;
+  swapRef?: React.Ref<View>;
   /** The quiet line under the dial. */
   note: { text: string; onPress?: () => void } | null;
   reps: (Stepper & { text: string }) | null;
@@ -60,8 +68,9 @@ export default function DialFocus(p: DialFocusProps) {
   const { colors, isDark } = useZealTheme();
   const { width } = useWindowDimensions();
   const [area, setArea] = useState(0);
+  const [headH, setHeadH] = useState(0);
 
-  const room = area - UNDER_H - REPS_H - space[2];
+  const room = area - headH - UNDER_H - REPS_H - space[2];
   const size = Math.round(Math.max(DIAL_MIN, Math.min(DIAL_MAX, width - space[6] * 3, area > 0 ? room : DIAL_MAX)));
   const repsDrag = useStepDrag(p.reps);
   const stepReps = (n: number) => {
@@ -76,6 +85,12 @@ export default function DialFocus(p: DialFocusProps) {
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.pillShape, { backgroundColor: isDark ? white(0.05) : white(0.6), borderColor: isDark ? white(0.14) : black(0.08), borderWidth: StyleSheet.hairlineWidth }]} />
     </>
   );
+  const roundButton = (icon: 'stop' | 'swap', spoken: string, testID: string, onPress: () => void) => (
+    <TouchableOpacity onPress={onPress} style={styles.round} activeOpacity={0.6} testID={testID} accessibilityRole="button" accessibilityLabel={spoken}>
+      {glass}
+      <PlatformIcon name={icon} size={icon === 'stop' ? 18 : 22} color={colors.text} fill={icon === 'stop' ? colors.text : undefined} strokeWidth={2.2} />
+    </TouchableOpacity>
+  );
   const quiet = (icon: 'minus' | 'plus', spoken: string, onPress: () => void, testID: string) => (
     <TouchableOpacity onPress={onPress} style={styles.quiet} activeOpacity={0.5} accessibilityRole="button" accessibilityLabel={spoken} testID={testID}>
       <PlatformIcon name={icon} size={20} color={colors.textSecondary} strokeWidth={2.2} />
@@ -86,48 +101,47 @@ export default function DialFocus(p: DialFocusProps) {
     <View style={styles.flex}>
       <GestureDetector gesture={p.swipe}>
         <View style={styles.flex}>
-          <View ref={p.titleRef} collapsable={false} style={styles.head}>
-            {p.stack ? (
-              <View style={styles.stack}>
-                {p.stack.map((row) => (
-                  <Text key={`size-${row.key}`} style={[styles.activeName, styles.sizer]} numberOfLines={1} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{row.name}</Text>
-                ))}
-                {p.stack.map((row) => (
-                  <TouchableOpacity
-                    key={row.key}
-                    onPress={row.onPress}
-                    disabled={!row.onPress}
-                    activeOpacity={0.6}
-                    style={styles.stackRow}
-                    accessibilityRole="button"
-                    accessibilityLabel={row.active ? `${row.name}. Show how to do it` : row.done ? `${row.name}, done, ${row.detail}` : `${row.name}, ${row.detail}. Do this one now`}
-                    testID={row.active ? 'walkthrough-howto' : `walkthrough-move-${row.mark}`}
-                  >
-                    <View style={[styles.mark, row.active && { backgroundColor: p.accent }, !row.active && styles.dim]}>
-                      {row.done
-                        ? <PlatformIcon name="check" size={14} color={row.active ? WHITE : colors.textSecondary} strokeWidth={3} />
-                        : <Text style={[styles.markText, { color: row.active ? WHITE : colors.text }]}>{row.mark}</Text>}
-                    </View>
-                    <View style={styles.stackText}>
-                      <Text style={[row.active ? styles.activeName : styles.otherName, { color: colors.text }, !row.active && styles.dim]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-                        {row.name}
-                      </Text>
-                      {row.detail ? <Text style={[styles.detail, { color: colors.textSecondary }]} numberOfLines={1}>{row.detail}</Text> : null}
-                    </View>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            ) : (
-              <TouchableOpacity onPress={p.onTitle} activeOpacity={0.6} style={styles.titleRow} accessibilityRole="button" accessibilityLabel={`${p.title}. Show how to do it`} testID="walkthrough-howto">
-                <Text style={[styles.title, { color: colors.text }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75}>
-                  {p.title}
-                  <Text style={{ color: colors.textMuted }}>{'  \u203A'}</Text>
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
-
           <View style={styles.body} onLayout={(e) => setArea(e.nativeEvent.layout.height)}>
+            <View ref={p.titleRef} collapsable={false} style={styles.head} onLayout={(e) => setHeadH(e.nativeEvent.layout.height)}>
+              {p.stack ? (
+                <View style={styles.stack}>
+                  {p.stack.map((row) => (
+                    <Text key={`size-${row.key}`} style={[styles.activeName, styles.sizer]} numberOfLines={1} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{row.name}</Text>
+                  ))}
+                  {p.stack.map((row) => (
+                    <TouchableOpacity
+                      key={row.key}
+                      onPress={row.onPress}
+                      disabled={!row.onPress}
+                      activeOpacity={0.6}
+                      style={styles.stackRow}
+                      accessibilityRole="button"
+                      accessibilityLabel={row.active ? `${row.name}. Show how to do it` : row.done ? `${row.name}, done, ${row.detail}` : `${row.name}, ${row.detail}. Do this one now`}
+                      testID={row.active ? 'walkthrough-howto' : `walkthrough-move-${row.mark}`}
+                    >
+                      <View style={[styles.mark, row.active && { backgroundColor: p.accent }, !row.active && styles.dim]}>
+                        {row.done
+                          ? <PlatformIcon name="check" size={14} color={row.active ? WHITE : colors.textSecondary} strokeWidth={3} />
+                          : <Text style={[styles.markText, { color: row.active ? WHITE : colors.text }]}>{row.mark}</Text>}
+                      </View>
+                      <View style={styles.stackText}>
+                        <Text style={[row.active ? styles.activeName : styles.otherName, { color: colors.text }, !row.active && styles.dim]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                          {row.name}
+                        </Text>
+                        {row.detail ? <Text style={[styles.detail, { color: colors.textSecondary }]} numberOfLines={1}>{row.detail}</Text> : null}
+                      </View>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              ) : (
+                <TouchableOpacity onPress={p.onTitle} activeOpacity={0.6} style={styles.titleRow} accessibilityRole="button" accessibilityLabel={`${p.title}. Show how to do it`} testID="walkthrough-howto">
+                  <Text style={[styles.title, { color: colors.text }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75}>
+                    {p.title}
+                    <Text style={{ color: colors.textMuted }}>{'  \u203A'}</Text>
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
             <View style={styles.center}>
               <SetDial size={size} accent={p.accent} {...p.dial} />
             </View>
@@ -176,7 +190,18 @@ export default function DialFocus(p: DialFocusProps) {
         />
       </View>
 
+      <View style={styles.next}>
+        {p.next ? (
+          <TouchableOpacity onPress={p.next.onPress} disabled={!p.next.onPress} style={styles.nextTap} activeOpacity={0.6} testID="walkthrough-next-up" accessibilityRole={p.next.onPress ? 'button' : 'text'}>
+            <Text style={[styles.nextText, { color: colors.textSecondary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+              {'Next  \u00B7  '}<Text style={[styles.nextValue, { color: colors.text }]}>{p.next.text}</Text>
+            </Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+
       <View style={styles.actions}>
+        {p.onStop ? roundButton('stop', 'End workout', 'walkthrough-stop', p.onStop) : null}
         {p.onUndo ? (
           <TouchableOpacity onPress={p.onUndo} style={styles.undo} activeOpacity={0.7} testID="walkthrough-undo-set" accessibilityRole="button" accessibilityLabel={p.undoLabel ?? 'Undo set'}>
             {glass}
@@ -192,6 +217,11 @@ export default function DialFocus(p: DialFocusProps) {
             </TouchableOpacity>
           </View>
         ) : <View style={styles.flex} />}
+        {p.onSwap ? (
+          <View ref={p.swapRef} collapsable={false}>
+            {roundButton('swap', `Swap ${p.title}`, 'walkthrough-swap', p.onSwap)}
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -226,7 +256,12 @@ const styles = StyleSheet.create({
   restStepText: { fontSize: TYPE_SIZE.lead, ...FONT.medium, fontVariant: ['tabular-nums'] },
   dots: { height: TOUCH_MIN, flexDirection: 'row', marginHorizontal: space[6] + space[2], marginBottom: space[1] },
   actions: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[4] },
+  next: { height: NEXT_H, paddingHorizontal: space[6], justifyContent: 'center' },
+  nextTap: { height: NEXT_H, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+  nextText: { fontSize: TYPE_SIZE.body, ...FONT.medium },
+  nextValue: { ...FONT.semibold, fontVariant: ['tabular-nums'] },
   pillShape: { borderRadius: radius.pill },
+  round: { ...circle(ROUND), alignItems: 'center', justifyContent: 'center' },
   undo: { height: BUTTON_H, flexDirection: 'row', alignItems: 'center', gap: space[1], paddingHorizontal: space[4] },
   undoText: { fontSize: TYPE_SIZE.callout, ...FONT.semibold },
   primary: { height: BUTTON_H, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[2], paddingHorizontal: space[2] },
