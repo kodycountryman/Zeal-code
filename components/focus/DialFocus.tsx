@@ -21,6 +21,8 @@ const DIAL_MIN = 168;
 const UNDER_H = 24;
 const REPS_H = 62;
 const BUTTON_H = 64;
+/** The name sits this far above its place, without moving the dial. */
+const TITLE_LIFT = space[3] / 2;
 const ROUND = 56;
 /** Kept free above the buttons for "Next", so nothing moves when a rest starts. */
 const NEXT_H = 32;
@@ -135,10 +137,10 @@ export default function DialFocus(p: DialFocusProps) {
                 </View>
               ) : (
                 <TouchableOpacity onPress={p.onTitle} activeOpacity={0.6} style={styles.titleRow} accessibilityRole="button" accessibilityLabel={`${p.title}. Show how to do it`} testID="walkthrough-howto">
-                  <Text style={[styles.title, { color: colors.text }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75}>
-                    {p.title}
-                    <Text style={{ color: colors.textMuted }}>{'  \u203A'}</Text>
-                  </Text>
+                  {/* The name is centred on its own: the arrow has an equal space opposite. */}
+                  <View style={styles.arrow} />
+                  <Text style={[styles.title, { color: colors.text }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75}>{p.title}</Text>
+                  <Text style={[styles.title, styles.arrow, { color: colors.textMuted }]}>{'\u203A'}</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -231,9 +233,10 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { alignItems: 'center' },
   body: { flex: 1, justifyContent: 'center' },
-  head: { alignItems: 'center', paddingHorizontal: space[6], paddingTop: space[2], paddingBottom: space[3] },
-  titleRow: { minHeight: TOUCH_MIN, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: TYPE_SIZE.headline, ...FONT.bold, letterSpacing: -0.4, textAlign: 'center' },
+  head: { alignItems: 'center', paddingHorizontal: space[6], paddingTop: space[2], paddingBottom: space[3], transform: [{ translateY: -TITLE_LIFT }] },
+  titleRow: { minHeight: TOUCH_MIN, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  arrow: { width: space[6], textAlign: 'right' },
+  title: { fontSize: TYPE_SIZE.headline, ...FONT.bold, letterSpacing: -0.4, textAlign: 'center', flexShrink: 1 },
   stack: { alignSelf: 'center', maxWidth: '100%' },
   // Every name, unseen, at its largest: the column is as wide as the longest, whichever is up.
   sizer: { height: 0, opacity: 0, marginLeft: 30 + space[3] },

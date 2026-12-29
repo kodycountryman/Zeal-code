@@ -1,19 +1,20 @@
 // Focus mode's dial (Phase 58): a glass face you drag to change the value, inside a ring
-// with a piece for every set. Tapping a finished piece unlogs it, tapping the number types
-// it, and during rest the ring is one line that drains with the clock.
+// with a piece for every set. Tapping a finished piece unlogs it, tapping the number opens
+// its wheel, and during rest the ring is one line that drains with the clock.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { InputAccessoryView, Keyboard, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import * as Haptics from 'expo-haptics';
 import { GlassView } from '@/modules/zeal-glass-view/src';
 import { PlatformIcon } from '@/components/PlatformIcon';
+import WheelPicker from '@/components/WheelPicker';
 import { PartnerRestTime } from '@/components/PartnerRestPill';
 import { useZealTheme } from '@/context/AppContext';
 import { pieceAt, ringPieces, stepValue } from '@/services/dialFocus';
 import { black, white, withAlpha } from '@/theme/color';
-import { circle, space, TOUCH_MIN } from '@/theme/shape';
+import { circle, space } from '@/theme/shape';
 import { FONT, TYPE_SIZE } from '@/theme/type';
 
 /** Points of drag for one step of the value. */
@@ -28,8 +29,6 @@ const FACE = 244 / 300;
 const RING_R = 141;
 const RING_W = 9;
 const RING_LENGTH = 2 * Math.PI * RING_R;
-/** The bar above the number pad that closes it. */
-const KEYS_ID = 'focus-dial-keys';
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 export interface Stepper {
@@ -38,6 +37,8 @@ export interface Stepper {
   values: number[];
   value: number;
   onChange: (v: number) => void;
+  /** How the wheel writes a value, when it isn't the plain number. */
+  format?: (v: number) => string;
 }
 
 /** Drag up or down to step through `stepper.values`, with a short glide after a flick. */
@@ -104,7 +105,8 @@ export function useStepDrag(stepper: Stepper | null) {
       });
   }, [stop]);
 
-  return { gesture, shift };
+  // With nothing to step (the wheel is open) it must not take the finger from the wheel.
+  return { gesture: gesture.enabled(!!stepper), shift };
 }
 
 export interface DialPiece {
@@ -163,23 +165,19 @@ function arc(start: number, end: number): string {
 
 export default function SetDial({ size, accent, units, face, stepper, onUndoPiece, timer }: Props) {
   const { colors, isDark } = useZealTheme();
-  // What has been typed into the number; null while it's just showing.
-  const [typed, setTyped] = useState<string | null>(null);
-  const typedRef = useRef<string | null>(null);
-  typedRef.current = typed;
-  useEffect(() => { setTyped(null); }, [stepper?.key]);
-  const typing = typed !== null && !!stepper;
-  const drag = useStepDrag(typing ? null : stepper);
-  const startTyping = () => { if (stepper && face.kind === 'value') setTyped(''); };
-  const finishTyping = () => {
-    const n = Number((typedRef.current ?? '').replace(',', '.'));
-    if (stepper && typedRef.current && Number.isFinite(n) && n >= 0) {
-      const whole = stepper.values.every(Number.isInteger);
-      const next = Math.min(9999, whole ? Math.round(n) : Math.round(n * 10) / 10);
-      if (next !== stepper.value) stepper.onChange(next);
-    }
-    typedRef.current = null;
-    setTyped(null);
+  // The number's wheel, open in place of the number.
+  const [picking, setPicking] = useState(false);
+  useEffect(() => { setPicking(false); }, [stepper?.key]);
+  const wheel = picking && face.kind === 'value' && !!stepper;
+  const drag = useStepDrag(wheel ? null : stepper);
+  // The same list while the set is the same: a new one would snap the wheel back mid-scroll.
+  const steps = stepper?.values ?? [];
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const wheelValues = useMemo(() => steps, [stepper?.key, steps.length, steps[0], steps[steps.length - 1]]);
+  const toggleWheel = () => {
+    if (!stepper || face.kind !== 'value') return;
+    if (Platform.OS !== 'web') void Haptics.selectionAsync();
+    setPicking((v) => !v);
   };
   const pieces = useMemo(() => ringPieces(units.map((u) => u.map((p) => p.key))), [units]);
   const byKey = new Map(units.flat().map((p) => [p.key, p]));
@@ -191,10 +189,10 @@ export default function SetDial({ size, accent, units, face, stepper, onUndoPiec
     .runOnJS(true)
     .maxDistance(12)
     .onEnd((e, ok) => {
-      if (!ok || typing) return;
+      if (!ok) return;
       const key = timer ? null : pieceAt(pieces, e.x, e.y, size);
       if (key) { if (byKey.get(key)?.done) onUndoPiece(key); return; }
-      startTyping();
+      toggleWheel();
     });
 
   const step = (n: number) => {
@@ -203,7 +201,7 @@ export default function SetDial({ size, accent, units, face, stepper, onUndoPiec
     if (next !== stepper.value) stepper.onChange(next);
   };
   const lastDone = [...units.flat()].reverse().find((p) => p.done);
-  const spoken = face.kind === 'value' ? `${face.text} ${face.unit}. Swipe up or down to change, or double tap to type.`
+  const spoken = face.kind === 'value' ? `${face.text} ${face.unit}. Swipe up or down to change, or double tap for the wheel.`
     : face.kind === 'rest' ? `Resting, ${face.clock}`
     : face.label;
   // Big numbers shrink with the dial, and again when they run long.
@@ -215,7 +213,7 @@ export default function SetDial({ size, accent, units, face, stepper, onUndoPiec
     <GestureDetector gesture={Gesture.Exclusive(drag.gesture, tap)}>
       <View
         style={{ width: size, height: size }}
-        accessible={!typing}
+        accessible={!wheel}
         accessibilityRole={stepper ? 'adjustable' : 'summary'}
         accessibilityLabel={spoken}
         accessibilityActions={[
@@ -227,7 +225,7 @@ export default function SetDial({ size, accent, units, face, stepper, onUndoPiec
           if (e.nativeEvent.actionName === 'decrement') step(-1);
           if (e.nativeEvent.actionName === 'undo' && lastDone) onUndoPiece(lastDone.key);
         }}
-        onAccessibilityTap={stepper ? startTyping : undefined}
+        onAccessibilityTap={stepper ? toggleWheel : undefined}
         testID="walkthrough-dial"
       >
         <Svg width={size} height={size} viewBox="0 0 300 300">
@@ -245,27 +243,24 @@ export default function SetDial({ size, accent, units, face, stepper, onUndoPiec
             );
           })}
         </Svg>
-        <View style={styles.faceSlot} pointerEvents={typing ? 'box-none' : 'none'}>
+        <View style={styles.faceSlot} pointerEvents={wheel ? 'box-none' : 'none'}>
           <View style={[styles.face, circle(faceSize), { borderColor: isDark ? white(0.14) : black(0.06) }]}>
             {/* The glass is round itself: a square one clipped to a circle shows flat edges top and bottom. */}
             <GlassView intensity={isDark ? 40 : 30} tint={isDark ? 'dark' : 'light'} style={[StyleSheet.absoluteFill, { borderRadius: faceSize / 2 }]} />
             <View style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(accent, isDark ? 0.18 : 0.1) }]} />
             {face.kind === 'value' ? (
               <View style={[styles.center, { transform: [{ translateY: -drag.shift * 20 }] }]}>
-                {typing ? (
-                  <TextInput
-                    autoFocus
-                    value={typed ?? ''}
-                    onChangeText={(t) => setTyped(t.replace(/[^0-9.,]/g, '').slice(0, 5))}
-                    onBlur={finishTyping}
-                    onSubmitEditing={finishTyping}
-                    keyboardType="decimal-pad"
-                    keyboardAppearance={isDark ? 'dark' : 'light'}
-                    placeholder={String(stepper?.value ?? '')}
-                    placeholderTextColor={colors.textMuted}
-                    inputAccessoryViewID={Platform.OS === 'ios' ? KEYS_ID : undefined}
-                    style={[styles.number, styles.input, { color: colors.text, fontSize: numberSize, width: faceSize * 0.84 }]}
-                    testID="walkthrough-dial-input"
+                {wheel && stepper ? (
+                  <WheelPicker
+                    key={stepper.key}
+                    values={wheelValues}
+                    selectedValue={stepper.value}
+                    onValueChange={stepper.onChange}
+                    formatValue={stepper.format}
+                    width={faceSize * 0.84}
+                    itemHeight={Math.round(faceSize / 4)}
+                    selectedFontSize={small || long ? TYPE_SIZE.timer : TYPE_SIZE.countdown}
+                    textColor={colors.text}
                   />
                 ) : (
                   <Text style={[styles.number, { color: colors.text, fontSize: numberSize }]} numberOfLines={1} testID="walkthrough-dial-value">{face.text}</Text>
@@ -286,15 +281,6 @@ export default function SetDial({ size, accent, units, face, stepper, onUndoPiec
             )}
           </View>
         </View>
-        {typing && Platform.OS === 'ios' ? (
-          <InputAccessoryView nativeID={KEYS_ID}>
-            <View style={[styles.keysBar, { backgroundColor: colors.card }]}>
-              <TouchableOpacity onPress={() => Keyboard.dismiss()} style={styles.keysDone} accessibilityRole="button">
-                <Text style={[styles.keysText, { color: colors.text }]}>Done</Text>
-              </TouchableOpacity>
-            </View>
-          </InputAccessoryView>
-        ) : null}
       </View>
     </GestureDetector>
   );
@@ -307,9 +293,5 @@ const styles = StyleSheet.create({
   number: { ...FONT.semibold, fontVariant: ['tabular-nums'], letterSpacing: -2 },
   unit: { fontSize: TYPE_SIZE.body, ...FONT.regular },
   clock: { ...FONT.semibold, fontVariant: ['tabular-nums'], letterSpacing: -1 },
-  input: { textAlign: 'center', padding: 0 },
-  keysBar: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: space[3] },
-  keysDone: { minWidth: 64, height: TOUCH_MIN, alignItems: 'center', justifyContent: 'center' },
-  keysText: { fontSize: TYPE_SIZE.callout, ...FONT.semibold },
   doneLabel: { fontSize: TYPE_SIZE.title3, ...FONT.semibold, textAlign: 'center', marginTop: space[2] },
 });

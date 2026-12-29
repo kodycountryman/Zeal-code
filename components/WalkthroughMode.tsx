@@ -479,7 +479,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
 
     const editing = face.kind === 'value' ? target : null;
     const amountStepper = editing
-      ? { key: `${editing.key}:amount`, values: amounts, value: editing.reps, onChange: (v: number) => tracking.updateSetLog(editing.exercise.id, editing.setIndex, 'reps', v) }
+      ? { key: `${editing.key}:amount`, values: amounts, value: editing.reps, format: metric === 'hold' ? formatClock : undefined, onChange: (v: number) => tracking.updateSetLog(editing.exercise.id, editing.setIndex, 'reps', v) }
       : null;
     const stepper = editing?.showWeight
       ? { key: `${editing.key}:weight`, values: pounds, value: editing.weight, onChange: editWeight }
