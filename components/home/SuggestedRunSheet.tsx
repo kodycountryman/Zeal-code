@@ -24,7 +24,7 @@ const ago = (days: number) => (days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : 
 
 export default function SuggestedRunSheet({ visible, onClose, legDay, onGo, onStartPlan }: Props) {
   const { colors } = useZealTheme();
-  const { sides } = useAppContext();
+  const { sides, fitnessLevel } = useAppContext();
   const { preferences: { units } } = useRun();
   const today = useToday();
   const suggested = useSuggestedRun(legDay);
@@ -62,7 +62,9 @@ export default function SuggestedRunSheet({ visible, onClose, legDay, onGo, onSt
         <Row label="Last run" value={lastRun ? `${ago(daysBetween(lastRun.date, today))}, ${distanceText(lastRun.meters, units)}` : 'None yet'} />
         {usualMeters !== null
           ? <Row label="Your usual run" value={distanceText(usualMeters, units)} />
-          : <Row label="Runs a week" value={sides.runsNow && !lastRun ? RUNS_NOW_LABEL[sides.runsNow] : 'None lately'} />}
+          : lastRun ? <Row label="Your usual run" value="None lately" />
+          : sides.runsNow ? <Row label="Running now" value={RUNS_NOW_LABEL[sides.runsNow]} />
+          : <Row label="Your level" value={fitnessLevel.charAt(0).toUpperCase() + fitnessLevel.slice(1)} />}
         {legDay ? <Row label="Workout today" value="Legs, so it stays easy" /> : null}
       </Section>
       <Section title="Change It">

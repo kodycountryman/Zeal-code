@@ -1360,6 +1360,26 @@ Done when:
 - [ ] Seen on the owner's phone (dial drag and haptics)
 - [ ] Not yet seen running: circuits of four or more, holds and distance, the Finish screen with cardio, EMOM
 
+### Phase 59: Lift, run or both (owner-promoted 2026-12-29)
+
+Built on the branch `lift-run-both`, not seen in the simulator yet. How it works and what to look at: [docs/lift-run-both.md](lift-run-both.md).
+
+Owner decisions (2026-12-29): one Lift, Run or Both switch; asked at sign-up in one tap; people already here start on Both; for Run, lifting stays on Home as a small line; for Both, the workout and the run are the same size with the workout on top; a runner with no plan gets a run for today; nothing about the tabs changes. On a day with only a run, the run is on top.
+
+Done when:
+- [x] The pick is saved with the profile and syncs; no pick reads as Both and changes nothing else
+- [x] Home's Today card for each pick, with live, done and rest days, in Fun Mode too
+- [x] A run for today from the runs already logged, with why, other lengths, No run today and Start a run plan; Go to Run sets the Run screen up with it
+- [x] Sign-up asks it, with running goals and How often do you run? for runners; the member card carries it
+- [x] The switch at the top of the profile, and the question once on Home for people already here
+- [x] For runners: the daily reminder, welcome sheet, Home tour, Challenges and For you talk about running; where they train is asked at their first workout
+- [x] Starting a plan for the other side moves the switch to Both and says so
+- [x] `npm run audit:sides`, and the other checks no worse than before
+- [ ] Seen in the simulator for each pick, on Dark, Light, a color theme and Fun Mode
+- [ ] Owner sign-off
+
+Later: tapping a coming day to plan a run; Insights and Log Activity opening on running; a running goal in About Me; the reminder's name in Settings; a week of runs on the Pro screen; Fun Mode on a small phone; running answers in Help.
+
 ### Apple Watch before Amazfit? (open question, 2026-12-22)
 The owner chose Amazfit first on 2026-12-18 and that stands. Suggestion to weigh before P3-1 starts: Amazfit suits the owner's own watch, but more iPhone customers are likely to wear an Apple Watch, and it talks to the phone directly with no cloud step. Both use the same plan and log contract, so P3-0 work is not wasted either way.
 

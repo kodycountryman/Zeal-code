@@ -832,7 +832,6 @@ export default function HomeScreen() {
     }
 
     const parts = arrangeToday({ side, lift: mode === 'rest' && eventTitle ? 'event' : mode, run: runState });
-    // On top of a run that is due, "Race day" or "No lifting today" would say the same thing twice.
     return parts.map((b): TodayPart => {
       if (b.what === 'rest') {
         const tomorrow = [
