@@ -1351,7 +1351,7 @@ Done when:
 - [x] During rest the ring drains with the clock, with minus and plus 15 seconds, Undo and Skip rest; a Next line above the buttons edits the next weight and reps (owner, 2026-12-28)
 - [x] Tap the number on the dial for its wheel; dragging still works. The exercise name is centred, the arrow not counted (owner, 2026-12-28)
 - [x] Owner fix, 2026-12-29: hitting the reps on every set moves the next weight up a step; the exercise card's numbers come from the same calculator, and a tap on a graph day shows its sets
-- [x] Bottom bar: View, Stop, Swap (Undo while resting) and a half-width Log set or Skip rest; titles in simple mode, icons alone in advanced, Back included (owner, 2026-12-29)
+- [x] View top right. Along the bottom, Stop and Swap (Undo while resting) as their own round glass buttons, and a wide Log set or Skip rest; titles in simple mode, icons alone in advanced, Back and View included (owner, 2026-12-29)
 - [x] History graph keeps your first ever day, then the four most recent
 - [x] Supersets list both names; tap one to do it first; rest comes after the round
 - [x] Dots above Log set, scrubbable; no up-next line

@@ -574,8 +574,6 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
       onSwap: canSwap && !allDone ? swap : undefined,
       swapRef,
       simple,
-      onView: onClose,
-      viewRef: closeRef,
       undoing,
       note,
       reps: amountStepper && editing?.showWeight
@@ -603,7 +601,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
         paddingBottom: Math.max(insets.bottom, 12) + space[3],
       }]}>
         <WorkoutBackdrop color={accent} />
-        {/* ── Header: Back or Adjust, and elapsed time ── */}
+        {/* ── Header: Back or Adjust, elapsed time, and View top right ── */}
         <View style={styles.header}>
           {plain ? (
             <View style={styles.headerLeft}>
@@ -660,10 +658,10 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
           ) : null}
           {/* Elapsed, no pill around it. */}
           <ElapsedClock color={colors.textSecondary} />
-          <View ref={showDial ? undefined : closeRef} collapsable={false} style={plain ? styles.headerRight : undefined}>
-          {showDial ? null : isGlassButtonAvailable ? (
+          <View ref={closeRef} collapsable={false} style={plain ? styles.headerRight : undefined}>
+          {isGlassButtonAvailable ? (
             <GlassButton
-              title="View"
+              title={simple || !plain ? 'View' : undefined}
               symbol="checklist"
               kind="secondary"
               size="small"
@@ -680,7 +678,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
               accessibilityLabel="Back to list"
             >
               <PlatformIcon name="list-checks" size={15} color={colors.textSecondary} />
-              <Text style={[styles.listBtnText, { color: colors.textSecondary }]}>View</Text>
+              {simple || !plain ? <Text style={[styles.listBtnText, { color: colors.textSecondary }]}>View</Text> : null}
             </TouchableOpacity>
           )}
           </View>

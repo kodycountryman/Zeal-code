@@ -1,5 +1,5 @@
 // The Focus screen under its header (Phase 58): name (or the superset's names), the dial,
-// reps, the exercise dots, what's next during rest, and the bottom bar. Adding sets stays
+// reps, the exercise dots, what's next during rest, and the bottom buttons. Adding sets stays
 // in the list.
 // It only draws; WalkthroughMode owns what the sets are and what the buttons do.
 import React, { useState } from 'react';
@@ -21,8 +21,8 @@ const DIAL_MIN = 168;
 /** The line under the dial and the reps row, which the dial must leave room for. */
 const UNDER_H = 24;
 const REPS_H = 62;
-/** One button in the bottom bar. */
-const BAR_ITEM_H = 56;
+/** The bottom buttons: round ones, and Log set as tall as they are. */
+const BUTTON_H = 64;
 /** The name sits this far above its place, without moving the dial. */
 const TITLE_LIFT = space[3] / 2;
 /** Kept free above the buttons for "Next", so nothing moves when a rest starts. */
@@ -49,11 +49,8 @@ export interface DialFocusProps {
   dial: { units: DialPiece[][]; face: DialFace; stepper: Stepper | null; onUndoPiece: (key: string) => void; timer: { endsAt: number; total: number } | null };
   /** What comes after this rest; tapping it (when it can be) changes its weight and reps. */
   next: { text: string; onPress?: () => void } | null;
-  /** Titles under the bar's icons; advanced mode shows icons alone. */
+  /** Titles with the icons; advanced mode shows icons alone. */
   simple: boolean;
-  /** Back to every exercise. */
-  onView: () => void;
-  viewRef?: React.Ref<View>;
   onStop?: () => void;
   onSwap?: () => void;
   swapRef?: React.Ref<View>;
@@ -95,9 +92,10 @@ export default function DialFocus(p: DialFocusProps) {
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.pillShape, { backgroundColor: isDark ? white(0.05) : white(0.6), borderColor: isDark ? white(0.14) : black(0.08), borderWidth: StyleSheet.hairlineWidth }]} />
     </>
   );
-  // Kept in its place and dimmed when there's nothing to do, so the bar never shifts under a thumb.
-  const barItem = (icon: AppIconName, title: string, spoken: string, testID: string, onPress?: () => void) => (
-    <TouchableOpacity onPress={onPress} disabled={!onPress} style={[styles.item, !onPress && styles.off]} activeOpacity={0.5} testID={testID} accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ disabled: !onPress }}>
+  // Kept in its place and dimmed when there's nothing to do, so nothing shifts under a thumb.
+  const roundButton = (icon: AppIconName, title: string, spoken: string, testID: string, onPress?: () => void) => (
+    <TouchableOpacity onPress={onPress} disabled={!onPress} style={[styles.round, !onPress && styles.off]} activeOpacity={0.6} testID={testID} accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ disabled: !onPress }}>
+      {glass}
       <PlatformIcon name={icon} size={p.simple ? 20 : 24} color={colors.text} fill={icon === 'stop' ? colors.text : undefined} strokeWidth={2.2} />
       {p.simple ? <Text style={[styles.itemText, { color: colors.text }]} numberOfLines={1}>{title}</Text> : null}
     </TouchableOpacity>
@@ -211,22 +209,16 @@ export default function DialFocus(p: DialFocusProps) {
         ) : null}
       </View>
 
-      <View style={styles.bar}>
-        {glass}
-        <View ref={p.viewRef} collapsable={false} style={styles.slot}>
-          {barItem('list-checks', 'View', 'View all exercises', 'walkthrough-close', p.onView)}
-        </View>
-        <View style={styles.slot}>
-          {barItem('stop', 'Stop', 'End workout', 'walkthrough-stop', p.onStop)}
-        </View>
-        <View ref={p.swapRef} collapsable={false} style={styles.slot}>
+      <View style={styles.actions}>
+        {roundButton('stop', 'Stop', 'End workout', 'walkthrough-stop', p.onStop)}
+        <View ref={p.swapRef} collapsable={false}>
           {p.undoing
-            ? barItem('undo', 'Undo', p.undoLabel ?? 'Undo set', 'walkthrough-undo-set', p.onUndo)
-            : barItem('swap', 'Swap', `Swap ${p.title}`, 'walkthrough-swap', p.onSwap)}
+            ? roundButton('undo', 'Undo', p.undoLabel ?? 'Undo set', 'walkthrough-undo-set', p.onUndo)
+            : roundButton('swap', 'Swap', `Swap ${p.title}`, 'walkthrough-swap', p.onSwap)}
         </View>
-        <View ref={p.primaryRef} collapsable={false} style={styles.wide}>
+        <View ref={p.primaryRef} collapsable={false} style={styles.flex}>
           {p.primary ? (
-            <TouchableOpacity onPress={p.primary.onPress} style={[styles.item, styles.primary, { backgroundColor: p.accent }]} activeOpacity={0.85} testID={p.primary.testID} accessibilityRole="button" accessibilityLabel={p.primary.spoken ?? p.primary.label}>
+            <TouchableOpacity onPress={p.primary.onPress} style={[styles.primary, { backgroundColor: p.accent }]} activeOpacity={0.85} testID={p.primary.testID} accessibilityRole="button" accessibilityLabel={p.primary.spoken ?? p.primary.label}>
               <PlatformIcon name={p.primary.icon} size={p.simple ? 22 : 28} color={WHITE} strokeWidth={3} />
               {p.simple ? <Text style={styles.primaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{p.primary.label}</Text> : null}
             </TouchableOpacity>
@@ -271,13 +263,10 @@ const styles = StyleSheet.create({
   nextText: { fontSize: TYPE_SIZE.body, ...FONT.medium },
   nextValue: { ...FONT.semibold, fontVariant: ['tabular-nums'] },
   pillShape: { borderRadius: radius.pill },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: space[1], marginHorizontal: space[3], padding: space[2] - 2, borderRadius: radius.pill },
-  slot: { flex: 1 },
-  // Half the bar: the thing you came to tap.
-  wide: { flex: 3 },
-  item: { height: BAR_ITEM_H, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[4] },
+  round: { ...circle(BUTTON_H), alignItems: 'center', justifyContent: 'center', gap: 2 },
   off: { opacity: 0.3 },
   itemText: { fontSize: TYPE_SIZE.mini, ...FONT.semibold },
-  primary: { paddingHorizontal: space[2] },
-  primaryText: { color: WHITE, fontSize: TYPE_SIZE.footnote, ...FONT.bold },
+  primary: { height: BUTTON_H, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[2], paddingHorizontal: space[2] },
+  primaryText: { color: WHITE, fontSize: TYPE_SIZE.heading, ...FONT.bold, letterSpacing: -0.3, flexShrink: 1 },
 });
