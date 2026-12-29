@@ -446,6 +446,8 @@ export interface ProfileSettings {
   workoutGoal?: string | null;
   goalFinish?: boolean;
   focusAreas?: string[];
+  /** Lift, run or both (services/sides). Settings saved before it existed have none. */
+  sides?: unknown;
   specialLifeCase?: string;
   specialLifeCaseDetail?: string;
   activityLevel?: string;

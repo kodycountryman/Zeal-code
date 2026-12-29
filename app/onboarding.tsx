@@ -21,7 +21,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import BrandButton from '@/components/ui/BrandButton';
 import { Face, SHORT_SCREEN, TallCard, WideCard, type CardField } from '@/components/onboarding/MemberCard';
-import { FIRST_WEIGHTS, FLAT, MOST_BEATS, READY, beats, goalShape, levelShape, setupShape } from '@/components/onboarding/lineShapes';
+import { FIRST_WEIGHTS, FLAT, MOST_BEATS, beats, goalShape, levelShape, readyShape, runningGoalShape, runsNowShape, setupShape, sideShape } from '@/components/onboarding/lineShapes';
 import { useAppContext } from '@/context/AppContext';
 import type { FitnessLevel, Sex } from '@/context/AppContext';
 import WheelPicker from '@/components/WheelPicker';
@@ -30,6 +30,10 @@ import { EQUIPMENT_SETUP_OPTIONS, type EquipmentSetupKey } from '@/mocks/equipme
 import { signUpEquipment } from '@/services/equipment';
 import { TILES, TILE_GROUPS, exerciseCount, tileDetail, tileOn, toggleTile } from '@/services/gyms';
 import { TRAINING_GOAL_KEYS, type TrainingGoal as Goal } from '@/constants/fitnessGoals';
+import {
+  RUNNING_GOAL_KEYS, RUNNING_GOAL_NOTE, RUNS_NOW, RUNS_NOW_LABEL, RUNS_NOW_SHORT, SIDES, SIDE_LABEL, SIDE_NOTE, SIDE_TITLE,
+  type RunningGoal, type RunsNow, type Side,
+} from '@/constants/sides';
 import { goalEffect } from '@/services/goalRules';
 import { saveAvatarPhoto } from '@/services/avatarPhoto';
 import { askChoice, notice } from '@/services/confirm';
@@ -43,8 +47,11 @@ import { PROFILE_SETUP_KEY } from '@/components/home/FinishProfileCard';
 // ─────────────────────────────────────────────────────────────────
 // Onboarding: five questions, then Home. "Your card at sunrise".
 //
-//   1 Name (+ a photo, optional)   2 Goal   3 Experience
+//   1 Name (+ a photo, optional)   2 Lift, run or both, then the goal   3 Experience
 //   4 Sex and weight (can be skipped)   5 Where you train (+ Anything missing?)
+//
+// Someone who only runs gets four: a running goal in 2, and How often do you run? as 4. Where they train is asked
+// the first time they start a workout.
 //
 // A member card (components/onboarding) stays at the top and fills in as you
 // answer. A glowing line runs across it: your name gives it a heartbeat, your
@@ -78,9 +85,15 @@ const SEXES: { key: Sex; label: string }[] = [
 const POUNDS = Array.from({ length: 321 }, (_, i) => i + 80);
 
 const STEPS = ['name', 'goal', 'level', 'body', 'setup'] as const;
-type Step = typeof STEPS[number] | 'photo' | 'gear';
+const RUN_STEPS = ['name', 'goal', 'level', 'runs'] as const;
+type Question = typeof STEPS[number] | typeof RUN_STEPS[number];
+type Step = Question | 'photo' | 'side' | 'gear';
 /** The question each extra page belongs to. */
-const PART_OF: Partial<Record<Step, typeof STEPS[number]>> = { photo: 'name', gear: 'setup' };
+const PART_OF: Partial<Record<Step, Question>> = { photo: 'name', side: 'goal', gear: 'setup' };
+const RUNS_NOTE: Record<RunsNow, string> = { none: 'Starts with run and walk', some: 'Starts around 2 miles', often: 'Starts around 3 miles' };
+const FIRST_NOTE: Record<Side, string> = { lift: 'Your first workout is ready.', run: 'Your first run is ready.', both: 'Your first workout and your first run are ready.' };
+/** Lift, run or both moves on by itself, once the card has shown the answer. */
+const SIDE_PAUSE = 450;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** "Trains at" on the card, where the answer's own name wouldn't read as a place. */
 const PLACE: Partial<Record<EquipmentSetupKey, string>> = { bodyweight: 'Anywhere' };
@@ -95,7 +108,10 @@ export default function OnboardingScreen() {
   const [name, setName] = useState(ctx.googlePrefill?.name ?? '');
   // Kept aside until the end: saving it now would replace the photo of a profile this person may still go back to.
   const [photo, setPhoto] = useState<string | null>(ctx.googlePrefill?.photoUri ?? null);
+  const [side, setSide] = useState<Side | null>(null);
   const [goal, setGoal] = useState<Goal | null>(null);
+  const [runGoal, setRunGoal] = useState<RunningGoal | null>(null);
+  const [runsNow, setRunsNow] = useState<RunsNow | null>(null);
   const [level, setLevel] = useState<FitnessLevel | null>(null);
   const [sex, setSex] = useState<Sex | null>(null);
   const [weight, setWeight] = useState(150);
@@ -111,8 +127,10 @@ export default function OnboardingScreen() {
   const readyAnim = useRef(new Animated.Value(0)).current;
   const slideDir = useRef(1);
 
-  // Progress counts the five questions; the photo and the equipment list belong to theirs.
-  const stepNumber = STEPS.indexOf(PART_OF[step] ?? (step as typeof STEPS[number])) + 1;
+  // Progress counts the questions; the photo, the side and the equipment list belong to theirs.
+  const runner = side === 'run';
+  const questions: readonly Question[] = runner ? RUN_STEPS : STEPS;
+  const stepNumber = questions.indexOf(PART_OF[step] ?? (step as Question)) + 1;
   const firstName = name.trim().split(/\s+/)[0] ?? '';
   const called = firstName.length > 0 && firstName.length <= 14 ? firstName : null;
 
@@ -127,25 +145,29 @@ export default function OnboardingScreen() {
     switch (step) {
       case 'name': return beats(letters);
       case 'photo': return FLAT;
-      case 'goal': return goal ? goalShape(goal) : FLAT;
+      case 'side': return side ? sideShape(side) : FLAT;
+      case 'goal': return runner ? (runGoal ? runningGoalShape(runGoal) : FLAT) : goal ? goalShape(goal) : FLAT;
       case 'level': return level ? levelShape(level) : FLAT;
+      case 'runs': return runsNow ? runsNowShape(runsNow) : FLAT;
       case 'body': return FIRST_WEIGHTS;
       case 'setup': return setup ? setupShape(setup) : FLAT;
       case 'gear': return setup ? setupShape(setup) : FLAT;
     }
-  }, [step, letters, goal, level, setup]);
+  }, [step, letters, side, runner, goal, runGoal, level, runsNow, setup]);
 
   const canContinue = useMemo(() => {
     switch (step) {
       case 'name': return name.trim().length > 0;
       case 'photo': return true;
-      case 'goal': return goal !== null;
+      case 'side': return side !== null;
+      case 'goal': return runner ? runGoal !== null : goal !== null;
       case 'level': return level !== null;
+      case 'runs': return runsNow !== null;
       case 'body': return sex !== null;
       case 'setup': return setup !== null;
       case 'gear': return true;
     }
-  }, [step, name, goal, level, sex, setup]);
+  }, [step, name, side, runner, goal, runGoal, level, runsNow, sex, setup]);
 
   const pickPhoto = useCallback(async () => {
     try {
@@ -172,9 +194,11 @@ export default function OnboardingScreen() {
     if (saving) return;
     setSaving(true);
     try {
-      const equipment = signUpEquipment(setup, gear);
+      // Answers given before changing to Run on the way back don't count.
+      const place = runner ? null : setup;
+      const equipment = signUpEquipment(runner ? 'bodyweight' : setup, gear);
 
-      const answered = !bodySkipped && sex !== null;
+      const answered = !runner && !bodySkipped && sex !== null;
       const body = answered ? { sex, weight } : UNANSWERED_BODY;
 
       // Reset any previous user's data before applying this profile.
@@ -190,10 +214,11 @@ export default function OnboardingScreen() {
         weight: body.weight,
         sex: body.sex,
         fitnessLevel: level ?? 'beginner',
-        trainingGoals: [goal ?? 'Build Muscle'],
+        trainingGoals: runner ? [] : [goal ?? 'Build Muscle'],
+        sides: { pick: side ?? 'both', runningGoal: runner ? runGoal : null, runsNow: runner ? runsNow : null, askGym: runner, asked: true },
         workoutStyle: DEFAULT_PROFILE.workoutStyle,
         selectedEquipment: equipment,
-        gymName: setup && setup !== 'bodyweight' ? EQUIPMENT_SETUP_OPTIONS.find((o) => o.key === setup)!.label : null,
+        gymName: place && place !== 'bodyweight' ? EQUIPMENT_SETUP_OPTIONS.find((o) => o.key === place)!.label : null,
         warmUp: true,
         coolDown: true,
         recovery: false,
@@ -214,7 +239,7 @@ export default function OnboardingScreen() {
       setSaving(false);
       void notice('Something went wrong', "We couldn't save your profile. Please try again.");
     }
-  }, [ctx, name, photo, goal, level, sex, weight, bodySkipped, setup, gear, router, saving]);
+  }, [ctx, name, photo, side, runner, goal, runGoal, level, runsNow, sex, weight, bodySkipped, setup, gear, router, saving]);
 
   /** All answered: the sun comes up on the finished card. */
   const showCard = useCallback(() => {
@@ -227,9 +252,11 @@ export default function OnboardingScreen() {
     slideDir.current = 1;
     switch (step) {
       case 'name': Keyboard.dismiss(); setStep('photo'); break;
-      case 'photo': setStep('goal'); break;
+      case 'photo': setStep('side'); break;
+      case 'side': setStep('goal'); break;
       case 'goal': setStep('level'); break;
-      case 'level': setStep('body'); break;
+      case 'level': setStep(runner ? 'runs' : 'body'); break;
+      case 'runs': showCard(); break;
       case 'body': setBodySkipped(false); setStep('setup'); break;
       case 'setup':
         if (setup === 'bodyweight') showCard();
@@ -237,14 +264,27 @@ export default function OnboardingScreen() {
         break;
       case 'gear': showCard(); break;
     }
-  }, [step, setup, showCard]);
+  }, [step, runner, setup, showCard]);
+
+  const pauseRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelPause = () => { if (pauseRef.current) clearTimeout(pauseRef.current); };
+  useEffect(() => cancelPause, []);
+  /** One tap: the card shows the answer, then the goals for it slide in. */
+  const pickSide = useCallback((picked: Side) => {
+    setSide(picked);
+    cancelPause();
+    pauseRef.current = setTimeout(() => { slideDir.current = 1; setStep('goal'); }, SIDE_PAUSE);
+  }, []);
 
   const goBack = useCallback(() => {
+    cancelPause();
     slideDir.current = -1;
     switch (step) {
       case 'photo': setStep('name'); break;
-      case 'goal': setStep('photo'); break;
+      case 'side': setStep('photo'); break;
+      case 'goal': setStep('side'); break;
       case 'level': setStep('goal'); break;
+      case 'runs':
       case 'body': setStep('level'); break;
       case 'setup': setStep('body'); break;
       case 'gear': setStep('setup'); break;
@@ -269,11 +309,12 @@ export default function OnboardingScreen() {
   const levelLabel = LEVELS.find((l) => l.key === level)?.label;
   const setupLabel = setup && (PLACE[setup] ?? EQUIPMENT_SETUP_OPTIONS.find((o) => o.key === setup)?.label);
   const fields: CardField[] = [
-    { label: 'Goal', value: goal, active: step === 'goal' },
+    { label: 'Goal', value: runner ? runGoal : goal, active: step === 'goal' },
     { label: 'Level', value: levelLabel, active: step === 'level' },
-    { label: 'Trains at', value: setupLabel, active: PART_OF[step] === 'setup' || step === 'setup' },
+    runner ? { label: 'Runs now', value: runsNow && RUNS_NOW_SHORT[runsNow], active: step === 'runs' } : { label: 'Trains at', value: setupLabel, active: PART_OF[step] === 'setup' || step === 'setup' },
   ];
-  const light = (stepNumber - 1 + (step === 'photo' ? 0.8 : canContinue ? 0.6 : 0)) / 5.5;
+  const light = (stepNumber - 1 + (step === 'photo' ? 0.8 : step === 'side' ? 0 : canContinue ? 0.6 : 0)) / (questions.length + 0.5);
+  const kind = { value: side && SIDE_TITLE[side], active: step === 'side' };
 
   if (ready) {
     const today = new Date();
@@ -285,14 +326,14 @@ export default function OnboardingScreen() {
             enter={readyAnim}
             card={(room) => (
               <TallCard
-                height={room} name={firstName} photo={photo} shape={READY} from={light}
+                height={room} name={firstName} kind={SIDE_TITLE[side ?? 'both']} photo={photo} shape={readyShape(side ?? 'both')} from={light}
                 fields={[...fields.map((f) => ({ ...f, active: false })), { label: 'Member since', value: `${MONTHS[today.getMonth()]} ${today.getFullYear()}` }]}
               />
             )}
           />
           <Animated.View style={[styles.readyWords, { opacity: readyAnim }]}>
             <Text style={styles.readyTitle} accessibilityRole="header">{called ? `It's yours, ${called}.` : "It's yours."}</Text>
-            <Text style={styles.readyNote}>Your first workout is ready.</Text>
+            <Text style={styles.readyNote}>{FIRST_NOTE[side ?? 'both']}</Text>
           </Animated.View>
           <View style={styles.bottomBar}>
             <BrandButton label="Start Training" onPress={() => void finish()} disabled={saving} testID="onboarding-start" />
@@ -321,11 +362,11 @@ export default function OnboardingScreen() {
           ) : (
             <View style={styles.backBtn} />
           )}
-          <Text style={styles.count} accessibilityLabel={`Question ${stepNumber} of ${STEPS.length}`}>{stepNumber} of {STEPS.length}</Text>
+          <Text style={styles.count} accessibilityLabel={`Question ${stepNumber} of ${questions.length}`}>{stepNumber} of {questions.length}</Text>
         </View>
 
         <View style={styles.card}>
-          <WideCard name={firstName} photo={photo} fields={fields} shape={shape} light={light} />
+          <WideCard name={firstName} kind={kind} photo={photo} fields={fields} shape={shape} light={light} />
         </View>
 
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -340,8 +381,12 @@ export default function OnboardingScreen() {
           >
             {step === 'name' && <NameStep name={name} onChange={setName} onSubmit={() => { if (canContinue) goNext(); }} />}
             {step === 'photo' && <PhotoStep who={called} photo={photo} onPress={() => (photo ? changePhoto() : void pickPhoto())} />}
-            {step === 'goal' && <GoalStep value={goal} onChange={setGoal} />}
+            {step === 'side' && <SideStep value={side} onChange={pickSide} />}
+            {step === 'goal' && (runner
+              ? <GoalStep goals={RUNNING_GOAL_KEYS} value={runGoal} onChange={setRunGoal} note={runGoal ? RUNNING_GOAL_NOTE[runGoal] : 'It shapes the runs you get.'} />
+              : <GoalStep goals={TRAINING_GOAL_KEYS} value={goal} onChange={setGoal} note={goal ? sentence(goalEffect(goal)) : 'It shapes every workout you get.'} />)}
             {step === 'level' && <LevelStep value={level} onChange={setLevel} />}
+            {step === 'runs' && <RunsStep value={runsNow} onChange={setRunsNow} />}
             {step === 'body' && <BodyStep sex={sex} onSex={setSex} weight={weight} onWeight={setWeight} />}
             {step === 'setup' && <SetupStep value={setup} onChange={pickSetup} />}
             {step === 'gear' && <GearStep place={setupLabel ?? ''} rows={gearRows} value={gear} onChange={setGear} />}
@@ -351,7 +396,7 @@ export default function OnboardingScreen() {
             {step === 'photo' && !photo ? (<>
               <BrandButton label="Add a Photo" onPress={() => void pickPhoto()} testID="onboarding-photo" />
               <TextButton label="Skip for Now" onPress={goNext} testID="onboarding-skip-photo" />
-            </>) : (<>
+            </>) : step === 'side' ? null : (<>
               <BrandButton label="Continue" onPress={goNext} disabled={!canContinue} testID="onboarding-continue" />
               {step === 'photo' && <TextButton label="Change Photo" onPress={changePhoto} testID="onboarding-change-photo" />}
               {step === 'body' && <TextButton label="Skip" onPress={skipBody} testID="onboarding-skip-body" />}
@@ -489,16 +534,39 @@ function PhotoStep({ who, photo, onPress }: { who: string | null; photo: string 
 
 const sentence = (words: string) => (words ? `${words[0].toUpperCase()}${words.slice(1)}.` : '');
 
-function GoalStep({ value, onChange }: { value: Goal | null; onChange: (v: Goal) => void }) {
+/** One tap and it moves on, so there is no Continue. */
+function SideStep({ value, onChange }: { value: Side | null; onChange: (v: Side) => void }) {
+  return (
+    <StepPage>
+      <Heading title="Do you lift, run or both?" subtitle="Home follows it. Change it any time." />
+      <Answers>
+        {SIDES.map((s) => <Answer key={s} label={SIDE_LABEL[s]} note={SIDE_NOTE[s]} selected={value === s} onPress={() => onChange(s)} />)}
+      </Answers>
+    </StepPage>
+  );
+}
+
+function RunsStep({ value, onChange }: { value: RunsNow | null; onChange: (v: RunsNow) => void }) {
+  return (
+    <StepPage>
+      <Heading title="How often do you run?" subtitle="It sets your first run." />
+      <Answers>
+        {RUNS_NOW.map((r) => <Answer key={r} label={RUNS_NOW_LABEL[r]} note={RUNS_NOTE[r]} selected={value === r} onPress={() => onChange(r)} />)}
+      </Answers>
+    </StepPage>
+  );
+}
+
+function GoalStep<G extends string>({ goals, value, onChange, note }: { goals: readonly G[]; value: G | null; onChange: (v: G) => void; note: string }) {
   const short = useShortScreen();
   return (
     <StepPage>
       <Heading
         title="What's your main goal?"
-        subtitle={value ? sentence(goalEffect(value)) : 'It shapes every workout you get.'}
+        subtitle={note}
       />
       <ScrollView style={styles.flex} contentContainerStyle={[styles.pills, short && styles.pillsShort]} showsVerticalScrollIndicator={false} alwaysBounceVertical={false}>
-        {TRAINING_GOAL_KEYS.map((g) => <Pill key={g} label={g} selected={value === g} onPress={() => onChange(g)} />)}
+        {goals.map((g) => <Pill key={g} label={g} selected={value === g} onPress={() => onChange(g)} />)}
       </ScrollView>
     </StepPage>
   );

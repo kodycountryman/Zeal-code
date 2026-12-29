@@ -19,7 +19,7 @@ import { FriendsPreview, ScoreRing, DemoSheet } from '@/components/community/Hom
 import { useCommunityEnabled } from '@/services/breakers';
 import Button from '@/components/Button';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
-import { usePlanViewTab } from '@/components/plan/PlanSheets';
+import { usePlanLibraryType, usePlanViewTab } from '@/components/plan/PlanSheets';
 import { todaysSplit } from '@/utils/training';
 import { toSplitChoice } from '@/services/splitCycle';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
@@ -49,6 +49,7 @@ import PlanDayPreviewDrawer from '@/components/drawers/PlanDayPreviewDrawer';
 import RunLogDrawer from '@/components/drawers/RunLogDrawer';
 import DayLogsSheet, { type DayEvent } from '@/components/DayLogsSheet';
 import { METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
+import { formatPace, paceToSecondsPerKm, paceToSecondsPerMile } from '@/services/runTrackingService';
 import type { DayPrescription } from '@/services/planEngine';
 import * as Haptics from 'expo-haptics';
 import { mockBibleVerse } from '@/mocks/homeData';
@@ -56,7 +57,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import PopupCard from '@/components/ui/PopupCard';
 import { PRO_GOLD } from '@/services/proGate';
 import StartAnotherWorkoutSheet from '@/components/StartAnotherWorkoutSheet';
-import { WORKOUT_STYLE_COLORS, WHITE, BLACK, BRAND_ORANGE, white, black } from '@/theme/color';
+import { WORKOUT_STYLE_COLORS, SEMANTIC, WHITE, BLACK, BRAND_ORANGE, white, black } from '@/theme/color';
 import { HOME_FORCE_MODE } from '@/constants/devFlags';
 import { PRO_STYLES_SET } from '@/services/proGate';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
@@ -72,8 +73,18 @@ import GoalCard from '@/components/home/GoalCard';
 import AllActivityDrawer from '@/components/drawers/AllActivityDrawer';
 import MapGlassButton from '@/components/run/MapGlassButton';
 import HeaderStats from '@/components/home/HeaderStats';
-import HomeTodayCard, { type TodayMode, type TodayRunRow } from '@/components/home/HomeTodayCard';
-import { isTrainDay, nextPlannedSession } from '@/services/workoutSession';
+import HomeTodayCard, { type TodayFull, type TodayLine, type TodayMode, type TodayPart } from '@/components/home/HomeTodayCard';
+import { isTrainDay, nextPlannedRun, nextPlannedSession, nextTrainSession } from '@/services/workoutSession';
+import { runStaysSmall, sideShown } from '@/services/sides';
+import { arrangeToday, type RunState } from '@/services/todayLayout';
+import { distanceText, runLine, runName } from '@/services/runSuggestion';
+import { isWalkRun } from '@/services/runWalk';
+import { useRunPick } from '@/services/runPick';
+import { useSuggestedRun } from '@/hooks/useSuggestedRun';
+import SuggestedRunSheet from '@/components/home/SuggestedRunSheet';
+import SidesCard from '@/components/home/SidesCard';
+import { styleTint } from '@/theme/packs';
+import { swatch } from '@/theme/palette';
 import { runLabel } from '@/services/runWorkouts';
 import { useStreak } from '@/hooks/useStreak';
 import OutdoorWorkoutCard from '@/components/OutdoorWorkoutCard';
@@ -115,7 +126,7 @@ function getMuscleGroupsFromSplit(split: string, style: string): string {
 
 
 export default function HomeScreen() {
-  const { colors, accent, isDark } = useZealTheme();
+  const { colors, accent, isDark, look } = useZealTheme();
   const ctx = useAppContext();
   const tracking = useWorkoutTracking();
   const { hasPro, openPaywall, paywallOffer } = useSubscription();
@@ -680,79 +691,176 @@ export default function HomeScreen() {
 
 
 
-  // ── Home's one main card: which state it is in and what it shows ──────────
-  const homeToday = useMemo(() => {
+  // ── Home's one main card: the workout and the run, in the order and size today calls for ──────────
+  const units = run.preferences.units;
+  const side = sideShown(ctx.sides);
+  const legDay = side === 'both' && /leg|lower|glute/i.test(todayPrescription?.session_type ?? effectiveWorkout.split);
+  const suggested = useSuggestedRun(legDay);
+  const [suggestionVisible, setSuggestionVisible] = useState(false);
+  // A run plan, or a hybrid or race plan that keeps its runs among the workouts.
+  const nextPlanRun = useMemo(
+    () => (ctx.activeRunPlan ? nextPlannedSession(ctx.runPlanSchedule, todayDateStr) : null) ?? nextPlannedRun(ctx.planSchedule, todayDateStr),
+    [ctx.activeRunPlan, ctx.runPlanSchedule, ctx.planSchedule, todayDateStr],
+  );
+  const hasRunPlan = !!ctx.activeRunPlan || !!nextPlanRun || todayPrescription?.activity_type === 'run';
+  const runSmall = runStaysSmall(ctx.sides, run.runHistory.length > 0, hasRunPlan);
+
+  const todayParts = useMemo<TodayPart[]>(() => {
     const forced: TodayMode | null = __DEV__ ? HOME_FORCE_MODE : null;
+    const dayName = (date: string, style: 'short' | 'long') => {
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      if (date === getLocalDateStr(tomorrow)) return style === 'long' ? 'Tomorrow' : 'tomorrow';
+      const dow = new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: style });
+      return style === 'long' ? dow : `next ${dow}`;
+    };
+
+    // ── Lifting ──
     const mode: TodayMode = forced ?? (tracking.isWorkoutActive
       ? 'progress'
       : hasTodayWorkout
         ? 'done'
         : todayPrescription && !isTrainDay(todayPrescription) ? 'rest' : 'ready');
-    const styleName = tracking.currentGeneratedWorkout?.style ?? effectiveWorkout.style;
-    const formatMatch = workoutTitle.match(/\(([^)]+)\)/);
-
-    const nextDay = nextPlannedSession(ctx.planSchedule, todayDateStr);
-    let next: { when: string; what: string } | null = null;
-    if (nextDay) {
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      const isTomorrow = nextDay.date === getLocalDateStr(tomorrow);
-      const dow = new Date(`${nextDay.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long' });
-      next = { when: isTomorrow ? 'Tomorrow' : dow, what: `${nextDay.session_type}, ${nextDay.target_duration} min` };
-    }
-
-    // The run block: today's run, or one quiet line saying when the next one is.
-    // A hybrid or race plan keeps its runs in the workout plan.
     const planRun = todayPrescription?.activity_type === 'run' ? todayPrescription : null;
+    const eventTitle = !planRun ? todayPrescription?.event_milestone : undefined;
+    const styleTintNow = styleTint(look, accent, WORKOUT_STYLE_COLORS[tracking.currentGeneratedWorkout?.style ?? effectiveWorkout.style]);
+    const splitOf = (name: string) => name.match(/\(([^)]+)\)/)?.[1] ?? name.trim();
+    const nextLift = nextTrainSession(ctx.planSchedule, todayDateStr);
+    const lifted = latestTodayLog
+      ? { name: latestTodayLog.workoutName, minutes: latestTodayLog.duration, volume: latestTodayLog.totalVolume, prs: latestTodayLog.prsHit }
+      : { name: 'Push', minutes: 52, volume: 9400, prs: 1 };
+    const goTrain = () => router.push('/train?mode=workout');
+    const liftLine: TodayLine = {
+      key: 'lift',
+      testID: 'home-today-lift-row',
+      done: mode === 'done',
+      onPress: mode === 'done' ? handleViewTodayLog : goTrain,
+      text: mode === 'done' ? `${splitOf(lifted.name)} done, ${minutesLabel(lifted.minutes)}`
+        : mode === 'rest' ? ['No lifting today', nextLift ? `${dayName(nextLift.date, 'short')}, ${nextLift.session_type}` : ''].filter(Boolean).join(' · ')
+        : todayPrescription ? `${splitOf(workoutTitle)} today, ${workoutDuration}`
+        : 'Start a workout',
+    };
+    const liftFull: TodayFull = {
+      key: 'lift',
+      testID: 'home-today',
+      tint: mode === 'rest' ? swatch.iosGreen : styleTintNow,
+      done: mode === 'done',
+      clock: mode === 'progress',
+      title: mode === 'done' ? `${splitOf(lifted.name)} done`
+        : mode === 'rest' ? eventTitle ?? (planRun ? 'No lifting today' : 'Rest day')
+        : splitOf(workoutTitle),
+      line: mode === 'done'
+        ? [minutesLabel(lifted.minutes), lifted.volume > 0 ? `${Math.round(lifted.volume).toLocaleString()} lb` : '', lifted.prs > 0 ? `${lifted.prs} PR${lifted.prs === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')
+        : mode === 'rest' ? (nextLift ? `${dayName(nextLift.date, 'long')}: ${nextLift.session_type}, ${nextLift.target_duration} min` : undefined)
+        : [workoutDuration, exerciseCount ? `${exerciseCount} exercises` : ''].filter(Boolean).join(' · '),
+      action: mode === 'ready' ? { label: 'Start Workout', onPress: () => router.push('/train?mode=workout&start=1') }
+        : mode === 'progress' ? { label: 'Resume Workout', onPress: goTrain } : undefined,
+      onView: mode === 'done' ? handleViewTodayLog : mode === 'rest' ? undefined : handlePreviewPress,
+    };
+
+    // ── Running: a plan's run, then a suggested one ──
     const ownRun = todayRunPrescription && !todayRunPrescription.is_rest && (todayRunPrescription.activity_type === 'run' || todayRunPrescription.activity_type === 'cross_train') ? todayRunPrescription : null;
     const dueRun = ownRun ?? planRun;
-    let runRow: TodayRunRow;
-    const startRun = () => router.push('/run');
-    const miles = (m: number) => (run.preferences.units === 'metric' ? `${(m / 1000).toFixed(1)} km` : `${(m / 1609.344).toFixed(1)} mi`);
-    if (todayRunLog) {
-      runRow = { state: 'done', title: 'Run done', sub: miles(todayRunLog.distanceMeters), onView: handleRunPlanCardPress, onStart: startRun };
+    const goRun = () => router.push('/run');
+    const openSuggestion = () => setSuggestionVisible(true);
+    // Suggested only where running is full size: Run and Both.
+    const advice = !hasRunPlan && !runSmall && side !== 'lift' ? suggested?.advice ?? null : null;
+    const skipped = suggested?.size === 'none';
+    let runState: RunState;
+    let title = 'Rest day';
+    let line: string | undefined;
+    let text = 'Start a run';
+    let onView: (() => void) | undefined;
+    let onLine: () => void = goRun;
+    let start: () => void = goRun;
+    if (liveRun) {
+      runState = 'live';
+      title = 'Run';
+      line = 'In progress';
+    } else if (todayRunLog) {
+      runState = 'done';
+      const walk = isWalkRun(todayRunLog);
+      const kind = todayRunLog.runType;
+      title = `${walk ? 'Walk' : kind === 'tempo' || kind === 'interval' || kind === 'long_run' ? runLabel(kind) : 'Run'} done`;
+      const far = todayRunLog.distanceMeters;
+      line = [
+        minutesLabel(todayRunLog.durationSeconds / 60),
+        far > 0 ? distanceText(far, units) : '',
+        far > 0 && !walk ? `${formatPace(units === 'metric' ? paceToSecondsPerKm(todayRunLog.durationSeconds / far) : paceToSecondsPerMile(todayRunLog.durationSeconds / far))} /${units === 'metric' ? 'km' : 'mi'}` : '',
+      ].filter(Boolean).join(' · ');
+      text = `${title}${far > 0 ? `, ${distanceText(far, units)}` : ''}`;
+      onView = onLine = handleRunPlanCardPress;
     } else if (dueRun) {
+      runState = 'due';
       // Curated plans name their own sessions ("Tempo run", "Swim", "Long ride").
       const curated = !!dueRun.curated_kind;
-      runRow = {
-        state: 'due',
-        title: dueRun.event_milestone ?? (curated ? dueRun.session_type : runLabel(dueRun.run_type ?? 'easy')),
-        sub: [
-          curated ? dueRun.curated_distance_label : dueRun.target_distance_miles ? `${dueRun.target_distance_miles.toFixed(1)} mi` : undefined,
-          dueRun.target_duration ? `${dueRun.target_duration} min` : undefined,
-        ].filter(Boolean).join(' · '),
-        onView: ownRun ? handleRunPlanCardPress : () => handlePreviewRunPlanDay(dueRun),
-        onStart: startRun,
-      };
-    } else if (!ctx.activeRunPlan) {
-      runRow = { state: 'quiet', title: 'Start a run', onView: startRun, onStart: startRun };
+      title = dueRun.event_milestone ?? (curated ? dueRun.session_type : runLabel(dueRun.run_type ?? 'easy'));
+      line = [
+        dueRun.target_duration ? `${dueRun.target_duration} min` : undefined,
+        curated ? dueRun.curated_distance_label : dueRun.target_distance_miles ? distanceText(dueRun.target_distance_miles * METERS_PER_MILE, units) : undefined,
+      ].filter(Boolean).join(' · ');
+      text = `${title} today${dueRun.target_duration ? `, ${dueRun.target_duration} min` : ''}`;
+      onView = onLine = () => handlePreviewRunPlanDay(dueRun);
+    } else if (hasRunPlan) {
+      runState = 'rest';
+      line = nextPlanRun ? `${dayName(nextPlanRun.date, 'long')}: ${nextPlanRun.session_type}` : undefined;
+      text = ['No run today', nextPlanRun ? `${dayName(nextPlanRun.date, 'short')}, ${nextPlanRun.session_type}` : ''].filter(Boolean).join(' · ');
+      onLine = ctx.activeRunPlan ? () => setRunActivePlanVisible(true) : () => tracking.setActivePlanVisible(true);
+    } else if (advice && (advice.rest || skipped)) {
+      runState = 'rest';
+      const next = advice.rest ? advice.next : advice.run;
+      title = advice.rest ? 'Rest day' : 'No run today';
+      line = `Tomorrow: ${runName(next, units)}`;
+      text = `No run today · tomorrow, ${next.title}`;
+      // Turned down on the sheet: the same sheet brings it back.
+      if (!advice.rest) onView = openSuggestion;
+      onLine = advice.rest ? goRun : openSuggestion;
+    } else if (advice && !advice.rest) {
+      runState = 'due';
+      const pick = advice.run;
+      title = pick.title;
+      line = runLine(pick, units);
+      onView = openSuggestion;
+      start = () => { useRunPick.getState().arm(pick); goRun(); };
+    } else if (side === 'run') {
+      // Their health notes rule running out, so nothing is suggested. The way in stays.
+      runState = 'due';
+      title = 'Free Run';
+      line = 'As far as feels right';
     } else {
-      const coming = nextPlannedSession(ctx.runPlanSchedule, todayDateStr);
-      const when = coming ? new Date(`${coming.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' }) : null;
-      runRow = { state: 'quiet', title: 'No run today', sub: coming ? `next ${when}, ${coming.session_type}` : undefined, onView: () => setRunActivePlanVisible(true), onStart: startRun };
+      runState = 'none';
     }
 
-    if (forced === 'rest') runRow = { state: 'due', title: 'Easy Run', sub: '3.0 mi', onView: () => {}, onStart: () => {} };
-    return {
-      mode,
-      styleName,
-      title: workoutTitle,
-      duration: workoutDuration,
-      formatLabel: formatMatch ? formatMatch[1] : null,
-      done: forced === 'done' && !latestTodayLog
-        ? { name: 'Push', minutes: 52, volume: 9400, prs: 1, score: 38 }
-        : latestTodayLog
-        ? { name: latestTodayLog.workoutName, minutes: latestTodayLog.duration, volume: latestTodayLog.totalVolume, prs: latestTodayLog.prsHit, score: latestTodayLog.trainingScore }
-        : null,
-      next: forced && !next ? { when: 'Tomorrow', what: 'Pull day, 60 min' } : next,
-      restNote: todayPrescription?.is_rest ? (todayPrescription.rest_suggestion || undefined) : undefined,
-      restTitle: planRun ? (planRun.event_milestone ? 'Race day' : 'No lifting today') : todayPrescription?.event_milestone,
-      runRow,
-    };
+    const parts = arrangeToday({ side, lift: mode === 'rest' && eventTitle ? 'event' : mode, run: runState });
+    // On top of a run that is due, "Race day" or "No lifting today" would say the same thing twice.
+    return parts.map((b): TodayPart => {
+      if (b.what === 'rest') {
+        const tomorrow = [
+          nextLift && dayName(nextLift.date, 'short') === 'tomorrow' ? nextLift.session_type : '',
+          advice ? (advice.rest ? advice.next.title : advice.run.title) : nextPlanRun && dayName(nextPlanRun.date, 'short') === 'tomorrow' ? nextPlanRun.session_type : '',
+        ].filter(Boolean).join(' and ');
+        return { full: { key: 'rest', testID: 'home-today', tint: swatch.iosGreen, title: 'Rest day', line: tomorrow ? `Tomorrow: ${tomorrow}` : liftFull.line ?? line, onView: skipped ? onView : undefined } };
+      }
+      if (b.what === 'lift') return b.full ? { full: liftFull } : { small: liftLine };
+      if (!b.full) return { small: { key: 'run', testID: 'home-today-run-row', done: runState === 'done', text, onPress: onLine } };
+      return {
+        full: {
+          key: 'run',
+          testID: 'home-today-run',
+          tint: runState === 'rest' ? swatch.iosGreen : SEMANTIC.info,
+          done: runState === 'done',
+          title,
+          line,
+          onView,
+          action: runState === 'due' ? { label: 'Go to Run', onPress: start } : runState === 'live' ? { label: 'Back to Run', onPress: goRun } : undefined,
+        },
+      };
+    });
   }, [
-    tracking.isWorkoutActive, tracking.currentGeneratedWorkout?.style, hasTodayWorkout, todayPrescription, effectiveWorkout.style,
-    workoutTitle, workoutDuration, latestTodayLog, ctx.planSchedule, ctx.activeRunPlan, todayDateStr, todayRunLog,
-    todayRunPrescription, run.preferences.units, handleRunPlanCardPress, handlePreviewRunPlanDay,
+    tracking.isWorkoutActive, tracking.currentGeneratedWorkout?.style, hasTodayWorkout, todayPrescription, effectiveWorkout.style, look, accent,
+    workoutTitle, workoutDuration, exerciseCount, latestTodayLog, ctx.planSchedule, ctx.activeRunPlan, todayDateStr, todayRunLog, liveRun, side,
+    todayRunPrescription, units, hasRunPlan, nextPlanRun, runSmall, suggested, router,
+    handleRunPlanCardPress, handlePreviewRunPlanDay, handleViewTodayLog, handlePreviewPress, tracking.setActivePlanVisible,
   ]);
 
 
@@ -949,6 +1057,7 @@ export default function HomeScreen() {
           </Animated.View>
 
           <FinishProfileCard variant={isDark ? 'glass' : 'solid'} />
+          <SidesCard />
           <GoalCard />
 
           <CoachCard gap={styles.scrollContent.gap} />
@@ -959,18 +1068,7 @@ export default function HomeScreen() {
             <HomeTodayCard
               bare={funHome}
               scoreSlot={browsing ? <View ref={tourScoreRef} collapsable={false}><ScoreRing score={liveScore} open={openScore} /></View> : undefined}
-              mode={homeToday.mode}
-              styleName={homeToday.styleName}
-              title={homeToday.title}
-              duration={homeToday.duration}
-              exerciseCount={exerciseCount}
-              formatLabel={homeToday.formatLabel}
-              done={homeToday.done}
-              restTitle={homeToday.restTitle}
-              next={homeToday.next}
-              run={homeToday.runRow}
-              onView={homeToday.mode === 'done' ? handleViewTodayLog : homeToday.mode === 'rest' ? undefined : handlePreviewPress}
-              onStart={() => router.push(homeToday.mode === 'ready' ? '/train?mode=workout&start=1' : '/train?mode=workout')}
+              parts={todayParts}
             />
             </View>
           </View>
@@ -979,7 +1077,7 @@ export default function HomeScreen() {
 
           {browsing && <FriendsPreview />}
           {!focusedSession && journalShortcut}
-          <ChallengesSection kinds={['run', 'workout']} />
+          <ChallengesSection kinds={side === 'run' ? ['run'] : side === 'lift' ? ['workout'] : ['run', 'workout']} />
 
           <View style={styles.bibleContainer} testID="bible-verse">
             <Text style={[styles.bibleText, { color: colors.textSecondary }]}>
@@ -1026,6 +1124,16 @@ export default function HomeScreen() {
           visible={runActivePlanVisible}
           onClose={() => setRunActivePlanVisible(false)}
           onSelectDay={handlePreviewRunPlanDay}
+        />
+      </MountWhenOpened>
+
+      <MountWhenOpened open={suggestionVisible}>
+        <SuggestedRunSheet
+          visible={suggestionVisible}
+          onClose={() => setSuggestionVisible(false)}
+          legDay={legDay}
+          onGo={(pick) => { setSuggestionVisible(false); useRunPick.getState().arm(pick); router.push('/run'); }}
+          onStartPlan={() => { setSuggestionVisible(false); usePlanLibraryType.getState().setType('running'); setTimeout(() => tracking.setPlanChooserVisible(true), 350); }}
         />
       </MountWhenOpened>
 

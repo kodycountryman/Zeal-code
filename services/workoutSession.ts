@@ -264,3 +264,11 @@ export function nextTrainSession(
 ): DayPrescription | null {
   return schedule?.weeks.flatMap((w) => w.days).find((d) => d.date > todayStr && isTrainDay(d) && !d.event_milestone) ?? null;
 }
+
+/** The next run a workout plan holds (hybrid and race plans keep theirs among the workouts). */
+export function nextPlannedRun(
+  schedule: { weeks: { days: DayPrescription[] }[] } | null | undefined,
+  todayStr: string,
+): DayPrescription | null {
+  return schedule?.weeks.flatMap((w) => w.days).find((d) => d.date > todayStr && !d.is_rest && d.activity_type === 'run') ?? null;
+}

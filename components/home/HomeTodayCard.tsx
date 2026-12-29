@@ -1,5 +1,4 @@
 import React, { memo } from 'react';
-import { styleTint } from '@/theme/packs';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import Svg, { Defs, RadialGradient, Stop, Rect } from 'react-native-svg';
@@ -8,52 +7,52 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { CardSection } from '@/components/ui';
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutElapsed } from '@/context/WorkoutTrackingContext';
-import { WORKOUT_STYLE_COLORS, SEMANTIC, withAlpha } from '@/theme/color';
+import { SEMANTIC, withAlpha } from '@/theme/color';
 import { FONT, IOS_TEXT, TYPE_SIZE } from '@/theme/type';
 import { funText } from '@/theme/fun';
-import { minutesLabel } from '@/utils/duration';
+import { SIDE_ICON } from '@/constants/sides';
 import { swatch } from '@/theme/palette';
 import { TOUCH_MIN, circle, radius, space } from '@/theme/shape';
 
 export type TodayMode = 'ready' | 'progress' | 'done' | 'rest';
 
-export interface TodayRunRow {
-  /** due = a run to do today, done = already run, quiet = nothing planned today. */
-  state: 'due' | 'done' | 'quiet';
+/** One side at full size: something to do today, something just done, or a rest day. */
+export interface TodayFull {
+  key: 'lift' | 'run' | 'rest';
   title: string;
-  sub?: string;
-  onView: () => void;
-  onStart: () => void;
+  line?: string;
+  done?: boolean;
+  /** The colour of the check, and of the light in the corner when this block is on top. */
+  tint: string;
+  /** Shows the running clock of the workout that is going instead of `line`. */
+  clock?: boolean;
+  action?: { label: string; onPress: () => void };
+  onView?: () => void;
+  testID: string;
 }
+
+/** The other side as one line. A tap starts it, or shows what it says. */
+export interface TodayLine {
+  key: 'lift' | 'run';
+  text: string;
+  done?: boolean;
+  onPress: () => void;
+  testID: string;
+}
+
+export type TodayPart = { full: TodayFull } | { small: TodayLine };
 
 interface Props {
   /** Fun Mode: straight on the page, no card. */
   bare?: boolean;
   scoreSlot?: React.ReactNode;
-  mode: TodayMode;
-  styleName: string;
-  title: string;
-  duration: string;
-  exerciseCount?: number;
-  formatLabel?: string | null;
-  /** Done state. */
-  done?: { name: string; minutes: number; volume: number; prs: number; score: number } | null;
-  /** Heading for a day with no lifting: "Rest day" unless set. */
-  restTitle?: string;
-  /** "Tomorrow" or "Next" line shown on rest days. */
-  next?: { when: string; what: string } | null;
-  /** The run block, under the workout (above it on a lifting rest day with a run due). */
-  run?: TodayRunRow | null;
-  onView?: () => void;
-  onStart: () => void;
+  /** One or two, in order (services/todayLayout.ts decides). */
+  parts: TodayPart[];
 }
 
-const REST_GREEN = swatch.iosGreen;
 const fmtClock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-const fmtNum = (n: number) => Math.round(n).toLocaleString();
-const splitOf = (name: string) => name.match(/\(([^)]+)\)/)?.[1] ?? name.trim();
 
-/** The round runner or check that says what a block is. */
+/** The round check on something done. */
 function Badge({ tint, children }: { tint: string; children: React.ReactNode }) {
   return <View style={[styles.badge, { backgroundColor: withAlpha(tint, 0.16) }]}>{children}</View>;
 }
@@ -85,72 +84,58 @@ export function Actions({ onView, onStart, label, testID }: { onView?: () => voi
   );
 }
 
-/**
- * Home's one main card, always headed "Today": the workout (ready, in progress, done or rest) and, under it,
- * the run. Tinted to the workout's style colour.
- */
-function HomeTodayCard({ bare, scoreSlot, mode, styleName, title, duration, exerciseCount, formatLabel, done, restTitle = 'Rest day', next, run, onView, onStart }: Props) {
-  const { colors, accent, isDark, look } = useZealTheme();
+/** The clock ticks here, so the rest of the card doesn't redraw every second. */
+function Clock({ style }: { style: React.ComponentProps<typeof Text>['style'] }) {
   const elapsed = useWorkoutElapsed();
-  const tint = mode === 'rest' ? REST_GREEN : styleTint(look, accent, WORKOUT_STYLE_COLORS[styleName]);
-  const split = formatLabel || splitOf(title);
+  return <Text style={style} numberOfLines={1}>{`In progress ${fmtClock(elapsed)}`}</Text>;
+}
 
-  const heading = mode === 'rest' ? restTitle : mode === 'done' ? `${splitOf(done?.name ?? title)} done` : split;
-  const line = (
-    mode === 'done' && done
-      ? [minutesLabel(done.minutes), done.volume > 0 ? `${fmtNum(done.volume)} lb` : '', done.prs > 0 ? `${done.prs} PR${done.prs === 1 ? '' : 's'}` : '']
-    : mode === 'rest'
-      ? [next ? `${next.when}: ${next.what}` : '']
-    : mode === 'progress'
-      ? [`In progress ${fmtClock(elapsed)}`]
-      : [duration, exerciseCount ? `${exerciseCount} exercises` : '']
-  ).filter(Boolean).join(' · ');
+/**
+ * Home's one main card, always headed "Today": the workout and the run, in the order and size today calls for.
+ * Tinted to whatever is on top.
+ */
+function HomeTodayCard({ bare, scoreSlot, parts }: Props) {
+  const { colors, isDark } = useZealTheme();
+  const top = parts[0];
+  const tint = 'full' in top ? top.full.tint : SEMANTIC.info;
+  const allDone = parts.every((p) => ('full' in p ? p.full.done : true)) && parts.some((p) => 'full' in p);
 
-  const workout = (
-    <View style={styles.block} key="workout">
-      <View style={styles.head}>
-        {mode === 'done' ? <Badge tint={tint}><PlatformIcon name="check-circle" size={20} color={tint} /></Badge> : null}
-        <View style={styles.words}>
-          {/* Wraps rather than shrinks: shrink-to-fit text can stick at a tiny size when a card above it appears. */}
-          <Text style={[styles.title, bare && funText.title, { color: colors.text }]} numberOfLines={2}>{heading}</Text>
-          {line ? <Text style={[styles.line, { color: colors.textSecondary }]} numberOfLines={2}>{line}</Text> : null}
-        </View>
-        {scoreSlot ?? (mode === 'done' && onView ? <ViewButton onView={onView} testID="home-today" /> : null)}
+  const fullBlock = (b: TodayFull, first: boolean) => {
+    const lineStyle = [styles.line, { color: colors.textSecondary }];
+    const words = (
+      <View style={styles.words}>
+        {/* Wraps rather than shrinks: shrink-to-fit text can stick at a tiny size when a card above it appears. */}
+        <Text style={[styles.title, bare && funText.title, { color: colors.text }]} numberOfLines={2}>{b.title}</Text>
+        {b.clock ? <Clock style={lineStyle} /> : b.line ? <Text style={lineStyle} numberOfLines={2}>{b.line}</Text> : null}
       </View>
-      {mode === 'ready' || mode === 'progress' ? (
-        <Actions onView={onView} onStart={onStart} label={mode === 'ready' ? 'Start Workout' : 'Resume Workout'} testID="home-today" />
-      ) : null}
-    </View>
-  );
+    );
+    return (
+      <View style={styles.block} key={b.key} testID={b.testID}>
+        <View style={styles.head}>
+          {b.done ? <Badge tint={b.tint}><PlatformIcon name="check-circle" size={20} color={b.tint} /></Badge> : null}
+          {words}
+          {(first ? scoreSlot : null) ?? (!b.action && b.onView ? <ViewButton onView={b.onView} testID={b.testID} /> : null)}
+        </View>
+        {b.action ? <Actions onView={b.onView} onStart={b.action.onPress} label={b.action.label} testID={b.testID} /> : null}
+      </View>
+    );
+  };
 
-  const runBlock = !run ? null : run.state === 'quiet' ? (
-    <Pressable key="run" onPress={run.onView} accessibilityRole="button" testID="home-today-run-row" style={styles.quiet}>
-      <PlatformIcon name="footprints" size={15} color={colors.textSecondary} />
-      <Text style={[styles.quietText, { color: colors.textSecondary }]} numberOfLines={1}>{[run.title, run.sub].filter(Boolean).join(' · ')}</Text>
+  const smallBlock = (b: TodayLine) => (
+    <Pressable key={b.key} onPress={b.onPress} hitSlop={space[3]} accessibilityRole="button" testID={b.testID} style={styles.quiet}>
+      <PlatformIcon name={b.done ? 'check' : SIDE_ICON[b.key]} size={15} color={colors.textSecondary} strokeWidth={b.done ? 2.6 : undefined} />
+      <Text style={[styles.quietText, { color: colors.textSecondary }]} numberOfLines={1}>{b.text}</Text>
       <PlatformIcon name="chevron-right" size={12} color={colors.textMuted} strokeWidth={2} />
     </Pressable>
-  ) : (
-    <View key="run" style={styles.block} testID="home-today-run-row">
-      <Pressable onPress={run.onView} style={styles.head} accessibilityRole="button" accessibilityLabel={`${run.title}. View`}>
-        <Badge tint={SEMANTIC.info}>
-          <PlatformIcon name={run.state === 'done' ? 'check-circle' : 'footprints'} size={20} color={SEMANTIC.info} />
-        </Badge>
-        <View style={styles.words}>
-          <Text style={[styles.runTitle, { color: colors.text }]} numberOfLines={1}>{run.title}</Text>
-          {run.sub ? <Text style={[styles.line, { color: colors.textSecondary }]} numberOfLines={1}>{run.sub}</Text> : null}
-        </View>
-      </Pressable>
-      {run.state === 'due' ? <Actions onView={run.onView} onStart={run.onStart} label="Go to Run" testID="home-today-run" /> : null}
-    </View>
   );
 
-  const blocks = mode === 'rest' && run?.state === 'due' ? [runBlock, workout] : [workout, runBlock];
+  const blocks = parts.map((p, i) => ('full' in p ? fullBlock(p.full, i === 0) : smallBlock(p.small)));
 
   if (bare) return <View style={styles.bare} testID="home-today-card">{blocks}</View>;
 
   // The card itself isn't tappable: a tap on the native play button would reach it too and open the glance.
   return (
-    <CardSection title="Today" dotColor={mode === 'done' ? swatch.iosGreen : tint} padded={false} cardStyle={styles.card} testID="home-today-card">
+    <CardSection title="Today" dotColor={allDone ? swatch.iosGreen : tint} padded={false} cardStyle={styles.card} testID="home-today-card">
       {/* A soft "sun spot" of the style colour in the top-left corner; the rest of the card stays clear glass. */}
       <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%">
         <Defs>
@@ -179,7 +164,6 @@ const styles = StyleSheet.create({
   badge: { ...circle(TOUCH_MIN), alignItems: 'center', justifyContent: 'center' },
   words: { flex: 1, gap: space[1] },
   title: { fontSize: TYPE_SIZE.display, fontFamily: 'Outfit_800ExtraBold', letterSpacing: -0.6, lineHeight: 34 },
-  runTitle: { ...IOS_TEXT.title3, ...FONT.bold },
   line: { ...IOS_TEXT.subheadline, ...FONT.regular },
   actions: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   start: { flex: 1 },

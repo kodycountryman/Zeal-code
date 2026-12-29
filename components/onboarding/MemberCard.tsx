@@ -99,11 +99,22 @@ function Shell({ space: at, shape, light, from, glintKey, children, spoken, part
   );
 }
 
-const speak = (name: string | null, fields: CardField[]) =>
-  [name ? `${name}'s card` : 'Your card, still blank', ...fields.filter((f) => f.value).map((f) => `${f.label}: ${f.value}`)].join('. ');
+const speak = (name: string | null, fields: CardField[], kind?: CardKind) =>
+  [name ? `${name}'s card` : 'Your card, still blank', kind?.value, ...fields.filter((f) => f.value).map((f) => `${f.label}: ${f.value}`)].filter(Boolean).join('. ');
+
+/** The line under the name: Lifter, Runner or both. A short bar until it is answered. */
+export type CardKind = Pick<CardField, 'value' | 'active'>;
+function Kind({ kind }: { kind: CardKind }) {
+  if (!kind.value) return <View style={[styles.empty, styles.emptyKind]} />;
+  return (
+    <Animated.View key={kind.value} entering={FadeIn.duration(dawn.bend / 2)}>
+      <Text style={[styles.value, kind.active && styles.valueNow]} maxFontSizeMultiplier={GROW} numberOfLines={1}>{kind.value}</Text>
+    </Animated.View>
+  );
+}
 
 /** The card at the top of each question. */
-export function WideCard({ name, photo, fields, shape, light }: { name: string; photo: string | null; fields: CardField[]; shape: LineShape; light: number }) {
+export function WideCard({ name, kind, photo, fields, shape, light }: { name: string; kind: CardKind; photo: string | null; fields: CardField[]; shape: LineShape; light: number }) {
   const { width: screen, height: tall } = useWindowDimensions();
   const short = tall < SHORT_SCREEN;
   const size = short ? memberCard.wideShort : memberCard.wide;
@@ -111,11 +122,16 @@ export function WideCard({ name, photo, fields, shape, light }: { name: string; 
   return (
     <Shell
       space={{ width, height: size.height, horizon: size.horizon, center: width - 88, unit: size.unit }}
-      shape={shape} light={light} spoken={speak(name || null, fields)} glintKey={fields.map((f) => f.value ?? '').join('|') + (photo ?? '')}
+      shape={shape} light={light} spoken={speak(name || null, fields, kind)} glintKey={[kind, ...fields].map((f) => f.value ?? '').join('|') + (photo ?? '')}
     >
       <View style={[styles.wideTop, { top: short ? space[3] : space[5] }]}>
         <Face size={size.photo} uri={photo} />
-        {name ? <Text style={[styles.nameWide, styles.flex]} maxFontSizeMultiplier={GROW} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{name}</Text> : <View style={[styles.empty, styles.emptyName]} />}
+        {name ? (
+          <View style={styles.flex}>
+            <Text style={styles.nameWide} maxFontSizeMultiplier={GROW} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{name}</Text>
+            <Kind kind={kind} />
+          </View>
+        ) : <View style={[styles.empty, styles.emptyName]} />}
       </View>
       <View style={[styles.wideFields, { top: short ? 106 : 154 }]}>
         {fields.map((f) => <Field key={f.label} field={f} lines={short ? 1 : 2} />)}
@@ -146,9 +162,9 @@ const useTallScale = (height: number) => {
   return Math.min(1, height / memberCard.tall.height, (screen - space[6] * 2) / memberCard.tall.width);
 };
 
-/** The finished card. Your photo sits on the horizon as the sun, between the plates of a loaded bar. */
-export function TallCard({ height, name, photo, fields, shape, from, onPhoto, onName, nameEditor }: {
-  /** The room it has; it shrinks to fit. */ height: number; name: string; photo: string | null; fields: CardField[]; shape: LineShape; from: number;
+/** The finished card. Your photo sits on the horizon as the sun, between the plates of a loaded bar or on the track. */
+export function TallCard({ height, name, kind, photo, fields, shape, from, onPhoto, onName, nameEditor }: {
+  /** The room it has; it shrinks to fit. */ height: number; name: string; kind: string; photo: string | null; fields: CardField[]; shape: LineShape; from: number;
   /** In the profile: the photo and the name are buttons, and the name can be swapped for a field. */
   onPhoto?: () => void; onName?: () => void; nameEditor?: React.ReactNode;
 }) {
@@ -158,7 +174,7 @@ export function TallCard({ height, name, photo, fields, shape, from, onPhoto, on
   const horizon = 186 * k;
   const face = 128 * k;
   return (
-    <Shell space={{ width: w, height: h, horizon, center: w / 2, unit: 1.45 * k }} shape={shape} light={1} from={from} spoken={speak(name, fields)} glintKey={photo ?? ''} parts={!!(onPhoto || onName)}>
+    <Shell space={{ width: w, height: h, horizon, center: w / 2, unit: 1.45 * k }} shape={shape} light={1} from={from} spoken={speak(name, fields, { value: kind })} glintKey={photo ?? ''} parts={!!(onPhoto || onName)}>
       <Text style={styles.mark} maxFontSizeMultiplier={GROW}>zeal+</Text>
       <Pressable
         onPress={onPhoto} disabled={!onPhoto} accessible={!!onPhoto} accessibilityRole="button" testID="profile-avatar-picker"
@@ -168,11 +184,14 @@ export function TallCard({ height, name, photo, fields, shape, from, onPhoto, on
         <Face size={face} uri={photo} ring={dawn.lineDay} ringWidth={3} />
       </Pressable>
       <View style={[styles.tallWords, { top: 262 * k, bottom: 18 * k }]}>
-        {nameEditor ?? (
-          <Pressable onPress={onName} disabled={!onName} accessible={!!onName} accessibilityRole="button" accessibilityLabel={`${name}. Edit name`} testID="profile-name-edit" style={styles.nameHit}>
-            <Text style={[memberCard.name, { fontSize: memberCard.name.fontSize * k, color: dawn.ink }]} maxFontSizeMultiplier={GROW} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>{name}</Text>
-          </Pressable>
-        )}
+        <View>
+          {nameEditor ?? (
+            <Pressable onPress={onName} disabled={!onName} accessible={!!onName} accessibilityRole="button" accessibilityLabel={`${name}. Edit name`} testID="profile-name-edit" style={styles.nameHit}>
+              <Text style={[memberCard.name, { fontSize: memberCard.name.fontSize * k, color: dawn.ink }]} maxFontSizeMultiplier={GROW} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>{name}</Text>
+            </Pressable>
+          )}
+          <Kind kind={{ value: kind }} />
+        </View>
         {[0, 2].map((i) => <View key={i} style={styles.row}>{fields.slice(i, i + 2).map((f) => <Field key={f.label} field={f} />)}</View>)}
       </View>
     </Shell>
@@ -222,6 +241,7 @@ const styles = StyleSheet.create({
   valueNow: { color: dawn.line },
   empty: { height: 2, width: 54, marginTop: 11, backgroundColor: memberCard.empty },
   emptyName: { width: 96, marginTop: 0 },
+  emptyKind: { marginTop: space[2] },
   mark: { ...memberCard.mark, color: dawn.ink, position: 'absolute', left: space[5], top: space[4] },
   nameWide: { ...memberCard.nameWide, color: dawn.ink },
   wideTop: { position: 'absolute', left: space[5], right: space[5], flexDirection: 'row', alignItems: 'center', gap: space[3] },

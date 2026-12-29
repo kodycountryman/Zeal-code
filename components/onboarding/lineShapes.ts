@@ -4,6 +4,7 @@
 //
 // Units: the drawing sits between x 0 and 200 with the resting line at y 0 and up as plus. The ends run far off screen.
 import type { TrainingGoal } from '@/constants/fitnessGoals';
+import type { RunningGoal, RunsNow, Side } from '@/constants/sides';
 import type { EquipmentSetupKey } from '@/mocks/equipmentData';
 
 type P = readonly [number, number];
@@ -148,3 +149,34 @@ export const FIRST_WEIGHTS = barbell(plates(50, [[8, 20]]));
 
 /** Everything on the bar. */
 export const READY = barbell(plates(26, [[5, 12], [8, 26], [10, 40]]));
+
+/** A lap of the track, standing on the line. */
+const lap = (center: number, half: number, r: number): P[] => {
+  const end = (x: number, from: number) => curve(20, (t) => { const a = from + Math.PI * t; return [x + r * Math.cos(a), r + r * Math.sin(a)] as const; });
+  return [[center - half, 0], [center + half, 0], ...end(center + half, -Math.PI / 2), ...end(center - half, Math.PI / 2), [center + half, 0]];
+};
+/** READY for a runner: two lanes of the track around the photo. */
+export const READY_RUN = line([...lap(100, 48, 27), ...lap(100, 40, 19)]);
+export const readyShape = (side: Side): LineShape => (side === 'run' ? READY_RUN : READY);
+
+const SIDE_SHAPES: Record<Side, LineShape> = {
+  lift: barbell(plates(44, [[7, 18], [9, 34]])),
+  run: line(lap(100, 38, 22)),
+  both: line([...plates(14, [[7, 16], [9, 32]]), ...lap(136, 22, 20)]),
+};
+export const sideShape = (side: Side): LineShape => SIDE_SHAPES[side];
+
+const RUNNING: Record<RunningGoal, LineShape> = {
+  // Each hill a little higher than the last.
+  'Start Running': ridge([HILL(40, 12, 15), HILL(90, 22, 18), HILL(148, 36, 22)]),
+  // Rolling country that keeps going.
+  'Run Farther': line(curve(130, (t) => [10 + t * 180, 18 + 18 * Math.sin(t * Math.PI * 3 - Math.PI / 2) * (0.4 + 0.6 * t)])),
+  // Three arrows, one after the other.
+  'Get Faster': line([46, 88, 130].flatMap((x): P[] => [[x, 0], [x + 20, 22], [x, 44], [x + 20, 22], [x, 0]])),
+  'Train for a Race': GOALS['Sport Performance'],
+  'Lose Weight': GOALS['Lose Weight'],
+};
+export const runningGoalShape = (goal: RunningGoal): LineShape => RUNNING[goal];
+
+/** The same climb as the levels: more running, higher ground. */
+export const runsNowShape = (runs: RunsNow): LineShape => LEVELS[{ none: 'beginner', some: 'intermediate', often: 'advanced' }[runs]];

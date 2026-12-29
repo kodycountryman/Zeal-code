@@ -17,13 +17,20 @@ export const usePlanViewTab = create<{ tab: 0 | 1 | 2 | undefined; setTab: (tab:
   setTab: (tab) => set({ tab }),
 }));
 
+/** The type of plan the library opens on; unset shows them all. */
+export const usePlanLibraryType = create<{ type: PlanCategory | undefined; setType: (type: PlanCategory | undefined) => void }>((set) => ({
+  type: undefined,
+  setType: (type) => set({ type }),
+}));
+
 export default function PlanSheets() {
   const ctx = useAppContext();
   const tracking = useWorkoutTracking();
   const tab = usePlanViewTab((st) => st.tab);
   const setTab = usePlanViewTab((st) => st.setTab);
   const [editingPlan, setEditingPlan] = useState<WorkoutPlan | undefined>(undefined);
-  const [libraryType, setLibraryType] = useState<PlanCategory | undefined>(undefined);
+  const libraryType = usePlanLibraryType((st) => st.type);
+  const setLibraryType = usePlanLibraryType((st) => st.setType);
   const [runBuilderVisible, setRunBuilderVisible] = useState(false);
 
   return (

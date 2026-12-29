@@ -16,6 +16,7 @@ import AchievementModal, { type Achievement } from '@/components/drawers/Achieve
 import AwardRow, { toAchievement } from '@/components/insights/AwardRow';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import ProfilePass from '@/components/profile/ProfilePass';
+import SideSwitch from '@/components/profile/SideSwitch';
 import ShareViewer from '@/components/share/ShareViewer';
 import { medalShareText, medalSharePages, type ShareMedal } from '@/components/share/medalSharePages';
 import ShowcaseRow, { useEarnedMedals } from '@/components/medals/ShowcaseRow';
@@ -229,6 +230,8 @@ export default function AthleteProfileDrawer({ visible, onClose, onOpenAboutMe, 
         openFraction={social ? undefined : 0.85}
       >
         {shareMedal ? <ShareViewer visible onClose={() => setSharePick(null)} pages={medalSharePages(shareMedal)} fallbackText={medalShareText(shareMedal)} /> : null}
+        {/* Your own profile only, never the preview of what friends see. */}
+        {friendView ? null : <SideSwitch />}
         {social ? (visible && <AthleteProfile
           preview={friendView} setPreview={setFriendView}
           awards={badgeStrip} onAward={openAchievement} onPhoto={handlePhotoPress}

@@ -19,6 +19,8 @@ import type { PlanGoal } from '@/services/planConstants';
 import { ALL_EQUIPMENT_IDS } from '@/mocks/equipmentData';
 import { upgradeEquipment } from '@/services/equipment';
 import { ownGyms } from '@/services/gyms';
+import { NO_SIDES, pickAfterPlan, readSides, type SidesProfile } from '@/services/sides';
+import { toast } from '@/services/toast';
 import { registerExercisePrefs, withoutOldDefaultDislikes, type ExercisePreference, type ExercisePrefs } from '@/services/exercisePrefs';
 import { type FitnessLevel } from '@/constants/fitnessLevel';
 import { DEFAULT_SPLIT, isOneDayPick } from '@/services/splitCycle';
@@ -308,6 +310,8 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
   const [goalFinish, setGoalFinish] = useState<boolean>(true);
   /** Up to two areas that get a little more work on lifting days (services/focusAreas). */
   const [focusAreas, setFocusAreas] = useState<string[]>([]);
+  /** Lift, run or both, and the running answers from sign-up (services/sides). */
+  const [sides, setSides] = useState<SidesProfile>(NO_SIDES);
   const [specialLifeCase, setSpecialLifeCase] = useState<SpecialLifeCase>('none');
   const [specialLifeCaseDetail, setSpecialLifeCaseDetail] = useState<string>('');
   const [activityLevel, setActivityLevel] = useState<ActivityLevel>('moderately_active');
@@ -440,6 +444,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
             if (d.workoutGoal !== undefined) setWorkoutGoal(d.workoutGoal);
             if (d.goalFinish !== undefined) setGoalFinish(d.goalFinish);
             if (d.focusAreas) setFocusAreas(d.focusAreas);
+            if (d.sides) setSides(readSides(d.sides));
             if (d.specialLifeCase) setSpecialLifeCase(d.specialLifeCase);
             if (d.specialLifeCaseDetail !== undefined)
               setSpecialLifeCaseDetail(d.specialLifeCaseDetail);
@@ -667,6 +672,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     activeRunPlan,
     runPlanSchedule,
     plannedWorkouts,
+    sides,
   });
   stateRefs.current = {
     savedGyms,
@@ -677,7 +683,10 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     activeRunPlan,
     runPlanSchedule,
     plannedWorkouts,
+    sides,
   };
+  // saveActivePlan is made before saveSides.
+  const saveSidesRef = useRef<(change: Partial<SidesProfile>) => void>(() => {});
 
   useEffect(() => {
     let cancelled = false;
@@ -799,6 +808,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
           if (s.workoutGoal !== undefined) setWorkoutGoal(s.workoutGoal);
           if (s.goalFinish !== undefined) setGoalFinish(s.goalFinish);
           if (s.focusAreas) setFocusAreas(s.focusAreas);
+          if (s.sides) setSides(readSides(s.sides));
           if (s.specialLifeCase) setSpecialLifeCase(s.specialLifeCase as SpecialLifeCase);
           if (s.specialLifeCaseDetail !== undefined) setSpecialLifeCaseDetail(s.specialLifeCaseDetail);
           if (s.activityLevel) setActivityLevel(s.activityLevel as ActivityLevel);
@@ -875,7 +885,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     const t = setTimeout(() => {
       void CloudSync.pushProfileSettings(currentUserId!, {
         dateOfBirth, heightFt, heightIn, weight, sex, bodyFat,
-        trainingGoals, workoutGoal, goalFinish, focusAreas, specialLifeCase, specialLifeCaseDetail, activityLevel,
+        trainingGoals, workoutGoal, goalFinish, focusAreas, sides, specialLifeCase, specialLifeCaseDetail, activityLevel,
         workoutStyle, trainingSplit, targetDuration, restBetweenSets,
         warmUp, coolDown, recovery, addCardio, coreFinisher,
         selectedEquipment, notifPrefs,
@@ -885,7 +895,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     dateOfBirth, heightFt, heightIn, weight, sex, bodyFat,
-    trainingGoals, workoutGoal, goalFinish, focusAreas, specialLifeCase, specialLifeCaseDetail, activityLevel,
+    trainingGoals, workoutGoal, goalFinish, focusAreas, sides, specialLifeCase, specialLifeCaseDetail, activityLevel,
     workoutStyle, trainingSplit, targetDuration, restBetweenSets,
     warmUp, coolDown, recovery, addCardio, coreFinisher,
     selectedEquipment, notifPrefs, currentUserId, loaded,
@@ -968,6 +978,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       addCardio: settings.addCardio,
       goalFinish: settings.goalFinish ?? goalFinish,
       focusAreas,
+      sides,
       coreFinisher: settings.coreFinisher ?? coreFinisher,
       appTheme,
       reflectWorkoutColor,
@@ -986,7 +997,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     );
   }, [
     userName, userPhotoUri, dateOfBirth, heightFt, heightIn, weight, sex, bodyFat,
-    fitnessLevel, trainingGoals, workoutGoal, goalFinish, focusAreas, specialLifeCase, specialLifeCaseDetail, muscleReadiness,
+    fitnessLevel, trainingGoals, workoutGoal, goalFinish, focusAreas, sides, specialLifeCase, specialLifeCaseDetail, muscleReadiness,
     appTheme, reflectWorkoutColor, selectedEquipment, savedGyms,
     streak, lastStreakDate, hoursTrainedToday, targetDone, currentWorkoutTitle,
     healthSyncEnabled, healthConnected, loaded,
@@ -1031,6 +1042,14 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
   }, []);
 
   const saveActivePlan = useCallback((plan: WorkoutPlan | null, schedule?: GeneratedPlanSchedule | null) => {
+    // A new plan for the side that isn't picked moves Lift, Run or Both to Both, and says so. Changes to a plan
+    // that is already going (an edit, a pause, the Coach, a trip) keep its createdAt and leave it alone.
+    const before = plan?.mode === 'run' ? stateRefs.current.activeRunPlan : stateRefs.current.activePlan;
+    const nextPick = plan && plan.createdAt !== before?.createdAt ? pickAfterPlan(stateRefs.current.sides.pick, plan.mode) : null;
+    if (nextPick) {
+      saveSidesRef.current({ pick: nextPick });
+      toast.show({ kind: 'info', title: 'Home shows both now', message: `${plan!.name} is on. You can switch back in your profile.` });
+    }
     // Phase 5b: route run-mode plans to their own slot so they can coexist
     // with a workout plan. Workout/strength/hybrid plans continue to occupy
     // the original `activePlan` slot.
@@ -1271,9 +1290,10 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     // The next account on this phone must not train to this one's goal. Theirs comes back from the cloud.
     setWorkoutGoal(null);
     setFocusAreas([]);
+    setSides(NO_SIDES);
     AsyncStorage.removeItem(GOAL_ASKED_KEY).catch(() => {});
     AsyncStorage.getItem(STORAGE_KEY).then((raw) => {
-      if (raw) return AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...JSON.parse(raw), workoutGoal: null, focusAreas: [] }));
+      if (raw) return AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...JSON.parse(raw), workoutGoal: null, focusAreas: [], sides: NO_SIDES }));
     }).catch(() => {});
     void supabase.auth.signOut().catch((e) =>
       __DEV__ && console.log('[AppContext] Supabase signOut error:', e)
@@ -1314,6 +1334,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     setWorkoutGoal(null);
     setGoalFinish(true);
     setFocusAreas([]);
+    setSides(NO_SIDES);
     setSpecialLifeCase('none');
     setSpecialLifeCaseDetail('');
     setMuscleReadiness(DEFAULT_MUSCLE_READINESS);
@@ -1390,6 +1411,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     sex: Sex;
     fitnessLevel: FitnessLevel;
     trainingGoals: string[];
+    sides: SidesProfile;
     workoutStyle: string;
     selectedEquipment: Record<string, number>;
     /** The gym sign-up set up, saved under this name. Null for No Equipment. */
@@ -1414,6 +1436,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     setWorkoutGoal(profile.trainingGoals[0] ?? null);
     setGoalFinish(true);
     setFocusAreas([]);
+    setSides(profile.sides);
     setWorkoutStyle(profile.workoutStyle);
     setSelectedEquipment(profile.selectedEquipment);
     setWarmUp(profile.warmUp);
@@ -1441,6 +1464,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       workoutGoal: profile.trainingGoals[0] ?? null,
       goalFinish: true,
       focusAreas: [],
+      sides: profile.sides,
       specialLifeCase: 'none',
       specialLifeCaseDetail: '',
       muscleReadiness: DEFAULT_MUSCLE_READINESS,
@@ -1631,6 +1655,14 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     setSaveRequest((n) => n + 1);
   }, []);
 
+  /** Changes the Lift, Run or Both answers and saves them once they have rendered. Nothing about plans or history moves. */
+  const saveSides = useCallback((change: Partial<SidesProfile>) => {
+    setSides((prev) => ({ ...prev, ...change }));
+    setSaveRequest((n) => n + 1);
+  }, []);
+
+  saveSidesRef.current = saveSides;
+
   const confirmGoal = useCallback((goal: string) => {
     setWorkoutGoal(goal);
     setTrainingGoals([goal]);
@@ -1653,6 +1685,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       workoutGoal,
       goalFinish,
       focusAreas,
+      sides,
       specialLifeCase,
       specialLifeCaseDetail,
       activityLevel,
@@ -1747,6 +1780,8 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
       goalFinish,
       focusAreas,
       saveFocusAreas,
+      sides,
+      saveSides,
       setGoalFinish,
       specialLifeCase,
       setSpecialLifeCase,
@@ -1854,7 +1889,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
     }),
     [
       userName, userPhotoUri, dateOfBirth, heightFt, heightIn, weight, sex, bodyFat,
-      fitnessLevel, trainingGoals, workoutGoal, confirmGoal, goalFinish, focusAreas, saveFocusAreas, specialLifeCase, specialLifeCaseDetail,
+      fitnessLevel, trainingGoals, workoutGoal, confirmGoal, goalFinish, focusAreas, saveFocusAreas, sides, saveSides, specialLifeCase, specialLifeCaseDetail,
       muscleReadiness, workoutStyle, trainingSplit, targetDuration, restBetweenSets,
       warmUp, coolDown, recovery, addCardio, coreFinisher, setCoreFinisher, appTheme, reflectWorkoutColor,
       selectedEquipment, savedGyms, effectiveTheme, saveState, loaded,
