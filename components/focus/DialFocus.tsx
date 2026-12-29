@@ -1,11 +1,12 @@
 // The Focus screen under its header (Phase 58): name (or the superset's names), the dial,
-// reps, the exercise dots, what's next during rest, and the bottom row. Adding sets stays
+// reps, the exercise dots, what's next during rest, and the bottom bar. Adding sets stays
 // in the list.
 // It only draws; WalkthroughMode owns what the sets are and what the buttons do.
 import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, type PanGesture } from 'react-native-gesture-handler';
 import { PlatformIcon } from '@/components/PlatformIcon';
+import type { AppIconName } from '@/constants/iconMap';
 import MovementScrubber from '@/components/MovementScrubber';
 import { stepValue } from '@/services/dialFocus';
 import SetDial, { useStepDrag, type DialFace, type DialPiece, type Stepper } from '@/components/focus/SetDial';
@@ -20,10 +21,10 @@ const DIAL_MIN = 168;
 /** The line under the dial and the reps row, which the dial must leave room for. */
 const UNDER_H = 24;
 const REPS_H = 62;
-const BUTTON_H = 64;
+/** One button in the bottom bar. */
+const BAR_ITEM_H = 56;
 /** The name sits this far above its place, without moving the dial. */
 const TITLE_LIFT = space[3] / 2;
-const ROUND = 56;
 /** Kept free above the buttons for "Next", so nothing moves when a rest starts. */
 const NEXT_H = 32;
 
@@ -48,9 +49,16 @@ export interface DialFocusProps {
   dial: { units: DialPiece[][]; face: DialFace; stepper: Stepper | null; onUndoPiece: (key: string) => void; timer: { endsAt: number; total: number } | null };
   /** What comes after this rest; tapping it (when it can be) changes its weight and reps. */
   next: { text: string; onPress?: () => void } | null;
+  /** Titles under the bar's icons; advanced mode shows icons alone. */
+  simple: boolean;
+  /** Back to every exercise. */
+  onView: () => void;
+  viewRef?: React.Ref<View>;
   onStop?: () => void;
   onSwap?: () => void;
   swapRef?: React.Ref<View>;
+  /** Resting or finished: undo takes swap's place. */
+  undoing: boolean;
   /** The quiet line under the dial. */
   note: { text: string; onPress?: () => void } | null;
   reps: (Stepper & { text: string }) | null;
@@ -60,7 +68,7 @@ export interface DialFocusProps {
   dots: { count: number; index: number; done: boolean[]; onChange: (i: number) => void };
   onUndo?: () => void;
   undoLabel?: string;
-  primary: { label: string; spoken?: string; check?: boolean; onPress: () => void; testID: string } | null;
+  primary: { label: string; spoken?: string; icon: AppIconName; onPress: () => void; testID: string } | null;
   primaryRef?: React.Ref<View>;
   /** Left or right across the middle of the screen moves between exercises. */
   swipe: PanGesture;
@@ -87,10 +95,11 @@ export default function DialFocus(p: DialFocusProps) {
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.pillShape, { backgroundColor: isDark ? white(0.05) : white(0.6), borderColor: isDark ? white(0.14) : black(0.08), borderWidth: StyleSheet.hairlineWidth }]} />
     </>
   );
-  const roundButton = (icon: 'stop' | 'swap', spoken: string, testID: string, onPress: () => void) => (
-    <TouchableOpacity onPress={onPress} style={styles.round} activeOpacity={0.6} testID={testID} accessibilityRole="button" accessibilityLabel={spoken}>
-      {glass}
-      <PlatformIcon name={icon} size={icon === 'stop' ? 18 : 22} color={colors.text} fill={icon === 'stop' ? colors.text : undefined} strokeWidth={2.2} />
+  // Kept in its place and dimmed when there's nothing to do, so the bar never shifts under a thumb.
+  const barItem = (icon: AppIconName, title: string, spoken: string, testID: string, onPress?: () => void) => (
+    <TouchableOpacity onPress={onPress} disabled={!onPress} style={[styles.item, !onPress && styles.off]} activeOpacity={0.5} testID={testID} accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ disabled: !onPress }}>
+      <PlatformIcon name={icon} size={p.simple ? 20 : 24} color={colors.text} fill={icon === 'stop' ? colors.text : undefined} strokeWidth={2.2} />
+      {p.simple ? <Text style={[styles.itemText, { color: colors.text }]} numberOfLines={1}>{title}</Text> : null}
     </TouchableOpacity>
   );
   const quiet = (icon: 'minus' | 'plus', spoken: string, onPress: () => void, testID: string) => (
@@ -202,28 +211,27 @@ export default function DialFocus(p: DialFocusProps) {
         ) : null}
       </View>
 
-      <View style={styles.actions}>
-        {p.onStop ? roundButton('stop', 'End workout', 'walkthrough-stop', p.onStop) : null}
-        {p.onUndo ? (
-          <TouchableOpacity onPress={p.onUndo} style={styles.undo} activeOpacity={0.7} testID="walkthrough-undo-set" accessibilityRole="button" accessibilityLabel={p.undoLabel ?? 'Undo set'}>
-            {glass}
-            <PlatformIcon name="undo" size={16} color={colors.text} strokeWidth={2.4} />
-            <Text style={[styles.undoText, { color: colors.text }]}>Undo</Text>
-          </TouchableOpacity>
-        ) : null}
-        {p.primary ? (
-          <View ref={p.primaryRef} collapsable={false} style={styles.flex}>
-            <TouchableOpacity onPress={p.primary.onPress} style={[styles.primary, { backgroundColor: p.accent }]} activeOpacity={0.85} testID={p.primary.testID} accessibilityRole="button" accessibilityLabel={p.primary.spoken ?? p.primary.label}>
-              {p.primary.check ? <PlatformIcon name="check" size={22} color={WHITE} strokeWidth={3} /> : null}
-              <Text style={styles.primaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{p.primary.label}</Text>
+      <View style={styles.bar}>
+        {glass}
+        <View ref={p.viewRef} collapsable={false} style={styles.slot}>
+          {barItem('list-checks', 'View', 'View all exercises', 'walkthrough-close', p.onView)}
+        </View>
+        <View style={styles.slot}>
+          {barItem('stop', 'Stop', 'End workout', 'walkthrough-stop', p.onStop)}
+        </View>
+        <View ref={p.swapRef} collapsable={false} style={styles.slot}>
+          {p.undoing
+            ? barItem('undo', 'Undo', p.undoLabel ?? 'Undo set', 'walkthrough-undo-set', p.onUndo)
+            : barItem('swap', 'Swap', `Swap ${p.title}`, 'walkthrough-swap', p.onSwap)}
+        </View>
+        <View ref={p.primaryRef} collapsable={false} style={styles.wide}>
+          {p.primary ? (
+            <TouchableOpacity onPress={p.primary.onPress} style={[styles.item, styles.primary, { backgroundColor: p.accent }]} activeOpacity={0.85} testID={p.primary.testID} accessibilityRole="button" accessibilityLabel={p.primary.spoken ?? p.primary.label}>
+              <PlatformIcon name={p.primary.icon} size={p.simple ? 22 : 28} color={WHITE} strokeWidth={3} />
+              {p.simple ? <Text style={styles.primaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{p.primary.label}</Text> : null}
             </TouchableOpacity>
-          </View>
-        ) : <View style={styles.flex} />}
-        {p.onSwap ? (
-          <View ref={p.swapRef} collapsable={false}>
-            {roundButton('swap', `Swap ${p.title}`, 'walkthrough-swap', p.onSwap)}
-          </View>
-        ) : null}
+          ) : null}
+        </View>
       </View>
     </View>
   );
@@ -258,15 +266,18 @@ const styles = StyleSheet.create({
   restStep: { minWidth: 96, height: 52, alignItems: 'center', justifyContent: 'center' },
   restStepText: { fontSize: TYPE_SIZE.lead, ...FONT.medium, fontVariant: ['tabular-nums'] },
   dots: { height: TOUCH_MIN, flexDirection: 'row', marginHorizontal: space[6] + space[2], marginBottom: space[1] },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[4] },
   next: { height: NEXT_H, paddingHorizontal: space[6], justifyContent: 'center' },
   nextTap: { height: NEXT_H, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   nextText: { fontSize: TYPE_SIZE.body, ...FONT.medium },
   nextValue: { ...FONT.semibold, fontVariant: ['tabular-nums'] },
   pillShape: { borderRadius: radius.pill },
-  round: { ...circle(ROUND), alignItems: 'center', justifyContent: 'center' },
-  undo: { height: BUTTON_H, flexDirection: 'row', alignItems: 'center', gap: space[1], paddingHorizontal: space[4] },
-  undoText: { fontSize: TYPE_SIZE.callout, ...FONT.semibold },
-  primary: { height: BUTTON_H, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[2], paddingHorizontal: space[2] },
-  primaryText: { color: WHITE, fontSize: TYPE_SIZE.heading, ...FONT.bold, letterSpacing: -0.3, flexShrink: 1 },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: space[1], marginHorizontal: space[3], padding: space[2] - 2, borderRadius: radius.pill },
+  slot: { flex: 1 },
+  // Half the bar: the thing you came to tap.
+  wide: { flex: 3 },
+  item: { height: BAR_ITEM_H, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  off: { opacity: 0.3 },
+  itemText: { fontSize: TYPE_SIZE.mini, ...FONT.semibold },
+  primary: { paddingHorizontal: space[2] },
+  primaryText: { color: WHITE, fontSize: TYPE_SIZE.footnote, ...FONT.bold },
 });

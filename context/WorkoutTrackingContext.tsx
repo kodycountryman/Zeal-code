@@ -36,6 +36,7 @@ import { sayWorkout, stopWorkoutVoice } from '@/services/workoutVoice';
 import { workoutProgressCues, workoutSummaryLine, type WorkoutProgress } from '@/services/voiceWording';
 import { registerWeeklyVolumeProvider } from '@/services/workoutEngine';
 import { weeklySetsByMuscle } from '@/utils/weeklyVolume';
+import { useFirstSessions } from '@/hooks/useFirstSessions';
 import { suggestLoad, setLoadFactor, minLoadFor, roundLoad, roleFromExercise, type LoadRole, type LoggedSet } from '@/services/loadSuggestion';
 import { isTrainDay, nextTrainSession, stepMetric } from '@/services/workoutSession';
 import { warmupRows, retargetWarmups, isWarmupIndex, warmupSlot, type WarmupFit } from '@/services/warmupSets';
@@ -390,7 +391,10 @@ function idealSuggestedWeight(
 
   const engineWeight = parseEngineSuggestedWeight(exercise.suggestedWeight);
   if (history.length > 0) {
+    const range = parseRepsRange(exercise.reps);
     const r = suggestLoad({
+      // In a range, the middle of it is enough to move up.
+      stepUpReps: range ? Math.ceil((range.min + range.max) / 2) : targetReps,
       targetReps, style, role, step: roundTo, increment, history, minWeight: minLoadFor(exercise.equipment ?? '', roundTo),
       dumbbell: isDumbbellLift,
       standards: { bodyweightLbs, sex, fallbackLbs: engineWeight || undefined },
@@ -403,7 +407,7 @@ function idealSuggestedWeight(
         .sort((a, b) => b.date.localeCompare(a.date))[0];
       return {
         // A percent lift reads straight off your estimated max; the usual rep-to-rep nudges would add to it.
-        suggestedWeight: plannedWeight(exercise.planReps ? percentBaseWeight(r.e1rm, exercise.planReps, exercise.planRir ?? 0) : r.weight),
+        suggestedWeight: plannedWeight(exercise.planReps ? Math.max(r.stepUp, percentBaseWeight(r.e1rm, exercise.planReps, exercise.planRir ?? 0)) : r.weight),
         lastWeight: last?.weight ?? r.lastWeight,
         lastReps: last?.reps ?? r.lastReps,
         oneRepMax: r.e1rm,
@@ -960,9 +964,12 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     ensureTodayWorkoutGeneratedRef.current();
   }, [currentGeneratedWorkout]);
 
+  const { firstSessions, forgetFirstsFrom, clearFirsts } = useFirstSessions(workoutHistory);
+
   const resetTrackingData = useCallback(async () => {
     __DEV__ && console.log('[Tracking] Resetting all tracking data for new user');
     setWorkoutHistory([]);
+    clearFirsts();
     setPrHistory([]);
     setWeeklyHoursMin(0);
     setHistoryLoaded(false);
@@ -2245,6 +2252,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
 
   const removeWorkoutLog = useCallback((logId: string) => {
     const logToRemove = workoutHistory.find(l => l.id === logId);
+    forgetFirstsFrom(logId);
     if (logToRemove) {
       const sessionScore = logToRemove.trainingScore ?? 0;
       const newTargetDone = Math.max(0, ctx.targetDone - sessionScore);
@@ -2395,6 +2403,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     sessionScoreBreakdown,
     sessionPRs,
     confirmedPRs,
+    firstSessions,
     workoutHistory,
     updateWorkoutLog,
     prHistory,
@@ -2485,7 +2494,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     isWorkoutActive, isPaused, isRestActive,
     restTimeTotal, showRestTimer, isTimerMinimized, setIsTimerMinimized, autoRestTimer, handleSetAutoRestTimer, exerciseLogs, expandedExercise,
     postWorkoutStep, postWorkoutIsPast, selectedDifficulty, selectedStarRating, selectedRpe, whatWentWell,
-    sessionScoreBreakdown, sessionPRs, confirmedPRs, workoutHistory, prHistory, activeWorkout,
+    sessionScoreBreakdown, sessionPRs, confirmedPRs, firstSessions, workoutHistory, prHistory, activeWorkout,
     logPreviousVisible, todayManualLogs, calendarModalVisible, workoutLogDetailVisible,
     buildWorkoutVisible, workoutPlanVisible, planChooserVisible, exerciseCatalogVisible, activePlanVisible,
     selectedLogId, selectedLog, completedExerciseCount, liveTrainingScore,

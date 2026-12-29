@@ -29,6 +29,8 @@ export interface LoadStandards {
 
 export interface LoadInput {
   targetReps: number;
+  /** Reps every set of the last session had to reach to earn the next weight up. Defaults to the target. */
+  stepUpReps?: number;
   style: string; // any case: "Strength", "bodybuilding", ...
   role: LoadRole;
   /** Rounding step in lb (2.5 for dumbbells, 5 for most others). */
@@ -54,6 +56,8 @@ export interface LoadResult {
   e1rm: number;
   /** Reps in reserve this weight is aimed at. */
   rir: number;
+  /** The next weight up, when last session earned it (0 when not). */
+  stepUp: number;
   /** Most recent comparable top set, for display. */
   lastWeight: number;
   lastReps: number;
@@ -124,6 +128,8 @@ interface Session {
   ageDays: number;
   e1rm: number;
   best: LoggedSet;
+  /** Every set of that day, in the order done. */
+  sets: LoggedSet[];
 }
 
 function sessionsFrom(history: LoggedSet[], now: Date): Session[] {
@@ -139,7 +145,7 @@ function sessionsFrom(history: LoggedSet[], now: Date): Session[] {
   for (const [date, sets] of byDate) {
     let best = sets[0];
     for (const s of sets) if (epley(s.weight, s.reps) > epley(best.weight, best.reps)) best = s;
-    out.push({ date, ageDays: Math.max(0, (nowMs - dayKeyToMs(date)) / DAY_MS), e1rm: epley(best.weight, best.reps), best });
+    out.push({ date, ageDays: Math.max(0, (nowMs - dayKeyToMs(date)) / DAY_MS), e1rm: epley(best.weight, best.reps), best, sets });
   }
   return out.sort((a, b) => a.ageDays - b.ageDays); // newest first
 }
@@ -187,7 +193,7 @@ export function suggestLoad(input: LoadInput): LoadResult {
     }
   }
 
-  if (e1rm <= 0) return { weight: 0, basis: 'none', e1rm: 0, rir, lastWeight: 0, lastReps: 0 };
+  if (e1rm <= 0) return { weight: 0, basis: 'none', e1rm: 0, rir, stepUp: 0, lastWeight: 0, lastReps: 0 };
 
   let weight = weightForReps(e1rm, failureReps);
 
@@ -198,8 +204,20 @@ export function suggestLoad(input: LoadInput): LoadResult {
     weight = Math.min(weight, last.best.weight + 2 * input.increment);
   }
 
+  // Every set last time reached its reps without dropping the weight partway: go up one step. Without this,
+  // hitting the target exactly would hand back the same weight forever.
+  let stepUp = 0;
+  if (basis === 'history' && last && last.sets.length >= 2) {
+    const need = Math.max(1, Math.round(input.stepUpReps ?? target));
+    const top = Math.max(...last.sets.map((s) => s.weight));
+    if (last.sets[last.sets.length - 1].weight >= top && last.sets.every((s) => s.reps >= need)) {
+      stepUp = roundLoad(top + input.increment, input.step, input.dumbbell);
+      weight = Math.max(weight, stepUp);
+    }
+  }
+
   weight = Math.max(input.minWeight ?? input.step, roundLoad(weight, input.step, input.dumbbell));
-  return { weight, basis, e1rm: Math.round(e1rm), rir, lastWeight: last?.best.weight ?? 0, lastReps: last?.best.reps ?? 0 };
+  return { weight, basis, e1rm: Math.round(e1rm), rir, stepUp, lastWeight: last?.best.weight ?? 0, lastReps: last?.best.reps ?? 0 };
 }
 
 /** Rough reps in reserve if `weight` were used for `reps` at this estimated 1RM. Used for checks and tests. */

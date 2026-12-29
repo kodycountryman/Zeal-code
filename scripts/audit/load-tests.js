@@ -209,6 +209,21 @@ test('the walk-through and Dynamic Island rest at the end of each round', () => 
   assert.deepStrictEqual(allSteps.map((x) => `${x.exercise.id}${x.restAfterSec}`), ['A0', 'B60', 'A0', 'B60', 'A0', 'B60']);
 });
 
+// The owner's case (2026-12-29): 50 lb dumbbells for every rep last time, and 50 offered again.
+const ownerPress = { targetReps: 10, stepUpReps: 11, role: 'secondary', step: 2.5, increment: 5, dumbbell: true };
+test('every set hit its reps last time: the next dumbbell up', () => {
+  assert.strictEqual(run({ ...ownerPress, history: [set(3, 50, 12), set(3, 50, 11), set(3, 50, 11)] }).weight, 55);
+});
+test('a set fell short last time: the weight stays', () => {
+  assert.strictEqual(run({ ...ownerPress, history: [set(3, 50, 12), set(3, 50, 11), set(3, 50, 9)] }).weight, 50);
+});
+test('the weight was dropped partway: no step up', () => {
+  assert.strictEqual(run({ ...ownerPress, history: [set(3, 50, 12), set(3, 40, 12)] }).stepUp, 0);
+});
+test('one logged set is not enough to move up', () => {
+  assert.strictEqual(run({ ...ownerPress, history: [set(3, 50, 12)] }).stepUp, 0);
+});
+
 console.log(`${passed} tests passed${process.exitCode ? ' (some failed)' : ''}`);
 
 // Sample users: weight, estimated reps in reserve at the target reps, and where it came from.

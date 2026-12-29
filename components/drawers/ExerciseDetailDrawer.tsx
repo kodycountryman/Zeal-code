@@ -35,15 +35,6 @@ const LIP_BAND = 7;
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
-function estimate1RM(weightStr: string, repsStr: string): string {
-  const wm = weightStr.match(/(\d+)/);
-  const reps = parseInt(repsStr, 10);
-  if (!wm || isNaN(reps) || reps <= 0 || reps > 30) return '';
-  const w = parseInt(wm[1], 10);
-  if (w <= 0) return '';
-  return `~${Math.round(w * (1 + reps / 30))} lb`;
-}
-
 function fmt(s: string): string { return s.replace(/_/g, ' '); }
 
 function generateSetup(ref: any): string {
@@ -226,6 +217,12 @@ function get1RMTip(pattern: string): string {
 interface ExerciseHistoryPoint {
   date: string;
   orm: number;
+  sets: { weight: number; reps: number }[];
+}
+
+function pointFrom(date: string, sets: { weight: number; reps: number }[]): ExerciseHistoryPoint {
+  const orm = Math.round(Math.max(...sets.map((s) => s.weight * (1 + s.reps / 30))));
+  return { date, orm, sets: sets.map(({ weight, reps }) => ({ weight, reps })) };
 }
 
 function getExerciseHistory(
@@ -240,27 +237,19 @@ function getExerciseHistory(
     if (!exerciseLog) continue;
     const doneSets = exerciseLog.sets.filter(s => s.done && s.weight > 0 && s.reps > 0);
     if (doneSets.length === 0) continue;
-    let bestOrm = 0;
-    for (const set of doneSets) {
-      const orm = set.weight * (1 + set.reps / 30);
-      if (orm > bestOrm) bestOrm = orm;
-    }
-    results.push({ date: log.date, orm: Math.round(bestOrm) });
+    results.push(pointFrom(log.date, doneSets));
   }
-  // Oldest to newest, last five sessions (history order isn't guaranteed).
-  return results.sort((a, b) => a.date.localeCompare(b.date)).slice(-5);
-}
-
-function calcNextTarget(best1RM: number): number {
-  const weight5 = best1RM / (1 + 5 / 30);
-  return Math.round(weight5 / 5) * 5 + 5;
+  // Oldest to newest (history order isn't guaranteed).
+  return results.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 function fmtDate(d: string): string {
   const parts = d.split('-');
   if (parts.length < 3) return d;
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return `${months[parseInt(parts[1], 10) - 1]} ${parseInt(parts[2], 10)}`;
+  // A day from an earlier year says which.
+  const year = Number(parts[0]) === new Date().getFullYear() ? '' : ` '${parts[0].slice(2)}`;
+  return `${months[parseInt(parts[1], 10) - 1]} ${parseInt(parts[2], 10)}${year}`;
 }
 
 // ─── Sparkline ───────────────────────────────────────────────────────────────
@@ -269,9 +258,12 @@ interface SparklineProps {
   data: ExerciseHistoryPoint[];
   accent: string;
   textMuted: string;
+  textStrong: string;
+  picked: number | null;
+  onPick: (index: number) => void;
 }
 
-function Sparkline({ data, accent, textMuted }: SparklineProps) {
+function Sparkline({ data, accent, textMuted, textStrong, picked, onPick }: SparklineProps) {
   const [containerWidth, setContainerWidth] = useState<number>(280);
   const graphHeight = 60;
   const padX = 10;
@@ -308,23 +300,36 @@ function Sparkline({ data, accent, textMuted }: SparklineProps) {
             key={i}
             cx={p.x}
             cy={p.y}
-            r={3.5}
+            r={picked === i ? 6 : 3.5}
             fill={accent}
           />
         ))}
       </Svg>
       <View style={sparkStyles.labelRow}>
         {pts.map((p, i) => (
-          <Text key={i} style={[sparkStyles.label, { color: textMuted }]}>
+          <Text key={i} style={[sparkStyles.label, { color: picked === i ? textStrong : textMuted }]}>
             {fmtDate(p.date)}
           </Text>
         ))}
       </View>
       <View style={sparkStyles.ormRow}>
         {pts.map((p, i) => (
-          <Text key={i} style={[sparkStyles.ormLabel, { color: textMuted }]}>
+          <Text key={i} style={[sparkStyles.ormLabel, { color: picked === i ? textStrong : textMuted }]}>
             {p.orm}
           </Text>
+        ))}
+      </View>
+      {/* A column per day over the dot and its labels, so the whole strip is easy to tap. */}
+      <View style={sparkStyles.taps}>
+        {pts.map((p, i) => (
+          <TouchableOpacity
+            key={i}
+            style={sparkStyles.tap}
+            onPress={() => onPick(i)}
+            accessibilityRole="button"
+            accessibilityLabel={`${fmtDate(p.date)}, estimated max ${p.orm}. Show sets`}
+            testID={`exercise-history-day-${i}`}
+          />
         ))}
       </View>
     </View>
@@ -337,8 +342,29 @@ const sparkStyles = StyleSheet.create({
   labelRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space[1] },
   label: { ...text.caption, textAlign: 'center', flex: 1 },
   ormRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  hint: { ...text.caption, textAlign: 'center', marginTop: space[2] },
+  taps: { ...StyleSheet.absoluteFillObject, flexDirection: 'row' },
+  tap: { flex: 1 },
   ormLabel: { ...text.caption, fontWeight: '600', textAlign: 'center', flex: 1 },
 });
+
+/** The graph, and under it the weight and reps of whichever day is tapped. */
+function HistoryGraph({ data, accent, unit }: { data: ExerciseHistoryPoint[]; accent: string; unit: string }) {
+  const { colors } = useZealTheme();
+  const [picked, setPicked] = useState<number | null>(null);
+  const day = picked !== null ? data[picked] : undefined;
+  return (
+    <View>
+      <View style={styles.sparkWrap}>
+        <Sparkline data={data} accent={accent} textMuted={colors.textMuted} textStrong={colors.text} picked={picked} onPick={(i) => setPicked((was) => (was === i ? null : i))} />
+        <Text style={[sparkStyles.hint, { color: colors.textSecondary }]}>
+          {day ? `What you did ${fmtDate(day.date)}` : 'Estimated 1-rep max. Tap a day to see your sets.'}
+        </Text>
+      </View>
+      {day?.sets.map((set, i) => <ListRow key={i} label={`Set ${i + 1}`} value={`${set.weight} ${unit} × ${set.reps}`} />)}
+    </View>
+  );
+}
 
 // ─── Main Component ──────────────────────────────────────────────────────────
 
@@ -377,7 +403,7 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
   const { allGlass } = look.drawer;
   const ctx = useAppContext();
   const setPreference = useExercisePreference();
-  const { workoutHistory } = useWorkoutTracking();
+  const { workoutHistory, firstSessions, getExerciseSuggestion, exerciseLogs } = useWorkoutTracking();
   const { width } = useWindowDimensions();
   const styleAccent = WORKOUT_STYLE_COLORS[workoutStyle] ?? accent;
 
@@ -401,13 +427,19 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
     ? 'Bodyweight'
     : exercise.equipment.replace(/_/g, ' ');
 
-  const exerciseHistory = getExerciseHistory(exercise.name, workoutHistory);
-  const hasHistory = exerciseHistory.length >= 2;
-  const bestOrm = exerciseHistory.length > 0
-    ? Math.max(...exerciseHistory.map(h => h.orm))
-    : null;
-  const nextTarget = bestOrm ? calcNextTarget(bestOrm) : null;
-  const currentOrmStr = estimate1RM(exercise.suggestedWeight, exercise.reps);
+  const logged = getExerciseHistory(exercise.name, workoutHistory);
+  // Where you started is always first, even once that workout has left the saved history.
+  const first = firstSessions[exercise.name.toLowerCase()];
+  const allHistory = first && (logged.length === 0 || first.date < logged[0].date) ? [pointFrom(first.date, first.sets), ...logged] : logged;
+  const exerciseHistory = allHistory.length > 5 ? [allHistory[0], ...allHistory.slice(-4)] : allHistory;
+  const hasHistory = allHistory.length > 0;
+  const best = allHistory.reduce<ExerciseHistoryPoint | null>((top, h) => (!top || h.orm > top.orm ? h : top), null);
+  // The same calculator that fills the workout, so these numbers agree with the rows.
+  const suggestion = getExerciseSuggestion(exercise);
+  const est1RM = suggestion.oneRepMax > 0 ? `~${Math.round(suggestion.oneRepMax)} lb` : '';
+  const nextRow = exerciseLogs[exercise.id]?.sets.find((set) => !set.done);
+  const targetWeight = nextRow ? nextRow.weight : hasHistory ? suggestion.suggestedWeight : 0;
+  const targetReps = nextRow ? nextRow.reps : parseInt(exercise.reps, 10) || 0;
 
   const mediaUrl = exercise.mediaUrl || dbEx?.media_url || '';
   // Full sheet width; the demos are square.
@@ -526,18 +558,12 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
         {/* ── History ── */}
         <GroupedSection
           title="Your history"
-          footer={!hasHistory ? (currentOrmStr ? `No history yet. Est. 1RM ${currentOrmStr}.` : 'Complete this exercise to start tracking your 1RM.') : undefined}
+          footer={!hasHistory ? 'Complete this exercise to start tracking it.' : undefined}
         >
-          {hasHistory ? (
-            <View style={styles.sparkWrap}>
-              <Sparkline data={exerciseHistory} accent={styleAccent} textMuted={colors.textMuted} />
-            </View>
-          ) : (
-            <ListRow label="Est. 1RM" value={currentOrmStr || '—'} />
-          )}
-          {hasHistory && currentOrmStr ? <ListRow label="Est. 1RM" value={currentOrmStr} /> : null}
-          {bestOrm ? <ListRow label="Best" value={`${bestOrm} lb`} /> : null}
-          {nextTarget !== null ? <ListRow label="Next target" value={`${nextTarget} ${lbUnit(exercise)} × 5`} /> : null}
+          {hasHistory ? <HistoryGraph key={exercise.id} data={exerciseHistory} accent={styleAccent} unit={lbUnit(exercise)} /> : null}
+          <ListRow label="Est. 1RM now" value={est1RM || '—'} />
+          {best ? <ListRow label="Best est. 1RM" value={`${best.orm} lb · ${fmtDate(best.date)}`} /> : null}
+          {targetWeight > 0 ? <ListRow label={nextRow ? 'Today' : 'Next target'} value={`${targetWeight} ${lbUnit(exercise)} × ${targetReps}`} /> : null}
         </GroupedSection>
 
         {primaryAction ? (

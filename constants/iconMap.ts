@@ -1,4 +1,5 @@
 import {
+  SkipForward,
   Activity, AlertCircle, AlertTriangle, Apple, ArrowDown, ArrowDownToLine, ArrowLeft,
   ArrowLeftRight, ArrowRight, ArrowUp, ArrowUpDown, Award,
   Ban, BarChart2, BarChart3, Bell, BellOff, Bike, Binoculars, BookOpen, Bookmark, Brain, Droplets,
@@ -30,7 +31,7 @@ export type AppIconName =
   | 'home' | 'hourglass' | 'info' | 'layers' | 'leaf' | 'lightbulb' | 'link' | 'list-checks' | 'lock'
   | 'log-in' | 'log-out' | 'medal' | 'message-circle' | 'minus' | 'minus-circle' | 'more-horizontal' | 'moon' | 'mountain' | 'mouse-pointer-click'
   | 'move' | 'palette' | 'pause' | 'pencil' | 'person-standing' | 'pin' | 'plane' | 'play' | 'play-circle'
-  | 'plus' | 'refresh' | 'repeat' | 'swap' | 'rotate-ccw' | 'undo' | 'save' | 'share' | 'stop' | 'scale' | 'search' | 'settings'
+  | 'plus' | 'refresh' | 'repeat' | 'swap' | 'skip-forward' | 'rotate-ccw' | 'undo' | 'save' | 'share' | 'stop' | 'scale' | 'search' | 'settings'
   | 'settings-2' | 'shield' | 'skull' | 'sliders-horizontal' | 'snowflake' | 'sparkles'
   | 'star' | 'stethoscope' | 'target' | 'thumbs-down' | 'thumbs-up' | 'timer' | 'trash'
   | 'droplets' | 'image' | 'sun' | 'tree-pine' | 'trending-down' | 'trending-up' | 'trophy'
@@ -129,6 +130,7 @@ export const SF_SYMBOL_MAP: Record<AppIconName, string> = {
   'plus':                   'plus',
   'refresh':                'arrow.clockwise',
   'repeat':                 'repeat',
+  'skip-forward':           'forward.fill',
   'swap':                   'arrow.triangle.2.circlepath',
   'rotate-ccw':             'arrow.counterclockwise',
   'undo':                   'arrow.uturn.backward',
@@ -258,6 +260,7 @@ export const LUCIDE_MAP: Record<AppIconName, LucideIcon> = {
   'plus':               Plus,
   'refresh':            RefreshCw,
   'repeat':             Repeat2,
+  'skip-forward':       SkipForward,
   'swap':               RefreshCw,
   'rotate-ccw':         RotateCcw,
   'undo':               Undo2,

@@ -532,16 +532,21 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
       setGroupIndex(to);
       tap();
     };
+    const undoing = restActive || allDone;
+    const lastDone = undoStep
+      ?? [...groupSteps].reverse().find(st => st.done)
+      ?? [...plan.allSteps].reverse().find(st => st.done)
+      ?? null;
     const primary: DialFocusProps['primary'] = workoutDone
       ? (onFinishWorkout
-        ? { label: 'Finish workout', check: true, testID: 'walkthrough-finish', onPress: () => { tap(Haptics.ImpactFeedbackStyle.Medium); onFinishWorkout(); } }
-        : { label: 'Back to list', testID: 'walkthrough-finish', onPress: onClose })
+        ? { label: 'Finish workout', icon: 'flag', testID: 'walkthrough-finish', onPress: () => { tap(Haptics.ImpactFeedbackStyle.Medium); onFinishWorkout(); } }
+        : { label: 'Done', icon: 'check', testID: 'walkthrough-finish', onPress: onClose })
       : allDone
-        ? { label: 'Next exercise', testID: 'walkthrough-next', onPress: goToOpen }
+        ? { label: 'Next exercise', icon: 'arrow-right', testID: 'walkthrough-next', onPress: goToOpen }
         : resting
-          ? { label: 'Skip rest', testID: 'walkthrough-skip-rest', onPress: () => { tracking.cancelRestTimer(); tap(); } }
+          ? { label: 'Skip rest', icon: 'skip-forward', testID: 'walkthrough-skip-rest', onPress: () => { tracking.cancelRestTimer(); tap(); } }
           : target
-            ? { label: 'Log set', spoken: `Log set: ${formatStepTarget(target)}`, check: true, testID: 'walkthrough-log-set', onPress: handleLog }
+            ? { label: 'Log set', spoken: `Log set: ${formatStepTarget(target)}`, icon: 'check', testID: 'walkthrough-log-set', onPress: handleLog }
             : null;
 
     // A rest drains the ring; what follows it sits above the buttons.
@@ -568,6 +573,10 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
       onStop: canEnd && !workoutDone ? endWorkout : undefined,
       onSwap: canSwap && !allDone ? swap : undefined,
       swapRef,
+      simple,
+      onView: onClose,
+      viewRef: closeRef,
+      undoing,
       note,
       reps: amountStepper && editing?.showWeight
         ? { ...amountStepper, text: metric === 'hold' ? `${amount} hold` : `${amount} ${amountUnit}` }
@@ -576,8 +585,8 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
       finishWith: workoutDone ? cardioLeft.map(c => `${c.name}, ${c.duration}`) : undefined,
       dots: { count: groups.length, index, done: groups.map(isGroupDone), onChange: scrubTo },
       // Only while resting or finished: otherwise the ring is where you undo.
-      onUndo: undoStep && (restActive || allDone) ? () => undoSteps([undoStep]) : undefined,
-      undoLabel: undoStep ? `Undo set: ${undoStep.exercise.name}, ${formatStepTarget(undoStep)}` : undefined,
+      onUndo: undoing && lastDone ? () => undoSteps([lastDone]) : undefined,
+      undoLabel: lastDone ? `Undo set: ${lastDone.exercise.name}, ${formatStepTarget(lastDone)}` : undefined,
       primary,
       primaryRef: logRef,
       swipe,
@@ -594,13 +603,13 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
         paddingBottom: Math.max(insets.bottom, 12) + space[3],
       }]}>
         <WorkoutBackdrop color={accent} />
-        {/* ── Header: elapsed time and the List button, top right ── */}
+        {/* ── Header: Back or Adjust, and elapsed time ── */}
         <View style={styles.header}>
           {plain ? (
             <View style={styles.headerLeft}>
               {isGlassButtonAvailable ? (
                 <GlassButton
-                  title="Back"
+                  title={simple ? 'Back' : undefined}
                   symbol="chevron.left"
                   kind="secondary"
                   size="small"
@@ -618,7 +627,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
                   accessibilityLabel="Back to Home"
                 >
                   <PlatformIcon name="chevron-left" size={15} color={colors.textSecondary} />
-                  <Text style={[styles.listBtnText, { color: colors.textSecondary }]}>Back</Text>
+                  {simple ? <Text style={[styles.listBtnText, { color: colors.textSecondary }]}>Back</Text> : null}
                 </TouchableOpacity>
               )}
             </View>
@@ -651,10 +660,10 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
           ) : null}
           {/* Elapsed, no pill around it. */}
           <ElapsedClock color={colors.textSecondary} />
-          <View ref={closeRef} collapsable={false} style={plain ? styles.headerRight : undefined}>
-          {isGlassButtonAvailable ? (
+          <View ref={showDial ? undefined : closeRef} collapsable={false} style={plain ? styles.headerRight : undefined}>
+          {showDial ? null : isGlassButtonAvailable ? (
             <GlassButton
-              title="List"
+              title="View"
               symbol="checklist"
               kind="secondary"
               size="small"
@@ -671,7 +680,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
               accessibilityLabel="Back to list"
             >
               <PlatformIcon name="list-checks" size={15} color={colors.textSecondary} />
-              <Text style={[styles.listBtnText, { color: colors.textSecondary }]}>List</Text>
+              <Text style={[styles.listBtnText, { color: colors.textSecondary }]}>View</Text>
             </TouchableOpacity>
           )}
           </View>
