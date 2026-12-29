@@ -16,6 +16,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import React from 'react';
 import { Dimensions, View, type ScrollView } from 'react-native';
+import { useAppContext } from '@/context/AppContext';
 import { useOpenSheets } from '@/services/openSheets';
 
 export type TourId = 'home' | 'workout' | 'list' | 'focus' | 'run' | 'insights';
@@ -71,6 +72,11 @@ export const TOURS: Record<TourId, TourStep[]> = {
   ],
 };
 
+/** Someone who picked Run has their run on Home. */
+const HOME_TODAY_RUN: TourStep = {
+  target: 'home-today', title: "Today's run", body: 'Picked from your recent runs, or from your plan once you start one. Tap Go to Run to begin.',
+};
+
 /** Where a tour's overlay draws: Focus mode is its own native screen, so it hosts its own overlay. */
 export const TOUR_HOST: Record<TourId, 'app' | 'focus'> = {
   home: 'app', workout: 'app', list: 'app', focus: 'focus', run: 'app', insights: 'app',
@@ -104,6 +110,7 @@ function measure(node: View | null | undefined) {
 }
 
 export const [AppTourProvider, useAppTour] = createContextHook(() => {
+  const runner = useAppContext().sides.pick === 'run';
   const [saved, setSaved] = useState<Saved>({ seen: [] });
   const [loaded, setLoaded] = useState(false);
   const [active, setActive] = useState<{ id: TourId; step: number; steps: TourStep[] } | null>(null);
@@ -134,9 +141,10 @@ export const [AppTourProvider, useAppTour] = createContextHook(() => {
 
   // Optional steps whose part isn't on this screen at all are left out up front, so "2 of 4" counts right.
   const startTour = useCallback((id: TourId) => {
-    const steps = TOURS[id].filter((st) => !st.optional || (st.target && !!targets.current.get(st.target)?.ref.current));
+    const all = TOURS[id].map((st) => (id === 'home' && st.target === 'home-today' && runner ? HOME_TODAY_RUN : st));
+    const steps = all.filter((st) => !st.optional || (st.target && !!targets.current.get(st.target)?.ref.current));
     setActive({ id, step: 0, steps });
-  }, []);
+  }, [runner]);
   const finish = useCallback(() => {
     setActive((a) => { if (a) markSeen(a.id); return null; });
   }, [markSeen]);

@@ -32,6 +32,7 @@ import {
 } from '@/services/planLibrary/recommend';
 import { buildCuratedActivePlan, exerciseName, planMode } from '@/services/planLibrary/toSchedule';
 import type { AppIconName } from '@/constants/iconMap';
+import { sideShown } from '@/services/sides';
 import { haptic } from '@/theme/motion';
 import { useZealTheme } from '@/context/AppContext';
 import { withAlpha } from '@/theme/color';
@@ -214,14 +215,14 @@ export default function PlanLibraryDrawer({ visible, onClose, onSelectWorkout, o
   // ── For you: the quiz, answered from Settings ──
   const forYou = useMemo(() => {
     // Runners get runs. Everyone else gets plans for the goal they train to.
-    const g = (ctx.workoutStyle === 'Running' ? null : planGoalFor(ctx.workoutGoal)) ?? STYLE_GOAL[ctx.workoutStyle] ?? 'stronger';
+    const g = sideShown(ctx.sides) === 'run' ? 'run' : (ctx.workoutStyle === 'Running' ? null : planGoalFor(ctx.workoutGoal)) ?? STYLE_GOAL[ctx.workoutStyle] ?? 'stronger';
     const lv = (ctx.fitnessLevel as PlanLevel) ?? 'beginner';
     const d = ctx.activePlan?.daysPerWeek ?? (lv === 'beginner' ? 3 : 4);
     return recommendPlans({
       goal: g, level: lv, daysPerWeek: d,
       ...(goalNeedsEquipment(g) ? { equipment: equipmentFrom(ctx.selectedEquipment) } : {}),
     }).slice(0, 3).map((r) => r.plan);
-  }, [ctx.workoutStyle, ctx.workoutGoal, ctx.fitnessLevel, ctx.activePlan?.daysPerWeek, ctx.selectedEquipment]);
+  }, [ctx.sides, ctx.workoutStyle, ctx.workoutGoal, ctx.fitnessLevel, ctx.activePlan?.daysPerWeek, ctx.selectedEquipment]);
 
   const typesLabel = types.length === 0 ? 'All'
     : types.length <= 2 ? types.map((t) => CATEGORY_LABEL[t]).join(', ')

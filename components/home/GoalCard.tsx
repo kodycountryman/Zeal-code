@@ -8,6 +8,7 @@ import { GroupedSection } from '@/components/drawers/GroupedList';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { TRAINING_GOAL_KEYS } from '@/constants/fitnessGoals';
 import { GOAL_ASKED_KEY, useAppContext, useZealTheme } from '@/context/AppContext';
+import { useSidesCardShown } from '@/components/home/SidesCard';
 import { useChangeGoal } from '@/hooks/useChangeGoal';
 import { goalEffect, isTrainingGoal } from '@/services/goalRules';
 import { radius, space, text } from '@/theme';
@@ -20,7 +21,9 @@ export default function GoalCard() {
   // Hidden until storage has answered, so it never flashes.
   const [asked, setAsked] = useState(true);
   const [picking, setPicking] = useState(false);
-  const saved = ctx.trainingGoals.find(isTrainingGoal) ?? 'Build Muscle';
+  // Someone who signed up as a runner was never asked for one.
+  const given = ctx.trainingGoals.find(isTrainingGoal);
+  const saved = given ?? 'Build Muscle';
   const [choice, setChoice] = useState<string>(saved);
 
   useEffect(() => {
@@ -38,7 +41,9 @@ export default function GoalCard() {
     void changeGoal({ goal });
   };
 
-  const show = ctx.loaded && ctx.onboardingComplete && ctx.workoutGoal === null && !asked;
+  // Lift, run or both is asked first, and a runner has no use for a lifting goal.
+  const sidesShown = useSidesCardShown();
+  const show = ctx.loaded && ctx.onboardingComplete && ctx.workoutGoal === null && !asked && !sidesShown && ctx.sides.pick !== 'run';
   return (
     <>
       {show ? (
@@ -50,10 +55,10 @@ export default function GoalCard() {
                 <PlatformIcon name="x" size={14} color={colors.textMuted} strokeWidth={2.4} />
               </TouchableOpacity>
             </View>
-            <Text style={[text.subhead, { color: colors.textSecondary }]}>{`You chose ${saved}: ${goalEffect(saved)}.`}</Text>
+            <Text style={[text.subhead, { color: colors.textSecondary }]}>{given ? `You chose ${given}: ${goalEffect(given)}.` : 'Pick one and every workout follows it.'}</Text>
             <View style={styles.actions}>
-              <View style={styles.words}><Button variant="secondary" label="Change" fullWidth onPress={() => { setChoice(saved); setPicking(true); }} testID="goal-card-change" /></View>
-              <View style={styles.words}><Button variant="primary" label="Use This Goal" fullWidth onPress={() => answer(saved)} testID="goal-card-keep" /></View>
+              <View style={styles.words}><Button variant="secondary" label={given ? 'Change' : 'Choose a Goal'} fullWidth onPress={() => { setChoice(saved); setPicking(true); }} testID="goal-card-change" /></View>
+              {given ? <View style={styles.words}><Button variant="primary" label="Use This Goal" fullWidth onPress={() => answer(given)} testID="goal-card-keep" /></View> : null}
             </View>
           </View>
         </Card>

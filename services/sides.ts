@@ -31,6 +31,9 @@ export function readSides(raw: unknown): SidesProfile {
   };
 }
 
+/** Whether starting a workout first asks where they train: never once they own any equipment, or for a plan, which brings its own. */
+export const gymStillToAsk = (sides: SidesProfile, ownsAny: boolean, fromPlan: boolean): boolean => sides.askGym && !ownsAny && !fromPlan;
+
 /** What Home shows. No pick yet means Both. */
 export const sideShown = (sides: SidesProfile): Side => sides.pick ?? 'both';
 

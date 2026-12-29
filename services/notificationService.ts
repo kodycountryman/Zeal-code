@@ -189,7 +189,8 @@ export async function cancelRestCompleteNotification(): Promise<void> {
   }
 }
 
-export async function scheduleDailyReminder(hour: number, minute: number): Promise<void> {
+/** `runner`: they picked Run, so it names their run. */
+export async function scheduleDailyReminder(hour: number, minute: number, runner: boolean): Promise<void> {
   const Notifications = await getNotificationsModule();
   if (!Notifications) return;
   try {
@@ -197,8 +198,8 @@ export async function scheduleDailyReminder(hour: number, minute: number): Promi
     await Notifications.scheduleNotificationAsync({
       identifier: NOTIF_ID_DAILY_REMINDER,
       content: {
-        title: '🔥  Time to Train',
-        body: "Your workout is dialed in and ready. Let's get after it.",
+        title: runner ? '🔥  Time to Run' : '🔥  Time to Train',
+        body: runner ? "Your run is ready. Let's get after it." : "Your workout is dialed in and ready. Let's get after it.",
         sound: true,
         data: { type: 'daily_reminder' },
       },

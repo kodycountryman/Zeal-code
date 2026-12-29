@@ -13,7 +13,7 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import type { AppIconName } from '@/constants/iconMap';
 import { useAppContext, useZealTheme } from '@/context/AppContext';
 import type { Sex } from '@/context/AppContext';
-import { requestNotificationPermissions } from '@/services/notificationService';
+import { requestNotificationPermissions, scheduleDailyReminder } from '@/services/notificationService';
 import { healthPermissionTip, healthService } from '@/services/healthService';
 import { FONT, TYPE_SIZE } from '@/theme/type';
 import { radiusStep } from '@/theme/shape';
@@ -192,7 +192,10 @@ function FinishProfileSheet({
         case 'notifications': {
           saveAfterRender.current = false;
           const status = await requestNotificationPermissions();
-          if (status === 'granted') ctx.saveNotifPrefs({ dailyEnabled: true, dailyHour: 8, dailyMinute: 0 });
+          if (status === 'granted') {
+            ctx.saveNotifPrefs({ dailyEnabled: true, dailyHour: 8, dailyMinute: 0 });
+            void scheduleDailyReminder(8, 0, ctx.sides.pick === 'run');
+          }
           break;
         }
         case 'health': {

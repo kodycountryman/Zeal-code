@@ -84,7 +84,10 @@ import Chip from '@/components/Chip';
 import Button from '@/components/Button';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Card } from '@/components/ui';
-import { SWIFT_REANIMATED_SPRING } from '@/theme/motion';
+import { SWIFT_REANIMATED_SPRING, duration } from '@/theme/motion';
+import { ownedCount } from '@/services/gyms';
+import { gymStillToAsk } from '@/services/sides';
+import FirstGymDrawer from '@/components/drawers/FirstGymDrawer';
 import { useTourTarget, useAppTour, useFirstTimeTour } from '@/context/AppTourContext';
 import { useIsFocused } from '@react-navigation/native';
 import TrainModesSheet from '@/components/tour/TrainModesSheet';
@@ -2437,8 +2440,14 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     openFocusOrAsk();
   }, [workout, tracking, openFocusOrAsk]);
 
+  // The workout that was showing when a runner said where they train. Its replacement starts by itself.
+  const [askGymVisible, setAskGymVisible] = useState(false);
+  const startAfterRef = useRef<GeneratedWorkout | null>(null);
+  const askGymFirst = !!workout && gymStillToAsk(ctx.sides, ownedCount(ctx.selectedEquipment) > 0, !!workout.planStamp);
+
   const handleStartWorkout = useCallback(() => {
     if (!workout) return;
+    if (askGymFirst) { setAskGymVisible(true); return; }
     const hasWarm = !!ctx.warmUp && !warmupHidden && workout.warmup.length > 0 && warmupChecked.size < workout.warmup.length;
     if (!hasWarm) { beginWorkout(); return; }
     askChoice('Start Workout', undefined, [
@@ -2449,7 +2458,23 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
       },
       { label: 'Skip warm-up', onPress: beginWorkout },
     ]);
-  }, [workout, ctx.warmUp, warmupHidden, warmupChecked.size, beginWorkout, tracking]);
+  }, [workout, askGymFirst, ctx.warmUp, warmupHidden, warmupChecked.size, beginWorkout, tracking]);
+
+  const startRef = useRef(handleStartWorkout);
+  startRef.current = handleStartWorkout;
+  // Once the sheet has left: iOS drops a screen that opens while another is still leaving.
+  const startSoon = useCallback(() => { setTimeout(() => startRef.current(), duration.slow + duration.quick); }, []);
+  useEffect(() => {
+    const before = startAfterRef.current;
+    if (!before || !workout || workout === before || isGenerating || askGymFirst) return;
+    startAfterRef.current = null;
+    if (!tracking.isWorkoutActive) startSoon();
+  }, [workout, isGenerating, askGymFirst, tracking.isWorkoutActive, startSoon]);
+  const gymPicked = useCallback((rebuilt: boolean) => {
+    setAskGymVisible(false);
+    startAfterRef.current = rebuilt ? workoutRef.current : null;
+    if (!rebuilt) startSoon();
+  }, [startSoon]);
 
   // `/train?start=1` (Home's Start Workout) starts today's session as the button here does.
   useEffect(() => {
@@ -5527,6 +5552,10 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
           commitWorkoutList(cur.workout.map(e => (ids.includes(e.id) ? { ...e, restSec: seconds } : e)));
         }}
       />
+
+      <MountWhenOpened open={askGymVisible}>
+        <FirstGymDrawer visible={askGymVisible} onClose={() => setAskGymVisible(false)} onPicked={gymPicked} />
+      </MountWhenOpened>
 
       <MountWhenOpened open={gearVisible}>
         <EquipmentDrawer visible={gearVisible} onClose={() => setGearVisible(false)} />

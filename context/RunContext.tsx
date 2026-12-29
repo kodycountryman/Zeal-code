@@ -9,6 +9,7 @@ import {
   RunPreferences,
   RunStatus,
   RunType,
+  RunWalkSettings,
   ActiveRunState,
   RUN_HISTORY_KEY,
   RUN_PR_HISTORY_KEY,
@@ -852,8 +853,8 @@ export const [RunProvider, useRun] = createContextHook(() => {
     source?: 'gps' | 'treadmill';
     /** Initial treadmill speed in m/s — only used when source='treadmill' */
     treadmillInitialSpeedMps?: number;
-    /** Use your run/walk intervals on this run, whatever its type. */
-    runWalk?: boolean;
+    /** Use your run/walk intervals on this run, whatever its type. Lengths given here are for this run only. */
+    runWalk?: boolean | RunWalkSettings;
   }): Promise<boolean> => {
     if (status === 'running' || status === 'paused') {
       __DEV__ && console.log('[RunContext] startRun called while a run is active — ignoring');
@@ -892,7 +893,7 @@ export const [RunProvider, useRun] = createContextHook(() => {
     // A plan day with its own intervals wins; otherwise your run/walk, on an Intervals run
     // or any run where you turned it on.
     lastBuzzRef.current = '';
-    const runWalk = preferences.runWalk ?? DEFAULT_RUN_WALK;
+    const runWalk = typeof options?.runWalk === 'object' ? options.runWalk : preferences.runWalk ?? DEFAULT_RUN_WALK;
     const useRunWalk = !options?.prescription?.intervals && (options?.runType === 'interval' || !!options?.runWalk);
     if (useRunWalk) intervalEngine.loadRunWalk(runWalk, preferences.units);
     else intervalEngine.loadFromPrescription(options?.prescription);

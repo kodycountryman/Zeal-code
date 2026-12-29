@@ -21,6 +21,7 @@ import { upgradeEquipment } from '@/services/equipment';
 import { ownGyms } from '@/services/gyms';
 import { NO_SIDES, pickAfterPlan, readSides, type SidesProfile } from '@/services/sides';
 import { toast } from '@/services/toast';
+import { scheduleDailyReminder } from '@/services/notificationService';
 import { registerExercisePrefs, withoutOldDefaultDislikes, type ExercisePreference, type ExercisePrefs } from '@/services/exercisePrefs';
 import { type FitnessLevel } from '@/constants/fitnessLevel';
 import { DEFAULT_SPLIT, isOneDayPick } from '@/services/splitCycle';
@@ -1659,7 +1660,10 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
   const saveSides = useCallback((change: Partial<SidesProfile>) => {
     setSides((prev) => ({ ...prev, ...change }));
     setSaveRequest((n) => n + 1);
-  }, []);
+    // The daily reminder names the run for a runner, and its words were fixed when it was set.
+    const { dailyEnabled, dailyHour, dailyMinute } = notifPrefs;
+    if (change.pick && dailyEnabled && (change.pick === 'run') !== (sides.pick === 'run')) void scheduleDailyReminder(dailyHour, dailyMinute, change.pick === 'run');
+  }, [notifPrefs, sides.pick]);
 
   saveSidesRef.current = saveSides;
 

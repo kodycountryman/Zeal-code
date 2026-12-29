@@ -55,7 +55,7 @@ export default function ProfilePass({ flipped, onFlip, onPhoto, onName, nameEdit
     { label: 'Goal', value: goals.find(Boolean) ?? 'Stay fit' },
     { label: 'Level', value: level },
     // A runner hasn't been asked where they train yet, so their card keeps the answer it was made with.
-    askGym && runsNow ? { label: 'Runs now', value: RUNS_NOW_SHORT[runsNow] } : { label: 'Trains at', value: trainsAt },
+    askGym && runsNow && gym === NONE_CHOICE ? { label: 'Runs now', value: RUNS_NOW_SHORT[runsNow] } : { label: 'Trains at', value: trainsAt },
     { label: 'Member since', value: since },
   ];
   const score = useMemo(() => computeTrainingScore(workoutHistory, runHistory, runPRs, streak).score, [workoutHistory, runHistory, runPRs, streak]);

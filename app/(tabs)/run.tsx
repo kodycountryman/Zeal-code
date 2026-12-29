@@ -74,7 +74,8 @@ import { RUN_TYPE_OPTIONS } from '@/constants/runTypes';
 import { DEFAULT_RUN_GOAL, goalSummary, goalTargets, type RunGoal } from '@/services/runGoal';
 import LiveRunSettingsDrawer from '@/components/drawers/LiveRunSettingsDrawer';
 import VoiceDrawer from '@/components/drawers/VoiceDrawer';
-import { DEFAULT_RUN_WALK, clock, distanceLabel, runWalkSummary } from '@/services/runWalk';
+import { DEFAULT_RUN_WALK, clock, distanceLabel, perUnit, runWalkSummary } from '@/services/runWalk';
+import { useRunPick } from '@/services/runPick';
 import Snowy from '@/components/run/SnowCap';
 import LiveSplits from '@/components/run/LiveSplits';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
@@ -85,7 +86,7 @@ import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import { healthService } from '@/services/healthService';
 import type { AppIconName } from '@/constants/iconMap';
 import type { DayPrescription } from '@/services/planEngine';
-import { RunLog, RunType, RunPR, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
+import { RunLog, RunType, RunPR, type RunWalkSettings, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
 import { runAudioService } from '@/services/runAudioService';
 import { openProfile } from '@/services/profileSheets';
@@ -379,6 +380,42 @@ function RunScreen() {
   };
   /** Run/walk intervals on the next run, for any run type (an Intervals run always has them). */
   const [intervalsOn, setIntervalsOn] = useState(false);
+  /** Lengths for the next run only: a suggested run and walk leaves your own intervals as they are. */
+  const [oneRunWalk, setOneRunWalk] = useState<RunWalkSettings | null>(null);
+  // Go to Run on Home hands over the suggested run: its type, distance and run and walk are set up here, and Modify
+  // still changes them. They are for one run, so afterwards the type goes back to what it was.
+  const suggestedRun = useRunPick((s) => s.armed);
+  const typeBeforeRef = useRef<RunType | null>(null);
+  useEffect(() => {
+    if (!suggestedRun || run.status !== 'idle') return;
+    const pick = useRunPick.getState().take();
+    if (!pick) return;
+    if (typeBeforeRef.current === null) typeBeforeRef.current = lastRunTypeRef.current;
+    useAdventRunWrap.getState().disarm();
+    setSelectedRunType(pick.kind === 'run_walk' ? 'easy' : pick.kind);
+    setIntervalsOn(!!pick.walk);
+    setOneRunWalk(pick.walk);
+    const units = run.preferences.units;
+    setStartGoal(pick.walk ? DEFAULT_RUN_GOAL : { ...DEFAULT_RUN_GOAL, kind: 'distance', distance: Math.round((pick.meters / perUnit(units)) * 10) / 10 });
+  }, [suggestedRun, run.status, run.preferences.units]);
+  // Kept while that run goes, so its settings show the lengths it is using.
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (run.status !== 'idle') wasRunning.current = true;
+    else if (wasRunning.current) { wasRunning.current = false; setOneRunWalk(null); }
+  }, [run.status]);
+  // Never started, and it's another day: a fresh screen again.
+  const setupDayRef = useRef(todayDateStr);
+  useEffect(() => {
+    if (setupDayRef.current === todayDateStr) return;
+    setupDayRef.current = todayDateStr;
+    if (typeBeforeRef.current === null) return;
+    setSelectedRunType(typeBeforeRef.current);
+    typeBeforeRef.current = null;
+    setIntervalsOn(false);
+    setOneRunWalk(null);
+    setStartGoal(DEFAULT_RUN_GOAL);
+  }, [todayDateStr]);
   // Register the drawer opener with the module-scoped registry so
   // TrainScreen's overlay header can trigger it. See openRunSettingsDrawer.
   // During a live run the same gear opens this run's own settings instead.
@@ -525,7 +562,7 @@ function RunScreen() {
 
     const ok = await run.startRun({
       runType: planLinkedRunType,
-      runWalk: intervalsOn,
+      runWalk: intervalsOn && oneRunWalk ? oneRunWalk : intervalsOn,
       planDayId,
       planId,
       targetDistanceMeters,
@@ -539,6 +576,8 @@ function RunScreen() {
     // Walk and intervals are choices for one run, so the next one isn't a walk by accident.
     if (ok) {
       if (planLinkedRunType === 'walk') setSelectedRunType(lastRunTypeRef.current);
+      else if (typeBeforeRef.current !== null) setSelectedRunType(typeBeforeRef.current);
+      typeBeforeRef.current = null;
       setIntervalsOn(false);
       setStartGoal(DEFAULT_RUN_GOAL);
     }
@@ -554,7 +593,7 @@ function RunScreen() {
     } else if (!isTreadmill) {
       setPermissionStatus('granted');
     }
-  }, [run, selectedRunType, intervalsOn, startGoal, ctx, advent, hasPro]);
+  }, [run, selectedRunType, intervalsOn, oneRunWalk, startGoal, ctx, advent, hasPro]);
 
   // Ending is a press-and-hold on the dock's End button (the hold is the confirmation),
   // so there is no alert here.
@@ -838,7 +877,8 @@ function RunScreen() {
     ? todayRunDay
     : ctx.activePlan?.mode === 'hybrid' ? ctx.getTodayPrescription() : null;
   const planHasIntervals = !!(todayDay && !todayDay.is_rest && todayDay.activity_type === 'run' && todayDay.intervals);
-  const runWalk = run.preferences.runWalk;
+  const runWalk = oneRunWalk ?? run.preferences.runWalk;
+  const saveRunWalk = (next: RunWalkSettings) => (oneRunWalk ? setOneRunWalk(next) : void run.updatePreferences({ runWalk: next }));
   // Today's plan intervals win; otherwise they're on from Run Setup or the Intervals run type.
   const intervalsActive = planHasIntervals || intervalsOn || selectedRunType === 'interval';
   // The lengths shown in the start card (a plan's own intervals are described by its note).
@@ -996,7 +1036,7 @@ function RunScreen() {
         planHas: planHasIntervals,
         onChange: setIntervalsOn,
         settings: runWalk,
-        onSave: (next) => run.updatePreferences({ runWalk: next }),
+        onSave: saveRunWalk,
         voiceOn: run.preferences.audioCuesEnabled,
         onVoiceChange: (on) => run.updatePreferences({ audioCuesEnabled: on }),
       }}
@@ -1015,7 +1055,7 @@ function RunScreen() {
         if (isActive) backToHub();
       }}
       settings={runWalk}
-      onSave={(next) => run.updatePreferences({ runWalk: next })}
+      onSave={saveRunWalk}
       units={run.preferences.units}
       voiceOn={run.preferences.audioCuesEnabled}
       planHasIntervals={planHasIntervals}

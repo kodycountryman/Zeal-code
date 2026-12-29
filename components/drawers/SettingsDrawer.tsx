@@ -388,7 +388,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
       const updated = { ...prev, [key]: value };
       ctxRef.current.saveNotifPrefs({ [key]: value });
       if (key === 'dailyEnabled') {
-        if (value) void scheduleDailyReminder(updated.dailyHour, updated.dailyMinute);
+        if (value) void scheduleDailyReminder(updated.dailyHour, updated.dailyMinute, ctxRef.current.sides.pick === 'run');
         else void cancelDailyReminder();
       }
       if (key === 'streakEnabled') {
@@ -411,7 +411,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
       : { streakHour: hour, streakMinute: minute };
     setLocalNotif(prev => ({ ...prev, ...patch }));
     ctxRef.current.saveNotifPrefs(patch);
-    if (type === 'daily') void scheduleDailyReminder(hour, minute);
+    if (type === 'daily') void scheduleDailyReminder(hour, minute, ctxRef.current.sides.pick === 'run');
     else void scheduleStreakReminder(hour, minute);
   }, []);
 

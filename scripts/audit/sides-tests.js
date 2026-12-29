@@ -1,7 +1,7 @@
 // Lift, run or both: the saved pick, what Home shows for each, and the run it suggests with no plan.
 const { require: req } = require('./harness.js');
 const { SIDES, RUNNING_GOAL_KEYS, RUNS_NOW } = req('constants/sides.ts');
-const { NO_SIDES, readSides, sideShown, runStaysSmall, pickAfterPlan } = req('services/sides.ts');
+const { NO_SIDES, readSides, sideShown, runStaysSmall, pickAfterPlan, gymStillToAsk } = req('services/sides.ts');
 const { arrangeToday } = req('services/todayLayout.ts');
 const { suggestRun, resizeRun, tempoMiddle, runLine, runName, dayAfter, daysBetween, paceText } = req('services/runSuggestion.ts');
 let fails = 0;
@@ -16,6 +16,9 @@ check(!runStaysSmall({ ...NO_SIDES, pick: 'both' }, false, false), 'Picking Both
 check(pickAfterPlan('lift', 'run') === 'both' && pickAfterPlan('run', 'strength') === 'both' && pickAfterPlan('run', undefined) === 'both', 'A plan for the other side moves the switch to Both');
 check(pickAfterPlan('lift', 'strength') === null && pickAfterPlan('run', 'run') === null && pickAfterPlan('both', 'run') === null && pickAfterPlan(null, 'run') === null, 'A plan for the same side, or with no pick, leaves it alone');
 check(pickAfterPlan('run', 'hybrid') === 'both' && pickAfterPlan('lift', 'hybrid') === 'both', 'A hybrid plan is both');
+const runner = { ...NO_SIDES, pick: 'run', askGym: true };
+check(gymStillToAsk(runner, false, false) && !gymStillToAsk(NO_SIDES, false, false), 'Only someone who signed up as a runner is asked where they train');
+check(!gymStillToAsk(runner, true, false) && !gymStillToAsk(runner, false, true) && !gymStillToAsk({ ...runner, askGym: false }, false, false), 'Not once they have equipment, on a plan, or after answering');
 
 // ── What Home shows ──
 const home = (side, lift, run) => arrangeToday({ side, lift, run }).map((b) => (b.full ? b.what.toUpperCase() : b.what)).join(' ');
