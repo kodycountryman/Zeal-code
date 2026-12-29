@@ -215,7 +215,7 @@ export default function OnboardingScreen() {
         sex: body.sex,
         fitnessLevel: level ?? 'beginner',
         trainingGoals: runner ? [] : [goal ?? 'Build Muscle'],
-        sides: { pick: side ?? 'both', runningGoal: runner ? runGoal : null, runsNow: runner ? runsNow : null, askGym: runner, asked: true },
+        sides: { pick: side ?? 'both', runningGoal: runner ? runGoal : null, runsNow: runner ? runsNow : null, askGym: runner, asked: true, askedOn: null },
         workoutStyle: DEFAULT_PROFILE.workoutStyle,
         selectedEquipment: equipment,
         gymName: place && place !== 'bodyweight' ? EQUIPMENT_SETUP_OPTIONS.find((o) => o.key === place)!.label : null,

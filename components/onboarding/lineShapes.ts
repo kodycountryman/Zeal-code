@@ -157,7 +157,9 @@ const lap = (center: number, half: number, r: number): P[] => {
 };
 /** READY for a runner: two lanes of the track around the photo. */
 export const READY_RUN = line([...lap(100, 48, 27), ...lap(100, 40, 19)]);
-export const readyShape = (side: Side): LineShape => (side === 'run' ? READY_RUN : READY);
+/** READY for someone who does both: the loaded end of the bar on the left, the track on the right, the photo between. */
+export const READY_BOTH = line([...plates(26, [[5, 12], [8, 26], [10, 40]]), ...lap(134, 26, 27), ...lap(134, 20, 19)]);
+export const readyShape = (side: Side): LineShape => ({ lift: READY, run: READY_RUN, both: READY_BOTH })[side];
 
 const SIDE_SHAPES: Record<Side, LineShape> = {
   lift: barbell(plates(44, [[7, 18], [9, 34]])),

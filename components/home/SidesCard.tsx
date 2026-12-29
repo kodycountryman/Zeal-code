@@ -6,19 +6,14 @@ import { Button, Card } from '@/components/ui';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { SIDES, SIDE_LABEL } from '@/constants/sides';
 import { useAppContext, useZealTheme } from '@/context/AppContext';
+import { sidesStillToAsk } from '@/services/sides';
 import { radius, space, text } from '@/theme';
 import { haptic } from '@/theme/motion';
 
-/** While this one shows, the goal question waits its turn. */
-export function useSidesCardShown(): boolean {
-  const { loaded, onboardingComplete, sides } = useAppContext();
-  return loaded && onboardingComplete && sides.pick === null && !sides.asked;
-}
-
 export default function SidesCard() {
-  const { saveSides } = useAppContext();
+  const { loaded, onboardingComplete, sides, saveSides } = useAppContext();
   const { colors } = useZealTheme();
-  if (!useSidesCardShown()) return null;
+  if (!loaded || !onboardingComplete || !sidesStillToAsk(sides)) return null;
   return (
     <Card padded={false} radius={radius.group} testID="sides-card">
       <View style={styles.body}>

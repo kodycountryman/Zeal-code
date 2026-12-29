@@ -76,7 +76,7 @@ import HeaderStats from '@/components/home/HeaderStats';
 import HomeTodayCard, { type TodayFull, type TodayLine, type TodayMode, type TodayPart } from '@/components/home/HomeTodayCard';
 import { isTrainDay, nextPlannedRun, nextPlannedSession, nextTrainSession } from '@/services/workoutSession';
 import { runStaysSmall, sideShown } from '@/services/sides';
-import { arrangeToday, type RunState } from '@/services/todayLayout';
+import { arrangeToday, offTitle, type RunState } from '@/services/todayLayout';
 import { distanceText, runLine, runName } from '@/services/runSuggestion';
 import { isWalkRun } from '@/services/runWalk';
 import { useRunPick } from '@/services/runPick';
@@ -722,6 +722,10 @@ export default function HomeScreen() {
         ? 'done'
         : todayPrescription && !isTrainDay(todayPrescription) ? 'rest' : 'ready');
     const planRun = todayPrescription?.activity_type === 'run' ? todayPrescription : null;
+    const ownRun = todayRunPrescription && !todayRunPrescription.is_rest && (todayRunPrescription.activity_type === 'run' || todayRunPrescription.activity_type === 'cross_train') ? todayRunPrescription : null;
+    const dueRun = ownRun ?? planRun;
+    // A workout nobody planned is only on offer, so "Start a workout" can sit under a rest day.
+    const liftsToday = mode === 'progress' || mode === 'done' || (mode === 'ready' && !!todayPrescription);
     const eventTitle = !planRun ? todayPrescription?.event_milestone : undefined;
     const styleTintNow = styleTint(look, accent, WORKOUT_STYLE_COLORS[tracking.currentGeneratedWorkout?.style ?? effectiveWorkout.style]);
     const splitOf = (name: string) => name.match(/\(([^)]+)\)/)?.[1] ?? name.trim();
@@ -747,7 +751,7 @@ export default function HomeScreen() {
       done: mode === 'done',
       clock: mode === 'progress',
       title: mode === 'done' ? `${splitOf(lifted.name)} done`
-        : mode === 'rest' ? eventTitle ?? (planRun ? 'No lifting today' : 'Rest day')
+        : mode === 'rest' ? eventTitle ?? offTitle('lift', !!liveRun || !!todayRunLog || !!dueRun)
         : splitOf(workoutTitle),
       line: mode === 'done'
         ? [minutesLabel(lifted.minutes), lifted.volume > 0 ? `${Math.round(lifted.volume).toLocaleString()} lb` : '', lifted.prs > 0 ? `${lifted.prs} PR${lifted.prs === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')
@@ -759,15 +763,13 @@ export default function HomeScreen() {
     };
 
     // ── Running: a plan's run, then a suggested one ──
-    const ownRun = todayRunPrescription && !todayRunPrescription.is_rest && (todayRunPrescription.activity_type === 'run' || todayRunPrescription.activity_type === 'cross_train') ? todayRunPrescription : null;
-    const dueRun = ownRun ?? planRun;
     const goRun = () => router.push('/run');
     const openSuggestion = () => setSuggestionVisible(true);
     // Suggested only where running is full size: Run and Both.
     const advice = !hasRunPlan && !runSmall && side !== 'lift' ? suggested?.advice ?? null : null;
     const skipped = suggested?.size === 'none';
     let runState: RunState;
-    let title = 'Rest day';
+    let title = offTitle('run', liftsToday || !!eventTitle);
     let line: string | undefined;
     let text = 'Start a run';
     let onView: (() => void) | undefined;
@@ -809,7 +811,7 @@ export default function HomeScreen() {
     } else if (advice && (advice.rest || skipped)) {
       runState = 'rest';
       const next = advice.rest ? advice.next : advice.run;
-      title = advice.rest ? 'Rest day' : 'No run today';
+      if (skipped) title = offTitle('run', true);
       line = `Tomorrow: ${runName(next, units)}`;
       text = `No run today · tomorrow, ${next.title}`;
       // Turned down on the sheet: the same sheet brings it back.

@@ -16,6 +16,15 @@ export interface TodayBlock {
   full: boolean;
 }
 
+/**
+ * What a side with nothing today is called at full size. It is a rest day only when the other side has nothing today
+ * either: right above "Upper today, 60 min" it says which side is off.
+ */
+export function offTitle(what: 'lift' | 'run', otherSideToday: boolean): string {
+  if (!otherSideToday) return 'Rest day';
+  return what === 'run' ? 'No run today' : 'No lifting today';
+}
+
 export function arrangeToday({ side, lift, run }: { side: Side; lift: LiftState; run: RunState }): TodayBlock[] {
   const liftLive = lift === 'progress';
   const runLive = run === 'live';

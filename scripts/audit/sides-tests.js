@@ -1,8 +1,8 @@
 // Lift, run or both: the saved pick, what Home shows for each, and the run it suggests with no plan.
 const { require: req } = require('./harness.js');
 const { SIDES, RUNNING_GOAL_KEYS, RUNS_NOW } = req('constants/sides.ts');
-const { NO_SIDES, readSides, sideShown, runStaysSmall, pickAfterPlan, gymStillToAsk } = req('services/sides.ts');
-const { arrangeToday } = req('services/todayLayout.ts');
+const { NO_SIDES, readSides, sideShown, runStaysSmall, pickAfterPlan, gymStillToAsk, goalMayAsk, sidesStillToAsk } = req('services/sides.ts');
+const { arrangeToday, offTitle } = req('services/todayLayout.ts');
 const { suggestRun, resizeRun, tempoMiddle, runLine, runName, dayAfter, daysBetween, paceText } = req('services/runSuggestion.ts');
 let fails = 0;
 const check = (ok, label) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}`); if (!ok) fails++; };
@@ -10,7 +10,7 @@ const check = (ok, label) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}`);
 // ── The pick ──
 check(sideShown(readSides(undefined)) === 'both', 'People already here start on Both');
 check(readSides({ pick: 'swim', runningGoal: 'Fly', runsNow: 7, askGym: 'yes' }).pick === null, 'A damaged pick reads as none');
-check(JSON.stringify(readSides({ pick: 'run', runningGoal: 'Get Faster', runsNow: 'often', askGym: true, asked: true })) === JSON.stringify({ pick: 'run', runningGoal: 'Get Faster', runsNow: 'often', askGym: true, asked: true }), 'A saved pick reads back whole');
+check(JSON.stringify(readSides({ pick: 'run', runningGoal: 'Get Faster', runsNow: 'often', askGym: true, asked: true, askedOn: '2026-12-29' })) === JSON.stringify({ pick: 'run', runningGoal: 'Get Faster', runsNow: 'often', askGym: true, asked: true, askedOn: '2026-12-29' }), 'A saved pick reads back whole');
 check(runStaysSmall(NO_SIDES, false, false) && !runStaysSmall(NO_SIDES, true, false) && !runStaysSmall(NO_SIDES, false, true), 'No pick: the run is one line until the first run or run plan');
 check(!runStaysSmall({ ...NO_SIDES, pick: 'both' }, false, false), 'Picking Both makes the run full size with no history');
 check(pickAfterPlan('lift', 'run') === 'both' && pickAfterPlan('run', 'strength') === 'both' && pickAfterPlan('run', undefined) === 'both', 'A plan for the other side moves the switch to Both');
@@ -19,6 +19,13 @@ check(pickAfterPlan('run', 'hybrid') === 'both' && pickAfterPlan('lift', 'hybrid
 const runner = { ...NO_SIDES, pick: 'run', askGym: true };
 check(gymStillToAsk(runner, false, false) && !gymStillToAsk(NO_SIDES, false, false), 'Only someone who signed up as a runner is asked where they train');
 check(!gymStillToAsk(runner, true, false) && !gymStillToAsk(runner, false, true) && !gymStillToAsk({ ...runner, askGym: false }, false, false), 'Not once they have equipment, on a plan, or after answering');
+
+// The goal question never takes the place of this one.
+const closed = { ...NO_SIDES, asked: true, askedOn: '2026-12-29' };
+check(sidesStillToAsk(NO_SIDES) && !goalMayAsk(NO_SIDES, '2026-12-29'), 'Only one question at a time, this one first');
+check(!sidesStillToAsk(closed) && !goalMayAsk(closed, '2026-12-29') && !goalMayAsk({ ...closed, pick: 'lift' }, '2026-12-29'), 'Closing or answering it brings nothing else up that day');
+check(goalMayAsk(closed, '2026-12-30') && goalMayAsk({ ...closed, pick: 'both' }, '2026-12-30'), 'The goal question comes back the next day');
+check(!goalMayAsk({ ...closed, pick: 'run' }, '2026-12-30'), 'A runner is not asked for a lifting goal');
 
 // ── What Home shows ──
 const home = (side, lift, run) => arrangeToday({ side, lift, run }).map((b) => (b.full ? b.what.toUpperCase() : b.what)).join(' ');
@@ -38,6 +45,9 @@ for (const side of SIDES) for (const lift of ['ready', 'progress', 'done', 'rest
   if (!b[0].full || b.length > 2 || (b[0].what !== 'rest' && new Set(b.map((x) => x.what)).size !== 2)) whole = false;
 }
 check(whole, 'Every pick and day has one full block on top and both sides on the card');
+
+check(offTitle('run', true) === 'No run today' && offTitle('lift', true) === 'No lifting today', 'With something on the other side today, only this side is off');
+check(offTitle('run', false) === 'Rest day' && offTitle('lift', false) === 'Rest day', 'With nothing on either side it is a rest day');
 
 // ── The suggested run ──
 const today = '2026-12-29';

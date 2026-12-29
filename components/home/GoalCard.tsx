@@ -8,9 +8,10 @@ import { GroupedSection } from '@/components/drawers/GroupedList';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { TRAINING_GOAL_KEYS } from '@/constants/fitnessGoals';
 import { GOAL_ASKED_KEY, useAppContext, useZealTheme } from '@/context/AppContext';
-import { useSidesCardShown } from '@/components/home/SidesCard';
 import { useChangeGoal } from '@/hooks/useChangeGoal';
+import { useToday } from '@/hooks/useToday';
 import { goalEffect, isTrainingGoal } from '@/services/goalRules';
+import { goalMayAsk } from '@/services/sides';
 import { radius, space, text } from '@/theme';
 import { haptic } from '@/theme/motion';
 
@@ -41,9 +42,8 @@ export default function GoalCard() {
     void changeGoal({ goal });
   };
 
-  // Lift, run or both is asked first, and a runner has no use for a lifting goal.
-  const sidesShown = useSidesCardShown();
-  const show = ctx.loaded && ctx.onboardingComplete && ctx.workoutGoal === null && !asked && !sidesShown && ctx.sides.pick !== 'run';
+  const today = useToday();
+  const show = ctx.loaded && ctx.onboardingComplete && ctx.workoutGoal === null && !asked && goalMayAsk(ctx.sides, today);
   return (
     <>
       {show ? (

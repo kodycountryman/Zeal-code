@@ -25,7 +25,7 @@ import { scheduleDailyReminder } from '@/services/notificationService';
 import { registerExercisePrefs, withoutOldDefaultDislikes, type ExercisePreference, type ExercisePrefs } from '@/services/exercisePrefs';
 import { type FitnessLevel } from '@/constants/fitnessLevel';
 import { DEFAULT_SPLIT, isOneDayPick } from '@/services/splitCycle';
-import { useToday } from '@/hooks/useToday';
+import { localToday, useToday } from '@/hooks/useToday';
 import { supabase, updateProfile } from '@/services/supabase';
 import * as CloudSync from '@/services/cloudSync';
 import { hydrateFromCloud, clearFirstSyncFlag } from '@/services/cloudSyncOrchestrator';
@@ -1658,7 +1658,7 @@ export const [AppProvider, useAppContext] = createContextHook(() => {
 
   /** Changes the Lift, Run or Both answers and saves them once they have rendered. Nothing about plans or history moves. */
   const saveSides = useCallback((change: Partial<SidesProfile>) => {
-    setSides((prev) => ({ ...prev, ...change }));
+    setSides((prev) => ({ ...prev, ...change, ...(change.asked && !prev.asked ? { askedOn: localToday() } : {}) }));
     setSaveRequest((n) => n + 1);
     // The daily reminder names the run for a runner, and its words were fixed when it was set.
     const { dailyEnabled, dailyHour, dailyMinute } = notifPrefs;

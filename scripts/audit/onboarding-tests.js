@@ -18,7 +18,7 @@ const answers = {
   'Lift, run or both': SIDES.map((k) => [SIDE_LABEL[k], L.sideShape(k)]),
   'Running goal': RUNNING_GOAL_KEYS.map((g) => [`Running: ${g}`, L.runningGoalShape(g)]),
   'Runs now': RUNS_NOW.map((r) => [`Runs now: ${r}`, L.runsNowShape(r)]),
-  'Finished card': [['Ready, lifting', L.readyShape('lift')], ['Ready, running', L.readyShape('run')]],
+  'Finished card': [['Ready, lifting', L.readyShape('lift')], ['Ready, running', L.readyShape('run')], ['Ready, both', L.readyShape('both')]],
 };
 const drawn = [...Object.entries(shapes), ...Object.values(answers).flat()];
 for (const [name, s] of drawn) {
