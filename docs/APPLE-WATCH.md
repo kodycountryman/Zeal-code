@@ -1,6 +1,6 @@
 # Zeal+ on Apple Watch
 
-Status: **BUILDS AND RUNS IN THE SIMULATOR, ON A BRANCH** (2026-12-30). Branch `watch-link`, on top of `lift-run-both`. The watch app and its watch face piece build with no errors, and every screen has been looked at on made-up days, 40 to 49 mm. Not yet tried: an iPhone and a watch together, and a real watch. Not merged, not released.
+Status: **BUILDS AND RUNS IN THE SIMULATOR, ON A BRANCH** (2026-12-30). Branch `watch-link`, on top of `lift-run-both`. The watch app, its watch face piece and the whole iPhone app with both inside build with no errors, and every screen has been looked at on made-up days, 40 to 49 mm. Not yet tried: an iPhone and a watch together, and a real watch. Not merged, not released.
 
 The owner asked for it on 2026-12-29, ahead of Amazfit, and picked: the **Edge** set screen, lifting and running in the first version together, a workout started on the iPhone can be logged from either one, and **reps that count themselves**.
 
@@ -73,10 +73,15 @@ In the simulator heart rate and distance are made up when none come, and only th
 - A run going on the iPhone shows as going there; it can't be controlled from the watch.
 - The watch app's version (`MARKETING_VERSION`) is the plugin's 1.0. Check what App Store Connect wants before the first upload.
 
+## Building
+
+- The iPhone app needs Xcode 27: Fun Mode's long sums (`LifterAssets`, `NightScene`, `RoadEngine`) are more than the Swift in Xcode 26.0.1 and 26.5 gets through. `eas.json` still names 26.0, so a cloud build there would stop on them.
+- When `keep-workouts` joins this branch, pass each set's time to `applyExternalSetLogs` and the watch's start time into its saved session.
+
 ## Before any release
 
-- [ ] Compiles, and `npm run audit:watch` passes
-- [ ] Every screen looked at in the simulator, 40 to 49 mm
+- [x] Compiles, and `npm run audit:watch` passes
+- [x] Every screen looked at in the simulator, 40 to 49 mm
 - [ ] A workout started on each side and finished on the other, in paired simulators
 - [ ] One full workout and one run on a real watch
 - [ ] Signing: the two new app ids with HealthKit and the App Group

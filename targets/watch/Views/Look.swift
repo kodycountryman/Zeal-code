@@ -168,10 +168,10 @@ struct EdgeShape: Shape {
     static func corner(_ width: CGFloat) -> CGFloat {
         switch width {
         case ..<170: return 28.25
-        case ..<180: return 43
+        case ..<180: return 38.0
         case ..<186: return 34.25
         case ..<192: return 45.25
-        case ..<200: return 47
+        case ..<200: return 41.25
         case ..<207: return 54
         case ..<210: return 51.5
         default: return 58
