@@ -9,10 +9,9 @@ import type { DayPrescription } from '@/services/planEngine';
 import type { RunLog, RunUnits } from '@/types/run';
 import { METERS_PER_KM, METERS_PER_MILE } from '@/types/run';
 import { FONT, TYPE_SIZE } from '@/theme/type';
-import { SEMANTIC, white, black, withAlpha } from '@/theme/color';
+import { white, black, withAlpha } from '@/theme/color';
 import { radiusStep } from '@/theme/shape';
 
-const RUN_BLUE = SEMANTIC.info;
 
 interface Props {
   todayPrescription?: DayPrescription | null;
@@ -76,8 +75,9 @@ function RunPlanOverviewCard({
   onOpenActivePlan,
 }: Props) {
   const { colors, isDark } = useZealTheme();
+  const RUN_BLUE = colors.status.info;
   const cardBorder = completedRun
-    ? (isDark ? withAlpha(SEMANTIC.info, 0.28) : withAlpha(SEMANTIC.info, 0.18))
+    ? (isDark ? withAlpha(colors.status.info, 0.28) : withAlpha(colors.status.info, 0.18))
     : (isDark ? white(0.08) : black(0.07));
   const rowPressBg = isDark ? white(0.04) : black(0.03);
   const isRunDay = todayPrescription?.activity_type === 'run' && !todayPrescription.is_rest;

@@ -5,6 +5,7 @@ import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
+import { themedSignal } from '@/theme/packs';
 import { Card } from '@/components/ui';
 import { useRun } from '@/context/RunContext';
 import { type SegmentType } from '@/services/intervalEngine';
@@ -57,7 +58,7 @@ export default function IntervalRunner({ dense = false }: { dense?: boolean }) {
     return (
       <Card style={styles.card}>
         <View style={styles.completeRow}>
-          <PlatformIcon name="check-circle" size={20} color={SEMANTIC.success} />
+          <PlatformIcon name="check-circle" size={20} color={colors.status.success} />
           <Text style={[styles.completeTitle, { color: colors.text }]}>
             {snap.source === 'runwalk' ? 'Intervals complete' : 'Interval workout complete'}
           </Text>
@@ -73,7 +74,7 @@ export default function IntervalRunner({ dense = false }: { dense?: boolean }) {
   if (!seg) return null;
 
   const runWalk = snap.source === 'runwalk';
-  const color = runWalk ? (seg.type === 'work' ? accent : SEMANTIC.success) : SEGMENT_COLORS[seg.type];
+  const color = runWalk ? (seg.type === 'work' ? accent : colors.status.success) : themedSignal(colors, SEGMENT_COLORS[seg.type]);
   const trackColor = isDark ? white(0.08) : black(0.06);
 
   // Compute progress + countdown text based on segment mode
@@ -148,7 +149,7 @@ export default function IntervalRunner({ dense = false }: { dense?: boolean }) {
               <ListRow
                 key={s.index}
                 icon={isDone ? 'check-circle' : isCurrent ? 'play' : 'circle'}
-                iconColor={isDone ? colors.textMuted : SEGMENT_COLORS[s.type]}
+                iconColor={isDone ? colors.textMuted : themedSignal(colors, SEGMENT_COLORS[s.type])}
                 label={s.label}
                 subtitle={SEGMENT_LABELS[s.type]}
                 value={isCurrent ? 'Now' : undefined}
@@ -163,13 +164,13 @@ export default function IntervalRunner({ dense = false }: { dense?: boolean }) {
 
 /** Colour wash behind the live run: blue on a Run step, green on Walk. Render it under the content. */
 export function IntervalWash() {
-  const { accent } = useZealTheme();
+  const { colors, accent } = useZealTheme();
   const run = useRun();
   const snap = run.intervalSnapshot;
   const seg = snap?.currentSegment;
   if (!snap || !snap.hasIntervals || snap.isComplete || !seg) return null;
   const runWalk = snap.source === 'runwalk';
-  const color = runWalk ? (seg.type === 'work' ? accent : SEMANTIC.success) : SEGMENT_COLORS[seg.type];
+  const color = runWalk ? (seg.type === 'work' ? accent : colors.status.success) : themedSignal(colors, SEGMENT_COLORS[seg.type]);
   return (
     <LinearGradient
       pointerEvents="none"

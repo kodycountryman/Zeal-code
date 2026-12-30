@@ -20,7 +20,7 @@ import type { DayPrescription } from '@/services/planEngine';
 
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
-import { WORKOUT_STYLE_COLORS, BRAND_ORANGE, SEMANTIC, WHITE, white, black, grey } from '@/theme/color';
+import { BRAND_ORANGE, WHITE, white, black, grey } from '@/theme/color';
 import { PHASE_DISPLAY_NAMES } from '@/services/planConstants';
 import type { WeekSchedule } from '@/services/planEngine';
 import { scaleRunPaces } from '@/services/paceCheck';
@@ -79,14 +79,12 @@ function getTodayStr(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-const SFHARD_GREEN = SEMANTIC.success;
-const SFHARD_YELLOW = SEMANTIC.warning;
-const SFHARD_RED = SEMANTIC.danger;
 const SFHARD_GRAY = grey(0.3);
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 
 export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onEditPlan, initialTab }: Props) {
-  const { colors, accent } = useZealTheme();
+  const { colors, accent, look } = useZealTheme();
+  const { success: SFHARD_GREEN, warning: SFHARD_YELLOW, danger: SFHARD_RED } = colors.status;
   const ctx = useAppContext();
   const tracking = useWorkoutTracking();
   const router = useRouter();
@@ -325,10 +323,10 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
       { label: 'Workout 2', icon: 'sun', count: sfStats.workout2, total: sfStats.total, color: swatch.cyan500 },
       { label: 'Water', icon: 'droplets', count: sfStats.water, total: sfStats.total, color: swatch.blue400 },
       { label: 'Reading', icon: 'book-open', count: sfStats.reading, total: sfStats.total, color: swatch.violet400 },
-      { label: 'Diet', icon: 'utensils', count: sfStats.diet, total: sfStats.total, color: SEMANTIC.success },
+      { label: 'Diet', icon: 'utensils', count: sfStats.diet, total: sfStats.total, color: colors.status.success },
       { label: 'Photos', icon: 'camera', count: sfStats.photo, total: sfStats.total, color: swatch.pink500 },
     ];
-  }, [sfStats]);
+  }, [sfStats, colors]);
 
   const sfHeatmapCells = useMemo(() => {
     if (!sfHard.state || !plan?.is75Hard) return [];
@@ -355,14 +353,14 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
       }
     }
     return cells;
-  }, [sfHard.state, plan?.is75Hard]);
+  }, [sfHard.state, plan?.is75Hard, SFHARD_GREEN, SFHARD_YELLOW, SFHARD_RED]);
 
   const sfPhotoTimeline = useMemo(() => {
     if (!sfHard.state || !plan?.is75Hard) return [];
     return Object.values(sfHard.state.days)
       .filter(d => d.photoUri)
       .sort((a, b) => a.date.localeCompare(b.date));
-  }, [sfHard.state, plan?.is75Hard]);
+  }, [sfHard.state, plan?.is75Hard, SFHARD_GREEN, SFHARD_YELLOW, SFHARD_RED]);
 
   const handleSfEndChallenge = useCallback(() => {
     void confirm({ title: 'End 75 Hard?', message: 'This will clear all progress. This cannot be undone.', confirmLabel: 'End Challenge', destructive: true }).then((yes) => {
@@ -379,7 +377,7 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
   if (!plan) return null;
 
   const today = getTodayStr();
-  const styleColor = WORKOUT_STYLE_COLORS[plan.style] ?? accent;
+  const styleColor = look.styleHues[plan.style] ?? accent;
   const currentWeek = getCurrentWeek(plan.startDate);
   const isPlanComplete = plan.endDate < today;
   const isPlanPaused = !!plan.pausedAt;
@@ -478,8 +476,8 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
             weeks={plan.planLength}
             tint={styleColor}
             stats={[
-              { key: 'done', value: String(completedCount), label: 'done', color: SEMANTIC.success, detail: `${totalTrainingDays - completedCount} workouts to go before ${formatDateFull(plan.endDate)}.` },
-              { key: 'missed', value: String(missedCount), label: 'missed', color: missedCount ? SEMANTIC.danger : colors.textSecondary, detail: missedDetail },
+              { key: 'done', value: String(completedCount), label: 'done', color: colors.status.success, detail: `${totalTrainingDays - completedCount} workouts to go before ${formatDateFull(plan.endDate)}.` },
+              { key: 'missed', value: String(missedCount), label: 'missed', color: missedCount ? colors.status.danger : colors.textSecondary, detail: missedDetail },
               { key: 'rate', value: `${onSchedule}%`, label: 'on schedule', color: styleColor, detail: `${completedCount} of the ${daysElapsedTraining} workouts planned up to today.` },
             ]}
           />
@@ -567,10 +565,10 @@ export default function ActivePlanDrawer({ visible, onClose, onStartNewPlan, onE
               <ListRow label="Start New Plan" icon="refresh" onPress={handleStartNew} />
               {!isPlanComplete ? (
                 plan.pausedAt
-                  ? <ListRow label="Resume Plan" icon="play" iconColor={SEMANTIC.success} onPress={handleResumePlan} />
+                  ? <ListRow label="Resume Plan" icon="play" iconColor={colors.status.success} onPress={handleResumePlan} />
                   : <ListRow label="Pause Plan" icon="pause" onPress={handlePausePlan} />
               ) : null}
-              {!plan.is75Hard ? <ListRow label="Finish Plan" icon="trophy" iconColor={SEMANTIC.success} onPress={handleFinishPlan} testID="plan-finish-button" /> : null}
+              {!plan.is75Hard ? <ListRow label="Finish Plan" icon="trophy" iconColor={colors.status.success} onPress={handleFinishPlan} testID="plan-finish-button" /> : null}
             </GroupedSection>
             <GroupedSection>
               <ListRow label="Cancel Plan" icon="trash" destructive onPress={handleCancelPlan} />

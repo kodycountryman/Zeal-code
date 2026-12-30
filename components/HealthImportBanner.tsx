@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, Animated } from 'react-native
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
-import { SEMANTIC, withAlpha } from '@/theme/color';
+import { withAlpha } from '@/theme/color';
 import { swatch } from '@/theme/palette';
 import { TYPE_SIZE } from '@/theme/type';
 import { radiusStep, radius } from '@/theme/shape';
@@ -59,11 +59,11 @@ function HealthImportBanner() {
   });
 
   const hasDups = dupCount > 0;
-  const bannerColor = hasDups ? swatch.amber500 : SEMANTIC.success;
+  const bannerColor = hasDups ? swatch.amber500 : colors.status.success;
   const bannerBg = isDark
-    ? hasDups ? withAlpha(swatch.amber500, 0.12) : withAlpha(SEMANTIC.success, 0.1)
-    : hasDups ? withAlpha(swatch.amber500, 0.1) : withAlpha(SEMANTIC.success, 0.08);
-  const borderColor = hasDups ? withAlpha(swatch.amber500, 0.35) : withAlpha(SEMANTIC.success, 0.3);
+    ? hasDups ? withAlpha(swatch.amber500, 0.12) : withAlpha(colors.status.success, 0.1)
+    : hasDups ? withAlpha(swatch.amber500, 0.1) : withAlpha(colors.status.success, 0.08);
+  const borderColor = hasDups ? withAlpha(swatch.amber500, 0.35) : withAlpha(colors.status.success, 0.3);
 
   const label = hasDups
     ? dupCount === 1

@@ -50,6 +50,7 @@ import TwoPlateDumbbell from '@/components/icons/TwoPlateDumbbell';
 import { PRO_GOLD, PRO_LOCKED_OPACITY } from '@/services/proGate';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useZealTheme } from '@/context/AppContext';
+import { actionFill, onFill } from '@/theme/packs';
 import { useTourTarget } from '@/context/AppTourContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useDockQuickActions } from '@/components/dock/useDockQuickActions';
@@ -76,7 +77,7 @@ function DockContents({ tabs: TABS }: { tabs: TabDef[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
-  const { colors, accent, isDark } = useZealTheme();
+  const { colors, accent, isDark, look } = useZealTheme();
   const tracking = useWorkoutTracking();
   const communityEnabled = useCommunityEnabled();
   const runLive = useRunDock((s) => s.live);
@@ -427,12 +428,14 @@ function DockContents({ tabs: TABS }: { tabs: TabDef[] }) {
               style={[
                 styles.plusButton,
                 { borderColor: dockBorderColor, shadowColor: colors.shadow },
+                // A picture theme's menu button is filled, like its main buttons.
+                look.paint && { backgroundColor: actionFill(look, accent) },
               ]}
             >
               {menuOpen ? (
-                <PlatformIcon name="x" size={22} color={accent} strokeWidth={2.8} />
+                <PlatformIcon name="x" size={22} color={onFill(look, accent)} strokeWidth={2.8} />
               ) : (
-                <MenuGlyph color={accent} size={26} />
+                <MenuGlyph color={onFill(look, accent)} size={26} />
               )}
             </BreakerGlass>
           </TouchableOpacity>

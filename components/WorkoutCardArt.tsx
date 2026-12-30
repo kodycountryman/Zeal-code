@@ -7,7 +7,8 @@ import { useZealTheme } from '@/context/AppContext';
 function WorkoutCardArt() {
   const { look, colors, isDark } = useZealTheme();
   const art = look.signature;
-  if (!art) return null;
+  // A picture theme has its picture; a second drawing on the card would fight with it.
+  if (!art || look.paint) return null;
   const { curve, edge, shade, light } = art;
   const dunes = look.packId === 'terra';
   const metal = look.packId === 'alloy';

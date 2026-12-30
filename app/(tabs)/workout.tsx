@@ -6,7 +6,7 @@ import { dropNever, undoMidway, type MidwayPlan, type MidwayState } from '@/serv
 import { prefLabel } from '@/services/exercisePrefs';
 import { useMidwayUndo, type SessionCopy } from '@/services/midwayUndo';
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { styleTint } from '@/theme/packs';
+import { actionFill, onFill, styleTint } from '@/theme/packs';
 import { FunTrainHero } from '@/components/fun/FunTrainHero';
 import { useFunOn } from '@/services/funMode';
 import { goalNote, showsCardio } from '@/services/goalRules';
@@ -36,7 +36,7 @@ import { useTodayDuration } from '@/hooks/useTodayDuration';
 import { feelFactor, roundLoad } from '@/services/loadSuggestion';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useWorkoutTracking, useWorkoutElapsed, type ExerciseLog } from '@/context/WorkoutTrackingContext';
-import { WORKOUT_STYLE_COLORS, getContrastTextColor, WHITE, BLACK, white, black, grey, withAlpha } from '@/theme/color';
+import { getContrastTextColor, WHITE, BLACK, white, black, grey, withAlpha } from '@/theme/color';
 import { generateWorkoutFromSavedExercises, workoutExercisesFromSavedRefs, type GeneratedWorkout, type WorkoutExercise, type SeventyFiveHardSession } from '@/services/workoutEngine';
 import { generateWorkoutAsync } from '@/services/aiWorkoutGenerator';
 import { generateCoreFinisherFromEngine } from '@/services/workoutEngine';
@@ -248,8 +248,10 @@ type SetCheckmarkCircleProps = {
   borderColor: string;
   onPress: () => void;
   isNextUp?: boolean;
+  /** The check on a finished set. */
+  ink?: string;
 };
-function SetCheckmarkCircle({ done, accent, borderColor, onPress, isNextUp }: SetCheckmarkCircleProps) {
+function SetCheckmarkCircle({ done, accent, borderColor, onPress, isNextUp, ink = WHITE }: SetCheckmarkCircleProps) {
   const scale = useSharedValue(done ? 1 : 0);
   useEffect(() => {
     if (done) {
@@ -296,7 +298,7 @@ function SetCheckmarkCircle({ done, accent, borderColor, onPress, isNextUp }: Se
               <PlatformIcon name="check" size={16} color={accent} strokeWidth={3} />
             ) : (
               <Animated.View style={iconStyle}>
-                <PlatformIcon name="check" size={18} color={WHITE} strokeWidth={3} />
+                <PlatformIcon name="check" size={18} color={ink} strokeWidth={3} />
               </Animated.View>
             )}
           </View>
@@ -2505,7 +2507,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   const totalExercises = workout?.workout.length ?? 0;
   const currentStyle = workout?.style ?? ctx.workoutStyle;
   const simple = useSimpleMode((s) => s.simple);
-  const currentAccent = styleTint(themeLook, accent, WORKOUT_STYLE_COLORS[currentStyle]);
+  const currentAccent = styleTint(themeLook, accent, themeLook.styleHues[currentStyle]);
   const hasNativeHeader = useHasNativeHeader();
   const setBackdropColor = useBackdropColor((st) => st.set);
   useEffect(() => { setBackdropColor(currentAccent); }, [currentAccent, setBackdropColor]);
@@ -3140,13 +3142,14 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
                           hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
                           activeOpacity={0.6}
                         >
-                          <PlatformIcon name="minus" size={15} color={SEMANTIC.danger} />
+                          <PlatformIcon name="minus" size={15} color={colors.status.danger} />
                         </TouchableOpacity>
                       ) : (
                         <View style={styles.trackSetDoneBtn} />
                       )
                     ) : (
                       <SetCheckmarkCircle
+                        ink={onFill(themeLook)}
                         done={set.done}
                         accent={currentAccent}
                         borderColor={colors.border}
@@ -3339,12 +3342,12 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
               </View>
             </View>
             <TouchableOpacity
-              style={[styles.trackSaveBtn, { backgroundColor: SEMANTIC.recovery }]}
+              style={[styles.trackSaveBtn, { backgroundColor: colors.status.recovery }]}
               onPress={() => handleMarkExerciseDone(ex.id, ex)}
               activeOpacity={0.8}
             >
-              <PlatformIcon name="check" size={12} color={getContrastTextColor(SEMANTIC.recovery)} />
-              <Text style={[styles.trackDoneBtnText, { color: getContrastTextColor(SEMANTIC.recovery) }]}>Save</Text>
+              <PlatformIcon name="check" size={12} color={getContrastTextColor(colors.status.recovery)} />
+              <Text style={[styles.trackDoneBtnText, { color: getContrastTextColor(colors.status.recovery) }]}>Save</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -3369,12 +3372,12 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
               />
             </View>
             <TouchableOpacity
-              style={[styles.trackSaveBtn, { backgroundColor: SEMANTIC.warning }]}
+              style={[styles.trackSaveBtn, { backgroundColor: colors.status.warning }]}
               onPress={() => handleMarkExerciseDone(ex.id, ex)}
               activeOpacity={0.8}
             >
-              <PlatformIcon name="check" size={12} color={getContrastTextColor(SEMANTIC.warning)} />
-              <Text style={[styles.trackDoneBtnText, { color: getContrastTextColor(SEMANTIC.warning) }]}>Save</Text>
+              <PlatformIcon name="check" size={12} color={getContrastTextColor(colors.status.warning)} />
+              <Text style={[styles.trackDoneBtnText, { color: getContrastTextColor(colors.status.warning) }]}>Save</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -3404,6 +3407,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
               style={styles.trackSetRow}
             >
               <SetCheckmarkCircle
+                ink={onFill(themeLook)}
                 done={isDone}
                 accent={currentAccent}
                 borderColor={colors.border}
@@ -3423,8 +3427,8 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
           onPress={() => handleMarkExerciseDone(ex.id, ex)}
           activeOpacity={0.8}
         >
-          <PlatformIcon name="check" size={12} color={WHITE} />
-          <Text style={styles.trackDoneBtnText}>Complete</Text>
+          <PlatformIcon name="check" size={12} color={onFill(themeLook)} />
+          <Text style={[styles.trackDoneBtnText, themeLook.paint && { color: onFill(themeLook) }]}>Complete</Text>
         </TouchableOpacity>
       </View>
       </View>
@@ -3517,7 +3521,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
       <>
         <View style={[styles.exerciseInfo, isCompleted && { opacity: 0.5 }]}>
           <TouchableOpacity activeOpacity={0.7} onPress={() => handleExerciseTap(ex)} hitSlop={{ top: 4, bottom: 4, left: 0, right: 16 }} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            {isCompleted && <PlatformIcon name="check" size={14} color={SEMANTIC.success} strokeWidth={2.5} />}
+            {isCompleted && <PlatformIcon name="check" size={14} color={colors.status.success} strokeWidth={2.5} />}
             <Text style={[styles.exerciseName, { color: isCompleted ? colors.textMuted : colors.text, ...(isCompleted ? FONT.medium : (isExpanded ? FONT.bold : FONT.semibold)) }]}>{ex.name}</Text>
           </TouchableOpacity>
           {!isCompleted && (
@@ -3554,7 +3558,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
       <>
         <View style={[styles.exerciseInfo, isCompleted && { opacity: 0.5 }]}>
           <TouchableOpacity activeOpacity={0.7} onPress={() => handleExerciseTap(ex)} hitSlop={{ top: 4, bottom: 4, left: 0, right: 16 }} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            {isCompleted && <PlatformIcon name="check" size={14} color={SEMANTIC.success} strokeWidth={2.5} />}
+            {isCompleted && <PlatformIcon name="check" size={14} color={colors.status.success} strokeWidth={2.5} />}
             <Text style={[styles.exerciseName, { color: isCompleted ? colors.textMuted : colors.text, ...(isCompleted ? FONT.medium : (isExpanded ? FONT.bold : FONT.semibold)) }]}>{ex.name}</Text>
           </TouchableOpacity>
           {!isCompleted && (
@@ -3590,7 +3594,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
       <>
         <View style={[styles.exerciseInfo, isCompleted && { opacity: 0.5 }]}>
           <TouchableOpacity activeOpacity={0.7} onPress={() => handleExerciseTap(ex)} hitSlop={{ top: 4, bottom: 4, left: 0, right: 16 }} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            {isCompleted && <PlatformIcon name="check" size={14} color={SEMANTIC.success} strokeWidth={2.5} />}
+            {isCompleted && <PlatformIcon name="check" size={14} color={colors.status.success} strokeWidth={2.5} />}
             <Text style={[styles.exerciseName, { color: isCompleted ? colors.textMuted : colors.text, ...(isCompleted ? FONT.medium : (isExpanded ? FONT.bold : FONT.semibold)) }]}>{ex.name}</Text>
           </TouchableOpacity>
           {!isCompleted && (
@@ -3701,7 +3705,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
               <TouchableOpacity
                 onPress={() => handleDeleteExercise(ex.id)}
                 hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
-                style={{ width: 24, height: 24, borderRadius: radius.sub, backgroundColor: SEMANTIC.danger, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}
+                style={{ width: 24, height: 24, borderRadius: radius.sub, backgroundColor: colors.status.danger, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}
                 accessibilityLabel={`Delete ${ex.name}`}
               >
                 <PlatformIcon name="minus" size={13} color={WHITE} strokeWidth={3} />
@@ -4426,7 +4430,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
 
   return (
     <View ref={dragRootRef} collapsable={false} style={[styles.root, { backgroundColor: hasNativeHeader ? 'transparent' : colors.background }]}>
-      {hasNativeHeader ? null : <WorkoutBackdrop color={currentAccent} />}
+      {hasNativeHeader || themeLook.background.id === 'picture' ? null : <WorkoutBackdrop color={currentAccent} />}
       <ThemeBackground />
 
       <SafeAreaView edges={['top']}>
@@ -4506,7 +4510,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
           <FinishedWorkout
             height={scrollHeight - loggedRowsHeight - 4}
             log={latestTodayLog}
-            accent={WORKOUT_STYLE_COLORS[latestTodayLog.workoutStyle] ?? currentAccent}
+            accent={themeLook.styleHues[latestTodayLog.workoutStyle] ?? currentAccent}
             moreCount={tracking.todayLogs.length - 1}
             next={finishedNext}
             onOpenSummary={openLogSummary}
@@ -5180,8 +5184,8 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
               onPress={() => setInfoLabel('CORE FINISHER')}
               activeOpacity={0.7}
             >
-              <View style={[styles.coreFinisherIconBadge, { backgroundColor: withAlpha(SEMANTIC.success, 0.1) }]}>
-                <PlatformIcon name="target" size={13} color={withAlpha(SEMANTIC.success, 0.7)} />
+              <View style={[styles.coreFinisherIconBadge, { backgroundColor: withAlpha(colors.status.success, 0.1) }]}>
+                <PlatformIcon name="target" size={13} color={withAlpha(colors.status.success, 0.7)} />
               </View>
               <Text style={[styles.coreFinisherLabel, { color: white(0.9) }]}>Core Finisher</Text>
             </TouchableOpacity>
@@ -5250,9 +5254,9 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
               borderColor: isDark ? white(0.1) : black(0.1),
             },
           ]}>
-            <View style={[styles.cardioStandaloneHeader, { borderBottomWidth: 1, borderBottomColor: withAlpha(SEMANTIC.recovery, 0.2) }]}>
-              <View style={[styles.cardioStandaloneIconBadge, { backgroundColor: withAlpha(SEMANTIC.recovery, 0.15) }]}>
-                <PlatformIcon name="activity" size={13} color={SEMANTIC.recovery} />
+            <View style={[styles.cardioStandaloneHeader, { borderBottomWidth: 1, borderBottomColor: withAlpha(colors.status.recovery, 0.2) }]}>
+              <View style={[styles.cardioStandaloneIconBadge, { backgroundColor: withAlpha(colors.status.recovery, 0.15) }]}>
+                <PlatformIcon name="activity" size={13} color={colors.status.recovery} />
               </View>
               <TouchableOpacity onPress={() => setInfoLabel('Cardio')} activeOpacity={0.7}>
                 <Text style={[styles.cardioStandaloneLabel, { color: colors.text }]}>Cardio</Text>
@@ -5336,14 +5340,14 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
         {activePanel === 2 && (!hasCompletedToday || postWorkoutDismissed) && (!isPlanRestDay || !!workout) && ctx.recovery && workout && workout.recovery.length > 0 && (
           <Card padded={false} style={[styles.checklistCard, { marginHorizontal: 16, marginTop: 10 }]}>
             <View style={[styles.checklistSectionHeader, recoveryChecked.size === workout.recovery.length && recoveryChecked.size > 0 && { opacity: 0.5 }]}>
-              <View style={[styles.checklistSectionIconBadge, { backgroundColor: withAlpha(SEMANTIC.recovery, 0.15) }]}>
-                <PlatformIcon name="heart" size={13} color={SEMANTIC.recovery} />
+              <View style={[styles.checklistSectionIconBadge, { backgroundColor: withAlpha(colors.status.recovery, 0.15) }]}>
+                <PlatformIcon name="heart" size={13} color={colors.status.recovery} />
               </View>
               <Text style={[styles.checklistSectionLabel, { color: colors.text }]}>Recovery</Text>
               <View style={{ flex: 1 }} />
               {recoveryChecked.size === workout.recovery.length && recoveryChecked.size > 0 ? (
-                <View style={styles.checklistProgressPillDone}>
-                  <PlatformIcon name="check" size={11} color={WHITE} />
+                <View style={[styles.checklistProgressPillDone, { backgroundColor: colors.status.success }]}>
+                  <PlatformIcon name="check" size={11} color={onFill(themeLook)} />
                 </View>
               ) : (
                 <View style={[styles.checklistProgressPill, { backgroundColor: isDark ? white(0.08) : black(0.06) }]}>
@@ -5370,10 +5374,10 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
                 >
                   <View style={[
                     styles.checklistCheckbox,
-                    { borderColor: isChecked ? SEMANTIC.recovery : isDark ? white(0.2) : black(0.2) },
-                    isChecked && { backgroundColor: withAlpha(SEMANTIC.recovery, 0.15) },
+                    { borderColor: isChecked ? colors.status.recovery : isDark ? white(0.2) : black(0.2) },
+                    isChecked && { backgroundColor: withAlpha(colors.status.recovery, 0.15) },
                   ]}>
-                    {isChecked && <PlatformIcon name="check" size={11} color={SEMANTIC.recovery} strokeWidth={3} />}
+                    {isChecked && <PlatformIcon name="check" size={11} color={colors.status.recovery} strokeWidth={3} />}
                   </View>
                   <View style={styles.checklistRowInfo}>
                     <Text style={[
@@ -5386,7 +5390,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
                     </Text>
                   </View>
                   <TouchableOpacity
-                    onPress={() => setItemDetail({ name: item.name, description: item.description, color: SEMANTIC.recovery, benefit: item.benefit, type: 'recovery' })}
+                    onPress={() => setItemDetail({ name: item.name, description: item.description, color: colors.status.recovery, benefit: item.benefit, type: 'recovery' })}
                     activeOpacity={0.7}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
@@ -5444,15 +5448,15 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
                   <View ref={finishBtnRef} collapsable={false} style={{ flex: 1 }}>
                     <Animated.View style={completeWorkoutAnimStyle}>
                       <TouchableOpacity
-                        style={[styles.completeBtn, { backgroundColor: currentAccent }]}
+                        style={[styles.completeBtn, { backgroundColor: actionFill(themeLook, currentAccent) }]}
                         onPress={handleCompleteWorkout}
                         onPressIn={() => { completeWorkoutScale.value = withSpring(0.97, SPRING_BTN); }}
                         onPressOut={() => { completeWorkoutScale.value = withSpring(1, SPRING_BTN); }}
                         activeOpacity={1}
                         testID="complete-workout-cooldown"
                       >
-                        <PlatformIcon name="check" size={18} color={getContrastTextColor(currentAccent)} />
-                        <Text style={[styles.completeBtnText, { color: getContrastTextColor(currentAccent) }]}>Finish Workout</Text>
+                        <PlatformIcon name="check" size={18} color={onFill(themeLook, getContrastTextColor(currentAccent))} />
+                        <Text style={[styles.completeBtnText, { color: onFill(themeLook, getContrastTextColor(currentAccent)) }]}>Finish Workout</Text>
                       </TouchableOpacity>
                     </Animated.View>
                   </View>
@@ -5518,15 +5522,15 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
                   <View ref={finishBtnRef} collapsable={false} style={{ flex: 1 }}>
                     <Animated.View style={completeWorkoutAnimStyle}>
                       <TouchableOpacity
-                        style={[styles.completeBtn, { backgroundColor: currentAccent }]}
+                        style={[styles.completeBtn, { backgroundColor: actionFill(themeLook, currentAccent) }]}
                         onPress={handleCompleteWorkout}
                         onPressIn={() => { completeWorkoutScale.value = withSpring(0.97, SPRING_BTN); }}
                         onPressOut={() => { completeWorkoutScale.value = withSpring(1, SPRING_BTN); }}
                         activeOpacity={1}
                         testID="complete-workout"
                       >
-                        <PlatformIcon name="check" size={18} color={getContrastTextColor(currentAccent)} />
-                        <Text style={[styles.completeBtnText, { color: getContrastTextColor(currentAccent) }]}>Finish Workout</Text>
+                        <PlatformIcon name="check" size={18} color={onFill(themeLook, getContrastTextColor(currentAccent))} />
+                        <Text style={[styles.completeBtnText, { color: onFill(themeLook, getContrastTextColor(currentAccent)) }]}>Finish Workout</Text>
                       </TouchableOpacity>
                     </Animated.View>
                   </View>
@@ -6418,7 +6422,6 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: workoutRadius.field,
-    backgroundColor: SEMANTIC.success,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },

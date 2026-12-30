@@ -26,7 +26,7 @@ import {
 } from '@/services/insightsEngine';
 import { FONT, IOS_TEXT, text } from '@/theme/type';
 import { radius, space } from '@/theme/shape';
-import { BRAND_ORANGE, MUSCLE_MAP, SEMANTIC, readinessColor } from '@/theme/color';
+import { BRAND_ORANGE, MUSCLE_MAP, readinessColor } from '@/theme/color';
 
 function mondayStart(): Date {
   const d = new Date();
@@ -246,7 +246,7 @@ export default function OverviewTab() {
               trailing={
                 <View style={styles.liftRight}>
                   <Text style={[styles.liftValue, { color: accent }]}>{fmtNum(lift.e1rm)} lb</Text>
-                  <PlatformIcon name={lift.trend === 'up' ? 'trending-up' : lift.trend === 'down' ? 'trending-down' : 'minus'} size={14} color={lift.trend === 'up' ? SEMANTIC.success : lift.trend === 'down' ? SEMANTIC.danger : colors.textMuted} />
+                  <PlatformIcon name={lift.trend === 'up' ? 'trending-up' : lift.trend === 'down' ? 'trending-down' : 'minus'} size={14} color={lift.trend === 'up' ? colors.status.success : lift.trend === 'down' ? colors.status.danger : colors.textMuted} />
                 </View>
               }
             />
@@ -259,7 +259,7 @@ export default function OverviewTab() {
                 label={m.muscle}
                 value={Math.min(m.sets / Math.max(m.recommended[1], 1), 1)}
                 valueText={`${m.sets}/${m.recommended[0]}-${m.recommended[1]}`}
-                color={m.sets < m.recommended[0] ? SEMANTIC.danger : accent}
+                color={m.sets < m.recommended[0] ? colors.status.danger : accent}
               />
             ))
           : null}

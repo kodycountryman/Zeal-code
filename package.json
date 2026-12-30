@@ -32,6 +32,7 @@
     "audit:load": "node scripts/audit/load-tests.js",
     "audit:health": "node scripts/audit/health-dedupe-tests.js && node scripts/audit/health-merge-tests.js",
     "audit:theme": "node scripts/audit/theme-audit.js",
+    "audit:themes": "node scripts/audit/themes-tests.js",
     "audit:coach": "node scripts/audit/coach-tests.js && node scripts/audit/coach-wave-tests.js",
     "audit:paywall": "node scripts/audit/paywall-offer-tests.js",
     "audit:daylight": "node scripts/audit/daylight-tests.js",

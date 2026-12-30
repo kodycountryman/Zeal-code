@@ -22,6 +22,8 @@ final class ZealGlassButtonView: ExpoView {
     var symbol: String? { didSet { apply() } }
     var kind: String = "primary" { didSet { apply() } }
     var tintHex: String = "#f87116" { didSet { apply() } }
+    /// Words and symbol of a primary button: dark on a theme whose button is light. White when unset.
+    var inkHex: String? { didSet { apply() } }
     /// Colors only the symbol (the title keeps the button's own foreground color).
     var iconTintHex: String? { didSet { apply() } }
     var destructive: Bool = false { didSet { apply() } }
@@ -49,6 +51,7 @@ final class ZealGlassButtonView: ExpoView {
 
     private func apply() {
         let tint = destructive ? UIColor.systemRed : UIColor(zealHex: tintHex)
+        let ink = inkHex.map { UIColor(zealHex: $0) } ?? .white
         var configuration: UIButton.Configuration
 
         if #available(iOS 26.0, *) {
@@ -56,7 +59,7 @@ final class ZealGlassButtonView: ExpoView {
             case "primary":
                 configuration = .prominentGlass()
                 configuration.baseBackgroundColor = tint
-                configuration.baseForegroundColor = .white
+                configuration.baseForegroundColor = ink
             case "tertiary":
                 configuration = .glass()
                 configuration.baseForegroundColor = tint
@@ -69,7 +72,7 @@ final class ZealGlassButtonView: ExpoView {
             case "primary":
                 configuration = .filled()
                 configuration.baseBackgroundColor = tint
-                configuration.baseForegroundColor = .white
+                configuration.baseForegroundColor = ink
             case "tertiary":
                 configuration = .tinted()
                 configuration.baseForegroundColor = tint

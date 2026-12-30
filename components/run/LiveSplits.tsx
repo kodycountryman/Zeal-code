@@ -7,7 +7,6 @@ import SplitTable from '@/components/run/SplitTable';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
 import type { RunUnits, Split } from '@/types/run';
 import { FONT, space, text } from '@/theme';
-import { SEMANTIC } from '@/theme/color';
 
 type Tone = 'last' | 'fastest' | 'slowest';
 
@@ -60,7 +59,7 @@ export default function LiveSplits({ splits, units, dense = false }: { splits: S
                 accessibilityLabel={`${LABELS[tone]} split, ${unit} ${split.index}, pace ${pace(split)}`}
               >
                 {LABELS[tone]}{' '}
-                <Text style={[styles.pace, { color: tone === 'fastest' ? SEMANTIC.success : colors.text }]}>{pace(split)}</Text>
+                <Text style={[styles.pace, { color: tone === 'fastest' ? colors.status.success : colors.text }]}>{pace(split)}</Text>
               </Text>
             ))}
             <PlatformIcon name="chevron-right" size={14} color={colors.textMuted} />

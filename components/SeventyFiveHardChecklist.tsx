@@ -5,12 +5,12 @@ import * as ImagePicker from 'expo-image-picker';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { Card } from '@/components/ui';
 import { useZealTheme } from '@/context/AppContext';
+import { onFill } from '@/theme/packs';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import type { ChecklistItem } from '@/services/seventyFiveHardTypes';
-import { SEMANTIC, ON_ACCENT, BLACK, white, withAlpha, radius, circle, TYPE_SIZE, FONT } from '@/theme';
+import { ON_ACCENT, BLACK, white, withAlpha, radius, circle, TYPE_SIZE, FONT } from '@/theme';
 import { askChoice } from '@/services/confirm';
 
-const GREEN = SEMANTIC.success;
 
 const CHECKLIST_ROWS: {
   key: ChecklistItem;
@@ -24,7 +24,8 @@ const CHECKLIST_ROWS: {
 ];
 
 export default function SeventyFiveHardChecklist() {
-  const { colors } = useZealTheme();
+  const { colors, look } = useZealTheme();
+  const GREEN = colors.status.success;
   const { todayChecklist, toggleItem, savePhoto } = useSeventyFiveHard();
   const [collapsed, setCollapsed] = useState(false);
   const [viewingPhoto, setViewingPhoto] = useState(false);
@@ -164,7 +165,7 @@ export default function SeventyFiveHardChecklist() {
                 ]}
               >
                 {isChecked && (
-                  <PlatformIcon name="check" size={10} color={ON_ACCENT} strokeWidth={3} />
+                  <PlatformIcon name="check" size={10} color={onFill(look, ON_ACCENT)} strokeWidth={3} />
                 )}
               </View>
               <PlatformIcon

@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
+import { actionFill } from '@/theme/packs';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 import { IS_IOS_27 } from '@/constants/platform';
@@ -46,7 +47,7 @@ interface DrawerHeaderProps {
  * rightward horizontal swipe gesture as a back trigger.
  */
 export default function DrawerHeader({ title, onBack, onClose, rightContent, onDone, doneDisabled, doneTestID = 'drawer-done', titleColor }: DrawerHeaderProps) {
-  const { colors, accent } = useZealTheme();
+  const { colors, accent, look } = useZealTheme();
   // The iOS 27 look: bigger round glass buttons, inset like Apple's sheets.
   const native = useDrawerLook() === 'native';
   const buttonSize = native ? drawerNative.headerButton : undefined;
@@ -115,7 +116,7 @@ export default function DrawerHeader({ title, onBack, onClose, rightContent, onD
       {/* Right slot */}
       <View style={[styles.rightSlot, sideStyle]}>
         {rightContent ?? (native && onDone ? (
-          <DrawerHeaderButton symbol="checkmark" prominent tint={accent} diameter={buttonSize} onPress={onDone} disabled={doneDisabled} testID={doneTestID}>
+          <DrawerHeaderButton symbol="checkmark" prominent tint={actionFill(look, accent)} diameter={buttonSize} onPress={onDone} disabled={doneDisabled} testID={doneTestID}>
             <TouchableOpacity
               onPress={onDone}
               disabled={doneDisabled}

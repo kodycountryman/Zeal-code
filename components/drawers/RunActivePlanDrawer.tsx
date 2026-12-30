@@ -9,7 +9,6 @@ import { PHASE_DISPLAY_NAMES } from '@/services/planConstants';
 import type { PlanPhase } from '@/services/planConstants';
 import { formatPace } from '@/services/runTrackingService';
 import { METERS_PER_KM, METERS_PER_MILE } from '@/types/run';
-import { SEMANTIC } from '@/theme/color';
 import PlanPhotoHero from '@/components/plan/PlanPhotoHero';
 import { planPhoto } from '@/components/plan/planPhotos';
 import { TravelRow } from '@/components/drawers/TravelDrawer';
@@ -95,7 +94,7 @@ export default function RunActivePlanDrawer({ visible, onClose, onSelectDay }: P
         <ListRow
           label="Finish Plan"
           icon="trophy"
-          iconColor={SEMANTIC.success}
+          iconColor={colors.status.success}
           onPress={() => finishPlan(plan, onClose)}
           testID="run-plan-finish-button"
         />
@@ -117,7 +116,7 @@ export default function RunActivePlanDrawer({ visible, onClose, onSelectDay }: P
                 <ListRow
                   key={day.date}
                   icon={isComplete ? 'check' : isRun ? 'person-standing' : isOther ? 'activity' : 'moon'}
-                  iconColor={isComplete ? SEMANTIC.success : isRun || isOther ? SEMANTIC.info : colors.textMuted}
+                  iconColor={isComplete ? colors.status.success : isRun || isOther ? colors.status.info : colors.textMuted}
                   label={isRun
                     ? day.run_description || `${toTitle(day.run_type ?? 'easy')} Run`
                     : isOther ? `${day.session_type}: ${day.run_description ?? ''}`

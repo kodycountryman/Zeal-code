@@ -18,10 +18,9 @@ import { useZealTheme } from '@/context/AppContext';
 import Chip from '@/components/Chip';
 import type { WorkoutPlan } from '@/context/AppContext';
 import type { WorkoutLog } from '@/context/WorkoutTrackingContext';
-import { WORKOUT_STYLE_COLORS, white, black, withAlpha } from '@/theme/color';
+import { white, black, withAlpha } from '@/theme/color';
 import { Card } from '@/components/ui';
 import { FONT, TYPE_SIZE } from '@/theme/type';
-import { SEMANTIC } from '@/theme';
 import { workoutRadius } from '@/theme/workout';
 import { radius } from '@/theme/shape';
 
@@ -69,8 +68,8 @@ function WorkoutOverviewCard({
   variant = 'solid',
   completedLog,
 }: Props) {
-  const { colors, accent, isDark } = useZealTheme();
-  const styleAccent = workoutStyle ? (WORKOUT_STYLE_COLORS[workoutStyle] ?? accent) : accent;
+  const { colors, accent, isDark, look } = useZealTheme();
+  const styleAccent = workoutStyle ? (look.styleHues[workoutStyle] ?? accent) : accent;
 
   const pulseScale = useSharedValue(1);
   const pulseOpacity = useSharedValue(1);
@@ -122,7 +121,7 @@ function WorkoutOverviewCard({
 
   // ── Completed state (compact — expands if active plan) ──────────
   if (completedLog) {
-    const completedBorder = isDark ? withAlpha(SEMANTIC.success, 0.22) : withAlpha(SEMANTIC.success, 0.18);
+    const completedBorder = isDark ? withAlpha(colors.status.success, 0.22) : withAlpha(colors.status.success, 0.18);
     const rowPressBg = isDark ? white(0.04) : black(0.03);
     return (
       <Card padded={false}
@@ -136,7 +135,7 @@ function WorkoutOverviewCard({
           onPressOut={(e) => (e.target as any)?.setNativeProps?.({ style: { backgroundColor: 'transparent' } })}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: activePlan ? 0 : 26 }}
         >
-          <View style={[styles.pulseDot, { backgroundColor: SEMANTIC.success }]} />
+          <View style={[styles.pulseDot, { backgroundColor: colors.status.success }]} />
           <Text style={{ ...FONT.medium, fontSize: TYPE_SIZE.footnote, color: colors.textSecondary }}>Completed Today —</Text>
           <Text style={{ ...FONT.bold, fontSize: TYPE_SIZE.subhead, color: colors.text, flex: 1 }} numberOfLines={1}>
             {completedLog.workoutName}

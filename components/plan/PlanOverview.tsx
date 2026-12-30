@@ -8,7 +8,7 @@ import ToastView from '@/components/ui/ToastView';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import type { DayPrescription } from '@/services/planEngine';
-import { SEMANTIC, getContrastTextColor } from '@/theme/color';
+import { getContrastTextColor } from '@/theme/color';
 import { circle, radius, space } from '@/theme/shape';
 import { toast as toastTheme } from '@/theme/toast';
 import { FONT, IOS_TEXT, TYPE_SIZE } from '@/theme/type';
@@ -99,7 +99,7 @@ export function PlanWeekStrip({ days, today, completed, missed, tint, onPick }: 
           const isMissed = !day.is_rest && !isDone && missed.includes(day.date);
           const isRun = day.activity_type === 'run';
           const label = day.run_type === 'race' ? 'Race' : day.is_rest && day.event_milestone ? 'Event' : day.is_rest ? 'Rest' : isRun ? 'Run' : (day.session_type || day.style);
-          const fill = isDone ? SEMANTIC.success : isMissed ? SEMANTIC.danger : isToday ? tint : colors.glass.chip;
+          const fill = isDone ? colors.status.success : isMissed ? colors.status.danger : isToday ? tint : colors.glass.chip;
           const onFill = isDone || isMissed || isToday ? getContrastTextColor(fill) : colors.text;
           return (
             <Pressable

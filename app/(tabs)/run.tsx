@@ -7,6 +7,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import AmbientGlow from '@/components/AmbientGlow';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
+import { themedSignal } from '@/theme/packs';
 import { useRun, isEmptyRun } from '@/context/RunContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { showProGate } from '@/services/proGate';
@@ -113,9 +114,11 @@ const SHORT_SCREEN_HEIGHT = 900;
 const LIVE_BOTTOM_CLEARANCE = 100;
 
 
-const RUN_BLUE = SEMANTIC.info;
 /** Date (YYYY-MM-DD) the rest-day run setup was revealed; it stays revealed for that day. */
 const RUN_REST_REVEAL_KEY = '@zeal_run_rest_reveal_v1';
+
+/** Points over which the map's ground color gives way to a picture theme's picture. */
+const MAP_INTO_PICTURE = 180;
 
 /** Accent color per run type — used for pill highlights and HR zone labels. */
 const RUN_TYPE_COLORS: Record<string, string> = {
@@ -192,6 +195,13 @@ const useRunGpsStatus = create<{ label: string; symbol: string; tint: string | u
 let _openRunSettingsDrawer: (() => void) | null = null;
 export function openRunSettingsDrawer() {
   _openRunSettingsDrawer?.();
+}
+
+/** On a picture theme, the ground color the map fades into fades on into the picture below it, so there is no line across the screen. */
+function MapIntoPicture() {
+  const { colors, look } = useZealTheme();
+  if (look.background.id !== 'picture') return null;
+  return <LinearGradient pointerEvents="none" colors={[colors.background, withAlpha(colors.background, 0)]} style={styles.mapIntoPicture} />;
 }
 
 export default function RunTab() {
@@ -921,9 +931,9 @@ function RunScreen() {
     setGpsHeader({
       label: gpsStatus.label,
       symbol: indoor ? 'figure.run.treadmill' : denied ? 'exclamationmark.triangle.fill' : granted ? 'location.fill' : 'location',
-      tint: granted ? SEMANTIC.success : denied ? SEMANTIC.warning : undefined,
+      tint: granted ? colors.status.success : denied ? colors.status.warning : undefined,
     });
-  }, [gpsStatus.label, permissionStatus, indoor, setGpsHeader]);
+  }, [gpsStatus.label, permissionStatus, indoor, setGpsHeader, colors]);
 
 
   // Grouped-list rows: week and plan sit under This Week, the last run under Recent Activity.
@@ -1105,7 +1115,8 @@ function RunScreen() {
       <View style={[styles.root, { backgroundColor: colors.background }]}>
         <AmbientGlow color={accent} />
         {adventLook ? <AdventRunWrap /> : null}
-        <ThemeBackground />
+        {/* A picture theme's picture is solid: under the December wrap it would hide it. */}
+        {adventLook && look.background.id === 'picture' ? null : <ThemeBackground />}
         {/* Outdoor runs: the map fills the top of the screen and dissolves into the background. */}
         {funOn ? (
           <FunLiveRoad
@@ -1143,6 +1154,7 @@ function RunScreen() {
               locations={[0, 0.7, 1]}
               style={styles.liveMapFade}
             />
+            <MapIntoPicture />
             {!gpsAcquired && (
               <View style={[styles.gpsBanner, styles.liveMapBanner, { backgroundColor: colors.card }]} pointerEvents="none">
                 <PlatformIcon name="compass" size={14} color={accent} />
@@ -1169,7 +1181,7 @@ function RunScreen() {
 
           <View style={styles.topBar} pointerEvents="box-none" onLayout={(e) => { setLiveStatusTop(e.nativeEvent.layout.y); setLiveStatusBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height); }}>
             <GlassView intensity={isDark ? 70 : 55} tint={isDark ? 'dark' : 'light'} style={styles.statusPill}>
-              <View style={[styles.liveDot, { backgroundColor: isPaused ? colors.textMuted : SEMANTIC.success }]} />
+              <View style={[styles.liveDot, { backgroundColor: isPaused ? colors.textMuted : colors.status.success }]} />
               <Text style={[styles.activeStatusLabel, { color: isPaused ? colors.textSecondary : colors.text }]}>
                 {isPaused ? 'Paused' : 'Tracking'}
               </Text>
@@ -1308,7 +1320,7 @@ function RunScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <AmbientGlow color={RUN_BLUE} opacity={0.008} />
+      <AmbientGlow color={colors.status.info} opacity={0.008} />
       <ThemeBackground />
       {/* Map behind the page: fades into the background from the top, like the live run. */}
       {week && quietMap ? (
@@ -1326,6 +1338,7 @@ function RunScreen() {
             locations={[0, 0.7, 1]}
             style={styles.liveMapFade}
           />
+          <MapIntoPicture />
         </View>
       )}
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
@@ -1342,7 +1355,7 @@ function RunScreen() {
             <View style={styles.headerRightCluster}>
               <GlassView intensity={isDark ? 70 : 55} tint={isDark ? 'dark' : 'light'} style={styles.statusPill}>
                 <TouchableOpacity onPress={() => setRunSettingsVisible(true)} style={styles.idleChip} accessibilityRole="button" accessibilityLabel={`${gpsStatus.label}. Open run settings`}>
-                  <View style={[styles.liveDot, { backgroundColor: indoor ? colors.textMuted : permissionStatus === 'granted' ? SEMANTIC.success : permissionStatus === 'denied' ? SEMANTIC.warning : colors.textMuted }]} />
+                  <View style={[styles.liveDot, { backgroundColor: indoor ? colors.textMuted : permissionStatus === 'granted' ? colors.status.success : permissionStatus === 'denied' ? colors.status.warning : colors.textMuted }]} />
                   <Text style={[styles.activeStatusLabel, { color: colors.text }]}>{gpsStatus.label}</Text>
                 </TouchableOpacity>
               </GlassView>
@@ -1397,7 +1410,7 @@ function RunScreen() {
             >
               {RUN_TYPE_OPTIONS.map((opt) => {
                 const selected = selectedRunType === opt.value;
-                const chipColor = RUN_TYPE_COLORS[opt.value] ?? colors.textSecondary;
+                const chipColor = themedSignal(colors, RUN_TYPE_COLORS[opt.value] ?? colors.textSecondary);
                 return (
                   <TouchableOpacity
                     key={opt.value}
@@ -1648,6 +1661,7 @@ const styles = StyleSheet.create({
   floatingBar: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   guidanceBanner: { marginHorizontal: GUTTER, marginTop: space[2] },
   liveMapBg: { position: 'absolute', top: 0, left: 0, right: 0 },
+  mapIntoPicture: { position: 'absolute', left: 0, right: 0, top: '100%', height: MAP_INTO_PICTURE },
   liveMapFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '60%' },
   liveGlow: { position: 'absolute', top: 0, left: 0, right: 0, height: 320 },
   treadmillControls: { paddingHorizontal: GUTTER, paddingBottom: space[2] },

@@ -5,7 +5,6 @@ import Svg, { Path, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { useZealTheme } from '@/context/AppContext';
 import { RoutePoint, RunUnits } from '@/types/run';
 import { elevationProfile } from '@/services/runElevation';
-import { SEMANTIC } from '@/theme/color';
 import { space } from '@/theme/shape';
 import { text } from '@/theme/type';
 
@@ -65,10 +64,10 @@ export default function ElevationChart({ route, units, gain, loss, height = 90 }
       </View>
       <View style={styles.totals}>
         <Text style={[text.footnote, { color: colors.textSecondary }]}>
-          Gain <Text style={{ color: SEMANTIC.success }}>{shown(gain)}</Text>
+          Gain <Text style={{ color: colors.status.success }}>{shown(gain)}</Text>
         </Text>
         <Text style={[text.footnote, { color: colors.textSecondary }]}>
-          Loss <Text style={{ color: SEMANTIC.danger }}>{shown(loss)}</Text>
+          Loss <Text style={{ color: colors.status.danger }}>{shown(loss)}</Text>
         </Text>
       </View>
     </View>

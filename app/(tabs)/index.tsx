@@ -57,7 +57,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import PopupCard from '@/components/ui/PopupCard';
 import { PRO_GOLD } from '@/services/proGate';
 import StartAnotherWorkoutSheet from '@/components/StartAnotherWorkoutSheet';
-import { WORKOUT_STYLE_COLORS, SEMANTIC, WHITE, BLACK, BRAND_ORANGE, white, black } from '@/theme/color';
+import { WHITE, BLACK, BRAND_ORANGE, white, black } from '@/theme/color';
 import { HOME_FORCE_MODE } from '@/constants/devFlags';
 import { PRO_STYLES_SET } from '@/services/proGate';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
@@ -161,7 +161,7 @@ export default function HomeScreen() {
   const homeFocused = useIsFocused();
   const { resetTour, startTour, tourActive } = useAppTour();
   const setActivePlanInitialTab = usePlanViewTab((st) => st.setTab);
-  const glowColor: string = WORKOUT_STYLE_COLORS[ctx.workoutStyle] ?? accent;
+  const glowColor: string = look.styleHues[ctx.workoutStyle] ?? accent;
 
   // Pro style modal — shown once on mount if user selected a Pro style during onboarding
   const [proStyleModalVisible, setProStyleModalVisible] = useState(false);
@@ -727,7 +727,7 @@ export default function HomeScreen() {
     // A workout nobody planned is only on offer, so "Start a workout" can sit under a rest day.
     const liftsToday = mode === 'progress' || mode === 'done' || (mode === 'ready' && !!todayPrescription);
     const eventTitle = !planRun ? todayPrescription?.event_milestone : undefined;
-    const styleTintNow = styleTint(look, accent, WORKOUT_STYLE_COLORS[tracking.currentGeneratedWorkout?.style ?? effectiveWorkout.style]);
+    const styleTintNow = styleTint(look, accent, look.styleHues[tracking.currentGeneratedWorkout?.style ?? effectiveWorkout.style]);
     const splitOf = (name: string) => name.match(/\(([^)]+)\)/)?.[1] ?? name.trim();
     const nextLift = nextTrainSession(ctx.planSchedule, todayDateStr);
     const lifted = latestTodayLog
@@ -848,7 +848,7 @@ export default function HomeScreen() {
         full: {
           key: 'run',
           testID: 'home-today-run',
-          tint: runState === 'rest' ? swatch.iosGreen : SEMANTIC.info,
+          tint: runState === 'rest' ? swatch.iosGreen : colors.status.info,
           done: runState === 'done',
           title,
           line,
@@ -858,7 +858,7 @@ export default function HomeScreen() {
       };
     });
   }, [
-    tracking.isWorkoutActive, tracking.currentGeneratedWorkout?.style, hasTodayWorkout, todayPrescription, effectiveWorkout.style, look, accent,
+    tracking.isWorkoutActive, tracking.currentGeneratedWorkout?.style, hasTodayWorkout, todayPrescription, effectiveWorkout.style, look, colors, accent,
     workoutTitle, workoutDuration, exerciseCount, latestTodayLog, ctx.planSchedule, ctx.activeRunPlan, todayDateStr, todayRunLog, liveRun, side,
     todayRunPrescription, units, hasRunPlan, nextPlanRun, runSmall, suggested, router,
     handleRunPlanCardPress, handlePreviewRunPlanDay, handleViewTodayLog, handlePreviewPress, tracking.setActivePlanVisible,

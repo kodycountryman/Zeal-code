@@ -2,6 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, Linking } from 'react-native';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
+import { themedStyle } from '@/theme/packs';
 import { WORKOUT_STYLE_COLORS } from '@/theme/color';
 import Drawer from '@/components/ui/Drawer';
 import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
@@ -124,7 +125,7 @@ const TABS: { key: TabKey; label: string }[] = [
 ];
 
 export default function HelpFaqDrawer({ visible, onClose }: Props) {
-  const { colors } = useZealTheme();
+  const { colors, look } = useZealTheme();
 
   const [activeTab, setActiveTab] = useState<TabKey>('faq');
   const [expandedFaq, setExpandedFaq] = useState<number | null>(null);
@@ -191,13 +192,13 @@ export default function HelpFaqDrawer({ visible, onClose }: Props) {
           {SCIENCE_DATA.map((card) => (
             <GroupedSection key={card.style} title={card.style}>
               <View style={styles.card}>
-                <View style={[styles.dot, { backgroundColor: card.color }]} />
+                <View style={[styles.dot, { backgroundColor: themedStyle(look, card.color) }]} />
                 <Text style={[styles.cardTitle, { color: colors.text }]}>{card.researcher}</Text>
                 <Text style={[styles.body, { color: colors.textSecondary }]}>{card.description}</Text>
                 <View style={styles.benefits}>
                   {card.benefits.map((benefit) => (
                     <View key={benefit} style={styles.benefitRow}>
-                      <PlatformIcon name="check" size={13} color={card.color} strokeWidth={3} />
+                      <PlatformIcon name="check" size={13} color={themedStyle(look, card.color)} strokeWidth={3} />
                       <Text style={[styles.benefitText, { color: colors.textSecondary }]}>{benefit}</Text>
                     </View>
                   ))}

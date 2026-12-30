@@ -1,5 +1,7 @@
 import React from 'react';
 import { useNativeUI } from '@/services/breakers';
+import { useZealTheme } from '@/context/AppContext';
+import { onFill } from '@/theme/packs';
 import {
   GlassButton,
   isGlassButtonAvailable,
@@ -46,6 +48,7 @@ export default function DrawerHeaderButton({
   children,
 }: DrawerHeaderButtonProps) {
   const native27 = useNativeUI('controls');
+  const { look } = useZealTheme();
   if (!native27 || !isGlassButtonAvailable) return children;
 
   const iconOnly = !title && !!symbol;
@@ -57,6 +60,7 @@ export default function DrawerHeaderButton({
       symbol={symbol}
       kind={iconOnly && !prominent ? 'secondary' : kind}
       tint={tint}
+      ink={onFill(look)}
       size={iconOnly ? 'medium' : 'small'}
       diameter={iconOnly ? diameter : undefined}
       onPress={onPress}

@@ -93,6 +93,7 @@ Always use `colors.*` from `useZealTheme()`. Never hardcode grays, whites, or bl
 | `colors.textSecondary` | Secondary labels, icons in drawers |
 | `colors.textMuted` | Hints, placeholders, key labels |
 | `colors.border` | Dividers, input borders, inactive chip borders |
+| `colors.status.*` | Success, warning, danger, info, recovery (a theme may tune them) |
 
 ### Border colors on GlassCard / home cards
 ```ts

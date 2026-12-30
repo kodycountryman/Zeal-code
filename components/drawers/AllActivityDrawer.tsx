@@ -15,6 +15,7 @@ import RunLogDrawer from '@/components/drawers/RunLogDrawer';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import type { AppIconName } from '@/constants/iconMap';
 import { useZealTheme } from '@/context/AppContext';
+import { themedStyle, type ResolvedLook } from '@/theme/packs';
 import { useRun } from '@/context/RunContext';
 import { mapHealthActivityToZealStyle, useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useAppContext } from '@/context/AppContext';
@@ -88,7 +89,7 @@ const RUN_TYPE_COLOR: Record<string, string> = {
   progression: WORKOUT_STYLE_COLORS.CrossFit,
   walk: WORKOUT_STYLE_COLORS['Low-Impact'],
 };
-const runColor = (runType: string | undefined) => withAlpha(RUN_TYPE_COLOR[runType ?? ''] ?? WORKOUT_STYLE_COLORS.Strength, 0.5);
+const runColor = (look: ResolvedLook, runType: string | undefined) => withAlpha(themedStyle(look, RUN_TYPE_COLOR[runType ?? ''] ?? WORKOUT_STYLE_COLORS.Strength), 0.5);
 
 function rangeStart(range: Range): number {
   if (range === 'all') return 0;
@@ -128,7 +129,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 export default function AllActivityDrawer({ visible, onClose, initialTab = 'list' }: Props) {
-  const { colors, accent } = useZealTheme();
+  const { colors, accent, look } = useZealTheme();
   const run = useRun();
   const tracking = useWorkoutTracking();
   const units = run.preferences.units;
@@ -165,7 +166,7 @@ export default function AllActivityDrawer({ visible, onClose, initialTab = 'list
         detail: `${dayLabel(at)} · ${walk ? 'Walk' : 'Run'}`,
         right: clock(r.durationSeconds),
         icon: walk ? 'footprints' : 'figure-run',
-        color: runColor(r.runType),
+        color: runColor(look, r.runType),
         fromHealth: !!r.importedFrom,
         search: `${walk ? 'walk' : 'run'} ${r.runType ?? ''} ${r.importedFrom ?? ''} ${r.date}`.toLowerCase(),
       };
@@ -183,13 +184,13 @@ export default function AllActivityDrawer({ visible, onClose, initialTab = 'list
         detail: `${dayLabel(at)} · ${w.workoutStyle}${sets}`,
         right: minutesLabel(w.duration),
         icon: 'dumbbell',
-        color: WORKOUT_STYLE_COLORS[w.workoutStyle] ?? accent,
+        color: look.styleHues[w.workoutStyle] ?? accent,
         fromHealth: !!w.importedFrom,
         search: `${w.workoutName} ${w.workoutStyle} ${w.split} ${w.importedFrom ?? ''} ${w.exercises.map((e) => e.exerciseName).join(' ')}`.toLowerCase(),
       };
     });
     return [...runs, ...workouts].filter((i) => Number.isFinite(i.at)).sort((a, b) => b.at - a.at);
-  }, [run.runHistory, tracking.workoutHistory, units, accent]);
+  }, [run.runHistory, tracking.workoutHistory, units, accent, look]);
 
   const typeOptions = useMemo(() => {
     const seen = new Map<string, string>();

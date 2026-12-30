@@ -8,7 +8,6 @@ import type { HeartSample } from '@/services/healthMerge';
 import TimeAxis, { clockTime } from '@/components/health/TimeAxis';
 import { useScrub } from '@/components/health/useScrub';
 import { GRAPH_POINTS, mean, slices } from '@/services/graphPoints';
-import { SEMANTIC } from '@/theme/color';
 import { space } from '@/theme/shape';
 import { text } from '@/theme/type';
 
@@ -73,14 +72,14 @@ export default function HeartRateTrace({ samples, start, end, average, max }: {
             <Svg width={width} height={HEIGHT}>
               <Defs>
                 <LinearGradient id="heartFill" x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0" stopColor={SEMANTIC.danger} stopOpacity={0.4} />
-                  <Stop offset="1" stopColor={SEMANTIC.danger} stopOpacity={0.02} />
+                  <Stop offset="0" stopColor={colors.status.danger} stopOpacity={0.4} />
+                  <Stop offset="1" stopColor={colors.status.danger} stopOpacity={0.02} />
                 </LinearGradient>
               </Defs>
               {paths.map((p, i) => <Path key={`a${i}`} d={p.area} fill="url(#heartFill)" />)}
               <Line x1={SIDE} x2={width - SIDE} y1={y(average)} y2={y(average)} stroke={colors.textMuted} strokeWidth={1} strokeDasharray="4 4" />
               {paths.map((p, i) => (
-                <Path key={`l${i}`} d={p.line} stroke={SEMANTIC.danger} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+                <Path key={`l${i}`} d={p.line} stroke={colors.status.danger} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
               ))}
               {cursor ? (
                 <>

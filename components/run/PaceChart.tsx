@@ -11,7 +11,6 @@ import { paceOverTime, type PacePoint } from '@/services/runPaceSeries';
 import TimeAxis, { clockTime } from '@/components/health/TimeAxis';
 import { useScrub } from '@/components/health/useScrub';
 import { GRAPH_POINTS, mean, slices } from '@/services/graphPoints';
-import { SEMANTIC } from '@/theme/color';
 import { space } from '@/theme/shape';
 import { text } from '@/theme/type';
 
@@ -112,14 +111,14 @@ export default function PaceChart({ route, units, startTime, endTime, distanceMe
             <Svg width={width} height={height}>
               <Defs>
                 <LinearGradient id="paceLine" x1="0" y1={EDGE} x2="0" y2={height - FLOOR_GAP} gradientUnits="userSpaceOnUse">
-                  <Stop offset="0" stopColor={SEMANTIC.success} />
-                  <Stop offset="0.5" stopColor={SEMANTIC.warning} />
-                  <Stop offset="1" stopColor={SEMANTIC.danger} />
+                  <Stop offset="0" stopColor={colors.status.success} />
+                  <Stop offset="0.5" stopColor={colors.status.warning} />
+                  <Stop offset="1" stopColor={colors.status.danger} />
                 </LinearGradient>
                 <LinearGradient id="paceFill" x1="0" y1={EDGE} x2="0" y2={height} gradientUnits="userSpaceOnUse">
-                  <Stop offset="0" stopColor={SEMANTIC.success} stopOpacity={0.35} />
-                  <Stop offset="0.5" stopColor={SEMANTIC.warning} stopOpacity={0.16} />
-                  <Stop offset="1" stopColor={SEMANTIC.danger} stopOpacity={0} />
+                  <Stop offset="0" stopColor={colors.status.success} stopOpacity={0.35} />
+                  <Stop offset="0.5" stopColor={colors.status.warning} stopOpacity={0.16} />
+                  <Stop offset="1" stopColor={colors.status.danger} stopOpacity={0} />
                 </LinearGradient>
               </Defs>
               {shape.holes.map((h, i) => (
@@ -132,7 +131,7 @@ export default function PaceChart({ route, units, startTime, endTime, distanceMe
               {shape.paths.map((p, i) => (
                 <Path key={`l${i}`} d={p.line} stroke="url(#paceLine)" strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
               ))}
-              <Circle cx={shape.x(fastest.at)} cy={shape.y(fastest.pace)} r={4} fill={SEMANTIC.success} />
+              <Circle cx={shape.x(fastest.at)} cy={shape.y(fastest.pace)} r={4} fill={colors.status.success} />
               {cursor ? (
                 <>
                   <Line x1={shape.x(cursor.at)} x2={shape.x(cursor.at)} y1={0} y2={height} stroke={colors.textSecondary} strokeWidth={1} />
@@ -142,7 +141,7 @@ export default function PaceChart({ route, units, startTime, endTime, distanceMe
             </Svg>
           ) : null}
           {shape ? (
-            <Text style={[styles.marker, { color: SEMANTIC.success, left: Math.min(Math.max(0, shape.x(fastest.at) - 52), Math.max(0, width - 104)) }]}>
+            <Text style={[styles.marker, { color: colors.status.success, left: Math.min(Math.max(0, shape.x(fastest.at) - 52), Math.max(0, width - 104)) }]}>
               {paceText(fastest.pace)}
             </Text>
           ) : null}

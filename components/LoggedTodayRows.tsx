@@ -6,7 +6,6 @@ import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { FONT, IOS_TEXT } from '@/theme/type';
 import { minutesLabel } from '@/utils/duration';
-import { SEMANTIC } from '@/theme/color';
 import { radiusStep } from '@/theme/shape';
 
 /**
@@ -31,7 +30,7 @@ export default function LoggedTodayRows() {
           style={styles.card}
         >
           <View style={styles.row}>
-            <View style={styles.dot} />
+            <View style={[styles.dot, { backgroundColor: colors.status.success }]} />
             <View style={{ flex: 1 }}>
               <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
                 Logged today · {log.workoutStyle}
@@ -53,7 +52,7 @@ const styles = StyleSheet.create({
   wrap: { gap: 10, marginBottom: 12 },
   card: { borderRadius: radiusStep.r22 },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 14, gap: 12 },
-  dot: { width: 9, height: 9, borderRadius: radiusStep.r5, backgroundColor: SEMANTIC.success },
+  dot: { width: 9, height: 9, borderRadius: radiusStep.r5 },
   title: { ...IOS_TEXT.callout, ...FONT.semibold },
   sub: { ...IOS_TEXT.footnote, ...FONT.regular, marginTop: 2 },
 });

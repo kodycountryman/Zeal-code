@@ -26,7 +26,8 @@ interface Props {
 }
 
 function HeaderStats({ score, streak, focused, onScore, onStreak, hideStreak }: Props) {
-  const { accent } = useZealTheme();
+  const { accent, look } = useZealTheme();
+  const streakColor = look.paint?.flame ?? STREAK_FLAME;
   const shown = useScoreCountUp(score ?? 0, focused);
   const flame = useSharedValue(1);
 
@@ -49,9 +50,9 @@ function HeaderStats({ score, streak, focused, onScore, onStreak, hideStreak }: 
       ) : null}
       {hideStreak ? null : <TouchableOpacity onPress={onStreak} hitSlop={10} style={styles.stat} accessibilityRole="button" accessibilityLabel={`${streak} day streak. View details`} testID="header-streak">
         <Animated.View style={flameStyle}>
-          <PlatformIcon name="flame" size={ICON} color={STREAK_FLAME} fill={STREAK_FLAME} />
+          <PlatformIcon name="flame" size={ICON} color={streakColor} fill={streakColor} />
         </Animated.View>
-        <Text style={[styles.value, { color: STREAK_FLAME }]}>{streak}</Text>
+        <Text style={[styles.value, { color: streakColor }]}>{streak}</Text>
       </TouchableOpacity>}
     </View>
   );

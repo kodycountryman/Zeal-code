@@ -4,6 +4,7 @@ import RunMap from '@/components/run/RunMap';
 import { Card } from '@/components/ui';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
+import { themedSignal } from '@/theme/packs';
 import { FONT, IOS_TEXT } from '@/theme/type';
 import type { AppIconName } from '@/constants/iconMap';
 import { SEMANTIC, white, withAlpha } from '@/theme/color';
@@ -25,7 +26,7 @@ const TONES = { ready: SEMANTIC.success, warn: SEMANTIC.warning, neutral: swatch
 /** The map-first top of the Run tab: your location with a GPS status chip. Treadmill mode swaps the map for a calm panel. */
 export default function RunIdleHero({ gpsIcon, gpsLabel, gpsTone, treadmill, onGpsPress, onExpandMap }: Props) {
   const { colors, isDark } = useZealTheme();
-  const tone = TONES[gpsTone];
+  const tone = themedSignal(colors, TONES[gpsTone]);
 
   return (
     <View style={styles.wrap}>

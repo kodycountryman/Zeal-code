@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
+import { actionFill, onFill } from '@/theme/packs';
 import { useWorkoutElapsed } from '@/context/WorkoutTrackingContext';
 import { FONT, TYPE_SIZE } from '@/theme/type';
 import { radius, radiusStep, space } from '@/theme/shape';
@@ -41,6 +42,7 @@ export default function PrepFocus({ visible, kind, items, tint, onFinish, onSkip
     if (visible) setIndex(0);
   }, [visible]);
 
+  const { look } = useZealTheme();
   const label = kind === 'warmup' ? 'Warm-Up' : 'Cool-Down';
   const skipLabel = kind === 'warmup' ? 'Skip warm-up' : 'Skip cool-down';
   const item = items[index];
@@ -111,11 +113,11 @@ export default function PrepFocus({ visible, kind, items, tint, onFinish, onSkip
             </TouchableOpacity>
             <TouchableOpacity
               onPress={next}
-              style={[styles.nextBtn, { backgroundColor: tint }]}
+              style={[styles.nextBtn, { backgroundColor: actionFill(look, tint) }]}
               accessibilityRole="button"
               testID="prep-next"
             >
-              <Text style={styles.nextText}>{last ? (kind === 'warmup' ? 'Start workout' : 'Finish') : 'Next move'}</Text>
+              <Text style={[styles.nextText, { color: onFill(look) }]}>{last ? (kind === 'warmup' ? 'Start workout' : 'Finish') : 'Next move'}</Text>
             </TouchableOpacity>
           </View>
         </View>

@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Drawer from '@/components/ui/Drawer';
 import { GroupedSection } from '@/components/drawers/GroupedList';
-import { BRAND_ORANGE, SEMANTIC, WORKOUT_STYLE_COLORS } from '@/theme/color';
+import { BRAND_ORANGE } from '@/theme/color';
 import { drawerNative } from '@/theme/drawer';
 import { radius, space } from '@/theme/shape';
 import { text } from '@/theme/type';
@@ -173,7 +173,7 @@ function BodybuildingContent({ data, accent, colors: c }: { data: BodybuildingTr
               label={m.muscle}
               value={m.sets}
               maxValue={maxSets}
-              color={m.sets < m.recommended[0] ? SEMANTIC.danger : accent}
+              color={m.sets < m.recommended[0] ? c.status.danger : accent}
               labelColor={c.textSecondary}
               valueLabel={`${m.sets}/${m.recommended[0]}-${m.recommended[1]}`}
             />
@@ -191,7 +191,7 @@ function BodybuildingContent({ data, accent, colors: c }: { data: BodybuildingTr
           </View>
           {data.weakPoints.length > 0 && (
             <View style={{ marginTop: 4 }}>
-              <Text style={[styles.weakPointsLabel, { color: SEMANTIC.danger }]}>Weak points: {data.weakPoints.join(', ')}</Text>
+              <Text style={[styles.weakPointsLabel, { color: c.status.danger }]}>Weak points: {data.weakPoints.join(', ')}</Text>
             </View>
           )}
         </View>
@@ -320,13 +320,13 @@ function HyroxContent({ data, accent, colors: c }: { data: HyroxTrackerData; acc
               label={s.station}
               value={s.avgDuration}
               maxValue={maxDur}
-              color={s.station === data.weakestStation ? SEMANTIC.danger : accent}
+              color={s.station === data.weakestStation ? c.status.danger : accent}
               labelColor={c.textSecondary}
               valueLabel={s.avgDuration > 0 ? `${s.avgDuration}m` : '—'}
             />
           ))}
           {data.weakestStation && (
-            <Text style={[styles.weakPointsLabel, { color: SEMANTIC.danger, marginTop: 6 }]}>
+            <Text style={[styles.weakPointsLabel, { color: c.status.danger, marginTop: 6 }]}>
               Focus area: {data.weakestStation}
             </Text>
           )}
@@ -429,12 +429,12 @@ function LowImpactContent({ data, accent, colors: c }: { data: LowImpactTrackerD
 // ─── Main Component ─────────────────────────────────────────
 
 export default function StyleTrackerDrawer({ visible, onClose }: Props) {
-  const { colors } = useZealTheme();
+  const { colors, look } = useZealTheme();
   const ctx = useAppContext();
   const tracking = useWorkoutTracking();
 
   const style = ctx.workoutStyle;
-  const styleColor = WORKOUT_STYLE_COLORS[style] ?? BRAND_ORANGE;
+  const styleColor = look.styleHues[style] ?? BRAND_ORANGE;
 
   const trackerData = useMemo(() => {
     return getStyleTrackerData(

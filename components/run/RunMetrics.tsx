@@ -5,7 +5,7 @@ import { LightString } from '@/components/advent/ChristmasEffects';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
 import { METERS_PER_MILE, METERS_PER_KM, RunUnits } from '@/types/run';
 import { FONT, TYPE_SIZE } from '@/theme/type';
-import { SEMANTIC, white, grey } from '@/theme/color';
+import { white, grey } from '@/theme/color';
 import { swatch } from '@/theme/palette';
 import { radius, radiusStep, space } from '@/theme/shape';
 
@@ -88,10 +88,10 @@ export default function RunMetrics({
     const diff = currentPaceSecondsPerMeter - targetPaceSecondsPerMeter;
     // Lower seconds/meter = faster. diff > 0 means slower than target.
     const percentDiff = (diff / targetPaceSecondsPerMeter) * 100;
-    if (percentDiff < -3) return SEMANTIC.success; // ahead of pace
-    if (percentDiff < 5) return SEMANTIC.warning;  // on pace (within 5%)
-    return SEMANTIC.danger;                        // behind pace
-  }, [currentPaceSecondsPerMeter, targetPaceSecondsPerMeter, colors.text]);
+    if (percentDiff < -3) return colors.status.success; // ahead of pace
+    if (percentDiff < 5) return colors.status.warning;  // on pace (within 5%)
+    return colors.status.danger;                        // behind pace
+  }, [currentPaceSecondsPerMeter, targetPaceSecondsPerMeter, colors]);
 
   // Advent door (miles) takes precedence; otherwise any run goal. Shown in the runner's units.
   const goalM = doorTargetMiles ? doorTargetMiles * METERS_PER_MILE : goalMeters && goalMeters > 0 ? goalMeters : null;
@@ -127,7 +127,7 @@ export default function RunMetrics({
   }
 
   const unitLabel = units === 'metric' ? 'km' : 'mi';
-  const barColor = goalDone ? SEMANTIC.success : doorTargetMiles ? swatch.gold300 : accent;
+  const barColor = goalDone ? colors.status.success : doorTargetMiles ? swatch.gold300 : accent;
   const dim = isPaused ? colors.textMuted : colors.text;
   const timeGoalLabel = timeGoal ? `${Math.round(timeGoal / 60)} min` : '';
   const goalText = timeGoal
@@ -189,7 +189,7 @@ export default function RunMetrics({
             <View style={[styles.fill, { width: `${goalFrac * 100}%`, backgroundColor: barColor }]} />
           </View>
           <View style={styles.goalRow}>
-            <Text style={[styles.goalText, { color: goalDone ? SEMANTIC.success : colors.textSecondary }]}>{goalText}</Text>
+            <Text style={[styles.goalText, { color: goalDone ? colors.status.success : colors.textSecondary }]}>{goalText}</Text>
             <Text style={[styles.goalText, { color: colors.textSecondary }]}>{timeGoal ? timeGoalLabel : `${goalLabel} ${goalUnit}`}</Text>
           </View>
         </View>

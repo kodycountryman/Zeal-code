@@ -2,7 +2,7 @@
 // reps, the exercise dots, what's next during rest, and the bottom buttons. Adding sets stays
 // in the list.
 // It only draws; WalkthroughMode owns what the sets are and what the buttons do.
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, type PanGesture } from 'react-native-gesture-handler';
 import { PlatformIcon } from '@/components/PlatformIcon';
@@ -12,7 +12,8 @@ import { stepValue } from '@/services/dialFocus';
 import SetDial, { useStepDrag, type DialFace, type DialPiece, type Stepper } from '@/components/focus/SetDial';
 import { GlassView } from '@/modules/zeal-glass-view/src';
 import { useZealTheme } from '@/context/AppContext';
-import { black, white, WHITE } from '@/theme/color';
+import { actionFill, onFill } from '@/theme/packs';
+import { black, white } from '@/theme/color';
 import { circle, radius, space, TOUCH_MIN } from '@/theme/shape';
 import { FONT, TYPE_SIZE } from '@/theme/type';
 
@@ -69,10 +70,14 @@ export interface DialFocusProps {
   primaryRef?: React.Ref<View>;
   /** Left or right across the middle of the screen moves between exercises. */
   swipe: PanGesture;
+  /** Tells a picture theme where the middle of the dial is, from the top of the screen. */
+  onDial?: (y: number) => void;
 }
 
 export default function DialFocus(p: DialFocusProps) {
-  const { colors, isDark } = useZealTheme();
+  const { colors, isDark, look } = useZealTheme();
+  const ink = onFill(look);
+  const dialRef = useRef<View>(null);
   const { width } = useWindowDimensions();
   const [area, setArea] = useState(0);
   const [headH, setHeadH] = useState(0);
@@ -130,8 +135,8 @@ export default function DialFocus(p: DialFocusProps) {
                     >
                       <View style={[styles.mark, row.active && { backgroundColor: p.accent }, !row.active && styles.dim]}>
                         {row.done
-                          ? <PlatformIcon name="check" size={14} color={row.active ? WHITE : colors.textSecondary} strokeWidth={3} />
-                          : <Text style={[styles.markText, { color: row.active ? WHITE : colors.text }]}>{row.mark}</Text>}
+                          ? <PlatformIcon name="check" size={14} color={row.active ? ink : colors.textSecondary} strokeWidth={3} />
+                          : <Text style={[styles.markText, { color: row.active ? ink : colors.text }]}>{row.mark}</Text>}
                       </View>
                       <View style={styles.stackText}>
                         <Text style={[row.active ? styles.activeName : styles.otherName, { color: colors.text }, !row.active && styles.dim]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
@@ -151,7 +156,8 @@ export default function DialFocus(p: DialFocusProps) {
                 </TouchableOpacity>
               )}
             </View>
-            <View style={styles.center}>
+            <View ref={dialRef} collapsable={false} style={styles.center}
+              onLayout={p.onDial ? () => dialRef.current?.measureInWindow((_x, y, _w, h) => p.onDial?.(y + h / 2)) : undefined}>
               <SetDial size={size} accent={p.accent} {...p.dial} />
             </View>
             <TouchableOpacity onPress={p.note?.onPress} disabled={!p.note?.onPress} style={styles.under} accessibilityRole={p.note?.onPress ? 'button' : 'text'}>
@@ -218,9 +224,9 @@ export default function DialFocus(p: DialFocusProps) {
         </View>
         <View ref={p.primaryRef} collapsable={false} style={styles.flex}>
           {p.primary ? (
-            <TouchableOpacity onPress={p.primary.onPress} style={[styles.primary, { backgroundColor: p.accent }]} activeOpacity={0.85} testID={p.primary.testID} accessibilityRole="button" accessibilityLabel={p.primary.spoken ?? p.primary.label}>
-              <PlatformIcon name={p.primary.icon} size={p.simple ? 22 : 28} color={WHITE} strokeWidth={3} />
-              {p.simple ? <Text style={styles.primaryText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{p.primary.label}</Text> : null}
+            <TouchableOpacity onPress={p.primary.onPress} style={[styles.primary, { backgroundColor: actionFill(look, p.accent) }]} activeOpacity={0.85} testID={p.primary.testID} accessibilityRole="button" accessibilityLabel={p.primary.spoken ?? p.primary.label}>
+              <PlatformIcon name={p.primary.icon} size={p.simple ? 22 : 28} color={ink} strokeWidth={3} />
+              {p.simple ? <Text style={[styles.primaryText, { color: ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{p.primary.label}</Text> : null}
             </TouchableOpacity>
           ) : null}
         </View>
@@ -268,5 +274,5 @@ const styles = StyleSheet.create({
   off: { opacity: 0.3 },
   itemText: { fontSize: TYPE_SIZE.mini, ...FONT.semibold },
   primary: { height: BUTTON_H, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[2], paddingHorizontal: space[2] },
-  primaryText: { color: WHITE, fontSize: TYPE_SIZE.heading, ...FONT.bold, letterSpacing: -0.3, flexShrink: 1 },
+  primaryText: { fontSize: TYPE_SIZE.heading, ...FONT.bold, letterSpacing: -0.3, flexShrink: 1 },
 });

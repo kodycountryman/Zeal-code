@@ -13,7 +13,7 @@ import { METERS_PER_KM, METERS_PER_MILE } from '@/services/routePlanner';
 import { toast } from '@/services/toast';
 import { space } from '@/theme';
 import { circle } from '@/theme/shape';
-import { SEMANTIC, withAlpha } from '@/theme/color';
+import { withAlpha } from '@/theme/color';
 import { FONT, IOS_TEXT } from '@/theme/type';
 
 const ICONS: Record<TurnKind, AppIconName> = {
@@ -40,7 +40,7 @@ export default function RouteGuidanceBanner({ units, style }: { units: 'imperial
 
   const status = update?.status ?? 'approach';
   const off = status === 'off';
-  const tint = off ? SEMANTIC.warning : colors.text;
+  const tint = off ? colors.status.warning : colors.text;
 
   let icon: AppIconName = 'compass';
   let big = '';

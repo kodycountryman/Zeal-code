@@ -3,17 +3,19 @@
 // look, and a background behind Home, Workout and Run. Everything here applies live: the shared
 // Card, GlassCard, Drawer, BaseDrawer and GroupedList read the resolved look from `useZealTheme().look`.
 //
+// The six picture themes are in theme/pictures.ts and the eight one-light concepts in theme/concepts.ts.
 // To add a theme: add a ThemePack to PACKS below. Leave out anything that should stay as Dark or Light.
 // (Corner rounding and fonts are not part of a pack yet: those tokens are fixed when the app starts.)
-import { Colors } from './color';
+import { Colors, SEMANTIC, WHITE, WORKOUT_STYLE_COLORS } from './color';
 import { concepts } from './concepts';
+import { pictures } from './pictures';
 import { card } from './card';
 import { drawerNative } from './drawer';
 
 export type ThemeColors = typeof Colors.dark;
 
 /** Backgrounds a pack can put behind Home, Workout and Run. Drawn by components/ThemeBackground.tsx. */
-export type ThemeBackgroundId = 'none' | 'glow' | 'gradient' | 'atmosphere';
+export type ThemeBackgroundId = 'none' | 'glow' | 'gradient' | 'atmosphere' | 'picture';
 
 /** One soft radial light in an 'atmosphere' background. Positions and radius are shares of the screen width/height. */
 export interface AtmosphereGlow {
@@ -46,6 +48,19 @@ export interface Signature {
   curve: string;
   /** Main buttons with fully rounded ends. */
   pill?: boolean;
+}
+
+/** What a picture theme (theme/pictures.ts) sets beyond its colors. No other theme has one, and nothing below applies to them. */
+export interface Paint {
+  /** The thin edge around every card. */
+  rim: string;
+  /** The light in the corner of Home's Today card. */
+  wash: string;
+  /** The tint of Focus mode's dial, and a fill under it. */
+  face: string;
+  faceFill?: string;
+  /** Home's streak. */
+  flame: string;
 }
 
 export interface ThemePack {
@@ -89,6 +104,10 @@ export interface ThemePack {
   styleColors?: boolean;
   /** Color of the round menu button in the tab bar (default: the accent). */
   plusTint?: string;
+  /** Picture themes only. */
+  paint?: Paint;
+  /** Training style colors that read on this theme's cards (default: WORKOUT_STYLE_COLORS). */
+  styleHues?: Record<string, string>;
 }
 
 /** The look every shared component reads, resolved from the active theme. */
@@ -111,6 +130,10 @@ export interface ResolvedLook {
   background: ThemeBackgroundSpec;
   styleColors: boolean;
   plusTint: string | null;
+  /** Set only by picture themes. */
+  paint: Paint | null;
+  /** Each training style's color: use this, not WORKOUT_STYLE_COLORS, when drawing on screen. */
+  styleHues: Record<string, string>;
 }
 
 // Atmosphere palette (SKYLRK-inspired): blue leads; pink, lavender, teal and orange only as light in the air.
@@ -131,6 +154,7 @@ const SKY = {
 } as const;
 
 export const PACKS: ThemePack[] = [
+  ...pictures,
   {
     id: 'atmosphere-dark',
     label: 'Atmosphere Dark',
@@ -398,10 +422,34 @@ export function resolveLook(isDark: boolean, pack?: ThemePack, glassDrawers = fa
     background: pack?.background ?? { id: 'none' },
     styleColors: pack?.styleColors ?? true,
     plusTint: pack ? pack.plusTint ?? pack.accent ?? null : null,
+    paint: pack?.paint ?? null,
+    styleHues: pack?.styleHues ?? WORKOUT_STYLE_COLORS,
   };
 }
 
 /** The color for a training style: its own color, or the theme accent when the theme turns style colors off. */
 export function styleTint(look: ResolvedLook, accent: string, styleColor: string | undefined): string {
   return look.styleColors ? styleColor ?? accent : accent;
+}
+
+/** The fill of a main button that Zeal+ draws itself: a picture theme's button color, or `accent` on every other theme. */
+export function actionFill(look: ResolvedLook, accent: string): string {
+  return look.paint && look.signature ? look.signature.action : accent;
+}
+
+/** Words and icons on that fill, or on the accent. `other` is what every other theme uses there. */
+export function onFill(look: ResolvedLook, other: string = WHITE): string {
+  return look.paint && look.signature ? look.signature.onAction : other;
+}
+
+/** A fixed success, warning, danger, info or recovery color chosen outside a component, as the theme has it. Any other color stays. */
+export function themedSignal(colors: ThemeColors, color: string): string {
+  const key = (Object.keys(SEMANTIC) as (keyof typeof SEMANTIC)[]).find((k) => SEMANTIC[k] === color);
+  return key ? colors.status[key] : color;
+}
+
+/** The same for a training style's fixed color. */
+export function themedStyle(look: ResolvedLook, color: string): string {
+  const style = Object.keys(WORKOUT_STYLE_COLORS).find((k) => WORKOUT_STYLE_COLORS[k] === color);
+  return (style && look.styleHues[style]) || color;
 }

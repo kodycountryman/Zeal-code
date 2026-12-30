@@ -18,7 +18,7 @@ import { formatPace } from '@/services/runTrackingService';
 import { METERS_PER_MILE, METERS_PER_KM, RunUnits } from '@/types/run';
 import type { DayPrescription } from '@/services/planEngine';
 import { FONT, TYPE_SIZE } from '@/theme/type';
-import { SEMANTIC, white, black } from '@/theme/color';
+import { white, black } from '@/theme/color';
 import { radiusStep } from '@/theme/shape';
 
 interface Props {
@@ -28,7 +28,6 @@ interface Props {
   onPress?: () => void;
 }
 
-const RUN_BLUE = SEMANTIC.info;
 
 function formatDistance(meters: number, units: RunUnits): string {
   if (units === 'metric') return `${(meters / METERS_PER_KM).toFixed(2)} km`;
@@ -52,6 +51,7 @@ function buildPrescriptionDescription(p: DayPrescription, units: RunUnits): stri
 
 function RunOverviewCard({ todayPrescription, variant = 'solid', onPress }: Props) {
   const { colors, isDark } = useZealTheme();
+  const RUN_BLUE = colors.status.info;
   const router = useRouter();
   const run = useRun();
 

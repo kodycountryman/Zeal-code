@@ -85,11 +85,16 @@ export default function GlassCard({
   );
 
   const fauxGlass = <SurfaceLayers kind="card" radius={radius} />;
+  // Picture themes draw a thin edge around the card, so it stands off the picture.
+  const rim = look.paint && (shell || liquid || faux)
+    ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.rim, { borderRadius: radius, borderColor: look.paint.rim }]} />
+    : null;
 
   if (onPress) {
     return (
       <TouchableOpacity style={[cardStyle, pressScale.style]} onPress={onPress} onPressIn={pressScale.onPressIn} onPressOut={pressScale.onPressOut} activeOpacity={activeOpacity} testID={testID} onLayout={onLayout}>
         {showGlass ? glass : faux ? fauxGlass : null}
+        {rim}
         {children}
       </TouchableOpacity>
     );
@@ -98,12 +103,14 @@ export default function GlassCard({
   return (
     <View style={cardStyle} testID={testID} onLayout={onLayout}>
       {showGlass ? glass : faux ? fauxGlass : null}
+      {rim}
       {children}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  rim: { borderWidth: 1 },
   base: {
     borderWidth: 1,
     borderRadius: radiusStep.r26,

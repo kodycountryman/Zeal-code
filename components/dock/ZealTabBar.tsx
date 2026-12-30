@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useZealTheme } from '@/context/AppContext';
+import { onFill } from '@/theme/packs';
 import { BreakerGlass } from '@/components/BreakerGlass';
 import { TabBar } from '@/modules/zeal-native-sheet/src';
 import { ResumeRunAccessory, ResumeWorkoutAccessory, useIsLiveSession } from '@/components/dock/NativeTabBarExtras';
@@ -65,6 +66,7 @@ export default function ZealTabBar() {
         selectedKey={activeKey}
         tint={accent}
         plusTint={look.plusTint ?? BRAND_ORANGE}
+        plusInk={onFill(look)}
         plusHidden={runMode || (community && (runLive || tracking.isWorkoutActive))}
         plusIcon="menu"
         actions={actions.map((a) => ({ key: a.key, title: a.label, symbol: a.sfSymbol }))}

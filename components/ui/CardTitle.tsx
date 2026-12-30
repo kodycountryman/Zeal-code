@@ -2,7 +2,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { useZealTheme } from '@/context/AppContext';
-import { card, radius, text } from '@/theme';
+import { card, radius, space, text } from '@/theme';
 import Card, { type CardVariant } from '@/components/ui/Card';
 
 interface CardTitleProps {
@@ -16,11 +16,11 @@ interface CardTitleProps {
 }
 
 export function CardTitle({ title, dotColor, accessory, right }: CardTitleProps) {
-  const { colors } = useZealTheme();
+  const { colors, look } = useZealTheme();
   return (
     <View style={styles.row}>
       {dotColor ? <View style={[styles.dot, { backgroundColor: dotColor }]} /> : null}
-      <Text style={[text.sectionTitle, { color: colors.textSecondary }]}>{title}</Text>
+      <Text style={[text.sectionTitle, { color: colors.textSecondary }, look.paint && [styles.halo, { textShadowColor: colors.background }]]}>{title}</Text>
       {accessory}
       {right ? <View style={styles.right}>{right}</View> : null}
     </View>
@@ -54,4 +54,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: card.titleInset },
   dot: { width: card.titleDot, height: card.titleDot, borderRadius: radius.bar },
   right: { marginLeft: 'auto' },
+  // Keeps the title clear of a bright part of the picture as the page scrolls.
+  halo: { textShadowOffset: { width: 0, height: 0 }, textShadowRadius: space[2] },
 });

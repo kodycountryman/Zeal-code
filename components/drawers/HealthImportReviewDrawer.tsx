@@ -25,7 +25,7 @@ import {
 import { toast } from '@/services/toast';
 import { METERS_PER_KM, METERS_PER_MILE } from '@/types/run';
 import { FONT, text } from '@/theme/type';
-import { WORKOUT_STYLE_COLORS, withAlpha } from '@/theme/color';
+import { withAlpha } from '@/theme/color';
 import { circle, radius, space } from '@/theme/shape';
 
 const LOOKBACK: { key: string; label: string; days: ReviewDays }[] = [
@@ -70,7 +70,7 @@ function RouteThumb({ id, color }: { id: string; color: string }) {
 }
 
 export default function HealthImportReviewDrawer() {
-  const { colors, accent } = useZealTheme();
+  const { colors, accent, look } = useZealTheme();
   const tracking = useWorkoutTracking();
   const run = useRun();
   const open = useHealthReview((s) => s.open);
@@ -121,7 +121,7 @@ export default function HealthImportReviewDrawer() {
     return `${Math.round(c.durationSeconds / 60)} min`;
   };
 
-  const rowColor = (c: HealthCandidate) => c.kind === 'run' ? withAlpha(WORKOUT_STYLE_COLORS.Strength, 0.5) : (WORKOUT_STYLE_COLORS[c.style] ?? accent);
+  const rowColor = (c: HealthCandidate) => c.kind === 'run' ? withAlpha(look.styleHues.Strength, 0.5) : (look.styleHues[c.style] ?? accent);
   const when = (iso: string) => {
     const d = new Date(iso);
     return `${d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} · ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;

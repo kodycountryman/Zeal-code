@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { useZealTheme } from '@/context/AppContext';
+import ThemePicture from '@/components/ThemePicture';
 import type { AtmosphereGlow } from '@/theme/packs';
 
 const GRAIN = require('@/assets/textures/grain.png');
@@ -58,6 +59,7 @@ export default function ThemeBackground() {
   const { look, colors } = useZealTheme();
   const bg = look.background;
   if (bg.id === 'none') return null;
+  if (bg.id === 'picture') return <ThemePicture />;
 
   if (bg.id === 'atmosphere') {
     return <Atmosphere glows={bg.glows ?? []} grain={bg.grain ?? 0} drift={!!bg.drift} />;

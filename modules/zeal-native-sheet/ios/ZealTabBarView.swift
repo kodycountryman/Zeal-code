@@ -28,6 +28,8 @@ final class ZealTabBarView: ExpoView {
     var tintHex: String = "#f87116" { didSet { applyColors() } }
     /// Color of the "+" button (always the brand orange; the tab tint follows the style accent).
     var plusTintHex: String = "#f87116" { didSet { applyColors() } }
+    /// Color of the mark on the "+" button: dark on a theme whose button is light.
+    var plusInkHex: String = "#ffffff" { didSet { applyColors() } }
     /// Hides the "+" so JS can draw a different round action in its place (the Run tab).
     var plusHidden: Bool = false { didSet { plusButton.isHidden = plusHidden; setNeedsLayout() } }
     /// "plus" or "menu" (two lines: a long one over a shorter one).
@@ -179,7 +181,7 @@ final class ZealTabBarView: ExpoView {
                 withConfiguration: UIImage.SymbolConfiguration(pointSize: 24, weight: .bold)
             )
         plus.baseBackgroundColor = UIColor(zealHex: plusTintHex)
-        plus.baseForegroundColor = .white
+        plus.baseForegroundColor = UIColor(zealHex: plusInkHex)
         plus.contentInsets = .zero
         plusButton.configuration = plus
     }

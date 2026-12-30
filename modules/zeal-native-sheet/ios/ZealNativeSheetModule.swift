@@ -46,6 +46,9 @@ public class ZealNativeSheetModule: Module {
             Prop("plusTint") { (view: ZealTabBarView, hex: String) in
                 view.plusTintHex = hex
             }
+            Prop("plusInk") { (view: ZealTabBarView, hex: String) in
+                view.plusInkHex = hex
+            }
             Prop("plusHidden") { (view: ZealTabBarView, hidden: Bool) in
                 view.plusHidden = hidden
             }
@@ -63,6 +66,7 @@ public class ZealNativeSheetModule: Module {
             Prop("symbol") { (view: ZealGlassButtonView, symbol: String?) in view.symbol = symbol }
             Prop("kind") { (view: ZealGlassButtonView, kind: String) in view.kind = kind }
             Prop("tint") { (view: ZealGlassButtonView, hex: String) in view.tintHex = hex }
+            Prop("ink") { (view: ZealGlassButtonView, hex: String?) in view.inkHex = hex }
             Prop("iconTint") { (view: ZealGlassButtonView, hex: String?) in view.iconTintHex = hex }
             Prop("destructive") { (view: ZealGlassButtonView, value: Bool) in view.destructive = value }
             Prop("buttonSize") { (view: ZealGlassButtonView, size: String) in view.sizeName = size }

@@ -5,7 +5,8 @@ import { View, Text, Pressable, ActivityIndicator, StyleSheet } from 'react-nati
 import { BreakerGlass } from '@/components/BreakerGlass';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
-import { SEMANTIC, ON_ACCENT } from '@/theme/color';
+import { actionFill, onFill } from '@/theme/packs';
+import { ON_ACCENT } from '@/theme/color';
 import { floatingBar } from '@/theme/drawer';
 import { FONT, TYPE_SIZE } from '@/theme/type';
 
@@ -41,12 +42,12 @@ function RoundButton({ icon, color, label, onPress, testID }: { icon: 'trash' | 
 }
 
 export default function FloatingActionBar({ primaryLabel, onPrimary, primaryLoading, onShare, onDelete, deleteLabel = 'Delete', testID }: Props) {
-  const { colors, accent, isDark } = useZealTheme();
+  const { colors, accent, isDark, look } = useZealTheme();
   return (
     <View pointerEvents="box-none" style={styles.wrap} testID={testID}>
       <BreakerGlass breaker="floatingGlass" kind="bar" tint={isDark ? 'dark' : 'light'} style={styles.bar}>
         <View style={styles.row}>
-          {onDelete ? <RoundButton icon="trash" color={SEMANTIC.danger} label={deleteLabel} onPress={onDelete} testID={testID ? `${testID}-delete` : undefined} /> : null}
+          {onDelete ? <RoundButton icon="trash" color={colors.status.danger} label={deleteLabel} onPress={onDelete} testID={testID ? `${testID}-delete` : undefined} /> : null}
           {onShare ? <RoundButton icon="share" color={colors.text} label="Share" onPress={onShare} testID={testID ? `${testID}-share` : undefined} /> : null}
           <Pressable
             onPress={onPrimary}
@@ -54,9 +55,9 @@ export default function FloatingActionBar({ primaryLabel, onPrimary, primaryLoad
             accessibilityRole="button"
             accessibilityLabel={primaryLabel}
             testID={testID ? `${testID}-primary` : undefined}
-            style={({ pressed }) => [styles.primary, { backgroundColor: accent }, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.primary, { backgroundColor: actionFill(look, accent) }, pressed && styles.pressed]}
           >
-            {primaryLoading ? <ActivityIndicator color={ON_ACCENT} /> : <Text style={styles.primaryText} numberOfLines={1}>{primaryLabel}</Text>}
+            {primaryLoading ? <ActivityIndicator color={onFill(look, ON_ACCENT)} /> : <Text style={[styles.primaryText, { color: onFill(look, ON_ACCENT) }]} numberOfLines={1}>{primaryLabel}</Text>}
           </Pressable>
         </View>
       </BreakerGlass>

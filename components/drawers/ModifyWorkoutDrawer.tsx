@@ -13,7 +13,7 @@ import { matchSlot, mySplitChoices, splitMuscles, toSplitChoice } from '@/servic
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useZealTheme, useAppContext, type WorkoutOverride, type LastModifyState } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
-import { WORKOUT_STYLE_COLORS, WHITE, BRAND_ORANGE } from '@/theme/color';
+import { WHITE, BRAND_ORANGE } from '@/theme/color';
 import {
   getStyleConfig,
   getDurationSteps,
@@ -43,7 +43,7 @@ interface Props {
 }
 
 export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged, today }: Props) {
-  const { colors } = useZealTheme();
+  const { colors, look } = useZealTheme();
   const ctx = useAppContext();
   const { hasPro, openPaywall } = useSubscription();
   const { workoutHistory } = useWorkoutTracking();
@@ -144,7 +144,7 @@ export default function ModifyWorkoutDrawer({ visible, onClose, onWorkoutChanged
     }
   }, [visible]);
 
-  const styleAccent = WORKOUT_STYLE_COLORS[localStyle] ?? BRAND_ORANGE;
+  const styleAccent = look.styleHues[localStyle] ?? BRAND_ORANGE;
 
   const handleStyleSelect = useCallback((s: string) => {
     if (!hasPro && PRO_STYLES_SET.has(s)) { showProGate('workoutStyle', openPaywall, s); return; }

@@ -5,6 +5,8 @@ import { lbUnit } from '@/services/dumbbells';
 import { showsCardio } from '@/services/goalRules';
 import { FUN } from '@/theme/fun';
 import WorkoutBackdrop from '@/components/workout/WorkoutBackdrop';
+import ThemePicture from '@/components/ThemePicture';
+import { actionFill, onFill } from '@/theme/packs';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFirstTimeTour, useTourTarget } from '@/context/AppTourContext';
 import SpotlightTour from '@/components/tour/SpotlightTour';
@@ -144,6 +146,9 @@ function tap(style: Haptics.ImpactFeedbackStyle = Haptics.ImpactFeedbackStyle.Li
   if (Platform.OS !== 'web') void Haptics.impactAsync(style);
 }
 
+/** Points the dial has to move before a picture theme's light follows it. */
+const DIAL_MOVE = 24;
+
 function isEmomGroup(workout: GeneratedWorkout, group: SessionGroup): boolean {
   return (workout.metconFormat ?? '').toUpperCase() === 'EMOM'
     && group.exercises.length > 0
@@ -159,6 +164,10 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
   const tracking = useWorkoutTracking();
   const restRemaining = useRestTimeRemaining();
   const restActive = tracking.isRestActive && restRemaining > 0;
+  const { look } = useZealTheme();
+  // Where the dial is, so a picture theme's light sits around it. It stays put for small moves between exercises.
+  const [dialY, setDialY] = useState<number | null>(null);
+  const onDial = useCallback((y: number) => setDialY((was) => (was != null && Math.abs(was - y) < DIAL_MOVE ? was : y)), []);
   // Inputs shrink while resting and spring back when it ends.
   const prevRest = useRef(restActive);
   if (prevRest.current !== restActive) {
@@ -602,7 +611,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
         // A touch above the home-swipe edge so Log Set and the dots aren't hit by accident.
         paddingBottom: Math.max(insets.bottom, 12) + space[3],
       }]}>
-        <WorkoutBackdrop color={accent} />
+        {look.background.id === 'picture' ? <ThemePicture focus dialY={dialY} /> : <WorkoutBackdrop color={accent} />}
         {/* ── Header: Back or Adjust, elapsed time, and View top right ── */}
         <View style={[styles.header, plain && styles.headerTall]}>
           {plain ? (
@@ -690,7 +699,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
           </View>
         </View>
 
-        {dialProps ? <DialFocus {...dialProps} /> : (<>
+        {dialProps ? <DialFocus {...dialProps} onDial={look.background.id === 'picture' ? onDial : undefined} /> : (<>
         {/* ── Fun Mode, or the EMOM clock ── */}
         <GestureDetector gesture={swipe}>
         <View style={styles.flex}>
@@ -814,13 +823,13 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
             <TouchableOpacity
               ref={logRef}
               onPress={handleLog}
-              style={[styles.logBtn, styles.flex, { backgroundColor: accent }]}
+              style={[styles.logBtn, styles.flex, { backgroundColor: actionFill(look, accent) }]}
               activeOpacity={0.85}
               testID="walkthrough-log-set"
               accessibilityLabel={`Log set: ${formatStepTarget(target)}`}
             >
-              <PlatformIcon name="check" size={22} color={funOn ? FUN.onLight : WHITE} strokeWidth={3} />
-              <Text style={[styles.logBtnText, funOn && { color: FUN.onLight }]}>Log Set</Text>
+              <PlatformIcon name="check" size={22} color={funOn ? FUN.onLight : onFill(look)} strokeWidth={3} />
+              <Text style={[styles.logBtnText, { color: funOn ? FUN.onLight : onFill(look) }]}>Log Set</Text>
             </TouchableOpacity>
             </View>
           </View>
@@ -1033,7 +1042,7 @@ function EmomPanel({
   visible: boolean;
   onFinished: () => void;
 }) {
-  const { colors, isDark } = useZealTheme();
+  const { colors, isDark, look } = useZealTheme();
   const tracking = useWorkoutTracking();
   const totalMinutes = Math.max(1, workout.metconTimeCap ?? group.exercises.length);
   const [startedAt, setStartedAt] = useState<number | null>(null);
@@ -1125,21 +1134,21 @@ function EmomPanel({
             <TouchableOpacity
               onPress={() => { setDoneMinute(minute); logEntries([station]); tap(Haptics.ImpactFeedbackStyle.Medium); }}
               disabled={doneMinute === minute}
-              style={[styles.emomBtn, { backgroundColor: doneMinute === minute ? colors.card : accent }]}
+              style={[styles.emomBtn, { backgroundColor: doneMinute === minute ? colors.card : actionFill(look, accent) }]}
               activeOpacity={0.85}
             >
-              <Text style={[styles.logBtnText, doneMinute === minute && { color: colors.textSecondary }]}>
+              <Text style={[styles.logBtnText, { color: doneMinute === minute ? colors.textSecondary : onFill(look) }]}>
                 {doneMinute === minute ? 'Rest until the minute' : 'Done'}
               </Text>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity
               onPress={() => { setStartedAt(Date.now()); setNow(Date.now()); tap(Haptics.ImpactFeedbackStyle.Heavy); }}
-              style={[styles.emomBtn, { backgroundColor: accent }]}
+              style={[styles.emomBtn, { backgroundColor: actionFill(look, accent) }]}
               activeOpacity={0.85}
               testID="walkthrough-start-emom"
             >
-              <Text style={styles.logBtnText}>Start EMOM</Text>
+              <Text style={[styles.logBtnText, { color: onFill(look) }]}>Start EMOM</Text>
             </TouchableOpacity>
           )}
         </>

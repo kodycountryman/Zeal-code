@@ -8,6 +8,7 @@ import InsightsLinkRow from '@/components/insights/InsightsLinkRow';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import type { AppIconName } from '@/constants/iconMap';
 import { useZealTheme } from '@/context/AppContext';
+import { themedSignal } from '@/theme/packs';
 import { useRun } from '@/context/RunContext';
 import RunLogDrawer from '@/components/drawers/RunLogDrawer';
 import {
@@ -421,7 +422,7 @@ export default function RunHistoryDrawer({ visible, onClose }: Props) {
                     <ListRow
                       key={r.id}
                       icon={r.runType === 'walk' ? 'footprints' : 'figure-run'}
-                      iconColor={runTypeColor(r.runType, accent)}
+                      iconColor={themedSignal(colors, runTypeColor(r.runType, accent))}
                       label={formatDist(r.distanceMeters, r.splitUnit)}
                       subtitle={`${dayGroups ? '' : `${relativeDate(r.startTime)} · `}${runTypeLabel(r.runType)} · ${formatPaceForUnit(r.averagePaceSecondsPerMeter, r.splitUnit)} pace`}
                       badge={recordRunIds.has(r.id) ? 'PR' : undefined}

@@ -93,6 +93,8 @@ interface TabBarProps {
   tint?: string;
   /** "#RRGGBB": the "+" button. */
   plusTint?: string;
+  /** "#RRGGBB": the mark on it (default white). */
+  plusInk?: string;
   /** Hide the "+" so the caller can draw its own round action there. */
   plusHidden?: boolean;
   /** What the round menu button shows: "plus" (default) or "menu" (two lines). */
@@ -111,6 +113,7 @@ interface NativeTabBarProps {
   actions: TabBarAction[];
   tint: string;
   plusTint: string;
+  plusInk: string;
   plusHidden: boolean;
   plusIcon: string;
   showTitles: boolean;
@@ -129,6 +132,7 @@ export function TabBar({
   actions,
   tint = '#f87116',
   plusTint = '#f87116',
+  plusInk = '#ffffff',
   plusHidden = false,
   plusIcon = 'plus',
   showTitles = false,
@@ -144,6 +148,7 @@ export function TabBar({
       actions={actions}
       tint={tint}
       plusTint={plusTint}
+      plusInk={plusInk}
       plusHidden={plusHidden}
       plusIcon={plusIcon}
       showTitles={showTitles}
@@ -169,6 +174,8 @@ interface GlassButtonProps {
   kind?: GlassButtonKind;
   /** "#RRGGBB" fill (primary) or text color (tertiary). */
   tint?: string;
+  /** "#RRGGBB" words and symbol of a primary button (default white). */
+  ink?: string;
   /** "#RRGGBB" color for just the SF Symbol, leaving the title's color alone. */
   iconTint?: string;
   destructive?: boolean;
@@ -189,6 +196,7 @@ interface NativeGlassButtonProps {
   symbol?: string;
   kind: GlassButtonKind;
   tint: string;
+  ink?: string;
   iconTint?: string;
   destructive: boolean;
   buttonSize: GlassButtonSize;
@@ -218,6 +226,7 @@ export function GlassButton({
   symbol,
   kind = 'primary',
   tint = '#f87116',
+  ink,
   iconTint,
   destructive = false,
   size = 'medium',
@@ -252,6 +261,7 @@ export function GlassButton({
       symbol={symbol}
       kind={kind}
       tint={tint}
+      ink={ink}
       iconTint={iconTint}
       destructive={destructive}
       buttonSize={size}

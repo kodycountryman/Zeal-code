@@ -20,6 +20,7 @@ Why: one edit here restyles the whole app. Spec and roadmap: `docs/design-system
 | **Toast look and timing** | `theme/toast.ts` | `components/ui/ToastView.tsx` |
 | First-run and sales screens (always-dark Login, sign-up, walkthrough, Paywall) | `theme/brand.ts` | `app/login.tsx`, `app/onboarding.tsx`, `app/walkthrough.tsx`, `PaywallModal` |
 | **Member card at sign-up** (metal, sizes, glow; night-to-sunrise colors and timings) | `memberCard` and `dawn` in `theme/brand.ts` | `components/onboarding/*` |
+| **Color themes** (the list in Settings > Color theme) | `theme/packs.ts`; picture themes in `theme/pictures.ts`, one-light themes in `theme/concepts.ts` | everything via `useZealTheme()`; pictures drawn by `components/ThemePicture.tsx` |
 | Workout tab and its parts (set logger, rest timer, section checklists) | `theme/workout.ts` | `app/(tabs)/workout.tsx`, `RestTimerBar`, `WorkoutTimerCard`, `WorkoutOverviewCard` |
 | **Fun Mode** (night colors, big type, where the line crosses the screen, its theme pack) | `theme/fun.ts` | `components/fun/*`, the 3D scenes in `modules/zeal-fun`, `FUN_PACK` while the switch is on |
 | **Run screen's light** (the colors over the map at night, sunrise, day and sunset, on Dark and Light) | `theme/daylight.ts` | `components/run/DaylightMap.tsx` |
@@ -54,11 +55,24 @@ Build screens from these (import from `@/components/ui`), not from raw `View`s w
 Note: `toast` from `@/components/ui` is the imperative API; the toast look tokens are `toast` in `@/theme` (import as `toast as toastTheme`).
 `GlassCard` and `GroupedList` are what the kit's `Card` and `Section` / `Row` are built on; new code uses the kit names.
 
+## Colors that change with the theme
+
+A theme can sit on black, deep red or bright yellow, so a fixed color that reads on one can vanish on another. In a component:
+
+- Success, warning, danger, info, recovery: `colors.status.*`, not `SEMANTIC.*`. For a color picked in a constant outside the component, `themedSignal(colors, color)`.
+- A training style's color: `look.styleHues[style]`, not `WORKOUT_STYLE_COLORS[style]` (`themedStyle(look, color)` for a constant), or `styleTint` where the theme may want its accent instead.
+- A filled button Zeal+ draws itself: `actionFill(look, accent)` for the fill and `onFill(look)` for the words. Never white on the accent: some accents are pale.
+
+### Picture themes
+
+Chapel, Vinyl, Shallows, Homestretch, Mended and Noon stand on a still picture (`assets/themes`): one for Home, Workout and Run, one for Focus with its light around the dial. To add one, draw both pictures at 804 x 1748 with the dial's middle at 385 of 874, keep them quiet where loose words sit, add the colors to `theme/pictures.ts` and the files to `components/ThemePicture.tsx`. `look.paint` is set only on these themes, so anything that depends on it leaves the others and Fun Mode alone.
+
 ## Checking a change
 
 1. Open **Settings > Breaker Panel > Design gallery**: every token and shared component in every theme (dev builds only).
 2. Run `npm run audit:theme`. It fails on any hardcoded color, radius, font size or `Alert.alert` in `app/`, `components/` or `context/`.
-3. Run `npm run audit:drawers` after adding a sheet or pop-up. It fails when a file uses a raw `Modal`, `BaseDrawer`, `DrawerHeader` or the bottom-sheet library outside the listed exceptions in `scripts/audit/drawer-check.js`.
+3. Run `npm run audit:themes` after touching a theme. It checks every picture theme's words against its cards, and that nothing of theirs reaches the other themes or Fun Mode.
+4. Run `npm run audit:drawers` after adding a sheet or pop-up. It fails when a file uses a raw `Modal`, `BaseDrawer`, `DrawerHeader` or the bottom-sheet library outside the listed exceptions in `scripts/audit/drawer-check.js`.
 
 ## Adding to the system
 

@@ -16,7 +16,7 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking, useRestTimeRemaining } from '@/context/WorkoutTrackingContext';
 import { SWIFT_REANIMATED_SPRING } from '@/theme/motion';
-import { BRAND_ORANGE, SEMANTIC } from '@/theme';
+import { BRAND_ORANGE } from '@/theme';
 import { white, black, grey, withAlpha } from '@/theme/color';
 import { TYPE_SIZE } from '@/theme/type';
 import { themed, workoutInk, workoutRadius } from '@/theme/workout';
@@ -35,7 +35,7 @@ const PRESETS = [
 ] as const;
 
 function RestTimerBar() {
-  const { isDark } = useZealTheme();
+  const { colors, isDark } = useZealTheme();
   const tracking = useWorkoutTracking();
   const restTimeRemaining = useRestTimeRemaining();
 
@@ -132,7 +132,7 @@ function RestTimerBar() {
     const color = interpolateColor(
       progressShared.value,
       [0, 0.125, 0.5, 1],
-      [SEMANTIC.danger, SEMANTIC.danger, SEMANTIC.warning, SEMANTIC.success],
+      [colors.status.danger, colors.status.danger, colors.status.warning, colors.status.success],
     );
     const widthPct = interpolate(progressShared.value, [0, 1], [0, 100]);
     return {
@@ -149,7 +149,7 @@ function RestTimerBar() {
 
   const cardBg = themed(workoutInk.restCard, isDark);
   const chipBg = themed(workoutInk.restChip, isDark);
-  const countdownColor = isUrgent ? SEMANTIC.danger : (themed(workoutInk.strong, isDark));
+  const countdownColor = isUrgent ? colors.status.danger : (themed(workoutInk.strong, isDark));
   const dividerColor = isDark ? white(0.12) : black(0.12);
 
   if (!shouldRender) return null;
@@ -271,7 +271,7 @@ function RestTimerBar() {
             onPress={() => handleAdjust(15)}
             activeOpacity={0.7}
           >
-            <Text style={[styles.btnText, { color: SEMANTIC.success }]} numberOfLines={1}>+15s</Text>
+            <Text style={[styles.btnText, { color: colors.status.success }]} numberOfLines={1}>+15s</Text>
           </TouchableOpacity>
         </View>
       </View>

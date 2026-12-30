@@ -65,7 +65,10 @@ interface NativeHeaderScreenProps {
  * name loaded into the title).
  */
 export default function NativeHeaderScreen({ inline, title, onAvatarPress, leftTitle, right, center, transparentBar, noBackdrop, children }: NativeHeaderScreenProps) {
-  const { colors } = useZealTheme();
+  const { colors, look } = useZealTheme();
+  // A picture theme's picture runs up behind the bar on every tab (ThemePicture draws it there).
+  const picture = look.background.id === 'picture';
+  const clearBar = transparentBar || picture;
   const { userPhotoUri } = useAppContext();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -126,7 +129,7 @@ export default function NativeHeaderScreen({ inline, title, onAvatarPress, leftT
             hideShadow: true,
             translucent: true,
             // Keep the theme's own background behind the bar (bar items stay glass).
-            backgroundColor: transparentBar ? withAlpha(colors.background, 0.004) : colors.background,
+            backgroundColor: clearBar ? withAlpha(colors.background, 0.004) : colors.background,
             headerLeftBarButtonItems: leftItems,
             // Keyed by title: when the title changes the bar rebuilds its items, and
             // remounting this gives it fresh native layout.
@@ -143,7 +146,7 @@ export default function NativeHeaderScreen({ inline, title, onAvatarPress, leftT
           }}
         >
           <View ref={rootRef} collapsable={false} style={[styles.content, { backgroundColor: colors.background, paddingTop: barExtra + BAR_CONTENT_GAP }]}>
-            {transparentBar && !noBackdrop ? <StatusStripBackdrop /> : null}
+            {transparentBar && !noBackdrop && !picture ? <StatusStripBackdrop /> : null}
             <NativeScreenRootContext.Provider value={rootRef}>
               <NativeBarOffsetContext.Provider value={barExtra + BAR_CONTENT_GAP}>{children}</NativeBarOffsetContext.Provider>
             </NativeScreenRootContext.Provider>

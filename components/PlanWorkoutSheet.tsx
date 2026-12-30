@@ -10,7 +10,7 @@ import { useSafetyFilter } from '@/hooks/useSafetyFilter';
 import { tripOn } from '@/services/planTrip';
 import { useGearFilter } from '@/hooks/useGearFilter';
 import { useSubscription } from '@/context/SubscriptionContext';
-import { WORKOUT_STYLE_COLORS, TRAINING_SPLITS, withAlpha } from '@/theme/color';
+import { TRAINING_SPLITS, withAlpha } from '@/theme/color';
 import { type WorkoutExercise } from '@/services/workoutEngine';
 import { generateWorkoutAsync } from '@/services/aiWorkoutGenerator';
 import { isNever } from '@/services/exercisePrefs';
@@ -88,7 +88,7 @@ interface Props {
 type Step = 'existing' | 'style' | 'split' | 'confirm' | 'workout';
 
 export default function PlanWorkoutSheet({ visible, targetDate, onClose }: Props) {
-  const { colors, accent } = useZealTheme();
+  const { colors, accent, look } = useZealTheme();
   const ctx = useAppContext();
   const { hasPro } = useSubscription();
   const safety = useSafetyFilter();
@@ -139,7 +139,7 @@ export default function PlanWorkoutSheet({ visible, targetDate, onClose }: Props
     return filtered[0] ?? splitOptions[0];
   }, [splitOptions, conflictingSplits]);
 
-  const styleColor = WORKOUT_STYLE_COLORS[selectedStyle] ?? accent;
+  const styleColor = look.styleHues[selectedStyle] ?? accent;
 
   const addFilteredExercises = useMemo(() => {
     if (!addQuery.trim()) return [];

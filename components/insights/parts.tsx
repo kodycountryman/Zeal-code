@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable, type StyleProp, type ViewStyle } fro
 import Svg, { Circle, Polyline } from 'react-native-svg';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
-import { SEMANTIC, withAlpha } from '@/theme/color';
+import { withAlpha } from '@/theme/color';
 import { radius } from '@/theme/shape';
 import { FONT, IOS_TEXT, text as textStyle } from '@/theme/type';
 import { PRO_GOLD } from '@/services/proGate';
@@ -163,7 +163,7 @@ export function ProRow({ text, onPress }: { text: string; onPress: () => void })
 /** A trend arrow + text, green when good, red when bad. */
 export function Trend({ dir, text }: { dir: 'up' | 'down' | 'flat'; text: string }) {
   const { colors } = useZealTheme();
-  const color = dir === 'up' ? SEMANTIC.success : dir === 'down' ? SEMANTIC.danger : colors.textMuted;
+  const color = dir === 'up' ? colors.status.success : dir === 'down' ? colors.status.danger : colors.textMuted;
   return (
     <View style={styles.trend}>
       <PlatformIcon name={dir === 'up' ? 'trending-up' : dir === 'down' ? 'trending-down' : 'minus'} size={14} color={color} />

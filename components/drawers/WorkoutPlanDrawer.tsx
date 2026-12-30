@@ -11,6 +11,7 @@ import MountWhenOpened from '@/components/MountWhenOpened';
 import EquipmentDrawer from '@/components/drawers/EquipmentDrawer';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext, type WorkoutPlan } from '@/context/AppContext';
+import { themedStyle } from '@/theme/packs';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
@@ -285,7 +286,7 @@ const PLAN_GOAL_FOR: Record<string, PlanGoal> = {
 };
 
 export default function WorkoutPlanDrawer({ visible, onClose, editPlan, onPickTriathlon }: Props) {
-  const { colors, accent } = useZealTheme();
+  const { colors, accent, look } = useZealTheme();
   const ctx = useAppContext();
   const { hasPro, openPaywall } = useSubscription();
   const seventyFiveHard = useSeventyFiveHard();
@@ -322,7 +323,7 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan, onPickTr
       : ['goal', 'days', 'minutes', 'level', 'equipment', 'length', 'review'];
   const totalSteps = steps.length;
   const at = steps[step - 1];
-  const goalAccent = is75Hard ? SEMANTIC.warning : goal ? (GOAL_COLORS[goal] ?? accent) : accent;
+  const goalAccent = is75Hard ? colors.status.warning : goal ? themedStyle(look, GOAL_COLORS[goal] ?? accent) : accent;
   const autoStyle = eventPlan?.style ?? (goal ? getStyleForGoal(goal) : 'Strength');
   // Most events set their own sessions, so there is no split to pick.
   const ownSessions = !!eventPlan && !eventPlan.picksSplit;
@@ -668,8 +669,8 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan, onPickTr
             label="75 Hard Challenge"
             subtitle="75 days · 2 workouts/day · daily checklist"
             icon="trophy"
-            iconColor={is75Hard ? SEMANTIC.warning : colors.textSecondary}
-            trailing={!hasPro ? <Pill text="Pro" color={PRO_GOLD} /> : is75Hard ? check(SEMANTIC.warning) : <View />}
+            iconColor={is75Hard ? colors.status.warning : colors.textSecondary}
+            trailing={!hasPro ? <Pill text="Pro" color={PRO_GOLD} /> : is75Hard ? check(colors.status.warning) : <View />}
             onPress={() => {
               if (!hasPro) { showProGate('75hard', openPaywall); return; }
               setIs75Hard(true); setGoal('');
@@ -677,7 +678,7 @@ export default function WorkoutPlanDrawer({ visible, onClose, editPlan, onPickTr
           />
           {PLAN_GOALS.map(g => {
             const isSelected = goal === g.id;
-            const gColor = GOAL_COLORS[g.id] ?? accent;
+            const gColor = themedStyle(look, GOAL_COLORS[g.id] ?? accent);
             const isLocked = PRO_GOALS.has(g.id) && !hasPro;
             return (
               <ListRow

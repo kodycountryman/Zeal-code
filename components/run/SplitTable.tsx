@@ -66,7 +66,7 @@ export default function SplitTable({ splits, units, emptyMessage = 'Splits will 
       {splits.map((split, idx) => {
         const isFastest = idx === fastestIdx && splits.length > 1;
         const isSlowest = idx === slowestIdx && splits.length > 1;
-        const paceColor = isFastest ? SEMANTIC.success : isSlowest ? SEMANTIC.danger : colors.text;
+        const paceColor = isFastest ? colors.status.success : isSlowest ? colors.status.danger : colors.text;
         const paceFont = isFastest || isSlowest ? FONT.bold : FONT.medium;
         return (
           <View key={split.index} style={[styles.row, { borderTopColor: idx > 0 ? dividerColor : 'transparent' }]}>
@@ -74,7 +74,7 @@ export default function SplitTable({ splits, units, emptyMessage = 'Splits will 
               <Text style={[styles.splitNumber, { color: colors.text }]}>{split.index}</Text>
               {isFastest && (
                 <View style={styles.badge}>
-                  <PlatformIcon name="zap" size={9} color={SEMANTIC.success} />
+                  <PlatformIcon name="zap" size={9} color={colors.status.success} />
                 </View>
               )}
             </View>

@@ -17,11 +17,12 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import ExerciseAnimationView from '@/components/ExerciseAnimationView';
 import Svg, { Polyline, Circle as SvgCircle } from 'react-native-svg';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
+import { onFill } from '@/theme/packs';
 import PreferenceControl from '@/components/exercise/PreferenceControl';
 import { useExercisePreference } from '@/hooks/useExercisePreference';
 import { lbUnit } from '@/services/dumbbells';
 import { useWorkoutTracking, type WorkoutLog } from '@/context/WorkoutTrackingContext';
-import { WORKOUT_STYLE_COLORS, withAlpha, ON_ACCENT, MUSCLE_MAP, DEMO_BG, WHITE } from '@/theme/color';
+import { withAlpha, ON_ACCENT, MUSCLE_MAP, DEMO_BG, WHITE } from '@/theme/color';
 import Blur from '@/components/ui/Blur';
 import type { WorkoutExercise } from '@/services/workoutEngine';
 import { getZealExerciseDatabase } from '@/mocks/exerciseDatabase';
@@ -405,7 +406,7 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
   const setPreference = useExercisePreference();
   const { workoutHistory, firstSessions, getExerciseSuggestion, exerciseLogs } = useWorkoutTracking();
   const { width } = useWindowDimensions();
-  const styleAccent = WORKOUT_STYLE_COLORS[workoutStyle] ?? accent;
+  const styleAccent = look.styleHues[workoutStyle] ?? accent;
 
   if (!exercise) return null;
 
@@ -532,8 +533,8 @@ export default function ExerciseDetailDrawer({ visible, exercise, workoutStyle, 
         <GroupedSection title="How to">
           {steps.map((step: string, idx: number) => (
             <View key={idx} style={styles.stepRow}>
-              <View style={[styles.stepNum, { backgroundColor: styleAccent }]}>
-                <Text style={[styles.stepNumText, { color: ON_ACCENT }]}>{idx + 1}</Text>
+              <View style={[styles.stepNum, { backgroundColor: look.paint ? accent : styleAccent }]}>
+                <Text style={[styles.stepNumText, { color: onFill(look, ON_ACCENT) }]}>{idx + 1}</Text>
               </View>
               <Text style={[styles.stepText, { color: colors.text }]}>{step}</Text>
             </View>

@@ -10,7 +10,8 @@ import {
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
 import { useToday } from '@/hooks/useToday';
-import { getContrastTextColor, WORKOUT_STYLE_COLORS, SEMANTIC, white, black } from '@/theme/color';
+import { getContrastTextColor, white, black } from '@/theme/color';
+import { actionFill, onFill } from '@/theme/packs';
 import type { PlannedWorkout } from '@/context/AppContext';
 import { Card } from '@/components/ui';
 import { FONT, TYPE_SIZE } from '@/theme/type';
@@ -86,7 +87,7 @@ export default function CalendarCard({
   plannedRunDates,
   variant = 'solid',
 }: Props) {
-  const { colors, accent, isDark } = useZealTheme();
+  const { colors, accent, isDark, look } = useZealTheme();
   const scrollRef = useRef<ScrollView>(null);
   const today = useToday();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a new day moves the strip on
@@ -154,10 +155,10 @@ export default function CalendarCard({
               const doneStyle = completedStyles?.[day.fullDate];
               // What you actually logged wins over what was planned.
               const plannedColor = doneStyle
-                ? (WORKOUT_STYLE_COLORS[doneStyle] ?? accent)
-                : planned ? (WORKOUT_STYLE_COLORS[planned.style] ?? accent) : null;
-              const RUN_DOT_COLOR = SEMANTIC.info;
-              const COMBO_DOT_COLOR = SEMANTIC.danger;
+                ? (look.styleHues[doneStyle] ?? accent)
+                : planned ? (look.styleHues[planned.style] ?? accent) : null;
+              const RUN_DOT_COLOR = colors.status.info;
+              const COMBO_DOT_COLOR = colors.status.danger;
               const shouldShowRunDot = isRunCompleted || isRunPlanned;
               const hasMultiplePlans = shouldShowRunDot && !!plannedColor;
 
@@ -188,7 +189,7 @@ export default function CalendarCard({
                     <View
                       style={[
                         styles.dayNumContainer,
-                        day.isToday && { backgroundColor: accent },
+                        day.isToday && { backgroundColor: actionFill(look, accent) },
                         !day.isToday && (isCompleted || isRunCompleted) && {
                           backgroundColor: colors.glass.chip,
                         },
@@ -202,7 +203,7 @@ export default function CalendarCard({
                             styles.dayNum,
                             {
                               color: day.isToday
-                                ? getContrastTextColor(accent)
+                                ? onFill(look, getContrastTextColor(accent))
                                 : day.isPast
                                 ? colors.textMuted
                                 : colors.text,

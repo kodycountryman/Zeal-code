@@ -7,7 +7,7 @@ import { PlatformIcon } from '@/components/PlatformIcon';
 import { CardSection } from '@/components/ui';
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutElapsed } from '@/context/WorkoutTrackingContext';
-import { SEMANTIC, withAlpha } from '@/theme/color';
+import { withAlpha } from '@/theme/color';
 import { FONT, IOS_TEXT, TYPE_SIZE } from '@/theme/type';
 import { funText } from '@/theme/fun';
 import { SIDE_ICON } from '@/constants/sides';
@@ -95,9 +95,12 @@ function Clock({ style }: { style: React.ComponentProps<typeof Text>['style'] })
  * Tinted to whatever is on top.
  */
 function HomeTodayCard({ bare, scoreSlot, parts }: Props) {
-  const { colors, isDark } = useZealTheme();
+  const { colors, isDark, look } = useZealTheme();
   const top = parts[0];
-  const tint = 'full' in top ? top.full.tint : SEMANTIC.info;
+  const tint = 'full' in top ? top.full.tint : colors.status.info;
+  // A picture theme lights the corner in its own color, gently: the picture already has a light.
+  const wash = look.paint?.wash ?? tint;
+  const glow = look.paint ? (isDark ? [0.3, 0.09] : [0.24, 0.09]) : isDark ? [0.42, 0.12] : [0.3, 0.09];
   const allDone = parts.every((p) => ('full' in p ? p.full.done : true)) && parts.some((p) => 'full' in p);
 
   const fullBlock = (b: TodayFull, first: boolean) => {
@@ -140,9 +143,9 @@ function HomeTodayCard({ bare, scoreSlot, parts }: Props) {
       <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%">
         <Defs>
           <RadialGradient id="sun" cx="8%" cy="-15%" rx="78%" ry="115%" gradientUnits="objectBoundingBox">
-            <Stop offset="0" stopColor={tint} stopOpacity={isDark ? 0.42 : 0.3} />
-            <Stop offset="0.45" stopColor={tint} stopOpacity={isDark ? 0.12 : 0.09} />
-            <Stop offset="0.75" stopColor={tint} stopOpacity={0} />
+            <Stop offset="0" stopColor={wash} stopOpacity={glow[0]} />
+            <Stop offset="0.45" stopColor={wash} stopOpacity={glow[1]} />
+            <Stop offset="0.75" stopColor={wash} stopOpacity={0} />
           </RadialGradient>
         </Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill="url(#sun)" />

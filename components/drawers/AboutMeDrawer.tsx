@@ -10,6 +10,7 @@ import {
 import WheelPicker from '@/components/WheelPicker';
 import * as Haptics from 'expo-haptics';
 import { useZealTheme, useAppContext, SpecialLifeCase, FitnessLevel, Sex, ActivityLevel } from '@/context/AppContext';
+import { themedSignal } from '@/theme/packs';
 import BaseDrawer from '@/components/drawers/BaseDrawer';
 import DrawerHeader from '@/components/drawers/DrawerHeader';
 import { GroupedSection, ListRow, ExpandRow, OptionRow, FieldRow, MenuRow, DateRow, SwitchRow } from '@/components/drawers/GroupedList';
@@ -392,14 +393,14 @@ export default function AboutMeDrawer({ visible, onClose }: Props) {
               <Text style={[styles.bmiLabel, { color: colors.text }]}>BMI</Text>
               <View style={{ flex: 1 }} />
               <Text style={[styles.bmiValue, { color: colors.text }]}>{bmi}</Text>
-              <Text style={[styles.bmiCat, { color: bmiCat.color }]}>{bmiCat.label}</Text>
+              <Text style={[styles.bmiCat, { color: themedSignal(colors, bmiCat.color) }]}>{bmiCat.label}</Text>
             </View>
             <View style={styles.bmiBarWrap}>
               <View style={styles.bmiTrack}>
                 <View style={[styles.bmiSegment, { backgroundColor: swatch.blue400, flex: 1 }]} />
-                <View style={[styles.bmiSegment, { backgroundColor: SEMANTIC.success, flex: 1.3 }]} />
-                <View style={[styles.bmiSegment, { backgroundColor: SEMANTIC.warning, flex: 1 }]} />
-                <View style={[styles.bmiSegment, { backgroundColor: SEMANTIC.danger, flex: 1.2 }]} />
+                <View style={[styles.bmiSegment, { backgroundColor: colors.status.success, flex: 1.3 }]} />
+                <View style={[styles.bmiSegment, { backgroundColor: colors.status.warning, flex: 1 }]} />
+                <View style={[styles.bmiSegment, { backgroundColor: colors.status.danger, flex: 1.2 }]} />
               </View>
               <View style={[styles.bmiMarker, { left: `${bmiMarkerPos}%` as any }]} />
             </View>

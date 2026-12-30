@@ -5,6 +5,7 @@ import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import { Block, EmptyRow, Meter, StatTiles } from '@/components/insights/parts';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
+import { themedSignal } from '@/theme/packs';
 import { useRun } from '@/context/RunContext';
 import { RunUnits, METERS_PER_MILE, METERS_PER_KM } from '@/types/run';
 import { formatPace, paceToSecondsPerMile, paceToSecondsPerKm } from '@/services/runTrackingService';
@@ -198,7 +199,7 @@ function LoadGauge({ ratio }: { ratio: number }) {
           <Svg width={width} height={GAUGE_HEIGHT}>
             <Defs>
               <LinearGradient id="loadGauge" x1="0" y1="0" x2="1" y2="0">
-                {GAUGE_STOPS.map(([o, c]) => <Stop key={o} offset={o} stopColor={c} />)}
+                {GAUGE_STOPS.map(([o, c]) => <Stop key={o} offset={o} stopColor={themedSignal(colors, c)} />)}
               </LinearGradient>
             </Defs>
             <Rect x={0} y={0} width={width} height={GAUGE_HEIGHT} rx={GAUGE_HEIGHT / 2} fill="url(#loadGauge)" />
@@ -283,7 +284,7 @@ export default function RunInsights({ onOpenRun }: Props) {
   const paces = byType.map((b) => b.averagePaceSecondsPerMeter);
   const paceMin = Math.min(...paces);
   const paceRange = Math.max(Math.max(...paces) - paceMin, 0.0001);
-  const loadColor = LOAD_STATUS_COLOR[load.status] ?? colors.textSecondary;
+  const loadColor = themedSignal(colors, LOAD_STATUS_COLOR[load.status] ?? colors.textSecondary);
   const zones = maxHR ? buildZones(maxHR) : [];
   const hasZoneData = timeInZone.some((z) => z.totalSeconds > 0);
 
@@ -329,7 +330,7 @@ export default function RunInsights({ onOpenRun }: Props) {
                 Week of {scrubBucket.label} · {formatDist(scrubBucket.totalMeters, units, 1)} {unit}
               </Text>
             ) : paceNow.delta !== null ? (
-              <Text style={[text.subhead, FONT.semibold, { color: paceNow.delta <= 0 ? SEMANTIC.success : SEMANTIC.danger }]}>
+              <Text style={[text.subhead, FONT.semibold, { color: paceNow.delta <= 0 ? colors.status.success : colors.status.danger }]}>
                 {paceNow.delta <= 0 ? '−' : '+'}{formatPace(Math.abs(paceNow.delta))}
               </Text>
             ) : null}
@@ -379,7 +380,7 @@ export default function RunInsights({ onOpenRun }: Props) {
         {load.status !== 'insufficient_data' ? <LoadGauge ratio={load.ratio} /> : null}
         {load.weekOverWeekIsRisky ? (
           <Block style={styles.warning}>
-            <PlatformIcon name="alert-triangle" size={16} color={SEMANTIC.danger} />
+            <PlatformIcon name="alert-triangle" size={16} color={colors.status.danger} />
             <Text style={[text.footnote, styles.fill, { color: colors.text }]}>
               Mileage jumped more than 10% week over week, which raises injury risk. Hold steady or pull back.
             </Text>

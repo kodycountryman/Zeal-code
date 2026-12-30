@@ -39,7 +39,7 @@ import { loadHealthReview, useHealthReview, useHealthSyncStatus } from '@/servic
 import { mapHealthActivityToZealStyle, useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useRun } from '@/context/RunContext';
 import { useSyncHealthNow } from '@/components/HealthAutoSync';
-import { WORKOUT_STYLE_COLORS, WORKOUT_STYLE_DESCRIPTIONS, SEMANTIC } from '@/theme/color';
+import { WORKOUT_STYLE_DESCRIPTIONS } from '@/theme/color';
 import { getStyleConfig, getDurationSteps, slotTitle } from '@/services/workoutConfig';
 import { SPLIT_CYCLES, nextInCycle, splitChoices, toSplitChoice } from '@/services/splitCycle';
 import {
@@ -101,7 +101,7 @@ interface Props {
 type SettingsPage = 'main' | 'training' | 'health' | 'notifications' | 'account' | 'help' | 'dev';
 
 export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onOpenEquipment, onOpenExerciseCatalog, onOpenHelpFaq, onReplayTour, workoutsOnly }: Props) {
-  const { colors, accent, isDark } = useZealTheme();
+  const { colors, accent, isDark, look } = useZealTheme();
   const tours = useAppTour();
   const replayTours = (ids?: TipId[]) => {
     onClose();
@@ -492,7 +492,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
     setLocalSplit((split) => toSplitChoice(s, split));
   }, [hasPro, openPaywall]);
 
-  const styleAccent = WORKOUT_STYLE_COLORS[localStyle] ?? accent;
+  const styleAccent = look.styleHues[localStyle] ?? accent;
   const config = useMemo(() => getStyleConfig(localStyle), [localStyle]);
   const splitOptions = useMemo(() => splitChoices(localStyle).map((title) => ({
     title,
@@ -578,7 +578,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
 
           <GroupedSection title="App">
             {Platform.OS !== 'web' ? (
-              <ListRow label={healthName} subtitle={healthStatus} icon="heart-pulse" iconColor={ctx.healthConnected ? SEMANTIC.danger : colors.textSecondary} chevron onPress={() => setPage('health')} testID="settings-page-health" />
+              <ListRow label={healthName} subtitle={healthStatus} icon="heart-pulse" iconColor={ctx.healthConnected ? colors.status.danger : colors.textSecondary} chevron onPress={() => setPage('health')} testID="settings-page-health" />
             ) : null}
             {Platform.OS !== 'web' ? (
               <ListRow label="Notifications" icon="bell" iconColor={colors.textSecondary} chevron onPress={() => setPage('notifications')} testID="settings-page-notifications" />
@@ -701,7 +701,7 @@ export default function SettingsDrawer({ visible, onClose, onOpenColorTheme, onO
               label={healthName}
               subtitle={healthStatus}
               icon="heart-pulse"
-              iconColor={ctx.healthConnected ? SEMANTIC.danger : colors.textSecondary}
+              iconColor={ctx.healthConnected ? colors.status.danger : colors.textSecondary}
               chevron
               trailing={
                 healthConnecting || healthSyncing

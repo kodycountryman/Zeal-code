@@ -10,7 +10,6 @@ import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useRun } from '@/context/RunContext';
-import { WORKOUT_STYLE_COLORS, SEMANTIC } from '@/theme/color';
 import { PHASE_DISPLAY_NAMES } from '@/services/planConstants';
 import type { PlanPhase } from '@/services/planConstants';
 import type { DayPrescription } from '@/services/planEngine';
@@ -28,7 +27,6 @@ import { loadPlanDayRoutes, planDayKey, setPlanDayRoute, usePlanDayRoutes } from
 import { space } from '@/theme/shape';
 
 const PLAN_DAY_CACHE_PREFIX = '@zeal_plan_day_workout_';
-const RUN_BLUE = SEMANTIC.info;
 
 // Maps session type keywords → muscle group names (matching MuscleReadinessItem.name)
 const SESSION_MUSCLES: Array<{ keys: string[]; muscles: string[] }> = [
@@ -72,7 +70,8 @@ function getLocalDateStr(): string {
 // ── Main Component ────────────────────────────────────────────────────────────
 
 export default function PlanDayPreviewDrawer({ visible, onClose, onClosePlan, day }: Props) {
-  const { accent } = useZealTheme();
+  const { colors, accent, look } = useZealTheme();
+  const RUN_BLUE = colors.status.info;
   const ctx = useAppContext();
   const tracking = useWorkoutTracking();
   const run = useRun();
@@ -88,7 +87,7 @@ export default function PlanDayPreviewDrawer({ visible, onClose, onClosePlan, da
   const [error, setError] = useState<string | null>(null);
 
   const isRunDay = day?.activity_type === 'run' && !day.is_rest;
-  const styleColor = isRunDay ? RUN_BLUE : day ? (WORKOUT_STYLE_COLORS[day.style] ?? accent) : accent;
+  const styleColor = isRunDay ? RUN_BLUE : day ? (look.styleHues[day.style] ?? accent) : accent;
 
   // Muscle readiness warning
   const fatigued = day && !day.is_rest
@@ -307,7 +306,7 @@ export default function PlanDayPreviewDrawer({ visible, onClose, onClosePlan, da
             label={`${fatigued.join(', ')} still recovering`}
             subtitle="Consider lighter loads or extra warm-up."
             icon="alert-triangle"
-            iconColor={SEMANTIC.warning}
+            iconColor={colors.status.warning}
           />
         </GroupedSection>
       ) : null}

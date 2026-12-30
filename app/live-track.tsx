@@ -17,6 +17,7 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
+import { actionFill, onFill } from '@/theme/packs';
 import { supersetMembers } from '@/services/workoutSession';
 import { useWorkoutTracking, useRestTimeRemaining } from '@/context/WorkoutTrackingContext';
 import { useSubscription } from '@/context/SubscriptionContext';
@@ -81,8 +82,8 @@ const REPS_VALUES = Array.from({ length: 50 }, (_, i) => i + 1);
 
 // ─── Pieces ──────────────────────────────────────────────────────────────────
 
-function CheckCircle({ done, accent, borderColor, onPress, next }: {
-  done: boolean; accent: string; borderColor: string; onPress: () => void; next: boolean;
+function CheckCircle({ done, accent, ink, borderColor, onPress, next }: {
+  done: boolean; accent: string; ink: string; borderColor: string; onPress: () => void; next: boolean;
 }) {
   const scale = useSharedValue(done ? 1 : 0);
   useEffect(() => {
@@ -98,7 +99,7 @@ function CheckCircle({ done, accent, borderColor, onPress, next }: {
         backgroundColor: done ? accent : 'transparent',
       }]}>
         <Animated.View style={iconStyle}>
-          <PlatformIcon name="check" size={space[4]} color={WHITE} strokeWidth={3} />
+          <PlatformIcon name="check" size={space[4]} color={ink} strokeWidth={3} />
         </Animated.View>
       </View>
     </Pressable>
@@ -161,7 +162,7 @@ function RestBar({ bottom }: { bottom: number }) {
 // ─── Screen ──────────────────────────────────────────────────────────────────
 
 export default function LiveTrackScreen() {
-  const { colors, accent, isDark } = useZealTheme();
+  const { colors, accent, isDark, look } = useZealTheme();
   const router = useRouter();
   const tracking = useWorkoutTracking();
   const ctx = useAppContext();
@@ -425,8 +426,8 @@ export default function LiveTrackScreen() {
 
         <View style={styles.headerSide}>
           {live && completedSets > 0 ? (
-            <Pressable onPress={handleFinishPress} style={[styles.finishBtn, { backgroundColor: accent }]} accessibilityRole="button" testID="live-track-finish">
-              <Text style={[text.footnote, styles.finishText]}>Finish</Text>
+            <Pressable onPress={handleFinishPress} style={[styles.finishBtn, { backgroundColor: actionFill(look, accent) }]} accessibilityRole="button" testID="live-track-finish">
+              <Text style={[text.footnote, styles.finishText, { color: onFill(look) }]}>Finish</Text>
             </Pressable>
           ) : null}
         </View>
@@ -534,7 +535,7 @@ export default function LiveTrackScreen() {
                               wheelBg={wheelBg}
                               expandStyle={chipExpandStyle}
                             />
-                            <CheckCircle done={set.done} accent={accent} borderColor={colors.border} next={isNext} onPress={() => handleMarkSet(ex.id, setIdx)} />
+                            <CheckCircle done={set.done} accent={accent} ink={onFill(look)} borderColor={colors.border} next={isNext} onPress={() => handleMarkSet(ex.id, setIdx)} />
                           </View>
                         );
                       })}
@@ -561,9 +562,9 @@ export default function LiveTrackScreen() {
       <RestBar bottom={space[4] + TOUCH_MIN + space[4]} />
       <View style={styles.actions} pointerEvents="box-none">
         {live ? (
-          <Pressable style={[styles.fab, { backgroundColor: accent }]} onPress={() => setPickerVisible(true)} accessibilityRole="button" testID="live-track-add">
-            <PlatformIcon name="plus" size={space[5]} color={WHITE} />
-            <Text style={[text.headline, styles.fabText]}>Add exercise</Text>
+          <Pressable style={[styles.fab, { backgroundColor: actionFill(look, accent) }]} onPress={() => setPickerVisible(true)} accessibilityRole="button" testID="live-track-add">
+            <PlatformIcon name="plus" size={space[5]} color={onFill(look)} />
+            <Text style={[text.headline, styles.fabText, { color: onFill(look) }]}>Add exercise</Text>
           </Pressable>
         ) : (
           <View style={styles.setupActions}>

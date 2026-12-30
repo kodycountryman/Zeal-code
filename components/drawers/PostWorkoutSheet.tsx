@@ -10,7 +10,7 @@ import MuscleMap from '@/components/exercise/MuscleMap';
 import FloatingActionBar from '@/components/ui/FloatingActionBar';
 import { useZealTheme } from '@/context/AppContext';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
-import { WORKOUT_STYLE_COLORS, withAlpha, MUSCLE_MAP } from '@/theme/color';
+import { withAlpha, MUSCLE_MAP } from '@/theme/color';
 import { getWorkoutComparison } from '@/services/workoutComparison';
 import { lbUnit } from '@/services/dumbbells';
 import ShareViewer from '@/components/share/ShareViewer';
@@ -77,7 +77,7 @@ function triggerHaptic(kind: 'select' | 'success' | 'light' | 'medium') {
  *   - Soreness selections feed AppContext.applySoreness on Save.
  */
 export default function PostWorkoutSheet() {
-  const { colors, accent, isDark } = useZealTheme();
+  const { colors, accent, isDark, look } = useZealTheme();
   const tracking = useWorkoutTracking();
 
   // Mounted on both Home and Workout; only the tab in front presents it.
@@ -212,7 +212,7 @@ export default function PostWorkoutSheet() {
 
   if (!visible || !log) return null;
 
-  const styleColor = WORKOUT_STYLE_COLORS[log.workoutStyle] ?? accent;
+  const styleColor = look.styleHues[log.workoutStyle] ?? accent;
 
   // ─── Render ─────────────────────────────────────────────────────────────
 

@@ -4,7 +4,7 @@ import Svg, { Path, Defs, LinearGradient, Stop, Line, Circle } from 'react-nativ
 import { useZealTheme } from '@/context/AppContext';
 import { Split } from '@/types/run';
 import { FONT, TYPE_SIZE } from '@/theme/type';
-import { SEMANTIC, white, black } from '@/theme/color';
+import { white, black } from '@/theme/color';
 import { radius } from '@/theme/shape';
 
 interface Props {
@@ -92,12 +92,12 @@ export default function HeartRateChart({
         <Svg width="100%" height={VIEW_H} viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} preserveAspectRatio="none">
           <Defs>
             <LinearGradient id="hrGradient" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={SEMANTIC.danger} stopOpacity={0.35} />
-              <Stop offset="1" stopColor={SEMANTIC.danger} stopOpacity={0.02} />
+              <Stop offset="0" stopColor={colors.status.danger} stopOpacity={0.35} />
+              <Stop offset="1" stopColor={colors.status.danger} stopOpacity={0.02} />
             </LinearGradient>
           </Defs>
           <Path d={areaPath} fill="url(#hrGradient)" />
-          <Path d={linePath} stroke={SEMANTIC.danger} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+          <Path d={linePath} stroke={colors.status.danger} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
           {avgLineY !== null && (
             <Line
               x1={PADDING_X}
@@ -110,7 +110,7 @@ export default function HeartRateChart({
             />
           )}
           {coords.map((c, i) => (
-            <Circle key={i} cx={c.x} cy={c.y} r={2.5} fill={SEMANTIC.danger} />
+            <Circle key={i} cx={c.x} cy={c.y} r={2.5} fill={colors.status.danger} />
           ))}
         </Svg>
 
@@ -123,7 +123,7 @@ export default function HeartRateChart({
           {averageHeartRate ? (
             <View style={styles.statItem}>
               <Text style={[styles.statLabel, { color: colors.textMuted }]}>AVG</Text>
-              <Text style={[styles.statValue, { color: SEMANTIC.danger }]}>{averageHeartRate}</Text>
+              <Text style={[styles.statValue, { color: colors.status.danger }]}>{averageHeartRate}</Text>
             </View>
           ) : null}
           {averageHeartRate && maxHeartRate ? (
@@ -132,7 +132,7 @@ export default function HeartRateChart({
           {maxHeartRate ? (
             <View style={styles.statItem}>
               <Text style={[styles.statLabel, { color: colors.textMuted }]}>MAX</Text>
-              <Text style={[styles.statValue, { color: SEMANTIC.danger }]}>{maxHeartRate}</Text>
+              <Text style={[styles.statValue, { color: colors.status.danger }]}>{maxHeartRate}</Text>
             </View>
           ) : null}
         </View>

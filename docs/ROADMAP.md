@@ -1383,6 +1383,26 @@ Later: tapping a coming day to plan a run; Insights and Log Activity opening on 
 ### Apple Watch before Amazfit? (open question, 2026-12-22)
 The owner chose Amazfit first on 2026-12-18 and that stands. Suggestion to weigh before P3-1 starts: Amazfit suits the owner's own watch, but more iPhone customers are likely to wear an Apple Watch, and it talks to the phone directly with no cloud step. Both use the same plan and log contract, so P3-0 work is not wasted either way.
 
+### Phase 61: Six picture themes (owner-promoted 2026-12-29)
+
+Built on the branch `color-themes`, from `lift-run-both`. Not seen on a screen yet. (Phase 60 is on its own branch, `keep-workouts`.)
+
+Owner decisions (2026-12-29): super creative color themes; Fun Mode always looks the same; of ten drawn, build Chapel, Vinyl, Shallows, Homestretch, Mended and Noon.
+
+Done when:
+- [x] Six themes in Color Theme, each with its own pictures, colors, buttons, card edge, training style colors and signal colors
+- [x] The picture behind Home, Workout, Run and Community, up behind the title bar, and in Focus with its light on the dial
+- [x] Words on buttons and finished sets take the theme's ink instead of white
+- [x] The other 12 themes, System, Dark, Light and Fun Mode resolve exactly as before
+- [x] `npm run audit:themes` and `npm run audit:theme`
+- [ ] Full type check, and a build: the menu button and the round Done button take a dark mark through a small Swift change
+- [ ] Seen in the simulator or on a phone: words over glass on each theme, the picture behind the title bar, the map fading into the picture on Run
+- [ ] Owner sign-off
+
+Limits: the iPhone's own tab bar stays a full pill on every theme (Homestretch was drawn slightly squarer); warm-up and cool-down screens, the set table and the add menu keep their fixed colors; pictures are drawn at twice the screen's points, so film grain is a touch softer on a three-times screen.
+
+Later: a picker with a picture of each theme, split into Dark and Light (drawn, not okayed).
+
 ### Phase 38: Live Activity and Dynamic Island, finish and prove it (was 31)
 Status: **PAUSED during Project 2** (owner 2026-12-16), was PLANNED (found already built 2026-12-11; needs a real-phone check and polish)
 
@@ -1759,6 +1779,7 @@ Done when: a fresh install shows the welcome sheet and each tab's tour once, Ski
 Advent Run (and any day-by-day distance challenge) now runs on `services/dailyChallenge.ts`. Owner decisions: miles move forward only; a day's runs and walks add up; extra over a day's distance rolls into the next day and on through the last day; a door covered by rolled miles opens on its own date; a short day keeps its progress and stays shut (later miles never go back); Gold Wreath needs all 24 doors finished on their own date (own or banked rolled miles), Bronze/Silver/Gold stay on total miles. The Advent sheet shows today's bar ("1.6 of 3.1 mi", "Walk 1.2 · +0.4 from Dec 17"), a Day by day list (empty missed days folded into one line), progress under doors ("2.0/4", "covered"), and the breakdown in the door viewer. Tests in `scripts/audit/advent-tests.js`. Seen on the simulator with sample runs; not seen on a phone.
 
 ## Theme packs + Atmosphere (2026-12-16, built outside the active phase)
+(Picture themes, Phase 61, clear Home's title strip and stop taking style colors directly; the rest of the list below still holds.)
 - Theme packs (`theme/packs.ts`): colors, accent, card look, drawer look (solid or system glass), background (glow, gradient, or `atmosphere`: radial lights, film grain, slow drift that stops under Reduce Motion), style-color switch, tab bar button tint. Applied live through `useZealTheme().look`.
 - Color theme is now System / Dark / Light plus Themes. Atmosphere Dark and Atmosphere Light ship as the first two.
 - Not themeable yet (parking lot): fonts and the general corner scale (fixed at startup, ~120 files); the top header strip on Home / Workout / Run stays the plain background color; switches keep their own blue; some Workout-tab parts (set table, rest bar, add menu) still use the fixed `workoutInk` tones; about 24 places still take a training style's color directly instead of `styleTint`.

@@ -15,6 +15,7 @@ import {
   DateRow,
 } from '@/components/drawers/GroupedList';
 import { useZealTheme } from '@/context/AppContext';
+import { onFill } from '@/theme/packs';
 import { useWorkoutTracking } from '@/context/WorkoutTrackingContext';
 import { useRun } from '@/context/RunContext';
 import { WORKOUT_STYLE_KEYS, MUSCLE_GROUPS } from '@/constants/workoutStyles';
@@ -24,7 +25,6 @@ import { useCardioForm } from '@/components/drawers/useCardioForm';
 import { ACTIVITIES, type ActivityKind } from '@/services/activityKinds';
 import { lbUnit } from '@/services/dumbbells';
 import { FONT, IOS_TEXT } from '@/theme/type';
-import { WHITE } from '@/theme/color';
 import { radiusStep } from '@/theme/shape';
 
 // ─────────────────────────────────────────────────────────────────
@@ -107,7 +107,7 @@ function broadMuscle(id: string | undefined): string {
 }
 
 export default function LogWorkoutDrawer({ visible, onClose, initialKind = 'workout' }: Props) {
-  const { colors, accent, isDark } = useZealTheme();
+  const { colors, accent, isDark, look } = useZealTheme();
   const tracking = useWorkoutTracking();
   const run = useRun();
 
@@ -314,7 +314,7 @@ export default function LogWorkoutDrawer({ visible, onClose, initialKind = 'work
                         accessibilityRole="button"
                         accessibilityState={{ selected: on }}
                       >
-                        <Text style={[styles.quickPillText, { color: on ? WHITE : colors.text }]}>{m}</Text>
+                        <Text style={[styles.quickPillText, { color: on ? onFill(look) : colors.text }]}>{m}</Text>
                       </Pressable>
                     );
                   })}

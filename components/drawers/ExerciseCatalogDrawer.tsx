@@ -21,7 +21,7 @@ import { MenuButton, isMenuButtonAvailable } from '@/modules/zeal-native-sheet/s
 import { getZealExerciseDatabase, type ZealExercise, type MuscleGroup, type EquipmentId } from '@/mocks/exerciseDatabase';
 import ExerciseDetailDrawer from '@/components/drawers/ExerciseDetailDrawer';
 import type { WorkoutExercise } from '@/services/workoutEngine';
-import { EXERCISE_CHOICE, SEMANTIC, withAlpha } from '@/theme/color';
+import { EXERCISE_CHOICE, withAlpha } from '@/theme/color';
 import { drawerNative } from '@/theme/drawer';
 import { space } from '@/theme/shape';
 import { FONT, text } from '@/theme/type';
@@ -236,7 +236,7 @@ const CatalogRow = React.memo(function CatalogRow({ ex, pref, subtitle, caution,
           <Text style={[styles.rowName, { color: never ? colors.textMuted : colors.text }]} numberOfLines={1}>{ex.name}</Text>
           <Text style={[styles.rowSub, { color: colors.textSecondary }]} numberOfLines={1}>
             {subtitle}
-            {caution ? <Text style={{ color: SEMANTIC.warning }}> · {caution}</Text> : null}
+            {caution ? <Text style={{ color: colors.status.warning }}> · {caution}</Text> : null}
           </Text>
         </View>
         {pref === 'favorite' ? <PlatformIcon name="star" size={17} color={EXERCISE_CHOICE.favorite.text[mode]} fill={EXERCISE_CHOICE.favorite.text[mode]} /> : null}

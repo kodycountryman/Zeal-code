@@ -5,7 +5,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { BreakerGlass } from '@/components/BreakerGlass';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme } from '@/context/AppContext';
-import { SEMANTIC, toast as toastTheme } from '@/theme';
+import { SEMANTIC, themedSignal, toast as toastTheme } from '@/theme';
 import type { ToastKind } from '@/services/toast';
 import type { AppIconName } from '@/constants/iconMap';
 
@@ -38,7 +38,7 @@ export default function ToastView({ kind = 'success', title, message, actionLabe
       tint={isDark ? 'dark' : 'light'}
       style={[styles.toast, { backgroundColor: isDark ? toastTheme.fill.dark : toastTheme.fill.light }]}
     >
-      <PlatformIcon name={k.icon} size={20} color={k.color} />
+      <PlatformIcon name={k.icon} size={20} color={themedSignal(colors, k.color)} />
       <View style={styles.body}>
         <Text style={[toastTheme.titleText, { color: colors.text }]}>{title}</Text>
         {message ? <Text style={[toastTheme.messageText, styles.message, { color: colors.textSecondary }]} numberOfLines={messageLines}>{message}</Text> : null}

@@ -5,7 +5,7 @@ import { GroupedSection, ListRow } from '@/components/drawers/GroupedList';
 import PlanDayPreviewDrawer from '@/components/drawers/PlanDayPreviewDrawer';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
-import { WORKOUT_STYLE_COLORS, SEMANTIC, withAlpha } from '@/theme/color';
+import { withAlpha } from '@/theme/color';
 import { PHASE_DISPLAY_NAMES, PHASE_COLORS } from '@/services/planConstants';
 import type { PlanPhase } from '@/services/planConstants';
 import type { DayPrescription } from '@/services/planEngine';
@@ -44,14 +44,14 @@ interface Props {
 }
 
 export default function PlanScheduleDrawer({ visible, onClose, onClosePlan }: Props) {
-  const { colors, accent } = useZealTheme();
+  const { colors, accent, look } = useZealTheme();
   const ctx = useAppContext();
 
   const plan = ctx.activePlan;
   const schedule = ctx.planSchedule;
 
   const styleColor = plan
-    ? (WORKOUT_STYLE_COLORS[plan.style as keyof typeof WORKOUT_STYLE_COLORS] ?? accent)
+    ? (look.styleHues[plan.style] ?? accent)
     : accent;
 
   const today = getTodayStr();
@@ -138,7 +138,7 @@ export default function PlanScheduleDrawer({ visible, onClose, onClosePlan }: Pr
                   {PHASE_INITIALS[week.phase] ?? week.phase.charAt(0).toUpperCase()}
                 </Text>
                 <Text style={[styles.weekDotNum, { color: isSelected ? styleColor : colors.textSecondary }]}>W{week.week_number}</Text>
-                {week.is_deload ? <View style={[styles.deloadDot, { backgroundColor: SEMANTIC.success }]} /> : null}
+                {week.is_deload ? <View style={[styles.deloadDot, { backgroundColor: colors.status.success }]} /> : null}
               </Pressable>
             );
           })}
@@ -181,7 +181,7 @@ export default function PlanScheduleDrawer({ visible, onClose, onClosePlan }: Pr
               label={day.event_milestone ?? (day.is_rest ? 'Rest' : day.session_type || day.style)}
               subtitle={details}
               icon={day.event_milestone ? 'trophy' : day.is_rest ? 'moon' : isCompleted ? 'check-circle' : isMissed ? 'alert-triangle' : day.activity_type === 'run' ? 'figure-run' : 'dumbbell'}
-              iconColor={isCompleted ? SEMANTIC.success : isMissed ? SEMANTIC.danger : isToday ? styleColor : colors.textSecondary}
+              iconColor={isCompleted ? colors.status.success : isMissed ? colors.status.danger : isToday ? styleColor : colors.textSecondary}
               chevron={!day.is_rest}
               onPress={day.is_rest ? undefined : () => { setPreviewDay(day); setPreviewVisible(true); }}
             />

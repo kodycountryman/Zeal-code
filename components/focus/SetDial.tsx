@@ -164,7 +164,8 @@ function arc(start: number, end: number): string {
 }
 
 export default function SetDial({ size, accent, units, face, stepper, onUndoPiece, timer }: Props) {
-  const { colors, isDark } = useZealTheme();
+  const { colors, isDark, look } = useZealTheme();
+  const paint = look.paint;
   // The number's wheel, open in place of the number.
   const [picking, setPicking] = useState(false);
   useEffect(() => { setPicking(false); }, [stepper?.key]);
@@ -182,7 +183,7 @@ export default function SetDial({ size, accent, units, face, stepper, onUndoPiec
   const pieces = useMemo(() => ringPieces(units.map((u) => u.map((p) => p.key))), [units]);
   const byKey = new Map(units.flat().map((p) => [p.key, p]));
   const faceSize = size * FACE;
-  const idle = isDark ? white(0.14) : black(0.12);
+  const idle = paint ? withAlpha(colors.text, isDark ? 0.24 : 0.2) : isDark ? white(0.14) : black(0.12);
 
   // A short, still touch only: a swipe to the next exercise must not count.
   const tap = Gesture.Tap()
@@ -244,10 +245,11 @@ export default function SetDial({ size, accent, units, face, stepper, onUndoPiec
           })}
         </Svg>
         <View style={styles.faceSlot} pointerEvents={wheel ? 'box-none' : 'none'}>
-          <View style={[styles.face, circle(faceSize), { borderColor: isDark ? white(0.14) : black(0.06) }]}>
+          <View style={[styles.face, circle(faceSize), { borderColor: paint ? paint.rim : isDark ? white(0.14) : black(0.06) }]}>
             {/* The glass is round itself: a square one clipped to a circle shows flat edges top and bottom. */}
             <GlassView intensity={isDark ? 40 : 30} tint={isDark ? 'dark' : 'light'} style={[StyleSheet.absoluteFill, { borderRadius: faceSize / 2 }]} />
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(accent, isDark ? 0.18 : 0.1) }]} />
+            {paint ? <View style={[StyleSheet.absoluteFill, { backgroundColor: paint.faceFill ?? look.card.fill }]} /> : null}
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: paint ? withAlpha(paint.face, isDark ? 0.14 : 0.07) : withAlpha(accent, isDark ? 0.18 : 0.1) }]} />
             {face.kind === 'value' ? (
               <View style={[styles.center, { transform: [{ translateY: -drag.shift * 20 }] }]}>
                 {wheel && stepper ? (

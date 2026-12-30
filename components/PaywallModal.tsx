@@ -70,7 +70,9 @@ export default function PaywallModal({
   const copy = offerCopy(offer);
   const busy = isPurchasing || isRestoring || offer.status === 'loading';
   const { width } = useWindowDimensions();
-  const { accent } = useZealTheme();
+  const { accent: themeAccent, isDark, look } = useZealTheme();
+  // The Pro screen is always dark: a light picture theme's accent is a deep color that would sink into it.
+  const accent = look.paint && !isDark ? BRAND_ORANGE : themeAccent;
   // Read from the app window: a SafeAreaView inside this modal reports no inset and the header slid under the clock.
   const insets = useSafeAreaInsets();
   const pager = useRef<ScrollView>(null);

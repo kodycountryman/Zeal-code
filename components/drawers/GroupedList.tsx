@@ -26,7 +26,7 @@ import SheetTextInput from '@/components/drawers/SheetTextInput';
 import { useDrawerLook } from '@/components/drawers/drawerLook';
 import ZealSwitch from '@/components/ZealSwitch';
 import CustomSlider from '@/components/CustomSlider';
-import { SEMANTIC, withAlpha } from '@/theme/color';
+import { withAlpha } from '@/theme/color';
 import { space } from '@/theme/shape';
 import { MenuButton, isMenuButtonAvailable } from '@/modules/zeal-native-sheet/src';
 import Pill from '@/components/ui/Pill';
@@ -194,10 +194,10 @@ export function ListRow({
 
   const content = (
     <View style={[styles.row, look.rowStyle]}>
-      {icon ? <PlatformIcon name={icon} size={18} color={destructive ? SEMANTIC.danger : iconColor ?? accent} /> : null}
+      {icon ? <PlatformIcon name={icon} size={18} color={destructive ? colors.status.danger : iconColor ?? accent} /> : null}
       <View style={[styles.labelWrap, icon ? { marginLeft: 12 } : null]}>
         <View style={styles.labelLine}>
-          <Text style={[styles.rowLabel, { color: destructive ? SEMANTIC.danger : colors.text }]} numberOfLines={1}>
+          <Text style={[styles.rowLabel, { color: destructive ? colors.status.danger : colors.text }]} numberOfLines={1}>
             {label}
           </Text>
           {badge ? <Pill text={badge} color={accent} /> : null}

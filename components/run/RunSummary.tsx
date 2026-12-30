@@ -11,6 +11,7 @@ import { drawerNative } from '@/theme/drawer';
 import { space, radiusStep, radius } from '@/theme/shape';
 import { text } from '@/theme/type';
 import { useZealTheme } from '@/context/AppContext';
+import { onFill } from '@/theme/packs';
 import { useRun } from '@/context/RunContext';
 import { computeHRZones, formatZoneDuration } from '@/utils/hrZones';
 import HeartRateSections from '@/components/health/HeartRateSections';
@@ -92,7 +93,7 @@ export default function RunSummary({
   onRunTypeChange,
   winter = false,
 }: Props) {
-  const { colors, accent, isDark } = useZealTheme();
+  const { colors, accent, isDark, look } = useZealTheme();
   const run = useRun();
   const maxHR = useMaxHeartRate();
 
@@ -333,7 +334,7 @@ export default function RunSummary({
                 accessibilityState={{ selected }}
                 style={[styles.feelSegment, selected && { backgroundColor: accent }]}
               >
-                <Text style={[styles.feelText, { color: selected ? ON_ACCENT : colors.text }]}>{v}</Text>
+                <Text style={[styles.feelText, { color: selected ? onFill(look, ON_ACCENT) : colors.text }]}>{v}</Text>
               </TouchableOpacity>
             );
           })}

@@ -4,6 +4,7 @@ import Drawer from '@/components/ui/Drawer';
 import DrawerHeaderButton from '@/components/drawers/DrawerHeaderButton';
 import { GroupedSection, OptionRow } from '@/components/drawers/GroupedList';
 import { useZealTheme, useAppContext } from '@/context/AppContext';
+import { actionFill, onFill } from '@/theme/packs';
 import { TRAINING_SPLITS, WHITE } from '@/theme/color';
 import { WORKOUT_STYLE_KEYS as STYLE_OPTIONS } from '@/constants/workoutStyles';
 import { SESSION_DURATION_OPTIONS as DURATION_CHIPS } from '@/services/planConstants';
@@ -21,7 +22,7 @@ const TITLES = ['', 'How long?', 'What type?', 'Focus?'];
 
 /** Start another workout today: duration → type → focus, as three grouped lists. */
 export default function StartAnotherWorkoutSheet({ visible, onClose, onComplete }: Props) {
-  const { accent } = useZealTheme();
+  const { accent, look } = useZealTheme();
   const ctx = useAppContext();
 
   const [step, setStep] = useState(1);
@@ -62,9 +63,9 @@ export default function StartAnotherWorkoutSheet({ visible, onClose, onComplete 
   const actionLabel = isLast ? "Let's go" : 'Next';
 
   const action = (
-    <DrawerHeaderButton title={actionLabel} kind="primary" tint={accent} onPress={advance}>
-      <TouchableOpacity onPress={advance} activeOpacity={0.8} style={[styles.fallbackAction, { backgroundColor: accent }]}>
-        <Text style={styles.fallbackActionText}>{actionLabel}</Text>
+    <DrawerHeaderButton title={actionLabel} kind="primary" tint={actionFill(look, accent)} onPress={advance}>
+      <TouchableOpacity onPress={advance} activeOpacity={0.8} style={[styles.fallbackAction, { backgroundColor: actionFill(look, accent) }]}>
+        <Text style={[styles.fallbackActionText, { color: onFill(look) }]}>{actionLabel}</Text>
       </TouchableOpacity>
     </DrawerHeaderButton>
   );

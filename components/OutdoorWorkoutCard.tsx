@@ -5,19 +5,19 @@ import { router } from 'expo-router';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { Card } from '@/components/ui';
 import { useZealTheme } from '@/context/AppContext';
+import { actionFill, onFill } from '@/theme/packs';
 import { useSeventyFiveHard } from '@/context/SeventyFiveHardContext';
 import {
   OUTDOOR_ACTIVITIES,
   OUTDOOR_DURATION_OPTIONS,
   type OutdoorActivity,
 } from '@/services/seventyFiveHardTypes';
-import { BRAND_ORANGE, SEMANTIC, ON_ACCENT, withAlpha, radius, circle, text, TYPE_SIZE, FONT } from '@/theme';
+import { BRAND_ORANGE, ON_ACCENT, withAlpha, radius, circle, text, TYPE_SIZE, FONT } from '@/theme';
 import { confirm } from '@/services/confirm';
 
 // Phase 11: activities that benefit from GPS tracking go through the Run engine.
 const GPS_ACTIVITIES = new Set<OutdoorActivity>(['Walk', 'Run', 'Hike', 'Bike']);
 
-const GREEN = SEMANTIC.success;
 
 const ACTIVITY_ICONS: Record<string, string> = {
   Walk: 'footprints',
@@ -41,7 +41,8 @@ function formatTime(seconds: number): string {
 }
 
 export default function OutdoorWorkoutCard() {
-  const { colors } = useZealTheme();
+  const { colors, look } = useZealTheme();
+  const GREEN = colors.status.success;
   const { todayChecklist, state, setOutdoorConfig, markOutdoorComplete, unmarkOutdoorComplete } = useSeventyFiveHard();
 
   const [selectedActivity, setSelectedActivity] = useState<OutdoorActivity | null>(
@@ -165,12 +166,12 @@ export default function OutdoorWorkoutCard() {
           </View>
         </View>
         <TouchableOpacity
-          style={[styles.actionBtn, { backgroundColor: BRAND_ORANGE }]}
+          style={[styles.actionBtn, { backgroundColor: actionFill(look, BRAND_ORANGE) }]}
           onPress={handleMarkComplete}
           activeOpacity={0.85}
         >
-          <PlatformIcon name="check" size={14} color={ON_ACCENT} strokeWidth={3} />
-          <Text style={styles.actionBtnText}>Mark Complete</Text>
+          <PlatformIcon name="check" size={14} color={onFill(look, ON_ACCENT)} strokeWidth={3} />
+          <Text style={[styles.actionBtnText, { color: onFill(look, ON_ACCENT) }]}>Mark Complete</Text>
         </TouchableOpacity>
       </Card>
     );
@@ -227,7 +228,7 @@ export default function OutdoorWorkoutCard() {
               hands off to the Run engine — same map, route, pace, share card. */}
           {selectedActivity && GPS_ACTIVITIES.has(selectedActivity) && (
             <TouchableOpacity
-              style={[styles.actionBtn, { backgroundColor: BRAND_ORANGE }]}
+              style={[styles.actionBtn, { backgroundColor: actionFill(look, BRAND_ORANGE) }]}
               onPress={() => {
                 if (!selectedActivity) return;
                 setOutdoorConfig(selectedActivity, selectedDuration);
@@ -239,8 +240,8 @@ export default function OutdoorWorkoutCard() {
               activeOpacity={0.85}
               testID="outdoor-track-gps"
             >
-              <PlatformIcon name="figure-run" size={14} color={ON_ACCENT} strokeWidth={2.5} />
-              <Text style={styles.actionBtnText}>Track with GPS</Text>
+              <PlatformIcon name="figure-run" size={14} color={onFill(look, ON_ACCENT)} strokeWidth={2.5} />
+              <Text style={[styles.actionBtnText, { color: onFill(look, ON_ACCENT) }]}>Track with GPS</Text>
             </TouchableOpacity>
           )}
           <View style={styles.choiceRow}>
@@ -369,8 +370,8 @@ export default function OutdoorWorkoutCard() {
             onPress={handleLogComplete}
             activeOpacity={0.85}
           >
-            <PlatformIcon name="check" size={14} color={ON_ACCENT} strokeWidth={3} />
-            <Text style={styles.actionBtnText}>Log Workout</Text>
+            <PlatformIcon name="check" size={14} color={onFill(look, ON_ACCENT)} strokeWidth={3} />
+            <Text style={[styles.actionBtnText, { color: onFill(look, ON_ACCENT) }]}>Log Workout</Text>
           </TouchableOpacity>
         </>
       )}

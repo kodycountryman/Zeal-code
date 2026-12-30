@@ -15,7 +15,7 @@ import {
 } from '@/services/insightsEngine';
 import { FONT, IOS_TEXT, text } from '@/theme/type';
 import { circle, radius, space } from '@/theme/shape';
-import { SEMANTIC, withAlpha } from '@/theme/color';
+import { withAlpha } from '@/theme/color';
 
 const DAY_MS = 86_400_000;
 
@@ -91,7 +91,7 @@ export default function StatsTab() {
 
   const balance = split.splits.filter((s) => s.name !== 'Core' && s.sets > 0);
   const balanceTotal = balance.reduce((s, b) => s + b.sets, 0);
-  const balanceColor: Record<string, string> = { Push: accent, Pull: SEMANTIC.info, Legs: SEMANTIC.success };
+  const balanceColor: Record<string, string> = { Push: accent, Pull: colors.status.info, Legs: colors.status.success };
   const weakest = balance.length === 3 ? [...balance].sort((a, b) => a.sets - b.sets)[0] : null;
   const records = [...grouped].sort((a, b) => b.e1rm - a.e1rm).slice(0, 4);
   const hasLoad = load.weeks.some((w) => w.totalVolume > 0);

@@ -16,8 +16,6 @@ import { useAppContext, useZealTheme, type AppTheme } from '@/context/AppContext
 import {
   BRAND_ORANGE,
   BRAND_PRO,
-  SEMANTIC,
-  WORKOUT_STYLE_COLORS,
   accentSoft,
   haptic,
   radius,
@@ -49,7 +47,7 @@ function Swatch({ label, color }: { label: string; color: string }) {
 }
 
 export default function DesignGalleryDrawer({ visible, onClose }: Props) {
-  const { colors, accent, isDark } = useZealTheme();
+  const { colors, accent, isDark, look } = useZealTheme();
   const { appTheme, setAppTheme } = useAppContext();
 
   // The switcher is for looking only: put the owner's theme back when the gallery closes.
@@ -89,17 +87,17 @@ export default function DesignGalleryDrawer({ visible, onClose }: Props) {
 
         <GroupedSection title="Semantic">
           <View style={styles.swatchRow}>
-            <Swatch label="Success" color={SEMANTIC.success} />
-            <Swatch label="Warning" color={SEMANTIC.warning} />
-            <Swatch label="Danger" color={SEMANTIC.danger} />
-            <Swatch label="Info" color={SEMANTIC.info} />
-            <Swatch label="Recovery" color={SEMANTIC.recovery} />
+            <Swatch label="Success" color={colors.status.success} />
+            <Swatch label="Warning" color={colors.status.warning} />
+            <Swatch label="Danger" color={colors.status.danger} />
+            <Swatch label="Info" color={colors.status.info} />
+            <Swatch label="Recovery" color={colors.status.recovery} />
           </View>
         </GroupedSection>
 
         <GroupedSection title="Training styles">
           <View style={styles.swatchRow}>
-            {Object.entries(WORKOUT_STYLE_COLORS).map(([name, c]) => (
+            {Object.entries(look.styleHues).map(([name, c]) => (
               <Swatch key={name} label={name} color={c} />
             ))}
           </View>
@@ -221,8 +219,8 @@ export default function DesignGalleryDrawer({ visible, onClose }: Props) {
           <View style={[styles.block, { gap: 16 }]}>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Pill text="Pro" color={BRAND_PRO} />
-              <Pill text="+12%" color={SEMANTIC.success} />
-              <Pill text="-8%" color={SEMANTIC.danger} />
+              <Pill text="+12%" color={colors.status.success} />
+              <Pill text="-8%" color={colors.status.danger} />
             </View>
             <View style={{ flexDirection: 'row' }}>
               <Stat value="1,234" label="Volume" />
