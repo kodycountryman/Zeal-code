@@ -20,7 +20,8 @@ env:
 
 jobs:
   watch:
-    runs-on: macos-26
+    # The Intel machines have a line of their own, often shorter. Either kind works.
+    runs-on: macos-26-intel
     timeout-minutes: 45
     concurrency:
       group: watch-${{ github.ref }}

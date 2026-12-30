@@ -9,7 +9,7 @@ mkdir -p "$out"
 workspace=$(ls -d ios/*.xcworkspace | head -1)
 scheme=$(basename "$workspace" .xcworkspace)
 xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release \
-  -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+  -destination 'generic/platform=iOS Simulator' ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=NO \
   -derivedDataPath "$PWD/build/iphone/data" \
   CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= \
   build > "$out/build.log" 2>&1

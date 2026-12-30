@@ -10,7 +10,7 @@ project=$(ls -d ios/*.xcodeproj | head -1)
 xcodebuild -project "$project" -list | tee "$out/targets.txt"
 
 xcodebuild -project "$project" -target ZealWatch -configuration Debug \
-  -sdk watchsimulator ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+  -sdk watchsimulator ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=NO \
   SYMROOT="$PWD/build/watch/products" OBJROOT="$PWD/build/watch/objects" \
   CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= \
   build > "$out/build.log" 2>&1
