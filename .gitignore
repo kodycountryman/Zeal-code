@@ -54,3 +54,6 @@ node_modules
 # Vim swap files
 *.swp
 *.swo
+
+# Test builds of the watch app (scripts/watch)
+/build/

@@ -1,0 +1,79 @@
+# Test-builds Zeal+ for Apple Watch on GitHub's Macs. Nothing is signed, uploaded to Apple or released.
+#
+#   watch:  builds the watch app and its watch face piece, then takes a picture of every made-up day.
+#   iphone: builds the whole iPhone app with the watch app inside it. Slow, so only when a commit
+#           message holds [iphone].
+name: Apple Watch
+
+on:
+  push:
+    branches: [watch-link]
+
+permissions:
+  contents: read
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+  NPM_CONFIG_LEGACY_PEER_DEPS: 'true'
+  EXPO_NO_TELEMETRY: '1'
+  CI: '1'
+
+jobs:
+  watch:
+    runs-on: macos-26
+    timeout-minutes: 45
+    concurrency:
+      group: watch-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Tests
+        run: npm run audit:watch
+      - name: Type check
+        continue-on-error: true
+        run: npx tsc --noEmit
+      - name: Make the Xcode project
+        run: npx expo prebuild -p ios --no-install
+      - name: Build the watch app
+        run: bash scripts/watch/build.sh
+      - name: Pictures
+        run: bash scripts/watch/pictures.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: watch
+          path: build/watch/out
+          retention-days: 7
+
+  iphone:
+    if: contains(github.event.head_commit.message, '[iphone]')
+    runs-on: macos-26
+    timeout-minutes: 120
+    concurrency:
+      group: iphone-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx expo prebuild -p ios
+      - name: Build the iPhone app with the watch app inside
+        run: bash scripts/watch/build-iphone.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: iphone
+          path: build/iphone/out
+          retention-days: 7
