@@ -10,6 +10,7 @@ import { useAppContext } from '@/context/AppContext';
 import * as CloudSync from '@/services/cloudSync';
 import type { GeneratedWorkout, WorkoutExercise } from '@/services/workoutEngine';
 import { saveSessionToHealth } from '@/services/healthSync';
+import { watchHeart, watchRecording } from '@/services/watchRecording';
 import type { HealthPatch } from '@/services/healthMerge';
 import { recordsBeaten, withoutRecords } from '@/services/setRecords';
 import { generateWorkoutAsync } from '@/services/aiWorkoutGenerator';
@@ -1105,13 +1106,14 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     if (cues.nextExercise) sayWorkout('nextExercise', cues.nextExercise);
   }, [exerciseLogs, isWorkoutActive, activeWorkout]);
 
-  const startWorkout = useCallback((workout: GeneratedWorkout, preserveLogs = false) => {
+  /** `startedAt` (ms) is for one the watch began before the iPhone knew about it. */
+  const startWorkout = useCallback((workout: GeneratedWorkout, preserveLogs = false, startedAt = Date.now()) => {
     __DEV__ && console.log('[Tracking] Starting workout:', workout.split, 'preserveLogs:', preserveLogs);
     setActiveWorkout(workout);
     setIsWorkoutActive(true);
-    setWorkoutStartTime(Date.now());
-    workoutStartWallRef.current = Date.now();
-    workoutElapsedRef.current = 0;
+    setWorkoutStartTime(startedAt);
+    workoutStartWallRef.current = startedAt;
+    workoutElapsedRef.current = Math.max(0, Math.round((Date.now() - startedAt) / 1000));
     setIsPaused(false);
     if (!preserveLogs) {
       setExerciseLogs({});
@@ -1316,15 +1318,18 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
    * Center quick-log button). Creates any missing logs and marks each set done
    * (never toggles one back off), in a single state update, then resumes the rest
    * countdown that started on the Lock Screen if it's still running.
+   *
+   * With `overwrite` (Apple Watch) an entry is what the set is now, so it can also undo a set,
+   * change one already logged, or add one past the end, and its records count.
    */
   const applyExternalSetLogs = useCallback((
-    entries: { exercise: WorkoutExercise; setIndex: number; weight?: number; reps?: number }[],
+    entries: { exercise: WorkoutExercise; setIndex: number; weight?: number; reps?: number; done?: boolean; overwrite?: boolean }[],
     rest: { endsAt: number; totalSeconds: number } | null,
   ) => {
     if (entries.length > 0) {
       setExerciseLogs(prev => {
         const next = { ...prev };
-        for (const { exercise, setIndex, weight, reps } of entries) {
+        for (const { exercise, setIndex, weight, reps, done = true, overwrite } of entries) {
           const current = next[exercise.id];
           const log: ExerciseLog = reusableLog(current, exercise)
             ? current
@@ -1333,22 +1338,34 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
             const warmups = [...(log.warmups ?? buildWarmups(exercise))];
             const slot = warmupSlot(setIndex);
             const row = warmups[slot];
-            if (!row || row.done) continue;
-            warmups[slot] = { ...row, done: true, weight: weight ?? row.weight, reps: reps ?? row.reps };
+            if (!row || (row.done && !overwrite)) continue;
+            warmups[slot] = { ...row, done, weight: weight ?? row.weight, reps: reps ?? row.reps };
             next[exercise.id] = { ...log, warmups, warmupFit: warmupFitFor(exercise) };
             continue;
           }
           const sets = [...log.sets];
           if (sets.length <= setIndex) sets.push(...buildDefaultSets(exercise, sets.length));
+          while (overwrite && sets.length <= setIndex) {
+            const last = sets[sets.length - 1];
+            sets.push({ setNumber: sets.length + 1, weight: last?.weight ?? 0, reps: last?.reps ?? 8, done: false });
+          }
           const set = sets[setIndex];
-          if (!set || set.done) continue;
+          if (!set || (set.done && !overwrite)) continue;
           sets[setIndex] = {
             ...set,
-            done: true,
+            done,
             weight: weight ?? set.weight,
             reps: reps ?? set.reps,
           };
           next[exercise.id] = { ...log, sets };
+          if (overwrite) {
+            const before = set.done ? recordsBeaten(log.exerciseName, set, prHistory, getTodayStr()) : [];
+            const after = done ? recordsBeaten(log.exerciseName, sets[setIndex], prHistory, getTodayStr()) : [];
+            if (before.length || after.length) {
+              setSessionPRs(list => [...withoutRecords(list, before), ...after]);
+              next[exercise.id].prHit = sets.some(st => st.done && recordsBeaten(log.exerciseName, st, prHistory, getTodayStr()).length > 0);
+            }
+          }
         }
         return next;
       });
@@ -1361,7 +1378,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       setIsRestActive(true);
       setShowRestTimer(true);
     }
-  }, [buildDefaultSets]);
+  }, [buildDefaultSets, prHistory]);
 
   // Keep each exercise's header weight string in lockstep with the live
   // suggestion engine — the same source the log wheels prefill from — so the
@@ -1656,6 +1673,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       startTime: sessionStartISO,
       endTime: new Date().toISOString(),
       feedbackComplete: false,
+      ...watchHeart(),
     };
     // Learn from what you actually did: exercises with at least one completed set.
     useAffinityStore.getState().recordCompleted(
@@ -1735,7 +1753,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       ctx.markDayCompleted(getTodayStr());
     }
 
-    if (ctx.healthSyncEnabled && ctx.healthConnected && Platform.OS !== 'web') {
+    // A workout the watch recorded is saved to Health by the watch, with its heart rate.
+    if (ctx.healthSyncEnabled && ctx.healthConnected && Platform.OS !== 'web' && !watchRecording.current?.inHealth) {
       const durationSec = workoutElapsedRef.current;
       const endDate = new Date();
       const startDate = new Date(endDate.getTime() - durationSec * 1000);
@@ -2060,6 +2079,88 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
 
     showLoggedToast(id, `${input.style} · ${input.duration} min`);
     return id;
+  }, [workoutHistory, prHistory, weeklyHoursMin, ctx]);
+
+  /**
+   * Save a workout that was done on the watch without the iPhone, on the day it was done. It counts
+   * like any other: history, records, readiness, weekly time and the plan's day. The id comes from
+   * the watch, so the same workout can only be saved once. The watch saves it to Health itself.
+   */
+  const saveWatchWorkout = useCallback((input: {
+    id: string;
+    date: string;
+    name: string;
+    style: string;
+    startTime: string;
+    endTime: string;
+    seconds: number;
+    exercises: { exerciseId: string; name: string; muscleGroup: string; sets: { weight: number; reps: number; warmup: boolean }[] }[];
+    averageHeartRate: number | null;
+    maxHeartRate: number | null;
+    calories: number | null;
+  }) => {
+    if (workoutHistory.some(l => l.id === input.id)) return;
+    const row = (st: { weight: number; reps: number }, i: number): SetLog => ({ setNumber: i + 1, weight: st.weight, reps: st.reps, done: true });
+    const beatenAll: PersonalRecord[] = [];
+    const exercises: ExerciseLog[] = input.exercises.map(e => {
+      const sets = e.sets.filter(st => !st.warmup).map(row);
+      const warmups = e.sets.filter(st => st.warmup).map(row);
+      const beaten = sets.flatMap(st => recordsBeaten(e.name, st, prHistory, input.date));
+      beatenAll.push(...beaten);
+      return { exerciseId: e.exerciseId, exerciseName: e.name, muscleGroup: e.muscleGroup, sets, ...(warmups.length ? { warmups } : {}), completed: true, prHit: beaten.length > 0 };
+    }).filter(e => e.sets.length > 0);
+    const all = exercises.flatMap(e => e.sets);
+    if (all.length === 0) return;
+
+    const totalVolume = all.reduce((n, st) => n + st.weight * st.reps, 0);
+    const counts: Record<string, number> = {};
+    for (const e of exercises) if (e.muscleGroup) counts[e.muscleGroup] = (counts[e.muscleGroup] ?? 0) + e.sets.length;
+    const minutes = Math.round(input.seconds / 60);
+    const prs = [...prHistory];
+    const stamp = (pr: PersonalRecord) => {
+      const at = prs.findIndex(p => p.exerciseName === pr.exerciseName && p.type === pr.type);
+      if (at < 0) prs.push(pr);
+      else if (pr.value > prs[at].value) prs[at] = pr;
+    };
+    for (const e of exercises) {
+      for (const st of e.sets) {
+        if (st.weight <= 0) continue;
+        for (const [type, value] of [['weight', st.weight], ['reps', st.reps], ['volume', st.weight * st.reps]] as const) {
+          stamp({ exerciseName: e.exerciseName, type, value, date: input.date, sessionId: input.id });
+        }
+      }
+    }
+    const broken = new Set(beatenAll.map(pr => `${pr.exerciseName}:${pr.type}`)).size;
+    const score = scoreWorkout(input.seconds, all.length, totalVolume, broken, 3);
+    const logEntry: WorkoutLog = {
+      id: input.id, date: input.date, workoutName: input.name, workoutStyle: input.style, split: input.name, duration: minutes,
+      exercises, totalSets: all.length, totalVolume, prsHit: broken, trainingScore: score.finalScore, difficulty: 'moderate', starRating: 3, rpe: 6, whatWentWell: [],
+      muscleGroups: broadMuscleNamesFromRawCounts(counts), muscleSetCounts: normalizeSetCounts(counts),
+      startTime: input.startTime, endTime: input.endTime, feedbackComplete: false,
+      averageHeartRate: input.averageHeartRate, maxHeartRate: input.maxHeartRate,
+      ...(input.calories !== null ? { calories: Math.round(input.calories) } : {}),
+      ...(input.averageHeartRate !== null ? { healthSource: 'Apple Watch' } : {}),
+    };
+    useAffinityStore.getState().recordCompleted(exercises.map(e => e.exerciseName));
+
+    const newHistory = [logEntry, ...workoutHistory].sort((a, b) => b.date.localeCompare(a.date) || (b.startTime ?? '').localeCompare(a.startTime ?? ''));
+    setWorkoutHistory(newHistory);
+    AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(newHistory.slice(0, 100))).catch(console.warn);
+    setPrHistory(prs);
+    AsyncStorage.setItem(PR_KEY, JSON.stringify(prs)).catch(console.warn);
+    ctx.setMuscleReadiness(recalculateReadinessFromHistory(newHistory, new Date()));
+    if (input.date >= getWeekStart()) {
+      const newMinutes = weeklyHoursMin + minutes;
+      setWeeklyHoursMin(newMinutes);
+      AsyncStorage.setItem(WEEKLY_HOURS_KEY, JSON.stringify({ weekStart: getWeekStart(), minutes: newMinutes })).catch(console.warn);
+      const hours = Math.round(newMinutes / 60 * 10) / 10;
+      ctx.setHoursTrainedToday(hours >= 1 ? `${hours}h` : `${newMinutes}m`);
+    }
+    ctx.setTargetDone(ctx.targetDone + score.finalScore);
+    ctx.saveState();
+    // Only today's plan day can be told apart from a workout someone chose instead of it.
+    const planDay = ctx.getTodayPrescription();
+    if (input.date === getTodayStr() && ctx.activePlan && planDay && isTrainDay(planDay) && !ctx.workoutOverride) ctx.markDayCompleted(input.date);
   }, [workoutHistory, prHistory, weeklyHoursMin, ctx]);
 
   const markImportSeen = useCallback((importId: string) => {
@@ -2469,6 +2570,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     dismissPostWorkout,
     completeWorkout,
     logPreviousWorkout,
+    saveWatchWorkout,
     removeWorkoutLog,
     getLogForDate,
     getLogsForDate,
@@ -2507,7 +2609,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     updateExerciseResult, calculateTrainingScore, calculateScore, beginPostWorkout,
     applyFeedbackPatch, openFeedbackForLog, lastSavedLogId,
     dismissPostWorkout, completeWorkout,
-    logPreviousWorkout, removeWorkoutLog, getLogForDate, getLogsForDate,
+    logPreviousWorkout, saveWatchWorkout, removeWorkoutLog, getLogForDate, getLogsForDate,
     getExerciseSuggestion, getLastSetsForExercise, previewSets, previewWarmups, applyExternalSetLogs,
     pendingHealthImports, duplicateCandidates, healthImportReviewVisible, setHealthImportReviewVisible,
     acceptHealthImport, dismissHealthImport, mergeDuplicate, keepBothDuplicate, dismissDuplicate,

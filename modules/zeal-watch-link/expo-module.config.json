@@ -1,0 +1,8 @@
+{
+  "platforms": ["apple"],
+  "apple": {
+    "modules": ["ZealWatchLinkModule"],
+    "appDelegateSubscribers": ["ZealWatchLinkAppDelegate"],
+    "podspecPath": "ZealWatchLink.podspec"
+  }
+}

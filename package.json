@@ -20,6 +20,7 @@
     "audit:goals": "node scripts/audit/goal-tests.js",
     "audit:midway": "node scripts/audit/midway-tests.js",
     "audit:sides": "node scripts/audit/sides-tests.js",
+    "audit:watch": "node scripts/audit/watch-link-tests.js",
     "audit:onboarding": "node scripts/audit/onboarding-tests.js",
     "audit:timing": "node scripts/audit/timing-check.js",
     "audit:safety": "node scripts/audit/safety-check.js",

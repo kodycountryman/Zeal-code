@@ -1074,8 +1074,9 @@ export const [RunProvider, useRun] = createContextHook(() => {
 
   /**
    * Persist a finalized run, run PR detection, and optionally sync to Health.
+   * A run from the watch is already in Health, saved there by the watch.
    */
-  const saveRun = useCallback(async (run: RunLog): Promise<{ newPRs: RunPR[]; newBadges: RunBadge[]; trainingScore: number }> => {
+  const saveRun = useCallback(async (run: RunLog, { fromWatch = false } = {}): Promise<{ newPRs: RunPR[]; newBadges: RunBadge[]; trainingScore: number }> => {
     // Thin the GPS route before persisting. Time-uniform downsampling to
     // ~300 points keeps storage bounded while preserving the pace-over-time
     // and elevation curves; geometric simplification (Douglas-Peucker) was
@@ -1128,11 +1129,11 @@ export const [RunProvider, useRun] = createContextHook(() => {
 
     await Promise.all([
       persistRunHistory(updatedHistory),
-      persistActiveRun(null),
+      ...(fromWatch ? [] : [persistActiveRun(null)]),
     ]);
 
     // Sync to Health (fire-and-forget)
-    if (Platform.OS !== 'web' && healthService.isConnected()) {
+    if (Platform.OS !== 'web' && healthService.isConnected() && !fromWatch) {
       const startDate = new Date(run.startTime);
       const endDate = new Date(run.endTime);
       const durationMin = Math.round(run.durationSeconds / 60);
@@ -1149,14 +1150,16 @@ export const [RunProvider, useRun] = createContextHook(() => {
       });
     }
 
-    // Reset run state
-    setActiveRunId(null);
-    setActiveRunStartTime(null);
-    setActivePlanDayId(undefined);
-    setActivePlanId(undefined);
-    runTrackingService.reset();
-    setSnapshot(null);
-    setStatus('idle');
+    // Reset run state. One from the watch never touches a run going on the iPhone.
+    if (!fromWatch) {
+      setActiveRunId(null);
+      setActiveRunStartTime(null);
+      setActivePlanDayId(undefined);
+      setActivePlanId(undefined);
+      runTrackingService.reset();
+      setSnapshot(null);
+      setStatus('idle');
+    }
 
     // ── Milestone notifications (PRs + badges) ─────────────────────────
     // Fire once-per-event push notifications so the achievement is visible

@@ -104,6 +104,78 @@ export interface IntervalState {
   results: IntervalSplit[];
 }
 
+/** A plan day's intervals, one after the other: warm-up, every rep with its recovery, cool-down. */
+export function intervalSegments(spec: NonNullable<DayPrescription['intervals']>): IntervalSegment[] {
+  const segments: IntervalSegment[] = [];
+  let segIdx = 0;
+
+  // Warmup
+  if (spec.warmup_minutes && spec.warmup_minutes > 0) {
+    segments.push({
+      index: segIdx++,
+      type: 'warmup',
+      mode: 'time',
+      durationSeconds: spec.warmup_minutes * 60,
+      label: `Warmup • ${spec.warmup_minutes} min`,
+      description: 'Easy effort, build into the workout',
+    });
+  }
+
+  // Work + recovery × count for each repeat group
+  for (const group of spec.repeats) {
+    const totalReps = group.count;
+    for (let rep = 1; rep <= totalReps; rep++) {
+      // Work segment
+      const workSeg: IntervalSegment = {
+        index: segIdx++,
+        type: 'work',
+        mode: group.work_distance_meters ? 'distance' : 'time',
+        repNumber: rep,
+        totalReps,
+        label: buildWorkLabel(group, rep, totalReps),
+        targetPaceSecPerMile: group.target_pace_sec_per_mile,
+        description: group.description,
+      };
+      if (group.work_distance_meters) {
+        workSeg.distanceMeters = group.work_distance_meters;
+      } else if (group.work_seconds) {
+        workSeg.durationSeconds = group.work_seconds;
+      } else {
+        // Default to 60 seconds if neither was specified
+        workSeg.durationSeconds = 60;
+      }
+      segments.push(workSeg);
+
+      // Recovery segment (only between reps, skip after the last rep within a group)
+      if (group.recovery_seconds && group.recovery_seconds > 0 && rep < totalReps) {
+        segments.push({
+          index: segIdx++,
+          type: 'recovery',
+          mode: 'time',
+          durationSeconds: group.recovery_seconds,
+          repNumber: rep,
+          totalReps,
+          label: `Recovery • ${group.recovery_seconds}s`,
+          description: 'Easy jog or walk',
+        });
+      }
+    }
+  }
+
+  // Cooldown
+  if (spec.cooldown_minutes && spec.cooldown_minutes > 0) {
+    segments.push({
+      index: segIdx++,
+      type: 'cooldown',
+      mode: 'time',
+      durationSeconds: spec.cooldown_minutes * 60,
+      label: `Cooldown • ${spec.cooldown_minutes} min`,
+      description: 'Easy effort, settle the heart rate',
+    });
+  }
+  return segments;
+}
+
 class IntervalEngine {
   private segments: IntervalSegment[] = [];
   private currentIndex = 0;
@@ -131,76 +203,7 @@ class IntervalEngine {
       return;
     }
 
-    const spec = prescription.intervals;
-    const segments: IntervalSegment[] = [];
-    let segIdx = 0;
-
-    // Warmup
-    if (spec.warmup_minutes && spec.warmup_minutes > 0) {
-      segments.push({
-        index: segIdx++,
-        type: 'warmup',
-        mode: 'time',
-        durationSeconds: spec.warmup_minutes * 60,
-        label: `Warmup • ${spec.warmup_minutes} min`,
-        description: 'Easy effort, build into the workout',
-      });
-    }
-
-    // Work + recovery × count for each repeat group
-    for (const group of spec.repeats) {
-      const totalReps = group.count;
-      for (let rep = 1; rep <= totalReps; rep++) {
-        // Work segment
-        const workSeg: IntervalSegment = {
-          index: segIdx++,
-          type: 'work',
-          mode: group.work_distance_meters ? 'distance' : 'time',
-          repNumber: rep,
-          totalReps,
-          label: buildWorkLabel(group, rep, totalReps),
-          targetPaceSecPerMile: group.target_pace_sec_per_mile,
-          description: group.description,
-        };
-        if (group.work_distance_meters) {
-          workSeg.distanceMeters = group.work_distance_meters;
-        } else if (group.work_seconds) {
-          workSeg.durationSeconds = group.work_seconds;
-        } else {
-          // Default to 60 seconds if neither was specified
-          workSeg.durationSeconds = 60;
-        }
-        segments.push(workSeg);
-
-        // Recovery segment (only between reps, skip after the last rep within a group)
-        if (group.recovery_seconds && group.recovery_seconds > 0 && rep < totalReps) {
-          segments.push({
-            index: segIdx++,
-            type: 'recovery',
-            mode: 'time',
-            durationSeconds: group.recovery_seconds,
-            repNumber: rep,
-            totalReps,
-            label: `Recovery • ${group.recovery_seconds}s`,
-            description: 'Easy jog or walk',
-          });
-        }
-      }
-    }
-
-    // Cooldown
-    if (spec.cooldown_minutes && spec.cooldown_minutes > 0) {
-      segments.push({
-        index: segIdx++,
-        type: 'cooldown',
-        mode: 'time',
-        durationSeconds: spec.cooldown_minutes * 60,
-        label: `Cooldown • ${spec.cooldown_minutes} min`,
-        description: 'Easy effort, settle the heart rate',
-      });
-    }
-
-    this.segments = segments;
+    this.segments = intervalSegments(prescription.intervals);
     this.notify(false);
   }
 

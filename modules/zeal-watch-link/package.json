@@ -1,0 +1,11 @@
+{
+  "name": "zeal-watch-link",
+  "version": "1.0.0",
+  "description": "Sends today's plan to Zeal+ on Apple Watch and brings its sets and runs back",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {},
+  "peerDependencies": {
+    "expo": "*"
+  }
+}
