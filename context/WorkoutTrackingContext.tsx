@@ -40,6 +40,12 @@ import { useFirstSessions } from '@/hooks/useFirstSessions';
 import { suggestLoad, setLoadFactor, minLoadFor, roundLoad, roleFromExercise, type LoadRole, type LoggedSet } from '@/services/loadSuggestion';
 import { isTrainDay, nextTrainSession, stepMetric } from '@/services/workoutSession';
 import { warmupRows, retargetWarmups, isWarmupIndex, warmupSlot, type WarmupFit } from '@/services/warmupSets';
+import { usePartnerSession } from '@/services/partners';
+import { setPlace, useSessionScreen } from '@/services/sessionScreen';
+import {
+  CLOCK_KEY, NO_PLACE, SESSION_KEY, SessionKeeper, dayOf, forgetSession, progressMark, readSession, sessionEnd, trainedWhileClosed,
+  type ClosedAt, type SavedSession, type SessionPlace,
+} from '@/services/workoutRecovery';
 
 const HISTORY_KEY = '@zeal_workout_history_v1';
 
@@ -527,7 +533,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     // Re-entrancy guard for quick tab presses.
     if (isGeneratingWorkout) return;
     if (generationInFlightRef.current) return;
-    if (isWorkoutActive) return;
+    // The ref too: a workout just brought back is not in this closure yet.
+    if (isWorkoutActive || sessionRef.current) return;
 
     if (!snapshotHydratedRef.current) {
       pendingEnsureAfterHydrateRef.current = true;
@@ -773,13 +780,121 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
   const restEndWallRef = useRef<number>(0);          // Date.now() when rest timer should reach zero
   const workoutElapsedRef = useRef<number>(0);
 
+  // ── The workout in progress survives the app closing (services/workoutRecovery) ──
+  const keeperRef = useRef<SessionKeeper | null>(null);
+  const keeper = (keeperRef.current ??= new SessionKeeper());
+  /** The workout going now. Its id becomes the id of the finished one. */
+  const sessionRef = useRef<{ id: string; startedAt: number; owner: string | null } | null>(null);
+  /** When the app last closed on it. */
+  const closedRef = useRef<ClosedAt | null>(null);
+  /** Brought back and not opened yet: its clock waits. */
+  const waitingRef = useRef(false);
+  /** Brought back from an earlier day: once it ends, today's workout takes its place. */
+  const earlierDayRef = useRef(false);
+  /** Settles once the finished workout is in the history. */
+  const historySavedRef = useRef<Promise<unknown>>(Promise.resolve());
+  const titleBackRef = useRef<string | null>(null);
+  const [broughtBack, setBroughtBack] = useState<{ id: string; closedAt: number; place: SessionPlace } | null>(null);
+
+  const buildSession = (): SavedSession | null => {
+    const session = sessionRef.current;
+    if (!session || !activeWorkout) return null;
+    const place = useSessionScreen.getState();
+    const partner = usePartnerSession.getState().rest;
+    const undo = useMidwayUndo.getState();
+    const running = !isPaused && workoutStartWallRef.current > 0;
+    return {
+      v: 1,
+      id: session.id,
+      owner: session.owner,
+      startedAt: session.startedAt,
+      lastActive: waitingRef.current && closedRef.current ? closedRef.current.at : Date.now(),
+      elapsed: running ? Math.floor((Date.now() - workoutStartWallRef.current) / 1000) : workoutElapsedRef.current,
+      paused: isPaused && !waitingRef.current,
+      workout: place.workout ?? activeWorkout,
+      title: ctx.currentWorkoutTitle || '',
+      logs: exerciseLogs,
+      prs: sessionPRs,
+      expanded: expandedExercise,
+      rest: isRestActive ? { endsAt: restEndWallRef.current, total: restTotalRef.current } : null,
+      partnerRest: partner,
+      autoRest: autoRestTimerRef.current,
+      undo: { before: undo.before, original: undo.original },
+      closed: closedRef.current,
+      place: { ...place, workout: null },
+    };
+  };
+  const buildSessionRef = useRef(buildSession);
+  buildSessionRef.current = buildSession;
+  const keepSoon = useCallback(() => keeper.soon(() => buildSessionRef.current()), [keeper]);
+  const keepNow = useCallback(() => void keeper.now(() => buildSessionRef.current()), [keeper]);
+
+  /** Bring back the workout the app closed on, with everything it had. Its clock waits until it is opened. */
+  const bringBack = (saved: SavedSession) => {
+    __DEV__ && console.log('[Tracking] Bringing back the workout in progress:', saved.workout.split);
+    sessionRef.current = { id: saved.id, startedAt: saved.startedAt, owner: saved.owner };
+    closedRef.current = saved.closed;
+    waitingRef.current = !saved.paused;
+    keeper.begin(saved.id, saved);
+    setPlace({ ...saved.place, workout: saved.workout });
+    useMidwayUndo.setState(saved.undo);
+
+    setActiveWorkout(saved.workout);
+    setIsWorkoutActive(true);
+    setWorkoutStartTime(saved.startedAt);
+    workoutElapsedRef.current = saved.elapsed;
+    setIsPaused(true);
+    setExerciseLogs(saved.logs);
+    setExpandedExercise(saved.expanded);
+    setSessionPRs(saved.prs);
+    setShowRestTimer(true);
+    autoRestTimerRef.current = saved.autoRest;
+    setAutoRestTimer(saved.autoRest);
+    // A rest is counted by the clock on the wall, so one still running carries on.
+    if (saved.rest) {
+      restTotalRef.current = saved.rest.total;
+      setRestTimeTotal(saved.rest.total);
+      if (saved.rest.endsAt > Date.now()) {
+        restEndWallRef.current = saved.rest.endsAt;
+        restRemainingRef.current = Math.ceil((saved.rest.endsAt - Date.now()) / 1000);
+        setIsRestActive(true);
+      }
+    }
+    if (saved.partnerRest && saved.partnerRest.endsAt > Date.now()) usePartnerSession.setState({ rest: saved.partnerRest });
+    if (Platform.OS !== 'web') void cancelRestCompleteNotification();
+
+    // Track Live runs beside today's workout; any other workout is the one Home and Train show.
+    if (saved.workout.style !== 'Freestyle') {
+      setCurrentGeneratedWorkoutState(saved.workout);
+      earlierDayRef.current = dayOf(saved.startedAt) !== getTodayStr();
+      if (!earlierDayRef.current) {
+        savedTodayFoundRef.current = true;
+        generatedForDateRef.current = getTodayStr();
+      }
+      titleBackRef.current = saved.title || saved.workout.fixedTitle || saved.workout.split;
+    }
+    setBroughtBack({ id: saved.id, closedAt: saved.lastActive, place: saved.place });
+  };
+  const bringBackRef = useRef(bringBack);
+  bringBackRef.current = bringBack;
+
+  /** It is on screen again: the clock carries on from where it was. */
+  const resumeBroughtBack = useCallback(() => {
+    setBroughtBack(null);
+    if (!waitingRef.current) return;
+    waitingRef.current = false;
+    setIsPaused(false);
+  }, []);
+
   useEffect(() => {
     void Promise.all([
       AsyncStorage.getItem(HISTORY_KEY),
       AsyncStorage.getItem(PR_KEY),
       AsyncStorage.getItem(WEEKLY_HOURS_KEY),
       AsyncStorage.getItem(DAILY_GENERATED_SNAPSHOT_KEY),
-    ]).then(([historyRaw, prRaw, hoursRaw, dailyRaw]) => {
+      AsyncStorage.getItem(SESSION_KEY).catch(() => null),
+      AsyncStorage.getItem(CLOCK_KEY).catch(() => null),
+    ]).then(([historyRaw, prRaw, hoursRaw, dailyRaw, sessionRaw, clockRaw]) => {
       let loadedHistory: WorkoutLog[] = [];
       if (historyRaw) {
         try { loadedHistory = JSON.parse(historyRaw); setWorkoutHistory(loadedHistory); } catch (e) { __DEV__ && console.log('[Tracking] history parse error', e); }
@@ -803,8 +918,16 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
         } catch (e) { __DEV__ && console.log('[Tracking] hours parse error', e); }
       }
 
+      // A workout the app closed on. One already in the history was finished: only its copy was left behind.
+      const saved = sessionRef.current ? null : readSession(sessionRaw, clockRaw);
+      if (saved && !loadedHistory.some(l => l.id === saved.id)) bringBackRef.current(saved);
+      else if (sessionRaw && !sessionRef.current) void forgetSession().catch(() => {});
+
       const todayStr = getTodayStr();
-      if (dailyRaw) {
+      if (saved && sessionRef.current?.id === saved.id && saved.workout.style !== 'Freestyle') {
+        // It is the one on screen, so today's saved workout stays out of its way.
+        if (earlierDayRef.current) void AsyncStorage.removeItem(DAILY_GENERATED_SNAPSHOT_KEY).catch(() => {});
+      } else if (dailyRaw) {
         try {
           const data = JSON.parse(dailyRaw) as DailyGeneratedSnapshot;
           // An empty cached workout (no exercises) is ignored and regenerated.
@@ -912,7 +1035,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
   }, [prHistory, ctx.currentUserId]);
 
   useEffect(() => {
-    if (!dailySnapshotReady || !currentGeneratedWorkout) return;
+    // One brought back from an earlier day must not be saved as today's.
+    if (!dailySnapshotReady || !currentGeneratedWorkout || earlierDayRef.current) return;
     const day = getTodayStr();
     const payload: DailyGeneratedSnapshot = {
       date: day,
@@ -973,6 +1097,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     setPrHistory([]);
     setWeeklyHoursMin(0);
     setHistoryLoaded(false);
+    resetWorkout();
     setCurrentGeneratedWorkout(null);
     generatedForDateRef.current = null;
     hasScanedHealthRef.current = false;
@@ -983,6 +1108,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
         AsyncStorage.removeItem(WEEKLY_HOURS_KEY),
         AsyncStorage.removeItem(SEEN_HEALTH_IMPORTS_KEY),
         AsyncStorage.removeItem(DAILY_GENERATED_SNAPSHOT_KEY),
+        forgetSession(),
       ]);
     } catch (e) {
       __DEV__ && console.log('[Tracking] error clearing tracking storage', e);
@@ -1055,6 +1181,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
 
       // Going to background — schedule notification if rest timer is active
       if (prevState === 'active' && nextState !== 'active') {
+        // The app may be closed any time from here on.
+        keepNow();
         if (isRestActive && Platform.OS !== 'web') {
           const remaining = Math.max(0, Math.ceil((restEndWallRef.current - Date.now()) / 1000));
           if (remaining > 0) {
@@ -1086,6 +1214,68 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     return () => sub.remove();
   }, [isWorkoutActive, isPaused, isRestActive]);
 
+  // ── Keep the workout in progress ──
+  // At once when something was logged or it just started, a moment later for everything else.
+  const mark = isWorkoutActive ? `${progressMark(exerciseLogs, NO_PLACE)}${sessionPRs.length}` : null;
+  const keptMarkRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isWorkoutActive || !sessionRef.current) { keptMarkRef.current = null; return; }
+    // Until it is opened, the only sets that can arrive are ones logged before it was: they are how far it got.
+    if (waitingRef.current && closedRef.current) closedRef.current = { ...closedRef.current, mark: progressMark(exerciseLogs, useSessionScreen.getState()) };
+    if (keptMarkRef.current === mark) keepSoon();
+    else { keptMarkRef.current = mark; keepNow(); }
+  }, [isWorkoutActive, activeWorkout, mark, exerciseLogs, sessionPRs, expandedExercise, isPaused, isRestActive, restTimeTotal, autoRestTimer, ctx.currentWorkoutTitle, keepSoon, keepNow]);
+  useEffect(() => {
+    const stops = [useSessionScreen.subscribe(keepSoon), useMidwayUndo.subscribe(keepSoon), usePartnerSession.subscribe(keepSoon)];
+    return () => stops.forEach(stop => stop());
+  }, [keepSoon]);
+  useEffect(() => {
+    if (!isWorkoutActive || isPaused) return;
+    const tick = () => keeper.tick({ at: Date.now(), elapsed: Math.floor((Date.now() - workoutStartWallRef.current) / 1000) });
+    const id = setInterval(tick, 10_000);
+    return () => clearInterval(id);
+  }, [isWorkoutActive, isPaused, keeper]);
+
+  // It ended, saved or thrown away: so does its copy.
+  useEffect(() => {
+    if (isWorkoutActive || !sessionRef.current) return;
+    sessionRef.current = null;
+    closedRef.current = null;
+    waitingRef.current = false;
+    titleBackRef.current = null;
+    setBroughtBack(null);
+    void keeper.end(historySavedRef.current);
+    if (!earlierDayRef.current) return;
+    // Today's workout takes the place of the one from an earlier day.
+    earlierDayRef.current = false;
+    ctx.setCurrentWorkoutTitle('');
+    setExerciseLogs({});
+    setActiveWorkout(null);
+    setCurrentGeneratedWorkoutState(null);
+    generatedForDateRef.current = null;
+    rebuildAfterPlanChangeRef.current = true;
+    void AsyncStorage.removeItem(DAILY_GENERATED_SNAPSHOT_KEY).catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isWorkoutActive]);
+
+  // The stored title arrives on its own, so the brought back one goes in after it.
+  useEffect(() => {
+    if (!ctx.loaded || !broughtBack || !titleBackRef.current) return;
+    ctx.setCurrentWorkoutTitle(titleBackRef.current);
+    titleBackRef.current = null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ctx.loaded, broughtBack]);
+
+  // It belongs to whoever was signed in. One started before signing in goes to the account; another account never sees it.
+  useEffect(() => {
+    const user = ctx.currentUserId;
+    const session = sessionRef.current;
+    if (!isWorkoutActive || !session || !user) return;
+    if (session.owner && session.owner !== user) resetWorkout();
+    else if (!session.owner) { session.owner = user; keepSoon(); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ctx.currentUserId, isWorkoutActive]);
+
   // Spoken set and next-exercise callouts, whichever screen logged the set.
   const spokenProgressRef = useRef<WorkoutProgress | null>(null);
   useEffect(() => {
@@ -1107,6 +1297,14 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
 
   const startWorkout = useCallback((workout: GeneratedWorkout, preserveLogs = false) => {
     __DEV__ && console.log('[Tracking] Starting workout:', workout.split, 'preserveLogs:', preserveLogs);
+    // Starting over an unfinished one replaces it, as it always has.
+    sessionRef.current = { id: generateId(), startedAt: Date.now(), owner: null };
+    closedRef.current = null;
+    waitingRef.current = false;
+    earlierDayRef.current = false;
+    keeper.begin(sessionRef.current.id);
+    setPlace(NO_PLACE);
+    setBroughtBack(null);
     setActiveWorkout(workout);
     setIsWorkoutActive(true);
     setWorkoutStartTime(Date.now());
@@ -1184,7 +1382,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     if (!isRestActive && newRemaining > 0) {
       setIsRestActive(true);
     }
-  }, [isRestActive]);
+    keepSoon();
+  }, [isRestActive, keepSoon]);
 
   const setRestPreset = useCallback((seconds: number) => {
     restTotalRef.current = seconds;
@@ -1320,7 +1519,16 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
   const applyExternalSetLogs = useCallback((
     entries: { exercise: WorkoutExercise; setIndex: number; weight?: number; reps?: number }[],
     rest: { endsAt: number; totalSeconds: number } | null,
+    /** When each was logged (ms). */
+    loggedAt: number[] = [],
   ) => {
+    // Logged while the app was closed: you were still training, so that time counts.
+    const closed = closedRef.current;
+    if (waitingRef.current && closed && loggedAt.length > 0) {
+      const { seconds, until } = trainedWhileClosed(closed.at, loggedAt);
+      workoutElapsedRef.current += seconds;
+      closedRef.current = { ...closed, at: until, elapsed: workoutElapsedRef.current };
+    }
     if (entries.length > 0) {
       setExerciseLogs(prev => {
         const next = { ...prev };
@@ -1595,7 +1803,9 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
    * from feedback state. Feedback values get patched in later via
    * applyFeedbackPatch() if the user touches the post-workout sheet.
    */
-  const _persistInitialLog = useCallback((realPRs: PersonalRecord[]): string => {
+  const _persistInitialLog = useCallback((realPRs: PersonalRecord[], endMs: number): string => {
+    // The day it ended: an unfinished one from an earlier day is saved on that day.
+    const logDay = dayOf(endMs);
     const totalSets = Object.values(exerciseLogs).reduce((acc, log) => acc + log.sets.filter(s => s.done).length, 0);
     const totalVolume = Object.values(exerciseLogs).reduce((acc, log) =>
       acc + log.sets.filter(s => s.done).reduce((sum, s) => sum + s.weight * s.reps, 0), 0
@@ -1629,14 +1839,18 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     setWhatWentWell([]);
     setSelectedDifficulty('moderate');
 
-    const sessionId = generateId();
-    const sessionStartISO = new Date(Date.now() - workoutElapsedRef.current * 1000).toISOString();
+    const sessionId = sessionRef.current?.id ?? generateId();
+    // Closed on the way: from the real start, since the clock leaves the gap out.
+    const startMs = closedRef.current && sessionRef.current ? sessionRef.current.startedAt : endMs - workoutElapsedRef.current * 1000;
+    const sessionStartISO = new Date(startMs).toISOString();
     saveTimeRef.current = Date.now();
-    const restDayPlan = ctx.getTodayPrescription();
+    const planDay = logDay === getTodayStr()
+      ? ctx.getTodayPrescription()
+      : ctx.planSchedule?.weeks.flatMap(w => w.days).find(d => d.date === logDay) ?? null;
     const logEntry: WorkoutLog = {
       id: sessionId,
-      date: getTodayStr(),
-      isBonus: !!(ctx.activePlan && restDayPlan && !isTrainDay(restDayPlan)) || undefined,
+      date: logDay,
+      isBonus: !!(ctx.activePlan && planDay && !isTrainDay(planDay)) || undefined,
       workoutName: activeWorkout?.split ?? 'Workout',
       workoutStyle: activeWorkout?.style ?? 'Strength',
       split: activeWorkout?.split ?? '',
@@ -1654,7 +1868,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       muscleSetCounts,
       muscleHelperSets,
       startTime: sessionStartISO,
-      endTime: new Date().toISOString(),
+      endTime: new Date(endMs).toISOString(),
       feedbackComplete: false,
     };
     // Learn from what you actually did: exercises with at least one completed set.
@@ -1664,7 +1878,9 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
 
     const newHistory = [logEntry, ...workoutHistory];
     setWorkoutHistory(newHistory);
-    AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(newHistory.slice(0, 100))).catch(console.warn);
+    const historySaved = AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(newHistory.slice(0, 100)));
+    historySavedRef.current = historySaved;
+    historySaved.catch(console.warn);
 
     const updatedPRs = [...prHistory];
     const allSessionPRs = [...sessionPRs];
@@ -1693,15 +1909,15 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
       const hasV = updatedPRs.some(p => p.exerciseName === log.exerciseName && p.type === 'volume');
 
       if (!hasW && maxW > 0) {
-        updatedPRs.push({ exerciseName: log.exerciseName, type: 'weight', value: maxW, date: getTodayStr(), sessionId });
+        updatedPRs.push({ exerciseName: log.exerciseName, type: 'weight', value: maxW, date: logDay, sessionId });
         __DEV__ && console.log('[Tracking] Baseline PR:', log.exerciseName, 'weight', maxW);
       }
       if (!hasR && maxR > 0) {
-        updatedPRs.push({ exerciseName: log.exerciseName, type: 'reps', value: maxR, date: getTodayStr(), sessionId });
+        updatedPRs.push({ exerciseName: log.exerciseName, type: 'reps', value: maxR, date: logDay, sessionId });
         __DEV__ && console.log('[Tracking] Baseline PR:', log.exerciseName, 'reps', maxR);
       }
       if (!hasV && maxV > 0) {
-        updatedPRs.push({ exerciseName: log.exerciseName, type: 'volume', value: maxV, date: getTodayStr(), sessionId });
+        updatedPRs.push({ exerciseName: log.exerciseName, type: 'volume', value: maxV, date: logDay, sessionId });
         __DEV__ && console.log('[Tracking] Baseline PR:', log.exerciseName, 'volume', maxV);
       }
     }
@@ -1709,7 +1925,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     setPrHistory(updatedPRs);
     AsyncStorage.setItem(PR_KEY, JSON.stringify(updatedPRs)).catch(console.warn);
 
-    const newMinutes = weeklyHoursMin + Math.round(workoutElapsedRef.current / 60);
+    const newMinutes = weeklyHoursMin + (logDay >= getWeekStart() ? Math.round(workoutElapsedRef.current / 60) : 0);
     setWeeklyHoursMin(newMinutes);
     AsyncStorage.setItem(WEEKLY_HOURS_KEY, JSON.stringify({ weekStart: getWeekStart(), minutes: newMinutes })).catch(console.warn);
 
@@ -1730,14 +1946,13 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
 
     // Auto-mark plan day completed only when the plan workout (not an override) was finished.
     // Lifting on a run day doesn't tick off the run.
-    const planDay = ctx.getTodayPrescription();
     if (ctx.activePlan && planDay && isTrainDay(planDay) && !ctx.workoutOverride) {
-      ctx.markDayCompleted(getTodayStr());
+      ctx.markDayCompleted(logDay);
     }
 
     if (ctx.healthSyncEnabled && ctx.healthConnected && Platform.OS !== 'web') {
       const durationSec = workoutElapsedRef.current;
-      const endDate = new Date();
+      const endDate = new Date(endMs);
       const startDate = new Date(endDate.getTime() - durationSec * 1000);
       const estimatedCalories = Math.round(durationSec / 60 * 7);
       void saveSessionToHealth({
@@ -1783,8 +1998,14 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     setIsRestActive(false);
     restRemainingRef.current = 0;
 
+    // One brought back and finished without doing more ended when the app closed, not now.
+    const end = sessionEnd(closedRef.current, { at: Date.now(), elapsed: workoutElapsedRef.current, mark: progressMark(exerciseLogs, useSessionScreen.getState()) });
+    workoutElapsedRef.current = end.elapsed;
+
     // Persist immediately with defaults — workout cannot be lost from here on.
-    const savedId = _persistInitialLog(realPRs);
+    const savedId = _persistInitialLog(realPRs, end.at);
+    // Today's workout is up next, so say where this one went.
+    if (dayOf(end.at) !== getTodayStr()) showLoggedToast(savedId, `${activeWorkout?.split || 'Workout'} · ${Math.round(end.elapsed / 60)} min`);
     setLastSavedLogId(savedId);
     setPostWorkoutIsPast(false);
     setPostWorkoutStep('feedback');
@@ -1798,7 +2019,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     setSessionPRs([]);
     setConfirmedPRs([]);
     setIsTimerMinimized(false);
-  }, [sessionPRs, prHistory, _persistInitialLog, exerciseLogs]);
+  }, [sessionPRs, prHistory, _persistInitialLog, exerciseLogs, activeWorkout, showLoggedToast]);
 
   /**
    * Patch the saved WorkoutLog with the user's feedback. Called by
@@ -2440,6 +2661,8 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     todayManualLogs,
 
     startWorkout,
+    broughtBack,
+    resumeBroughtBack,
     pauseWorkout,
     resetWorkout,
     addExerciseToActiveWorkout,
@@ -2501,7 +2724,7 @@ export const [WorkoutTrackingProvider, useWorkoutTracking] = createContextHook((
     readinessPercent, weeklyHoursMin, todayLogs,
     currentGeneratedWorkout, setCurrentGeneratedWorkout, discardGeneratedWorkout,
     isGeneratingWorkout, ensureTodayWorkoutGenerated,
-    startWorkout, pauseWorkout, resetWorkout, addExerciseToActiveWorkout, setActiveWorkoutName, startRestTimer, adjustRestTimer,
+    startWorkout, broughtBack, resumeBroughtBack, pauseWorkout, resetWorkout, addExerciseToActiveWorkout, setActiveWorkoutName, startRestTimer, adjustRestTimer,
     setRestPreset, cancelRestTimer, initExerciseLog, clearExerciseLog, restoreExerciseLog, replaceSession, updateSetLog, applyValueToRemainingSets,
     markSetDone, addSet, removeSet, unmarkExerciseComplete, markExerciseComplete,
     updateExerciseResult, calculateTrainingScore, calculateScore, beginPostWorkout,

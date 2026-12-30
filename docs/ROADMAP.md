@@ -1380,6 +1380,27 @@ Done when:
 
 Later: tapping a coming day to plan a run; Insights and Log Activity opening on running; a running goal in About Me; the reminder's name in Settings; a week of runs on the Pro screen; Fun Mode on a small phone; running answers in Help.
 
+### Phase 60: Keep a workout when the app closes (owner-promoted 2026-12-29)
+Status: **BUILT on the branch `keep-workouts` (from `lift-run-both`), not seen on a phone or in the simulator yet.** The same protection runs got in Phase 48.
+
+- [x] Reopening the app mid-workout brings back the workout as it was changed, every logged set, the clock, a rest still running, ticked warm-ups, records so far, and Adjust's Undo. No new screens: Home says Resume Workout
+- [x] Train opens on the same row, or back in Focus mode (same movement) or the guided warm-up (same move)
+- [x] Track Live comes back the same way, through Resume Workout and its floating pill
+- [x] Sets logged on the Lock Screen while the app was closed are added, with their time
+- [x] The copy goes when the workout is saved or thrown away, and stays if saving fails. A copy with no sets never replaces one that has them
+- [x] A workout never shows in another account. A damaged copy, or one from another version, never stops the app opening
+- [x] `npm run audit:recovery`: 39 tests that run the app's real tracker, close it and open it again
+- [ ] Type check with the app's packages
+- [ ] Simulator: start, log sets, swap a move, open Focus, force-close, reopen; then the same with Track Live and with a rest running
+- [ ] Owner: try it on a real workout
+
+How it works: `services/workoutRecovery.ts` (what is kept, reading and writing it), `services/sessionScreen.ts` (what only the Train screen knows), `context/WorkoutTrackingContext.tsx` (`buildSession`, `bringBack`). Logged sets are written at once, everything else within a third of a second, the clock every ten seconds.
+
+Chosen on the way:
+- Time while the app was closed is not counted, as for runs. The clock waits until the workout is opened again.
+- A workout left overnight or for days waits on Home until it is finished or discarded, as one does today when the app stays open. Until then the Run tab stays hidden and today's workout isn't built. Finished without logging more, it is saved on the day it was done.
+- Not kept: an EMOM's minute clock (its logged stations are), a Track Live list that was never started, and a question or drawer that was open.
+
 ### Apple Watch before Amazfit? (open question, 2026-12-22)
 The owner chose Amazfit first on 2026-12-18 and that stands. Suggestion to weigh before P3-1 starts: Amazfit suits the owner's own watch, but more iPhone customers are likely to wear an Apple Watch, and it talks to the phone directly with no cloud step. Both use the same plan and log contract, so P3-0 work is not wasted either way.
 
@@ -1586,7 +1607,7 @@ Done when:
 ### A fleet of earnable badges (owner asked 2026-12-13)
 - [x] **Screen freeze on Home, fixed 2026-12-23** (owner asked). Two monthly medals earned at once plus the Welcome sheet: the second medal opened while the first was closing over the sheet, iOS dropped it, and an invisible screen blocked every touch. Medals now share one screen, and medals and the Welcome sheet wait for each other
 - [x] **Today's workout changes every time the app opens, when a plan is active** (found and fixed 2026-12-26). The stored plan loading at launch was read as a new plan, which cleared the saved workout
-- **A lifting workout is lost if the app closes in the middle of it** (found 2026-12-26 while testing Phase 46; there all along). Logged sets are only held in memory until Finish, so a crash, a phone restart or iOS closing the app loses them; Home then offers Start Workout as if nothing happened. The run got the same protection in Phase 48. Suggested as the next fix
+- [x] **A lifting workout is lost if the app closes in the middle of it** (found 2026-12-26 while testing Phase 46; there all along). Logged sets are only held in memory until Finish, so a crash, a phone restart or iOS closing the app loses them; Home then offers Start Workout as if nothing happened. The run got the same protection in Phase 48. Suggested as the next fix **Promoted to Phase 60, 2026-12-29.**
 - [x] **A run is lost if the app closes in the middle of it** (found 2026-12-24, there since the first run build). On reopening, the Run tab shows it paused at 0.00 mi. Resume says Tracking but never restarts GPS, and 30 seconds later the empty run is saved over the good one (133 points became 0 in the test). The Resume or Discard question that would bring it back properly sits on a page that can't show while a run is paused. The run's goal is not saved either, and Home doesn't offer the run until the Run tab has been opened once **Promoted to Phase 48, 2026-12-26.**
 - [x] **Profile button on Run, fixed 2026-12-24** (owner asked). It did nothing until Train had been opened, because the drawer lived on Train. Profile, Insights, Settings and the drawers behind them now sit above the tabs, one shared set
 - [x] **Train hidden during a run, 2026-12-23** (owner asked). A live run shows Home and Run; Home's swipe to Train is off too. Train stays if a workout is also going. Community guard updated in `test:community`

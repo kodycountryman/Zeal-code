@@ -24,6 +24,9 @@ interface Props {
   onFinish: () => void;
   /** Leave early; the "Skip" button is always on screen. */
   onSkip: () => void;
+  /** The move to open on, and the one it is on now: kept with the workout in case the app closes. */
+  startAt?: number;
+  onMove?: (index: number) => void;
 }
 
 /**
@@ -31,15 +34,19 @@ interface Props {
  * a tinted glass look, and a skip button that never goes away. The session clock
  * keeps running underneath (the warm-up counts toward the session).
  */
-export default function PrepFocus({ visible, kind, items, tint, onFinish, onSkip }: Props) {
+export default function PrepFocus({ visible, kind, items, tint, onFinish, onSkip, startAt = 0, onMove }: Props) {
   const { colors } = useZealTheme();
   const insets = useSafeAreaInsets();
   const elapsed = useWorkoutElapsed();
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
-    if (visible) setIndex(0);
+    if (visible) setIndex(Math.min(startAt, Math.max(0, items.length - 1)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only as it opens
   }, [visible]);
+  useEffect(() => {
+    if (visible) onMove?.(index);
+  }, [visible, index, onMove]);
 
   const label = kind === 'warmup' ? 'Warm-Up' : 'Cool-Down';
   const skipLabel = kind === 'warmup' ? 'Skip warm-up' : 'Skip cool-down';

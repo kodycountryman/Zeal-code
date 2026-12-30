@@ -30,6 +30,7 @@ import type { ZealExercise } from '@/mocks/exerciseDatabase';
 import FinishSheet from '@/components/live-track/FinishSheet';
 import type { WorkoutExercise, GeneratedWorkout } from '@/services/workoutEngine';
 import { showProGate } from '@/services/proGate';
+import { keepPlace, useSessionScreen } from '@/services/sessionScreen';
 import { weightIsEach } from '@/services/dumbbells';
 import { askChoice, askText, confirm, notice } from '@/services/confirm';
 import { SWIFT_REANIMATED_SPRING, haptic } from '@/theme/motion';
@@ -171,7 +172,7 @@ export default function LiveTrackScreen() {
   const [live, setLive] = useState(resuming);
   const [title, setTitle] = useState(() => (resuming ? tracking.activeWorkout?.split ?? defaultTitle() : defaultTitle()));
   const [editingTitle, setEditingTitle] = useState(false);
-  const [exercises, setExercises] = useState<WorkoutExercise[]>(() => (resuming ? tracking.activeWorkout?.workout ?? [] : []));
+  const [exercises, setExercises] = useState<WorkoutExercise[]>(() => (resuming ? (useSessionScreen.getState().workout ?? tracking.activeWorkout)?.workout ?? [] : []));
   const [pickerVisible, setPickerVisible] = useState(false);
   const [finishVisible, setFinishVisible] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -220,6 +221,14 @@ export default function LiveTrackScreen() {
     lastActivityRef.current = Date.now();
     setLive(true);
   }, [live, title, exercises, tracking]);
+
+  // Brought back after the app closed: the clock carries on now that it is open.
+  const { broughtBack, resumeBroughtBack, isWorkoutActive, activeWorkout } = tracking;
+  useEffect(() => { if (broughtBack && live) resumeBroughtBack(); }, [broughtBack, live, resumeBroughtBack]);
+  // Moves taken out, linked, or given a note here are only known here: keep them with the workout.
+  useEffect(() => {
+    if (live && isWorkoutActive && activeWorkout) keepPlace({ workout: { ...activeWorkout, workout: exercises } });
+  }, [live, isWorkoutActive, activeWorkout, exercises]);
 
   // ── Inactivity prompt after 45 quiet minutes ──
   const finishNow = useCallback(() => {

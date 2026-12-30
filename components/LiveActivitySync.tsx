@@ -90,6 +90,9 @@ export function activityState(queue: SessionQueueStep[], meta: SessionMeta, rest
   return state;
 }
 
+/** iOS takes a workout's activity down after a few hours; opening the app days later must not put it back. */
+const LEFT_LONG_AGO_MS = 4 * 60 * 60 * 1000;
+
 function fmtDuration(minutes: number): string {
   const m = Math.max(0, Math.round(minutes));
   return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:00` : `${m}:00`;
@@ -103,6 +106,7 @@ export default function LiveActivitySync() {
 
   const workout = tracking.activeWorkout;
   const active = tracking.isWorkoutActive && !!workout && workout.workout.length > 0;
+  const { broughtBack } = tracking;
 
   const plan = useMemo(
     () => (active && workout ? planSession(workout, tracking.previewSets, ctx.restBetweenSets, tracking.previewWarmups) : null),
@@ -136,7 +140,7 @@ export default function LiveActivitySync() {
         ? { endsAt: rest.end * 1000, totalSeconds: Math.max(1, Math.round(rest.end - rest.start)) }
         : null;
       __DEV__ && console.log('[LiveActivity] Applying', entries.length, 'set(s) logged outside the app');
-      applyRef.current(entries, restWindow);
+      applyRef.current(entries, restWindow, logs.map(log => log.loggedAt * 1000));
       // Logged mid-rest with no rest after it (a superset): the old countdown is over.
       if (!restWindow) cancelRestRef.current();
     }
@@ -153,6 +157,8 @@ export default function LiveActivitySync() {
       external.remove();
     };
   }, [reconcile]);
+  // A workout brought back after the app closed: sets logged on the Lock Screen meanwhile are waiting for it.
+  useEffect(() => { if (active) reconcile(); }, [active, reconcile]);
 
   // ── Publish the session ─────────────────────────────────────────────────
   const restEndsAt = tracking.isRestActive && restRemaining > 0 ? tracking.restEndsAtRef.current : 0;
@@ -163,6 +169,8 @@ export default function LiveActivitySync() {
   // minutes after the last update at the earliest, so every extra update would delay that.
   useEffect(() => {
     if (!active || !plan || !workout) return;
+    // Brought back long after it was left: nothing on the Lock Screen until it is opened.
+    if (broughtBack && Date.now() - broughtBack.closedAt > LEFT_LONG_AGO_MS) return;
     const queue = plan.remaining.map(toQueueStep);
     const head = queue[0];
     const rest = restEndsAt > Date.now()
@@ -189,7 +197,7 @@ export default function LiveActivitySync() {
       if (result === 'pending') reconcile();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, plan, restKey, syncTick]);
+  }, [active, plan, restKey, syncTick, broughtBack]);
 
   // ── End with the workout ────────────────────────────────────────────────
   // A finished workout (a new history entry) leaves a Done card for a few
@@ -215,8 +223,8 @@ export default function LiveActivitySync() {
     }
   }, [active, newestLog]);
 
-  // A workout doesn't survive the app being closed, so an activity still showing
-  // at launch is left over: end it once the app has had time to restore state.
+  // A workout still going comes back with the app (services/workoutRecovery). An activity
+  // showing at launch without one is left over: end it once the app has had time to restore state.
   useEffect(() => {
     const t = setTimeout(() => {
       if (!activeRef.current) void endWorkoutSession();

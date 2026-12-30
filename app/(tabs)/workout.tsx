@@ -5,6 +5,7 @@ import AdjustWorkoutDrawer from '@/components/workout/AdjustWorkoutDrawer';
 import { dropNever, undoMidway, type MidwayPlan, type MidwayState } from '@/services/midway';
 import { prefLabel } from '@/services/exercisePrefs';
 import { useMidwayUndo, type SessionCopy } from '@/services/midwayUndo';
+import { keepPlace } from '@/services/sessionScreen';
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { styleTint } from '@/theme/packs';
 import { FunTrainHero } from '@/components/fun/FunTrainHero';
@@ -872,6 +873,8 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   const [startAnotherVisible, setStartAnotherVisible] = useState(false);
   const [postWorkoutDismissed, setPostWorkoutDismissed] = useState(false);
   const wasWorkoutActiveRef = useRef(false);
+  /** The cool-down is offered once per workout. */
+  const coolOfferedRef = useRef(false);
   const [coreStyleBannerDismissed, setCoreStyleBannerDismissed] = useState(false);
   const [planLapseBannerDismissed, setPlanLapseBannerDismissed] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
@@ -1053,6 +1056,47 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   useEffect(() => {
     workoutRef.current = workout;
   }, [workout]);
+
+  // ── A workout brought back after the app closed (services/workoutRecovery) ──
+  const { broughtBack, resumeBroughtBack, activeWorkout: sessionWorkout } = tracking;
+  /** Where Focus mode and the guided warm-up open, once, on the workout that came back. */
+  const [reopenAt, setReopenAt] = useState<{ focusOn: string | null; prepMove: number } | null>(null);
+  const isTrackLive = sessionWorkout?.style === 'Freestyle';
+  // Train is on screen: everything goes back where it was, and the clock carries on.
+  useEffect(() => {
+    if (!broughtBack || !paneFocused || !sessionWorkout) return;
+    resumeBroughtBack();
+    if (isTrackLive) return;
+    setIsGenerating(false);
+    setWorkout(sessionWorkout);
+    const { place } = broughtBack;
+    setWarmupHidden(place.warmupHidden);
+    setWarmupChecked(new Set(place.warmupTicks));
+    setCooldownChecked(new Set(place.cooldownTicks));
+    setRecoveryChecked(new Set(place.recoveryTicks));
+    setTrackedExercises(new Set(place.tracked));
+    setDoneExercises(new Set(place.done));
+    setExpandedTrack(place.open);
+    coolOfferedRef.current = place.coolOffered;
+    setReopenAt({ focusOn: place.focusOn, prepMove: place.prepMove });
+    if (place.prep) setPrepFocus(place.prep);
+    else if (place.focus) setWalkthroughVisible(true);
+  }, [broughtBack, paneFocused, sessionWorkout, isTrackLive, resumeBroughtBack]);
+  // What only this screen knows is kept with the workout, for the next time.
+  useEffect(() => {
+    if (!tracking.isWorkoutActive || broughtBack || isTrackLive || !workout) return;
+    keepPlace({
+      workout, warmupHidden, tracked: [...trackedExercises], done: [...doneExercises], open: pickedTrack,
+      warmupTicks: [...warmupChecked], cooldownTicks: [...cooldownChecked], recoveryTicks: [...recoveryChecked],
+      prep: prepFocus, focus: walkthroughVisible, coolOffered: coolOfferedRef.current,
+    });
+  }, [tracking.isWorkoutActive, broughtBack, isTrackLive, workout, warmupHidden, trackedExercises, doneExercises, pickedTrack, warmupChecked, cooldownChecked, recoveryChecked, prepFocus, walkthroughVisible]);
+  const keepPrepMove = useCallback((prepMove: number) => keepPlace({ prepMove }), []);
+  const keepFocusOn = useCallback((focusOn: string) => keepPlace({ focusOn }), []);
+  // Once it has been left, Focus opens where the next set is, as always.
+  useEffect(() => {
+    if (reopenAt && !walkthroughVisible && prepFocus === null) setReopenAt(null);
+  }, [reopenAt, walkthroughVisible, prepFocus]);
 
   // Superset auto-advance: after rest timer expires, re-open first remaining exercise in group
   useEffect(() => {
@@ -4384,7 +4428,6 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
   const floatEdit = !editMode && !tracking.isWorkoutActive && !!workout?.workout?.[0]?.groupType && workout.style !== 'HIIT' && workout.style !== 'Hyrox';
 
   // Last set logged: offer the cool-down (only when the cool-down option is on).
-  const coolOfferedRef = useRef(false);
   useEffect(() => {
     if (!tracking.isWorkoutActive) { coolOfferedRef.current = false; return; }
     if (coolOfferedRef.current || !workout) return;
@@ -4393,6 +4436,7 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
     // Focus mode shows its own "Workout complete" + Finish button; the offer waits for list mode.
     if (walkthroughVisible) return;
     coolOfferedRef.current = true;
+    keepPlace({ coolOffered: true });
     setTimeout(() => {
       askChoice('Nice work', 'Start your cool-down?', [
         { label: 'Start cool-down', onPress: () => setPrepFocus('cooldown') },
@@ -5625,6 +5669,8 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
           tint={prepFocus === 'cooldown' ? workoutAccent.iosBlue : workoutAccent.iosRed}
           onFinish={prepFocus === 'cooldown' ? () => { setCooldownChecked(new Set(workout.cooldown.map((_, i) => i))); setPrepFocus(null); } : finishWarmup}
           onSkip={prepFocus === 'cooldown' ? () => setPrepFocus(null) : skipWarmup}
+          startAt={reopenAt?.prepMove}
+          onMove={keepPrepMove}
         />
       )}
 
@@ -5640,6 +5686,8 @@ export function WorkoutScreen({ headerRight }: { headerRight?: React.ReactNode }
           onAdjust={tracking.isWorkoutActive ? () => setAdjustVisible(true) : undefined}
           adjustSheet={nativeSheets && walkthroughVisible ? adjustSheet : null}
           adjustedKey={adjustedKey}
+          openOn={reopenAt?.focusOn}
+          onMovement={keepFocusOn}
           onCancelWorkout={tracking.isWorkoutActive ? () => { setWalkthroughVisible(false); discardWorkout(); } : undefined}
           onFinishWorkout={tracking.isWorkoutActive ? () => { coolOfferedRef.current = true; setWalkthroughVisible(false); setTimeout(() => tracking.beginPostWorkout(), 500); } : undefined}
           onSwap={(ex) => { setSwapFromFocus(true); handleSwapExercise(ex); }}

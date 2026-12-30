@@ -19,6 +19,7 @@
     "audit:prefs": "node scripts/audit/exercise-prefs-tests.js",
     "audit:goals": "node scripts/audit/goal-tests.js",
     "audit:midway": "node scripts/audit/midway-tests.js",
+    "audit:recovery": "node scripts/audit/workout-recovery-tests.js",
     "audit:sides": "node scripts/audit/sides-tests.js",
     "audit:onboarding": "node scripts/audit/onboarding-tests.js",
     "audit:timing": "node scripts/audit/timing-check.js",

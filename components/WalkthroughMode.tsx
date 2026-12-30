@@ -116,6 +116,10 @@ interface Props {
   adjustedKey?: number;
   /** Hide the screen without losing its place (e.g. a drawer is open over it). */
   suspended?: boolean;
+  /** The movement to open on (its group key), for a workout brought back after the app closed. */
+  openOn?: string | null;
+  /** The movement on screen, kept with the workout. */
+  onMovement?: (groupKey: string) => void;
 }
 
 function formatClock(totalSeconds: number): string {
@@ -150,7 +154,7 @@ function isEmomGroup(workout: GeneratedWorkout, group: SessionGroup): boolean {
     && (group.groupType === 'rounds' || group.groupType === 'circuit');
 }
 
-export default function WalkthroughMode({ visible, workout, accent, onClose, onHome, onToggleSet, onSwap, onAdjust, adjustSheet, adjustedKey, suspended, onCancelWorkout, onFinishWorkout }: Props) {
+export default function WalkthroughMode({ visible, workout, accent, onClose, onHome, onToggleSet, onSwap, onAdjust, adjustSheet, adjustedKey, suspended, openOn, onMovement, onCancelWorkout, onFinishWorkout }: Props) {
   const { colors, isDark } = useZealTheme();
   const ctx = useAppContext();
   const insets = useSafeAreaInsets();
@@ -189,12 +193,16 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
   const nativeSheets = useNativeUI('sheets');
 
   // On open: jump to the first movement that still has work left.
+  const openRef = useRef(false);
   useEffect(() => {
+    const opening = visible && !openRef.current;
+    openRef.current = visible;
     if (!visible) return;
     // A movement an adjustment cut short is not one you just finished: no moving on from it as well.
     clearAdvance();
     doneSeenRef.current = null;
-    const firstIncomplete = groups.findIndex(g => !isGroupDone(g));
+    const keptAt = opening && openOn ? groups.findIndex(g => g.key === openOn && !isGroupDone(g)) : -1;
+    const firstIncomplete = keptAt !== -1 ? keptAt : groups.findIndex(g => !isGroupDone(g));
     setGroupIndex(firstIncomplete === -1 ? Math.max(0, groups.length - 1) : firstIncomplete);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, adjustedKey]);
@@ -214,6 +222,10 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
     : null) ?? firstOpen;
   const allDone = !!group && !target;
   const emom = !!group && isEmomGroup(workout, group);
+
+  useEffect(() => {
+    if (visible && group) onMovement?.(group.key);
+  }, [visible, group?.key, onMovement]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Make sure the on-screen movements have logs the wheels can edit.
   useEffect(() => {
