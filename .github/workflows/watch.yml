@@ -2,7 +2,7 @@
 #
 #   watch:  builds the watch app and its watch face piece, then takes pictures of every screen on made-up days.
 #   iphone: builds the whole iPhone app with the watch app inside it. Slow, so only when a commit
-#           message holds [iphone].
+#           message holds [iphone], or [iphone only] to leave the watch part out.
 name: Apple Watch
 
 on:
@@ -20,6 +20,7 @@ env:
 
 jobs:
   watch:
+    if: ${{ !contains(github.event.head_commit.message, '[iphone only]') }}
     # The Intel machines have a line of their own, often shorter. Either kind works.
     runs-on: macos-26-intel
     timeout-minutes: 45
@@ -40,7 +41,7 @@ jobs:
             sizes: 40mm 41mm 42mm 44mm 45mm 46mm 49mm
             days: none
     concurrency:
-      group: watch-${{ matrix.part }}-${{ github.ref }}
+      group: watch-${{ matrix.part }}-${{ github.run_id }}
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@v7
@@ -74,7 +75,7 @@ jobs:
           retention-days: 7
 
   iphone:
-    if: contains(github.event.head_commit.message, '[iphone]')
+    if: ${{ contains(github.event.head_commit.message, '[iphone') }}
     runs-on: macos-26
     timeout-minutes: 150
     env:
