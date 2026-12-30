@@ -5,7 +5,7 @@ import WatchKit
 struct LiftScreen: View {
     @EnvironmentObject private var model: WatchModel
     @ObservedObject var session: LiftSession
-    @State private var page = 1
+    @State private var page = firstPage(1)
     @State private var asking = false
 
     var body: some View {

@@ -229,12 +229,12 @@ struct FirstTime: View {
         Board {
             Image(systemName: "iphone").font(.system(size: 66 * u, weight: .light)).foregroundStyle(accent).top(96, 84).accessibilityHidden(true)
             VStack(spacing: 10 * u) {
-                Text("Open Zeal+ on your iPhone once").font(.system(size: 32 * u, weight: .semibold)).foregroundStyle(.white)
-                Text("Then today is here too.").font(.system(size: 27 * u, weight: .medium)).foregroundStyle(Color.soft)
+                Text("Open Zeal+ on your iPhone once").font(.system(size: 32 * u, weight: .semibold)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.7)
+                Say("Then today is here too.", 27, .medium, .soft)
             }
             .multilineTextAlignment(.center)
             .padding(.horizontal, 40 * u)
-            .top(196)
+            .top(196, 140)
             Pill(label: "Run without it", fill: Color.track, ink: .white, width: 300, size: 32) { model.path = [.run] }.bottom(36)
         }
     }

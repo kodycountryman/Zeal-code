@@ -259,6 +259,19 @@ final class RunSession: ObservableObject {
         keep()
     }
 
+    #if DEBUG
+    /// For Demo: as if it had been going this long, with these miles behind it.
+    func jump(seconds: Double, meters far: Double, miles: [Double]) {
+        log.startedAt -= seconds
+        recorder.jump(to: far)
+        meters = far
+        splits = miles.map { WatchSplit(meters: unit, seconds: $0, heartRate: 146) }
+        splitStartedAt = miles.reduce(0, +)
+        part.startedAt = elapsed()
+        part.startedMeters = far
+    }
+    #endif
+
     // ── Ending ────────────────────────────────────────────────────
 
     /// A treadmill run asks for the distance on its display first.

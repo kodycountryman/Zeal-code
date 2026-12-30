@@ -47,7 +47,7 @@ Without an iPhone or a sign-in, a debug build shows made-up days:
 xcrun simctl launch booted com.kodycountryman.zealplus.watchkitapp -demo both
 ```
 
-`both`, `lift`, `run`, `walk`, `repeats`, `rest`, `first`, `stale`, `set`, `resting`, `count`.
+The names are at the top of `targets/watch/Demo.swift`: every day and every moment of a workout or a run. `scripts/watch/build.sh` and `scripts/watch/pictures.sh` build it and take a picture of each.
 
 In the simulator heart rate and distance are made up when none come, and only there.
 

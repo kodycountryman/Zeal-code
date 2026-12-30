@@ -38,6 +38,20 @@ struct ZealWatchApp: App {
     }
 }
 
+/// The ring goes round the corners, where watchOS keeps the time. With something in the top right, watchOS moves the
+/// time to the middle itself, so a clear spot goes there.
+struct CenteredTime<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        NavigationStack {
+            content.toolbar {
+                ToolbarItem(placement: .topBarTrailing) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+            }
+        }
+    }
+}
+
 struct Root: View {
     @EnvironmentObject private var model: WatchModel
     @EnvironmentObject private var store: WatchStore
@@ -49,10 +63,10 @@ struct Root: View {
             case .askHealth: AskHealth()
             case .lift, .liftDone:
                 if let lift = model.lift {
-                    if model.showing == .liftDone { LiftDone(session: lift) } else { LiftScreen(session: lift) }
+                    CenteredTime { if model.showing == .liftDone { LiftDone(session: lift) } else { LiftScreen(session: lift) } }
                 } else { today }
             case .run:
-                if let run = model.run { RunScreen(session: run) } else { today }
+                if let run = model.run { CenteredTime { RunScreen(session: run) } } else { today }
             }
         }
         .environment(\.accent, store.plan.flatMap { Color(hexText: $0.accentHex) } ?? Color(hex: 0x89BFFF))

@@ -1,6 +1,6 @@
 # Test-builds Zeal+ for Apple Watch on GitHub's Macs. Nothing is signed, uploaded to Apple or released.
 #
-#   watch:  builds the watch app and its watch face piece, then takes a picture of every made-up day.
+#   watch:  builds the watch app and its watch face piece, then takes pictures of every screen on made-up days.
 #   iphone: builds the whole iPhone app with the watch app inside it. Slow, so only when a commit
 #           message holds [iphone].
 name: Apple Watch
@@ -23,8 +23,24 @@ jobs:
     # The Intel machines have a line of their own, often shorter. Either kind works.
     runs-on: macos-26-intel
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: lifting
+            sizes: 46mm
+            days: both lift rest first liftready health set count resting mid hold last list controls liftdone
+          - part: running
+            sizes: 46mm
+            days: run walk runready gps going miles heart mile running walking rep runcontrols paused treadmill rundone
+          - part: sizes
+            sizes: 40mm 49mm
+            days: both lift first mid count resting going walking rep liftdone
+          - part: corners
+            sizes: 40mm 41mm 42mm 44mm 45mm 46mm 49mm
+            days: none
     concurrency:
-      group: watch-${{ github.ref }}
+      group: watch-${{ matrix.part }}-${{ github.ref }}
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@v7
@@ -44,11 +60,16 @@ jobs:
       - name: Build the watch app
         run: bash scripts/watch/build.sh
       - name: Pictures
-        run: TEXT=1 bash scripts/watch/pictures.sh
+        env:
+          SIZES: ${{ matrix.sizes }}
+          DAYS: ${{ matrix.days }}
+          CORNERS: ${{ matrix.part == 'corners' && '1' || '' }}
+          TEXT: '1'
+        run: bash scripts/watch/pictures.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: watch
+          name: watch-${{ matrix.part }}
           path: build/watch/out
           retention-days: 7
 
@@ -57,7 +78,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 120
     concurrency:
-      group: iphone-${{ github.ref }}
+      group: iphone-${{ github.run_id }}
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@v7

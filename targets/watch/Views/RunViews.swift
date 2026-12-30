@@ -5,7 +5,8 @@ struct RunScreen: View {
     @EnvironmentObject private var model: WatchModel
     @ObservedObject var session: RunSession
     @ObservedObject private var recorder: Recorder
-    @State private var page = 1
+    @State private var page = firstPage(1)
+    @State private var turned = firstTurn()
 
     init(session: RunSession) {
         self.session = session
@@ -25,10 +26,13 @@ struct RunScreen: View {
             } else {
                 TabView(selection: $page) {
                     RunControls(session: session, page: $page).tag(0)
-                    TabView {
-                        if session.run.segments.isEmpty { RunNumbers(session: session, recorder: recorder) } else { PartView(session: session, recorder: recorder) }
-                        MilesView(session: session)
-                        HeartView(session: session, recorder: recorder)
+                    TabView(selection: $turned) {
+                        Group {
+                            if session.run.segments.isEmpty { RunNumbers(session: session, recorder: recorder) } else { PartView(session: session, recorder: recorder) }
+                        }
+                        .tag(0)
+                        MilesView(session: session).tag(1)
+                        HeartView(session: session, recorder: recorder).tag(2)
                     }
                     .tabViewStyle(.verticalPage)
                     .ignoresSafeArea()
@@ -168,7 +172,8 @@ struct PartView: View {
                         Say(clock(left.amount, up: true), 146, .semibold).padding(.horizontal, 30 * u).top(140, 146)
                         Say(round(now), 30, .semibold).top(290, 40)
                         Say(after, 26, .medium, .soft).padding(.horizontal, 40 * u).top(328, 34)
-                        Say("\(distance(session.meters, metric: session.metric)) \(session.metric ? "km" : "mi")", 26, .medium, .soft).top(400, 32)
+                        Rounds(part: now, color: color)
+                        Say("\(distance(session.meters, metric: session.metric)) \(session.metric ? "km" : "mi")", 26, .medium, .soft).top(404, 32)
                     } else {
                         HStack(alignment: .firstTextBaseline, spacing: 8 * u) {
                             Say("\(Int(left.amount.rounded(.up)))", 132, .semibold)
@@ -210,6 +215,25 @@ struct PartView: View {
     private func onPace(_ part: WatchSegment) -> Bool {
         guard let target = part.targetPace.map({ $0 * session.unit }), let now = session.partPace else { return false }
         return now <= target
+    }
+}
+
+/// A small mark for every round: done, now, still to do.
+private struct Rounds: View {
+    @Environment(\.u) private var u
+    let part: WatchSegment
+    let color: Color
+
+    var body: some View {
+        if let round = part.rep, let all = part.reps, all > 1, all <= 12 {
+            HStack(spacing: 8 * u) {
+                ForEach(1...all, id: \.self) { n in
+                    Capsule().fill(n < round ? color : n == round ? .white : .white.opacity(0.18)).frame(width: min(22, 250 / CGFloat(all) - 8) * u, height: 10 * u)
+                }
+            }
+            .top(382, 14)
+            .accessibilityHidden(true)
+        }
     }
 }
 

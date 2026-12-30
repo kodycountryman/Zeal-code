@@ -151,6 +151,11 @@ final class Recorder: NSObject, ObservableObject {
         if let far = live.statistics(for: HKQuantityType(.distanceWalkingRunning))?.sumQuantity() { meters = max(meters, far.doubleValue(for: .meter())) }
     }
 
+    #if DEBUG
+    /// For Demo: as if this far already.
+    func jump(to far: Double) { meters = far }
+    #endif
+
     // ── Simulator ─────────────────────────────────────────────────
 
     /// The simulator has no wrist. If no heart rate has come after a few seconds, made-up numbers stand in there,
