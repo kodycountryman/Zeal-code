@@ -9,7 +9,7 @@ import NativeHeaderScreen from '@/components/NativeHeaderScreen';
 import { GlassButton } from '@/modules/zeal-native-sheet/src';
 import { IS_IOS_27 } from '@/constants/platform';
 import { text } from '@/theme/type';
-import { radius, space } from '@/theme/shape';
+import { radius, space, TOUCH_MIN } from '@/theme/shape';
 import { WorkoutScreen, openWorkoutFocus } from './workout';
 import { openProfile, openWorkoutSettings } from '@/services/profileSheets';
 
@@ -54,7 +54,7 @@ function FocusPill() {
           title="Focus"
           symbol="scope"
           kind="secondary"
-          size="small"
+          style={styles.tall}
           onPress={onPress}
           testID="train-focus-pill"
           accessibilityLabel="Open Focus mode"
@@ -67,7 +67,7 @@ function FocusPill() {
       ref={tourRef as never}
       onPress={onPress}
       activeOpacity={0.7}
-      style={[styles.focusPill, { backgroundColor: colors.card }]}
+      style={[styles.focusPill, styles.tall, { backgroundColor: colors.card }]}
       accessibilityRole="button"
       accessibilityLabel="Open Focus mode"
       testID="train-focus-pill"
@@ -136,4 +136,6 @@ const styles = StyleSheet.create({
     paddingVertical: space[2],
   },
   focusPillText: text.footnote,
+  // As tall as Back and View in Focus mode.
+  tall: { height: TOUCH_MIN },
 });
