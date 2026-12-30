@@ -8,20 +8,17 @@ mkdir -p "$out"
 
 workspace=$(ls -d ios/*.xcworkspace | head -1)
 scheme=$(basename "$workspace" .xcworkspace)
-# Fun Mode has a few long sums that Swift gives up on when a machine is slow or busy. More room, same code.
-room='-Xfrontend -solver-expression-time-threshold=1800 -Xfrontend -solver-scope-threshold=50000000 -Xfrontend -solver-memory-threshold -Xfrontend 3000000000'
-
-# A minute's check first: the settings are ones this Swift knows, and those sums get through with them.
+# A minute's check first: Fun Mode's long sums, which some versions of Swift give up on.
 own=$(grep -L ExpoModulesCore modules/zeal-fun/ios/*.swift)
 date +%T
-xcrun --sdk iphonesimulator swiftc -typecheck -swift-version 5 -target "$(uname -m)-apple-ios16.2-simulator" $room $own 2>&1 | grep -E "error|unknown" | tee "$out/errors.txt"
+xcrun --sdk iphonesimulator swiftc -typecheck -swift-version 5 -target "$(uname -m)-apple-ios16.2-simulator" $own 2>&1 | grep -E "error|unknown" | tee "$out/errors.txt"
 date +%T
 if [ -s "$out/errors.txt" ]; then exit 1; fi
 
 xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release \
   -destination 'generic/platform=iOS Simulator' ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=NO \
   -derivedDataPath "$PWD/build/iphone/data" \
-  -IDEBuildingContinueBuildingAfterErrors=YES OTHER_SWIFT_FLAGS="\$(inherited) $room" \
+  -IDEBuildingContinueBuildingAfterErrors=YES \
   CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= \
   build > "$out/build.log" 2>&1
 result=$?
