@@ -1,5 +1,7 @@
 # Project 3: Wearables (watch apps for Amazfit, Apple Watch and Garmin)
 
+**2026-12-29: Apple Watch goes first now** (owner). It has its own file, [APPLE-WATCH.md](APPLE-WATCH.md), and it talks to the iPhone directly. A workout can be logged from either device, which replaces "the watch runs the workout alone" below for Apple Watch. The plan and log formats are settled in `services/watchLink.ts`; Amazfit and Garmin can use the same two.
+
 Status: **PLANNING, spec first** (owner 2026-12-18). Amazfit goes first because the owner wears one (an Amazfit Balance family watch). Nothing here is built. Phase 38 stays the active phase of the main roadmap; the spikes below need no Zeal release.
 
 This file is the plan. The roadmap (`docs/ROADMAP.md`, "Project 3") only points here. It replaces the old one-line Phase 26.
@@ -77,3 +79,4 @@ I can install Zeus CLI and create the project once the model is known.
 ## Handoff log
 
 - 2026-12-18: research done, decisions above recorded, no code written.
+- 2026-12-29: the owner put Apple Watch ahead of Amazfit; its app is written on the branch `watch-link` and waits for a first compile.

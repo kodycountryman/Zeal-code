@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>WKApplication</key>
+	<true/>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Outfit_800ExtraBold.ttf</string>
+	</array>
+	<key>WKBackgroundModes</key>
+	<array>
+		<string>workout-processing</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>audio</string>
+	</array>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Zeal+ shows your heart rate, calories and distance while you work out.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Zeal+ saves the workouts and runs you do on your watch to Apple Health.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Zeal+ uses your location during an outdoor run to measure distance and pace and to save your route.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Zeal+ feels your wrist move so it can count your reps.</string>
+</dict>
+</plist>

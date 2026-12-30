@@ -1380,7 +1380,9 @@ Done when:
 
 Later: tapping a coming day to plan a run; Insights and Log Activity opening on running; a running goal in About Me; the reminder's name in Settings; a week of runs on the Pro screen; Fun Mode on a small phone; running answers in Help.
 
-### Apple Watch before Amazfit? (open question, 2026-12-22)
+### Apple Watch before Amazfit? (answered 2026-12-29: yes)
+The owner asked for the Apple Watch app now. See [APPLE-WATCH.md](APPLE-WATCH.md). What was weighed before:
+
 The owner chose Amazfit first on 2026-12-18 and that stands. Suggestion to weigh before P3-1 starts: Amazfit suits the owner's own watch, but more iPhone customers are likely to wear an Apple Watch, and it talks to the phone directly with no cloud step. Both use the same plan and log contract, so P3-0 work is not wasted either way.
 
 ### Phase 38: Live Activity and Dynamic Island, finish and prove it (was 31)
@@ -1552,7 +1554,9 @@ Done when:
 
 ---
 
-## Project 3: Wearables (Amazfit first, then Apple Watch and Garmin)
+## Project 3: Wearables (Apple Watch first, then Amazfit and Garmin)
+Apple Watch: **written on the branch `watch-link`, not compiled yet** (2026-12-29), [how it works and what is left](APPLE-WATCH.md). The rest of this section is the Amazfit plan.
+
 Status: **PLANNING, spec first** (owner 2026-12-18). Replaces the old one-line Phase 26. Does not take over the active phase; the spikes need no Zeal release.
 
 [Plan, research, shared contract, phases and owner setup](PROJECT-3-WEARABLES.md)
