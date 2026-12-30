@@ -13,6 +13,15 @@ days=${DAYS:-"both lift run walk repeats rest first stale liftready runready hea
 mkdir -p "$out"
 missing=0
 
+shoot() { # watch, file name, extra
+  xcrun simctl io "$1" screenshot ${3:-} "$out/$2.png" > /dev/null 2>&1 || { missing=1; return; }
+  if [ "${TEXT:-}" = 1 ]; then
+    echo "PICTURE $2.png"
+    base64 -b 4000 -i "$out/$2.png"
+    echo "PICTURE END"
+  fi
+}
+
 for size in ${SIZES:-40mm 46mm 49mm}; do
   watch=$(xcrun simctl list devices available | grep "Apple Watch" | grep "$size" | tail -1 | grep -oE "[0-9A-F-]{36}")
   if [ -z "$watch" ]; then
@@ -25,7 +34,7 @@ for size in ${SIZES:-40mm 46mm 49mm}; do
   xcrun simctl boot "$watch"
   xcrun simctl bootstatus "$watch" -b > /dev/null
   if [ "${CORNERS:-}" = 1 ]; then
-    xcrun simctl io "$watch" screenshot --mask=alpha "$out/$size-corners.png" > /dev/null 2>&1 || missing=1
+    shoot "$watch" "$size-corners" --mask=alpha
   fi
   if [ "$days" != none ]; then
     xcrun simctl install "$watch" "$app" || exit 1
@@ -41,7 +50,7 @@ for size in ${SIZES:-40mm 46mm 49mm}; do
         set|resting|mid|hold|last|list|controls|liftdone) sleep 7 ;;
         *) sleep 3 ;;
       esac
-      xcrun simctl io "$watch" screenshot "$out/$size-$day.png" > /dev/null 2>&1 || missing=1
+      shoot "$watch" "$size-$day"
       running=$(xcrun simctl spawn "$watch" launchctl list)
       case "$running" in *"$id"*) ;; *) echo "$size $day: the app is not running any more"; missing=1 ;; esac
     done
@@ -50,11 +59,4 @@ for size in ${SIZES:-40mm 46mm 49mm}; do
 done
 find ~/Library/Logs/DiagnosticReports -name "ZealWatch*" -exec cp {} "$out/" \; 2>/dev/null
 
-if [ "${TEXT:-}" = 1 ]; then
-  for picture in "$out"/*.png; do
-    echo "PICTURE $(basename "$picture")"
-    base64 -b 4000 -i "$picture"
-    echo "PICTURE END"
-  done
-fi
 exit $missing

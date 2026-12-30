@@ -37,9 +37,12 @@ jobs:
           - part: small and large
             sizes: 40mm 49mm
             days: first liftready mid count going walking paused rundone
-          - part: series 9
-            sizes: 41mm 45mm
-            days: both liftready mid going paused rundone
+          - part: 41 mm
+            sizes: 41mm
+            days: liftready mid going paused rundone
+          - part: 45 mm
+            sizes: 45mm
+            days: liftready mid going paused rundone
           - part: between
             sizes: 42mm 44mm
             days: both liftready mid going paused rundone
