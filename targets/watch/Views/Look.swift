@@ -101,8 +101,11 @@ extension View {
 
 private struct TopLine: ViewModifier {
     @Environment(\.u) private var u
-    /// The 40 mm watch keeps its time a little higher.
-    func body(content: Content) -> some View { content.topLeft(u * 416 < 170 ? 22 : 32, 38) }
+    /// The 40 and 44 mm watches keep their time a little higher.
+    func body(content: Content) -> some View {
+        let width = u * 416
+        return content.topLeft(width < 170 ? 22 : (183..<186).contains(width) ? 26 : 32, 38)
+    }
 }
 
 /// Words and numbers at an artboard size. They shrink rather than run off the side.
@@ -395,7 +398,7 @@ struct Corner: View {
     var color: Color = .white
     /// The time is in the middle here, so there is less room.
     var tight = true
-    var body: some View { Say(text, 31, .bold, color).frame(maxWidth: (tight ? 104 : 200) * u, alignment: .leading).topLine() }
+    var body: some View { Say(text, 31, .bold, color).frame(maxWidth: (tight ? 96 : 200) * u, alignment: .leading).topLine() }
 }
 
 /// Up and down marks beside the number the crown changes.

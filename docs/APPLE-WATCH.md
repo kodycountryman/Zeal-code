@@ -1,6 +1,6 @@
 # Zeal+ on Apple Watch
 
-Status: **BUILT ON A BRANCH, NOT COMPILED** (2026-12-29). Branch `watch-link`, on top of `lift-run-both`. No Swift here has been through Apple's compiler yet, and nothing has been seen on a screen. Not merged, not released.
+Status: **BUILDS AND RUNS IN THE SIMULATOR, ON A BRANCH** (2026-12-30). Branch `watch-link`, on top of `lift-run-both`. The watch app and its watch face piece build with no errors, and every screen has been looked at on made-up days, 40 to 49 mm. Not yet tried: an iPhone and a watch together, and a real watch. Not merged, not released.
 
 The owner asked for it on 2026-12-29, ahead of Amazfit, and picked: the **Edge** set screen, lifting and running in the first version together, a workout started on the iPhone can be logged from either one, and **reps that count themselves**.
 
@@ -49,6 +49,8 @@ xcrun simctl launch booted com.kodycountryman.zealplus.watchkitapp -demo both
 
 The names are at the top of `targets/watch/Demo.swift`: every day and every moment of a workout or a run. `scripts/watch/build.sh` and `scripts/watch/pictures.sh` build it and take a picture of each.
 
+`.github/workflows/watch.yml` does both on GitHub's Macs at every push to this branch, free for a public repository. With `[iphone]` in the commit message it also builds the whole iPhone app with the watch app inside. Nothing there is signed or sent to Apple.
+
 In the simulator heart rate and distance are made up when none come, and only there.
 
 ## What needs a real watch
@@ -58,6 +60,11 @@ In the simulator heart rate and distance are made up when none come, and only th
 - Taps on the wrist, the end of a rest most of all.
 - Real heart rate, distance, GPS and battery over a full workout and a long run.
 - A set logged while apart, sent when the two meet.
+
+## Not as drawn
+
+- The time is in the middle of the top line while a workout or run is going. On the right, where watchOS keeps it, it touches the ring.
+- A small X on Finding GPS, to go back.
 
 ## Known limits
 
