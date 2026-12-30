@@ -163,15 +163,18 @@ struct Title: View {
 struct EdgeShape: Shape {
     var inset: CGFloat
 
-    /// How round the corners are. Close, not measured: Apple doesn't give the numbers, so a real watch has to confirm them.
+    /// How round the glass is, by the width of the screen in points. Measured from the simulator's own cut-outs, which a
+    /// real watch still has to confirm.
     static func corner(_ width: CGFloat) -> CGFloat {
         switch width {
-        case ..<170: return 29
+        case ..<170: return 28.25
         case ..<180: return 43
-        case ..<186: return 34
-        case ..<192: return 49
+        case ..<186: return 34.25
+        case ..<192: return 45.25
         case ..<200: return 47
-        default: return 54
+        case ..<207: return 54
+        case ..<210: return 51.5
+        default: return 58
         }
     }
 

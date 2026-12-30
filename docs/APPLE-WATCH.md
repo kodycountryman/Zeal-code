@@ -56,7 +56,7 @@ In the simulator heart rate and distance are made up when none come, and only th
 ## What needs a real watch
 
 - Counting reps. The numbers in `RepCounter.swift` are worked out, not measured; `scripts/audit/rep-count-tests.js` tries them on made-up movement.
-- The ring against the curved glass. Corner sizes in `EdgeShape.corner` are close, not measured.
+- The ring against the curved glass. Corner sizes in `EdgeShape.corner` come from the simulator.
 - Taps on the wrist, the end of a rest most of all.
 - Real heart rate, distance, GPS and battery over a full workout and a long run.
 - A set logged while apart, sent when the two meet.
