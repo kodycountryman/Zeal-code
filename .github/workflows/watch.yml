@@ -37,14 +37,13 @@ jobs:
       - name: Tests
         run: npm run audit:watch
       - name: Type check
-        continue-on-error: true
         run: npx tsc --noEmit
       - name: Make the Xcode project
         run: npx expo prebuild -p ios --no-install
       - name: Build the watch app
         run: bash scripts/watch/build.sh
       - name: Pictures
-        run: bash scripts/watch/pictures.sh
+        run: TEXT=1 bash scripts/watch/pictures.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:
