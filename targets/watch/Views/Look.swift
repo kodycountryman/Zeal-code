@@ -95,6 +95,14 @@ extension View {
     /// The same, from the left, clear of the rounded corner.
     func topLeft(_ y: CGFloat, _ height: CGFloat? = nil, side: CGFloat = 50) -> some View { modifier(FromTop(y: y, height: height, align: .leading, side: side)) }
     func bottom(_ y: CGFloat) -> some View { modifier(FromBottom(y: y)) }
+    /// The top left, level with the time.
+    func topLine() -> some View { modifier(TopLine()) }
+}
+
+private struct TopLine: ViewModifier {
+    @Environment(\.u) private var u
+    /// The 40 mm watch keeps its time a little higher.
+    func body(content: Content) -> some View { content.topLeft(u * 416 < 170 ? 22 : 32, 38) }
 }
 
 /// Words and numbers at an artboard size. They shrink rather than run off the side.
@@ -104,12 +112,14 @@ struct Say: View {
     let size: CGFloat
     var weight: Font.Weight = .regular
     var color: Color = .white
+    var least: CGFloat = 0.6
 
-    init(_ text: String, _ size: CGFloat, _ weight: Font.Weight = .regular, _ color: Color = .white) {
+    init(_ text: String, _ size: CGFloat, _ weight: Font.Weight = .regular, _ color: Color = .white, least: CGFloat = 0.6) {
         self.text = text
         self.size = size
         self.weight = weight
         self.color = color
+        self.least = least
     }
 
     var body: some View {
@@ -119,7 +129,7 @@ struct Say: View {
             .tracking(size > 80 ? -0.035 * size * u : 0)
             .foregroundStyle(color)
             .lineLimit(1)
-            .minimumScaleFactor(0.6)
+            .minimumScaleFactor(least)
     }
 }
 
@@ -373,16 +383,19 @@ struct Pulse: View {
                 Say(recorder.heart.map { String(Int($0.rounded())) } ?? "--", 29, .semibold, wristDown ? .dim : .white)
             }
         }
-        .topLeft(32, 38)
+        .topLine()
         .accessibilityElement(children: .combine)
     }
 }
 
 /// A word in the corner across from the time.
 struct Corner: View {
+    @Environment(\.u) private var u
     let text: String
     var color: Color = .white
-    var body: some View { Say(text, 31, .bold, color).topLeft(32, 38) }
+    /// The time is in the middle here, so there is less room.
+    var tight = true
+    var body: some View { Say(text, 31, .bold, color).frame(maxWidth: (tight ? 104 : 200) * u, alignment: .leading).topLine() }
 }
 
 /// Up and down marks beside the number the crown changes.

@@ -86,7 +86,7 @@ private struct Head: View {
                 Image(systemName: "iphone.slash").font(.system(size: 26 * u, weight: .medium)).foregroundStyle(Color.soft).accessibilityLabel("iPhone not nearby")
             }
         }
-        .topLeft(32, 38)
+        .topLine()
     }
 }
 
@@ -311,19 +311,19 @@ struct LiftReady: View {
         let rows = exercises(lift?.steps ?? [])
         Board {
             Glow(color: Color(hex: 0x89BFFF), strength: 0.3)
-            Title(lift?.title ?? "Workout").topLeft(88, 68, side: 42)
-            Say(lift?.line ?? "", 29, .medium, Color(hex: 0xC4C4C4)).topLeft(158, 36, side: 42)
+            Title(lift?.title ?? "Workout").topLeft(108, 60, side: 42)
+            Say(lift?.line ?? "", 29, .medium, Color(hex: 0xC4C4C4)).topLeft(169, 34, side: 42)
             VStack(spacing: 7 * u) {
                 ForEach(rows.prefix(3)) { row in
                     HStack {
-                        Say(row.name, 28, .medium)
+                        Say(row.name, 28, .medium, least: 0.85)
                         Spacer(minLength: 10 * u)
                         Say("\(row.total) sets", 26, .medium, .soft)
                     }
                 }
                 if rows.count > 3 { Say("and \(rows.count - 3) more", 24, .medium, .soft).frame(maxWidth: .infinity, alignment: .leading) }
             }
-            .topLeft(210, side: 42)
+            .topLeft(214, side: 42)
             Pill(label: "Start", icon: "play.fill", width: 300, height: 90) { model.startLift() }.bottom(30)
         }
     }
@@ -338,8 +338,8 @@ struct RunReady: View {
         let run = model.runOnOffer
         Board {
             Glow(color: .run, strength: 0.3)
-            Title(run.title).topLeft(88, 68, side: 42)
-            Say(run.line, 29, .medium, Color(hex: 0xC4C4C4)).topLeft(158, 36, side: 42)
+            Title(run.title).topLeft(108, 60, side: 42)
+            Say(run.line, 29, .medium, Color(hex: 0xC4C4C4)).topLeft(169, 34, side: 42)
             HStack(spacing: 0) {
                 place("Outdoor", false)
                 place("Treadmill", true)

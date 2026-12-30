@@ -406,14 +406,17 @@ struct LiftList: View {
                         } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 0) {
-                                    Say(exercise.name, 31, .semibold, over ? .soft : .white)
+                                    // A long name takes a second line, so every name is the same size.
+                                    Text(exercise.name).font(.system(size: 30 * u, weight: .semibold)).foregroundStyle(over ? Color.soft : .white)
+                                        .lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.leading)
                                     Say(exercise.done > 0 ? "\(exercise.done) of \(exercise.total)" : "\(exercise.total) sets", 25, .medium, now ? accent : .soft)
                                 }
                                 Spacer(minLength: 8 * u)
                                 if over { Image(systemName: "checkmark").font(.system(size: 28 * u, weight: .bold)).foregroundStyle(accent).accessibilityLabel("Done") }
                             }
                             .padding(.horizontal, 28 * u)
-                            .frame(height: 100 * u)
+                            .padding(.vertical, 14 * u)
+                            .frame(minHeight: 100 * u)
                             .background(RoundedRectangle(cornerRadius: 34 * u, style: .continuous).fill(now ? accent.opacity(0.26) : Color(hex: 0x1C1C1E)))
                         }
                         .buttonStyle(Pressed())
@@ -459,7 +462,7 @@ struct Summary: View {
     var body: some View {
         Board {
             EdgeLine(share: 1, color: color)
-            Image(systemName: "checkmark").font(.system(size: 30 * u, weight: .bold)).foregroundStyle(color).topLeft(32, 38).accessibilityHidden(true)
+            Image(systemName: "checkmark").font(.system(size: 30 * u, weight: .bold)).foregroundStyle(color).topLine().accessibilityHidden(true)
             Title(title, 46).topLeft(78)
             VStack(spacing: 1 * u) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, row in

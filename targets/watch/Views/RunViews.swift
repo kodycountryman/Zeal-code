@@ -14,6 +14,11 @@ struct RunScreen: View {
     }
 
     var body: some View {
+        // The page that asks for the treadmill's distance has no ring to keep clear of.
+        CenteredTime(on: session.phase != .treadmill) { screen }
+    }
+
+    @ViewBuilder private var screen: some View {
         switch session.phase {
         case .place: PlaceView(session: session, recorder: recorder)
         case .count(let n): CountView(n: n)
@@ -26,21 +31,77 @@ struct RunScreen: View {
             } else {
                 TabView(selection: $page) {
                     RunControls(session: session, page: $page).tag(0)
-                    TabView(selection: $turned) {
-                        Group {
-                            if session.run.segments.isEmpty { RunNumbers(session: session, recorder: recorder) } else { PartView(session: session, recorder: recorder) }
+                    CrownPages(on: $turned, count: 3, active: page == 1) {
+                        switch turned {
+                        case 0: if session.run.segments.isEmpty { RunNumbers(session: session, recorder: recorder) } else { PartView(session: session, recorder: recorder) }
+                        case 1: MilesView(session: session)
+                        default: HeartView(session: session, recorder: recorder)
                         }
-                        .tag(0)
-                        MilesView(session: session).tag(1)
-                        HeartView(session: session, recorder: recorder).tag(2)
                     }
-                    .tabViewStyle(.verticalPage)
-                    .ignoresSafeArea()
                     .tag(1)
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .ignoresSafeArea()
             }
+        }
+    }
+}
+
+/// Pages the crown or a finger turns, up and down. watchOS has its own, but its dots land on the ring.
+struct CrownPages<Content: View>: View {
+    @Environment(\.isLuminanceReduced) private var wristDown
+    @Binding var on: Int
+    let count: Int
+    let active: Bool
+    @ViewBuilder var content: Content
+    @State private var crown = 0.0
+    @FocusState private var crownHere: Bool
+
+    var body: some View {
+        ZStack {
+            content.id(on).transition(.opacity)
+            if !wristDown { PageDots(on: on, count: count) }
+        }
+        .contentShape(Rectangle())
+        .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { drag in
+            guard abs(drag.translation.height) > abs(drag.translation.width) * 1.5 else { return }
+            turn(to: on + (drag.translation.height < 0 ? 1 : -1))
+        })
+        .focusable()
+        .focused($crownHere)
+        .digitalCrownRotation($crown, from: 0, through: Double(count - 1), by: 1, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+        .onChange(of: crown) { _, now in turn(to: Int(now.rounded())) }
+        .onChange(of: active) { _, here in crownHere = here }
+        .onAppear { crown = Double(on); crownHere = active }
+    }
+
+    private func turn(to page: Int) {
+        let page = min(count - 1, max(0, page))
+        guard page != on else { return }
+        withAnimation(.easeOut(duration: 0.2)) { on = page }
+        if Int(crown.rounded()) != page { crown = Double(page) }
+    }
+}
+
+private struct PageDots: View {
+    let on: Int
+    let count: Int
+
+    var body: some View {
+        Board { Dots(on: on, count: count) }.accessibilityHidden(true).allowsHitTesting(false)
+    }
+
+    private struct Dots: View {
+        @Environment(\.u) private var u
+        let on: Int
+        let count: Int
+
+        var body: some View {
+            VStack(spacing: 15 * u) {
+                ForEach(0..<count, id: \.self) { n in Circle().fill(.white.opacity(n == on ? 1 : 0.3)).frame(width: 10 * u, height: 10 * u) }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+            .padding(.trailing, 28 * u)
         }
     }
 }
@@ -391,7 +452,7 @@ struct TreadmillView: View {
 
     var body: some View {
         Board {
-            Corner(text: "Distance")
+            Corner(text: "Distance", tight: false)
             Say("What did the treadmill say?", 26, .medium, Color(hex: 0xC4C4C4)).padding(.horizontal, 34 * u).top(92, 40)
             HStack(alignment: .firstTextBaseline, spacing: 8 * u) {
                 Say(String(format: "%.2f", shown), 134, .semibold)

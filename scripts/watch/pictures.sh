@@ -2,7 +2,7 @@
 # Opens the built watch app in the simulator on each made-up day (targets/watch/Demo.swift) and takes a picture.
 #   SIZES="40mm 46mm 49mm"   which watches
 #   DAYS="both lift"         which moments, all of them when left out
-#   CORNERS=1                one picture per watch cut to the shape of its glass, for measuring the ring
+#   CORNERS=1                one see-through picture per watch, cut to the shape of its glass, for measuring the ring
 #   TEXT=1                   also prints the pictures into the log, for reading them where the artifact can't be downloaded
 set -uo pipefail
 cd "$(dirname "$0")/../.."
@@ -25,7 +25,7 @@ for size in ${SIZES:-40mm 46mm 49mm}; do
   xcrun simctl boot "$watch"
   xcrun simctl bootstatus "$watch" -b > /dev/null
   if [ "${CORNERS:-}" = 1 ]; then
-    xcrun simctl io "$watch" screenshot --mask=black "$out/$size-corners.png" > /dev/null 2>&1 || missing=1
+    xcrun simctl io "$watch" screenshot --mask=alpha "$out/$size-corners.png" > /dev/null 2>&1 || missing=1
   fi
   if [ "$days" != none ]; then
     xcrun simctl install "$watch" "$app" || exit 1

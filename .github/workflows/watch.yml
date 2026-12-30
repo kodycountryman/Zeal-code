@@ -34,12 +34,15 @@ jobs:
           - part: running
             sizes: 46mm
             days: run walk runready gps going miles heart mile running walking rep runcontrols paused treadmill rundone
-          - part: sizes
+          - part: small and large
             sizes: 40mm 49mm
-            days: both lift first mid count resting going walking rep liftdone
-          - part: corners
-            sizes: 40mm 41mm 42mm 44mm 45mm 46mm 49mm
-            days: none
+            days: first liftready mid count going walking paused rundone
+          - part: series 9
+            sizes: 41mm 45mm
+            days: both liftready mid going paused rundone
+          - part: between
+            sizes: 42mm 44mm
+            days: both liftready mid going paused rundone
     concurrency:
       group: watch-${{ matrix.part }}-${{ github.run_id }}
       cancel-in-progress: true
@@ -64,7 +67,7 @@ jobs:
         env:
           SIZES: ${{ matrix.sizes }}
           DAYS: ${{ matrix.days }}
-          CORNERS: ${{ matrix.part == 'corners' && '1' || '' }}
+          CORNERS: '1'
           TEXT: '1'
         run: bash scripts/watch/pictures.sh
       - uses: actions/upload-artifact@v7
