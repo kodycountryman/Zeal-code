@@ -45,7 +45,7 @@ import { useNativeUI } from '@/services/breakers';
 import Drawer from '@/components/ui/Drawer';
 import { GroupedSection } from '@/components/drawers/GroupedList';
 import { drawerNative } from '@/theme/drawer';
-import { space, radiusStep, radius } from '@/theme/shape';
+import { circle, iconSize, space, radiusStep, radius, TOUCH_MIN } from '@/theme/shape';
 import { WHITE, white, black } from '@/theme/color';
 import { askChoice, confirm } from '@/services/confirm';
 import { sayWorkout } from '@/services/workoutVoice';
@@ -458,6 +458,8 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
   // ── The dial screen (everything but Fun Mode and EMOM) ────────────────
   // Fun Mode keeps its own buttons; everywhere else Focus has just Back and List.
   const plain = !(funOn && focusStep);
+  /** Advanced mode's Back and View are icons alone, so they need a size of their own. */
+  const iconsOnly = plain && !simple;
   const showDial = !emom && plain;
   const dialProps = ((): DialFocusProps | null => {
     if (!showDial || !focusStep) return null;
@@ -602,7 +604,7 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
       }]}>
         <WorkoutBackdrop color={accent} />
         {/* ── Header: Back or Adjust, elapsed time, and View top right ── */}
-        <View style={styles.header}>
+        <View style={[styles.header, iconsOnly && styles.headerIcons]}>
           {plain ? (
             <View style={styles.headerLeft}>
               {isGlassButtonAvailable ? (
@@ -610,7 +612,8 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
                   title={simple ? 'Back' : undefined}
                   symbol="chevron.left"
                   kind="secondary"
-                  size="small"
+                  size={simple ? 'small' : 'medium'}
+                  diameter={simple ? undefined : TOUCH_MIN}
                   onPress={() => { tap(); onHome(); }}
                   testID="walkthrough-back"
                   accessibilityLabel="Back to Home"
@@ -618,13 +621,13 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
               ) : (
                 <TouchableOpacity
                   onPress={() => { tap(); onHome(); }}
-                  style={[styles.listBtn, { backgroundColor: colors.card }]}
+                  style={[simple ? styles.listBtn : styles.iconBtn, { backgroundColor: colors.card }]}
                   activeOpacity={0.7}
                   testID="walkthrough-back"
                   accessibilityRole="button"
                   accessibilityLabel="Back to Home"
                 >
-                  <PlatformIcon name="chevron-left" size={15} color={colors.textSecondary} />
+                  <PlatformIcon name="chevron-left" size={simple ? 15 : iconSize.md} color={colors.textSecondary} />
                   {simple ? <Text style={[styles.listBtnText, { color: colors.textSecondary }]}>Back</Text> : null}
                 </TouchableOpacity>
               )}
@@ -661,10 +664,11 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
           <View ref={closeRef} collapsable={false} style={plain ? styles.headerRight : undefined}>
           {isGlassButtonAvailable ? (
             <GlassButton
-              title={simple || !plain ? 'View' : undefined}
+              title={iconsOnly ? undefined : 'View'}
               symbol="checklist"
               kind="secondary"
-              size="small"
+              size={iconsOnly ? 'medium' : 'small'}
+              diameter={iconsOnly ? TOUCH_MIN : undefined}
               onPress={onClose}
               testID="walkthrough-close"
               accessibilityLabel="Back to list"
@@ -672,13 +676,13 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
           ) : (
             <TouchableOpacity
               onPress={onClose}
-              style={[styles.listBtn, { backgroundColor: colors.card }]}
+              style={[iconsOnly ? styles.iconBtn : styles.listBtn, { backgroundColor: colors.card }]}
               activeOpacity={0.7}
               testID="walkthrough-close"
               accessibilityLabel="Back to list"
             >
-              <PlatformIcon name="list-checks" size={15} color={colors.textSecondary} />
-              {simple || !plain ? <Text style={[styles.listBtnText, { color: colors.textSecondary }]}>View</Text> : null}
+              <PlatformIcon name="list-checks" size={iconsOnly ? iconSize.md : 15} color={colors.textSecondary} />
+              {!iconsOnly ? <Text style={[styles.listBtnText, { color: colors.textSecondary }]}>View</Text> : null}
             </TouchableOpacity>
           )}
           </View>
@@ -1146,9 +1150,12 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 14, paddingHorizontal: 16, paddingTop: 10 },
+  // Full-size round buttons are taller, so the row starts higher and the clock stays put.
+  headerIcons: { paddingTop: 0 },
   headerLeft: { flex: 1, alignItems: 'flex-start' },
   headerRight: { flex: 1, alignItems: 'flex-end' },
   listBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 34, borderRadius: radius.pill },
+  iconBtn: { ...circle(TOUCH_MIN), alignItems: 'center', justifyContent: 'center' },
   listBtnText: { fontSize: TYPE_SIZE.footnote, ...FONT.semibold },
   clockValue: { fontSize: TYPE_SIZE.body, ...FONT.semibold, fontVariant: ['tabular-nums'], letterSpacing: 0.2 },
   block: { alignItems: 'center', paddingHorizontal: 16, paddingBottom: 14 },
