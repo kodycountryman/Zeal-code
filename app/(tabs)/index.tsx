@@ -98,6 +98,7 @@ import WelcomeSheet from '@/components/tour/WelcomeSheet';
 import { FONT, TYPE_SIZE } from '@/theme/type';
 import { minutesLabel } from '@/utils/duration';
 import { useTodayDuration } from '@/hooks/useTodayDuration';
+import { homeWorkoutTitle } from '@/services/workoutTitle';
 import { radiusStep, radius } from '@/theme/shape';
 
 function getLocalDateStr(date = new Date()): string {
@@ -262,12 +263,14 @@ export default function HomeScreen() {
   ]);
 
   const todayDuration = useTodayDuration();
-  const workoutTitle = todayPrescription?.is_rest
-    ? 'Rest Day'
-    : ctx.currentWorkoutTitle
-      || (todayPlannedWorkout ? todayPlannedWorkout.split : null)
-      || (todayPrescription?.session_type || effectiveWorkout.split);
-  const workoutDuration = todayPrescription?.is_rest
+  const unfinished = tracking.isWorkoutActive ? tracking.activeWorkout : null;
+  const workoutTitle = homeWorkoutTitle({
+    unfinished,
+    isRest: !!todayPrescription?.is_rest,
+    title: ctx.currentWorkoutTitle,
+    planned: todayPlannedWorkout?.split || todayPrescription?.session_type || effectiveWorkout.split,
+  });
+  const workoutDuration = todayPrescription?.is_rest && !unfinished
     ? todayPrescription.rest_suggestion || 'Recovery'
     : `${todayDuration} min`;
 

@@ -1390,7 +1390,8 @@ Status: **BUILT on the branch `keep-workouts` (from `lift-run-both`), not seen o
 - [x] The copy goes when the workout is saved or thrown away, and stays if saving fails. A copy with no sets never replaces one that has them
 - [x] A workout never shows in another account. A damaged copy, or one from another version, never stops the app opening
 - [x] `npm run audit:recovery`: 39 tests that run the app's real tracker, close it and open it again
-- [ ] Type check with the app's packages
+- [x] Type check with the app's packages (2026-12-29, at 0784369): no errors, and no check worse than before
+- [x] Home calls an unfinished workout by its own name and length on a plan's rest day (it said "Rest Day" above Resume Workout)
 - [ ] Simulator: start, log sets, swap a move, open Focus, force-close, reopen; then the same with Track Live and with a rest running
 - [ ] Owner: try it on a real workout
 

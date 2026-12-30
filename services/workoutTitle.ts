@@ -41,6 +41,21 @@ export function extractCreativeNameFromTitle(fullTitle: string): string | null {
 }
 
 /**
+ * Home's workout title. An unfinished workout goes by its own name, whatever today's plan says (a rest day, or another
+ * session). Track Live runs beside today's workout, so `title`, the one Train gave today's, isn't its name.
+ */
+export function homeWorkoutTitle({ unfinished, isRest, title, planned }: {
+  unfinished: { style: string; split: string; fixedTitle?: string } | null;
+  isRest: boolean;
+  title: string;
+  /** What today holds when Train hasn't named it yet. */
+  planned: string;
+}): string {
+  if (unfinished) return unfinished.style === 'Freestyle' ? unfinished.split : unfinished.fixedTitle || title || unfinished.split;
+  return isRest ? 'Rest Day' : title || planned;
+}
+
+/**
  * Random pick from series. If `avoid` matches a name exactly, it is excluded
  * so you do not get the same creative name twice in a row.
  */

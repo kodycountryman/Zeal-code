@@ -98,6 +98,16 @@ check(resizeRun(easy, 'none', 'imperial') === easy, 'No run today keeps the run 
 check(paceText(635 / MI, 'imperial') === '10:35 /mi' && runName(easy, 'metric') === 'Easy Run, 4.8 km', 'Pace and distance in either unit');
 check(dayAfter('2026-12-31') === '2027-01-01' && daysBetween('2026-10-31', '2026-11-02') === 2, 'Days are counted across a year and a clock change');
 
+// ── An unfinished workout keeps its own name ──
+const { homeWorkoutTitle } = req('services/workoutTitle.ts');
+const push = { style: 'Strength', split: 'Push' };
+const named = (more) => homeWorkoutTitle({ unfinished: null, isRest: false, title: '', planned: 'Pull', ...more });
+check(named({ unfinished: push, isRest: true, title: 'Cantilever (Push)' }) === 'Cantilever (Push)' && named({ unfinished: push, isRest: true }) === 'Push', 'Unfinished on a rest day: its own name, not Rest Day');
+check(named({ unfinished: { ...push, fixedTitle: 'Upper A' }, isRest: true, title: 'Cantilever (Push)' }) === 'Upper A', 'A plan session keeps the name the plan gave it');
+check(named({ unfinished: { style: 'Freestyle', split: 'Live Session' }, title: 'Cantilever (Push)' }) === 'Live Session', "Track Live goes by its own name, not today's workout's");
+check(named({ isRest: true, title: 'Cantilever (Push)' }) === 'Rest Day' && named({ title: 'Cantilever (Push)' }) === 'Cantilever (Push)' && named({}) === 'Pull', 'With nothing unfinished, the title is as before');
+check(['lift', 'run', 'both'].every((side) => ['due', 'done', 'rest', 'none'].every((run) => home(side, 'progress', run).startsWith('LIFT'))), 'Lift, Run or Both: the unfinished workout is on top at full size');
+
 // Nothing odd comes out of any mix.
 let sane = true;
 for (const level of ['beginner', 'intermediate', 'advanced']) for (const goal of [null, ...RUNNING_GOAL_KEYS]) for (const runsNow of [null, ...RUNS_NOW]) for (const units of ['imperial', 'metric']) for (const legDay of [true, false]) for (let mask = 0; mask < 64; mask++) {
