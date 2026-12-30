@@ -8,9 +8,12 @@ mkdir -p "$out"
 
 workspace=$(ls -d ios/*.xcworkspace | head -1)
 scheme=$(basename "$workspace" .xcworkspace)
+# Fun Mode has a few long sums that Swift gives up on when a machine is slow or busy. More room, same code.
+room='-Xfrontend -solver-expression-time-threshold=1800 -Xfrontend -solver-scope-threshold=50000000 -Xfrontend -solver-memory-threshold=3000000000'
 xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release \
   -destination 'generic/platform=iOS Simulator' ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=NO \
   -derivedDataPath "$PWD/build/iphone/data" \
+  -IDEBuildingContinueBuildingAfterErrors=YES OTHER_SWIFT_FLAGS="\$(inherited) $room" \
   CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= \
   build > "$out/build.log" 2>&1
 result=$?
