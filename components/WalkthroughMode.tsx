@@ -36,6 +36,7 @@ import {
   DISTANCE_VALUES_METERS,
   planSession,
   formatStepTarget,
+  stepTargetParts,
   type SessionGroup,
   type SessionStep,
 } from '@/services/workoutSession';
@@ -51,7 +52,7 @@ import { askChoice, confirm } from '@/services/confirm';
 import { sayWorkout } from '@/services/workoutVoice';
 import ExerciseDetailDrawer from '@/components/drawers/ExerciseDetailDrawer';
 import MovementScrubber from '@/components/MovementScrubber';
-import DialFocus, { type DialFocusProps, type StackRow } from '@/components/focus/DialFocus';
+import DialFocus, { type DialFocusProps, type FocusPage, type StackRow } from '@/components/focus/DialFocus';
 import { type DialFace } from '@/components/focus/SetDial';
 import { stackWindow } from '@/services/dialFocus';
 import { weightIsEach } from '@/services/dumbbells';
@@ -461,25 +462,34 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
   /** Advanced mode's Back and View are icons alone, so they need a size of their own. */
   const iconsOnly = plain && !simple;
   const showDial = !emom && plain;
-  const dialProps = ((): DialFocusProps | null => {
-    if (!showDial || !focusStep) return null;
-    const ex = focusStep.exercise;
-    const resting = restActive && !restEdit && !allDone && !!target;
-    const metric = focusStep.metric;
+  /** One exercise as its page shows it. The ones either side of it look the same but can't be changed. */
+  const pageOf = (at: number): FocusPage | null => {
+    const g = groups[at];
+    if (!g) return null;
+    const live = at === index;
+    const steps = live ? groupSteps : stepsOf(g);
+    const goal = live ? target : steps.find(st => !st.done) ?? null;
+    const shown = goal ?? steps[steps.length - 1];
+    if (!shown) return null;
+    const grouped = g.exercises.length > 1;
+    const finished = !goal;
+    const ex = shown.exercise;
+    const resting = restActive && !(live && restEdit) && !!goal;
+    const metric = shown.metric;
     const amounts = metric === 'hold' ? TIME_VALUES_SECONDS : metric === 'dist' ? DISTANCE_VALUES_METERS : metric === 'cals' ? CALORIES_VALUES : REPS_VALUES;
-    const amountUnit = metric === 'hold' ? 'hold' : metric === 'cals' ? 'cal' : metric === 'dist' ? 'm' : focusStep.reps === 1 ? 'rep' : 'reps';
-    const amount = metric === 'hold' ? formatClock(focusStep.reps) : String(focusStep.reps);
-    const pounds = (target?.exercise.equipment ?? '').toLowerCase().includes('dumbbell') ? DUMBBELL_WEIGHT_VALUES : WEIGHT_VALUES;
+    const amountUnit = metric === 'hold' ? 'hold' : metric === 'cals' ? 'cal' : metric === 'dist' ? 'm' : shown.reps === 1 ? 'rep' : 'reps';
+    const amount = metric === 'hold' ? formatClock(shown.reps) : String(shown.reps);
+    const pounds = (ex.equipment ?? '').toLowerCase().includes('dumbbell') ? DUMBBELL_WEIGHT_VALUES : WEIGHT_VALUES;
 
-    const face: DialFace = allDone
-      ? { kind: 'done', label: workoutDone ? 'Workout complete' : isGroup ? 'All rounds done' : 'Exercise complete' }
+    const face: DialFace = finished
+      ? { kind: 'done', label: workoutDone ? 'Workout complete' : grouped ? 'All rounds done' : 'Exercise complete' }
       : resting
         ? { kind: 'rest', clock: formatClock(restRemaining) }
-        : focusStep.showWeight
-          ? { kind: 'value', text: String(focusStep.weight), unit: weightIsEach(ex) ? 'lb each' : 'lb' }
+        : shown.showWeight
+          ? { kind: 'value', text: String(shown.weight), unit: weightIsEach(ex) ? 'lb each' : 'lb' }
           : { kind: 'value', text: amount, unit: amountUnit };
 
-    const editing = face.kind === 'value' ? target : null;
+    const editing = face.kind === 'value' ? goal : null;
     const amountStepper = editing
       ? { key: `${editing.key}:amount`, values: amounts, value: editing.reps, format: metric === 'hold' ? formatClock : undefined, onChange: (v: number) => tracking.updateSetLog(editing.exercise.id, editing.setIndex, 'reps', v) }
       : null;
@@ -487,43 +497,75 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
       ? { key: `${editing.key}:weight`, values: pounds, value: editing.weight, onChange: editWeight }
       : amountStepper;
 
-    const piece = (st: SessionStep & { done: boolean }) => ({ key: st.key, done: st.done, current: st.key === target?.key });
-    const units = isGroup
+    const roundCount = Math.max(0, ...steps.map(st => st.round + 1));
+    const piece = (st: SessionStep & { done: boolean }) => ({ key: st.key, done: st.done, current: st.key === goal?.key });
+    const units = grouped
       ? [
-        ...groupSteps.filter(st => st.warmup).map(st => [piece(st)]),
-        ...Array.from({ length: rounds }, (_, r) => groupSteps.filter(st => st.round === r).map(piece)),
+        ...steps.filter(st => st.warmup).map(st => [piece(st)]),
+        ...Array.from({ length: roundCount }, (_, r) => steps.filter(st => st.round === r).map(piece)),
       ]
-      : groupSteps.map(st => [piece(st)]);
+      : steps.map(st => [piece(st)]);
 
-    // A superset lists every name; the ones you're not on show their numbers.
-    const round = target ? target.round : rounds - 1;
-    const stack: StackRow[] | null = isGroup ? group.exercises.map((member, i) => {
-      const mine = groupSteps.filter(st => st.exercise.id === member.id);
+    const openHowTo = () => { tap(); setHowToVisible(true); };
+    /** While resting, a tap on the coming set's numbers brings the dial back to change them. */
+    const editNext = live && resting ? () => { tap(); setRestEdit(true); } : undefined;
+    const round = goal ? goal.round : roundCount - 1;
+    const stack: StackRow[] | null = grouped ? g.exercises.map((member, i) => {
+      const mine = steps.filter(st => st.exercise.id === member.id);
       const here = mine.filter(st => st.round === round);
-      const step = here.find(st => !st.done) ?? here[here.length - 1] ?? mine[mine.length - 1];
       const active = member.id === ex.id;
-      const done = !!step && step.done;
+      const step = (active ? goal : null) ?? here.find(st => !st.done) ?? here[here.length - 1] ?? mine[mine.length - 1];
+      const done = active ? finished : !!step && mine.some(st => st.key === step.key && st.done);
+      const parts = step ? stepTargetParts(step) : { weight: null, amount: '' };
       return {
         key: `${member.id}:${i}`,
         mark: String.fromCharCode(65 + (i % 26)),
         name: member.name,
-        detail: !active && step ? formatStepTarget(step) : '',
+        ...parts,
         active,
         done,
-        onPress: active ? () => { tap(); setHowToVisible(true); }
-          : !done && !allDone ? () => { tap(); setPicked({ group: group.key, ex: member.id }); }
+        onPress: active ? openHowTo
+          : !done && !finished ? () => { tap(); setPicked({ group: g.key, ex: member.id }); }
           : undefined,
+        onEdit: active ? editNext : undefined,
       };
     }) : null;
     const [from, to] = stackWindow(stack?.length ?? 0, Math.max(0, stack?.findIndex(r => r.active) ?? 0));
 
-    const note = restActive && restEdit && !allDone
-      ? { text: `Resting ${formatClock(restRemaining)} · back to timer`, onPress: () => { tap(); setRestEdit(false); } }
-      : face.kind !== 'value' ? null
-        : carried ? { text: `Also used for your later ${isGroup ? 'rounds' : 'sets'}` }
-          : lastTime && !target?.warmup ? { text: `Last time · ${lastTime}` }
+    const lastSet = goal && !grouped && !goal.warmup ? tracking.getLastSetsForExercise(ex.name).find(st => st.done) : undefined;
+    const sub = goal && resting
+      ? { text: formatStepTarget(goal), strong: true, onPress: editNext }
+      : goal && lastSet
+        ? { text: `Last time \u00B7 ${formatStepTarget({ exercise: ex, weight: lastSet.weight, reps: lastSet.reps, showWeight: goal.showWeight, metric })}`, strong: false }
+        : null;
+
+    const note = !live ? null
+      : restActive && restEdit && goal
+        ? { text: `Resting ${formatClock(restRemaining)} \u00B7 back to timer`, onPress: () => { tap(); setRestEdit(false); } }
+        : face.kind !== 'value' ? null
+          : carried ? { text: `Also used for your later ${grouped ? 'rounds' : 'sets'}` }
             : undoTip ? { text: 'Tap a finished piece of the ring to undo it' }
               : null;
+
+    return {
+      key: g.key,
+      index: at,
+      title: ex.name,
+      stack: stack ? stack.slice(from, to) : null,
+      onTitle: openHowTo,
+      sub,
+      dial: { units, face, stepper, onUndoPiece: undoMember, timer: restActive && !(live && restEdit) ? { endsAt: tracking.restEndsAtRef.current, total: tracking.restTimeTotal } : null },
+      note,
+      reps: amountStepper && editing?.showWeight
+        ? { ...amountStepper, text: metric === 'hold' ? `${amount} hold` : `${amount} ${amountUnit}` }
+        : null,
+      onAdjustRest: face.kind === 'rest' ? (d) => { tracking.adjustRestTimer(d); tap(); } : undefined,
+      finishWith: workoutDone ? cardioLeft.map(c => `${c.name}, ${c.duration}`) : undefined,
+    };
+  };
+  const dialProps = ((): DialFocusProps | null => {
+    if (!showDial || !focusStep) return null;
+    const resting = restActive && !restEdit && !!target;
 
     const goToOpen = () => {
       const open = (g: SessionGroup) => !isGroupDone(g);
@@ -551,45 +593,24 @@ export default function WalkthroughMode({ visible, workout, accent, onClose, onH
             ? { label: 'Log set', spoken: `Log set: ${formatStepTarget(target)}`, icon: 'check', testID: 'walkthrough-log-set', onPress: handleLog }
             : null;
 
-    // A rest drains the ring; what follows it sits above the buttons.
-    const timing = restActive && !restEdit;
-    const after = allDone
-      ? groups.find((g, i) => i > index && !isGroupDone(g)) ?? groups.find(g => !isGroupDone(g))
-      : null;
-    const upNext = after ? stepsOf(after).find(st => !st.done) : target;
-    const next = timing && upNext
-      ? {
-        text: upNext.exercise.id === ex.id ? formatStepTarget(upNext) : `${upNext.exercise.name} \u00B7 ${formatStepTarget(upNext)}`,
-        onPress: resting ? () => { tap(); setRestEdit(true); } : undefined,
-      }
-      : null;
-
     return {
       accent,
-      title,
-      stack: stack ? stack.slice(from, to) : null,
-      onTitle: () => { tap(); setHowToVisible(true); },
+      pages: [index - 1, index, index + 1].map(pageOf).filter((page): page is FocusPage => page !== null),
+      index,
+      count: groups.length,
+      onPage: (i) => { clearAdvance(); setGroupIndex(i); tap(); },
       titleRef: howtoRef,
-      dial: { units, face, stepper, onUndoPiece: undoMember, timer: timing ? { endsAt: tracking.restEndsAtRef.current, total: tracking.restTimeTotal } : null },
-      next,
       onStop: canEnd && !workoutDone ? endWorkout : undefined,
       onSwap: canSwap && !allDone ? swap : undefined,
       swapRef,
       simple,
       undoing,
-      note,
-      reps: amountStepper && editing?.showWeight
-        ? { ...amountStepper, text: metric === 'hold' ? `${amount} hold` : `${amount} ${amountUnit}` }
-        : null,
-      onAdjustRest: face.kind === 'rest' ? (d) => { tracking.adjustRestTimer(d); tap(); } : undefined,
-      finishWith: workoutDone ? cardioLeft.map(c => `${c.name}, ${c.duration}`) : undefined,
       dots: { count: groups.length, index, done: groups.map(isGroupDone), onChange: scrubTo },
       // Only while resting or finished: otherwise the ring is where you undo.
       onUndo: undoing && lastDone ? () => undoSteps([lastDone]) : undefined,
       undoLabel: lastDone ? `Undo set: ${lastDone.exercise.name}, ${formatStepTarget(lastDone)}` : undefined,
       primary,
       primaryRef: logRef,
-      swipe,
     };
   })();
 

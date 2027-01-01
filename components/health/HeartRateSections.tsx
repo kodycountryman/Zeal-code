@@ -13,13 +13,15 @@ interface Props {
   startTime?: string;
   durationMin?: number;
   endTime?: string;
+  /** A change reads Health again, for readings that arrive while this is on screen. */
+  refreshKey?: number | null;
   fallback?: React.ReactNode;
   style?: React.ComponentProps<typeof GroupedSection>['style'];
   groupStyle?: React.ComponentProps<typeof GroupedSection>['groupStyle'];
 }
 
-export default function HeartRateSections({ startTime, durationMin, endTime, fallback = null, style, groupStyle }: Props) {
-  const heart = useSessionHeart(startTime, durationMin, endTime);
+export default function HeartRateSections({ startTime, durationMin, endTime, refreshKey, fallback = null, style, groupStyle }: Props) {
+  const heart = useSessionHeart(startTime, durationMin, endTime, refreshKey);
   const maxHR = useMaxHeartRate();
   const traced = heart && heart.samples.length > 0 && heart.average !== null && heart.max !== null;
   const zones = traced ? computeZonesFromSamples(heart.samples, heart.end, maxHR) : [];

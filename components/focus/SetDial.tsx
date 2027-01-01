@@ -1,6 +1,7 @@
 // Focus mode's dial (Phase 58): a glass face you drag to change the value, inside a ring
 // with a piece for every set. Tapping a finished piece unlogs it, tapping the number opens
-// its wheel, and during rest the ring is one line that drains with the clock.
+// its wheel, and during rest the face itself drains with the clock while the ring keeps
+// showing the sets.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -28,7 +29,9 @@ const FLICK_FADE = 0.86;
 const FACE = 244 / 300;
 const RING_R = 141;
 const RING_W = 9;
-const RING_LENGTH = 2 * Math.PI * RING_R;
+/** The face's fill is a circle's line as thick as the circle is wide, so shortening it sweeps a wedge. */
+const FILL_R = 50;
+const FILL_LENGTH = 2 * Math.PI * FILL_R;
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 export interface Stepper {
@@ -130,11 +133,11 @@ interface Props {
   stepper: Stepper | null;
   /** A tap on a finished piece. */
   onUndoPiece: (key: string) => void;
-  /** A rest going: the ring shows its time left instead of the sets. */
+  /** A rest going: the face empties as its time runs out. */
   timer: { endsAt: number; total: number } | null;
 }
 
-function RestRing({ endsAt, total, color, track }: { endsAt: number; total: number; color: string; track: string }) {
+function RestFill({ endsAt, total, color }: { endsAt: number; total: number; color: string }) {
   const left = useSharedValue(1);
   useEffect(() => {
     const ms = Math.max(0, endsAt - Date.now());
@@ -143,13 +146,12 @@ function RestRing({ endsAt, total, color, track }: { endsAt: number; total: numb
     left.value = withTiming(0, { duration: ms, easing: Easing.linear, reduceMotion: ReduceMotion.Never });
     return () => cancelAnimation(left);
   }, [endsAt, total, left]);
-  const animatedProps = useAnimatedProps(() => ({ strokeDashoffset: RING_LENGTH * (1 - left.value) }));
+  const animatedProps = useAnimatedProps(() => ({ strokeDashoffset: FILL_LENGTH * (1 - left.value) }));
   return (
-    <>
-      <Circle cx={150} cy={150} r={RING_R} stroke={track} strokeWidth={RING_W} fill="none" />
-      <AnimatedCircle cx={150} cy={150} r={RING_R} stroke={color} strokeWidth={RING_W} strokeLinecap="round" fill="none"
-        strokeDasharray={RING_LENGTH} animatedProps={animatedProps} transform="rotate(-90 150 150)" />
-    </>
+    <Svg style={StyleSheet.absoluteFill} viewBox="0 0 200 200">
+      <AnimatedCircle cx={100} cy={100} r={FILL_R} stroke={color} strokeWidth={FILL_R * 2} fill="none"
+        strokeDasharray={FILL_LENGTH} animatedProps={animatedProps} transform="rotate(-90 100 100)" />
+    </Svg>
   );
 }
 
@@ -190,7 +192,7 @@ export default function SetDial({ size, accent, units, face, stepper, onUndoPiec
     .maxDistance(12)
     .onEnd((e, ok) => {
       if (!ok) return;
-      const key = timer ? null : pieceAt(pieces, e.x, e.y, size);
+      const key = pieceAt(pieces, e.x, e.y, size);
       if (key) { if (byKey.get(key)?.done) onUndoPiece(key); return; }
       toggleWheel();
     });
@@ -229,7 +231,7 @@ export default function SetDial({ size, accent, units, face, stepper, onUndoPiec
         testID="walkthrough-dial"
       >
         <Svg width={size} height={size} viewBox="0 0 300 300">
-          {timer ? <RestRing endsAt={timer.endsAt} total={timer.total} color={accent} track={idle} /> : pieces.map((p) => {
+          {pieces.map((p) => {
             const state = byKey.get(p.key);
             return (
               <Path
@@ -247,7 +249,8 @@ export default function SetDial({ size, accent, units, face, stepper, onUndoPiec
           <View style={[styles.face, circle(faceSize), { borderColor: isDark ? white(0.14) : black(0.06) }]}>
             {/* The glass is round itself: a square one clipped to a circle shows flat edges top and bottom. */}
             <GlassView intensity={isDark ? 40 : 30} tint={isDark ? 'dark' : 'light'} style={[StyleSheet.absoluteFill, { borderRadius: faceSize / 2 }]} />
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(accent, isDark ? 0.18 : 0.1) }]} />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(accent, timer ? 0.08 : isDark ? 0.18 : 0.1) }]} />
+            {timer ? <RestFill endsAt={timer.endsAt} total={timer.total} color={withAlpha(accent, isDark ? 0.5 : 0.32)} /> : null}
             {face.kind === 'value' ? (
               <View style={[styles.center, { transform: [{ translateY: -drag.shift * 20 }] }]}>
                 {wheel && stepper ? (
@@ -269,7 +272,7 @@ export default function SetDial({ size, accent, units, face, stepper, onUndoPiec
               </View>
             ) : face.kind === 'rest' ? (
               <View style={styles.center}>
-                <Text style={[styles.unit, { color: colors.textSecondary }]}>Rest</Text>
+                <Text style={[styles.unit, { color: colors.text }]}>Rest</Text>
                 <Text style={[styles.clock, { color: colors.text, fontSize: small ? TYPE_SIZE.massive : TYPE_SIZE.colossal }]}>{face.clock}</Text>
                 <PartnerRestTime />
               </View>

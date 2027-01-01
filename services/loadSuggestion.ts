@@ -29,8 +29,10 @@ export interface LoadStandards {
 
 export interface LoadInput {
   targetReps: number;
-  /** Reps every set of the last session had to reach to earn the next weight up. Defaults to the target. */
+  /** Reps the last session's top sets had to average to earn the next weight up. Defaults to the target. */
   stepUpReps?: number;
+  /** No top set may fall below this. Defaults to one rep under the target. */
+  stepUpFloor?: number;
   style: string; // any case: "Strength", "bodybuilding", ...
   role: LoadRole;
   /** Rounding step in lb (2.5 for dumbbells, 5 for most others). */
@@ -204,13 +206,17 @@ export function suggestLoad(input: LoadInput): LoadResult {
     weight = Math.min(weight, last.best.weight + 2 * input.increment);
   }
 
-  // Every set last time reached its reps without dropping the weight partway: go up one step. Without this,
-  // hitting the target exactly would hand back the same weight forever.
+  // Last time's sets at the top weight reached their reps, and it ended on that weight: go up one step.
+  // Without this, hitting the target exactly would hand back the same weight forever. It goes by the average,
+  // because a range is planned falling (11, 10, 10, 9) and doing just what was asked has to count.
   let stepUp = 0;
   if (basis === 'history' && last && last.sets.length >= 2) {
-    const need = Math.max(1, Math.round(input.stepUpReps ?? target));
+    const need = Math.max(1, input.stepUpReps ?? target);
+    const floor = Math.max(1, input.stepUpFloor ?? target - 1);
     const top = Math.max(...last.sets.map((s) => s.weight));
-    if (last.sets[last.sets.length - 1].weight >= top && last.sets.every((s) => s.reps >= need)) {
+    const atTop = last.sets.filter((s) => s.weight >= top);
+    const average = atTop.reduce((n, s) => n + s.reps, 0) / atTop.length;
+    if (atTop.length >= 2 && last.sets[last.sets.length - 1].weight >= top && average >= need && atTop.every((s) => s.reps >= floor)) {
       stepUp = roundLoad(top + input.increment, input.step, input.dumbbell);
       weight = Math.max(weight, stepUp);
     }

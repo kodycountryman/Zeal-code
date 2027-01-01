@@ -50,11 +50,18 @@ export function sourceLabel(name?: string): string {
   return /watch/i.test(name) ? 'Apple Watch' : name;
 }
 
-/** Missing heart rate, or recent enough that the watch's workout may still be on its way. */
+/** Missing heart rate or calories, or recent enough that the watch's workout may still be on its way. */
 export function needsMerge(target: MergeTarget, now: number): boolean {
   if (target.end > now) return false;
   if (!target.averageHeartRate) return true;
-  return !target.healthWorkoutId && now - target.end < RECENT_MS;
+  return (!target.healthWorkoutId || target.calories == null) && now - target.end < RECENT_MS;
+}
+
+const AWAITING_MS = 6 * 60 * 60 * 1000;
+
+/** Just finished and still without a watch's data. A watch app often syncs minutes or hours later, so keep looking. */
+export function awaitingWatch(target: MergeTarget, now: number): boolean {
+  return now - target.end < AWAITING_MS && needsMerge(target, now);
 }
 
 /** A workout in Health that some device recorded, not one Zeal wrote or someone typed in. */
@@ -136,6 +143,8 @@ export function mergePatch(
   match: HealthSessionLike | null,
   stats: { avg: number; max: number } | null,
   sampleSource?: string,
+  /** Active energy Health holds for the same minutes, for apps that save a workout without a total. */
+  energy?: number | null,
 ): HealthPatch | null {
   const patch: HealthPatch = {};
   if (stats && !target.averageHeartRate) {
@@ -146,6 +155,10 @@ export function mergePatch(
     patch.healthWorkoutId = match.id;
     const typedByUser = target.isManualLog && !target.importedFrom && target.calories != null;
     if (match.calories && !typedByUser) patch.calories = match.calories;
+  }
+  if (patch.calories == null && target.calories == null) {
+    const found = match?.calories ?? energy;
+    if (found && found > 0) patch.calories = Math.round(found);
   }
   if (Object.keys(patch).length === 0) return null;
   patch.healthSource = sourceLabel(match?.sourceName ?? sampleSource);

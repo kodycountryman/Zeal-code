@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { healthService, type RunWriteData, type WorkoutWriteData } from '@/services/healthService';
 import {
+  awaitingWatch,
   heartStats,
   matchSession,
   mergePatch,
@@ -463,6 +464,8 @@ const GAP_TRIED_KEY = '@zeal_health_route_gap_tried_v1';
 const HAS_WATCH_KEY = '@zeal_health_has_watch_v1';
 const PENDING_WRITES_KEY = '@zeal_health_pending_writes_v1';
 const MERGE_INTERVAL_MS = 10 * 60 * 1000;
+/** While a session just finished has no watch data yet. */
+const WAITING_INTERVAL_MS = 20 * 1000;
 const MERGE_DAYS = 7;
 const BACKFILL_DAYS = 90;
 /** Time for a watch to hand its workout to the phone before Zeal saves its own copy. */
@@ -493,7 +496,11 @@ let lastMergeAt = 0;
 export async function mergeFromHealth(deps: MergeDeps, opts: { force?: boolean } = {}): Promise<number> {
   if (merging || !(await healthService.ready()) || merging) return 0;
   const now = Date.now();
-  if (!opts.force && now - lastMergeAt < MERGE_INTERVAL_MS) return 0;
+  const waiting = [
+    ...deps.workouts.map((w) => ({ log: w, minutes: w.duration })),
+    ...deps.runs.map((r) => ({ log: r, minutes: r.durationSeconds / 60 })),
+  ].some(({ log, minutes }) => !!log.startTime && awaitingWatch({ ...log, ...toSpan(log.startTime, minutes, log.endTime) }, now));
+  if (!opts.force && now - lastMergeAt < (waiting ? WAITING_INTERVAL_MS : MERGE_INTERVAL_MS)) return 0;
   merging = true;
   try {
     const backfilled = await AsyncStorage.getItem(BACKFILL_KEY);
@@ -535,9 +542,19 @@ export async function mergeFromHealth(deps: MergeDeps, opts: { force?: boolean }
 
     for (const { run, target } of targets) {
       const match = target.healthWorkoutId ? null : matchSession(target, sessions, taken);
-      const samples = target.averageHeartRate ? [] : await healthService.getHeartRateSamples(new Date(target.start), new Date(target.end));
+      const recorded = match ?? (target.healthWorkoutId ? sessions.find((x) => x.id === target.healthWorkoutId) ?? null : null);
+      // A watch started late or stopped early: judge its readings by the minutes it was recording.
+      const from = recorded ? Math.max(target.start, recorded.startDate.getTime()) : target.start;
+      const to = recorded ? Math.min(target.end, recorded.endDate.getTime()) : target.end;
+      const [start, end] = to > from ? [from, to] : [target.start, target.end];
+      const samples = target.averageHeartRate ? [] : await healthService.getHeartRateSamples(new Date(start), new Date(end));
       if (samples.length) sawData = true;
-      const patch = mergePatch(target, match, heartStats(samples, target.start, target.end), samples[0]?.sourceName);
+      const stats = heartStats(samples, start, end);
+      // Some apps save the workout without a calorie total, only the energy itself.
+      const energy = target.calories == null && !recorded?.calories && (recorded || stats || target.averageHeartRate)
+        ? await healthService.getActiveEnergyBetween(new Date(start), new Date(end))
+        : null;
+      const patch = mergePatch(target, recorded, stats, samples[0]?.sourceName, energy);
       if (match) taken.add(match.id);
       if (!patch) continue;
       if (run) {

@@ -142,6 +142,12 @@ export function formatStepTarget(step: Pick<SessionStep, 'exercise' | 'weight' |
   }
 }
 
+/** The same target in two parts, for a row with the weight over the reps. */
+export function stepTargetParts(step: Pick<SessionStep, 'exercise' | 'weight' | 'reps' | 'showWeight' | 'metric'>): { weight: string | null; amount: string } {
+  const weight = step.showWeight && step.weight > 0 ? `${step.weight} ${lbUnit(step.exercise)}` : null;
+  return { weight, amount: formatStepTarget({ ...step, showWeight: false }) };
+}
+
 export interface SessionPlan {
   groups: SessionGroup[];
   /** Every set of the workout in order, done or not. */

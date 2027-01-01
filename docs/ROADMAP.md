@@ -1357,6 +1357,12 @@ Done when:
 - [x] Dots above Log set, scrubbable; no up-next line
 - [x] Back top left goes to Home with the workout still going (Resume Workout there); List top right. Stop and Swap are icons at either end of the bottom row; Adjust stays in List (owner, 2026-12-28)
 - [x] Tapping a finished piece of the ring unlogs that set
+- [x] During rest the ring keeps showing the sets and the dial's face drains instead; the coming weight and reps sit by the name, and a tap on them edits the next set (replaces the Next line; owner, 2027-01-01)
+- [x] Supersets use the full width: letter left, name centred, weight and reps right, a line between, and the live one highlighted (owner, 2027-01-01)
+- [x] Exercises are pages you drag sideways, the next one coming into view under the finger (owner, 2027-01-01)
+- [x] Owner fix, 2027-01-01: the next weight goes by the average reps at the top weight, so doing the planned falling reps (11, 10, 10, 9) or one lighter set in between still moves it up
+- [x] A finished workout keeps looking for the watch's heart rate and calories for 6 hours while Zeal is open, and its summary shows them
+- [ ] Seen on the owner's phone: a Zepp lifting session's heart rate and calories landing on the Zeal workout
 - [ ] Seen on the owner's phone (dial drag and haptics)
 - [ ] Not yet seen running: circuits of four or more, holds and distance, the Finish screen with cardio, EMOM
 

@@ -220,6 +220,19 @@ test('a set fell short last time: the weight stays', () => {
 test('the weight was dropped partway: no step up', () => {
   assert.strictEqual(run({ ...ownerPress, history: [set(3, 50, 12), set(3, 40, 12)] }).stepUp, 0);
 });
+// The owner's rows (2027-01-01): 55 x 10, 50 x 12, 55 x 12, 55 x 12 with a target of 11, and 55 offered again.
+test('one lighter set in the middle does not hold the weight back', () => {
+  assert.strictEqual(run({ targetReps: 11, role: 'secondary', step: 2.5, increment: 5, dumbbell: true, history: [set(5, 55, 10), set(5, 50, 12), set(5, 55, 12), set(5, 55, 12)] }).weight, 60);
+});
+// The app plans a range falling from its top to its bottom. Doing exactly that must earn the next weight.
+for (const [min, max, reps] of [[9, 11, [11, 10, 10, 9]], [8, 12, [12, 11, 9, 8]], [8, 12, [12, 10, 8]], [9, 10, [10, 10, 9]], [6, 8, [8, 7, 7, 6]]]) {
+  test(`doing the planned ${min} to ${max} reps moves the weight up`, () => {
+    assert.strictEqual(run({ targetReps: min, stepUpReps: (min + max) / 2, stepUpFloor: min, role: 'primary', step: 5, increment: 5, history: reps.map((r) => set(4, 130, r)) }).stepUp, 135);
+  });
+}
+test('a set under the range keeps the weight', () => {
+  assert.strictEqual(run({ targetReps: 9, stepUpReps: 10, stepUpFloor: 9, role: 'primary', step: 5, increment: 5, history: [12, 12, 12, 7].map((r) => set(4, 130, r)) }).stepUp, 0);
+});
 test('one logged set is not enough to move up', () => {
   assert.strictEqual(run({ ...ownerPress, history: [set(3, 50, 12)] }).stepUp, 0);
 });

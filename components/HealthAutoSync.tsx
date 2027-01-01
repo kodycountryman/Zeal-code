@@ -13,6 +13,8 @@ import { checkHealthForReview, fillRoutesFromHealth, flushPendingHealthWrites, m
 // for that (healthService.ready) rather than finding Health "not connected" and quitting, which
 // is what used to stop the launch sync.
 
+const WATCH_CHECK_MS = 60 * 1000;
+
 export default function HealthAutoSync() {
   const ctx = useAppContext();
   const tracking = useWorkoutTracking();
@@ -97,6 +99,16 @@ export default function HealthAutoSync() {
     const timer = setTimeout(() => { void merge(true); }, 3000);
     return () => clearTimeout(timer);
   }, [enabled, ready, count, merge]);
+
+  // Watch apps hand their workout over minutes later, often while Zeal is open on the finished
+  // workout. mergeFromHealth decides whether there is anything worth looking for yet.
+  useEffect(() => {
+    if (!enabled || !ready) return;
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') void merge(false);
+    }, WATCH_CHECK_MS);
+    return () => clearInterval(timer);
+  }, [enabled, ready, merge]);
 
   return null;
 }

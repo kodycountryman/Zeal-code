@@ -514,6 +514,19 @@ class HealthService {
     return samples ?? [];
   }
 
+  /** Active calories Health holds between two times, overlapping devices counted once. iOS only. */
+  async getActiveEnergyBetween(start: Date, end: Date): Promise<number | null> {
+    return this._ahk(
+      (ahk, done) => ahk.getActiveEnergyBurned({ startDate: start.toISOString(), endDate: end.toISOString(), period: 1, ascending: true }, done),
+      (res: any[]) => {
+        const sum = res
+          .filter((r) => new Date(r.startDate).getTime() < end.getTime())
+          .reduce((n, r) => n + (typeof r.value === 'number' ? r.value : 0), 0);
+        return sum >= 1 ? Math.round(sum) : null;
+      },
+    );
+  }
+
   /** The GPS route Health holds for one workout (iOS), oldest point first. Empty when it has none. */
   async getWorkoutRoute(workoutId: string): Promise<{ latitude: number; longitude: number; altitude: number | null; timestamp: number }[]> {
     if (Platform.OS !== 'ios' || !this._appleHealthKit || !this.isConnected()) return [];

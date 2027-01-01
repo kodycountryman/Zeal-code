@@ -17,7 +17,7 @@ export function useMaxHeartRate(): number {
   return maxHeartRateFor(getAgeFromDateOfBirth(dateOfBirth));
 }
 
-export function useSessionHeart(startTime?: string, durationMin?: number, endTime?: string): SessionHeartData | null {
+export function useSessionHeart(startTime?: string, durationMin?: number, endTime?: string, refreshKey?: number | null): SessionHeartData | null {
   const [data, setData] = useState<SessionHeartData | null>(null);
   useEffect(() => {
     setData(null);
@@ -37,6 +37,6 @@ export function useSessionHeart(startTime?: string, durationMin?: number, endTim
         __DEV__ && console.log('[SessionHeart] read failed:', e);
       });
     return () => { live = false; };
-  }, [startTime, durationMin, endTime]);
+  }, [startTime, durationMin, endTime, refreshKey]);
   return data;
 }

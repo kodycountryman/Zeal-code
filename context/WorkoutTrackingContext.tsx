@@ -393,8 +393,9 @@ function idealSuggestedWeight(
   if (history.length > 0) {
     const range = parseRepsRange(exercise.reps);
     const r = suggestLoad({
-      // In a range, the middle of it is enough to move up.
-      stepUpReps: range ? Math.ceil((range.min + range.max) / 2) : targetReps,
+      // In a range, averaging the middle of it is enough to move up.
+      stepUpReps: range ? (range.min + range.max) / 2 : targetReps,
+      stepUpFloor: range ? range.min : targetReps - 1,
       targetReps, style, role, step: roundTo, increment, history, minWeight: minLoadFor(exercise.equipment ?? '', roundTo),
       dumbbell: isDumbbellLift,
       standards: { bodyweightLbs, sex, fallbackLbs: engineWeight || undefined },

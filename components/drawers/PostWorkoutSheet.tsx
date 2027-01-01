@@ -3,7 +3,8 @@ import { View, Text, StyleSheet, Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useIsFocused } from '@react-navigation/native';
 import Drawer from '@/components/ui/Drawer';
-import { GroupedSection, NotesRow } from '@/components/drawers/GroupedList';
+import { GroupedSection, ListRow, NotesRow } from '@/components/drawers/GroupedList';
+import HeartRateSections from '@/components/health/HeartRateSections';
 import InsightsLinkRow from '@/components/insights/InsightsLinkRow';
 import CustomSlider from '@/components/CustomSlider';
 import MuscleMap from '@/components/exercise/MuscleMap';
@@ -103,9 +104,6 @@ export default function PostWorkoutSheet() {
   const [sore, setSore] = useState<string[]>([]);
   const [touched, setTouched] = useState<boolean>(false);
   const [notes, setNotes] = useState('');
-  const [avgHr, setAvgHr] = useState('');
-  const [maxHr, setMaxHr] = useState('');
-  const [cal, setCal] = useState('');
   const isPast = tracking.postWorkoutIsPast;
 
   // Re-seed each time the sheet opens for a (potentially different) log.
@@ -117,9 +115,6 @@ export default function PostWorkoutSheet() {
     setChips(log.whatWentWell ?? []);
     setSore(log.soreMuscles ?? []);
     setNotes(log.notes ?? '');
-    setAvgHr(log.averageHeartRate != null ? String(log.averageHeartRate) : '');
-    setMaxHr(log.maxHeartRate != null ? String(log.maxHeartRate) : '');
-    setCal(log.calories != null ? String(log.calories) : '');
     setTouched(false);
   }, [visible, log?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -178,18 +173,15 @@ export default function PostWorkoutSheet() {
         mood: mood ?? undefined,
         soreMuscles: sore,
       });
-      const toNum = (t: string) => { const n = parseInt(t.trim(), 10); return Number.isFinite(n) && n > 0 ? n : null; };
       if (log) {
-        tracking.updateWorkoutLog(log.id, {
-          notes: notes.trim() || undefined,
-          ...(isPast ? { averageHeartRate: toNum(avgHr), maxHeartRate: toNum(maxHr), calories: toNum(cal) ?? undefined } : {}),
-        });
+        // Heart rate and calories are Health's: they may land while this is open.
+        tracking.updateWorkoutLog(log.id, { notes: notes.trim() || undefined });
       }
     } else {
       triggerHaptic('light');
     }
     tracking.dismissPostWorkout();
-  }, [touched, stars, rpe, chips, mood, sore, notes, avgHr, maxHr, cal, isPast, log, tracking]);
+  }, [touched, stars, rpe, chips, mood, sore, notes, log, tracking]);
 
   const [sharing, setSharing] = useState(false);
   const handleShareTap = useCallback(() => {
@@ -291,6 +283,20 @@ export default function PostWorkoutSheet() {
           </View>
         ))}
       </View>
+
+      {/* ── Heart rate, from whatever watch recorded it ── */}
+      <HeartRateSections
+        startTime={log.startTime}
+        durationMin={log.duration}
+        endTime={log.endTime}
+        refreshKey={log.averageHeartRate}
+        fallback={log.averageHeartRate ? (
+          <GroupedSection title="Heart rate">
+            <ListRow label="Average" value={`${log.averageHeartRate} bpm`} />
+            {log.maxHeartRate ? <ListRow label="Highest" value={`${log.maxHeartRate} bpm`} /> : null}
+          </GroupedSection>
+        ) : null}
+      />
 
       {/* ── Muscle map ── */}
       {hasMuscles ? (
